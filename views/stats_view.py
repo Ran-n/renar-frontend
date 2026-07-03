@@ -114,6 +114,112 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
                 ),
             ]
         )
+        # ----- watch time split -----
+        content.controls.append(
+            ft.Row(
+                [
+                    stat_card(format_watch_time(s.get("film_minutes", 0)), "Film time",
+                              ft.Icons.LOCAL_MOVIES, ft.Colors.BLUE_300),
+                    stat_card(format_watch_time(s.get("tv_minutes", 0)), "TV time",
+                              ft.Icons.LIVE_TV, ft.Colors.GREEN_300),
+                ],
+                spacing=12,
+            )
+        )
+
+        # ----- recent activity & streaks -----
+        content.controls.append(
+            ft.Text("Activity", size=16, weight=ft.FontWeight.W_600))
+        content.controls.append(
+            ft.Row(
+                [
+                    stat_card(str(s.get("episodes_last_7_days", 0)), "Eps · 7 days",
+                              ft.Icons.CALENDAR_VIEW_WEEK, ft.Colors.TEAL_300),
+                    stat_card(str(s.get("episodes_last_30_days", 0)), "Eps · 30 days",
+                              ft.Icons.CALENDAR_MONTH, ft.Colors.INDIGO_300),
+                ],
+                spacing=12,
+            )
+        )
+        content.controls.append(
+            ft.Row(
+                [
+                    stat_card(f'{s.get("current_streak_days", 0)}d', "Current streak",
+                              ft.Icons.LOCAL_FIRE_DEPARTMENT, ft.Colors.ORANGE_400),
+                    stat_card(f'{s.get("longest_streak_days", 0)}d', "Longest streak",
+                              ft.Icons.EMOJI_EVENTS, ft.Colors.AMBER_400),
+                ],
+                spacing=12,
+            )
+        )
+        if s.get("most_active_day"):
+            content.controls.append(
+                ft.Text(f"Most active day: {s['most_active_day']}",
+                        size=14, color=ft.Colors.ON_SURFACE_VARIANT)
+            )
+
+        # ----- most watched shows -----
+        if s.get("most_watched_shows"):
+            content.controls.append(
+                ft.Text("Most watched shows", size=16, weight=ft.FontWeight.W_600))
+            for i, show in enumerate(s["most_watched_shows"], start=1):
+                b64 = api.poster_b64(show.get("poster_url"))
+                content.controls.append(
+                    ft.Container(
+                        content=ft.Row(
+                            [
+                                ft.Text(f"#{i}", size=16, weight=ft.FontWeight.BOLD,
+                                        color=ft.Colors.PRIMARY),
+                                ft.Image(src_base64=b64, width=32, height=48,
+                                         fit=ft.ImageFit.COVER, border_radius=4)
+                                if b64 else ft.Icon(ft.Icons.TV),
+                                ft.Column(
+                                    [
+                                        ft.Text(show["title"],
+                                                weight=ft.FontWeight.W_500),
+                                        ft.Text(
+                                            f"{show['episodes']} episodes · "
+                                            f"{format_watch_time(show['minutes'])}",
+                                            size=12,
+                                            color=ft.Colors.ON_SURFACE_VARIANT),
+                                    ],
+                                    spacing=0, expand=True,
+                                ),
+                            ],
+                            spacing=12,
+                        ),
+                        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                        border_radius=8,
+                        padding=10,
+                    )
+                )
+
+        # ----- ratings breakdown -----
+        dist = s.get("rating_distribution") or {}
+        if dist:
+            content.controls.append(
+                ft.Text("Your ratings", size=16, weight=ft.FontWeight.W_600))
+            max_count = max(dist.values())
+            bars = []
+            for score in range(1, 11):
+                count = dist.get(str(score), 0)
+                bars.append(
+                    ft.Row(
+                        [
+                            ft.Text(f"{score:>2}", size=12, width=24),
+                            ft.Container(
+                                width=max(4, 260 * count / max_count) if count else 2,
+                                height=10,
+                                bgcolor=ft.Colors.PRIMARY if count else ft.Colors.OUTLINE,
+                                border_radius=5,
+                            ),
+                            ft.Text(str(count) if count else "", size=12),
+                        ],
+                        spacing=8,
+                    )
+                )
+            content.controls.append(ft.Column(bars, spacing=3))
+
         if s["top_genres"]:
             content.controls.append(ft.Text("Top genres", size=16, weight=ft.FontWeight.W_600))
             content.controls.append(

@@ -2,6 +2,7 @@
 import flet as ft
 
 from api_client import ApiClient, ApiError
+from branding import logo
 
 
 def login_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -37,7 +38,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
         vertical_alignment=ft.MainAxisAlignment.CENTER,
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
-            ft.Image(src="/icon.png", width=96, height=96),
+            logo(96),
             ft.Text("Xoutaim", size=40, weight=ft.FontWeight.BOLD),
             ft.Text("Your films, shows & videos in one place", size=14),
             ft.Container(height=20),
@@ -85,7 +86,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         vertical_alignment=ft.MainAxisAlignment.CENTER,
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
-            ft.Image(src="/icon.png", width=72, height=72),
+            logo(72),
             ft.Text("Create account", size=32, weight=ft.FontWeight.BOLD),
             ft.Container(height=20),
             username,

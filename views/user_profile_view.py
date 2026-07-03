@@ -2,6 +2,7 @@
 import flet as ft
 
 from api_client import ApiClient, ApiError
+from branding import avatar
 
 STATUS_LABELS = {
     "want_to_watch": "Want to watch",
@@ -33,11 +34,11 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             subtitle.append(f"{item['episodes_watched']}{total} eps")
         if item.get("rating"):
             subtitle.append(f"★ {item['rating']}/10")
+        item_b64 = api.poster_b64(item.get("poster_url"))
         leading = (
-            ft.Image(src=api.poster_src(item["poster_url"]), width=40, height=60,
-                     fit=ft.ImageFit.COVER, border_radius=4,
-                     error_content=ft.Icon(ft.Icons.BROKEN_IMAGE))
-            if item.get("poster_url")
+            ft.Image(src_base64=item_b64, width=40, height=60,
+                     fit=ft.ImageFit.COVER, border_radius=4)
+            if item_b64
             else ft.Icon(TYPE_ICONS.get(item["media_type"], ft.Icons.APPS))
         )
         return ft.Card(
@@ -52,6 +53,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             user = api.get_user(user_id)
             items = api.user_media(user_id)
+            api.prefetch_posters([it.get("poster_url") for it in items])
         except ApiError as err:
             if err.status_code == 401:
                 api.logout()
@@ -86,9 +88,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         header = ft.Column(
             [
-                ft.CircleAvatar(
-                    content=ft.Text(user["username"][:1].upper(), size=30), radius=40
-                ),
+                avatar(user, 40),
                 ft.Text(user["username"], size=24, weight=ft.FontWeight.BOLD),
                 ft.Text(
                     f"{user['followers']} followers · {user['following']} following · "

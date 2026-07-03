@@ -2,6 +2,7 @@
 import flet as ft
 
 from api_client import ApiClient, ApiError
+from branding import logo
 from views.nav import build_navbar
 
 MEDIA_TYPES = [
@@ -60,6 +61,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         if favorites_only[0]:
             items = [it for it in items if it.get("is_favorite")]
+        api.prefetch_posters([it.get("poster_url") for it in items])
         items_column.controls.clear()
         if not items:
             items_column.controls.append(
@@ -145,11 +147,11 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 ),
             )
 
+        poster_b64 = api.poster_b64(item.get("poster_url"))
         leading = (
-            ft.Image(src=api.poster_src(item["poster_url"]), width=40, height=60,
-                     fit=ft.ImageFit.COVER, border_radius=4,
-                     error_content=ft.Icon(ft.Icons.BROKEN_IMAGE))
-            if item.get("poster_url")
+            ft.Image(src_base64=poster_b64, width=40, height=60,
+                     fit=ft.ImageFit.COVER, border_radius=4)
+            if poster_b64
             else ft.Icon(TYPE_ICONS.get(item["media_type"], ft.Icons.APPS))
         )
 
@@ -219,9 +221,9 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         title_tf = ft.TextField(label="Title", value=item.get("title", ""))
 
-        # ----- TMDB auto-fill -----
+        # ----- catalog auto-fill -----
         tmdb_query = ft.TextField(
-            label="Search TMDB",
+            label="Search the catalog",
             hint_text="Type a title, pick a result to auto-fill",
             expand=True,
             on_submit=lambda e: run_tmdb_search(),
@@ -257,12 +259,14 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 page.update()
                 return
             error_text.visible = False
+            api.prefetch_posters([r.get("poster_url") for r in results])
             tmdb_results.controls = [
                 ft.ListTile(
                     dense=True,
-                    leading=ft.Image(src=api.poster_src(r["poster_url"]), width=32, height=48,
-                                     fit=ft.ImageFit.COVER)
-                    if r.get("poster_url") else ft.Icon(ft.Icons.IMAGE_NOT_SUPPORTED),
+                    leading=ft.Image(src_base64=api.poster_b64(r["poster_url"]),
+                                     width=32, height=48, fit=ft.ImageFit.COVER)
+                    if r.get("poster_url") and api.poster_b64(r["poster_url"])
+                    else ft.Icon(ft.Icons.IMAGE_NOT_SUPPORTED),
                     title=ft.Text(f"{r['title']}" + (f" ({r['year']})" if r.get("year") else "")),
                     subtitle=ft.Text(r.get("overview") or "", max_lines=2),
                     on_click=lambda e, res=r: pick_result(res),
@@ -273,7 +277,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
 
         tmdb_row = ft.Row(
-            [tmdb_query, ft.IconButton(ft.Icons.TRAVEL_EXPLORE, tooltip="Search TMDB",
+            [tmdb_query, ft.IconButton(ft.Icons.TRAVEL_EXPLORE, tooltip="Search the catalog",
                                        on_click=lambda e: run_tmdb_search())],
             visible=item.get("media_type", "film") in ("film", "tv_show"),
         )
@@ -408,7 +412,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         route="/library",
         appbar=ft.AppBar(
             leading=ft.Container(
-                content=ft.Image(src="/icon.png", width=28, height=28),
+                content=logo(28),
                 padding=ft.padding.only(left=12),
             ),
             title=ft.Text("Xoutaim"),

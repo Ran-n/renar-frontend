@@ -1,4 +1,7 @@
 """HTTP client for the Xoutaim backend API."""
+import base64
+from concurrent.futures import ThreadPoolExecutor
+
 import httpx
 
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"
@@ -21,13 +24,40 @@ class ApiClient:
             base_url=self.base_url, timeout=15,
             limits=httpx.Limits(max_connections=10, max_keepalive_connections=5),
         )
+        self._poster_cache: dict[str, str | None] = {}
 
     def poster_src(self, url: str | None) -> str | None:
-        """Route TMDB poster URLs through the backend proxy so they always load."""
+        """Route poster URLs through the backend proxy so they always load."""
         prefix = "https://image.tmdb.org/t/p/"
         if url and url.startswith(prefix):
             return f"{self.base_url}/tmdb/image/{url[len(prefix):]}"
         return url
+
+    def poster_b64(self, url: str | None) -> str | None:
+        """Poster bytes as base64, fetched server-side (Python), never by the
+        browser — immune to ad blockers, DNS filters and CORS entirely."""
+        if not url:
+            return None
+        cached = self._poster_cache.get(url)
+        if cached is not None or url in self._poster_cache:
+            return cached
+        b64 = None
+        try:
+            resp = self._client.get(self.poster_src(url))
+            if resp.status_code == 200:
+                b64 = base64.b64encode(resp.content).decode()
+        except Exception:
+            pass
+        self._poster_cache[url] = b64
+        return b64
+
+    def prefetch_posters(self, urls: list) -> None:
+        """Warm the poster cache in parallel before building a list view."""
+        missing = [u for u in set(urls) if u and u not in self._poster_cache]
+        if not missing:
+            return
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(self.poster_b64, missing))
 
     # ---------- internals ----------
 
@@ -77,6 +107,21 @@ class ApiClient:
 
     def me(self) -> dict:
         return self._request("GET", "/auth/me")
+
+    def update_profile(
+        self,
+        username: str | None = None,
+        email: str | None = None,
+        avatar_b64: str | None = None,
+    ) -> dict:
+        payload = {}
+        if username is not None:
+            payload["username"] = username
+        if email is not None:
+            payload["email"] = email
+        if avatar_b64 is not None:
+            payload["avatar_b64"] = avatar_b64
+        return self._request("PATCH", "/auth/profile", json=payload)
 
     def change_password(self, current: str, new: str) -> None:
         self._request(

@@ -4,6 +4,7 @@ import os
 import flet as ft
 
 from api_client import ApiClient
+from themes import load_saved_theme
 from views.auth_views import login_view, register_view
 from views.detail_view import detail_view
 from views.explore_view import explore_view
@@ -17,8 +18,7 @@ from views.user_profile_view import user_profile_view
 
 def main(page: ft.Page):
     page.title = "Xoutaim"
-    page.theme_mode = ft.ThemeMode.DARK
-    page.theme = ft.Theme(color_scheme_seed=ft.Colors.DEEP_PURPLE)
+    load_saved_theme(page)
     page.window.width = 480
     page.window.height = 850
 
@@ -67,4 +67,4 @@ def main(page: ft.Page):
 
 
 if __name__ == "__main__":
-    ft.app(main, assets_dir="assets")
+    ft.app(main, assets_dir="assets", upload_dir="uploads")

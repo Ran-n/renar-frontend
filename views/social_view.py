@@ -2,7 +2,7 @@
 import flet as ft
 
 from api_client import ApiClient, ApiError
-from views.nav import build_navbar
+from branding import avatar
 
 STATUS_VERBS = {
     "want_to_watch": "wants to watch",
@@ -41,11 +41,11 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             detail_parts.append(f"{entry['episodes_watched']}{total} eps")
         if entry.get("rating"):
             detail_parts.append(f"★ {entry['rating']}/10")
+        entry_b64 = api.poster_b64(entry.get("poster_url"))
         leading = (
-            ft.Image(src=api.poster_src(entry["poster_url"]), width=40, height=60,
-                     fit=ft.ImageFit.COVER, border_radius=4,
-                     error_content=ft.Icon(ft.Icons.BROKEN_IMAGE))
-            if entry.get("poster_url") else ft.Icon(ft.Icons.MOVIE)
+            ft.Image(src_base64=entry_b64, width=40, height=60,
+                     fit=ft.ImageFit.COVER, border_radius=4)
+            if entry_b64 else ft.Icon(ft.Icons.MOVIE)
         )
         def open_user(e, uid=entry["user_id"]):
             page.session.set("profile_user_id", uid)
@@ -74,6 +74,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             feed_column.controls = [ft.Text("Cannot reach server", color=ft.Colors.RED_400)]
             page.update()
             return
+        api.prefetch_posters([e.get("poster_url") for e in entries])
         feed_column.controls = (
             [feed_tile(e) for e in entries]
             if entries
@@ -109,7 +110,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.go("/user")
 
         return ft.ListTile(
-            leading=ft.CircleAvatar(content=ft.Text(u["username"][:1].upper())),
+            leading=avatar(u, 20),
             title=ft.Text(u["username"]),
             subtitle=ft.Text(
                 f"{u['items']} saved · {u['followers']} followers"

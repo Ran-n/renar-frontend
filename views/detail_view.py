@@ -65,11 +65,11 @@ def detail_view(page: ft.Page, api: ApiClient) -> ft.View:
             on_change=lambda e: patch_item({"rating": int(e.control.value)}),
         )
 
+        poster_b64 = api.poster_b64(item.get("poster_url"))
         poster = (
-            ft.Image(src=api.poster_src(item["poster_url"]), width=110, height=165,
-                     fit=ft.ImageFit.COVER, border_radius=8,
-                     error_content=ft.Icon(ft.Icons.BROKEN_IMAGE))
-            if item.get("poster_url")
+            ft.Image(src_base64=poster_b64, width=110, height=165,
+                     fit=ft.ImageFit.COVER, border_radius=8)
+            if poster_b64
             else ft.Container(width=110, height=165, border_radius=8,
                               bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
                               content=ft.Icon(ft.Icons.MOVIE, size=40),
@@ -118,7 +118,7 @@ def detail_view(page: ft.Page, api: ApiClient) -> ft.View:
             return
         if not item.get("tmdb_id"):
             episodes_section.controls = [
-                ft.Text("Link this show to TMDB (edit → search) to track episodes.",
+                ft.Text("Link this show to the catalog (Edit → search) to track episodes.",
                         color=ft.Colors.ON_SURFACE_VARIANT),
             ]
             return
@@ -126,7 +126,7 @@ def detail_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             details = api.tmdb_details("tv_show", item["tmdb_id"])
         except Exception:
-            episodes_section.controls = [ft.Text("Could not load seasons from TMDB")]
+            episodes_section.controls = [ft.Text("Could not load seasons")]
             return
         state["seasons"] = details.get("seasons") or []
         if not state["seasons"]:

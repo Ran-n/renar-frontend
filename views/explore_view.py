@@ -12,7 +12,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
     )
     loading = ft.ProgressRing(visible=False)
     search_field = ft.TextField(
-        hint_text="Search all of TMDB…", prefix_icon=ft.Icons.SEARCH, expand=True,
+        hint_text="Search films & shows…", prefix_icon=ft.Icons.SEARCH, expand=True,
         border_radius=24, dense=True,
         on_submit=lambda e: page.run_thread(load),
     )
@@ -47,11 +47,11 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             notify("Cannot reach server", error=True)
 
     def result_card(r: dict) -> ft.Container:
+        poster_b64 = api.poster_b64(r.get("poster_url"))
         poster = (
-            ft.Image(src=api.poster_src(r["poster_url"]), fit=ft.ImageFit.COVER,
-                     border_radius=8, expand=True,
-                     error_content=ft.Icon(ft.Icons.BROKEN_IMAGE, size=40))
-            if r.get("poster_url")
+            ft.Image(src_base64=poster_b64, fit=ft.ImageFit.COVER,
+                     border_radius=8, expand=True)
+            if poster_b64
             else ft.Container(
                 content=ft.Icon(ft.Icons.IMAGE_NOT_SUPPORTED, size=40),
                 alignment=ft.alignment.center,
@@ -115,6 +115,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             notify("Cannot reach server", error=True)
             page.update()
             return
+        api.prefetch_posters([r.get("poster_url") for r in results])
         loading.visible = False
         grid.controls = [result_card(r) for r in results]
         page.update()

@@ -43,7 +43,8 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def result_card(r: dict) -> ft.Container:
         poster = (
-            ft.Image(src=r["poster_url"], fit=ft.ImageFit.COVER, border_radius=8, expand=True)
+            ft.Image(src=r["poster_url"], fit=ft.ImageFit.COVER, border_radius=8, expand=True,
+                     error_content=ft.Icon(ft.Icons.BROKEN_IMAGE, size=40))
             if r.get("poster_url")
             else ft.Container(
                 content=ft.Icon(ft.Icons.IMAGE_NOT_SUPPORTED, size=40),
@@ -111,11 +112,11 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def on_type_tab(e: ft.ControlEvent):
         state["media_type"] = "film" if e.control.selected_index == 0 else "tv_show"
-        load()
+        page.run_thread(load)
 
     def on_feed_change(e: ft.ControlEvent):
         state["feed"] = "trending" if "trending" in e.control.selected else "popular"
-        load()
+        page.run_thread(load)
 
     type_tabs = ft.Tabs(
         selected_index=0,
@@ -144,5 +145,5 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             grid,
         ],
     )
-    load()
+    page.run_thread(load)
     return view

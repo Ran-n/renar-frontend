@@ -29,6 +29,7 @@ TYPE_ICONS = {
 
 def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     selected_type: list[str | None] = [None]  # mutable holder for closures
+    favorites_only = [False]
     search_field = ft.TextField(
         label="Search titles",
         prefix_icon=ft.Icons.SEARCH,
@@ -57,6 +58,8 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             show_error("Cannot reach server")
             return
 
+        if favorites_only[0]:
+            items = [it for it in items if it.get("is_favorite")]
         items_column.controls.clear()
         if not items:
             items_column.controls.append(
@@ -97,7 +100,21 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         if item.get("rating"):
             subtitle_parts.append(f"★ {item['rating']}/10")
 
+        def toggle_favorite(e, it=item):
+            try:
+                api.update_media(it["id"], {"is_favorite": not it.get("is_favorite")})
+            except ApiError as err:
+                show_error(err.detail)
+                return
+            refresh()
+
         trailing_buttons = [
+            ft.IconButton(
+                ft.Icons.FAVORITE if item.get("is_favorite") else ft.Icons.FAVORITE_BORDER,
+                icon_color=ft.Colors.RED_400 if item.get("is_favorite") else None,
+                tooltip="Favorite",
+                on_click=toggle_favorite,
+            ),
             ft.IconButton(
                 ft.Icons.EDIT_OUTLINED,
                 tooltip="Edit",
@@ -130,16 +147,23 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         leading = (
             ft.Image(src=item["poster_url"], width=40, height=60,
-                     fit=ft.ImageFit.COVER, border_radius=4)
+                     fit=ft.ImageFit.COVER, border_radius=4,
+                     error_content=ft.Icon(ft.Icons.BROKEN_IMAGE))
             if item.get("poster_url")
             else ft.Icon(TYPE_ICONS.get(item["media_type"], ft.Icons.APPS))
         )
+
+        def open_detail(e, it=item):
+            page.session.set("detail_item_id", it["id"])
+            page.go("/detail")
+
         return ft.Card(
             content=ft.ListTile(
                 leading=leading,
                 title=ft.Text(item["title"], weight=ft.FontWeight.W_500),
                 subtitle=ft.Text(" · ".join(subtitle_parts)),
                 trailing=ft.Row(trailing_buttons, tight=True),
+                on_click=open_detail,
             )
         )
 
@@ -348,9 +372,30 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         tabs=[ft.Tab(text=label, icon=icon) for _, label, icon in MEDIA_TYPES],
     )
 
+    fav_filter_btn = ft.IconButton(
+        ft.Icons.FAVORITE_BORDER, tooltip="Show favorites only"
+    )
+
+    def toggle_fav_filter(e):
+        favorites_only[0] = not favorites_only[0]
+        fav_filter_btn.icon = (
+            ft.Icons.FAVORITE if favorites_only[0] else ft.Icons.FAVORITE_BORDER
+        )
+        fav_filter_btn.icon_color = ft.Colors.RED_400 if favorites_only[0] else None
+        refresh()
+
+    fav_filter_btn.on_click = toggle_fav_filter
+
     view = ft.View(
         route="/library",
-        appbar=ft.AppBar(title=ft.Text("Xoutaim")),
+        appbar=ft.AppBar(
+            leading=ft.Container(
+                content=ft.Image(src="/icon.png", width=28, height=28),
+                padding=ft.padding.only(left=12),
+            ),
+            title=ft.Text("Xoutaim"),
+            actions=[fav_filter_btn],
+        ),
         navigation_bar=build_navbar(page, 0),
         floating_action_button=ft.FloatingActionButton(
             icon=ft.Icons.ADD, on_click=lambda e: open_edit_dialog(None)
@@ -362,5 +407,8 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         ],
     )
 
-    refresh()
+    items_column.controls = [
+        ft.Row([ft.ProgressRing()], alignment=ft.MainAxisAlignment.CENTER)
+    ]
+    page.run_thread(refresh)
     return view

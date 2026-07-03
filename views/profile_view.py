@@ -1,9 +1,19 @@
-"""Profile view: account info, quick numbers, logout."""
+"""Profile view: account info, social counts, quick numbers, logout."""
 import flet as ft
 
 from api_client import ApiClient, ApiError
 from views.nav import build_navbar
 from views.stats_view import format_watch_time
+
+
+def _count_col(value: str, label: str) -> ft.Column:
+    return ft.Column(
+        [
+            ft.Text(value, size=20, weight=ft.FontWeight.BOLD),
+            ft.Text(label, size=12),
+        ],
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+    )
 
 
 def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -12,21 +22,28 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
-    user = None
-    s = None
-    try:
-        user = api.me()
-        s = api.stats()
-    except ApiError as err:
-        if err.status_code == 401:
-            api.logout()
-            page.go("/login")
-    except Exception:
-        pass
+    def load():
+        user = s = social = None
+        try:
+            user = api.me()
+            s = api.stats()
+            social = api.get_user(user["id"])
+        except ApiError as err:
+            if err.status_code == 401:
+                api.logout()
+                page.go("/login")
+                return
+        except Exception:
+            pass
+        content.controls.clear()
+        fill(user, s, social)
+        page.update()
 
-    if user is None:
-        content.controls.append(ft.Text("Could not load profile", color=ft.Colors.RED_400))
-    else:
+    def fill(user, s, social):
+        if user is None:
+            content.controls.append(
+                ft.Text("Could not load profile", color=ft.Colors.RED_400))
+            return
         joined = (user.get("created_at") or "")[:10]
         content.controls.extend(
             [
@@ -41,42 +58,34 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                         color=ft.Colors.ON_SURFACE_VARIANT),
             ]
         )
+        if social is not None:
+            content.controls.append(
+                ft.Row(
+                    [
+                        _count_col(str(social["followers"]), "Followers"),
+                        _count_col(str(social["following"]), "Following"),
+                    ],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    spacing=40,
+                )
+            )
         if s is not None:
             content.controls.append(
                 ft.Container(
                     content=ft.Row(
                         [
-                            ft.Column(
-                                [
-                                    ft.Text(str(s["total_items"]), size=20,
-                                            weight=ft.FontWeight.BOLD),
-                                    ft.Text("Saved", size=12),
-                                ],
-                                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                            ),
-                            ft.Column(
-                                [
-                                    ft.Text(format_watch_time(s["total_watch_minutes"]),
-                                            size=20, weight=ft.FontWeight.BOLD),
-                                    ft.Text("Watch time", size=12),
-                                ],
-                                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                            ),
-                            ft.Column(
-                                [
-                                    ft.Text(str(s["episodes_watched"]), size=20,
-                                            weight=ft.FontWeight.BOLD),
-                                    ft.Text("Episodes", size=12),
-                                ],
-                                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                            ),
+                            _count_col(str(s["total_items"]), "Saved"),
+                            _count_col(format_watch_time(s["total_watch_minutes"]),
+                                       "Watch time"),
+                            _count_col(str(s["episodes_watched"]), "Episodes"),
+                            _count_col(str(s.get("favorites", 0)), "Favorites"),
                         ],
                         alignment=ft.MainAxisAlignment.SPACE_EVENLY,
                     ),
                     bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
                     border_radius=12,
                     padding=16,
-                    width=400,
+                    width=440,
                 )
             )
         content.controls.extend(
@@ -90,10 +99,14 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             ]
         )
 
-    return ft.View(
+    view = ft.View(
         route="/profile",
         appbar=ft.AppBar(title=ft.Text("Profile")),
-        navigation_bar=build_navbar(page, 3),
+        navigation_bar=build_navbar(page, 4),
         controls=[content],
         padding=16,
     )
+    content.controls = [ft.Row([ft.ProgressRing()],
+                               alignment=ft.MainAxisAlignment.CENTER)]
+    page.run_thread(load)
+    return view

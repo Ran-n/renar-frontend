@@ -100,6 +100,89 @@ class ApiClient:
     def stats(self) -> dict:
         return self._request("GET", "/stats")
 
+    def tmdb_season(self, tmdb_id: int, season_number: int) -> list[dict]:
+        return self._request(
+            "GET", "/tmdb/season",
+            params={"tmdb_id": tmdb_id, "season_number": season_number},
+        )
+
+    # ---------- episodes ----------
+
+    def list_episodes(self, item_id: int) -> dict:
+        return self._request("GET", f"/media/{item_id}/episodes")
+
+    def set_episode(
+        self, item_id: int, season: int, episode: int,
+        watched: bool = True, rating: int | None = None,
+    ) -> dict:
+        return self._request(
+            "PUT", f"/media/{item_id}/episodes/{season}/{episode}",
+            json={"watched": watched, "rating": rating},
+        )
+
+    def bulk_episodes(
+        self, item_id: int, season: int, episodes: list[int], watched: bool = True
+    ) -> dict:
+        return self._request(
+            "POST", f"/media/{item_id}/episodes/bulk",
+            json={"season": season, "episodes": episodes, "watched": watched},
+        )
+
+    # ---------- social ----------
+
+    def search_users(self, q: str) -> list[dict]:
+        return self._request("GET", "/users/search", params={"q": q})
+
+    def get_user(self, user_id: int) -> dict:
+        return self._request("GET", f"/users/{user_id}")
+
+    def follow(self, user_id: int) -> None:
+        self._request("POST", f"/users/{user_id}/follow")
+
+    def unfollow(self, user_id: int) -> None:
+        self._request("DELETE", f"/users/{user_id}/follow")
+
+    def following(self, user_id: int) -> list[dict]:
+        return self._request("GET", f"/users/{user_id}/following")
+
+    def followers(self, user_id: int) -> list[dict]:
+        return self._request("GET", f"/users/{user_id}/followers")
+
+    def user_media(self, user_id: int) -> list[dict]:
+        return self._request("GET", f"/users/{user_id}/media")
+
+    def feed(self) -> list[dict]:
+        return self._request("GET", "/feed")
+
+    # ---------- comments ----------
+
+    def comments(self, media_type: str, tmdb_id: int | None, title: str) -> list[dict]:
+        params = {"media_type": media_type}
+        if tmdb_id:
+            params["tmdb_id"] = tmdb_id
+        else:
+            params["title"] = title
+        return self._request("GET", "/comments", params=params)
+
+    def post_comment(
+        self, media_type: str, tmdb_id: int | None, title: str, text: str
+    ) -> dict:
+        payload = {"media_type": media_type, "text": text}
+        if tmdb_id:
+            payload["tmdb_id"] = tmdb_id
+        else:
+            payload["title"] = title
+        return self._request("POST", "/comments", json=payload)
+
+    def delete_comment(self, comment_id: int) -> None:
+        self._request("DELETE", f"/comments/{comment_id}")
+
+    def like_comment(self, comment_id: int) -> None:
+        self._request("POST", f"/comments/{comment_id}/like")
+
+    def unlike_comment(self, comment_id: int) -> None:
+        self._request("DELETE", f"/comments/{comment_id}/like")
+
     def create_media(self, payload: dict) -> dict:
         return self._request("POST", "/media", json=payload)
 

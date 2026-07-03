@@ -38,19 +38,26 @@ def stat_card(value: str, label: str, icon: str, color: str) -> ft.Container:
 def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
 
-    try:
-        s = api.stats()
-    except ApiError as err:
-        if err.status_code == 401:
-            api.logout()
-            page.go("/login")
-        s = None
-    except Exception:
-        s = None
+    def load():
+        try:
+            s = api.stats()
+        except ApiError as err:
+            if err.status_code == 401:
+                api.logout()
+                page.go("/login")
+                return
+            s = None
+        except Exception:
+            s = None
+        content.controls.clear()
+        fill(s)
+        page.update()
 
-    if s is None:
-        content.controls.append(ft.Text("Could not load stats", color=ft.Colors.RED_400))
-    else:
+    def fill(s: dict | None):
+        if s is None:
+            content.controls.append(
+                ft.Text("Could not load stats", color=ft.Colors.RED_400))
+            return
         content.controls.extend(
             [
                 ft.Container(
@@ -96,6 +103,15 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
                     ],
                     spacing=12,
                 ),
+                ft.Row(
+                    [
+                        stat_card(str(s.get("favorites", 0)), "Favorites",
+                                  ft.Icons.FAVORITE, ft.Colors.PINK_300),
+                        stat_card(str(s["total_items"]), "Total saved",
+                                  ft.Icons.BOOKMARK, ft.Colors.CYAN_400),
+                    ],
+                    spacing=12,
+                ),
             ]
         )
         if s["top_genres"]:
@@ -110,10 +126,14 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
                 )
             )
 
-    return ft.View(
+    view = ft.View(
         route="/stats",
         appbar=ft.AppBar(title=ft.Text("Stats")),
-        navigation_bar=build_navbar(page, 2),
+        navigation_bar=build_navbar(page, 3),
         controls=[content],
         padding=16,
     )
+    content.controls = [ft.Row([ft.ProgressRing()],
+                               alignment=ft.MainAxisAlignment.CENTER)]
+    page.run_thread(load)
+    return view

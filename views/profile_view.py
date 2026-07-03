@@ -69,6 +69,13 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                     spacing=40,
                 )
             )
+        content.controls.append(
+            ft.FilledTonalButton(
+                "Social — feed, find people, following",
+                icon=ft.Icons.PEOPLE,
+                on_click=lambda e: page.go("/social"),
+            )
+        )
         if s is not None:
             content.controls.append(
                 ft.Container(
@@ -183,7 +190,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/profile",
         appbar=ft.AppBar(title=ft.Text("Profile")),
-        navigation_bar=build_navbar(page, 4),
+        navigation_bar=build_navbar(page, 3),
         controls=[content],
         padding=16,
     )

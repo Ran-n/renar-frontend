@@ -48,7 +48,8 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def result_card(r: dict) -> ft.Container:
         poster = (
-            ft.Image(src=r["poster_url"], fit=ft.ImageFit.COVER, border_radius=8, expand=True,
+            ft.Image(src=api.poster_src(r["poster_url"]), fit=ft.ImageFit.COVER,
+                     border_radius=8, expand=True,
                      error_content=ft.Icon(ft.Icons.BROKEN_IMAGE, size=40))
             if r.get("poster_url")
             else ft.Container(

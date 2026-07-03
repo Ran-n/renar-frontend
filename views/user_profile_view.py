@@ -34,7 +34,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         if item.get("rating"):
             subtitle.append(f"★ {item['rating']}/10")
         leading = (
-            ft.Image(src=item["poster_url"], width=40, height=60,
+            ft.Image(src=api.poster_src(item["poster_url"]), width=40, height=60,
                      fit=ft.ImageFit.COVER, border_radius=4,
                      error_content=ft.Icon(ft.Icons.BROKEN_IMAGE))
             if item.get("poster_url")

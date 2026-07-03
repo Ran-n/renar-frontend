@@ -66,7 +66,7 @@ def detail_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
 
         poster = (
-            ft.Image(src=item["poster_url"], width=110, height=165,
+            ft.Image(src=api.poster_src(item["poster_url"]), width=110, height=165,
                      fit=ft.ImageFit.COVER, border_radius=8,
                      error_content=ft.Icon(ft.Icons.BROKEN_IMAGE))
             if item.get("poster_url")

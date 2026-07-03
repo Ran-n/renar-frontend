@@ -42,7 +42,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
         if entry.get("rating"):
             detail_parts.append(f"★ {entry['rating']}/10")
         leading = (
-            ft.Image(src=entry["poster_url"], width=40, height=60,
+            ft.Image(src=api.poster_src(entry["poster_url"]), width=40, height=60,
                      fit=ft.ImageFit.COVER, border_radius=4,
                      error_content=ft.Icon(ft.Icons.BROKEN_IMAGE))
             if entry.get("poster_url") else ft.Icon(ft.Icons.MOVIE)
@@ -191,8 +191,11 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     view = ft.View(
         route="/social",
-        appbar=ft.AppBar(title=ft.Text("Social")),
-        navigation_bar=build_navbar(page, 2),
+        appbar=ft.AppBar(
+            leading=ft.IconButton(ft.Icons.ARROW_BACK,
+                                  on_click=lambda e: page.go("/profile")),
+            title=ft.Text("Social"),
+        ),
         controls=[tabs, content],
     )
     feed_column.controls = [ft.Row([ft.ProgressRing()],

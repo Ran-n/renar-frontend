@@ -16,6 +16,18 @@ class ApiClient:
         self.base_url = base_url.rstrip("/")
         self.token: str | None = None
         self.on_logout = None  # optional callback (e.g. clear stored token)
+        # one pooled client — avoids a new TCP+TLS handshake per call
+        self._client = httpx.Client(
+            base_url=self.base_url, timeout=15,
+            limits=httpx.Limits(max_connections=10, max_keepalive_connections=5),
+        )
+
+    def poster_src(self, url: str | None) -> str | None:
+        """Route TMDB poster URLs through the backend proxy so they always load."""
+        prefix = "https://image.tmdb.org/t/p/"
+        if url and url.startswith(prefix):
+            return f"{self.base_url}/tmdb/image/{url[len(prefix):]}"
+        return url
 
     # ---------- internals ----------
 
@@ -38,8 +50,7 @@ class ApiClient:
         return resp.json()
 
     def _request(self, method: str, path: str, **kwargs):
-        with httpx.Client(base_url=self.base_url, timeout=15) as client:
-            resp = client.request(method, path, headers=self._headers(), **kwargs)
+        resp = self._client.request(method, path, headers=self._headers(), **kwargs)
         return self._handle(resp)
 
     # ---------- auth ----------

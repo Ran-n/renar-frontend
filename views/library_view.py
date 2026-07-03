@@ -146,7 +146,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             )
 
         leading = (
-            ft.Image(src=item["poster_url"], width=40, height=60,
+            ft.Image(src=api.poster_src(item["poster_url"]), width=40, height=60,
                      fit=ft.ImageFit.COVER, border_radius=4,
                      error_content=ft.Icon(ft.Icons.BROKEN_IMAGE))
             if item.get("poster_url")
@@ -260,7 +260,8 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             tmdb_results.controls = [
                 ft.ListTile(
                     dense=True,
-                    leading=ft.Image(src=r["poster_url"], width=32, height=48, fit=ft.ImageFit.COVER)
+                    leading=ft.Image(src=api.poster_src(r["poster_url"]), width=32, height=48,
+                                     fit=ft.ImageFit.COVER)
                     if r.get("poster_url") else ft.Icon(ft.Icons.IMAGE_NOT_SUPPORTED),
                     title=ft.Text(f"{r['title']}" + (f" ({r['year']})" if r.get("year") else "")),
                     subtitle=ft.Text(r.get("overview") or "", max_lines=2),

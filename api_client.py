@@ -51,6 +51,22 @@ class ApiClient:
         self._poster_cache[url] = b64
         return b64
 
+    def image_b64(self, path: str | None) -> str | None:
+        """Any backend-served image (e.g. /images/<hash> avatars) as base64."""
+        if not path:
+            return None
+        if path in self._poster_cache:
+            return self._poster_cache[path]
+        b64 = None
+        try:
+            resp = self._client.get(path)
+            if resp.status_code == 200:
+                b64 = base64.b64encode(resp.content).decode()
+        except Exception:
+            pass
+        self._poster_cache[path] = b64
+        return b64
+
     def prefetch_posters(self, urls: list) -> None:
         """Warm the poster cache in parallel before building a list view."""
         missing = [u for u in set(urls) if u and u not in self._poster_cache]

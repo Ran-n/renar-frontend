@@ -110,7 +110,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.go("/user")
 
         return ft.ListTile(
-            leading=avatar(u, 20),
+            leading=avatar(u, 20, api),
             title=ft.Text(u["username"]),
             subtitle=ft.Text(
                 f"{u['items']} saved · {u['followers']} followers"

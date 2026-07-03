@@ -153,7 +153,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         user = state["user"]
         avatar_stack = ft.Stack(
             [
-                avatar(user, 56),
+                avatar(user, 56, api),
                 ft.Container(
                     content=ft.Icon(ft.Icons.PHOTO_CAMERA, size=18,
                                     color=ft.Colors.ON_PRIMARY),

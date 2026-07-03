@@ -88,7 +88,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         header = ft.Column(
             [
-                avatar(user, 40),
+                avatar(user, 40, api),
                 ft.Text(user["username"], size=24, weight=ft.FontWeight.BOLD),
                 ft.Text(
                     f"{user['followers']} followers · {user['following']} following · "

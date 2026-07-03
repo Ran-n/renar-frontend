@@ -122,7 +122,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             content=ft.Column(
                 [
                     ft.GestureDetector(
-                        content=avatar(user, 44),
+                        content=avatar(user, 44, api),
                         on_tap=lambda e: page.go("/edit-profile"),
                         mouse_cursor=ft.MouseCursor.CLICK,
                     ),

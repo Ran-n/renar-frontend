@@ -277,6 +277,9 @@ class ApiClient:
     def create_media(self, payload: dict) -> dict:
         return self._request("POST", "/media", json=payload)
 
+    def get_media(self, item_id: int) -> dict:
+        return self._request("GET", f"/media/{item_id}")
+
     def update_media(self, item_id: int, payload: dict) -> dict:
         return self._request("PATCH", f"/media/{item_id}", json=payload)
 

@@ -6,6 +6,7 @@ import flet as ft
 from api_client import ApiClient
 from themes import load_saved_theme
 from views.auth_views import login_view, register_view
+from views.catalog_detail_view import catalog_detail_view
 from views.detail_view import detail_view
 from views.edit_profile_view import edit_profile_view
 from views.explore_view import explore_view
@@ -38,6 +39,7 @@ def main(page: ft.Page):
         "/notifications": notifications_view,
         "/user": user_profile_view,
         "/edit-profile": edit_profile_view,
+        "/catalog": catalog_detail_view,
     }
 
     def route_change(e: ft.RouteChangeEvent):

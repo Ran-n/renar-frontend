@@ -67,15 +67,29 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
                                     color=ft.Colors.ON_SURFACE_VARIANT),
                             ft.Text(format_watch_time(s["total_watch_minutes"]),
                                     size=40, weight=ft.FontWeight.BOLD),
+                            ft.Row(
+                                [
+                                    ft.Icon(ft.Icons.MOVIE, size=14),
+                                    ft.Text(format_watch_time(s.get("film_minutes", 0)),
+                                            size=13),
+                                    ft.Container(width=16),
+                                    ft.Icon(ft.Icons.TV, size=14),
+                                    ft.Text(format_watch_time(s.get("tv_minutes", 0)),
+                                            size=13),
+                                ],
+                                alignment=ft.MainAxisAlignment.CENTER,
+                                spacing=4,
+                            ),
                         ],
                         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=4,
+                        spacing=6,
                     ),
                     bgcolor=ft.Colors.PRIMARY_CONTAINER,
                     border_radius=16,
                     padding=24,
                     alignment=ft.alignment.center,
                 ),
+                ft.Text("Overview", size=16, weight=ft.FontWeight.W_600),
                 ft.Row(
                     [
                         stat_card(str(s["films_watched"]), "Films watched",
@@ -114,19 +128,6 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
                 ),
             ]
         )
-        # ----- watch time split -----
-        content.controls.append(
-            ft.Row(
-                [
-                    stat_card(format_watch_time(s.get("film_minutes", 0)), "Film time",
-                              ft.Icons.LOCAL_MOVIES, ft.Colors.BLUE_300),
-                    stat_card(format_watch_time(s.get("tv_minutes", 0)), "TV time",
-                              ft.Icons.LIVE_TV, ft.Colors.GREEN_300),
-                ],
-                spacing=12,
-            )
-        )
-
         # ----- recent activity & streaks -----
         content.controls.append(
             ft.Text("Activity", size=16, weight=ft.FontWeight.W_600))
@@ -162,6 +163,8 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
         if s.get("most_watched_shows"):
             content.controls.append(
                 ft.Text("Most watched shows", size=16, weight=ft.FontWeight.W_600))
+            medals = {1: ft.Colors.AMBER_400, 2: ft.Colors.BLUE_GREY_300,
+                      3: ft.Colors.BROWN_400}
             for i, show in enumerate(s["most_watched_shows"], start=1):
                 b64 = api.poster_b64(show.get("poster_url"))
                 content.controls.append(
@@ -169,7 +172,7 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
                         content=ft.Row(
                             [
                                 ft.Text(f"#{i}", size=16, weight=ft.FontWeight.BOLD,
-                                        color=ft.Colors.PRIMARY),
+                                        color=medals.get(i, ft.Colors.ON_SURFACE_VARIANT)),
                                 ft.Image(src_base64=b64, width=32, height=48,
                                          fit=ft.ImageFit.COVER, border_radius=4)
                                 if b64 else ft.Icon(ft.Icons.TV),

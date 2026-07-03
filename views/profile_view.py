@@ -1,7 +1,4 @@
-"""Profile view: avatar, account info, social counts, appearance, account management."""
-import base64
-from pathlib import Path
-
+"""Profile view: identity header, quick numbers, and grouped settings list."""
 import flet as ft
 
 from api_client import ApiClient, ApiError
@@ -10,137 +7,80 @@ from themes import DEFAULT_THEME, THEME_KEY, THEMES, apply_theme
 from views.nav import build_navbar
 from views.stats_view import format_watch_time
 
-UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
-
 
 def _count_col(value: str, label: str) -> ft.Column:
     return ft.Column(
         [
-            ft.Text(value, size=20, weight=ft.FontWeight.BOLD),
-            ft.Text(label, size=12),
+            ft.Text(value, size=18, weight=ft.FontWeight.BOLD),
+            ft.Text(label, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
         ],
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        spacing=2,
     )
 
 
 def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
-    content = ft.Column(
-        scroll=ft.ScrollMode.AUTO, expand=True, spacing=16,
-        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-    )
+    content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=8)
 
     def notify(msg: str, error: bool = False):
         page.open(ft.SnackBar(ft.Text(msg), bgcolor=ft.Colors.RED_400 if error else None))
 
-    def load():
-        user = s = social = None
-        try:
-            user = api.me()
-            s = api.stats()
-            social = api.get_user(user["id"])
-        except ApiError as err:
-            if err.status_code == 401:
-                api.logout()
-                page.go("/login")
-                return
-        except Exception:
-            pass
-        content.controls.clear()
-        fill(user, s, social)
-        page.update()
+    def tile(icon, title, on_click, color=None, subtitle=None, trailing_chevron=True):
+        return ft.ListTile(
+            leading=ft.Icon(icon, color=color),
+            title=ft.Text(title, color=color),
+            subtitle=ft.Text(subtitle, size=12,
+                             color=ft.Colors.ON_SURFACE_VARIANT) if subtitle else None,
+            trailing=ft.Icon(ft.Icons.CHEVRON_RIGHT,
+                             color=ft.Colors.ON_SURFACE_VARIANT)
+            if trailing_chevron else None,
+            on_click=on_click,
+        )
 
-    # ---------- edit profile (username, email, picture) ----------
-
-    def open_edit_profile(user: dict):
-        username_tf = ft.TextField(label="Username", value=user["username"])
-        email_tf = ft.TextField(label="Email", value=user["email"])
-        err_text = ft.Text(color=ft.Colors.RED_400, visible=False)
-        picked_b64: list = [None]
-        pic_status = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
-
-        def send_avatar(raw: bytes):
-            picked_b64[0] = base64.b64encode(raw).decode()
-            pic_status.value = "Picture ready — press Save"
-            page.update()
-
-        def on_upload(e: ft.FilePickerUploadEvent):
-            if e.progress == 1:
-                path = UPLOAD_DIR / e.file_name
-                try:
-                    send_avatar(path.read_bytes())
-                finally:
-                    try:
-                        path.unlink()
-                    except OSError:
-                        pass
-
-        def on_pick(e: ft.FilePickerResultEvent):
-            if not e.files:
-                return
-            f = e.files[0]
-            if f.path:  # desktop: direct file access
-                try:
-                    send_avatar(Path(f.path).read_bytes())
-                except OSError:
-                    pic_status.value = "Could not read that file"
-                    page.update()
-            else:  # web: upload to the flet server first
-                pic_status.value = "Uploading…"
-                page.update()
-                picker.upload([
-                    ft.FilePickerUploadFile(
-                        f.name, upload_url=page.get_upload_url(f.name, 600)
-                    )
-                ])
-
-        picker = ft.FilePicker(on_result=on_pick, on_upload=on_upload)
-        page.overlay.append(picker)
-        page.update()
-
-        def save(e):
-            try:
-                api.update_profile(
-                    username=(username_tf.value or "").strip() or None,
-                    email=(email_tf.value or "").strip() or None,
-                    avatar_b64=picked_b64[0],
-                )
-            except ApiError as err:
-                err_text.value = err.detail
-                err_text.visible = True
-                page.update()
-                return
-            page.close(dialog)
-            notify("Profile updated")
-            load()
-
-        dialog = ft.AlertDialog(
-            title=ft.Text("Edit profile"),
+    def section(title: str, tiles: list) -> ft.Container:
+        return ft.Container(
             content=ft.Column(
                 [
-                    username_tf,
-                    email_tf,
-                    ft.Row([
-                        ft.OutlinedButton(
-                            "Choose picture", icon=ft.Icons.ADD_A_PHOTO,
-                            on_click=lambda e: picker.pick_files(
-                                allow_multiple=False,
-                                allowed_extensions=["png", "jpg", "jpeg", "webp"],
-                            ),
-                        ),
-                        pic_status,
-                    ]),
-                    err_text,
+                    ft.Container(
+                        content=ft.Text(title.upper(), size=11,
+                                        weight=ft.FontWeight.W_600,
+                                        color=ft.Colors.PRIMARY),
+                        padding=ft.padding.only(left=16, top=8),
+                    ),
+                    *tiles,
                 ],
-                tight=True, width=340,
+                spacing=0,
             ),
-            actions=[
-                ft.TextButton("Cancel", on_click=lambda e: page.close(dialog)),
-                ft.FilledButton("Save", on_click=save),
-            ],
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            border_radius=12,
+        )
+
+    # ---------- dialogs ----------
+
+    def open_theme_dialog(e):
+        try:
+            current = page.client_storage.get(THEME_KEY) or DEFAULT_THEME
+        except Exception:
+            current = DEFAULT_THEME
+
+        def on_change(e):
+            apply_theme(page, e.control.value)
+            page.close(dialog)
+            page.update()
+
+        dialog = ft.AlertDialog(
+            title=ft.Text("Theme"),
+            content=ft.RadioGroup(
+                value=current,
+                on_change=on_change,
+                content=ft.Column(
+                    [ft.Radio(value=k, label=v["label"]) for k, v in THEMES.items()],
+                    tight=True,
+                ),
+            ),
+            actions=[ft.TextButton("Close", on_click=lambda e: page.close(dialog))],
         )
         page.open(dialog)
-
-    # ---------- change password / delete account ----------
 
     def open_change_password(e):
         current_tf = ft.TextField(label="Current password", password=True,
@@ -210,92 +150,91 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             content.controls.append(
                 ft.Text("Could not load profile", color=ft.Colors.RED_400))
             return
-        joined = (user.get("created_at") or "")[:10]
 
-        try:
-            current_theme = page.client_storage.get(THEME_KEY) or DEFAULT_THEME
-        except Exception:
-            current_theme = DEFAULT_THEME
-
-        def on_theme_change(e):
-            apply_theme(page, e.control.value)
-            page.update()
-
-        theme_dd = ft.Dropdown(
-            label="Theme", width=260, value=current_theme,
-            options=[ft.dropdown.Option(k, v["label"]) for k, v in THEMES.items()],
-            on_change=on_theme_change,
+        header = ft.Container(
+            content=ft.Column(
+                [
+                    ft.GestureDetector(
+                        content=avatar(user, 44),
+                        on_tap=lambda e: page.go("/edit-profile"),
+                        mouse_cursor=ft.MouseCursor.CLICK,
+                    ),
+                    ft.Text(user["username"], size=22, weight=ft.FontWeight.BOLD),
+                    ft.Text(user["email"], size=13,
+                            color=ft.Colors.ON_SURFACE_VARIANT),
+                ],
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=4,
+            ),
+            padding=ft.padding.only(top=12, bottom=4),
+            alignment=ft.alignment.center,
         )
+        content.controls.append(header)
 
-        content.controls.extend(
-            [
-                ft.Container(height=8),
-                avatar(user, 48),
-                ft.Text(user["username"], size=26, weight=ft.FontWeight.BOLD),
-                ft.Text(user["email"], size=14, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text(f"Member since {joined}", size=12,
-                        color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.TextButton("Edit profile", icon=ft.Icons.EDIT,
-                              on_click=lambda e, u=user: open_edit_profile(u)),
-            ]
-        )
-        if social is not None:
-            content.controls.append(
-                ft.Row(
-                    [
-                        _count_col(str(social["followers"]), "Followers"),
-                        _count_col(str(social["following"]), "Following"),
-                    ],
-                    alignment=ft.MainAxisAlignment.CENTER,
-                    spacing=40,
-                )
-            )
-        content.controls.append(
-            ft.FilledTonalButton(
-                "Social — feed, find people, following",
-                icon=ft.Icons.PEOPLE,
-                on_click=lambda e: page.go("/social"),
-            )
-        )
+        numbers = []
         if s is not None:
+            numbers += [
+                _count_col(str(s["total_items"]), "Saved"),
+                _count_col(format_watch_time(s["total_watch_minutes"]), "Watched"),
+            ]
+        if social is not None:
+            numbers += [
+                _count_col(str(social["followers"]), "Followers"),
+                _count_col(str(social["following"]), "Following"),
+            ]
+        if numbers:
             content.controls.append(
                 ft.Container(
-                    content=ft.Row(
-                        [
-                            _count_col(str(s["total_items"]), "Saved"),
-                            _count_col(format_watch_time(s["total_watch_minutes"]),
-                                       "Watch time"),
-                            _count_col(str(s["episodes_watched"]), "Episodes"),
-                            _count_col(str(s.get("favorites", 0)), "Favorites"),
-                        ],
-                        alignment=ft.MainAxisAlignment.SPACE_EVENLY,
-                    ),
+                    content=ft.Row(numbers,
+                                   alignment=ft.MainAxisAlignment.SPACE_EVENLY),
                     bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
                     border_radius=12,
-                    padding=16,
-                    width=440,
+                    padding=14,
                 )
             )
-        content.controls.extend(
-            [
-                theme_dd,
-                ft.Container(height=4),
-                ft.Row(
-                    [
-                        ft.OutlinedButton("Log out", icon=ft.Icons.LOGOUT,
-                                          on_click=lambda e: (api.logout(),
-                                                              page.go("/login"))),
-                        ft.OutlinedButton("Change password", icon=ft.Icons.LOCK_OUTLINE,
-                                          on_click=open_change_password),
-                    ],
-                    alignment=ft.MainAxisAlignment.CENTER,
-                    spacing=12,
-                ),
-                ft.TextButton("Delete account", icon=ft.Icons.DELETE_FOREVER,
-                              style=ft.ButtonStyle(color=ft.Colors.RED_400),
-                              on_click=open_delete_account),
-            ]
-        )
+
+        content.controls.extend([
+            section("Account", [
+                tile(ft.Icons.PERSON_OUTLINE, "Edit profile",
+                     lambda e: page.go("/edit-profile"),
+                     subtitle="Name, email and photo"),
+                tile(ft.Icons.LOCK_OUTLINE, "Change password", open_change_password),
+            ]),
+            section("Social", [
+                tile(ft.Icons.DYNAMIC_FEED, "Activity feed",
+                     lambda e: page.go("/social")),
+                tile(ft.Icons.NOTIFICATIONS_NONE, "Notifications",
+                     lambda e: page.go("/notifications")),
+            ]),
+            section("Appearance", [
+                tile(ft.Icons.PALETTE_OUTLINED, "Theme", open_theme_dialog),
+            ]),
+            section("Session", [
+                tile(ft.Icons.LOGOUT, "Sign out",
+                     lambda e: (api.logout(), page.go("/login")),
+                     trailing_chevron=False),
+                tile(ft.Icons.DELETE_FOREVER, "Delete account",
+                     open_delete_account, color=ft.Colors.RED_400,
+                     trailing_chevron=False),
+            ]),
+        ])
+
+    def load():
+        user = s = social = None
+        try:
+            user = api.me()
+            s = api.stats()
+            social = api.get_user(user["id"])
+        except ApiError as err:
+            if err.status_code == 401:
+                api.logout()
+                page.go("/login")
+                return
+        except Exception:
+            pass
+        content.controls.clear()
+        fill(user, s, social)
+        page.update()
 
     view = ft.View(
         route="/profile",

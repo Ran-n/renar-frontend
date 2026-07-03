@@ -27,6 +27,13 @@ TYPE_ICONS = {
     "youtube": ft.Icons.PLAY_CIRCLE,
 }
 
+STATUS_COLORS = {
+    "want_to_watch": ft.Colors.BLUE_300,
+    "watching": ft.Colors.AMBER_400,
+    "completed": ft.Colors.GREEN_400,
+    "dropped": ft.Colors.RED_300,
+}
+
 
 def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     selected_type: list[str | None] = [None]  # mutable holder for closures
@@ -92,15 +99,15 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         refresh()
 
     def media_card(item: dict) -> ft.Card:
-        subtitle_parts = [STATUS_LABELS.get(item["status"], item["status"])]
+        info_parts = []
         if item.get("year"):
-            subtitle_parts.append(str(item["year"]))
+            info_parts.append(str(item["year"]))
         if item["media_type"] == "tv_show":
             eps = item.get("episodes_watched") or 0
             total = item.get("total_episodes")
-            subtitle_parts.append(f"{eps}/{total} eps" if total else f"{eps} eps")
+            info_parts.append(f"{eps}/{total} eps" if total else f"{eps} eps")
         if item.get("rating"):
-            subtitle_parts.append(f"★ {item['rating']}/10")
+            info_parts.append(f"★ {item['rating']}/10")
 
         def toggle_favorite(e, it=item):
             try:
@@ -110,61 +117,78 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 return
             refresh()
 
-        trailing_buttons = [
-            ft.IconButton(
-                ft.Icons.FAVORITE if item.get("is_favorite") else ft.Icons.FAVORITE_BORDER,
-                icon_color=ft.Colors.RED_400 if item.get("is_favorite") else None,
-                tooltip="Favorite",
+        menu_items = [
+            ft.PopupMenuItem(
+                icon=ft.Icons.FAVORITE if not item.get("is_favorite") else ft.Icons.HEART_BROKEN,
+                text="Unfavorite" if item.get("is_favorite") else "Favorite",
                 on_click=toggle_favorite,
             ),
-            ft.IconButton(
-                ft.Icons.EDIT_OUTLINED,
-                tooltip="Edit",
-                on_click=lambda e, it=item: open_edit_dialog(it),
-            ),
-            ft.IconButton(
-                ft.Icons.DELETE_OUTLINE,
-                tooltip="Delete",
-                on_click=lambda e, it=item: confirm_delete(it),
-            ),
+            ft.PopupMenuItem(icon=ft.Icons.EDIT_OUTLINED, text="Edit",
+                             on_click=lambda e, it=item: open_edit_dialog(it)),
         ]
-        if item["media_type"] == "tv_show" and item.get("status") not in ("completed", "dropped"):
-            trailing_buttons.insert(
-                0,
-                ft.IconButton(
-                    ft.Icons.PLUS_ONE,
-                    tooltip="Watched next episode",
-                    on_click=lambda e, it=item: watch_next_episode(it),
-                ),
-            )
         if item.get("url"):
-            trailing_buttons.insert(
-                0,
-                ft.IconButton(
-                    ft.Icons.OPEN_IN_NEW,
-                    tooltip="Open link",
-                    on_click=lambda e, u=item["url"]: page.launch_url(u),
-                ),
+            menu_items.append(
+                ft.PopupMenuItem(icon=ft.Icons.OPEN_IN_NEW, text="Open link",
+                                 on_click=lambda e, u=item["url"]: page.launch_url(u))
             )
+        menu_items.append(
+            ft.PopupMenuItem(icon=ft.Icons.DELETE_OUTLINE, text="Delete",
+                             on_click=lambda e, it=item: confirm_delete(it))
+        )
+
+        trailing_controls = []
+        if item["media_type"] == "tv_show" and item.get("status") not in ("completed", "dropped"):
+            trailing_controls.append(
+                ft.IconButton(ft.Icons.PLUS_ONE, tooltip="Watched next episode",
+                              icon_color=ft.Colors.PRIMARY,
+                              on_click=lambda e, it=item: watch_next_episode(it))
+            )
+        trailing_controls.append(ft.PopupMenuButton(items=menu_items))
 
         poster_b64 = api.poster_b64(item.get("poster_url"))
         leading = (
-            ft.Image(src_base64=poster_b64, width=40, height=60,
-                     fit=ft.ImageFit.COVER, border_radius=4)
+            ft.Image(src_base64=poster_b64, width=44, height=66,
+                     fit=ft.ImageFit.COVER, border_radius=6)
             if poster_b64
-            else ft.Icon(TYPE_ICONS.get(item["media_type"], ft.Icons.APPS))
+            else ft.Container(
+                width=44, height=66, border_radius=6,
+                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                content=ft.Icon(TYPE_ICONS.get(item["media_type"], ft.Icons.APPS),
+                                size=20),
+                alignment=ft.alignment.center,
+            )
         )
 
         def open_detail(e, it=item):
             page.session.set("detail_item_id", it["id"])
             page.go("/detail")
 
+        status_color = STATUS_COLORS.get(item["status"], ft.Colors.ON_SURFACE_VARIANT)
+        title_row = ft.Row(
+            [
+                ft.Text(item["title"], weight=ft.FontWeight.W_500, expand=True,
+                        max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+                ft.Icon(ft.Icons.FAVORITE, size=14, color=ft.Colors.RED_400)
+                if item.get("is_favorite") else ft.Container(),
+            ],
+            spacing=6,
+        )
+        subtitle_row = ft.Row(
+            [
+                ft.Container(width=8, height=8, border_radius=4, bgcolor=status_color),
+                ft.Text(STATUS_LABELS.get(item["status"], item["status"]),
+                        size=12, color=status_color),
+                ft.Text(" · ".join(info_parts), size=12,
+                        color=ft.Colors.ON_SURFACE_VARIANT),
+            ],
+            spacing=6,
+        )
         return ft.Card(
             content=ft.ListTile(
                 leading=leading,
-                title=ft.Text(item["title"], weight=ft.FontWeight.W_500),
-                subtitle=ft.Text(" · ".join(subtitle_parts)),
-                trailing=ft.Row(trailing_buttons, tight=True),
+                title=title_row,
+                subtitle=subtitle_row,
+                trailing=ft.Row(trailing_controls, tight=True),
                 on_click=open_detail,
             )
         )

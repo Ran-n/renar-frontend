@@ -86,6 +86,20 @@ class ApiClient:
             "GET", "/tmdb/search", params={"query": query, "media_type": media_type}
         )
 
+    def tmdb_trending(self, media_type: str) -> list[dict]:
+        return self._request("GET", "/tmdb/trending", params={"media_type": media_type})
+
+    def tmdb_popular(self, media_type: str) -> list[dict]:
+        return self._request("GET", "/tmdb/popular", params={"media_type": media_type})
+
+    def tmdb_details(self, media_type: str, tmdb_id: int) -> dict:
+        return self._request(
+            "GET", "/tmdb/details", params={"media_type": media_type, "tmdb_id": tmdb_id}
+        )
+
+    def stats(self) -> dict:
+        return self._request("GET", "/stats")
+
     def create_media(self, payload: dict) -> dict:
         return self._request("POST", "/media", json=payload)
 

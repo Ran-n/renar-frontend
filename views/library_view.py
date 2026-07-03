@@ -1,7 +1,8 @@
-"""Main library view: browse, filter, add, edit and delete saved media."""
+"""Library view: browse, filter, add, edit and delete saved media."""
 import flet as ft
 
 from api_client import ApiClient, ApiError
+from views.nav import build_navbar
 
 MEDIA_TYPES = [
     (None, "All", ft.Icons.APPS),
@@ -70,14 +71,29 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 items_column.controls.append(media_card(item))
         page.update()
 
+    def watch_next_episode(item: dict):
+        eps = (item.get("episodes_watched") or 0) + 1
+        payload = {"episodes_watched": eps}
+        if item.get("status") == "want_to_watch":
+            payload["status"] = "watching"
+        # finished the show? mark completed
+        if item.get("total_episodes") and eps >= item["total_episodes"]:
+            payload["status"] = "completed"
+        try:
+            api.update_media(item["id"], payload)
+        except ApiError as err:
+            show_error(err.detail)
+            return
+        refresh()
+
     def media_card(item: dict) -> ft.Card:
         subtitle_parts = [STATUS_LABELS.get(item["status"], item["status"])]
         if item.get("year"):
             subtitle_parts.append(str(item["year"]))
-        if item["media_type"] == "tv_show" and item.get("current_season"):
-            subtitle_parts.append(
-                f"S{item['current_season']:02d}E{item.get('current_episode') or 0:02d}"
-            )
+        if item["media_type"] == "tv_show":
+            eps = item.get("episodes_watched") or 0
+            total = item.get("total_episodes")
+            subtitle_parts.append(f"{eps}/{total} eps" if total else f"{eps} eps")
         if item.get("rating"):
             subtitle_parts.append(f"★ {item['rating']}/10")
 
@@ -93,6 +109,15 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 on_click=lambda e, it=item: confirm_delete(it),
             ),
         ]
+        if item["media_type"] == "tv_show" and item.get("status") not in ("completed", "dropped"):
+            trailing_buttons.insert(
+                0,
+                ft.IconButton(
+                    ft.Icons.PLUS_ONE,
+                    tooltip="Watched next episode",
+                    on_click=lambda e, it=item: watch_next_episode(it),
+                ),
+            )
         if item.get("url"):
             trailing_buttons.insert(
                 0,
@@ -142,7 +167,14 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     def open_edit_dialog(item: dict | None):
         is_new = item is None
         item = item or {}
-        poster_holder = [item.get("poster_url")]  # filled by TMDB picks
+        # TMDB metadata filled by picking a search result
+        meta = {
+            "poster_url": item.get("poster_url"),
+            "tmdb_id": item.get("tmdb_id"),
+            "runtime_minutes": item.get("runtime_minutes"),
+            "total_episodes": item.get("total_episodes"),
+            "genres": item.get("genres"),
+        }
 
         def on_type_change(e=None):
             searchable = type_dd.value in ("film", "tv_show")
@@ -176,7 +208,16 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             title_tf.value = r["title"]
             if r.get("year"):
                 year_tf.value = str(r["year"])
-            poster_holder[0] = r.get("poster_url")
+            meta["poster_url"] = r.get("poster_url")
+            meta["tmdb_id"] = r.get("tmdb_id")
+            if r.get("tmdb_id"):
+                try:
+                    details = api.tmdb_details(type_dd.value, r["tmdb_id"])
+                    meta["runtime_minutes"] = details.get("runtime_minutes")
+                    meta["total_episodes"] = details.get("total_episodes")
+                    meta["genres"] = details.get("genres")
+                except Exception:
+                    pass  # metadata is optional; keep whatever we have
             tmdb_results.visible = False
             page.update()
 
@@ -211,6 +252,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                                        on_click=lambda e: run_tmdb_search())],
             visible=item.get("media_type", "film") in ("film", "tv_show"),
         )
+
         year_tf = ft.TextField(
             label="Year", value=str(item.get("year") or ""), width=120,
             keyboard_type=ft.KeyboardType.NUMBER,
@@ -227,13 +269,9 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             options=[ft.dropdown.Option(str(i), f"{i}/10") for i in range(1, 11)],
             width=120,
         )
-        season_tf = ft.TextField(
-            label="Season", value=str(item.get("current_season") or ""), width=100,
-            keyboard_type=ft.KeyboardType.NUMBER,
-        )
-        episode_tf = ft.TextField(
-            label="Episode", value=str(item.get("current_episode") or ""), width=100,
-            keyboard_type=ft.KeyboardType.NUMBER,
+        episodes_tf = ft.TextField(
+            label="Episodes watched", value=str(item.get("episodes_watched") or ""),
+            width=160, keyboard_type=ft.KeyboardType.NUMBER,
         )
         notes_tf = ft.TextField(label="Notes", value=item.get("notes") or "", multiline=True)
         error_text = ft.Text(color=ft.Colors.RED_400, visible=False)
@@ -251,13 +289,12 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             payload = {
                 "title": title_tf.value.strip(),
                 "year": parse_int(year_tf),
-                "poster_url": poster_holder[0],
                 "url": (url_tf.value or "").strip() or None,
                 "status": status_dd.value,
                 "rating": int(rating_dd.value) if rating_dd.value else None,
                 "notes": (notes_tf.value or "").strip() or None,
-                "current_season": parse_int(season_tf),
-                "current_episode": parse_int(episode_tf),
+                "episodes_watched": parse_int(episodes_tf) or 0,
+                **meta,
             }
             try:
                 if is_new:
@@ -284,7 +321,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                     ft.Row([year_tf, rating_dd]),
                     url_tf,
                     status_dd,
-                    ft.Row([season_tf, episode_tf]),
+                    episodes_tf,
                     notes_tf,
                     error_text,
                 ],
@@ -311,18 +348,10 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         tabs=[ft.Tab(text=label, icon=icon) for _, label, icon in MEDIA_TYPES],
     )
 
-    def do_logout(e):
-        api.logout()
-        page.go("/login")
-
     view = ft.View(
         route="/library",
-        appbar=ft.AppBar(
-            title=ft.Text("Xoutaim"),
-            actions=[
-                ft.IconButton(ft.Icons.LOGOUT, tooltip="Log out", on_click=do_logout),
-            ],
-        ),
+        appbar=ft.AppBar(title=ft.Text("Xoutaim")),
+        navigation_bar=build_navbar(page, 0),
         floating_action_button=ft.FloatingActionButton(
             icon=ft.Icons.ADD, on_click=lambda e: open_edit_dialog(None)
         ),

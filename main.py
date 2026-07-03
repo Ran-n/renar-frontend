@@ -1,5 +1,11 @@
 """Xoutaim frontend — Flet app (desktop, web and mobile)."""
 import os
+import secrets
+
+# Flet web signs upload URLs with this; without it, file uploads
+# (profile pictures) fail silently. Random per process is fine —
+# the same process signs and verifies.
+os.environ.setdefault("FLET_SECRET_KEY", secrets.token_hex(16))
 
 import flet as ft
 

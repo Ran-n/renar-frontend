@@ -110,39 +110,6 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         page.open(dialog)
 
-    def open_delete_account(e):
-        err_text = ft.Text(color=ft.Colors.RED_400, visible=False)
-
-        def do_delete(e):
-            try:
-                api.delete_account()
-            except ApiError as err:
-                err_text.value = err.detail
-                err_text.visible = True
-                page.update()
-                return
-            page.close(dialog)
-            page.go("/login")
-
-        dialog = ft.AlertDialog(
-            title=ft.Text("Delete account?"),
-            content=ft.Column(
-                [
-                    ft.Text("This permanently removes your account, library, "
-                            "episode history, comments and follows. There is no undo."),
-                    err_text,
-                ],
-                tight=True, width=320,
-            ),
-            actions=[
-                ft.TextButton("Cancel", on_click=lambda e: page.close(dialog)),
-                ft.TextButton("Delete forever",
-                              style=ft.ButtonStyle(color=ft.Colors.RED_400),
-                              on_click=do_delete),
-            ],
-        )
-        page.open(dialog)
-
     # ---------- layout ----------
 
     def fill(user, s, social):
@@ -212,9 +179,6 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             section("Session", [
                 tile(ft.Icons.LOGOUT, "Sign out",
                      lambda e: (api.logout(), page.go("/login")),
-                     trailing_chevron=False),
-                tile(ft.Icons.DELETE_FOREVER, "Delete account",
-                     open_delete_account, color=ft.Colors.RED_400,
                      trailing_chevron=False),
             ]),
         ])

@@ -88,13 +88,94 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                     width=440,
                 )
             )
+        def open_change_password(e):
+            current_tf = ft.TextField(label="Current password", password=True,
+                                      can_reveal_password=True)
+            new_tf = ft.TextField(label="New password (min 8 chars)", password=True,
+                                  can_reveal_password=True)
+            err_text = ft.Text(color=ft.Colors.RED_400, visible=False)
+
+            def save(e):
+                try:
+                    api.change_password(current_tf.value or "", new_tf.value or "")
+                except ApiError as err:
+                    err_text.value = err.detail
+                    err_text.visible = True
+                    page.update()
+                    return
+                page.close(dialog)
+                page.open(ft.SnackBar(ft.Text("Password changed")))
+
+            dialog = ft.AlertDialog(
+                title=ft.Text("Change password"),
+                content=ft.Column([current_tf, new_tf, err_text], tight=True, width=320),
+                actions=[
+                    ft.TextButton("Cancel", on_click=lambda e: page.close(dialog)),
+                    ft.FilledButton("Save", on_click=save),
+                ],
+            )
+            page.open(dialog)
+
+        def open_delete_account(e):
+            err_text = ft.Text(color=ft.Colors.RED_400, visible=False)
+
+            def do_delete(e):
+                try:
+                    api.delete_account()
+                except ApiError as err:
+                    err_text.value = err.detail
+                    err_text.visible = True
+                    page.update()
+                    return
+                page.close(dialog)
+                page.go("/login")
+
+            dialog = ft.AlertDialog(
+                title=ft.Text("Delete account?"),
+                content=ft.Column(
+                    [
+                        ft.Text("This permanently removes your account, library, "
+                                "episode history, comments and follows. "
+                                "There is no undo."),
+                        err_text,
+                    ],
+                    tight=True, width=320,
+                ),
+                actions=[
+                    ft.TextButton("Cancel", on_click=lambda e: page.close(dialog)),
+                    ft.TextButton(
+                        "Delete forever",
+                        style=ft.ButtonStyle(color=ft.Colors.RED_400),
+                        on_click=do_delete,
+                    ),
+                ],
+            )
+            page.open(dialog)
+
         content.controls.extend(
             [
                 ft.Container(height=8),
-                ft.OutlinedButton(
-                    "Log out",
-                    icon=ft.Icons.LOGOUT,
-                    on_click=lambda e: (api.logout(), page.go("/login")),
+                ft.Row(
+                    [
+                        ft.OutlinedButton(
+                            "Log out",
+                            icon=ft.Icons.LOGOUT,
+                            on_click=lambda e: (api.logout(), page.go("/login")),
+                        ),
+                        ft.OutlinedButton(
+                            "Change password",
+                            icon=ft.Icons.LOCK_OUTLINE,
+                            on_click=open_change_password,
+                        ),
+                    ],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    spacing=12,
+                ),
+                ft.TextButton(
+                    "Delete account",
+                    icon=ft.Icons.DELETE_FOREVER,
+                    style=ft.ButtonStyle(color=ft.Colors.RED_400),
+                    on_click=open_delete_account,
                 ),
             ]
         )

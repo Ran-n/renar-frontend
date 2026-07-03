@@ -47,12 +47,17 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
                      error_content=ft.Icon(ft.Icons.BROKEN_IMAGE))
             if entry.get("poster_url") else ft.Icon(ft.Icons.MOVIE)
         )
+        def open_user(e, uid=entry["user_id"]):
+            page.session.set("profile_user_id", uid)
+            page.go("/user")
+
         return ft.Card(
             content=ft.ListTile(
                 leading=leading,
                 title=ft.Text(f"{entry['username']} {verb} {entry['title']}",
                               size=14, weight=ft.FontWeight.W_500),
                 subtitle=ft.Text(" · ".join(detail_parts) or entry["updated_at"][:10]),
+                on_click=open_user,
             )
         )
 
@@ -98,6 +103,11 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
         button = ft.OutlinedButton(
             "Unfollow" if u["is_following"] else "Follow", on_click=toggle
         )
+
+        def open_user(e, uid=u["id"]):
+            page.session.set("profile_user_id", uid)
+            page.go("/user")
+
         return ft.ListTile(
             leading=ft.CircleAvatar(content=ft.Text(u["username"][:1].upper())),
             title=ft.Text(u["username"]),
@@ -105,6 +115,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
                 f"{u['items']} saved · {u['followers']} followers"
             ),
             trailing=button,
+            on_click=open_user,
         )
 
     def do_search():

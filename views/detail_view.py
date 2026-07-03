@@ -46,6 +46,13 @@ def detail_view(page: ft.Page, api: ApiClient) -> ft.View:
         fav_button.icon_color = ft.Colors.RED_400 if item["is_favorite"] else None
         fav_button.on_click = toggle_favorite
 
+        link_row = []
+        if item.get("url"):
+            link_row.append(
+                ft.TextButton("Open link", icon=ft.Icons.OPEN_IN_NEW,
+                              on_click=lambda e, u=item["url"]: page.launch_url(u))
+            )
+
         status_dd = ft.Dropdown(
             label="Status", value=item["status"], width=180,
             options=[ft.dropdown.Option(v, lbl) for v, lbl in STATUSES],
@@ -78,6 +85,7 @@ def detail_view(page: ft.Page, api: ApiClient) -> ft.View:
                         color=ft.Colors.ON_SURFACE_VARIANT),
                 ft.Row([status_dd, rating_dd], wrap=True),
                 summary_text,
+                *link_row,
             ],
             spacing=6, expand=True,
         )

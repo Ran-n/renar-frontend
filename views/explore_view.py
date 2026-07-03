@@ -11,6 +11,11 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         expand=True, max_extent=150, child_aspect_ratio=0.52, spacing=10, run_spacing=10
     )
     loading = ft.ProgressRing(visible=False)
+    search_field = ft.TextField(
+        hint_text="Search all of TMDB…", prefix_icon=ft.Icons.SEARCH, expand=True,
+        border_radius=24, dense=True,
+        on_submit=lambda e: page.run_thread(load),
+    )
 
     def notify(msg: str, error: bool = False):
         page.open(ft.SnackBar(
@@ -88,7 +93,10 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         grid.controls.clear()
         page.update()
         try:
-            if state["feed"] == "trending":
+            query = (search_field.value or "").strip()
+            if query:
+                results = api.tmdb_search(query, state["media_type"])
+            elif state["feed"] == "trending":
                 results = api.tmdb_trending(state["media_type"])
             else:
                 results = api.tmdb_popular(state["media_type"])
@@ -140,6 +148,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         appbar=ft.AppBar(title=ft.Text("Explore")),
         navigation_bar=build_navbar(page, 1),
         controls=[
+            ft.Container(content=search_field, padding=ft.padding.symmetric(horizontal=10)),
             type_tabs,
             ft.Row([feed_selector, loading], alignment=ft.MainAxisAlignment.CENTER),
             grid,

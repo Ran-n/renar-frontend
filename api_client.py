@@ -15,6 +15,7 @@ class ApiClient:
     def __init__(self, base_url: str = DEFAULT_BASE_URL):
         self.base_url = base_url.rstrip("/")
         self.token: str | None = None
+        self.on_logout = None  # optional callback (e.g. clear stored token)
 
     # ---------- internals ----------
 
@@ -60,9 +61,21 @@ class ApiClient:
 
     def logout(self) -> None:
         self.token = None
+        if self.on_logout:
+            self.on_logout()
 
     def me(self) -> dict:
         return self._request("GET", "/auth/me")
+
+    def change_password(self, current: str, new: str) -> None:
+        self._request(
+            "POST", "/auth/change_password",
+            json={"current_password": current, "new_password": new},
+        )
+
+    def delete_account(self) -> None:
+        self._request("DELETE", "/auth/me")
+        self.logout()
 
     # ---------- media ----------
 

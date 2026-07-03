@@ -12,6 +12,7 @@ from views.notifications_view import notifications_view
 from views.profile_view import profile_view
 from views.social_view import social_view
 from views.stats_view import stats_view
+from views.user_profile_view import user_profile_view
 
 
 def main(page: ft.Page):
@@ -23,6 +24,9 @@ def main(page: ft.Page):
 
     api = ApiClient(base_url=os.environ.get("XOUTAIM_API_URL", "http://127.0.0.1:8000"))
 
+    TOKEN_KEY = "xoutaim.token"
+    api.on_logout = lambda: page.client_storage.remove(TOKEN_KEY)
+
     routes = {
         "/library": library_view,
         "/explore": explore_view,
@@ -31,6 +35,7 @@ def main(page: ft.Page):
         "/profile": profile_view,
         "/detail": detail_view,
         "/notifications": notifications_view,
+        "/user": user_profile_view,
     }
 
     def route_change(e: ft.RouteChangeEvent):
@@ -46,6 +51,18 @@ def main(page: ft.Page):
         page.update()
 
     page.on_route_change = route_change
+
+    # restore a previous session so refreshes/restarts don't log the user out
+    saved = page.client_storage.get(TOKEN_KEY)
+    if saved:
+        api.token = saved
+        try:
+            api.me()
+            page.go("/library")
+            return
+        except Exception:
+            api.token = None
+            page.client_storage.remove(TOKEN_KEY)
     page.go("/login")
 
 

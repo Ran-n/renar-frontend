@@ -4,6 +4,19 @@ Flet app (desktop, web and mobile) for Xoutaim — save and track films, TV show
 
 Requires the [backend](../backend) running (default `http://127.0.0.1:8000`).
 
+## Features
+
+- **Library** — watch status, per-episode season tracking with checkboxes,
+  favorites, posters, search and type filters
+- **Explore** — TMDB trending/popular feeds plus full TMDB search, one-tap add
+- **Social** — activity feed, find & follow users, view their profiles/libraries,
+  comments with likes on every title
+- **Ratings** — grade shows/films 1-10, rate individual episodes; shows get a
+  combined score (average of your overall grade and your episode average)
+- **Stats** — TV Time-style watch time totals, counts, top genres
+- **Notifications** — bell with unread badge; alerts when tracked shows air new episodes
+- **Account** — persistent login across restarts, change password, delete account
+
 ## Setup
 
 ```powershell

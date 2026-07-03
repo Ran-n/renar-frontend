@@ -21,6 +21,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
             return
         try:
             api.login(username.value.strip(), password.value)
+            page.client_storage.set("xoutaim.token", api.token)
             page.go("/library")
         except ApiError as err:
             error_text.value = err.detail
@@ -68,6 +69,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             api.register(username.value.strip(), email.value.strip(), password.value)
             api.login(username.value.strip(), password.value)
+            page.client_storage.set("xoutaim.token", api.token)
             page.go("/library")
         except ApiError as err:
             error_text.value = err.detail

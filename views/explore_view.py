@@ -65,9 +65,12 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             if r.get("vote_average") else ft.Text("", size=11)
         )
         def open_catalog(e, res=r):
-            page.session.set("catalog_item", res)
-            page.session.set("catalog_media_type", state["media_type"])
-            page.go("/catalog")
+            page.session.set("title_ctx", {
+                "catalog": res,
+                "media_type": state["media_type"],
+                "back": "/explore",
+            })
+            page.go("/title")
 
         return ft.Container(
             on_click=open_catalog,

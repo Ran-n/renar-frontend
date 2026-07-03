@@ -39,9 +39,11 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     selected_type: list[str | None] = [None]  # mutable holder for closures
     favorites_only = [False]
     search_field = ft.TextField(
-        label="Search titles",
+        hint_text="Search your library…",
         prefix_icon=ft.Icons.SEARCH,
         expand=True,
+        border_radius=24,
+        dense=True,
         on_submit=lambda e: refresh(),
     )
     items_column = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
@@ -160,8 +162,8 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
 
         def open_detail(e, it=item):
-            page.session.set("detail_item_id", it["id"])
-            page.go("/detail")
+            page.session.set("title_ctx", {"item_id": it["id"], "back": "/library"})
+            page.go("/title")
 
         status_color = STATUS_COLORS.get(item["status"], ft.Colors.ON_SURFACE_VARIANT)
         title_row = ft.Row(

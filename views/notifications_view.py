@@ -18,8 +18,9 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
                 except Exception:
                     pass
             if n.get("media_item_id"):
-                page.session.set("detail_item_id", n["media_item_id"])
-                page.go("/detail")
+                page.session.set("title_ctx", {"item_id": n["media_item_id"],
+                                               "back": "/notifications"})
+                page.go("/title")
             else:
                 load()
 

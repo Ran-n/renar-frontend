@@ -81,6 +81,11 @@ class ApiClient:
             params["search"] = search
         return self._request("GET", "/media", params=params)
 
+    def tmdb_search(self, query: str, media_type: str) -> list[dict]:
+        return self._request(
+            "GET", "/tmdb/search", params={"query": query, "media_type": media_type}
+        )
+
     def create_media(self, payload: dict) -> dict:
         return self._request("POST", "/media", json=payload)
 

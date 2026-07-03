@@ -103,9 +103,15 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 ),
             )
 
+        leading = (
+            ft.Image(src=item["poster_url"], width=40, height=60,
+                     fit=ft.ImageFit.COVER, border_radius=4)
+            if item.get("poster_url")
+            else ft.Icon(TYPE_ICONS.get(item["media_type"], ft.Icons.APPS))
+        )
         return ft.Card(
             content=ft.ListTile(
-                leading=ft.Icon(TYPE_ICONS.get(item["media_type"], ft.Icons.APPS)),
+                leading=leading,
                 title=ft.Text(item["title"], weight=ft.FontWeight.W_500),
                 subtitle=ft.Text(" · ".join(subtitle_parts)),
                 trailing=ft.Row(trailing_buttons, tight=True),
@@ -136,6 +142,13 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     def open_edit_dialog(item: dict | None):
         is_new = item is None
         item = item or {}
+        poster_holder = [item.get("poster_url")]  # filled by TMDB picks
+
+        def on_type_change(e=None):
+            searchable = type_dd.value in ("film", "tv_show")
+            tmdb_row.visible = searchable
+            tmdb_results.visible = False
+            page.update()
 
         type_dd = ft.Dropdown(
             label="Type",
@@ -146,8 +159,58 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 ft.dropdown.Option("youtube", "YouTube video"),
             ],
             disabled=not is_new,
+            on_change=on_type_change,
         )
         title_tf = ft.TextField(label="Title", value=item.get("title", ""))
+
+        # ----- TMDB auto-fill -----
+        tmdb_query = ft.TextField(
+            label="Search TMDB",
+            hint_text="Type a title, pick a result to auto-fill",
+            expand=True,
+            on_submit=lambda e: run_tmdb_search(),
+        )
+        tmdb_results = ft.Column(spacing=0, visible=False, scroll=ft.ScrollMode.AUTO, height=180)
+
+        def pick_result(r: dict):
+            title_tf.value = r["title"]
+            if r.get("year"):
+                year_tf.value = str(r["year"])
+            poster_holder[0] = r.get("poster_url")
+            tmdb_results.visible = False
+            page.update()
+
+        def run_tmdb_search():
+            query = (tmdb_query.value or "").strip() or (title_tf.value or "").strip()
+            if not query:
+                return
+            try:
+                results = api.tmdb_search(query, type_dd.value)
+            except ApiError as err:
+                error_text.value = err.detail
+                error_text.visible = True
+                page.update()
+                return
+            error_text.visible = False
+            tmdb_results.controls = [
+                ft.ListTile(
+                    dense=True,
+                    leading=ft.Image(src=r["poster_url"], width=32, height=48, fit=ft.ImageFit.COVER)
+                    if r.get("poster_url") else ft.Icon(ft.Icons.IMAGE_NOT_SUPPORTED),
+                    title=ft.Text(f"{r['title']}" + (f" ({r['year']})" if r.get("year") else "")),
+                    subtitle=ft.Text(r.get("overview") or "", max_lines=2),
+                    on_click=lambda e, res=r: pick_result(res),
+                )
+                for r in results
+            ] or [ft.ListTile(title=ft.Text("No results"))]
+            tmdb_results.visible = True
+            page.update()
+
+        tmdb_row = ft.Row(
+            [tmdb_query, ft.IconButton(ft.Icons.TRAVEL_EXPLORE, tooltip="Search TMDB",
+                                       on_click=lambda e: run_tmdb_search())],
+            visible=item.get("media_type", "film") in ("film", "tv_show"),
+        )
         year_tf = ft.TextField(
             label="Year", value=str(item.get("year") or ""), width=120,
             keyboard_type=ft.KeyboardType.NUMBER,
@@ -188,6 +251,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             payload = {
                 "title": title_tf.value.strip(),
                 "year": parse_int(year_tf),
+                "poster_url": poster_holder[0],
                 "url": (url_tf.value or "").strip() or None,
                 "status": status_dd.value,
                 "rating": int(rating_dd.value) if rating_dd.value else None,
@@ -214,6 +278,8 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             content=ft.Column(
                 [
                     type_dd,
+                    tmdb_row,
+                    tmdb_results,
                     title_tf,
                     ft.Row([year_tf, rating_dd]),
                     url_tf,

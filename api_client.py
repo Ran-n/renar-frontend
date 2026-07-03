@@ -217,6 +217,20 @@ class ApiClient:
     def youtube_resolve(self, url: str) -> dict:
         return self._request("GET", "/youtube/resolve", params={"url": url})
 
+    # ---------- tv time import ----------
+
+    def import_tvtime(self, zip_bytes: bytes, filename: str) -> dict:
+        resp = self._client.post(
+            "/import/tvtime",
+            files={"file": (filename, zip_bytes, "application/zip")},
+            headers=self._headers(),
+            timeout=300,  # big uploads
+        )
+        return self._handle(resp)
+
+    def import_tvtime_status(self) -> dict:
+        return self._request("GET", "/import/tvtime/status")
+
     def tmdb_season(self, tmdb_id: int, season_number: int) -> list[dict]:
         return self._request(
             "GET", "/tmdb/season",

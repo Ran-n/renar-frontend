@@ -1,4 +1,4 @@
-"""Explore view: trending and popular films/shows from TMDB, one-tap add."""
+"""Explore view: trending/popular films & shows (TMDB) and books (Open Library), one-tap add."""
 import flet as ft
 
 from api_client import ApiClient, ApiError
@@ -12,7 +12,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
     )
     loading = ft.ProgressRing(visible=False)
     search_field = ft.TextField(
-        hint_text="Search films & shows…", prefix_icon=ft.Icons.SEARCH, expand=True,
+        hint_text="Search films, shows & books…", prefix_icon=ft.Icons.SEARCH, expand=True,
         border_radius=24, dense=True,
         on_submit=lambda e: page.run_thread(load),
     )

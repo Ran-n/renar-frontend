@@ -1,6 +1,6 @@
 # Xoutaim Frontend
 
-Flet app (desktop, web and mobile) for Xoutaim — save and track films, TV shows and YouTube videos.
+Flet app (desktop, web and mobile) for Xoutaim — save and track films, TV shows, books and YouTube videos.
 
 Requires the [backend](../xoutaim-backend) running (default `http://127.0.0.1:8000`).
 
@@ -8,7 +8,8 @@ Requires the [backend](../xoutaim-backend) running (default `http://127.0.0.1:80
 
 - **Library** — watch status, per-episode season tracking with checkboxes,
   favorites, posters, search and type filters
-- **Explore** — TMDB trending/popular feeds plus full TMDB search, one-tap add
+- **Explore** — TMDB trending/popular feeds and search for films/shows, Open Library
+  trending/search for books, one-tap add
 - **Social** — activity feed, find & follow users, view their profiles/libraries,
   comments with likes on every title
 - **Ratings** — grade shows/films 1-10, rate individual episodes; shows get a

@@ -239,7 +239,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     def open_edit_dialog(item: dict | None):
         is_new = item is None
         item = item or {}
-        # TMDB metadata filled by picking a search result
+        # catalog metadata filled by picking a search result (TMDB for films/shows, Open Library for books)
         meta = {
             "poster_url": item.get("poster_url"),
             "tmdb_id": item.get("tmdb_id"),

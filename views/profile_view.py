@@ -166,6 +166,9 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                      lambda e: page.go("/edit-profile"),
                      subtitle="Name, email and photo"),
                 tile(ft.Icons.LOCK_OUTLINE, "Change password", open_change_password),
+                tile(ft.Icons.MOVE_TO_INBOX, "Import from TV Time",
+                     lambda e: page.go("/import-tvtime"),
+                     subtitle="Upload your GDPR export zip"),
             ]),
             section("Social", [
                 tile(ft.Icons.DYNAMIC_FEED, "Activity feed",

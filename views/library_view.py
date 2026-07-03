@@ -3,28 +3,22 @@ import flet as ft
 
 from api_client import ApiClient, ApiError
 from branding import logo
+from media_labels import status_label, status_options
 from views.nav import build_navbar
 
 MEDIA_TYPES = [
     (None, "All", ft.Icons.APPS),
     ("film", "Films", ft.Icons.MOVIE),
     ("tv_show", "TV Shows", ft.Icons.TV),
+    ("book", "Books", ft.Icons.MENU_BOOK),
     ("youtube", "YouTube", ft.Icons.PLAY_CIRCLE),
 ]
-
-STATUSES = [
-    ("want_to_watch", "Want to watch"),
-    ("watching", "Watching"),
-    ("completed", "Completed"),
-    ("dropped", "Dropped"),
-]
-
-STATUS_LABELS = dict(STATUSES)
 
 TYPE_ICONS = {
     "film": ft.Icons.MOVIE,
     "tv_show": ft.Icons.TV,
     "youtube": ft.Icons.PLAY_CIRCLE,
+    "book": ft.Icons.MENU_BOOK,
 }
 
 STATUS_COLORS = {
@@ -191,7 +185,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 [
                     ft.Container(width=8, height=8, border_radius=4,
                                  bgcolor=status_color),
-                    ft.Text(STATUS_LABELS.get(item["status"], item["status"]),
+                    ft.Text(status_label(item["media_type"], item["status"]),
                             size=12, color=status_color),
                     ft.Text(" · ".join(info_parts), size=12,
                             color=ft.Colors.ON_SURFACE_VARIANT),
@@ -252,12 +246,18 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             "runtime_minutes": item.get("runtime_minutes"),
             "total_episodes": item.get("total_episodes"),
             "genres": item.get("genres"),
+            "author": item.get("author"),
+            "page_count": item.get("page_count"),
         }
 
         def on_type_change(e=None):
-            searchable = type_dd.value in ("film", "tv_show")
-            tmdb_row.visible = searchable
+            tmdb_row.visible = type_dd.value in ("film", "tv_show", "book")
+            yt_row.visible = type_dd.value == "youtube"
             tmdb_results.visible = False
+            status_dd.options = [
+                ft.dropdown.Option(v, lbl)
+                for v, lbl in status_options(type_dd.value)
+            ]
             page.update()
 
         type_dd = ft.Dropdown(
@@ -266,6 +266,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             options=[
                 ft.dropdown.Option("film", "Film"),
                 ft.dropdown.Option("tv_show", "TV Show"),
+                ft.dropdown.Option("book", "Book"),
                 ft.dropdown.Option("youtube", "YouTube video"),
             ],
             disabled=not is_new,
@@ -288,6 +289,8 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 year_tf.value = str(r["year"])
             meta["poster_url"] = r.get("poster_url")
             meta["tmdb_id"] = r.get("tmdb_id")
+            meta["author"] = r.get("author")
+            meta["page_count"] = r.get("pages")
             if r.get("tmdb_id"):
                 try:
                     details = api.tmdb_details(type_dd.value, r["tmdb_id"])
@@ -304,7 +307,10 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             if not query:
                 return
             try:
-                results = api.tmdb_search(query, type_dd.value)
+                if type_dd.value == "book":
+                    results = api.books_search(query)
+                else:
+                    results = api.tmdb_search(query, type_dd.value)
             except ApiError as err:
                 error_text.value = err.detail
                 error_text.visible = True
@@ -320,7 +326,8 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                     if r.get("poster_url") and api.poster_b64(r["poster_url"])
                     else ft.Icon(ft.Icons.IMAGE_NOT_SUPPORTED),
                     title=ft.Text(f"{r['title']}" + (f" ({r['year']})" if r.get("year") else "")),
-                    subtitle=ft.Text(r.get("overview") or "", max_lines=2),
+                    subtitle=ft.Text(r.get("author") or r.get("overview") or "",
+                                     max_lines=2),
                     on_click=lambda e, res=r: pick_result(res),
                 )
                 for r in results
@@ -331,7 +338,36 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         tmdb_row = ft.Row(
             [tmdb_query, ft.IconButton(ft.Icons.TRAVEL_EXPLORE, tooltip="Search the catalog",
                                        on_click=lambda e: run_tmdb_search())],
-            visible=item.get("media_type", "film") in ("film", "tv_show"),
+            visible=item.get("media_type", "film") in ("film", "tv_show", "book"),
+        )
+
+        # ----- youtube auto-fill -----
+        def fetch_youtube(e=None):
+            url = (url_tf.value or "").strip()
+            if not url:
+                error_text.value = "Paste a YouTube URL first"
+                error_text.visible = True
+                page.update()
+                return
+            try:
+                info = api.youtube_resolve(url)
+            except ApiError as err:
+                error_text.value = err.detail
+                error_text.visible = True
+                page.update()
+                return
+            error_text.visible = False
+            title_tf.value = info["title"]
+            url_tf.value = info["url"]
+            meta["poster_url"] = info.get("thumbnail_url")
+            if info.get("channel"):
+                meta["author"] = info["channel"]
+            page.update()
+
+        yt_row = ft.Row(
+            [ft.FilledTonalButton("Fetch video info", icon=ft.Icons.SMART_DISPLAY,
+                                  on_click=fetch_youtube)],
+            visible=item.get("media_type") == "youtube",
         )
 
         year_tf = ft.TextField(
@@ -342,7 +378,10 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         status_dd = ft.Dropdown(
             label="Status",
             value=item.get("status", "want_to_watch"),
-            options=[ft.dropdown.Option(v, lbl) for v, lbl in STATUSES],
+            options=[
+                ft.dropdown.Option(v, lbl)
+                for v, lbl in status_options(item.get("media_type", "film"))
+            ],
         )
         rating_dd = ft.Dropdown(
             label="Rating",
@@ -401,6 +440,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                     title_tf,
                     ft.Row([year_tf, rating_dd]),
                     url_tf,
+                    yt_row,
                     status_dd,
                     episodes_tf,
                     notes_tf,

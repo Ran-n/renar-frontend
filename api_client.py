@@ -21,7 +21,7 @@ class ApiClient:
         self.on_logout = None  # optional callback (e.g. clear stored token)
         # one pooled client — avoids a new TCP+TLS handshake per call
         self._client = httpx.Client(
-            base_url=self.base_url, timeout=15,
+            base_url=self.base_url, timeout=15, follow_redirects=True,
             limits=httpx.Limits(max_connections=10, max_keepalive_connections=5),
         )
         self._poster_cache: dict[str, str | None] = {}
@@ -31,7 +31,7 @@ class ApiClient:
         self.base_url = base_url.rstrip("/")
         self._client.close()
         self._client = httpx.Client(
-            base_url=self.base_url, timeout=15,
+            base_url=self.base_url, timeout=15, follow_redirects=True,
             limits=httpx.Limits(max_connections=10, max_keepalive_connections=5),
         )
         self._poster_cache.clear()
@@ -203,6 +203,19 @@ class ApiClient:
 
     def upcoming(self) -> list[dict]:
         return self._request("GET", "/upcoming")
+
+    # ---------- books ----------
+
+    def books_search(self, query: str) -> list[dict]:
+        return self._request("GET", "/books/search", params={"query": query})
+
+    def books_trending(self) -> list[dict]:
+        return self._request("GET", "/books/trending")
+
+    # ---------- youtube ----------
+
+    def youtube_resolve(self, url: str) -> dict:
+        return self._request("GET", "/youtube/resolve", params={"url": url})
 
     def tmdb_season(self, tmdb_id: int, season_number: int) -> list[dict]:
         return self._request(

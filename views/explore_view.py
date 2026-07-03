@@ -29,6 +29,8 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             "year": r.get("year"),
             "poster_url": r.get("poster_url"),
             "tmdb_id": r.get("tmdb_id"),
+            "author": r.get("author"),
+            "page_count": r.get("pages"),
             "status": "want_to_watch",
         }
         try:
@@ -106,7 +108,9 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         page.update()
         try:
             query = (search_field.value or "").strip()
-            if query:
+            if state["media_type"] == "book":
+                results = api.books_search(query) if query else api.books_trending()
+            elif query:
                 results = api.tmdb_search(query, state["media_type"])
             elif state["feed"] == "trending":
                 results = api.tmdb_trending(state["media_type"])
@@ -132,7 +136,8 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         page.update()
 
     def on_type_tab(e: ft.ControlEvent):
-        state["media_type"] = "film" if e.control.selected_index == 0 else "tv_show"
+        state["media_type"] = ["film", "tv_show", "book"][e.control.selected_index]
+        feed_selector.visible = state["media_type"] != "book"
         page.run_thread(load)
 
     def on_feed_change(e: ft.ControlEvent):
@@ -145,6 +150,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         tabs=[
             ft.Tab(text="Films", icon=ft.Icons.MOVIE),
             ft.Tab(text="TV Shows", icon=ft.Icons.TV),
+            ft.Tab(text="Books", icon=ft.Icons.MENU_BOOK),
         ],
     )
     feed_selector = ft.SegmentedButton(

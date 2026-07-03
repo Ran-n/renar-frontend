@@ -119,6 +119,15 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
                 ),
                 ft.Row(
                     [
+                        stat_card(str(s.get("books_read", 0)), "Books read",
+                                  ft.Icons.MENU_BOOK, ft.Colors.LIME_400),
+                        stat_card(f'{s.get("pages_read", 0):,}', "Pages read",
+                                  ft.Icons.AUTO_STORIES, ft.Colors.DEEP_ORANGE_300),
+                    ],
+                    spacing=12,
+                ),
+                ft.Row(
+                    [
                         stat_card(str(s.get("favorites", 0)), "Favorites",
                                   ft.Icons.FAVORITE, ft.Colors.PINK_300),
                         stat_card(str(s["total_items"]), "Total saved",

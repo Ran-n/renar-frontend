@@ -6,13 +6,7 @@ library, your tracking controls (status, grade, episodes, favorite) when it is.
 import flet as ft
 
 from api_client import ApiClient, ApiError
-
-STATUSES = [
-    ("want_to_watch", "Want to watch"),
-    ("watching", "Watching"),
-    ("completed", "Completed"),
-    ("dropped", "Dropped"),
-]
+from media_labels import status_options
 
 
 def title_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -436,6 +430,12 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         vote = details.get("vote_average") or cat.get("vote_average")
         if vote:
             facts.append(f"★ {vote} community")
+        author = source.get("author") or cat.get("author")
+        if author:
+            facts.append(author)
+        pages = source.get("page_count") or cat.get("pages")
+        if pages:
+            facts.append(f"{pages} pages")
         runtime = details.get("runtime_minutes") or source.get("runtime_minutes")
         if runtime:
             facts.append(f"{runtime} min" if media_type() == "film"
@@ -462,7 +462,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         if item:
             status_dd = ft.Dropdown(
                 label="Status", value=item["status"], width=170, dense=True,
-                options=[ft.dropdown.Option(v, lbl) for v, lbl in STATUSES],
+                options=[ft.dropdown.Option(v, lbl)
+                         for v, lbl in status_options(media_type())],
                 on_change=lambda e: patch_item({"status": e.control.value}),
             )
 
@@ -493,13 +494,19 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         spacing=3,
                     )
                 )
+            if item.get("url"):
+                action_controls.append(
+                    ft.TextButton("Open link", icon=ft.Icons.OPEN_IN_NEW,
+                                  on_click=lambda e, u=item["url"]: page.launch_url(u))
+                )
             action_controls.append(summary_text)
             action_area = ft.Column(action_controls, spacing=8)
         else:
             status_dd = ft.Dropdown(
                 value="want_to_watch", width=170, dense=True,
-                options=[ft.dropdown.Option(v, lbl) for v, lbl in STATUSES
-                         if v != "dropped"],
+                options=[ft.dropdown.Option(v, lbl)
+                         for v, lbl in status_options(media_type(),
+                                                      include_dropped=False)],
             )
 
             def add(e):
@@ -509,6 +516,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     "year": cat.get("year"),
                     "poster_url": cat.get("poster_url") or details.get("poster_url"),
                     "tmdb_id": cat.get("tmdb_id"),
+                    "author": cat.get("author"),
+                    "page_count": cat.get("pages"),
                     "status": status_dd.value,
                     "runtime_minutes": details.get("runtime_minutes"),
                     "total_episodes": details.get("total_episodes"),

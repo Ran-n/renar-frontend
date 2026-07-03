@@ -238,7 +238,7 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/stats",
         appbar=ft.AppBar(title=ft.Text("Stats")),
-        navigation_bar=build_navbar(page, 2),
+        navigation_bar=build_navbar(page, 3),
         controls=[content],
         padding=16,
     )

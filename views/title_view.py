@@ -24,6 +24,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         "catalog": ctx.get("catalog") or {},
         "media_type": ctx.get("media_type"),
         "details": {},
+        "credits": {},
     }
 
     body = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=18)
@@ -46,17 +47,52 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
     # ---------- shared field helpers ----------
 
     def display_title() -> str:
-        item, cat = state["item"], state["catalog"]
-        return (item or cat).get("title", "?")
+        return (state["item"] or state["catalog"]).get("title", "?")
 
     def tmdb_id():
-        item, cat = state["item"], state["catalog"]
-        return (item or {}).get("tmdb_id") or cat.get("tmdb_id")
+        return (state["item"] or {}).get("tmdb_id") or state["catalog"].get("tmdb_id")
 
     def media_type() -> str:
         if state["item"]:
             return state["item"]["media_type"]
         return state["media_type"] or "film"
+
+    # ---------- rating dialog (slider, used for show grade and episodes) ----------
+
+    def open_rating_dialog(title: str, current: int | None, on_save):
+        value_text = ft.Text(f"{int(current or 7)}", size=42,
+                             weight=ft.FontWeight.BOLD, color=ft.Colors.PRIMARY)
+
+        def on_slide(e):
+            value_text.value = str(int(e.control.value))
+            page.update()
+
+        slider = ft.Slider(min=1, max=10, divisions=9,
+                           value=float(current or 7), label="{value}",
+                           on_change=on_slide)
+
+        def save(e):
+            page.close(dialog)
+            on_save(int(slider.value))
+
+        dialog = ft.AlertDialog(
+            title=ft.Text(title),
+            content=ft.Column(
+                [
+                    ft.Row([value_text, ft.Text("/10", size=18,
+                                                color=ft.Colors.ON_SURFACE_VARIANT)],
+                           alignment=ft.MainAxisAlignment.CENTER,
+                           vertical_alignment=ft.CrossAxisAlignment.END, spacing=2),
+                    slider,
+                ],
+                tight=True, width=300,
+            ),
+            actions=[
+                ft.TextButton("Cancel", on_click=lambda e: page.close(dialog)),
+                ft.FilledButton("Save", on_click=save),
+            ],
+        )
+        page.open(dialog)
 
     # ---------- ratings summary ----------
 
@@ -130,42 +166,85 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             apply_summary(watched_data)
             watched = {(w["season"], w["episode"]): w for w in watched_data["watched"]}
 
-            def episode_row(ep: dict) -> ft.Row:
+            def episode_row(ep: dict) -> ft.Container:
                 key = (ep["season"], ep["episode"])
-                w = watched.get(key)
+                row_state = {"w": watched.get(key)}
 
-                def on_check(e, ep=ep):
+                check_btn = ft.IconButton(icon_size=24)
+                rate_btn = ft.TextButton()
+
+                def render():
+                    w = row_state["w"]
+                    check_btn.icon = (ft.Icons.CHECK_CIRCLE if w
+                                      else ft.Icons.RADIO_BUTTON_UNCHECKED)
+                    check_btn.icon_color = (ft.Colors.PRIMARY if w
+                                            else ft.Colors.ON_SURFACE_VARIANT)
+                    rating = (w or {}).get("rating")
+                    rate_btn.text = f"★ {rating}" if rating else "★"
+                    rate_btn.style = ft.ButtonStyle(
+                        color=ft.Colors.AMBER_400 if rating
+                        else ft.Colors.ON_SURFACE_VARIANT)
+                    rate_btn.visible = w is not None
+
+                def toggle(e):
+                    now_watched = row_state["w"] is None
                     try:
-                        apply_summary(api.set_episode(
-                            item["id"], ep["season"], ep["episode"],
-                            watched=e.control.value))
+                        s = api.set_episode(item["id"], ep["season"], ep["episode"],
+                                            watched=now_watched)
                     except ApiError as err:
                         notify(err.detail, error=True)
+                        return
+                    row_state["w"] = (
+                        {"season": ep["season"], "episode": ep["episode"],
+                         "rating": None}
+                        if now_watched else None
+                    )
+                    apply_summary(s)
+                    render()
                     page.update()
 
-                def on_rate(e, ep=ep):
-                    try:
-                        apply_summary(api.set_episode(
-                            item["id"], ep["season"], ep["episode"],
-                            watched=True, rating=int(e.control.value)))
-                    except ApiError as err:
-                        notify(err.detail, error=True)
-                    page.update()
+                def rate(e):
+                    def save(value: int):
+                        try:
+                            s = api.set_episode(item["id"], ep["season"],
+                                                ep["episode"], watched=True,
+                                                rating=value)
+                        except ApiError as err:
+                            notify(err.detail, error=True)
+                            return
+                        row_state["w"] = {"season": ep["season"],
+                                          "episode": ep["episode"],
+                                          "rating": value}
+                        apply_summary(s)
+                        render()
+                        page.update()
 
-                return ft.Row(
-                    [
-                        ft.Checkbox(value=w is not None, on_change=on_check),
-                        ft.Text(f"E{ep['episode']:02d} · {ep['name']}",
-                                expand=True, max_lines=1,
-                                overflow=ft.TextOverflow.ELLIPSIS),
-                        ft.Dropdown(
-                            width=88, dense=True, hint_text="★",
-                            value=str(w["rating"]) if w and w.get("rating") else None,
-                            options=[ft.dropdown.Option(str(i)) for i in range(1, 11)],
-                            on_change=on_rate,
-                        ),
-                    ],
-                    spacing=8,
+                    open_rating_dialog(
+                        f"Rate E{ep['episode']:02d} · {ep['name']}",
+                        (row_state["w"] or {}).get("rating"), save)
+
+                check_btn.on_click = toggle
+                rate_btn.on_click = rate
+                render()
+                return ft.Container(
+                    content=ft.Row(
+                        [
+                            check_btn,
+                            ft.Column(
+                                [
+                                    ft.Text(f"E{ep['episode']:02d} · {ep['name']}",
+                                            max_lines=1,
+                                            overflow=ft.TextOverflow.ELLIPSIS),
+                                    ft.Text(ep.get("air_date") or "", size=11,
+                                            color=ft.Colors.ON_SURFACE_VARIANT),
+                                ],
+                                spacing=0, expand=True,
+                            ),
+                            rate_btn,
+                        ],
+                        spacing=6,
+                    ),
+                    padding=ft.padding.symmetric(vertical=2),
                 )
 
             def mark_all(e):
@@ -261,10 +340,71 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         comment_input.value = ""
         load_comments()
 
+    # ---------- cast ----------
+
+    def build_cast_section() -> list:
+        credits = state["credits"]
+        if not credits.get("cast") and not credits.get("directors"):
+            return []
+        controls = [section("Cast & crew")]
+        if credits.get("directors"):
+            controls.append(
+                ft.Text(f"{credits.get('director_role', 'Directed by')} "
+                        f"{', '.join(credits['directors'])}",
+                        size=13, color=ft.Colors.ON_SURFACE_VARIANT)
+            )
+        if credits.get("cast"):
+            api.prefetch_posters([c.get("profile_url") for c in credits["cast"]])
+            people = []
+            for c in credits["cast"]:
+                b64 = api.poster_b64(c.get("profile_url"))
+                photo = (
+                    ft.Container(
+                        content=ft.Image(src_base64=b64, width=64, height=64,
+                                         fit=ft.ImageFit.COVER),
+                        width=64, height=64, border_radius=32,
+                        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                    )
+                    if b64
+                    else ft.CircleAvatar(content=ft.Text(c["name"][:1]), radius=32)
+                )
+                people.append(
+                    ft.Column(
+                        [
+                            photo,
+                            ft.Text(c["name"], size=11, max_lines=2,
+                                    text_align=ft.TextAlign.CENTER),
+                            ft.Text(c["character"], size=10, max_lines=1,
+                                    overflow=ft.TextOverflow.ELLIPSIS,
+                                    color=ft.Colors.ON_SURFACE_VARIANT),
+                        ],
+                        width=80, spacing=3,
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    )
+                )
+            controls.append(ft.Row(people, spacing=10, scroll=ft.ScrollMode.AUTO))
+        return controls
+
     # ---------- header + actions ----------
 
     def toggle_favorite(e):
         patch_item({"is_favorite": not state["item"]["is_favorite"]})
+
+    def open_poster_zoom(e):
+        src = ((state["item"] or state["catalog"]).get("poster_url")
+               or state["details"].get("poster_url"))
+        if not src:
+            return
+        big = api.poster_b64(src.replace("/w342/", "/w780/")) or api.poster_b64(src)
+        if not big:
+            return
+        dialog = ft.AlertDialog(
+            content=ft.Image(src_base64=big, width=430, border_radius=12,
+                             fit=ft.ImageFit.CONTAIN),
+            actions=[ft.TextButton("Close", on_click=lambda e: page.close(dialog))],
+            content_padding=8,
+        )
+        page.open(dialog)
 
     def build():
         item, cat, details = state["item"], state["catalog"], state["details"]
@@ -280,7 +420,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         poster_b64 = api.poster_b64(
             source.get("poster_url") or details.get("poster_url"))
-        poster = (
+        poster_content = (
             ft.Image(src_base64=poster_b64, width=120, height=180,
                      fit=ft.ImageFit.COVER, border_radius=12)
             if poster_b64
@@ -289,6 +429,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                               content=ft.Icon(ft.Icons.MOVIE, size=40),
                               alignment=ft.alignment.center)
         )
+        poster = ft.GestureDetector(content=poster_content, on_tap=open_poster_zoom,
+                                    mouse_cursor=ft.MouseCursor.CLICK)
 
         facts = []
         vote = details.get("vote_average") or cat.get("vote_average")
@@ -323,16 +465,36 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 options=[ft.dropdown.Option(v, lbl) for v, lbl in STATUSES],
                 on_change=lambda e: patch_item({"status": e.control.value}),
             )
-            grade_dd = ft.Dropdown(
-                label="Your grade", width=115, dense=True,
-                value=str(item["rating"]) if item.get("rating") else None,
-                options=[ft.dropdown.Option(str(i), f"{i}/10") for i in range(1, 11)],
-                on_change=lambda e: patch_item({"rating": int(e.control.value)}),
+
+            def rate_show(e):
+                open_rating_dialog(
+                    f"Rate {display_title()}", item.get("rating"),
+                    lambda v: patch_item({"rating": v}))
+
+            grade_btn = ft.FilledTonalButton(
+                text=f"★ {item['rating']}/10" if item.get("rating") else "Rate",
+                icon=ft.Icons.STAR if item.get("rating") else ft.Icons.STAR_BORDER,
+                on_click=rate_show,
             )
-            action_area = ft.Column(
-                [ft.Row([status_dd, grade_dd], wrap=True), summary_text],
-                spacing=6,
-            )
+            action_controls = [ft.Row([status_dd, grade_btn], wrap=True, spacing=8)]
+
+            if (item["media_type"] == "tv_show" and item.get("total_episodes")):
+                eps = item.get("episodes_watched") or 0
+                total = item["total_episodes"]
+                pr = min(1.0, eps / total)
+                action_controls.append(
+                    ft.Column(
+                        [
+                            ft.ProgressBar(value=pr, color=ft.Colors.PRIMARY,
+                                           bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST),
+                            ft.Text(f"{eps}/{total} episodes · {round(pr * 100)}%",
+                                    size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+                        ],
+                        spacing=3,
+                    )
+                )
+            action_controls.append(summary_text)
+            action_area = ft.Column(action_controls, spacing=8)
         else:
             status_dd = ft.Dropdown(
                 value="want_to_watch", width=170, dense=True,
@@ -392,6 +554,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         body.controls = [header]
         if overview:
             body.controls += [section("Overview"), ft.Text(overview, size=14)]
+        body.controls += build_cast_section()
         body.controls += [episodes_section] if episodes_section.controls else []
         body.controls += [
             section("Comments"),
@@ -432,6 +595,10 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 state["details"] = api.tmdb_details(media_type(), tmdb_id())
             except Exception:
                 state["details"] = {}
+            try:
+                state["credits"] = api.tmdb_credits(media_type(), tmdb_id())
+            except Exception:
+                state["credits"] = {}
 
         refresh_summary()
         build_episodes()

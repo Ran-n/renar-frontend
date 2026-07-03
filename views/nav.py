@@ -1,7 +1,7 @@
 """Shared bottom navigation bar."""
 import flet as ft
 
-ROUTES = ["/library", "/explore", "/stats", "/profile"]
+ROUTES = ["/library", "/explore", "/upcoming", "/stats", "/profile"]
 
 
 def build_navbar(page: ft.Page, selected_index: int) -> ft.NavigationBar:
@@ -21,6 +21,11 @@ def build_navbar(page: ft.Page, selected_index: int) -> ft.NavigationBar:
                 icon=ft.Icons.EXPLORE_OUTLINED,
                 selected_icon=ft.Icons.EXPLORE,
                 label="Explore",
+            ),
+            ft.NavigationBarDestination(
+                icon=ft.Icons.UPCOMING_OUTLINED,
+                selected_icon=ft.Icons.UPCOMING,
+                label="Upcoming",
             ),
             ft.NavigationBarDestination(
                 icon=ft.Icons.BAR_CHART_OUTLINED,

@@ -20,6 +20,7 @@ from views.profile_view import profile_view
 from views.social_view import social_view
 from views.stats_view import stats_view
 from views.title_view import title_view
+from views.upcoming_view import upcoming_view
 from views.user_profile_view import user_profile_view
 
 
@@ -37,6 +38,7 @@ def main(page: ft.Page):
     routes = {
         "/library": library_view,
         "/explore": explore_view,
+        "/upcoming": upcoming_view,
         "/social": social_view,
         "/stats": stats_view,
         "/profile": profile_view,

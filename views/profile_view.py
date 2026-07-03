@@ -203,7 +203,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/profile",
         appbar=ft.AppBar(title=ft.Text("Profile")),
-        navigation_bar=build_navbar(page, 3),
+        navigation_bar=build_navbar(page, 4),
         controls=[content],
         padding=16,
     )

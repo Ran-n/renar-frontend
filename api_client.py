@@ -185,6 +185,15 @@ class ApiClient:
     def stats(self) -> dict:
         return self._request("GET", "/stats")
 
+    def tmdb_credits(self, media_type: str, tmdb_id: int) -> dict:
+        return self._request(
+            "GET", "/tmdb/credits",
+            params={"media_type": media_type, "tmdb_id": tmdb_id},
+        )
+
+    def upcoming(self) -> list[dict]:
+        return self._request("GET", "/upcoming")
+
     def tmdb_season(self, tmdb_id: int, season_number: int) -> list[dict]:
         return self._request(
             "GET", "/tmdb/season",

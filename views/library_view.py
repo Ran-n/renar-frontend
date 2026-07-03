@@ -35,8 +35,18 @@ STATUS_COLORS = {
 }
 
 
+STATUS_FILTERS = [
+    (None, "All"),
+    ("watching", "Watching"),
+    ("want_to_watch", "Want to watch"),
+    ("completed", "Completed"),
+    ("dropped", "Dropped"),
+]
+
+
 def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     selected_type: list[str | None] = [None]  # mutable holder for closures
+    selected_status: list[str | None] = [None]
     favorites_only = [False]
     search_field = ft.TextField(
         hint_text="Search your library…",
@@ -55,6 +65,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             items = api.list_media(
                 media_type=selected_type[0],
+                status_filter=selected_status[0],
                 search=search_field.value or None,
             )
         except ApiError as err:
@@ -175,21 +186,36 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             ],
             spacing=6,
         )
-        subtitle_row = ft.Row(
-            [
-                ft.Container(width=8, height=8, border_radius=4, bgcolor=status_color),
-                ft.Text(STATUS_LABELS.get(item["status"], item["status"]),
-                        size=12, color=status_color),
-                ft.Text(" · ".join(info_parts), size=12,
-                        color=ft.Colors.ON_SURFACE_VARIANT),
-            ],
-            spacing=6,
-        )
+        subtitle_controls = [
+            ft.Row(
+                [
+                    ft.Container(width=8, height=8, border_radius=4,
+                                 bgcolor=status_color),
+                    ft.Text(STATUS_LABELS.get(item["status"], item["status"]),
+                            size=12, color=status_color),
+                    ft.Text(" · ".join(info_parts), size=12,
+                            color=ft.Colors.ON_SURFACE_VARIANT),
+                ],
+                spacing=6,
+            ),
+        ]
+        if item["media_type"] == "tv_show" and item.get("total_episodes"):
+            progress = min(1.0, (item.get("episodes_watched") or 0)
+                           / item["total_episodes"])
+            subtitle_controls.append(
+                ft.Container(
+                    content=ft.ProgressBar(value=progress,
+                                           color=status_color,
+                                           bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST),
+                    height=5, border_radius=3,
+                    padding=ft.padding.only(top=2),
+                )
+            )
         return ft.Card(
             content=ft.ListTile(
                 leading=leading,
                 title=title_row,
-                subtitle=subtitle_row,
+                subtitle=ft.Column(subtitle_controls, spacing=3),
                 trailing=ft.Row(trailing_controls, tight=True),
                 on_click=open_detail,
             )
@@ -403,6 +429,39 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         tabs=[ft.Tab(text=label, icon=icon) for _, label, icon in MEDIA_TYPES],
     )
 
+    # ---------- status filter chips ----------
+
+    def build_status_chips() -> ft.Row:
+        chips = []
+        for value, label in STATUS_FILTERS:
+            selected = selected_status[0] == value
+
+            def on_chip(e, v=value):
+                selected_status[0] = v
+                status_chips_holder.content = build_status_chips()
+                page.run_thread(refresh)
+                page.update()
+
+            chips.append(
+                ft.Container(
+                    content=ft.Text(
+                        label, size=12,
+                        color=ft.Colors.ON_PRIMARY if selected else None,
+                        weight=ft.FontWeight.W_600 if selected else None,
+                    ),
+                    padding=ft.padding.symmetric(horizontal=14, vertical=7),
+                    border_radius=18,
+                    bgcolor=ft.Colors.PRIMARY if selected
+                    else ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                    on_click=on_chip,
+                    ink=True,
+                )
+            )
+        return ft.Row(chips, spacing=6, scroll=ft.ScrollMode.AUTO)
+
+    status_chips_holder = ft.Container(padding=ft.padding.symmetric(horizontal=4))
+    status_chips_holder.content = build_status_chips()
+
     bell_btn = ft.IconButton(
         ft.Icons.NOTIFICATIONS_NONE, tooltip="Notifications",
         on_click=lambda e: page.go("/notifications"),
@@ -451,6 +510,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         controls=[
             ft.Row([search_field, ft.IconButton(ft.Icons.REFRESH, on_click=lambda e: refresh())]),
             tabs,
+            status_chips_holder,
             items_column,
         ],
     )

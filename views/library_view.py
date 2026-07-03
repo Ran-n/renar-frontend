@@ -372,6 +372,23 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         tabs=[ft.Tab(text=label, icon=icon) for _, label, icon in MEDIA_TYPES],
     )
 
+    bell_btn = ft.IconButton(
+        ft.Icons.NOTIFICATIONS_NONE, tooltip="Notifications",
+        on_click=lambda e: page.go("/notifications"),
+    )
+
+    def update_bell():
+        try:
+            count = api.unread_count()
+        except Exception:
+            return
+        bell_btn.icon = (
+            ft.Icons.NOTIFICATIONS_ACTIVE if count else ft.Icons.NOTIFICATIONS_NONE
+        )
+        bell_btn.icon_color = ft.Colors.AMBER_400 if count else None
+        bell_btn.badge = str(count) if count else None
+        page.update()
+
     fav_filter_btn = ft.IconButton(
         ft.Icons.FAVORITE_BORDER, tooltip="Show favorites only"
     )
@@ -394,7 +411,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 padding=ft.padding.only(left=12),
             ),
             title=ft.Text("Xoutaim"),
-            actions=[fav_filter_btn],
+            actions=[bell_btn, fav_filter_btn],
         ),
         navigation_bar=build_navbar(page, 0),
         floating_action_button=ft.FloatingActionButton(
@@ -411,4 +428,5 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         ft.Row([ft.ProgressRing()], alignment=ft.MainAxisAlignment.CENTER)
     ]
     page.run_thread(refresh)
+    page.run_thread(update_bell)
     return view

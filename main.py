@@ -8,6 +8,7 @@ from views.auth_views import login_view, register_view
 from views.detail_view import detail_view
 from views.explore_view import explore_view
 from views.library_view import library_view
+from views.notifications_view import notifications_view
 from views.profile_view import profile_view
 from views.social_view import social_view
 from views.stats_view import stats_view
@@ -29,6 +30,7 @@ def main(page: ft.Page):
         "/stats": stats_view,
         "/profile": profile_view,
         "/detail": detail_view,
+        "/notifications": notifications_view,
     }
 
     def route_change(e: ft.RouteChangeEvent):

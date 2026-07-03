@@ -183,6 +183,28 @@ class ApiClient:
     def unlike_comment(self, comment_id: int) -> None:
         self._request("DELETE", f"/comments/{comment_id}/like")
 
+    # ---------- notifications ----------
+
+    def notifications(self, unread_only: bool = False) -> list[dict]:
+        return self._request(
+            "GET", "/notifications", params={"unread_only": unread_only}
+        )
+
+    def unread_count(self) -> int:
+        return self._request("GET", "/notifications/unread_count")["count"]
+
+    def mark_notification_read(self, notification_id: int) -> None:
+        self._request("POST", f"/notifications/{notification_id}/read")
+
+    def mark_all_notifications_read(self) -> None:
+        self._request("POST", "/notifications/read_all")
+
+    def delete_notification(self, notification_id: int) -> None:
+        self._request("DELETE", f"/notifications/{notification_id}")
+
+    def check_notifications_now(self) -> int:
+        return self._request("POST", "/notifications/check_now")["created"]
+
     def create_media(self, payload: dict) -> dict:
         return self._request("POST", "/media", json=payload)
 

@@ -32,6 +32,11 @@ def main(page: ft.Page):
 
     api = ApiClient(base_url=os.environ.get("XOUTAIM_API_URL", "http://127.0.0.1:8000"))
 
+    # a previously saved server address (phone pointing at the PC) wins
+    saved_server = page.client_storage.get("xoutaim.server")
+    if saved_server:
+        api.set_base_url(saved_server)
+
     TOKEN_KEY = "xoutaim.token"
     api.on_logout = lambda: page.client_storage.remove(TOKEN_KEY)
 

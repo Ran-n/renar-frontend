@@ -26,6 +26,16 @@ class ApiClient:
         )
         self._poster_cache: dict[str, str | None] = {}
 
+    def set_base_url(self, base_url: str) -> None:
+        """Repoint the client (e.g. phone app connecting to a PC over LAN)."""
+        self.base_url = base_url.rstrip("/")
+        self._client.close()
+        self._client = httpx.Client(
+            base_url=self.base_url, timeout=15,
+            limits=httpx.Limits(max_connections=10, max_keepalive_connections=5),
+        )
+        self._poster_cache.clear()
+
     def poster_src(self, url: str | None) -> str | None:
         """Route poster URLs through the backend proxy so they always load."""
         prefix = "https://image.tmdb.org/t/p/"

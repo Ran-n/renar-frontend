@@ -12,6 +12,21 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
         on_submit=lambda e: do_login(e),
     )
     error_text = ft.Text(color=ft.Colors.RED_400, visible=False)
+    server_field = ft.TextField(
+        label="Server", value=api.base_url, width=320, dense=True,
+        prefix_icon=ft.Icons.DNS, visible=False,
+        helper_text="e.g. http://192.168.0.50:8000 from your phone",
+    )
+
+    def toggle_server(e):
+        server_field.visible = not server_field.visible
+        page.update()
+
+    def apply_server():
+        url = (server_field.value or "").strip()
+        if url and url != api.base_url:
+            api.set_base_url(url)
+            page.client_storage.set("xoutaim.server", api.base_url)
 
     def do_login(e):
         error_text.visible = False
@@ -20,6 +35,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
             error_text.visible = True
             page.update()
             return
+        apply_server()
         try:
             api.login(username.value.strip(), password.value)
             page.client_storage.set("xoutaim.token", api.token)
@@ -29,8 +45,10 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
             error_text.visible = True
             page.update()
         except Exception:
-            error_text.value = "Cannot reach server — is the backend running?"
+            error_text.value = (f"Cannot reach {api.base_url} — "
+                                "check the server address")
             error_text.visible = True
+            server_field.visible = True
             page.update()
 
     return ft.View(
@@ -44,10 +62,19 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
             ft.Container(height=20),
             username,
             password,
+            server_field,
             error_text,
             ft.Container(height=10),
             ft.FilledButton("Log in", width=320, on_click=do_login),
-            ft.TextButton("No account? Register", on_click=lambda e: page.go("/register")),
+            ft.Row(
+                [
+                    ft.TextButton("No account? Register",
+                                  on_click=lambda e: page.go("/register")),
+                    ft.IconButton(ft.Icons.SETTINGS_ETHERNET, icon_size=18,
+                                  tooltip="Server address", on_click=toggle_server),
+                ],
+                alignment=ft.MainAxisAlignment.CENTER,
+            ),
         ],
     )
 

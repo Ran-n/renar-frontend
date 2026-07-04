@@ -21,21 +21,20 @@ Requires the [backend](../xoutaim-backend) running (default `http://127.0.0.1:80
 ## Setup (uses [uv](https://docs.astral.sh/uv/))
 
 ```powershell
-uv venv .venv
-uv pip install -r requirements.txt
+uv sync --extra desktop
 ```
 
 ## Run
 
 ```powershell
 # Desktop window
-uv run flet run main.py
+uv run flet run
 
 # Web browser
-uv run flet run --web --port 8550 main.py
+uv run flet run --web --port 8550
 
 # Point at a different backend
-$env:XOUTAIM_API_URL = "http://192.168.0.50:8000"; uv run flet run main.py
+$env:XOUTAIM_API_URL = "http://192.168.0.50:8000"; uv run flet run
 ```
 
 ## Mobile
@@ -50,3 +49,7 @@ flet build ipa    # iOS (requires macOS)
 
 When testing on a phone, set `XOUTAIM_API_URL` to your PC's LAN IP and add that
 origin to the backend's `CORS_ORIGINS`.
+
+## License
+
+[PayBack License (PBL)](LICENSE)

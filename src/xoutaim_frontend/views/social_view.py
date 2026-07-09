@@ -1,28 +1,35 @@
-"""Social view: activity feed of followed users, user search, following list."""
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/07 13:25:31.091201
+Revised: 2026/07/08 18:07:36.249748
+
+Social view: activity feed of followed users, user search, following list.
+"""
+
 import flet as ft
 
 from api_client import ApiClient, ApiError
 from branding import avatar
-
-STATUS_VERBS = {
-    "want_to_watch": "wants to watch",
-    "watching": "is watching",
-    "completed": "finished",
-    "dropped": "dropped",
-}
+from i18n import tr
+from media_labels import status_verb
+from views.lazy_list import fill_chunked
+from views.ui import loading_row, make_notifier, poster_image
 
 
 def social_view(page: ft.Page, api: ApiClient) -> ft.View:
+    _ = tr(page)
     feed_column = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
     search_results = ft.Column(spacing=4, scroll=ft.ScrollMode.AUTO, expand=True)
     following_column = ft.Column(spacing=4, scroll=ft.ScrollMode.AUTO, expand=True)
     search_field = ft.TextField(
-        label="Find people", prefix_icon=ft.Icons.SEARCH, expand=True,
-        on_submit=lambda e: do_search(),
+        label=_("Find people"),
+        prefix_icon=ft.Icons.SEARCH,
+        expand=True,
+        on_submit=lambda e: page.run_thread(do_search),
     )
 
-    def notify(msg: str, error: bool = False):
-        page.open(ft.SnackBar(ft.Text(msg), bgcolor=ft.Colors.RED_400 if error else None))
+    notify = make_notifier(page)
 
     def handle_401(err: ApiError) -> bool:
         if err.status_code == 401:
@@ -34,19 +41,15 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
     # ---------- feed ----------
 
     def feed_tile(entry: dict) -> ft.Card:
-        verb = STATUS_VERBS.get(entry["status"], entry["status"])
+        verb = _(status_verb(entry))
         detail_parts = []
         if entry["media_type"] == "tv_show" and entry.get("episodes_watched"):
             total = f"/{entry['total_episodes']}" if entry.get("total_episodes") else ""
-            detail_parts.append(f"{entry['episodes_watched']}{total} eps")
+            detail_parts.append(_("{eps}{total} eps").format(eps=entry["episodes_watched"], total=total))
         if entry.get("rating"):
             detail_parts.append(f"★ {entry['rating']}/10")
-        entry_b64 = api.poster_b64(entry.get("poster_url"))
-        leading = (
-            ft.Image(src_base64=entry_b64, width=40, height=60,
-                     fit=ft.ImageFit.COVER, border_radius=4)
-            if entry_b64 else ft.Icon(ft.Icons.MOVIE)
-        )
+        leading = poster_image(api, entry.get("poster_url"), ft.Icons.MOVIE, width=40, height=60, border_radius=4)
+
         def open_user(e, uid=entry["user_id"]):
             page.session.set("profile_user_id", uid)
             page.go("/user")
@@ -54,37 +57,46 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
         return ft.Card(
             content=ft.ListTile(
                 leading=leading,
-                title=ft.Text(f"{entry['username']} {verb} {entry['title']}",
-                              size=14, weight=ft.FontWeight.W_500),
+                title=ft.Text(f"{entry['username']} {verb} {entry['title']}", size=14, weight=ft.FontWeight.W_500),
                 subtitle=ft.Text(" · ".join(detail_parts) or entry["updated_at"][:10]),
                 on_click=open_user,
             )
         )
 
+    def render_feed(entries: list[dict]) -> None:
+        fill_chunked(
+            page,
+            api,
+            feed_column,
+            entries,
+            feed_tile,
+            empty_state=ft.Container(
+                content=ft.Text(_("Your feed is empty — follow people in Find!"), color=ft.Colors.ON_SURFACE_VARIANT),
+                padding=30,
+                alignment=ft.alignment.center,
+            ),
+        )
+
     def load_feed():
+        cached = api.cache_get("feed")
+        if cached is not None:
+            render_feed(cached)  # paint the last-known feed instantly, then refresh below
         try:
             entries = api.feed()
         except ApiError as err:
             if handle_401(err):
                 return
-            feed_column.controls = [ft.Text(err.detail, color=ft.Colors.RED_400)]
-            page.update()
+            if cached is None:
+                feed_column.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+                page.update()
             return
         except Exception:
-            feed_column.controls = [ft.Text("Cannot reach server", color=ft.Colors.RED_400)]
-            page.update()
+            if cached is None:
+                feed_column.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+                page.update()
             return
-        api.prefetch_posters([e.get("poster_url") for e in entries])
-        feed_column.controls = (
-            [feed_tile(e) for e in entries]
-            if entries
-            else [ft.Container(
-                content=ft.Text("Your feed is empty — follow people in Find!",
-                                color=ft.Colors.ON_SURFACE_VARIANT),
-                padding=30, alignment=ft.alignment.center,
-            )]
-        )
-        page.update()
+        api.cache_set("feed", entries)
+        render_feed(entries)
 
     # ---------- find / follow ----------
 
@@ -101,8 +113,10 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
                 return
             on_done()
 
-        button = ft.OutlinedButton(
-            "Unfollow" if u["is_following"] else "Follow", on_click=toggle
+        button = ft.IconButton(
+            ft.Icons.PERSON_REMOVE if u["is_following"] else ft.Icons.PERSON_ADD,
+            tooltip=_("Unfollow") if u["is_following"] else _("Follow"),
+            on_click=toggle,
         )
 
         def open_user(e, uid=u["id"]):
@@ -113,7 +127,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             leading=avatar(u, 20, api),
             title=ft.Text(u["username"]),
             subtitle=ft.Text(
-                f"{u['items']} saved · {u['followers']} followers"
+                _("{items} saved · {followers} followers").format(items=u["items"], followers=u["followers"])
             ),
             trailing=button,
             on_click=open_user,
@@ -130,12 +144,9 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
                 notify(err.detail, error=True)
             return
         except Exception:
-            notify("Cannot reach server", error=True)
+            notify(_("Cannot reach server"), error=True)
             return
-        search_results.controls = (
-            [user_tile(u, do_search) for u in users]
-            if users else [ft.Text("No users found")]
-        )
+        search_results.controls = [user_tile(u, do_search) for u in users] if users else [ft.Text(_("No users found"))]
         page.update()
 
     def load_following():
@@ -145,17 +156,17 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(err):
                 return
-            following_column.controls = [ft.Text(err.detail, color=ft.Colors.RED_400)]
+            following_column.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
             page.update()
             return
         except Exception:
-            following_column.controls = [ft.Text("Cannot reach server")]
+            following_column.controls = [ft.Text(_("Cannot reach server"))]
             page.update()
             return
         following_column.controls = (
             [user_tile(u, load_following) for u in users]
-            if users else [ft.Text("You are not following anyone yet",
-                                   color=ft.Colors.ON_SURFACE_VARIANT)]
+            if users
+            else [ft.Text(_("You are not following anyone yet"), color=ft.Colors.ON_SURFACE_VARIANT)]
         )
         page.update()
 
@@ -163,9 +174,10 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     feed_tab = ft.Column([feed_column], expand=True)
     find_tab = ft.Column(
-        [ft.Row([search_field,
-                 ft.IconButton(ft.Icons.SEARCH, on_click=lambda e: do_search())]),
-         search_results],
+        [
+            ft.Row([search_field, ft.IconButton(ft.Icons.SEARCH, on_click=lambda e: page.run_thread(do_search))]),
+            search_results,
+        ],
         expand=True,
     )
     following_tab = ft.Column([following_column], expand=True)
@@ -184,22 +196,20 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
         selected_index=0,
         on_change=on_tab_change,
         tabs=[
-            ft.Tab(text="Feed", icon=ft.Icons.DYNAMIC_FEED),
-            ft.Tab(text="Find", icon=ft.Icons.PERSON_SEARCH),
-            ft.Tab(text="Following", icon=ft.Icons.GROUP),
+            ft.Tab(text=_("Feed"), icon=ft.Icons.DYNAMIC_FEED),
+            ft.Tab(text=_("Find"), icon=ft.Icons.PERSON_SEARCH),
+            ft.Tab(text=_("Following"), icon=ft.Icons.GROUP),
         ],
     )
 
     view = ft.View(
         route="/social",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK,
-                                  on_click=lambda e: page.go("/profile")),
-            title=ft.Text("Social"),
+            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.go("/profile")),
+            title=ft.Text(_("Social")),
         ),
         controls=[tabs, content],
     )
-    feed_column.controls = [ft.Row([ft.ProgressRing()],
-                                   alignment=ft.MainAxisAlignment.CENTER)]
+    feed_column.controls = [loading_row()]
     page.run_thread(load_feed)
     return view

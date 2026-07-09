@@ -1,8 +1,19 @@
-"""Stats view: watch time and library statistics, TV Time style."""
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/07 13:25:31.234829
+Revised: 2026/07/08 18:07:36.082476
+
+Stats view: watch time and library statistics, TV Time style.
+"""
+
 import flet as ft
 
 from api_client import ApiClient, ApiError
+from i18n import tr
+from themes import accents
 from views.nav import build_navbar
+from views.ui import loading_row, poster_image
 
 
 def format_watch_time(minutes: int) -> str:
@@ -36,9 +47,15 @@ def stat_card(value: str, label: str, icon: str, color: str) -> ft.Container:
 
 
 def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
+    _ = tr(page)
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
 
     def load():
+        cached = api.cache_get("stats")
+        if cached is not None:
+            content.controls.clear()
+            fill(cached)  # paint the last-known stats instantly, then refresh below
+            page.update()
         try:
             s = api.stats()
         except ApiError as err:
@@ -49,104 +66,100 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
             s = None
         except Exception:
             s = None
+        if s is None and cached is not None:
+            return  # keep showing the stale-but-valid stats rather than an error
+        api.cache_set("stats", s)
         content.controls.clear()
         fill(s)
         page.update()
 
     def fill(s: dict | None):
         if s is None:
-            content.controls.append(
-                ft.Text("Could not load stats", color=ft.Colors.RED_400))
+            content.controls.append(ft.Text(_("Could not load stats"), color=ft.Colors.ERROR))
             return
-        content.controls.extend(
-            [
-                ft.Container(
-                    content=ft.Column(
-                        [
-                            ft.Text("TOTAL WATCH TIME", size=12,
-                                    color=ft.Colors.ON_SURFACE_VARIANT),
-                            ft.Text(format_watch_time(s["total_watch_minutes"]),
-                                    size=40, weight=ft.FontWeight.BOLD),
-                            ft.Row(
-                                [
-                                    ft.Icon(ft.Icons.MOVIE, size=14),
-                                    ft.Text(format_watch_time(s.get("film_minutes", 0)),
-                                            size=13),
-                                    ft.Container(width=16),
-                                    ft.Icon(ft.Icons.TV, size=14),
-                                    ft.Text(format_watch_time(s.get("tv_minutes", 0)),
-                                            size=13),
-                                ],
-                                alignment=ft.MainAxisAlignment.CENTER,
-                                spacing=4,
-                            ),
-                        ],
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=6,
+        acc = accents(page)
+        content.controls.extend([
+            ft.Container(
+                content=ft.Column(
+                    [
+                        ft.Text(_("TOTAL WATCH TIME"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                        ft.Text(format_watch_time(s["total_watch_minutes"]), size=40, weight=ft.FontWeight.BOLD),
+                        ft.Row(
+                            [
+                                ft.Icon(ft.Icons.MOVIE, size=14),
+                                ft.Text(format_watch_time(s.get("film_minutes", 0)), size=13),
+                                ft.Container(width=16),
+                                ft.Icon(ft.Icons.TV, size=14),
+                                ft.Text(format_watch_time(s.get("tv_minutes", 0)), size=13),
+                            ],
+                            alignment=ft.MainAxisAlignment.CENTER,
+                            spacing=4,
+                        ),
+                    ],
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=6,
+                ),
+                bgcolor=ft.Colors.PRIMARY_CONTAINER,
+                border_radius=16,
+                padding=24,
+                alignment=ft.alignment.center,
+            ),
+            ft.Text(_("Overview"), size=16, weight=ft.FontWeight.W_600),
+            ft.Row(
+                [
+                    stat_card(str(s["films_watched"]), _("Films watched"), ft.Icons.MOVIE, acc["blue"]),
+                    stat_card(str(s["episodes_watched"]), _("Episodes watched"), ft.Icons.TV, acc["green"]),
+                ],
+                spacing=12,
+            ),
+            ft.Row(
+                [
+                    stat_card(str(s["shows_completed"]), _("Shows completed"), ft.Icons.DONE_ALL, acc["purple"]),
+                    stat_card(str(s["shows_watching"]), _("Watching now"), ft.Icons.PLAY_ARROW, acc["orange"]),
+                ],
+                spacing=12,
+            ),
+            ft.Row(
+                [
+                    stat_card(str(s["youtube_watched"]), _("YouTube watched"), ft.Icons.PLAY_CIRCLE, acc["red"]),
+                    stat_card(
+                        str(s["avg_rating"]) if s["avg_rating"] else "—", _("Avg rating"), ft.Icons.STAR, acc["yellow"]
                     ),
-                    bgcolor=ft.Colors.PRIMARY_CONTAINER,
-                    border_radius=16,
-                    padding=24,
-                    alignment=ft.alignment.center,
-                ),
-                ft.Text("Overview", size=16, weight=ft.FontWeight.W_600),
-                ft.Row(
-                    [
-                        stat_card(str(s["films_watched"]), "Films watched",
-                                  ft.Icons.MOVIE, ft.Colors.BLUE_400),
-                        stat_card(str(s["episodes_watched"]), "Episodes watched",
-                                  ft.Icons.TV, ft.Colors.GREEN_400),
-                    ],
-                    spacing=12,
-                ),
-                ft.Row(
-                    [
-                        stat_card(str(s["shows_completed"]), "Shows completed",
-                                  ft.Icons.DONE_ALL, ft.Colors.PURPLE_300),
-                        stat_card(str(s["shows_watching"]), "Watching now",
-                                  ft.Icons.PLAY_ARROW, ft.Colors.ORANGE_400),
-                    ],
-                    spacing=12,
-                ),
-                ft.Row(
-                    [
-                        stat_card(str(s["youtube_watched"]), "YouTube watched",
-                                  ft.Icons.PLAY_CIRCLE, ft.Colors.RED_400),
-                        stat_card(str(s["avg_rating"]) if s["avg_rating"] else "—",
-                                  "Avg rating", ft.Icons.STAR, ft.Colors.AMBER_400),
-                    ],
-                    spacing=12,
-                ),
-                ft.Row(
-                    [
-                        stat_card(str(s.get("books_read", 0)), "Books read",
-                                  ft.Icons.MENU_BOOK, ft.Colors.LIME_400),
-                        stat_card(f'{s.get("pages_read", 0):,}', "Pages read",
-                                  ft.Icons.AUTO_STORIES, ft.Colors.DEEP_ORANGE_300),
-                    ],
-                    spacing=12,
-                ),
-                ft.Row(
-                    [
-                        stat_card(str(s.get("favorites", 0)), "Favorites",
-                                  ft.Icons.FAVORITE, ft.Colors.PINK_300),
-                        stat_card(str(s["total_items"]), "Total saved",
-                                  ft.Icons.BOOKMARK, ft.Colors.CYAN_400),
-                    ],
-                    spacing=12,
-                ),
-            ]
-        )
+                ],
+                spacing=12,
+            ),
+            ft.Row(
+                [
+                    stat_card(str(s.get("books_read", 0)), _("Books read"), ft.Icons.MENU_BOOK, acc["aqua"]),
+                    stat_card(f"{s.get('pages_read', 0):,}", _("Pages read"), ft.Icons.AUTO_STORIES, acc["orange"]),
+                ],
+                spacing=12,
+            ),
+            ft.Row(
+                [
+                    stat_card(str(s.get("favorites", 0)), _("Favorites"), ft.Icons.FAVORITE, acc["purple"]),
+                    stat_card(str(s["total_items"]), _("Total saved"), ft.Icons.BOOKMARK, acc["blue"]),
+                ],
+                spacing=12,
+            ),
+        ])
         # ----- recent activity & streaks -----
-        content.controls.append(
-            ft.Text("Activity", size=16, weight=ft.FontWeight.W_600))
+        content.controls.append(ft.Text(_("Activity"), size=16, weight=ft.FontWeight.W_600))
         content.controls.append(
             ft.Row(
                 [
-                    stat_card(str(s.get("episodes_last_7_days", 0)), "Eps · 7 days",
-                              ft.Icons.CALENDAR_VIEW_WEEK, ft.Colors.TEAL_300),
-                    stat_card(str(s.get("episodes_last_30_days", 0)), "Eps · 30 days",
-                              ft.Icons.CALENDAR_MONTH, ft.Colors.INDIGO_300),
+                    stat_card(
+                        str(s.get("episodes_last_7_days", 0)),
+                        _("Eps · 7 days"),
+                        ft.Icons.CALENDAR_VIEW_WEEK,
+                        acc["aqua"],
+                    ),
+                    stat_card(
+                        str(s.get("episodes_last_30_days", 0)),
+                        _("Eps · 30 days"),
+                        ft.Icons.CALENDAR_MONTH,
+                        acc["blue"],
+                    ),
                 ],
                 spacing=12,
             )
@@ -154,48 +167,66 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
         content.controls.append(
             ft.Row(
                 [
-                    stat_card(f'{s.get("current_streak_days", 0)}d', "Current streak",
-                              ft.Icons.LOCAL_FIRE_DEPARTMENT, ft.Colors.ORANGE_400),
-                    stat_card(f'{s.get("longest_streak_days", 0)}d', "Longest streak",
-                              ft.Icons.EMOJI_EVENTS, ft.Colors.AMBER_400),
+                    stat_card(
+                        f"{s.get('current_streak_days', 0)}d",
+                        _("Current streak"),
+                        ft.Icons.LOCAL_FIRE_DEPARTMENT,
+                        acc["orange"],
+                    ),
+                    stat_card(
+                        f"{s.get('longest_streak_days', 0)}d",
+                        _("Longest streak"),
+                        ft.Icons.EMOJI_EVENTS,
+                        acc["yellow"],
+                    ),
                 ],
                 spacing=12,
             )
         )
         if s.get("most_active_day"):
             content.controls.append(
-                ft.Text(f"Most active day: {s['most_active_day']}",
-                        size=14, color=ft.Colors.ON_SURFACE_VARIANT)
+                ft.Text(
+                    _("Most active day: {day}").format(day=s["most_active_day"]),
+                    size=14,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                )
             )
 
         # ----- most watched shows -----
         if s.get("most_watched_shows"):
-            content.controls.append(
-                ft.Text("Most watched shows", size=16, weight=ft.FontWeight.W_600))
-            medals = {1: ft.Colors.AMBER_400, 2: ft.Colors.BLUE_GREY_300,
-                      3: ft.Colors.BROWN_400}
+            content.controls.append(ft.Text(_("Most watched shows"), size=16, weight=ft.FontWeight.W_600))
+            medals = {1: acc["yellow"], 2: acc["gray"], 3: acc["orange"]}
+            api.prefetch_posters(
+                [show.get("poster_url") for show in s["most_watched_shows"]],
+                size="w92",
+            )
             for i, show in enumerate(s["most_watched_shows"], start=1):
-                b64 = api.poster_b64(show.get("poster_url"))
                 content.controls.append(
                     ft.Container(
                         content=ft.Row(
                             [
-                                ft.Text(f"#{i}", size=16, weight=ft.FontWeight.BOLD,
-                                        color=medals.get(i, ft.Colors.ON_SURFACE_VARIANT)),
-                                ft.Image(src_base64=b64, width=32, height=48,
-                                         fit=ft.ImageFit.COVER, border_radius=4)
-                                if b64 else ft.Icon(ft.Icons.TV),
+                                ft.Text(
+                                    f"#{i}",
+                                    size=16,
+                                    weight=ft.FontWeight.BOLD,
+                                    color=medals.get(i, ft.Colors.ON_SURFACE_VARIANT),
+                                ),
+                                poster_image(
+                                    api, show.get("poster_url"), ft.Icons.TV, width=32, height=48, border_radius=4
+                                ),
                                 ft.Column(
                                     [
-                                        ft.Text(show["title"],
-                                                weight=ft.FontWeight.W_500),
+                                        ft.Text(show["title"], weight=ft.FontWeight.W_500),
                                         ft.Text(
-                                            f"{show['episodes']} episodes · "
-                                            f"{format_watch_time(show['minutes'])}",
+                                            _("{episodes} episodes · {time}").format(
+                                                episodes=show["episodes"], time=format_watch_time(show["minutes"])
+                                            ),
                                             size=12,
-                                            color=ft.Colors.ON_SURFACE_VARIANT),
+                                            color=ft.Colors.ON_SURFACE_VARIANT,
+                                        ),
                                     ],
-                                    spacing=0, expand=True,
+                                    spacing=0,
+                                    expand=True,
                                 ),
                             ],
                             spacing=12,
@@ -209,8 +240,7 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
         # ----- ratings breakdown -----
         dist = s.get("rating_distribution") or {}
         if dist:
-            content.controls.append(
-                ft.Text("Your ratings", size=16, weight=ft.FontWeight.W_600))
+            content.controls.append(ft.Text(_("Your ratings"), size=16, weight=ft.FontWeight.W_600))
             max_count = max(dist.values())
             bars = []
             for score in range(1, 11):
@@ -233,25 +263,21 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
             content.controls.append(ft.Column(bars, spacing=3))
 
         if s["top_genres"]:
-            content.controls.append(ft.Text("Top genres", size=16, weight=ft.FontWeight.W_600))
+            content.controls.append(ft.Text(_("Top genres"), size=16, weight=ft.FontWeight.W_600))
             content.controls.append(
                 ft.Row(
-                    [
-                        ft.Chip(label=ft.Text(f"{g['genre']} · {g['count']}"))
-                        for g in s["top_genres"]
-                    ],
+                    [ft.Chip(label=ft.Text(f"{g['genre']} · {g['count']}")) for g in s["top_genres"]],
                     wrap=True,
                 )
             )
 
     view = ft.View(
         route="/stats",
-        appbar=ft.AppBar(title=ft.Text("Stats")),
+        appbar=ft.AppBar(title=ft.Text(_("Stats"))),
         navigation_bar=build_navbar(page, 3),
         controls=[content],
         padding=16,
     )
-    content.controls = [ft.Row([ft.ProgressRing()],
-                               alignment=ft.MainAxisAlignment.CENTER)]
+    content.controls = [loading_row()]
     page.run_thread(load)
     return view

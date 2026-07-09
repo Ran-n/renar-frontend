@@ -9,13 +9,27 @@ requires-python = ">=3.14"
 dependencies = [
     "flet==0.28.3",
     "httpx>=0.28",
+    "python-dotenv>=1.0",
 ]
+
+[project.scripts]
+app = "xoutaim_frontend.launcher:main"
+web = "xoutaim_frontend.launcher:web"
 
 [project.optional-dependencies]
 desktop = ["flet[all]==0.28.*"]
 
+[tool.flet]
+product = "Xoutaim"
+org = "com.xoutaim"
+
 [tool.flet.app]
 path = "src/xoutaim_frontend"
+
+# path_provider_foundation >= 2.5 pulls objective_c >= 9.2, which needs the
+# Dart native-assets experiment and breaks `flet build`.
+[tool.flet.flutter.pubspec.dependency_overrides]
+path_provider_foundation = "2.4.1"
 
 [build-system]
 requires = ["hatchling"]
@@ -33,6 +47,15 @@ preview = true
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 ignore = []
+
+# flet is not packaged with an app prefix: these top-level modules are ours
+[tool.ruff.lint.isort]
+known-first-party = ["api_client", "brand_flet_web", "branding", "i18n", "launcher", "media_labels", "themes", "translations", "views"]
+
+# main.py must configure logging/env/warnings and brand flet_web assets
+# before flet and the views are imported
+[tool.ruff.lint.per-file-ignores]
+"src/xoutaim_frontend/main.py" = ["E402"]
 
 [tool.ruff.format]
 quote-style = "double"

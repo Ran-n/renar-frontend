@@ -1,4 +1,12 @@
-"""App logo embedded as base64 so it renders regardless of asset serving."""
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/07 13:25:29.396407
+Revised: 2026/07/07 13:25:29.396407
+
+App logo embedded as base64 so it renders regardless of asset serving.
+"""
+
 import base64
 from pathlib import Path
 
@@ -10,7 +18,7 @@ except OSError:
     LOGO_B64 = None
 
 
-def logo(size: int) -> "object":
+def logo(size: int) -> object:
     import flet as ft
 
     if LOGO_B64:
@@ -18,7 +26,24 @@ def logo(size: int) -> "object":
     return ft.Icon(ft.Icons.PLAY_CIRCLE, size=size)
 
 
-def avatar(user: dict, radius: int, api=None) -> "object":
+def primary_button(icon, tooltip: str, on_click=None, width: int = 320) -> object:
+    """Wide filled icon button used for a page's main action (log in, save…)."""
+    import flet as ft
+
+    return ft.IconButton(
+        icon,
+        tooltip=tooltip,
+        icon_size=28,
+        width=width,
+        height=48,
+        style=ft.ButtonStyle(
+            bgcolor=ft.Colors.PRIMARY, color=ft.Colors.ON_PRIMARY, shape=ft.RoundedRectangleBorder(radius=8)
+        ),
+        on_click=on_click,
+    )
+
+
+def avatar(user: dict, radius: int, api=None) -> object:
     """Round profile picture, or an initial when the user has none.
 
     `user["avatar"]` is a backend URL path (/images/<hash>); the bytes are
@@ -31,11 +56,12 @@ def avatar(user: dict, radius: int, api=None) -> "object":
         d = radius * 2
         return ft.Container(
             content=ft.Image(src_base64=b64, width=d, height=d, fit=ft.ImageFit.COVER),
-            width=d, height=d, border_radius=radius,
+            width=d,
+            height=d,
+            border_radius=radius,
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         )
     return ft.CircleAvatar(
-        content=ft.Text((user.get("username") or "?")[:1].upper(),
-                        size=max(12, int(radius * 0.75))),
+        content=ft.Text((user.get("username") or "?")[:1].upper(), size=max(12, int(radius * 0.75))),
         radius=radius,
     )

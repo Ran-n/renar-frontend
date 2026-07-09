@@ -1,26 +1,35 @@
-"""Explore view: trending/popular films & shows (TMDB) and books (Open Library), one-tap add."""
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/07 13:25:30.242827
+Revised: 2026/07/08 18:07:35.569682
+
+Explore view: trending/popular films & shows (TMDB) and books (Open Library), one-tap add.
+"""
+
 import flet as ft
 
 from api_client import ApiClient, ApiError
+from i18n import tr
 from views.nav import build_navbar
+from views.ui import make_notifier, poster_image
 
 
 def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
+    _ = tr(page)
     state = {"media_type": "film", "feed": "trending"}
-    grid = ft.GridView(
-        expand=True, max_extent=150, child_aspect_ratio=0.52, spacing=10, run_spacing=10
-    )
+    grid = ft.GridView(expand=True, max_extent=150, child_aspect_ratio=0.52, spacing=10, run_spacing=10)
     loading = ft.ProgressRing(visible=False)
     search_field = ft.TextField(
-        hint_text="Search films, shows & books…", prefix_icon=ft.Icons.SEARCH, expand=True,
-        border_radius=24, dense=True,
+        hint_text=_("Search films, shows & books…"),
+        prefix_icon=ft.Icons.SEARCH,
+        expand=True,
+        border_radius=24,
+        dense=True,
         on_submit=lambda e: page.run_thread(load),
     )
 
-    def notify(msg: str, error: bool = False):
-        page.open(ft.SnackBar(
-            ft.Text(msg), bgcolor=ft.Colors.RED_400 if error else None
-        ))
+    notify = make_notifier(page)
 
     def add_item(r: dict):
         payload = {
@@ -42,36 +51,39 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
                     "genres": details.get("genres"),
                 })
             api.create_media(payload)
-            notify(f'Added "{r["title"]}" to your library')
+            notify(_('Added "{title}" to your library').format(title=r["title"]))
         except ApiError as err:
             notify(err.detail, error=True)
         except Exception:
-            notify("Cannot reach server", error=True)
+            notify(_("Cannot reach server"), error=True)
 
     def result_card(r: dict) -> ft.Container:
-        poster_b64 = api.poster_b64(r.get("poster_url"))
-        poster = (
-            ft.Image(src_base64=poster_b64, fit=ft.ImageFit.COVER,
-                     border_radius=8, expand=True)
-            if poster_b64
-            else ft.Container(
-                content=ft.Icon(ft.Icons.IMAGE_NOT_SUPPORTED, size=40),
-                alignment=ft.alignment.center,
-                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                border_radius=8,
-                expand=True,
-            )
+        poster = poster_image(
+            api,
+            r.get("poster_url"),
+            ft.Icons.IMAGE_NOT_SUPPORTED,
+            width=None,
+            height=None,
+            size="w154",
+            border_radius=8,
+            icon_size=40,
+            expand=True,
         )
         rating_badge = (
-            ft.Text(f"★ {r['vote_average']}", size=11, color=ft.Colors.AMBER_400)
-            if r.get("vote_average") else ft.Text("", size=11)
+            ft.Text(f"★ {r['vote_average']}", size=11, color=ft.Colors.PRIMARY)
+            if r.get("vote_average")
+            else ft.Text("", size=11)
         )
+
         def open_catalog(e, res=r):
-            page.session.set("title_ctx", {
-                "catalog": res,
-                "media_type": state["media_type"],
-                "back": "/explore",
-            })
+            page.session.set(
+                "title_ctx",
+                {
+                    "catalog": res,
+                    "media_type": state["media_type"],
+                    "back": "/explore",
+                },
+            )
             page.go("/title")
 
         return ft.Container(
@@ -83,7 +95,9 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
                     poster,
                     ft.Text(
                         r["title"] + (f" ({r['year']})" if r.get("year") else ""),
-                        size=12, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,
+                        size=12,
+                        max_lines=1,
+                        overflow=ft.TextOverflow.ELLIPSIS,
                     ),
                     ft.Row(
                         [
@@ -91,7 +105,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
                             ft.IconButton(
                                 ft.Icons.ADD_CIRCLE_OUTLINE,
                                 icon_size=20,
-                                tooltip="Add to library",
+                                tooltip=_("Add to library"),
                                 on_click=lambda e, res=r: add_item(res),
                             ),
                         ],
@@ -102,10 +116,25 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             ),
         )
 
-    def load():
-        loading.visible = True
-        grid.controls.clear()
+    def cache_key() -> str:
+        query = (search_field.value or "").strip()
+        return f"explore:{state['media_type']}:{state['feed']}:{query}"
+
+    def render(results: list[dict]) -> None:
+        api.prefetch_posters([r.get("poster_url") for r in results], size="w154")
+        loading.visible = False
+        grid.controls = [result_card(r) for r in results]
         page.update()
+
+    def load():
+        key = cache_key()
+        cached = api.cache_get(key)
+        if cached is not None:
+            render(cached)  # paint the last-known results instantly, then refresh below
+        else:
+            loading.visible = True
+            grid.controls.clear()
+            page.update()
         try:
             query = (search_field.value or "").strip()
             if state["media_type"] == "book":
@@ -127,13 +156,11 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             return
         except Exception:
             loading.visible = False
-            notify("Cannot reach server", error=True)
+            notify(_("Cannot reach server"), error=True)
             page.update()
             return
-        api.prefetch_posters([r.get("poster_url") for r in results])
-        loading.visible = False
-        grid.controls = [result_card(r) for r in results]
-        page.update()
+        api.cache_set(key, results)
+        render(results)
 
     def on_type_tab(e: ft.ControlEvent):
         state["media_type"] = ["film", "tv_show", "book"][e.control.selected_index]
@@ -148,23 +175,23 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         selected_index=0,
         on_change=on_type_tab,
         tabs=[
-            ft.Tab(text="Films", icon=ft.Icons.MOVIE),
-            ft.Tab(text="TV Shows", icon=ft.Icons.TV),
-            ft.Tab(text="Books", icon=ft.Icons.MENU_BOOK),
+            ft.Tab(text=_("Films"), icon=ft.Icons.MOVIE),
+            ft.Tab(text=_("TV Shows"), icon=ft.Icons.TV),
+            ft.Tab(text=_("Books"), icon=ft.Icons.MENU_BOOK),
         ],
     )
     feed_selector = ft.SegmentedButton(
         selected={"trending"},
         on_change=on_feed_change,
         segments=[
-            ft.Segment(value="trending", label=ft.Text("Trending")),
-            ft.Segment(value="popular", label=ft.Text("Popular")),
+            ft.Segment(value="trending", label=ft.Text(_("Trending"))),
+            ft.Segment(value="popular", label=ft.Text(_("Popular"))),
         ],
     )
 
     view = ft.View(
         route="/explore",
-        appbar=ft.AppBar(title=ft.Text("Explore")),
+        appbar=ft.AppBar(title=ft.Text(_("Explore"))),
         navigation_bar=build_navbar(page, 1),
         controls=[
             ft.Container(content=search_field, padding=ft.padding.symmetric(horizontal=10)),

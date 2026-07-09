@@ -796,6 +796,7 @@ source = { editable = "." }
 dependencies = [
     { name = "flet" },
     { name = "httpx" },
+    { name = "python-dotenv" },
 ]
 
 [package.optional-dependencies]
@@ -808,5 +809,6 @@ requires-dist = [
     { name = "flet", specifier = "==0.28.3" },
     { name = "flet", extras = ["all"], marker = "extra == 'desktop'", specifier = "==0.28.*" },
     { name = "httpx", specifier = ">=0.28" },
+    { name = "python-dotenv", specifier = ">=1.0" },
 ]
 provides-extras = ["desktop"]

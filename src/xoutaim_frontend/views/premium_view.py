@@ -1,0 +1,374 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/10 18:25:42.810938
+Revised: 2026/07/12 03:03:34.156186
+
+Premium settings: subscription status, live style preview, the ring/name
+color pickers (palette comes from the server) and the verified-badge
+request flow.
+
+Free accounts see everything, dimmed and locked — the backend enforces the
+gate; this page just mirrors it and explains what premium unlocks.
+"""
+
+import base64
+import logging
+
+import flet as ft
+
+from api_client import ApiClient, ApiError
+from branding import avatar, badge_icon, display_user, premium_icon, username_controls
+from i18n import tr
+from views.image_position_dialog import open_position_dialog
+from views.ui import handle_401, image_file_picker, loading_row, make_notifier, run_action
+
+BACKGROUND_ASPECT = 1280 / 480  # matches BACKGROUND_MAX in the backend's auth router
+
+_log = logging.getLogger(__name__)
+
+
+def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
+    _ = tr(page)
+    content = ft.Column(
+        scroll=ft.ScrollMode.AUTO,
+        expand=True,
+        spacing=12,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+    )
+    notify = make_notifier(page)
+
+    # Background image upload — created at view level so the FilePicker is not
+    # re-instantiated on every fill() call (e.g. after a reload triggered by
+    # on_success=load).  apply_background references load by name; Python
+    # resolves it in the enclosing scope at call-time, after load is defined.
+    bg_status = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+
+    def set_bg_status(msg: str, error: bool = False) -> None:
+        bg_status.value = msg
+        bg_status.color = ft.Colors.ERROR if error else ft.Colors.ON_SURFACE_VARIANT
+        page.update()
+
+    def apply_background(raw: bytes, crop: dict | None) -> None:
+        set_bg_status(_("Applying…"))
+        run_action(
+            page,
+            api,
+            lambda: api.update_profile(background_b64=base64.b64encode(raw).decode(), background_crop=crop),
+            on_error=lambda msg: set_bg_status(msg, error=True),
+            unreachable_msg=_("Cannot reach server"),
+            on_success=load,
+        )
+
+    def position_background(raw: bytes) -> None:
+        open_position_dialog(page, raw, aspect=BACKGROUND_ASPECT, on_confirm=apply_background, _=_, avatar_overlay=True)
+
+    pick_bg = image_file_picker(page, position_background, set_bg_status, _)
+
+    def card(controls: list, title: str | None = None) -> ft.Container:
+        rows = []
+        if title:
+            rows.append(ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY))
+        rows.extend(controls)
+        return ft.Container(
+            content=ft.Column(rows, spacing=10),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            border_radius=12,
+            padding=14,
+        )
+
+    def swatch(color: str | None, selected: bool, on_pick, enabled: bool) -> ft.Container:
+        inner = None if color else ft.Icon(ft.Icons.BLOCK, size=16, color=ft.Colors.ON_SURFACE_VARIANT)
+        return ft.Container(
+            content=inner,
+            width=32,
+            height=32,
+            border_radius=16,
+            bgcolor=color,
+            border=ft.Border.all(3, ft.Colors.ON_SURFACE) if selected else ft.Border.all(1, ft.Colors.OUTLINE),
+            on_click=(lambda e, c=color: on_pick(c)) if enabled else None,
+            opacity=1.0 if enabled else 0.4,  # locked pickers must look locked
+            ink=enabled,
+        )
+
+    def color_picker(label: str, palette: list[str], current: str | None, on_pick, enabled: bool) -> ft.Column:
+        return ft.Column(
+            [
+                ft.Text(label, size=13, weight=ft.FontWeight.W_500),
+                ft.Row(
+                    [swatch(None, current is None, on_pick, enabled)]
+                    + [swatch(c, c == current, on_pick, enabled) for c in palette],
+                    wrap=True,
+                    spacing=8,
+                    run_spacing=8,
+                ),
+            ],
+            spacing=6,
+        )
+
+    def fill(user: dict, palette: list[str]):
+        premium = bool(user.get("is_premium"))
+        bg_status.value = ""  # clear any upload status from a previous interaction
+
+        def pick_ring(color):
+            run_action(
+                page,
+                api,
+                lambda: api.update_premium_style(ring_color=color),
+                on_error=lambda msg: notify(msg, error=True),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=load,
+            )
+
+        def pick_name(color):
+            run_action(
+                page,
+                api,
+                lambda: api.update_premium_style(name_color=color),
+                on_error=lambda msg: notify(msg, error=True),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=load,
+            )
+
+        # ---- status ----
+        if premium:
+            status_text = _("Active until {date}").format(date=(user.get("premium_until") or "")[:10])
+            status_icon = badge_icon({"badge": "premium"}, size=22, _=_)
+        else:
+            status_text = _("Not active")
+            status_icon = premium_icon(size=22, tooltip=_("Premium"))
+            status_icon.opacity = 0.4  # locked features must look locked
+
+        # what premium actually does — kept 1:1 with the cards below, so this
+        # list never promises something the page can't back up
+        benefits = [
+            (ft.Icons.WORKSPACE_PREMIUM, _("Premium badge next to your name")),
+            (ft.Icons.PALETTE, _("Custom photo ring & username color")),
+            (ft.Icons.DONUT_LARGE_OUTLINED, _("More Home progress styles & colors")),
+            (ft.Icons.WALLPAPER, _("Custom profile background image")),
+            (ft.Icons.VERIFIED_OUTLINED, _("Verified badge for public figures")),
+        ]
+
+        def benefit_row(icon, label: str) -> ft.Row:
+            return ft.Row(
+                [
+                    ft.Container(
+                        content=ft.Icon(icon, size=16, color=ft.Colors.PRIMARY),
+                        width=30,
+                        height=30,
+                        bgcolor=ft.Colors.with_opacity(0.12, ft.Colors.PRIMARY),
+                        border_radius=15,
+                        alignment=ft.Alignment.CENTER,
+                    ),
+                    ft.Text(label, size=13, expand=True),
+                    ft.Icon(
+                        ft.Icons.CHECK_CIRCLE if premium else ft.Icons.LOCK_OUTLINE,
+                        size=16,
+                        color=ft.Colors.PRIMARY if premium else ft.Colors.ON_SURFACE_VARIANT,
+                    ),
+                ],
+                spacing=10,
+            )
+
+        benefits_list = ft.Container(
+            content=ft.Column([benefit_row(icon, label) for icon, label in benefits], spacing=10),
+            # free users need to see what they're missing; premium users already
+            # know and can peek via the info button to avoid re-selling them
+            visible=not premium,
+        )
+
+        def toggle_benefits(e):
+            benefits_list.visible = not benefits_list.visible
+            page.update()
+
+        status_row = [status_icon, ft.Text(status_text, size=15, weight=ft.FontWeight.W_600, expand=True)]
+        if premium:
+            status_row.append(
+                ft.IconButton(
+                    ft.Icons.INFO_OUTLINE,
+                    icon_size=18,
+                    tooltip=_("What premium includes"),
+                    on_click=toggle_benefits,
+                )
+            )
+
+        status = card(
+            [
+                ft.Row(status_row, spacing=8),
+                benefits_list,
+            ]
+            + (
+                []
+                if premium
+                else [
+                    ft.Text(
+                        _("Ask the server admin to activate premium on your account."),
+                        size=12,
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                    )
+                ]
+            ),
+            title=_("Premium"),
+        )
+
+        if not premium:
+            # non-premium sees the pitch (status + benefits) only — the edit
+            # controls below are meaningless without premium, so don't show
+            # a page full of disabled buttons
+            content.controls = [status]
+            page.update()
+            return
+
+        # ---- live preview (what other users see) ----
+        shown = display_user(user)
+        preview = card(
+            [
+                ft.Row(
+                    [avatar(shown, 22, api), *username_controls(shown, size=16, badge_size=16, _=_)],
+                    spacing=8,
+                    alignment=ft.MainAxisAlignment.CENTER,
+                )
+            ],
+            title=_("Preview"),
+        )
+
+        # ---- style pickers ----
+        style = card(
+            [
+                color_picker(_("Ring around your photo"), palette, user.get("ring_color"), pick_ring, True),
+                color_picker(_("Username color"), palette, user.get("name_color"), pick_name, True),
+            ],
+            title=_("Style"),
+        )
+
+        # ---- background image ----
+        has_bg = bool(user.get("background"))
+        bg_b64 = api.image_b64(user.get("background")) if has_bg else None
+        bg_preview = (
+            ft.Container(
+                content=ft.Image(src=bg_b64, fit=ft.BoxFit.COVER, expand=True),
+                height=100,
+                border_radius=10,
+                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            )
+            if bg_b64
+            else None
+        )
+        upload_btn = ft.OutlinedButton(
+            _("Upload background image"),
+            icon=ft.Icons.WALLPAPER,
+            on_click=pick_bg,
+        )
+        remove_btn = ft.OutlinedButton(
+            _("Remove background"),
+            icon=ft.Icons.CLEAR,
+            disabled=not has_bg,
+            opacity=1.0 if has_bg else 0.4,
+        )
+        remove_btn.on_click = lambda e: run_action(
+            page,
+            api,
+            lambda: api.update_profile(background_b64=""),
+            on_error=lambda msg: notify(msg, error=True),
+            unreachable_msg=_("Cannot reach server"),
+            on_success=load,
+            busy_control=remove_btn,
+        )
+        background = card(
+            [
+                ft.Text(
+                    _("Upload an image to show behind your profile header."),
+                    size=12,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                ),
+                *([bg_preview] if bg_preview else []),
+                ft.Row([upload_btn, remove_btn], spacing=8, wrap=True),
+                bg_status,
+            ],
+            title=_("Background image"),
+        )
+
+        # ---- verification ----
+        verify_rows: list[ft.Control] = []
+        if user.get("verified"):
+            verify_rows.append(
+                ft.Row(
+                    [badge_icon({"badge": "verified"}, size=20, _=_), ft.Text(_("Your account is verified"))],
+                    spacing=8,
+                )
+            )
+        elif user.get("verification_requested"):
+            withdraw_btn = ft.IconButton(ft.Icons.CLOSE, tooltip=_("Withdraw request"))
+            withdraw_btn.on_click = lambda e: run_action(
+                page,
+                api,
+                api.withdraw_verification_request,
+                on_error=lambda msg: notify(msg, error=True),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=load,
+            )
+            verify_rows.append(
+                ft.Row(
+                    [ft.Text(_("Verification request pending"), expand=True), withdraw_btn],
+                    spacing=8,
+                )
+            )
+        else:
+            request_btn = ft.OutlinedButton(
+                _("Request verification"),
+                icon=ft.Icons.VERIFIED_OUTLINED,
+            )
+            request_btn.on_click = lambda e: run_action(
+                page,
+                api,
+                api.request_verification,
+                on_error=lambda msg: notify(msg, error=True),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=load,
+                busy_control=request_btn,
+            )
+            verify_rows.append(request_btn)
+        verify_rows.append(
+            ft.Text(
+                _(
+                    # the msgid is a translation key in every locale — keep it whole
+                    "Verification is a Premium add-on for public figures: opt in and your badge upgrades from Premium to Verified."  # noqa: E501
+                ),
+                size=12,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+            )
+        )
+        verification = card(verify_rows, title=_("Verification"))
+
+        content.controls = [status, preview, style, background, verification]
+        page.update()
+
+    def load():
+        try:
+            user = api.me()
+            palette = api.premium_palette()
+        except ApiError as err:
+            if handle_401(page, api, err):
+                return
+            content.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+            page.update()
+            return
+        except Exception:
+            _log.warning("premium page load failed", exc_info=True)
+            content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+            page.update()
+            return
+        fill(user, palette)
+
+    view = ft.View(
+        route="/premium",
+        appbar=ft.AppBar(
+            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/profile")),
+            title=ft.Text(_("Premium")),
+        ),
+        controls=[content],
+        padding=16,
+    )
+    content.controls = [loading_row()]
+    page.run_thread(load)
+    return view

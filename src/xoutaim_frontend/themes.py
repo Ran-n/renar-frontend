@@ -39,30 +39,171 @@ GRUVBOX = {
 # pale Gruvbox yellow is unreadable on the light theme's white surfaces.
 ACCENT_KEYS = ("blue", "yellow", "gray", "green", "red", "orange", "purple", "aqua")
 
+NORD = {
+    "bg0": "#2e3440",
+    "bg1": "#3b4252",
+    "fg": "#eceff4",
+    "fg_dim": "#d8dee9",
+    "gray": "#4c566a",
+    "aqua": "#88c0d0",
+    "blue": "#81a1c1",
+    "red": "#bf616a",
+    "orange": "#d08770",
+    "yellow": "#ebcb8b",
+    "green": "#a3be8c",
+    "purple": "#b48ead",
+}
+
+DRACULA = {
+    "bg": "#282a36",
+    "gray": "#44475a",
+    "fg": "#f8f8f2",
+    "blue": "#6272a4",
+    "aqua": "#8be9fd",
+    "green": "#50fa7b",
+    "orange": "#ffb86c",
+    "purple": "#bd93f9",
+    "red": "#ff5555",
+    "yellow": "#f1fa8c",
+}
+
+SOLARIZED = {
+    "bg": "#fdf6e3",
+    "gray": "#93a1a1",
+    "blue": "#268bd2",
+    "yellow": "#b58900",
+    "orange": "#cb4b16",
+    "red": "#dc322f",
+    "purple": "#6c71c4",
+    "aqua": "#2aa198",
+    "green": "#859900",
+}
+
+CATPPUCCIN = {
+    "bg": "#1e1e2e",
+    "gray": "#a6adc8",
+    "blue": "#89b4fa",
+    "yellow": "#f9e2af",
+    "green": "#a6e3a1",
+    "red": "#f38ba8",
+    "orange": "#fab387",
+    "purple": "#cba6f7",
+    "aqua": "#94e2d5",
+}
+
+# Official Gruvbox contrast variants only swap bg0, which reads as near-
+# identical in practice (only a few points of lightness apart). Instead we
+# spread the whole surface ladder (bg0/bg1/bg2/outline) per variant so cards,
+# containers, and borders visibly shift, not just the base background.
+GRUVBOX_HARD = {
+    "bg0": "#1d2021",
+    "bg1": "#282828",
+    "bg2": "#3c3836",
+    "outline": "#504945",
+}
+GRUVBOX_SOFT = {
+    "bg0": "#32302f",
+    "bg1": "#45403d",
+    "bg2": "#5a524d",
+    "outline": "#6f645d",
+}
+GRUVBOX_MEDIUM = {
+    "bg0": GRUVBOX["bg0"],
+    "bg1": GRUVBOX["bg1"],
+    "bg2": GRUVBOX["bg2"],
+    "outline": GRUVBOX["bg2"],
+}
+
+
+def _gruvbox_dark_theme(surfaces: dict[str, str]) -> ft.Theme:
+    bg0 = surfaces["bg0"]
+    return ft.Theme(
+        color_scheme_seed=GRUVBOX["yellow"],
+        color_scheme=ft.ColorScheme(
+            primary=GRUVBOX["yellow"],
+            on_primary=bg0,
+            primary_container=surfaces["bg2"],
+            on_primary_container=GRUVBOX["cream"],
+            secondary=GRUVBOX["orange"],
+            on_secondary=bg0,
+            tertiary=GRUVBOX["aqua"],
+            surface=bg0,
+            on_surface=GRUVBOX["fg"],
+            surface_container_highest=surfaces["bg1"],
+            on_surface_variant=GRUVBOX["fg_dim"],
+            error=GRUVBOX["red"],
+            outline=surfaces["outline"],
+        ),
+    )
+
+
+GRUVBOX_LIGHT = {
+    "bg0": "#fbf1c7",
+    "bg1": "#ebdbb2",
+    "bg2": "#d5c4a1",
+    "fg": "#3c3836",
+    "fg_dim": "#7c6f64",
+    "dark": "#282828",
+    "yellow": "#b57614",
+    "orange": "#af3a03",
+    "red": "#9d0006",
+    "green": "#79740e",
+    "aqua": "#427b58",
+    "blue": "#076678",
+    "purple": "#8f3f71",
+    "gray": "#928374",
+}
+
+# Themes flagged premium=True require an active subscription to select —
+# only the default (gruvbox) is free. See auth.require_premium on the
+# backend for the equivalent gate on server-enforced premium features.
 THEMES: dict[str, dict] = {
     "gruvbox": {
         "label": "Gruvbox (default)",
         "mode": ft.ThemeMode.DARK,
-        "bgcolor": GRUVBOX["bg0"],
+        "bgcolor": GRUVBOX_MEDIUM["bg0"],
+        "premium": False,
         "accents": {k: GRUVBOX[k] for k in ACCENT_KEYS},
+        "theme": _gruvbox_dark_theme(GRUVBOX_MEDIUM),
+    },
+    "gruvbox_hard": {
+        "label": "Gruvbox hard",
+        "mode": ft.ThemeMode.DARK,
+        "bgcolor": GRUVBOX_HARD["bg0"],
+        "premium": True,
+        "accents": {k: GRUVBOX[k] for k in ACCENT_KEYS},
+        "theme": _gruvbox_dark_theme(GRUVBOX_HARD),
+    },
+    "gruvbox_soft": {
+        "label": "Gruvbox soft",
+        "mode": ft.ThemeMode.DARK,
+        "bgcolor": GRUVBOX_SOFT["bg0"],
+        "premium": True,
+        "accents": {k: GRUVBOX[k] for k in ACCENT_KEYS},
+        "theme": _gruvbox_dark_theme(GRUVBOX_SOFT),
+    },
+    "gruvbox_light": {
+        "label": "Gruvbox light",
+        "mode": ft.ThemeMode.LIGHT,
+        "bgcolor": GRUVBOX_LIGHT["bg0"],
+        "premium": True,
+        "accents": {k: GRUVBOX_LIGHT[k] for k in ACCENT_KEYS},
         "theme": ft.Theme(
-            color_scheme_seed=GRUVBOX["yellow"],
+            color_scheme_seed=GRUVBOX_LIGHT["yellow"],
             color_scheme=ft.ColorScheme(
-                primary=GRUVBOX["yellow"],
-                on_primary=GRUVBOX["bg0"],
-                primary_container=GRUVBOX["bg2"],
-                on_primary_container=GRUVBOX["cream"],
-                secondary=GRUVBOX["orange"],
-                on_secondary=GRUVBOX["bg0"],
-                tertiary=GRUVBOX["aqua"],
-                surface=GRUVBOX["bg0"],
-                on_surface=GRUVBOX["fg"],
-                surface_variant=GRUVBOX["bg1"],
-                on_surface_variant=GRUVBOX["fg_dim"],
-                background=GRUVBOX["bg0"],
-                on_background=GRUVBOX["fg"],
-                error=GRUVBOX["red"],
-                outline=GRUVBOX["bg2"],
+                primary=GRUVBOX_LIGHT["yellow"],
+                on_primary=GRUVBOX_LIGHT["bg0"],
+                primary_container=GRUVBOX_LIGHT["bg2"],
+                on_primary_container=GRUVBOX_LIGHT["dark"],
+                secondary=GRUVBOX_LIGHT["orange"],
+                on_secondary=GRUVBOX_LIGHT["bg0"],
+                tertiary=GRUVBOX_LIGHT["aqua"],
+                surface=GRUVBOX_LIGHT["bg0"],
+                on_surface=GRUVBOX_LIGHT["fg"],
+                surface_container_highest=GRUVBOX_LIGHT["bg1"],
+                on_surface_variant=GRUVBOX_LIGHT["fg_dim"],
+                error=GRUVBOX_LIGHT["red"],
+                outline=GRUVBOX_LIGHT["bg2"],
             ),
         ),
     },
@@ -70,6 +211,7 @@ THEMES: dict[str, dict] = {
         "label": "Midnight violet",
         "mode": ft.ThemeMode.DARK,
         "bgcolor": None,
+        "premium": True,
         "theme": ft.Theme(color_scheme_seed=ft.Colors.DEEP_PURPLE),
         "accents": {
             "blue": ft.Colors.BLUE_300,
@@ -86,6 +228,7 @@ THEMES: dict[str, dict] = {
         "label": "Light",
         "mode": ft.ThemeMode.LIGHT,
         "bgcolor": None,
+        "premium": True,
         "theme": ft.Theme(color_scheme_seed=ft.Colors.DEEP_PURPLE),
         "accents": {
             "blue": ft.Colors.BLUE_700,
@@ -98,17 +241,62 @@ THEMES: dict[str, dict] = {
             "aqua": ft.Colors.TEAL_700,
         },
     },
+    "nord": {
+        "label": "Nord",
+        "mode": ft.ThemeMode.DARK,
+        "bgcolor": NORD["bg0"],
+        "premium": True,
+        "theme": ft.Theme(color_scheme_seed=NORD["blue"]),
+        "accents": {k: NORD[k] for k in ACCENT_KEYS},
+    },
+    "dracula": {
+        "label": "Dracula",
+        "mode": ft.ThemeMode.DARK,
+        "bgcolor": DRACULA["bg"],
+        "premium": True,
+        "theme": ft.Theme(color_scheme_seed=DRACULA["purple"]),
+        "accents": {k: DRACULA[k] for k in ACCENT_KEYS},
+    },
+    "solarized_light": {
+        "label": "Solarized light",
+        "mode": ft.ThemeMode.LIGHT,
+        "bgcolor": SOLARIZED["bg"],
+        "premium": True,
+        "theme": ft.Theme(color_scheme_seed=SOLARIZED["blue"]),
+        "accents": {k: SOLARIZED[k] for k in ACCENT_KEYS},
+    },
+    "catppuccin": {
+        "label": "Catppuccin mocha",
+        "mode": ft.ThemeMode.DARK,
+        "bgcolor": CATPPUCCIN["bg"],
+        "premium": True,
+        "theme": ft.Theme(color_scheme_seed=CATPPUCCIN["purple"]),
+        "accents": {k: CATPPUCCIN[k] for k in ACCENT_KEYS},
+    },
 }
+
+
+# Home screen "continue watching" progress indicator styles. Mirrors the
+# backend's premium.PROGRESS_STYLES — "rings" is the only free style.
+DEFAULT_PROGRESS_STYLE = "rings"
+PROGRESS_STYLES = {
+    "rings": {"label": "Rings", "premium": False},
+    "capsule": {"label": "Capsule bar", "premium": True},
+    "chips": {"label": "Percent chips", "premium": True},
+}
+
+
+def get_theme(page: ft.Page) -> str:
+    return getattr(page, "_xoutaim_theme", DEFAULT_THEME)
 
 
 def accents(page: ft.Page) -> dict[str, str]:
     """Accent palette of the theme currently applied to `page`."""
-    name = getattr(page, "_xoutaim_theme", DEFAULT_THEME)
-    spec = THEMES.get(name) or THEMES[DEFAULT_THEME]
+    spec = THEMES.get(get_theme(page)) or THEMES[DEFAULT_THEME]
     return spec["accents"]
 
 
-def apply_theme(page: ft.Page, name: str, save: bool = True) -> None:
+async def apply_theme(page: ft.Page, name: str, save: bool = True) -> None:
     spec = THEMES.get(name) or THEMES[DEFAULT_THEME]
     page._xoutaim_theme = name if name in THEMES else DEFAULT_THEME
     page.theme = spec["theme"]
@@ -116,17 +304,17 @@ def apply_theme(page: ft.Page, name: str, save: bool = True) -> None:
     page.bgcolor = spec["bgcolor"]
     if save:
         try:
-            page.client_storage.set(THEME_KEY, name)
+            await ft.SharedPreferences().set(THEME_KEY, name)
         except Exception:
             # theme still applies this session; it just won't persist
             _log.warning("could not save theme preference", exc_info=True)
 
 
-def load_saved_theme(page: ft.Page) -> str:
+async def load_saved_theme(page: ft.Page) -> str:
     try:
-        name = page.client_storage.get(THEME_KEY) or DEFAULT_THEME
+        name = await ft.SharedPreferences().get(THEME_KEY) or DEFAULT_THEME
     except Exception:
         _log.warning("could not read saved theme — using default", exc_info=True)
         name = DEFAULT_THEME
-    apply_theme(page, name, save=False)
+    await apply_theme(page, name, save=False)
     return name

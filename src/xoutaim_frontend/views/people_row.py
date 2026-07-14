@@ -27,7 +27,7 @@ def build_people_row(people: list[dict], api: ApiClient) -> ft.Container:
         b64 = api.poster_b64(p.get("profile_url"))
         photo = (
             ft.Container(
-                content=ft.Image(src_base64=b64, width=64, height=64, fit=ft.ImageFit.COVER),
+                content=ft.Image(src=b64, width=64, height=64, fit=ft.BoxFit.COVER),
                 width=64,
                 height=64,
                 border_radius=32,
@@ -36,19 +36,23 @@ def build_people_row(people: list[dict], api: ApiClient) -> ft.Container:
             if b64
             else ft.CircleAvatar(content=ft.Text(p["name"][:1]), radius=32)
         )
+        columns = [
+            photo,
+            ft.Text(p["name"], size=11, max_lines=2, text_align=ft.TextAlign.CENTER),
+        ]
+        if p.get("character"):
+            columns.append(
+                ft.Text(
+                    p["character"],
+                    size=10,
+                    max_lines=1,
+                    overflow=ft.TextOverflow.ELLIPSIS,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                )
+            )
         cards.append(
             ft.Column(
-                [
-                    photo,
-                    ft.Text(p["name"], size=11, max_lines=2, text_align=ft.TextAlign.CENTER),
-                    ft.Text(
-                        p["character"],
-                        size=10,
-                        max_lines=1,
-                        overflow=ft.TextOverflow.ELLIPSIS,
-                        color=ft.Colors.ON_SURFACE_VARIANT,
-                    ),
-                ],
+                columns,
                 width=80,
                 spacing=3,
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,

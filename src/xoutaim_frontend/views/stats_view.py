@@ -2,95 +2,159 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.234829
-Revised: 2026/07/08 18:07:36.082476
+Revised: 2026/07/13 14:00:00.000000
 
-Stats view: watch time and library statistics, TV Time style.
+Stats overview: watch time at a glance, with links into detail pages.
 """
 
 import flet as ft
 
 from api_client import ApiClient, ApiError
+from branding import locked_premium_icon
 from i18n import tr
 from themes import accents
 from views.nav import build_navbar
-from views.ui import loading_row, poster_image
+from views.stats_shared import format_watch_time, load_stats, nav_link_row, stat_card
+from views.ui import home_button, loading_row
 
 
-def format_watch_time(minutes: int) -> str:
-    days, rem = divmod(minutes, 60 * 24)
-    hours, mins = divmod(rem, 60)
-    parts = []
-    if days:
-        parts.append(f"{days}d")
-    if hours:
-        parts.append(f"{hours}h")
-    parts.append(f"{mins}m")
-    return " ".join(parts)
+def _fill_rank_badge(badge: ft.Container, r: dict | None, _) -> None:
+    """A small pill tucked right next to the label — a nod, not a
+    distraction from the watch-time number itself. Full rank/percentile
+    detail lives in the ranking row below."""
+    if r is None:
+        badge.visible = False
+        return
+    badge.content = ft.Row(
+        [
+            ft.Icon(ft.Icons.EMOJI_EVENTS, size=10, color=ft.Colors.ON_SURFACE_VARIANT),
+            ft.Text(
+                _("#{rank}").format(rank=r["rank"]),
+                size=11,
+                weight=ft.FontWeight.W_600,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+            ),
+        ],
+        spacing=3,
+        tight=True,
+    )
+    badge.bgcolor = ft.Colors.SURFACE_CONTAINER_HIGHEST
+    badge.border_radius = 20
+    badge.padding = ft.Padding.symmetric(horizontal=8, vertical=2)
+    badge.visible = True
 
 
-def stat_card(value: str, label: str, icon: str, color: str) -> ft.Container:
-    return ft.Container(
-        content=ft.Column(
-            [
-                ft.Icon(icon, color=color, size=28),
-                ft.Text(value, size=22, weight=ft.FontWeight.BOLD),
-                ft.Text(label, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-            ],
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=4,
-        ),
-        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-        border_radius=12,
-        padding=16,
-        expand=True,
+def _ranking_row(r: dict | None, _, acc, on_click, on_click_unlocked) -> ft.Container:
+    """A premium user's rank card, or a locked teaser for free accounts.
+    Free accounts get 403 from /stats/ranking — this mirrors that gate,
+    it doesn't enforce it."""
+    if r is None:
+        return ft.Container(
+            content=ft.Row(
+                [
+                    locked_premium_icon(size=24),
+                    ft.Column(
+                        [
+                            ft.Text(_("Ranking"), weight=ft.FontWeight.W_500),
+                            ft.Text(
+                                _("Premium unlocks your rank by total watch time"),
+                                size=12,
+                                color=ft.Colors.ON_SURFACE_VARIANT,
+                            ),
+                        ],
+                        spacing=0,
+                        expand=True,
+                    ),
+                    ft.Icon(ft.Icons.CHEVRON_RIGHT, color=ft.Colors.ON_SURFACE_VARIANT),
+                ],
+                spacing=12,
+            ),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            border_radius=12,
+            padding=14,
+            ink=True,
+            on_click=on_click,
+        )
+    return nav_link_row(
+        ft.Icons.EMOJI_EVENTS,
+        _("Ranking"),
+        _("#{rank} of {total} · top {pct}%").format(rank=r["rank"], total=r["total_users"], pct=r["percentile"]),
+        acc["yellow"],
+        on_click_unlocked,
     )
 
 
 def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
+    # Populated fresh by each fill() call, then mutated in place once
+    # load_ranking resolves — ranking loads after stats, as a second request.
+    refs: dict[str, ft.Container] = {}
+
+    def load_ranking():
+        try:
+            r = api.stats_ranking()
+        except ApiError as err:
+            if err.status_code != 403:
+                return  # some other failure — skip the card rather than clutter the page
+            r = None  # not premium — show the locked teaser
+        except Exception:
+            return
+        badge = refs.get("rank_badge")
+        if badge is not None:
+            _fill_rank_badge(badge, r, _)
+        slot = refs.get("ranking_slot")
+        if slot is not None:
+            slot.content = _ranking_row(
+                r,
+                _,
+                accents(page),
+                lambda e: page.navigate("/premium"),
+                lambda e: page.navigate("/stats/ranking"),
+            )
+            slot.visible = True
+        page.update()
 
     def load():
-        cached = api.cache_get("stats")
-        if cached is not None:
-            content.controls.clear()
-            fill(cached)  # paint the last-known stats instantly, then refresh below
-            page.update()
-        try:
-            s = api.stats()
-        except ApiError as err:
-            if err.status_code == 401:
-                api.logout()
-                page.go("/login")
-                return
-            s = None
-        except Exception:
-            s = None
-        if s is None and cached is not None:
-            return  # keep showing the stale-but-valid stats rather than an error
-        api.cache_set("stats", s)
-        content.controls.clear()
-        fill(s)
-        page.update()
+        load_stats(page, api, content, fill)
+        load_ranking()
 
     def fill(s: dict | None):
         if s is None:
             content.controls.append(ft.Text(_("Could not load stats"), color=ft.Colors.ERROR))
             return
         acc = accents(page)
-        content.controls.extend([
+
+        rank_badge = ft.Container(visible=False)
+        refs["rank_badge"] = rank_badge
+
+        content.controls.append(
             ft.Container(
                 content=ft.Column(
                     [
-                        ft.Text(_("TOTAL WATCH TIME"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                        ft.Text(format_watch_time(s["total_watch_minutes"]), size=40, weight=ft.FontWeight.BOLD),
+                        ft.Row(
+                            [
+                                # equal-width slots on both sides keep the label itself
+                                # centered no matter whether the pill is visible
+                                ft.Container(width=46),
+                                ft.Text(_("TOTAL WATCH TIME"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                                ft.Container(content=rank_badge, width=46, alignment=ft.Alignment.CENTER_LEFT),
+                            ],
+                            alignment=ft.MainAxisAlignment.CENTER,
+                            spacing=6,
+                        ),
+                        ft.Text(
+                            format_watch_time(s["total_watch_minutes"], _),
+                            size=40,
+                            weight=ft.FontWeight.BOLD,
+                        ),
                         ft.Row(
                             [
                                 ft.Icon(ft.Icons.MOVIE, size=14),
-                                ft.Text(format_watch_time(s.get("film_minutes", 0)), size=13),
+                                ft.Text(format_watch_time(s.get("film_minutes", 0), _), size=13),
                                 ft.Container(width=16),
                                 ft.Icon(ft.Icons.TV, size=14),
-                                ft.Text(format_watch_time(s.get("tv_minutes", 0)), size=13),
+                                ft.Text(format_watch_time(s.get("tv_minutes", 0), _), size=13),
                             ],
                             alignment=ft.MainAxisAlignment.CENTER,
                             spacing=4,
@@ -102,9 +166,18 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
                 bgcolor=ft.Colors.PRIMARY_CONTAINER,
                 border_radius=16,
                 padding=24,
-                alignment=ft.alignment.center,
-            ),
-            ft.Text(_("Overview"), size=16, weight=ft.FontWeight.W_600),
+                alignment=ft.Alignment.CENTER,
+            )
+        )
+
+        # Ranking is the first thing after the hero — most prominent spot on
+        # the page, filled in once load_ranking resolves.
+        ranking_slot = ft.Container(visible=False)
+        refs["ranking_slot"] = ranking_slot
+        content.controls.append(ranking_slot)
+
+        content.controls.append(ft.Text(_("Overview"), size=16, weight=ft.FontWeight.W_600))
+        content.controls.extend([
             ft.Row(
                 [
                     stat_card(str(s["films_watched"]), _("Films watched"), ft.Icons.MOVIE, acc["blue"]),
@@ -119,161 +192,68 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
                 ],
                 spacing=12,
             ),
-            ft.Row(
-                [
-                    stat_card(str(s["youtube_watched"]), _("YouTube watched"), ft.Icons.PLAY_CIRCLE, acc["red"]),
-                    stat_card(
-                        str(s["avg_rating"]) if s["avg_rating"] else "—", _("Avg rating"), ft.Icons.STAR, acc["yellow"]
-                    ),
-                ],
-                spacing=12,
-            ),
-            ft.Row(
-                [
-                    stat_card(str(s.get("books_read", 0)), _("Books read"), ft.Icons.MENU_BOOK, acc["aqua"]),
-                    stat_card(f"{s.get('pages_read', 0):,}", _("Pages read"), ft.Icons.AUTO_STORIES, acc["orange"]),
-                ],
-                spacing=12,
-            ),
-            ft.Row(
-                [
-                    stat_card(str(s.get("favorites", 0)), _("Favorites"), ft.Icons.FAVORITE, acc["purple"]),
-                    stat_card(str(s["total_items"]), _("Total saved"), ft.Icons.BOOKMARK, acc["blue"]),
-                ],
-                spacing=12,
-            ),
         ])
-        # ----- recent activity & streaks -----
-        content.controls.append(ft.Text(_("Activity"), size=16, weight=ft.FontWeight.W_600))
+
+        def go(route: str):
+            return lambda e: page.navigate(route)
+
+        content.controls.append(ft.Text(_("Explore"), size=16, weight=ft.FontWeight.W_600))
+
         content.controls.append(
-            ft.Row(
-                [
-                    stat_card(
-                        str(s.get("episodes_last_7_days", 0)),
-                        _("Eps · 7 days"),
-                        ft.Icons.CALENDAR_VIEW_WEEK,
-                        acc["aqua"],
-                    ),
-                    stat_card(
-                        str(s.get("episodes_last_30_days", 0)),
-                        _("Eps · 30 days"),
-                        ft.Icons.CALENDAR_MONTH,
-                        acc["blue"],
-                    ),
-                ],
-                spacing=12,
+            nav_link_row(
+                ft.Icons.LOCAL_FIRE_DEPARTMENT,
+                _("Activity"),
+                _("{week} eps · 7d · {streak}d streak").format(
+                    week=s.get("episodes_last_7_days", 0),
+                    streak=s.get("current_streak_days", 0),
+                ),
+                acc["orange"],
+                go("/stats/activity"),
             )
         )
+
+        most_watched = s.get("most_watched_shows") or []
+        top_show = most_watched[0]["title"] if most_watched else _("No shows watched yet")
         content.controls.append(
-            ft.Row(
-                [
-                    stat_card(
-                        f"{s.get('current_streak_days', 0)}d",
-                        _("Current streak"),
-                        ft.Icons.LOCAL_FIRE_DEPARTMENT,
-                        acc["orange"],
-                    ),
-                    stat_card(
-                        f"{s.get('longest_streak_days', 0)}d",
-                        _("Longest streak"),
-                        ft.Icons.EMOJI_EVENTS,
-                        acc["yellow"],
-                    ),
-                ],
-                spacing=12,
+            nav_link_row(
+                ft.Icons.TV,
+                _("Most watched shows"),
+                top_show,
+                acc["green"],
+                go("/stats/shows"),
             )
         )
-        if s.get("most_active_day"):
-            content.controls.append(
-                ft.Text(
-                    _("Most active day: {day}").format(day=s["most_active_day"]),
-                    size=14,
-                    color=ft.Colors.ON_SURFACE_VARIANT,
-                )
-            )
 
-        # ----- most watched shows -----
-        if s.get("most_watched_shows"):
-            content.controls.append(ft.Text(_("Most watched shows"), size=16, weight=ft.FontWeight.W_600))
-            medals = {1: acc["yellow"], 2: acc["gray"], 3: acc["orange"]}
-            api.prefetch_posters(
-                [show.get("poster_url") for show in s["most_watched_shows"]],
-                size="w92",
+        ratings = s.get("rating_distribution") or {}
+        total_rated = sum(ratings.values())
+        content.controls.append(
+            nav_link_row(
+                ft.Icons.STAR,
+                _("Ratings"),
+                _("Avg {avg} · {count} rated").format(
+                    avg=s["avg_rating"] if s["avg_rating"] else "—",
+                    count=total_rated,
+                ),
+                acc["yellow"],
+                go("/stats/ratings"),
             )
-            for i, show in enumerate(s["most_watched_shows"], start=1):
-                content.controls.append(
-                    ft.Container(
-                        content=ft.Row(
-                            [
-                                ft.Text(
-                                    f"#{i}",
-                                    size=16,
-                                    weight=ft.FontWeight.BOLD,
-                                    color=medals.get(i, ft.Colors.ON_SURFACE_VARIANT),
-                                ),
-                                poster_image(
-                                    api, show.get("poster_url"), ft.Icons.TV, width=32, height=48, border_radius=4
-                                ),
-                                ft.Column(
-                                    [
-                                        ft.Text(show["title"], weight=ft.FontWeight.W_500),
-                                        ft.Text(
-                                            _("{episodes} episodes · {time}").format(
-                                                episodes=show["episodes"], time=format_watch_time(show["minutes"])
-                                            ),
-                                            size=12,
-                                            color=ft.Colors.ON_SURFACE_VARIANT,
-                                        ),
-                                    ],
-                                    spacing=0,
-                                    expand=True,
-                                ),
-                            ],
-                            spacing=12,
-                        ),
-                        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                        border_radius=8,
-                        padding=10,
-                    )
-                )
+        )
 
-        # ----- ratings breakdown -----
-        dist = s.get("rating_distribution") or {}
-        if dist:
-            content.controls.append(ft.Text(_("Your ratings"), size=16, weight=ft.FontWeight.W_600))
-            max_count = max(dist.values())
-            bars = []
-            for score in range(1, 11):
-                count = dist.get(str(score), 0)
-                bars.append(
-                    ft.Row(
-                        [
-                            ft.Text(f"{score:>2}", size=12, width=24),
-                            ft.Container(
-                                width=max(4, 260 * count / max_count) if count else 2,
-                                height=10,
-                                bgcolor=ft.Colors.PRIMARY if count else ft.Colors.OUTLINE,
-                                border_radius=5,
-                            ),
-                            ft.Text(str(count) if count else "", size=12),
-                        ],
-                        spacing=8,
-                    )
-                )
-            content.controls.append(ft.Column(bars, spacing=3))
-
-        if s["top_genres"]:
-            content.controls.append(ft.Text(_("Top genres"), size=16, weight=ft.FontWeight.W_600))
-            content.controls.append(
-                ft.Row(
-                    [ft.Chip(label=ft.Text(f"{g['genre']} · {g['count']}")) for g in s["top_genres"]],
-                    wrap=True,
-                )
+        top_genres = s.get("top_genres") or []
+        top_genre = top_genres[0]["genre"] if top_genres else _("No genres yet")
+        content.controls.append(
+            nav_link_row(
+                ft.Icons.CATEGORY,
+                _("Genres"),
+                top_genre,
+                acc["purple"],
+                go("/stats/genres"),
             )
+        )
 
     view = ft.View(
         route="/stats",
-        appbar=ft.AppBar(title=ft.Text(_("Stats"))),
+        appbar=ft.AppBar(leading=home_button(page, tooltip=_("Home")), title=ft.Text(_("Stats"))),
         navigation_bar=build_navbar(page, 3),
         controls=[content],
         padding=16,

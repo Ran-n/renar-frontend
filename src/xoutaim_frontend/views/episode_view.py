@@ -14,30 +14,51 @@ from concurrent.futures import ThreadPoolExecutor
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
-from i18n import tr
+from api_client import ApiClient
+from i18n import get_lang, tr
 from views.comments_widget import build_comments
+from views.episode_still_picker import open_episode_still_picker
 from views.people_row import build_people_row
 from views.rating_dialog import open_rating_dialog
-from views.ui import loading_row, make_notifier, poster_image
+from views.ui import back_button, backdrop_banner, corner_edit_button, loading_row, make_notifier, run_action
 
 
 def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
-    ctx: dict = page.session.get("episode_ctx") or {}
+    ctx: dict = page.session.store.get("episode_ctx") or {}
     tmdb_id: int = ctx.get("tmdb_id")
     item_id: int | None = ctx.get("item_id")
+    show_title: str = ctx.get("show_title", "?")
     season: int = ctx.get("season")
     episode: int = ctx.get("episode")
     back_route: str = ctx.get("back", "/title")
 
-    state: dict = {"ep": None, "watch": None}
+    state: dict = {"ep": None, "watch": None, "eps": None, "custom_still_url": None}
     body = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=18)
     title_text = ft.Text(_("Episode"))
 
-    # Built once and reused across build() calls: rebuilding the comments
-    # widget would refetch the thread and discard a half-typed draft; the
-    # guest cast never changes after load.
+    def open_series(e=None):
+        ctx_out = {"back": "/episode"}
+        if item_id:
+            ctx_out["item_id"] = item_id
+        else:
+            ctx_out["catalog"] = {"tmdb_id": tmdb_id, "title": show_title}
+            ctx_out["media_type"] = "tv_show"
+        page.session.store.set("title_ctx", ctx_out)
+        page.navigate("/title")
+
+    title_button = ft.Container(
+        content=title_text,
+        on_click=open_series if tmdb_id else None,
+        ink=bool(tmdb_id),
+        border_radius=6,
+        padding=ft.Padding.symmetric(horizontal=4),
+    )
+
+    # Reused across build() calls within the same episode: rebuilding the
+    # comments widget would refetch the thread and discard a half-typed
+    # draft; the guest cast never changes after load. load() clears these
+    # whenever it moves to a different episode (prev/next).
     cached: dict = {"comments": None, "guest_row": None}
 
     notify = make_notifier(page)
@@ -52,58 +73,110 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
 
-        title_text.value = f"S{season:02d}E{episode:02d}"
+        title_text.value = f"{show_title} · {season}×{episode:02d}"
 
-        # TMDB stills are 16:9, so 400x225 matches the image's natural shape
-        still = poster_image(
-            api, ep.get("still_url"), ft.Icons.MOVIE, width=400, height=225, size=None, border_radius=12, icon_size=40
+        still_url = state["custom_still_url"] or ep.get("still_url")
+
+        still_edit_button = None
+        if item_id:
+
+            def on_still_changed(updated: dict):
+                state["custom_still_url"] = updated["still_url"]
+                build()
+
+            still_edit_button = corner_edit_button(
+                ft.Icons.IMAGE_OUTLINED,
+                _("Change episode still"),
+                lambda e: open_episode_still_picker(
+                    page, api, item_id, tmdb_id, season, episode, state["custom_still_url"], on_still_changed
+                ),
+                top=10,
+                right=10,
+            )
+
+        still = backdrop_banner(
+            page,
+            api,
+            still_url,
+            overlay_content=ft.Column(
+                [
+                    ft.Text(ep["name"], size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE, max_lines=2),
+                    ft.Text(ep.get("air_date") or "", size=13, color=ft.Colors.WHITE_70),
+                ],
+                spacing=2,
+            ),
+            edit_button=still_edit_button,
         )
 
         watch = state["watch"]
-        controls = [
-            still,
-            ft.Text(ep["name"], size=20, weight=ft.FontWeight.BOLD),
-            ft.Text(ep.get("air_date") or "", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
-        ]
+        controls = [c for c in [still] if c is not None]
+        if not still_url:
+            controls += [
+                ft.Text(ep["name"], size=20, weight=ft.FontWeight.BOLD),
+                ft.Text(ep.get("air_date") or "", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+            ]
 
         if item_id:
 
             def toggle(e):
                 now_watched = state["watch"] is None
-                try:
-                    api.set_episode(item_id, season, episode, watched=now_watched)
-                except ApiError as err:
-                    notify(err.detail, error=True)
-                    return
-                state["watch"] = (
-                    {"season": season, "episode": episode, "rating": None, "rewatch_count": 0} if now_watched else None
+
+                def on_toggled():
+                    state["watch"] = (
+                        {"season": season, "episode": episode, "rating": None, "rewatch_count": 0}
+                        if now_watched
+                        else None
+                    )
+                    build()
+
+                run_action(
+                    page,
+                    api,
+                    lambda: api.set_episode(item_id, season, episode, watched=now_watched),
+                    on_error=lambda msg: notify(msg, error=True),
+                    unreachable_msg=_("Cannot reach server"),
+                    on_success=on_toggled,
                 )
-                build()
 
             def rate(e):
                 def save(value: int):
-                    try:
-                        api.set_episode(item_id, season, episode, watched=True, rating=value)
-                    except ApiError as err:
-                        notify(err.detail, error=True)
-                        return
-                    state["watch"] = {**(state["watch"] or {}), "season": season, "episode": episode, "rating": value}
-                    build()
+                    def on_rated():
+                        state["watch"] = {
+                            **(state["watch"] or {}),
+                            "season": season,
+                            "episode": episode,
+                            "rating": value,
+                        }
+                        build()
+
+                    run_action(
+                        page,
+                        api,
+                        lambda: api.set_episode(item_id, season, episode, watched=True, rating=value),
+                        on_error=lambda msg: notify(msg, error=True),
+                        unreachable_msg=_("Cannot reach server"),
+                        on_success=on_rated,
+                    )
 
                 open_rating_dialog(
                     page, _("Rate {name}").format(name=ep["name"]), (state["watch"] or {}).get("rating"), save
                 )
 
             def do_rewatch(e):
-                try:
-                    api.rewatch(item_id, season, episode)
-                except ApiError as err:
-                    notify(err.detail, error=True)
-                    return
-                w = state["watch"] or {"season": season, "episode": episode, "rating": None}
-                w["rewatch_count"] = (w.get("rewatch_count") or 0) + 1
-                state["watch"] = w
-                build()
+                def on_rewatched():
+                    w = state["watch"] or {"season": season, "episode": episode, "rating": None}
+                    w["rewatch_count"] = (w.get("rewatch_count") or 0) + 1
+                    state["watch"] = w
+                    build()
+
+                run_action(
+                    page,
+                    api,
+                    lambda: api.rewatch(item_id, season, episode),
+                    on_error=lambda msg: notify(msg, error=True),
+                    unreachable_msg=_("Cannot reach server"),
+                    on_success=on_rewatched,
+                )
 
             rating = (watch or {}).get("rating")
             rewatch_count = (watch or {}).get("rewatch_count") or 0
@@ -147,7 +220,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         if cached["comments"] is None:
             cached["comments"] = build_comments(
-                page, api, notify, "tv_show", tmdb_id, ep["name"], season=season, episode=episode
+                page, api, notify, "tv_show", tmdb_id, ep["name"], season=season, episode=episode, scroll_container=body
             )
         controls += [section(_("Comments")), cached["comments"]]
 
@@ -155,10 +228,15 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         page.update()
 
     def load():
+        # comments/guest cast are cached per-episode below; a fresh load()
+        # (initial or after prev/next) always means a different episode
+        cached["comments"] = None
+        cached["guest_row"] = None
+
         # the season and the user's watch history are independent — fetch both
         # at once so the spinner shows for one round-trip, not two
         with ThreadPoolExecutor(max_workers=2) as pool:
-            eps_future = pool.submit(api.tmdb_season, tmdb_id, season)
+            eps_future = pool.submit(api.tmdb_season, tmdb_id, season, get_lang(page))
             watched_future = pool.submit(api.list_episodes, item_id) if item_id else None
             try:
                 eps = eps_future.result()
@@ -166,8 +244,10 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                 body.controls = [ft.Text(_("Could not load this episode"), color=ft.Colors.ERROR)]
                 page.update()
                 return
+            state["eps"] = eps
             state["ep"] = next((e for e in eps if e["episode"] == episode), None)
 
+            state["custom_still_url"] = None
             if watched_future is not None:
                 try:
                     watched_data = watched_future.result()
@@ -175,18 +255,76 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                         (w for w in watched_data["watched"] if w["season"] == season and w["episode"] == episode),
                         None,
                     )
+                    state["custom_still_url"] = next(
+                        (
+                            s["still_url"]
+                            for s in watched_data.get("custom_stills", [])
+                            if s["season"] == season and s["episode"] == episode
+                        ),
+                        None,
+                    )
                 except Exception:
                     state["watch"] = None
 
         build()
 
+    def go_to(direction: int):
+        """direction is -1 (previous episode) or +1 (next episode). Steps
+        within the loaded season list first; only hits the API again when
+        crossing a season boundary."""
+        nonlocal season, episode
+        eps = state["eps"] or []
+        idx = next((i for i, e in enumerate(eps) if e["episode"] == episode), None)
+        new_idx = None if idx is None else idx + direction
+        if idx is not None and 0 <= new_idx < len(eps):
+            episode = eps[new_idx]["episode"]
+            load()
+            return
+
+        target_season = season + direction
+        if target_season < 1:
+            notify(_("No more episodes"))
+            return
+        try:
+            adj_eps = api.tmdb_season(tmdb_id, target_season, language=get_lang(page))
+        except Exception:
+            adj_eps = None
+        if not adj_eps:
+            notify(_("No more episodes"))
+            return
+        season = target_season
+        episode = adj_eps[0]["episode"] if direction > 0 else adj_eps[-1]["episode"]
+        load()
+
+    def nav_click(direction: int):
+        def handler(e):
+            body.controls = [loading_row()]
+            page.update()
+            page.run_thread(lambda: go_to(direction))
+
+        return handler
+
+    # Swipe right-to-left advances to the next episode; swipe left-to-right
+    # goes back — mirrors a gallery/carousel. primary_velocity is Flutter's
+    # signed speed along the drag axis: negative == moving left.
+    SWIPE_THRESHOLD = 200
+
+    def on_swipe_end(e: ft.DragEndEvent):
+        v = e.primary_velocity or 0
+        if v <= -SWIPE_THRESHOLD:
+            nav_click(-1)(e)
+        elif v >= SWIPE_THRESHOLD:
+            nav_click(1)(e)
+
+    swipe_area = ft.GestureDetector(content=body, on_horizontal_drag_end=on_swipe_end, expand=True)
+
     view = ft.View(
         route="/episode",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.go(back_route)),
-            title=title_text,
+            leading=back_button(page, back_route),
+            title=title_button,
         ),
-        controls=[body],
+        controls=[swipe_area],
         padding=16,
     )
     body.controls = [loading_row()]

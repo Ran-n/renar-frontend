@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/07/07 13:25:32.216015
+Revised: 2026/07/12 17:07:54.253469
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -24,13 +24,16 @@ _PRELOAD_PX = 900  # start building the next chunk this far above the bottom
 # Conservative lower bound on a row's height, used to size the initial fill.
 # on_scroll only fires when the user scrolls, so if the first batch doesn't
 # overflow the viewport there would be no way to ever load the rest.
-_MIN_ROW_PX = 40
+# The smallest real row across the views using fill_chunked is a ~72px Card;
+# 60 keeps a safety margin without eagerly building (and fetching posters
+# for) twice the rows a screen can actually show.
+_MIN_ROW_PX = 60
 
 
 def fill_chunked(
     page: ft.Page,
     api: ApiClient,
-    column: ft.Column,
+    column: ft.Column | ft.GridView,
     items: list[dict],
     row_builder,
     *,
@@ -38,10 +41,12 @@ def fill_chunked(
     empty_state: ft.Control | None = None,
     prefix: list[ft.Control] | None = None,
 ) -> None:
-    """Fill a scrollable Column with `row_builder(item)` rows, chunk by chunk.
+    """Fill a scrollable Column or GridView with `row_builder(item)` controls,
+    chunk by chunk.
 
-    Replaces the column's contents (after optional `prefix` controls) and
-    takes over its `on_scroll` handler.
+    Replaces the container's contents (after optional `prefix` controls) and
+    takes over its `on_scroll` handler. Works with GridView too since both
+    controls expose `.controls` and `.on_scroll`.
     """
     # Each fill bumps the column's generation; a chunk-append thread from a
     # previous fill (its prefetch can be seconds into a network call when the

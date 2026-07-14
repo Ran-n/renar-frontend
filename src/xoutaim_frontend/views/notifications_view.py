@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.787609
-Revised: 2026/07/08 18:07:36.443129
+Revised: 2026/07/12 03:03:34.059083
 
 Notification center: new-episode alerts for tracked shows.
 """
@@ -10,11 +10,10 @@ Notification center: new-episode alerts for tracked shows.
 import logging
 
 import flet as ft
-import httpx
 
 from api_client import ApiClient, ApiError
 from i18n import tr
-from views.ui import loading_row, make_notifier
+from views.ui import handle_401, loading_row, make_notifier, run_action
 
 _log = logging.getLogger(__name__)
 
@@ -26,29 +25,62 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
     notify = make_notifier(page)
 
     def tile(n: dict) -> ft.Card:
+        def navigate():
+            if n.get("media_item_id"):
+                page.session.store.set("title_ctx", {"item_id": n["media_item_id"], "back": "/notifications"})
+                page.navigate("/title")
+            else:
+                load()
+
         def on_click(e, n=n):
-            if not n["read"]:
+            if n["read"]:
+                navigate()
+                return
+
+            def mark_read():
                 try:
                     api.mark_notification_read(n["id"])
                 except Exception:
                     # navigation still proceeds; it just stays unread
                     _log.warning("could not mark notification %s read", n["id"], exc_info=True)
-            if n.get("media_item_id"):
-                page.session.set("title_ctx", {"item_id": n["media_item_id"], "back": "/notifications"})
-                page.go("/title")
-            else:
-                load()
+                navigate()
+
+            page.run_thread(mark_read)
+
+        def on_mark_read(e, n=n):
+            run_action(
+                page,
+                api,
+                lambda: api.mark_notification_read(n["id"]),
+                on_error=lambda msg: notify(msg, error=True),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=load,
+            )
 
         def on_delete(e, n=n):
-            try:
-                api.delete_notification(n["id"])
-            except ApiError as err:
-                notify(err.detail, error=True)
-                return
-            load()
+            run_action(
+                page,
+                api,
+                lambda: api.delete_notification(n["id"]),
+                on_error=lambda msg: notify(msg, error=True),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=load,
+            )
+
+        trailing_actions = []
+        if not n["read"]:
+            trailing_actions.append(
+                ft.IconButton(
+                    ft.Icons.DONE,
+                    icon_size=16,
+                    tooltip=_("Mark as read"),
+                    on_click=on_mark_read,
+                )
+            )
+        trailing_actions.append(ft.IconButton(ft.Icons.CLOSE, icon_size=16, tooltip=_("Delete"), on_click=on_delete))
 
         return ft.Card(
-            color=None if n["read"] else ft.Colors.PRIMARY_CONTAINER,
+            bgcolor=None if n["read"] else ft.Colors.PRIMARY_CONTAINER,
             content=ft.ListTile(
                 leading=ft.Icon(
                     ft.Icons.TV,
@@ -59,7 +91,7 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
                     weight=ft.FontWeight.W_400 if n["read"] else ft.FontWeight.BOLD,
                 ),
                 subtitle=ft.Text(n["body"]),
-                trailing=ft.IconButton(ft.Icons.CLOSE, icon_size=16, on_click=on_delete),
+                trailing=ft.Row(trailing_actions, spacing=0, tight=True),
                 on_click=on_click,
             ),
         )
@@ -68,9 +100,7 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             notifs = api.notifications()
         except ApiError as err:
-            if err.status_code == 401:
-                api.logout()
-                page.go("/login")
+            if handle_401(page, api, err):
                 return
             items_column.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
             page.update()
@@ -96,46 +126,40 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
                         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                     ),
                     padding=40,
-                    alignment=ft.alignment.center,
+                    alignment=ft.Alignment.CENTER,
                 )
             ]
         )
         page.update()
 
     def mark_all(e):
-        try:
-            api.mark_all_notifications_read()
-        except ApiError as err:
-            notify(err.detail, error=True)
-            return
-        except Exception:
-            notify(_("Cannot reach server"), error=True)
-            return
-        load()
+        run_action(
+            page,
+            api,
+            api.mark_all_notifications_read,
+            on_error=lambda msg: notify(msg, error=True),
+            unreachable_msg=_("Cannot reach server"),
+            on_success=load,
+        )
 
-    def check_now(e):
-        try:
-            created = api.check_notifications_now()
-        except ApiError as err:
-            notify(err.detail, error=True)
-            return
-        except httpx.TimeoutException:
-            notify(_("Check timed out — try again later"), error=True)
-            return
-        except Exception:
-            notify(_("Cannot reach server"), error=True)
-            return
-        notify(_("Checked — {n} new notification(s)").format(n=created))
-        load()
+    def delete_all(e):
+        run_action(
+            page,
+            api,
+            api.delete_all_notifications,
+            on_error=lambda msg: notify(msg, error=True),
+            unreachable_msg=_("Cannot reach server"),
+            on_success=load,
+        )
 
     view = ft.View(
         route="/notifications",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.go("/library")),
+            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/library")),
             title=ft.Text(_("Notifications")),
             actions=[
-                ft.IconButton(ft.Icons.REFRESH, tooltip=_("Check for new episodes now"), on_click=check_now),
                 ft.IconButton(ft.Icons.DONE_ALL, tooltip=_("Mark all read"), on_click=mark_all),
+                ft.IconButton(ft.Icons.DELETE_SWEEP, tooltip=_("Delete all"), on_click=delete_all),
             ],
         ),
         controls=[items_column],

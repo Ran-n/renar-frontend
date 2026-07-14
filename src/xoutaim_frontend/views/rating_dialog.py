@@ -23,7 +23,7 @@ def open_rating_dialog(page: ft.Page, title: str, current: int | None, on_save):
     slider = ft.Slider(min=1, max=10, divisions=9, value=float(current or 7), label="{value}", on_change=on_slide)
 
     def save(e):
-        page.close(dialog)
+        page.pop_dialog()
         on_save(int(slider.value))
 
     dialog = ft.AlertDialog(
@@ -42,8 +42,8 @@ def open_rating_dialog(page: ft.Page, title: str, current: int | None, on_save):
             width=300,
         ),
         actions=[
-            ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: page.close(dialog)),
+            ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: page.pop_dialog()),
             ft.IconButton(ft.Icons.CHECK, tooltip=_("Save"), on_click=save),
         ],
     )
-    page.open(dialog)
+    page.show_dialog(dialog)

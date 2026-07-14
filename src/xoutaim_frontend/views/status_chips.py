@@ -26,9 +26,9 @@ def build_status_chip_bar(
 ) -> ft.Container:
     _ = tr(page)
     holder = ft.Container(
-        padding=ft.padding.only(left=4, right=12),
+        padding=ft.Padding(left=4, right=12),
         height=50,
-        alignment=ft.alignment.top_left,
+        alignment=ft.Alignment.TOP_LEFT,
     )
 
     def render() -> ft.Row:
@@ -51,7 +51,7 @@ def build_status_chip_bar(
                         color=ft.Colors.ON_PRIMARY if is_selected else None,
                         weight=ft.FontWeight.W_600 if is_selected else None,
                     ),
-                    padding=ft.padding.symmetric(horizontal=14, vertical=7),
+                    padding=ft.Padding(left=14, right=14, top=7, bottom=7),
                     border_radius=18,
                     bgcolor=ft.Colors.PRIMARY if is_selected else ft.Colors.SURFACE_CONTAINER_HIGHEST,
                     on_click=on_chip,
@@ -62,4 +62,7 @@ def build_status_chip_bar(
         return ft.Row(chips, spacing=6, scroll=ft.ScrollMode.AUTO)
 
     holder.content = render()
+    # lets callers force a re-render in place (e.g. after restoring a saved
+    # filter) without losing the on_chip closures bound to this holder
+    holder.rerender = lambda: render()
     return holder

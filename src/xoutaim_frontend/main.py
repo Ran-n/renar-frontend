@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/07/09 08:20:53.073964
+Revised: 2026/07/14 22:59:02.561356
 
 Xoutaim frontend — Flet app (desktop, web and mobile).
 """
 
+import asyncio
 import logging
 import os
 import secrets
@@ -57,27 +58,35 @@ except Exception:
     _log.warning("could not brand flet_web assets — Flet defaults stay", exc_info=True)
 
 from api_client import ApiClient
-from i18n import apply_lang, load_saved_lang, tr
+from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
 from themes import load_saved_theme
 from views.auth_views import login_view, register_view
 from views.edit_profile_view import edit_profile_view
 from views.episode_view import episode_view
 from views.explore_view import explore_view
+from views.home_progress_style_view import home_progress_style_view
+from views.home_view import home_view
 from views.import_view import import_view
 from views.library_view import library_view
 from views.notifications_view import notifications_view
+from views.premium_view import premium_view
 from views.profile_view import profile_view
+from views.ranking_view import ranking_view
 from views.social_view import social_view
+from views.stats_activity_view import stats_activity_view
+from views.stats_genres_view import stats_genres_view
+from views.stats_ratings_view import stats_ratings_view
+from views.stats_shows_view import stats_shows_view
 from views.stats_view import stats_view
 from views.title_view import title_view
 from views.upcoming_view import upcoming_view
 from views.user_profile_view import user_profile_view
 
 
-def main(page: ft.Page):
+async def main(page: ft.Page):
     page.title = "Xoutaim"
-    load_saved_theme(page)
-    load_saved_lang(page)
+    await load_saved_theme(page)
+    await load_saved_lang(page)
     page.window.width = 480
     page.window.height = 850
     # Windows only accepts .ico here; a .png is silently ignored.
@@ -86,19 +95,29 @@ def main(page: ft.Page):
     api = ApiClient(base_url=os.environ.get("XOUTAIM_API_URL", "http://127.0.0.1:8000"))
 
     # a previously saved server address (phone pointing at the PC) wins
-    saved_server = page.client_storage.get("xoutaim.server")
+    saved_server = await ft.SharedPreferences().get("xoutaim.server")
     if saved_server:
         api.set_base_url(saved_server)
 
     TOKEN_KEY = "xoutaim.token"
-    api.on_logout = lambda: page.client_storage.remove(TOKEN_KEY)
+    api.on_logout = lambda: page.run_task(ft.SharedPreferences().remove, TOKEN_KEY)
 
     routes = {
+        # only consulted by reload_views() for these two — route_change()
+        # special-cases the unauthenticated path above and never looks here
+        "/login": login_view,
+        "/register": register_view,
+        "/home": home_view,
         "/library": library_view,
         "/explore": explore_view,
         "/upcoming": upcoming_view,
         "/social": social_view,
         "/stats": stats_view,
+        "/stats/ranking": ranking_view,
+        "/stats/activity": stats_activity_view,
+        "/stats/shows": stats_shows_view,
+        "/stats/ratings": stats_ratings_view,
+        "/stats/genres": stats_genres_view,
         "/profile": profile_view,
         "/title": title_view,
         "/detail": title_view,  # legacy aliases
@@ -107,6 +126,8 @@ def main(page: ft.Page):
         "/notifications": notifications_view,
         "/user": user_profile_view,
         "/edit-profile": edit_profile_view,
+        "/premium": premium_view,
+        "/home-progress-style": home_progress_style_view,
         "/import-tvtime": import_view,
     }
 
@@ -141,7 +162,7 @@ def main(page: ft.Page):
         # rebuilt (and so retranslated) automatically when navigated back to, so
         # there's no need to reload their data now — rebuilding the whole stack
         # would fire every screen's network loads and make the switch feel slow.
-        # page.go(page.route) can't be used here: Flet reuses the same-route view
+        # page.navigate(page.route) can't be used here: Flet reuses the same-route view
         # and skips the retranslated one.
         if not page.views:
             return
@@ -160,16 +181,16 @@ def main(page: ft.Page):
     # couple seconds to actually leave the app once there's nowhere to go back to.
     back_confirm = {"pending": False}
 
-    def view_pop(e: ft.ViewPopEvent):
+    async def view_pop(e: ft.ViewPopEvent):
         if len(page.views) > 1:
             page.views.pop()
-            page.go(page.views[-1].route)
+            page.navigate(page.views[-1].route)
             return
         if back_confirm["pending"]:
-            page.window.destroy()
+            await page.window.destroy()
             return
         back_confirm["pending"] = True
-        page.open(ft.SnackBar(ft.Text(tr(page)("Press back again to exit")), duration=2000))
+        page.show_dialog(ft.SnackBar(ft.Text(tr(page)("Press back again to exit")), duration=2000))
 
         def clear_pending():
             back_confirm["pending"] = False
@@ -178,21 +199,43 @@ def main(page: ft.Page):
 
     page.on_view_pop = view_pop
 
+    # Coming back to the foreground (phone unlocked, window refocused): pick up
+    # a language change made on another device. The server is the source of
+    # truth for language, but it's only read at startup/login — an app kept
+    # alive in the background would otherwise show the old language until its
+    # process is killed.
+    async def refresh_lang_on_resume(e: ft.AppLifecycleStateChangeEvent):
+        if e.state != ft.AppLifecycleState.RESUME or api.token is None:
+            return
+        try:
+            user = await asyncio.to_thread(api.me)
+        except Exception:
+            _log.warning("could not refresh language from server on resume", exc_info=True)
+            return
+        set_show_original_titles(page, bool(user.get("show_original_titles", False)))
+        if user["language"] and user["language"] != get_lang(page):
+            await apply_lang(page, user["language"], api.user_id)
+            reload_views()
+
+    page.on_app_lifecycle_state_change = refresh_lang_on_resume
+
     # restore a previous session so refreshes/restarts don't log the user out
-    saved = page.client_storage.get(TOKEN_KEY)
+    saved = await ft.SharedPreferences().get(TOKEN_KEY)
     if saved:
         api.token = saved
         try:
-            user = api.me()
+            user = await asyncio.to_thread(api.me)
             # server is the source of truth for language — it follows the
-            # account across devices, unlike client_storage
-            apply_lang(page, user["language"], api.user_id)
-            page.go("/library")
+            # account across devices, unlike shared_preferences
+            await apply_lang(page, user["language"], api.user_id)
+            set_show_original_titles(page, bool(user.get("show_original_titles", False)))
+            page.navigate("/home" if user.get("home_on_launch", True) else "/library")
             return
         except Exception:
+            _log.warning("could not restore saved session — clearing token", exc_info=True)
             api.token = None
-            page.client_storage.remove(TOKEN_KEY)
-    page.go("/login")
+            await ft.SharedPreferences().remove(TOKEN_KEY)
+    page.navigate("/login")
 
 
 if __name__ == "__main__":
@@ -204,7 +247,7 @@ if __name__ == "__main__":
         from launcher import DEFAULT_PORT
 
         app_kwargs["port"] = int(os.environ.get("XOUTAIM_FRONTEND_PORT", DEFAULT_PORT))
-    ft.app(
+    ft.run(
         main,
         assets_dir="assets",
         upload_dir="uploads",

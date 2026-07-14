@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/07/09 08:10:02.006265 )
+[//]: # (+ Revised: 	2026/07/12 17:25:56.577377 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -28,13 +28,88 @@ actually scrolls, so if the first chunk doesn't overflow the viewport
 there'd be no scroll event to trigger loading the rest. `fill_chunked`
 works around this by loading chunks synchronously up front until the
 estimated content height exceeds the viewport, using a conservative
-`_MIN_ROW_PX` (40px) lower bound so it doesn't over-fetch on a tall window.
+`_MIN_ROW_PX` (60px) lower bound so it doesn't over-fetch on a tall window
+(the smallest real row across the views using it is a ~72px card).
 
 **Generation counter:** each call to `fill_chunked` bumps a generation
 number stored on the column. If the user switches a filter while a
 background chunk-append is mid-flight (e.g. seconds into a network call),
 the stale thread checks the generation before appending and bails instead
 of splicing old-filter rows into the new list.
+
+### Per-view result cache: stale-while-revalidate, and no rebuild when fresh data is identical
+
+`ApiClient` keeps the last-good result per view/query key
+(`cache_get`/`cache_set_changed`). A view paints the cached result
+instantly on open, fetches fresh data in the background, and only rebuilds
+its controls when `cache_set_changed` reports the fresh payload actually
+differs from what's already on screen.
+
+**Why:** switching tabs used to mean a loading spinner for data the user
+had already seen; painting the cached list first makes navigation feel
+instant. The change check matters just as much: most background refreshes
+return byte-identical data, and rebuilding a few hundred controls (plus a
+full page update) to display the same pixels is wasted CPU and a visible
+flicker. Error paths deliberately keep the stale-but-valid render instead
+of replacing content the user is reading with an error message.
+
+### One persistent pool for image prefetching (posters and avatars)
+
+`ApiClient._prefetch_pool` is a single long-lived 8-worker
+`ThreadPoolExecutor` shared by `prefetch_posters` and `prefetch_images`
+(the latter warms backend-served avatars, so user lists and comment
+threads don't fetch each picture sequentially, one blocking request per
+tile).
+
+**Why persistent:** a prefetch burst fires on every scroll chunk and view
+build; creating and tearing down 8 OS threads per burst costs more than
+keeping idle workers parked. Deadlock-safe because prefetched fetchers
+never submit back into the pool.
+
+### Interactive API calls and image downloads use separate connection pools
+
+`ApiClient` keeps two `httpx.Client`s against the same base URL: one for
+API calls, one (`_img_client`) used only by the image fetch path.
+
+**Why:** both share nothing but the 10-connection limit — and a cold-cache
+poster burst (8 parallel fetches, more chunks queued behind) used to hold
+every connection, so tapping a filter or navigating meant the `list_media`
+request queued behind image downloads for seconds. The symptom was "I
+clicked and nothing happened". With separate pools, interactive calls
+never wait on images.
+
+### Latest click wins: stale fetch responses never render
+
+Views with user-switchable filters (library, explore, upcoming) stamp each
+refresh with a token (`latest["token"] = object()`) and re-check it after
+the fetch; a response belonging to a superseded click is dropped without
+rendering or notifying.
+
+**Why:** rapid filter/tab clicks fire overlapping background fetches that
+can complete out of order — without the guard, a slow stale response
+repaints *over* the newer one, which looks like the app "remembering" the
+previous click and applying both. This complements `fill_chunked`'s
+generation counter, which protects chunk appends within one fill but not
+two competing fills.
+
+### Comment threads load after the embedding page paints
+
+`build_comments` returns immediately with a spinner and fetches the thread
+on a background thread; the title/episode page never waits on the comments
+round-trip before painting the header, details and episode list it already
+has.
+
+### Genres arrive as `list[str]`, never a comma-joined string
+
+Every API payload that carries genres (`/media` entries, `/tmdb/details`)
+uses a JSON list; the UI renders chips directly from it and passes it
+through opaquely when creating library entries.
+
+**Why:** the backend normalized genres into their own table (see the
+backend's design-decisions "Normalized schema" entry), so the string form no
+longer exists anywhere — parsing/joining on commas in the frontend would
+just reintroduce a format the data model deliberately removed (and broke on
+genre names containing commas).
 
 ### Two-tier poster cache: in-memory (per session) + on-disk (per device)
 
@@ -82,6 +157,100 @@ if no flag is given. `uv run app` / `uv run web` (defined in
 `--port <XOUTAIM_FRONTEND_PORT>` inserted, so the app consistently serves
 on a predictable port without every developer needing to remember the flag.
 
+### `uv run web` builds the ASGI app itself instead of shelling out to `flet run --web`
+
+`launcher.py`'s `web()` used to insert `--web` into `sys.argv` and hand off
+to the Flet CLI, same as `main()` does for desktop/mobile. `serve_web.py`
+replaces that for the web target: it calls `ft.run(..., export_asgi_app=True)`
+to get the same FastAPI app the CLI would have built, attaches
+`AbuseGuardMiddleware` (`anti_abuse.py`), then runs `uvicorn` itself.
+
+**Why:** the Flet CLI's web-server subprocess gives no hook to attach
+middleware to the ASGI app it constructs internally. `export_asgi_app=True`
+is the one place `flet.run()` hands the app back before serving it, so
+that's the only way in short of reimplementing Flet's own mounting logic.
+`--port`/`-p` are now parsed directly in `launcher.web()` (previously the
+CLI did this), since there's no more CLI in the loop to do it.
+
+### The frontend's web server runs its own scaled-down anti-abuse guard
+
+Unlike `uv run app` (desktop/mobile), `uv run web` is directly internet-facing
+and gets scanned independently of the backend API — the backend's own
+`AbuseGuardMiddleware` has no visibility into traffic that never reaches it.
+`anti_abuse.py` mirrors the backend's guard (see
+`xoutaim-backend/docs/anti-abuse.md`) but scaled down: honeypot paths still
+earn an instant permaban (zero false-positive risk), and floods still record
+a strike, but there's no login-backoff or probe-detection logic since this
+server has no auth endpoints and Flet's SPA fallback answers `200` for
+almost any path (so 404-based probe counting wouldn't mean much here).
+
+**Why not give the frontend its own ban database?** This process has no
+database of its own at all — every ban decision is persisted on the backend
+instead, over `/svc/bans` and `/svc/strikes` (`XOUTAIM_INTERNAL_SECRET`, must
+match the backend's `INTERNAL_SERVICE_SECRET`): honeypot hits go straight to
+`/svc/bans` (permaban, zero false-positive risk), floods go to `/svc/strikes`
+and go through the backend's own escalating strike logic (temp ban →
+doubling on repeat offenses → permaban past the threshold) rather than a
+flat local ban. Both permabans and active temp bans are preloaded from the
+backend on startup. That keeps one shared, persisted ban/strike state
+without the frontend needing direct Postgres access, and means an IP banned
+or struck on either surface is blocked on both. If the secret is unset, or
+the backend is unreachable at the moment of a ban, the guard falls back to a
+local, in-memory-only ban so the defense still works — it just isn't
+persisted or shared until connectivity is back.
+
+### `launcher.py` deletes `build/<platform>/` before every dev run
+
+`_clear_stale_build_output()` removes `build/windows` (or `build/macos` /
+`build/linux`) at the start of `main()`, before `flet run` is invoked.
+
+**Why:** `flet_desktop`'s client resolution always prefers a binary under
+`build/<platform>/` — left over from a `flet build windows`/`macos`/`linux`
+run — over its own versioned client cache, with no `flet run` flag to
+disable this. A stale build artifact therefore silently shadows every
+subsequent dev run with old code (discovered as a "black screen" after the
+0.28→0.85 Flet migration: the packaged exe was still running pre-migration
+code and couldn't talk to the new dev server). `flet run` is dev-mode
+only — testing an actual packaged build is a separate manual step — so
+clearing this build output before every dev run is always safe.
+
+### `uv run build` wraps `flet build` to auto-clear a stale `build/flutter` template
+
+`build()` in `launcher.py` (added alongside `main()`/`web()`) stamps the
+`flet` version that last regenerated `build/flutter` in
+`build/.flet_build_version`, and wipes `build/flutter` + `build/.hash`
+whenever the installed `flet` version no longer matches the stamp, before
+handing off to `flet build`.
+
+**Why:** `build/flutter` is a cached checkout of Flet's Flutter bootstrap
+template that persists across builds with nothing tying it to the `flet`
+version that created it. After the 0.28→0.85 migration, `flet build apk`
+failed because the stale cached template's `build.gradle` (AGP 8.3.1,
+Kotlin 1.9.24) sat next to a newer `build.gradle.kts` (AGP 8.11.1, Kotlin
+2.2.20) that a later partial build had dropped in — the mismatched,
+half-upgraded pair broke a plugin (`battery_plus`) whose Gradle script
+needed a Kotlin Gradle Plugin API only the newer version has. Version-
+gating the wipe (instead of clearing on every build) avoids paying the
+Flutter template re-fetch cost when nothing has actually changed.
+
+### `uv run build` stamps the app version into `_version.py`
+
+`_stamp_app_version()` in `launcher.py` writes `project.version` from
+`pyproject.toml` into `src/xoutaim_frontend/_version.py` (gitignored,
+regenerated on every build) before handing off to `flet build`.
+`frontend_version()` in `api_client.py` reads, in order: installed dist
+metadata → `pyproject.toml` at the checkout root → the `_version.py` stamp.
+
+**Why:** `flet build` packages only the app dir (`tool.flet.app.path`,
+flattened) plus pip-installed *dependencies* — on device there is neither a
+`xoutaim-frontend` dist-info nor a `pyproject.toml`, so both dev-side
+sources fail and packaged builds (APK etc.) showed "unknown". flet does
+write `project.version` into the Android `versionName`, but that's manifest
+metadata the Python side can't read. The stamp is deliberately *last* in
+the chain so a stale leftover `_version.py` in a dev checkout can never
+shadow the live `pyproject.toml` value; single source of truth stays in
+`pyproject.toml`.
+
 ### `flet_web` asset re-branding runs automatically, every start
 
 `brand_flet_web.py` overwrites Flet's default favicon/PWA icons/splash
@@ -108,6 +277,20 @@ for the key to be stable across restarts or shared across processes —
 generating it fresh avoids a secret that would otherwise need to be
 distributed/rotated for no benefit.
 
+### Frontend/backend version shown to every user, no admin role gate
+
+Profile → About shows the frontend version (via `importlib.metadata`,
+falling back to `pyproject.toml` for un-installed dev checkouts, then to
+the build-time `_version.py` stamp inside packaged builds) and the backend
+version, fetched from the already-public `GET /` (`{"version":
+app.version}`).
+
+**Why:** version numbers aren't sensitive, and the backend already exposes
+its version unauthenticated at `/` for reachability checks. The backend's
+`/admin` panel (HTTP-Basic, not tied to user accounts) already covers real
+admin needs; adding a per-user admin role to the `User` model just to gate
+a version string would be schema/auth churn for no security benefit.
+
 ## Navigation
 
 ### Manual view-stack management instead of relying on Flet's route history alone
@@ -122,6 +305,20 @@ boundary — without clearing `page.views` on login, the Android back button
 would let a user navigate back into an authenticated session's history
 after logging in fresh, or back to a stale login screen after already
 being authenticated.
+
+### Multi-entry screens use a history-aware back button, not a fixed route
+
+Most screens' AppBar back arrow navigates to their one fixed parent (e.g.
+notifications → library). The public user profile (`/user`) instead uses
+`views/ui.py: back_button`, which pops the view stack like the Android
+hardware back button and only falls back to a fixed route when the history
+is empty. Users are tappable everywhere they appear — the social feed,
+people search, the following list, and comment authors on title/episode
+pages — via the shared `views/ui.py: open_user_profile` helper.
+
+**Why:** a screen reachable from several places can't hardcode where "back"
+goes; a fixed `/social` target would dump someone who tapped a comment
+author back into Social instead of the title page they were reading.
 
 ### Double-press-to-exit on Android hardware back
 
@@ -147,6 +344,35 @@ the key, so adding a new UI string never requires touching the translation
 tables, and a missing translation degrades gracefully instead of showing a
 raw key like `library.title` to the user.
 
+### Language follows the account — devices re-read it on app resume
+
+The server's `language` field on the user is the source of truth: the app
+pushes it when the user picks a language and applies it at login/startup,
+and additionally re-fetches it whenever the app returns to the foreground
+(`on_app_lifecycle_state_change` → `RESUME`), reloading the visible view if
+it changed. `SharedPreferences` only caches it for the pre-login screens
+and offline starts.
+
+**Why:** startup/login sync alone is not enough on mobile — Android keeps
+the app process alive in the background for long stretches, so a language
+changed on the desktop would not show up on the phone until its process was
+actually killed. Refreshing on resume covers the real flow (change on one
+device, then pick up the other) without any push channel.
+
+### Locale completeness is enforced by tests, not review
+
+`tests/test_translations.py` AST-scans every source file for `_("...")`
+literals and fails when any locale table misses one, when the tables'
+key sets diverge from each other, or when a translation drops/invents a
+`{placeholder}` its English source has. Dynamic strings the scan can't see
+(status labels/verbs resolved at runtime) are covered explicitly in
+`tests/test_media_labels.py`.
+
+**Why:** with English-strings-as-keys, a missing translation degrades
+silently to English — invisible in an English dev environment, glaring for
+a Galician user. A guard test turns "update every locale table" from a
+convention someone must remember into a suite failure.
+
 ### Language names are never translated
 
 The `LANGUAGES` dict maps each code to its own native name ("Português",
@@ -159,6 +385,33 @@ its own script/spelling, which is also the universal convention other apps
 follow (a Spanish speaker looks for "Español", not a translation of it).
 
 ## Shared UI components
+
+### Session expiry is handled in one place (`views/ui.py: handle_401`)
+
+Every view's loader funnels an `ApiError` through the shared
+`handle_401(page, api, err)` — which logs out, redirects to `/login` and
+returns `True` when the error was a 401 — before rendering its own error
+state; `run_action` (the shared off-thread action runner) uses the same
+helper for button-triggered calls.
+
+**Why:** the logout-and-redirect dance was copy-pasted across a dozen
+loaders, and per-view copies of session policy drift (one forgetting the
+`api.logout()` would leave a dead token that keeps failing every request).
+One helper makes "what happens when a token expires" a single decision.
+
+### Show production status is a fact, not a chip system
+
+The title page renders TMDB's production status (mapped in
+`media_labels.show_status_label`: "Returning Series" → "Airing", "Ended",
+"Canceled", the pre-air statuses collapsed into "In production") as one
+more entry in the facts line, with the final air year appended for
+finished shows ("Ended (2013)"). Unknown TMDB values fall through
+untranslated rather than being hidden. The backend also exposes
+`show_status` on library entries, so the label survives TMDB outages.
+
+**Why:** users deciding whether to start a show mostly want one bit —
+is it over? A plain localized fact answers that without inventing a new
+badge/chip visual language for a rarely-changing property.
 
 ### Cast/crew and guest-star rows share one component
 
@@ -179,3 +432,151 @@ each page owning its own comment-list or rating-slider implementation.
 **Why:** same reasoning as the people row — title-level and episode-level
 comments/ratings are the same UI and interaction pattern with a different
 scope, not two different features.
+
+### Comment replies render recursively inside the parent tile
+
+`comment_tile` calls itself for each entry in a comment's `replies` list
+(the server returns threads pre-nested), so a reply subtree lives inside
+its parent's container instead of being a flat list with indent math. The
+reply input is inline — tapping Reply toggles a text field under that
+comment — and reporting is a flag toggle (filled once you've reported it;
+tapping again retracts the report; your own comments show Delete instead).
+
+**Why:** recursion mirrors the data shape the API already returns, and
+nesting inside the parent container gives visual threading for free at any
+depth. Inline reply fields follow the app-wide no-dialogs preference; the
+one-tap report needs no reason picker because the server only records the
+signal (see backend design-decisions on reports).
+
+### Premium flair renders from server-derived fields, never client logic
+
+`branding.py` owns the three premium visuals — `avatar()` draws the ring
+when `ring_color` is present, `badge_icon()`/`username_controls()` render
+the single badge (verified or premium) and the name color — and every view
+(comments, profiles, social lists, feed) just passes the payload dict
+through. Whether flair *should* show is decided server-side: public
+payloads arrive with colors/badge already blanked when the author's
+premium lapsed. The one exception is `/auth/me`, which returns stored
+colors even while lapsed so the style picker can show the saved choice;
+`display_user()` blanks those for the owner's own header so they see what
+everyone else sees.
+
+**Why:** if each view re-derived "is this user premium enough to show
+color X", a missed check would leak paid styling to free accounts (or hide
+paid styling someone paid for). One server rule + dumb rendering keeps
+every surface consistent by construction.
+
+### Badges are custom SVG artwork, embedded base64, same on every theme
+
+The premium crown (`assets/badge_premium.svg`) and verified seal
+(`assets/badge_verified.svg`) are hand-drawn SVGs — gold gradient crown
+with a gem, blue gradient scalloped seal with a white check — embedded
+base64 at import time like the logo and rendered through `ft.Image`.
+`branding.badge_icon()` picks the one badge for a username;
+`branding.premium_icon()` is the standalone crown for menus/buttons that
+point at the premium page (profile tile, poster-picker dialog, premium
+page status). If an asset file is missing, a plain-color Material font
+icon takes its place (and a warning is logged).
+
+**Why:** font icons are single-color; gradients and multi-color detail
+(the gem, the white check) need real artwork, and a distinctive badge is
+the visible thing premium buys. Base64 embedding keeps them immune to
+asset-serving differences across desktop/web/APK, matching the logo. The
+colors stay fixed across themes because badges are brand marks, like every
+other platform's.
+
+### Premium gates in the UI are visible but locked, with one enforced gate
+
+The premium page shows free users everything — palette swatches and the
+verification button dimmed (`opacity 0.4`) and non-interactive — plus a
+line explaining how to get premium; the poster-change button on the title
+page opens an explanation dialog with a shortcut to the premium page
+instead. The backend's `require_premium` (403) is the actual enforcement;
+the UI states just mirror it.
+
+**Why:** hiding premium features entirely would make them undiscoverable
+(nobody upgrades for features they never see), while enabled-looking
+controls that fail on tap feel broken. Dimmed-but-visible is the standard
+upsell pattern, and treating the server as the only real gate means a
+modified client still can't write premium state.
+
+### Image position picker computes a crop region without decoding pixels client-side
+
+`image_meta.py` reads only the header bytes of a PNG, JPEG, or WebP to
+extract pixel dimensions (no Pillow, no full decode). `views/image_position_dialog.py`
+uses those dimensions to let the user drag an oversized image inside a
+fixed-aspect frame and computes the visible fractional region (0–1 offsets,
+sent to the backend alongside the untouched original bytes). The backend
+crops with Pillow, which is already a dependency there.
+
+**Why no client-side crop:** `flet build` packages the app for Android and
+iOS and pip-resolves against `pypi.flet.dev` — C-extension packages like
+Pillow have no prebuilt wheels there, so including Pillow as a project
+dependency would break every mobile build. Delegating the actual crop to
+the server removes the dependency entirely from the client while still
+giving users a live visual preview of what they'll get.
+
+## Stats
+
+### Stats split into an overview + dedicated detail pages, backed by `stats_shared.py`
+
+`views/stats_view.py` is the overview (totals, rank badge, quick-look cards
+with "see all" links). The full data lives in five detail pages:
+`stats_activity_view.py` (recent activity, streaks, weekday breakdown),
+`stats_genres_view.py`, `stats_ratings_view.py`, `stats_shows_view.py`, and
+`ranking_view.py` (leaderboard). All six share `views/stats_shared.py`
+for the `/stats` fetch wrapper (`load_stats`), a `stat_card` tile factory,
+`format_watch_time`, and the "see all" nav-link row builder (`nav_link_row`).
+
+**Why split:** the old single stats view fetched and rendered everything at
+once, which meant the page was either a long scroll or the data had to be
+aggressively truncated. Making each slice a separate navigable screen
+lets every view show its full dataset without overwhelming the summary.
+The shared module avoids copy-pasting the same fetch-and-cache pattern and
+card layout across five separate files.
+
+## Dependencies
+
+### `flet-web` lives in `[dependency-groups]`, not `[project.dependencies]`
+
+`flet-web` (which pulls in `uvicorn[standard]`) is declared under
+`[dependency-groups] dev = [...]` instead of `[project.dependencies]`.
+`uv sync` still installs it for local `flet run --web` and `serve_web.py`
+runs. `flet build` (the mobile packager) only reads `project.dependencies`
+and never sees it.
+
+**Why:** `uvicorn[standard]`'s native extras (`httptools`, `watchfiles`,
+`websockets`) have no prebuilt wheels on `pypi.flet.dev` for Android/iOS.
+If `flet-web` were in `project.dependencies`, `flet build apk/ipa` would
+try to pip-resolve it against the mobile package index, backtrack through
+every version of `uvicorn`/`flet-web` looking for a compatible set, and
+fail with a manufactured "conflicting dependencies" error. Moving it out
+of project dependencies keeps the mobile build clean while keeping the
+dev environment complete.
+
+### Flet pinned to 0.85.3, not the latest patch on the 0.85.x line
+
+`flet==0.85.3` in `pyproject.toml` should be bumped forward within 0.85.x as
+patches land, and re-evaluated whenever a new minor (0.86, 0.87, …) ships.
+
+**Why:** the app was migrated from `flet==0.28.3` (May 2025) to Flet's v1
+rewrite (0.80.0+) in July 2026. That migration touched every view file:
+`page.client_storage` (sync) was replaced by `page.shared_preferences`
+(async-only — `main()`, `route_change` callers, and several dialog handlers
+became `async def` to use it), `page.open()`/`page.close()` became
+`page.show_dialog()`/`page.pop_dialog()`, `ft.FilePicker` became async-only
+with no `on_result` event, and several control properties were renamed
+(`ft.alignment.center` → `ft.Alignment.CENTER`, `ft.padding.only/symmetric`
+helpers removed in favor of `ft.Padding(...)`, `TextField.helper_text` →
+`helper`, `Image.src_base64` → unified `src`, `ColorScheme.background`/
+`on_background`/`surface_variant` removed — use `surface`/`on_surface`/
+`surface_container_highest`). `page.shared_preferences` and `page.go()` are
+themselves marked deprecated as of 0.80.0 and scheduled for removal in
+`0.90.0`, so a future upgrade past 0.89.x will require another migration
+pass on those two APIs specifically (`SharedPreferences()` as a registered
+service, `page.push_route()`).
+
+**How to apply:** before bumping to 0.90.0+, grep for `shared_preferences`
+and `page.go(` first — those are the known breaking points; everything else
+migrated in the 0.28→0.85 jump should carry forward unless a future
+changelog says otherwise.

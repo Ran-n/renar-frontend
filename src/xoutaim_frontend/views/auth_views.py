@@ -2,32 +2,113 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/07/08 18:07:34.939671
+Revised: 2026/07/13 08:28:37.602835
 
 Login and registration views.
 """
 
+import asyncio
 import logging
 
 import flet as ft
 
 from api_client import ApiClient, ApiError
 from branding import logo, primary_button
-from i18n import apply_lang, get_lang, tr
+from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
 from views.ui import set_field_error
 
 _log = logging.getLogger(__name__)
 
 
+def _save_draft(page: ft.Page, key: str, value: str) -> None:
+    # a language switch on this screen rebuilds the whole view (to
+    # retranslate its labels); stash typed values so they survive that
+    draft = getattr(page, "_auth_draft", None)
+    if draft is None:
+        draft = {}
+        page._auth_draft = draft
+    draft[key] = value
+
+
+def _language_selector(page: ft.Page) -> ft.Control:
+    """Flag + name button that opens a language picker, for the pre-login
+    screens. Picking a language here only switches the page's language —
+    there's no account yet to sync it to. The chosen language is picked up
+    by do_login/do_register once the account exists."""
+    _ = tr(page)
+    current = get_lang(page)
+
+    async def choose(code: str):
+        page.pop_dialog()
+        if code != current:
+            await apply_lang(page, code)
+            reload = getattr(page, "reload_views", None)
+            if reload:
+                reload()
+
+    def lang_row(code: str, name: str) -> ft.Control:
+        selected = code == current
+        return ft.Container(
+            content=ft.Row(
+                [
+                    flag_image(code, height=24),
+                    ft.Text(
+                        name,
+                        size=15,
+                        weight=ft.FontWeight.W_600 if selected else None,
+                        color=ft.Colors.PRIMARY if selected else None,
+                        expand=True,
+                    ),
+                    ft.Icon(ft.Icons.CHECK, size=18, color=ft.Colors.PRIMARY) if selected else ft.Container(),
+                ],
+                spacing=14,
+            ),
+            on_click=lambda e, c=code: page.run_task(choose, c),
+            ink=True,
+            border_radius=8,
+            padding=ft.Padding(left=8, right=8, top=10, bottom=10),
+        )
+
+    def open_dialog(e):
+        dialog = ft.AlertDialog(
+            title=ft.Text(_("Language")),
+            content=ft.Column(
+                [lang_row(code, name) for code, name in LANGUAGES.items()],
+                tight=True,
+                width=300,
+                spacing=2,
+            ),
+            actions=[ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: page.pop_dialog())],
+        )
+        page.show_dialog(dialog)
+
+    return ft.TextButton(
+        content=ft.Row(
+            [flag_image(current, height=18), ft.Text(LANGUAGES[current], size=13)],
+            spacing=6,
+            tight=True,
+        ),
+        on_click=open_dialog,
+    )
+
+
 def login_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
-    username = ft.TextField(label=_("Username or email"), autofocus=True, width=320)
+    draft = getattr(page, "_auth_draft", {})
+    username = ft.TextField(
+        label=_("Username or email"),
+        autofocus=True,
+        width=320,
+        value=draft.get("username", ""),
+        on_change=lambda e: _save_draft(page, "username", e.control.value),
+    )
     password = ft.TextField(
         label=_("Password"),
         password=True,
         can_reveal_password=True,
         width=320,
-        on_submit=lambda e: do_login(e),
+        value=draft.get("password", ""),
+        on_change=lambda e: _save_draft(page, "password", e.control.value),
     )
     error_text = ft.Text(color=ft.Colors.ERROR, visible=False)
     server_field = ft.TextField(
@@ -37,46 +118,71 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
         dense=True,
         prefix_icon=ft.Icons.DNS,
         visible=False,
-        helper_text=_("e.g. http://192.168.0.50:8000 from your phone"),
+        helper=_("e.g. http://192.168.0.50:8000 from your phone"),
     )
 
     def toggle_server(e):
         server_field.visible = not server_field.visible
         page.update()
 
-    def apply_server():
+    async def apply_server():
         url = (server_field.value or "").strip()
         if url and url != api.base_url:
             api.set_base_url(url)
-            page.client_storage.set("xoutaim.server", api.base_url)
+            await ft.SharedPreferences().set("xoutaim.server", api.base_url)
 
-    def do_login(e):
+    login_button = primary_button(ft.Icons.LOGIN, _("Log in"), on_click=None)
+    loading_ring = ft.ProgressRing(width=24, height=24, stroke_width=3, color=ft.Colors.ON_PRIMARY)
+    loading_overlay = ft.Container(loading_ring, alignment=ft.Alignment.CENTER, width=320, height=48, visible=False)
+
+    def set_busy(busy: bool):
+        username.disabled = busy
+        password.disabled = busy
+        login_button.disabled = busy
+        login_button.icon_color = ft.Colors.TRANSPARENT if busy else None
+        loading_overlay.visible = busy
+        page.update()
+
+    async def do_login(e):
         error_text.visible = False
         if not username.value or not password.value:
             set_field_error(page, error_text, _("Fill in both fields"))
             return
-        apply_server()
+        await apply_server()
+        set_busy(True)
         try:
-            api.login(username.value.strip(), password.value)
-            page.client_storage.set("xoutaim.token", api.token)
-            user = api.me()
-            # server is the source of truth for language — it follows the
-            # account across devices, unlike client_storage
-            apply_lang(page, user["language"], api.user_id)
-            page.go("/library")
+            await asyncio.to_thread(api.login, username.value.strip(), password.value)
+            await ft.SharedPreferences().set("xoutaim.token", api.token)
+            user = await asyncio.to_thread(api.me)
+            # whatever language was picked (or left default) on this screen
+            # wins and becomes the account's language on any device, not just
+            # whatever was last saved server-side
+            selected_lang = get_lang(page)
+            if selected_lang != user["language"]:
+                try:
+                    await asyncio.to_thread(api.update_profile, language=selected_lang)
+                except Exception:
+                    _log.warning("could not sync selected language to backend", exc_info=True)
+            await apply_lang(page, selected_lang, api.user_id)
+            set_show_original_titles(page, bool(user.get("show_original_titles", False)))
+            page._auth_draft = {}
+            page.navigate("/library")
         except ApiError as err:
             set_field_error(page, error_text, err.detail)
         except Exception:
+            _log.warning("login request failed", exc_info=True)
             server_field.visible = True
             set_field_error(
                 page, error_text, _("Cannot reach {url} — check the server address").format(url=api.base_url)
             )
+        finally:
+            set_busy(False)
 
-    return ft.View(
-        route="/login",
-        vertical_alignment=ft.MainAxisAlignment.CENTER,
-        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-        controls=[
+    login_button.on_click = do_login
+    password.on_submit = do_login
+
+    form = ft.Column(
+        [
             logo(96),
             ft.Text("Xoutaim", size=40, weight=ft.FontWeight.BOLD),
             ft.Text(_("Your films, shows & videos in one place"), size=14),
@@ -86,11 +192,13 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
             server_field,
             error_text,
             ft.Container(height=10),
-            primary_button(ft.Icons.LOGIN, _("Log in"), on_click=do_login),
+            ft.Stack([login_button, loading_overlay]),
             ft.Row(
                 [
                     ft.IconButton(
-                        ft.Icons.PERSON_ADD, tooltip=_("No account? Register"), on_click=lambda e: page.go("/register")
+                        ft.Icons.PERSON_ADD,
+                        tooltip=_("No account? Register"),
+                        on_click=lambda e: page.navigate("/register"),
                     ),
                     ft.IconButton(
                         ft.Icons.SETTINGS_ETHERNET, icon_size=18, tooltip=_("Server address"), on_click=toggle_server
@@ -99,51 +207,97 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
                 alignment=ft.MainAxisAlignment.CENTER,
             ),
         ],
+        alignment=ft.MainAxisAlignment.CENTER,
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+    )
+
+    return ft.View(
+        route="/login",
+        controls=[
+            ft.Stack(
+                [
+                    ft.Container(content=form, expand=True, alignment=ft.Alignment.CENTER),
+                    ft.Container(content=_language_selector(page), top=12, right=12),
+                ],
+                expand=True,
+            ),
+        ],
     )
 
 
 def register_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
-    username = ft.TextField(label=_("Username"), autofocus=True, width=320)
-    email = ft.TextField(label=_("Email"), width=320)
+    draft = getattr(page, "_auth_draft", {})
+    username = ft.TextField(
+        label=_("Username"),
+        autofocus=True,
+        width=320,
+        value=draft.get("username", ""),
+        on_change=lambda e: _save_draft(page, "username", e.control.value),
+    )
+    email = ft.TextField(
+        label=_("Email"),
+        width=320,
+        value=draft.get("email", ""),
+        on_change=lambda e: _save_draft(page, "email", e.control.value),
+    )
     password = ft.TextField(
         label=_("Password (min 8 chars)"),
         password=True,
         can_reveal_password=True,
         width=320,
+        value=draft.get("password", ""),
+        on_change=lambda e: _save_draft(page, "password", e.control.value),
     )
     error_text = ft.Text(color=ft.Colors.ERROR, visible=False)
+    register_button = primary_button(ft.Icons.APP_REGISTRATION, _("Register"), on_click=None)
+    loading_ring = ft.ProgressRing(width=24, height=24, stroke_width=3, color=ft.Colors.ON_PRIMARY)
+    loading_overlay = ft.Container(loading_ring, alignment=ft.Alignment.CENTER, width=320, height=48, visible=False)
 
-    def do_register(e):
+    def set_busy(busy: bool):
+        username.disabled = busy
+        email.disabled = busy
+        password.disabled = busy
+        register_button.disabled = busy
+        register_button.icon_color = ft.Colors.TRANSPARENT if busy else None
+        loading_overlay.visible = busy
+        page.update()
+
+    async def do_register(e):
         error_text.visible = False
         if not username.value or not email.value or not password.value:
             set_field_error(page, error_text, _("Fill in all fields"))
             return
+        set_busy(True)
         try:
-            api.register(username.value.strip(), email.value.strip(), password.value)
-            api.login(username.value.strip(), password.value)
-            page.client_storage.set("xoutaim.token", api.token)
-            api.me()
+            await asyncio.to_thread(api.register, username.value.strip(), email.value.strip(), password.value)
+            await asyncio.to_thread(api.login, username.value.strip(), password.value)
+            await ft.SharedPreferences().set("xoutaim.token", api.token)
+            await asyncio.to_thread(api.me)
             # brand-new account defaults to English server-side — push whatever
-            # language the visitor had picked on the login/register screens so
-            # it's there from the first login on any other device too
-            current_lang = get_lang(page)
+            # language was picked with the selector on this screen so it's
+            # there from the first login on any other device too
+            selected_lang = get_lang(page)
             try:
-                api.update_profile(language=current_lang)
+                await asyncio.to_thread(api.update_profile, language=selected_lang)
             except Exception:
-                _log.warning("could not sync initial language to backend", exc_info=True)
-            apply_lang(page, current_lang, api.user_id)
-            page.go("/library")
+                _log.warning("could not sync selected language to backend", exc_info=True)
+            await apply_lang(page, selected_lang, api.user_id)
+            set_show_original_titles(page, False)  # brand-new account — server default
+            page._auth_draft = {}
+            page.navigate("/library")
         except ApiError as err:
             set_field_error(page, error_text, err.detail)
         except Exception:
+            _log.warning("register request failed", exc_info=True)
             set_field_error(page, error_text, _("Cannot reach server — is the backend running?"))
+        finally:
+            set_busy(False)
 
-    return ft.View(
-        route="/register",
-        vertical_alignment=ft.MainAxisAlignment.CENTER,
-        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-        controls=[
+    register_button.on_click = do_register
+
+    form = ft.Column(
+        [
             logo(72),
             ft.Text(_("Create account"), size=32, weight=ft.FontWeight.BOLD),
             ft.Container(height=20),
@@ -152,7 +306,22 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
             password,
             error_text,
             ft.Container(height=10),
-            primary_button(ft.Icons.APP_REGISTRATION, _("Register"), on_click=do_register),
-            ft.IconButton(ft.Icons.ARROW_BACK, tooltip=_("Back to login"), on_click=lambda e: page.go("/login")),
+            ft.Stack([register_button, loading_overlay]),
+            ft.IconButton(ft.Icons.ARROW_BACK, tooltip=_("Back to login"), on_click=lambda e: page.navigate("/login")),
+        ],
+        alignment=ft.MainAxisAlignment.CENTER,
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+    )
+
+    return ft.View(
+        route="/register",
+        controls=[
+            ft.Stack(
+                [
+                    ft.Container(content=form, expand=True, alignment=ft.Alignment.CENTER),
+                    ft.Container(content=_language_selector(page), top=12, right=12),
+                ],
+                expand=True,
+            ),
         ],
     )

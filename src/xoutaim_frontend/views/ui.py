@@ -2,24 +2,190 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/07/08 09:24:59.333627
+Revised: 2026/07/13 09:58:51.303176
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
 """
 
+import logging
 from collections.abc import Callable
+from pathlib import Path
 
 import flet as ft
 
-from api_client import ApiClient
+from api_client import ApiClient, ApiError
+from i18n import tr
+
+_log = logging.getLogger(__name__)
+
+UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
+UPLOAD_DIR.mkdir(exist_ok=True)  # flet won't create it, and uploads fail without it
+
+
+def image_file_picker(page: ft.Page, on_bytes: Callable[[bytes], None], set_status: Callable[..., None], _) -> Callable:
+    """FilePicker wired for a single image file; returns the async pick()
+    entry point. Desktop reads the file directly; web uploads through the
+    flet server first (browsers cannot hand over a path). Shared by the
+    avatar picker and the premium custom-poster picker."""
+
+    def on_upload(e: ft.FilePickerUploadEvent):
+        if e.error:
+            set_status(_("Upload failed: {error}").format(error=e.error), error=True)
+            return
+        if e.progress == 1:
+            path = UPLOAD_DIR / e.file_name
+            try:
+                on_bytes(path.read_bytes())
+            except OSError as exc:
+                set_status(_("Could not read upload: {error}").format(error=exc), error=True)
+            finally:
+                try:
+                    path.unlink()
+                except OSError:
+                    _log.warning("could not delete uploaded temp file %s", path, exc_info=True)
+
+    picker = ft.FilePicker(on_upload=on_upload)
+
+    async def pick(e=None):
+        files = await picker.pick_files(allow_multiple=False, allowed_extensions=["png", "jpg", "jpeg", "webp"])
+        if not files:
+            set_status(_("No file selected"))
+            return
+        f = files[0]
+        if f.path:  # desktop
+            try:
+                on_bytes(Path(f.path).read_bytes())
+            except OSError:
+                set_status(_("Could not read that file"), error=True)
+        else:  # web: upload to the flet server first
+            set_status(_("Uploading…"))
+            try:
+                await picker.upload([ft.FilePickerUploadFile(upload_url=page.get_upload_url(f.name, 600), name=f.name)])
+            except Exception as exc:
+                set_status(_("Upload error: {error}").format(error=exc), error=True)
+
+    return pick
+
+
+def handle_401(page: ft.Page, api: ApiClient, err: ApiError) -> bool:
+    """Expired/invalid session: drop the token and bounce to /login.
+
+    Returns True when the error was a 401 and was handled — the caller
+    should simply return; any other ApiError is the caller's to render.
+    """
+    if err.status_code == 401:
+        api.logout()
+        page.navigate("/login")
+        return True
+    return False
+
+
+def open_user_profile(page: ft.Page, user_id: int) -> None:
+    """Jump to another user's public profile; /user reads the id back from
+    the session store. Shared by every place a user can be tapped (feed,
+    search, following list, comment authors)."""
+    page.session.store.set("profile_user_id", user_id)
+    page.navigate("/user")
+
+
+def back_button(page: ft.Page, fallback: str) -> ft.IconButton:
+    """AppBar back arrow that returns to the previous screen in the view
+    history (mirroring the hardware back button), so screens reachable from
+    several places go back to where the user actually came from. `fallback`
+    is used when this is the first screen in the history."""
+
+    def go(e):
+        if len(page.views) > 1:
+            page.views.pop()
+            page.navigate(page.views[-1].route)
+        else:
+            page.navigate(fallback)
+
+    return ft.IconButton(ft.Icons.ARROW_BACK, on_click=go)
+
+
+def home_button(page: ft.Page, tooltip: str | None = None) -> ft.Container:
+    """App logo as an AppBar leading control that jumps to `/home`, shared by
+    every top-level tab (Library, Explore, Upcoming, Stats, Profile) so the
+    same tap target is always in the same place. `border_radius` matches the
+    logo's own footprint so the ink ripple hugs the icon instead of spilling
+    into a rectangle around it."""
+    from branding import logo
+
+    return ft.Container(
+        content=logo(28),
+        width=56,
+        height=56,
+        alignment=ft.Alignment.CENTER,
+        border_radius=8,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        on_click=lambda e: page.navigate("/home"),
+        ink=True,
+        tooltip=tooltip,
+    )
 
 
 def make_notifier(page: ft.Page) -> Callable[..., None]:
     def notify(msg: str, error: bool = False) -> None:
-        page.open(ft.SnackBar(ft.Text(msg), bgcolor=ft.Colors.ERROR if error else None))
+        page.show_dialog(ft.SnackBar(ft.Text(msg), bgcolor=ft.Colors.ERROR if error else None))
 
     return notify
+
+
+def open_url(page: ft.Page, url: str) -> None:
+    """launch_url() is now async-only (flet 0.90+); wrap it so callers can
+    keep using it from plain on_click lambdas without each fixing up their
+    own missing await."""
+
+    async def _launch():
+        await ft.UrlLauncher().launch_url(url)
+
+    page.run_task(_launch)
+
+
+def run_action(
+    page: ft.Page,
+    api: ApiClient,
+    action: Callable[[], None],
+    *,
+    on_error: Callable[[str], None],
+    unreachable_msg: str,
+    on_success: Callable[[], None] | None = None,
+    busy_control: ft.Control | None = None,
+) -> None:
+    """Run a blocking `action` (an ApiClient call) off the UI thread.
+
+    Guards against double-clicks by disabling `busy_control` for the duration,
+    routes an ApiError's message (or a generic "server unreachable" message on
+    any other exception) to `on_error`, and calls `on_success` afterwards.
+    A 401 logs the user out and redirects to /login instead of calling either
+    callback.
+    """
+
+    def work():
+        if busy_control is not None:
+            busy_control.disabled = True
+            page.update()
+        try:
+            action()
+        except ApiError as err:
+            if handle_401(page, api, err):
+                return
+            on_error(err.detail)
+            return
+        except Exception:
+            _log.warning("action failed", exc_info=True)
+            on_error(unreachable_msg)
+            return
+        finally:
+            if busy_control is not None:
+                busy_control.disabled = False
+                page.update()
+        if on_success:
+            on_success()
+
+    page.run_thread(work)
 
 
 def set_field_error(page: ft.Page, error_text: ft.Text, msg: str) -> None:
@@ -46,10 +212,10 @@ def poster_image(
     b64 = api.poster_b64(poster_url, size=size) if poster_url else None
     if b64:
         return ft.Image(
-            src_base64=b64,
+            src=b64,
             width=width,
             height=height,
-            fit=ft.ImageFit.COVER,
+            fit=ft.BoxFit.COVER,
             border_radius=border_radius,
             expand=expand,
         )
@@ -59,6 +225,259 @@ def poster_image(
         border_radius=border_radius,
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
         content=ft.Icon(fallback_icon, size=icon_size),
-        alignment=ft.alignment.center,
+        alignment=ft.Alignment.CENTER,
         expand=expand,
     )
+
+
+def open_zoom_dialog(page: ft.Page, api: ApiClient, src: str | None, width: int, size: str = "w1280") -> None:
+    """Show `src` full-size in a dialog. Shared by every tap-to-zoom backdrop/poster."""
+    if not src:
+        return
+
+    def work():
+        big = api.poster_b64(src, size=size) or api.poster_b64(src)
+        if not big:
+            return
+        dialog = ft.AlertDialog(
+            content=ft.Image(src=big, width=width, border_radius=12, fit=ft.BoxFit.CONTAIN),
+            content_padding=8,
+        )
+        page.show_dialog(dialog)
+
+    page.run_thread(work)
+
+
+def backdrop_banner(
+    page: ft.Page,
+    api: ApiClient,
+    backdrop_url: str | None,
+    overlay_content: ft.Control | None = None,
+    edit_button: ft.Control | None = None,
+    height: int = 230,
+    zoom_width: int = 780,
+) -> ft.Container | None:
+    """Full-bleed art + bottom scrim + tap-to-zoom banner, used for both media
+    backdrops and episode stills so the two behave identically."""
+    if not backdrop_url:
+        return None
+
+    stack_controls = [
+        ft.Container(
+            content=poster_image(
+                api, backdrop_url, ft.Icons.MOVIE, width=None, height=None, size="w780", border_radius=0, expand=True
+            ),
+            top=0,
+            left=0,
+            right=0,
+            bottom=0,
+        ),
+        # darkens toward the bottom so overlay content sitting on top of the
+        # art stays legible over any backdrop
+        ft.Container(
+            gradient=ft.LinearGradient(
+                begin=ft.Alignment.TOP_CENTER,
+                end=ft.Alignment.BOTTOM_CENTER,
+                colors=[
+                    ft.Colors.with_opacity(0, ft.Colors.BLACK),
+                    ft.Colors.with_opacity(0.85, ft.Colors.BLACK),
+                ],
+                stops=[0.35, 1.0],
+            ),
+            top=0,
+            left=0,
+            right=0,
+            bottom=0,
+        ),
+    ]
+    if overlay_content is not None:
+        stack_controls.append(ft.Container(left=14, right=14, bottom=14, content=overlay_content))
+    if edit_button is not None:
+        stack_controls.append(edit_button)
+
+    return ft.Container(
+        height=height,
+        border_radius=16,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        # a single GestureDetector wraps the whole banner so every pixel is
+        # tappable (a plain Container with a decoration, like the darkening
+        # gradient, otherwise claims hit-testing over its full rect and
+        # blocks taps from reaching anything beneath it); nested
+        # GestureDetector/on_click controls (poster, edit badge) still win
+        # over this general zoom tap within their own bounds
+        content=ft.GestureDetector(
+            content=ft.Stack(stack_controls),
+            on_tap=lambda e: open_zoom_dialog(page, api, backdrop_url, zoom_width),
+            mouse_cursor=ft.MouseCursor.CLICK,
+        ),
+    )
+
+
+def corner_edit_button(icon: str, tooltip: str, on_click, **position) -> ft.Container:
+    """Small, dim badge — present but easy to look past. A plain Container
+    (not IconButton, which keeps its ~40px Material tap target no matter how
+    small icon_size is) so the circle is actually as small as it looks;
+    opacity dims icon + circle together so it stays subtle in both light and
+    dark themes. Shared by every "change poster/backdrop/still" affordance."""
+    return ft.Container(
+        width=24,
+        height=24,
+        border_radius=12,
+        bgcolor=ft.Colors.BLACK,
+        opacity=0.45,
+        alignment=ft.Alignment.CENTER,
+        ink=True,
+        tooltip=tooltip,
+        on_click=on_click,
+        content=ft.Icon(icon, color=ft.Colors.WHITE, size=13),
+        **position,
+    )
+
+
+def open_alternate_image_picker(
+    page: ft.Page,
+    api: ApiClient,
+    *,
+    locked_title: str,
+    locked_text: str,
+    dialog_title: str,
+    success_text: str,
+    preview_width: int,
+    preview_height: int,
+    tmdb_alternates: Callable[[], list[dict]] | None,
+    apply_tmdb: Callable[[str], dict],
+    apply_upload: Callable[[bytes], dict] | None = None,
+    clear_custom: Callable[[], dict] | None = None,
+    restore_label: str | None = None,
+    alternates_label: str = "",
+    no_alternates_label: str = "",
+    load_error_label: str = "",
+    on_changed: Callable[[dict], None],
+) -> None:
+    """Premium-gated "pick an image" dialog: a grid of TMDB alternates and
+    (optionally) an upload button and a "restore default" button. Shared by
+    the poster, backdrop and episode-still pickers — they differ only in
+    which endpoints they call and what they call the image, not in how the
+    dialog behaves."""
+    _ = tr(page)
+    notify = make_notifier(page)
+
+    def show_locked():
+        from branding import premium_icon
+
+        dialog = ft.AlertDialog(
+            title=ft.Text(locked_title),
+            content=ft.Text(locked_text),
+            actions=[
+                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: page.pop_dialog()),
+                ft.TextButton(
+                    _("About premium"),
+                    icon=premium_icon(size=18),
+                    on_click=lambda e: (page.pop_dialog(), page.navigate("/premium")),
+                ),
+            ],
+        )
+        page.show_dialog(dialog)
+
+    def show_picker():
+        holder: dict = {}
+        status_text = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+
+        def set_status(msg: str, error: bool = False):
+            status_text.value = msg
+            status_text.color = ft.Colors.ERROR if error else ft.Colors.ON_SURFACE_VARIANT
+            page.update()
+
+        def finish():
+            page.pop_dialog()
+            notify(success_text)
+            on_changed(holder["item"])
+
+        def apply(call):
+            run_action(
+                page,
+                api,
+                lambda: holder.__setitem__("item", call()),
+                on_error=lambda msg: set_status(msg, error=True),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=finish,
+            )
+
+        def choose_tmdb(url: str):
+            set_status(_("Applying…"))
+            apply(lambda: apply_tmdb(url))
+
+        def upload_bytes(raw: bytes):
+            set_status(_("Applying…"))
+            apply(lambda: apply_upload(raw))
+
+        def clear(e):
+            apply(clear_custom)
+
+        grid = ft.Row(wrap=True, spacing=8, run_spacing=8)
+        grid_holder = ft.Column([], spacing=6)
+
+        def load_alternates():
+            try:
+                alternates = tmdb_alternates()
+            except Exception:
+                _log.warning("could not load alternate images", exc_info=True)
+                grid_holder.controls = [ft.Text(load_error_label, color=ft.Colors.ERROR)]
+                page.update()
+                return
+            api.prefetch_posters([a["preview_url"] for a in alternates])
+            tiles = []
+            for a in alternates:
+                b64 = api.poster_b64(a["preview_url"])
+                if not b64:
+                    continue
+                tiles.append(
+                    ft.GestureDetector(
+                        content=ft.Image(
+                            src=b64, width=preview_width, height=preview_height, fit=ft.BoxFit.COVER, border_radius=8
+                        ),
+                        on_tap=lambda e, u=a["url"]: choose_tmdb(u),
+                        mouse_cursor=ft.MouseCursor.CLICK,
+                    )
+                )
+            grid.controls = tiles
+            grid_holder.controls = (
+                [ft.Text(alternates_label, size=13, weight=ft.FontWeight.W_500), grid]
+                if tiles
+                else [ft.Text(no_alternates_label, color=ft.Colors.ON_SURFACE_VARIANT)]
+            )
+            page.update()
+
+        top_row = []
+        if apply_upload is not None:
+            pick_file = image_file_picker(page, upload_bytes, set_status, _)
+            top_row.append(ft.OutlinedButton(_("Upload image"), icon=ft.Icons.UPLOAD_FILE, on_click=pick_file))
+        if clear_custom is not None:
+            top_row.append(ft.OutlinedButton(restore_label, icon=ft.Icons.RESTORE, on_click=clear))
+
+        content = ([ft.Row(top_row, wrap=True, spacing=8)] if top_row else []) + [status_text]
+        if tmdb_alternates is not None:
+            grid_holder.controls = [loading_row()]
+            content.append(grid_holder)
+            page.run_thread(load_alternates)
+
+        dialog = ft.AlertDialog(
+            title=ft.Text(dialog_title),
+            content=ft.Column(content, tight=True, width=420, scroll=ft.ScrollMode.AUTO, height=460),
+            actions=[ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: page.pop_dialog())],
+        )
+        page.show_dialog(dialog)
+
+    def check_premium():
+        try:
+            me = api.me()
+        except Exception:
+            _log.warning("could not check premium state", exc_info=True)
+            notify(_("Cannot reach server"), error=True)
+            return
+        if me.get("is_premium"):
+            show_picker()
+        else:
+            show_locked()
+
+    page.run_thread(check_premium)

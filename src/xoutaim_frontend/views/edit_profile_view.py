@@ -2,26 +2,20 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.097455
-Revised: 2026/07/08 18:07:37.191975
+Revised: 2026/07/12 03:03:33.866439
 
 Edit profile page: avatar with camera badge, name and email fields.
 """
 
 import base64
-import logging
-from pathlib import Path
 
 import flet as ft
 
 from api_client import ApiClient, ApiError
 from branding import avatar, primary_button
 from i18n import tr
-from views.ui import loading_row, make_notifier, set_field_error
-
-UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
-UPLOAD_DIR.mkdir(exist_ok=True)  # flet won't create it, and uploads fail without it
-
-_log = logging.getLogger(__name__)
+from views.image_position_dialog import open_position_dialog
+from views.ui import handle_401, image_file_picker, loading_row, make_notifier, run_action, set_field_error
 
 
 def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -47,54 +41,29 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     # ---------- picture ----------
 
-    def apply_avatar(raw: bytes):
+    def apply_avatar(raw: bytes, crop: dict | None):
         set_status(_("Applying…"))
-        try:
-            state["user"] = api.update_profile(avatar_b64=base64.b64encode(raw).decode())
-        except ApiError as err:
-            set_status(err.detail, error=True)
-            return
-        set_status(_("Photo updated ✓"))
-        build()
 
-    def on_upload(e: ft.FilePickerUploadEvent):
-        if e.error:
-            set_status(_("Upload failed: {error}").format(error=e.error), error=True)
-            return
-        if e.progress == 1:
-            path = UPLOAD_DIR / e.file_name
-            try:
-                apply_avatar(path.read_bytes())
-            except OSError as exc:
-                set_status(_("Could not read upload: {error}").format(error=exc), error=True)
-            finally:
-                try:
-                    path.unlink()
-                except OSError:
-                    _log.warning("could not delete uploaded temp file %s", path, exc_info=True)
+        def do_apply():
+            state["user"] = api.update_profile(avatar_b64=base64.b64encode(raw).decode(), avatar_crop=crop)
 
-    def on_pick(e: ft.FilePickerResultEvent):
-        if not e.files:
-            set_status(_("No file selected"))
-            return
-        f = e.files[0]
-        if f.path:  # desktop
-            try:
-                apply_avatar(Path(f.path).read_bytes())
-            except OSError:
-                set_status(_("Could not read that file"), error=True)
-        else:  # web: upload to the flet server first
-            set_status(_("Uploading…"))
-            try:
-                picker.upload([ft.FilePickerUploadFile(f.name, upload_url=page.get_upload_url(f.name, 600))])
-            except Exception as exc:
-                set_status(_("Upload error: {error}").format(error=exc), error=True)
+        def on_applied():
+            set_status(_("Photo updated ✓"))
+            build()
 
-    picker = ft.FilePicker(on_result=on_pick, on_upload=on_upload)
-    page.overlay.append(picker)
+        run_action(
+            page,
+            api,
+            do_apply,
+            on_error=lambda msg: set_status(msg, error=True),
+            unreachable_msg=_("Cannot reach server"),
+            on_success=on_applied,
+        )
 
-    def pick_photo(e=None):
-        picker.pick_files(allow_multiple=False, allowed_extensions=["png", "jpg", "jpeg", "webp"])
+    def position_avatar(raw: bytes):
+        open_position_dialog(page, raw, aspect=1.0, on_confirm=apply_avatar, _=_, circular=True)
+
+    pick_photo = image_file_picker(page, position_avatar, set_status, _)
 
     # ---------- danger zone ----------
 
@@ -105,19 +74,27 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             dense=True,
         )
         err_text = ft.Text(color=ft.Colors.ERROR, visible=False)
+        delete_btn = ft.IconButton(ft.Icons.DELETE_FOREVER, tooltip=_("Delete forever"), icon_color=ft.Colors.ERROR)
+
+        def on_deleted():
+            page.pop_dialog()
+            page.navigate("/login")
 
         def do_delete(e):
             if (confirm_tf.value or "").strip() != username:
                 set_field_error(page, err_text, _("Username does not match"))
                 return
-            try:
-                api.delete_account()
-            except ApiError as err:
-                set_field_error(page, err_text, err.detail)
-                return
-            page.close(dialog)
-            page.go("/login")
+            run_action(
+                page,
+                api,
+                api.delete_account,
+                on_error=lambda msg: set_field_error(page, err_text, msg),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=on_deleted,
+                busy_control=delete_btn,
+            )
 
+        delete_btn.on_click = do_delete
         dialog = ft.AlertDialog(
             title=ft.Text(_("Delete account?")),
             content=ft.Column(
@@ -135,27 +112,35 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                 width=320,
             ),
             actions=[
-                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: page.close(dialog)),
-                ft.IconButton(
-                    ft.Icons.DELETE_FOREVER, tooltip=_("Delete forever"), icon_color=ft.Colors.ERROR, on_click=do_delete
-                ),
+                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: page.pop_dialog()),
+                delete_btn,
             ],
         )
-        page.open(dialog)
+        page.show_dialog(dialog)
 
     # ---------- save ----------
 
+    save_btn = primary_button(ft.Icons.CHECK, _("Save changes"), width=340)
+
+    def on_saved():
+        notify(_("Profile saved"))
+        page.navigate("/profile")
+
     def save(e):
-        try:
-            api.update_profile(
+        run_action(
+            page,
+            api,
+            lambda: api.update_profile(
                 username=(username_tf.value or "").strip() or None,
                 email=(email_tf.value or "").strip() or None,
-            )
-        except ApiError as err:
-            notify(err.detail, error=True)
-            return
-        notify(_("Profile saved"))
-        page.go("/profile")
+            ),
+            on_error=lambda msg: notify(msg, error=True),
+            unreachable_msg=_("Cannot reach server"),
+            on_success=on_saved,
+            busy_control=save_btn,
+        )
+
+    save_btn.on_click = save
 
     # ---------- layout ----------
 
@@ -170,7 +155,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                     height=36,
                     bgcolor=ft.Colors.PRIMARY,
                     border_radius=18,
-                    alignment=ft.alignment.center,
+                    alignment=ft.Alignment.CENTER,
                     right=0,
                     bottom=0,
                 ),
@@ -183,18 +168,23 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         content.controls = [
             ft.Container(height=12),
             ft.GestureDetector(content=avatar_stack, on_tap=pick_photo, mouse_cursor=ft.MouseCursor.CLICK),
-            ft.IconButton(ft.Icons.PHOTO_LIBRARY, tooltip=_("Change photo"), on_click=pick_photo),
             photo_status,
             username_tf,
             email_tf,
             ft.Container(height=4),
-            primary_button(ft.Icons.CHECK, _("Save changes"), on_click=save, width=340),
+            save_btn,
             ft.Container(height=40),
             ft.Divider(),
-            ft.IconButton(
-                ft.Icons.DELETE_OUTLINE,
+            ft.TextButton(
+                content=ft.Row(
+                    [
+                        ft.Icon(ft.Icons.DELETE_FOREVER, color=ft.Colors.RED),
+                        ft.Text(_("Delete account…"), color=ft.Colors.RED, weight=ft.FontWeight.BOLD),
+                    ],
+                    spacing=8,
+                    tight=True,
+                ),
                 tooltip=_("Delete account…"),
-                icon_color=ft.Colors.ON_SURFACE_VARIANT,
                 on_click=open_delete_account,
             ),
         ]
@@ -204,9 +194,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             state["user"] = api.me()
         except ApiError as err:
-            if err.status_code == 401:
-                api.logout()
-                page.go("/login")
+            if handle_401(page, api, err):
                 return
             content.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
             page.update()
@@ -220,7 +208,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/edit-profile",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.go("/profile")),
+            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/profile")),
             title=ft.Text(_("Edit profile")),
         ),
         controls=[content],

@@ -2,33 +2,77 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/07/08 18:07:35.380386
+Revised: 2026/07/13 13:14:08.530543
 
 Library view: browse, filter, add, edit and delete saved media.
 """
 
 import logging
+import threading
 
 import flet as ft
 
 from api_client import ApiClient, ApiError
-from branding import logo
-from i18n import tr
-from media_labels import TYPE_ICONS, status_label, status_options
+from i18n import get_lang, get_show_original_titles, tr
+from media_labels import STATUS_TRANSITIONS, TYPE_ICONS, status_label
 from themes import accents
 from views.lazy_list import fill_chunked
 from views.nav import build_navbar
 from views.status_chips import build_status_chip_bar
-from views.ui import loading_row, make_notifier, poster_image, set_field_error
+from views.ui import handle_401, home_button, make_notifier, open_url, poster_image, run_action
 
 _log = logging.getLogger(__name__)
+
+# persisted across sessions, scoped per account like the language/theme prefs
+_TYPE_KEY = "xoutaim.library.filter_type"
+_STATUS_KEY = "xoutaim.library.filter_status"
+_FAV_KEY = "xoutaim.library.filter_favorites"
+
+
+def shown_title(page: ft.Page, item: dict) -> str:
+    if get_show_original_titles(page) and item.get("original_title"):
+        return item["original_title"]
+    return item.get("display_title") or item["title"]
+
+
+def _filter_keys(user_id: int | None) -> tuple[str, str, str]:
+    suffix = f".{user_id}" if user_id is not None else ""
+    return _TYPE_KEY + suffix, _STATUS_KEY + suffix, _FAV_KEY + suffix
+
+
+async def save_library_filters(api: ApiClient, media_type: str | None, status: str | None, favorites: bool) -> None:
+    type_key, status_key, fav_key = _filter_keys(api.user_id)
+    try:
+        prefs = ft.SharedPreferences()
+        await prefs.set(type_key, media_type or "")
+        await prefs.set(status_key, status or "")
+        await prefs.set(fav_key, favorites)
+    except Exception:
+        # filters still apply this session; they just won't persist
+        _log.warning("could not save library filters", exc_info=True)
+
+
+async def load_library_filters(api: ApiClient) -> tuple[str | None, str | None, bool]:
+    type_key, status_key, fav_key = _filter_keys(api.user_id)
+    try:
+        prefs = ft.SharedPreferences()
+        media_type = await prefs.get(type_key) or None
+        status = await prefs.get(status_key) or None
+        favorites = bool(await prefs.get(fav_key))
+    except Exception:
+        _log.warning("could not read saved library filters — using defaults", exc_info=True)
+        return None, None, False
+    return media_type, status, favorites
+
 
 MEDIA_TYPES = [
     (None, "All", ft.Icons.APPS),
     ("film", "Films", ft.Icons.MOVIE),
     ("tv_show", "TV Shows", ft.Icons.TV),
-    ("book", "Books", ft.Icons.MENU_BOOK),
-    ("youtube", "YouTube", ft.Icons.PLAY_CIRCLE),
+    # Books/YouTube hidden for now (scope narrowed to tv/movies); re-add here
+    # to bring the tab back — nothing else in this file needs to change.
+    # ("book", "Books", ft.Icons.MENU_BOOK),
+    # ("youtube", "YouTube", ft.Icons.PLAY_CIRCLE),
 ]
 
 # accent role per status; the color comes from the active theme's palette
@@ -41,66 +85,212 @@ STATUS_ACCENTS = {
 }
 
 
+def season_episode_label(item: dict) -> str | None:
+    """"3×05" (season×episode), the universal SxE format — None when the
+    show has no season/episode position yet (want_to_watch, or watched only
+    through the coarse +1 flow before any Episode catalog data existed)."""
+    season, episode = item.get("current_season"), item.get("current_episode")
+    if season is None or episode is None:
+        return None
+    return f"{season}×{episode:02d}"
+
+
 def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     selected_type: list[str | None] = [None]  # mutable holder for closures
-    selected_status: list[str | None] = ["watching"]
+    # "All" by default — the in-progress-first default moved to Home, so
+    # landing on Library shows the actual catalog, not a watching queue.
+    selected_status: list[str | None] = [None]
     favorites_only = [False]
+
+    # debounced so a fast typist doesn't fire a request per keystroke;
+    # each keystroke cancels the previous pending search and reschedules it
+    search_debounce = {"timer": None}
+
+    def on_search_change(e):
+        if search_debounce["timer"] is not None:
+            search_debounce["timer"].cancel()
+        timer = threading.Timer(0.4, lambda: page.run_thread(refresh))
+        search_debounce["timer"] = timer
+        timer.start()
+
     search_field = ft.TextField(
         hint_text=_("Search your library…"),
         prefix_icon=ft.Icons.SEARCH,
         expand=True,
         border_radius=24,
         dense=True,
-        on_submit=lambda e: refresh(),
+        on_change=on_search_change,
+        on_submit=lambda e: page.run_thread(refresh),
     )
-    items_column = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
+    # Poster grid instead of a row list: same data as before, but reads as a
+    # shelf of covers rather than another "watching" list.
+    items_grid = ft.GridView(
+        runs_count=3,
+        spacing=8,
+        run_spacing=8,
+        child_aspect_ratio=2 / 3,
+        padding=ft.Padding(left=10, right=10, bottom=10),
+        expand=True,
+    )
+    # overlaid rather than inserted as a grid tile, so it centers over the
+    # whole viewport instead of being sized/positioned like a single poster
+    loading_overlay = ft.Container(
+        content=ft.ProgressRing(),
+        alignment=ft.Alignment.CENTER,
+        expand=True,
+        visible=False,
+    )
+    # like loading_overlay: overlaid rather than appended into items_grid's
+    # controls, because a GridView lays out every child in a runs_count-wide
+    # grid cell — a single empty-state control dropped in there gets squeezed
+    # to one poster-cell's width instead of spanning the viewport.
+    empty_icon = ft.Icon(ft.Icons.VIDEO_LIBRARY_OUTLINED, size=48, color=ft.Colors.ON_SURFACE_VARIANT)
+    empty_title = ft.Text(_("Your library is empty"), size=16, weight=ft.FontWeight.BOLD)
+    empty_subtitle = ft.Text(
+        _("Explore to find movies and shows to track."),
+        size=13,
+        text_align=ft.TextAlign.CENTER,
+        color=ft.Colors.ON_SURFACE_VARIANT,
+    )
+
+    def clear_filters(e):
+        selected_type[0] = None
+        selected_status[0] = None
+        favorites_only[0] = False
+        search_field.value = ""
+        tabs_control.selected_index = 0
+        status_chips_holder.content = status_chips_holder.rerender()
+        fav_filter_btn.icon = ft.Icons.FAVORITE_BORDER
+        fav_filter_btn.icon_color = None
+        persist_filters()
+        page.update()
+        page.run_thread(refresh)
+
+    empty_action = ft.FilledTonalButton(
+        _("Explore"),
+        icon=ft.Icons.TRAVEL_EXPLORE,
+        on_click=lambda e: page.navigate("/explore"),
+    )
+    empty_overlay = ft.Container(
+        content=ft.Column(
+            [empty_icon, empty_title, empty_subtitle, empty_action],
+            spacing=10,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        alignment=ft.Alignment.CENTER,
+        padding=40,
+        expand=True,
+        visible=False,
+    )
+    library_stack = ft.Stack([items_grid, loading_overlay, empty_overlay], expand=True)
 
     notify = make_notifier(page)
+
+    # explore fallback: a search offers a trailing prompt to continue the
+    # same query on Explore, carrying over the type filter currently active
+    last_items: dict[str, list[dict]] = {"data": []}
 
     def cache_key() -> str:
         return f"library:{selected_type[0]}:{selected_status[0]}:{search_field.value or ''}"
 
-    def render(items: list[dict]) -> None:
+    def render(items: list[dict], token: object | None = None) -> None:
+        if token is not None and latest["token"] is not token:
+            return  # a newer filter/tab change superseded this render
+        loading_overlay.visible = False
+        last_items["data"] = items
         if favorites_only[0]:
             items = [it for it in items if it.get("is_favorite")]
+        query = (search_field.value or "").strip()
+        display_items = list(items)
+        if query:
+            display_items.append({"_kind": "explore_prompt", "_query": query})
+        empty_overlay.visible = not display_items
+        if not display_items:
+            filtered = bool(selected_type[0]) or bool(selected_status[0]) or favorites_only[0] or bool(query)
+            if filtered:
+                empty_icon.name = ft.Icons.FILTER_ALT_OFF
+                empty_title.value = _("No matches for this filter")
+                empty_subtitle.value = _("Try a different tab, or clear the filters to see your whole library.")
+                empty_action.text = _("Clear filters")
+                empty_action.icon = ft.Icons.FILTER_ALT_OFF
+                empty_action.on_click = clear_filters
+            else:
+                empty_icon.name = ft.Icons.VIDEO_LIBRARY_OUTLINED
+                empty_title.value = _("Your library is empty")
+                empty_subtitle.value = _("Explore to find movies and shows to track.")
+                empty_action.text = _("Explore")
+                empty_action.icon = ft.Icons.TRAVEL_EXPLORE
+                empty_action.on_click = lambda e: page.navigate("/explore")
         fill_chunked(
             page,
             api,
-            items_column,
-            items,
-            media_card,
-            empty_state=ft.Container(
-                content=ft.Text(_("Nothing here yet — add something!"), size=16),
-                alignment=ft.alignment.center,
-                padding=40,
-            ),
+            items_grid,
+            display_items,
+            media_tile,
+            poster_size="w500",  # match media_tile's poster_image size so prefetch actually warms the cache
         )
 
+    def show_error(msg: str, cached) -> None:
+        # with a cached list on screen a snackbar is enough; on a cold filter
+        # the spinner must not stay behind — replace it with the error inline
+        loading_overlay.visible = False
+        if cached is None:
+            items_grid.controls = [ft.Text(msg, color=ft.Colors.ERROR)]
+            page.update()
+        else:
+            notify(msg, error=True)
+
+    # newest refresh wins: rapid filter/tab clicks fire overlapping fetches,
+    # and without this a slow stale response would repaint over a newer one
+    latest = {"token": None}
+
     def refresh():
+        token = latest["token"] = object()
         key = cache_key()
         cached = api.cache_get(key)
         if cached is not None:
-            render(cached)  # paint the last-known list instantly, then refresh below
+            render(cached, token)  # paint the last-known list instantly, then refresh below
+        else:
+            items_grid.controls = []  # nothing to show yet on a cold filter
+            empty_overlay.visible = False  # don't show a stale empty-state under the spinner
+            loading_overlay.visible = True  # immediate feedback, centered over the viewport
+            page.update()
         try:
             items = api.list_media(
                 media_type=selected_type[0],
                 status_filter=selected_status[0],
                 search=search_field.value or None,
+                lang=get_lang(page),
             )
         except ApiError as err:
-            if err.status_code == 401:
-                api.logout()
-                page.go("/login")
+            if handle_401(page, api, err):
                 return
-            notify(err.detail, error=True)
+            if latest["token"] is not token:
+                return  # a newer click superseded this fetch
+            show_error(err.detail, cached)
             return
         except Exception:
-            notify(_("Cannot reach server"), error=True)
+            if latest["token"] is not token:
+                return
+            show_error(_("Cannot reach server"), cached)
             return
 
-        api.cache_set(key, items)
-        render(items)
+        changed = api.cache_set_changed(key, items)
+        if latest["token"] is not token:
+            return  # a newer click superseded this fetch — its own render wins
+        if changed:
+            render(items)  # unchanged data keeps the rows already on screen
+
+    def set_status(item: dict, new_status: str):
+        run_action(
+            page,
+            api,
+            lambda: api.update_media(item["id"], {"status": new_status}),
+            on_error=lambda msg: notify(msg, error=True),
+            unreachable_msg=_("Cannot reach server"),
+            on_success=refresh,
+        )
 
     def watch_next_episode(item: dict):
         eps = (item.get("episodes_watched") or 0) + 1
@@ -110,404 +300,322 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         # finished the show? mark completed
         if item.get("total_episodes") and eps >= item["total_episodes"]:
             payload["status"] = "completed"
-        try:
-            api.update_media(item["id"], payload)
-        except ApiError as err:
-            notify(err.detail, error=True)
-            return
-        refresh()
+        run_action(
+            page,
+            api,
+            lambda: api.update_media(item["id"], payload),
+            on_error=lambda msg: notify(msg, error=True),
+            unreachable_msg=_("Cannot reach server"),
+            on_success=refresh,
+        )
 
-    def media_card(item: dict) -> ft.Card:
-        info_parts = []
-        if item.get("year"):
-            info_parts.append(str(item["year"]))
-        if item["media_type"] == "tv_show":
-            eps = item.get("episodes_watched") or 0
-            total = item.get("total_episodes")
-            info_parts.append(
-                _("{eps}/{total} eps").format(eps=eps, total=total) if total else _("{eps} eps").format(eps=eps)
-            )
-        if item.get("rating"):
-            info_parts.append(f"★ {item['rating']}/10")
+    # library's type filter has no youtube equivalent on Explore
+    LIBRARY_TYPE_TO_EXPLORE = {"film": "film", "tv_show": "tv_show", "book": "book"}
+
+    def go_to_explore(query: str) -> None:
+        page.session.store.set(
+            "explore_ctx",
+            {"query": query, "media_type": LIBRARY_TYPE_TO_EXPLORE.get(selected_type[0], "all")},
+        )
+        page.navigate("/explore")
+
+    def explore_prompt_card(query: str) -> ft.Container:
+        # sized to sit in a single grid cell rather than spanning the row
+        # (GridView tiles are all fixed-size — there's no "wide" cell).
+        # Shaped like the poster tiles around it (same radius/bg), but framed
+        # with a dashed accent border and a plain icon+caption instead of a
+        # poster, so it reads as "look elsewhere" rather than a stray button
+        # or a fourth (blank) result.
+        gold = accents(page)["yellow"]
+        return ft.Container(
+            content=ft.Column(
+                [
+                    ft.Icon(ft.Icons.TRAVEL_EXPLORE, size=32, color=gold),
+                    ft.Text(
+                        _('Search Explore for "{query}"').format(query=query),
+                        size=12,
+                        weight=ft.FontWeight.W_600,
+                        color=gold,
+                        text_align=ft.TextAlign.CENTER,
+                        max_lines=3,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                    ),
+                ],
+                spacing=8,
+                alignment=ft.MainAxisAlignment.CENTER,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            alignment=ft.Alignment.CENTER,
+            padding=12,
+            border_radius=10,
+            border=ft.border.all(1.5, ft.Colors.with_opacity(0.5, gold)),
+            bgcolor=ft.Colors.with_opacity(0.06, gold),
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            on_click=lambda e, q=query: go_to_explore(q),
+            ink=True,
+        )
+
+    def open_detail(e, it: dict):
+        page.session.store.set("title_ctx", {"item_id": it["id"], "back": "/library"})
+        page.navigate("/title")
+
+    def media_tile(item: dict) -> ft.Control:
+        kind = item.get("_kind")
+        if kind == "explore_prompt":
+            return explore_prompt_card(item["_query"])
 
         def toggle_favorite(e, it=item):
-            try:
-                api.update_media(it["id"], {"is_favorite": not it.get("is_favorite")})
-            except ApiError as err:
-                notify(err.detail, error=True)
-                return
-            refresh()
+            run_action(
+                page,
+                api,
+                lambda: api.update_media(it["id"], {"is_favorite": not it.get("is_favorite")}),
+                on_error=lambda msg: notify(msg, error=True),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=refresh,
+            )
 
         menu_items = [
             ft.PopupMenuItem(
                 icon=ft.Icons.FAVORITE if not item.get("is_favorite") else ft.Icons.HEART_BROKEN,
-                text=_("Unfavorite") if item.get("is_favorite") else _("Favorite"),
+                content=_("Unfavorite") if item.get("is_favorite") else _("Favorite"),
                 on_click=toggle_favorite,
             ),
-            ft.PopupMenuItem(
-                icon=ft.Icons.EDIT_OUTLINED, text=_("Edit"), on_click=lambda e, it=item: open_notes_dialog(it)
-            ),
         ]
+        for target_status in STATUS_TRANSITIONS.get(item.get("status"), []):
+            menu_items.append(
+                ft.PopupMenuItem(
+                    icon=ft.Icons.SKIP_NEXT,
+                    content=_("Mark as {status}").format(
+                        status=_(status_label(item["media_type"], target_status))
+                    ),
+                    on_click=lambda e, it=item, s=target_status: set_status(it, s),
+                )
+            )
+        if item["media_type"] == "tv_show" and item.get("status") not in ("completed", "dropped"):
+            menu_items.append(
+                ft.PopupMenuItem(
+                    icon=ft.Icons.PLUS_ONE,
+                    content=_("Watched next episode"),
+                    on_click=lambda e, it=item: watch_next_episode(it),
+                )
+            )
         if item.get("url"):
             menu_items.append(
                 ft.PopupMenuItem(
-                    icon=ft.Icons.OPEN_IN_NEW, text=_("Open link"), on_click=lambda e, u=item["url"]: page.launch_url(u)
+                    icon=ft.Icons.OPEN_IN_NEW,
+                    content=_("Open link"),
+                    on_click=lambda e, u=item["url"]: open_url(page, u),
                 )
             )
         menu_items.append(
             ft.PopupMenuItem(
-                icon=ft.Icons.DELETE_OUTLINE, text=_("Delete"), on_click=lambda e, it=item: confirm_delete(it)
+                icon=ft.Icons.DELETE_OUTLINE, content=_("Remove"), on_click=lambda e, it=item: confirm_remove(it)
             )
         )
-
-        trailing_controls = []
-        if item["media_type"] == "tv_show" and item.get("status") not in ("completed", "dropped"):
-            trailing_controls.append(
-                ft.IconButton(
-                    ft.Icons.PLUS_ONE,
-                    tooltip=_("Watched next episode"),
-                    icon_color=ft.Colors.PRIMARY,
-                    on_click=lambda e, it=item: watch_next_episode(it),
-                )
-            )
-        trailing_controls.append(ft.PopupMenuButton(items=menu_items))
-
-        leading = poster_image(api, item.get("poster_url"), TYPE_ICONS.get(item["media_type"], ft.Icons.APPS))
-
-        def open_detail(e, it=item):
-            page.session.set("title_ctx", {"item_id": it["id"], "back": "/library"})
-            page.go("/title")
 
         accent_key = STATUS_ACCENTS.get(item["status"])
         status_color = accents(page)[accent_key] if accent_key else ft.Colors.ON_SURFACE_VARIANT
-        title_row = ft.Row(
-            [
-                ft.Text(
-                    item["title"],
-                    weight=ft.FontWeight.W_500,
-                    expand=True,
-                    max_lines=1,
-                    overflow=ft.TextOverflow.ELLIPSIS,
-                ),
-                ft.Icon(ft.Icons.FAVORITE, size=14, color=ft.Colors.ERROR)
-                if item.get("is_favorite")
-                else ft.Container(),
-            ],
-            spacing=6,
+
+        art = poster_image(
+            api,
+            item.get("poster_url"),
+            TYPE_ICONS.get(item["media_type"], ft.Icons.APPS),
+            width=None,
+            height=None,
+            border_radius=0,
+            size="w500",
+            icon_size=32,
+            expand=True,
         )
-        subtitle_controls = [
-            ft.Row(
+
+        # sub-label under the title: season×episode for a TV show mid-watch,
+        # otherwise the coarse status word (Planned, Finished, ...)
+        se_label = item["media_type"] == "tv_show" and season_episode_label(item)
+        sub_label = se_label or _(status_label(item["media_type"], item["status"]))
+
+        bottom_stack: list[ft.Control] = [
+            ft.Column(
                 [
-                    ft.Container(width=8, height=8, border_radius=4, bgcolor=status_color),
-                    ft.Text(_(status_label(item["media_type"], item["status"])), size=12, color=status_color),
-                    ft.Text(" · ".join(info_parts), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ft.Text(sub_label, size=10, color=ft.Colors.WHITE_70),
+                    ft.Text(
+                        shown_title(page, item),
+                        size=12,
+                        weight=ft.FontWeight.W_700,
+                        color=ft.Colors.WHITE,
+                        max_lines=2,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                    ),
                 ],
-                spacing=6,
+                spacing=2,
             ),
         ]
-        if item["media_type"] == "tv_show" and item.get("total_episodes"):
-            progress = min(1.0, (item.get("episodes_watched") or 0) / item["total_episodes"])
-            subtitle_controls.append(
-                ft.Container(
-                    content=ft.ProgressBar(
-                        value=progress, color=status_color, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST
-                    ),
-                    height=5,
-                    border_radius=3,
-                    padding=ft.padding.only(top=2),
+        progress = (
+            min(1.0, (item.get("episodes_watched") or 0) / item["total_episodes"])
+            if item["media_type"] == "tv_show"
+            and item.get("total_episodes")
+            and item.get("status") not in ("want_to_watch", "completed")
+            else None
+        )
+        is_finished = item["status"] == "completed"
+
+        # a scrim behind these icons is needed regardless of the poster
+        # underneath — the top-right corner sits above the gradient overlay,
+        # so a bright/light poster would otherwise wash out a plain icon
+        corner_scrim = lambda control: ft.Container(  # noqa: E731
+            content=control,
+            bgcolor=ft.Colors.with_opacity(0.45, ft.Colors.BLACK),
+            border_radius=12,
+            padding=2,
+        )
+
+        corner_top: list[ft.Control] = []
+        if item.get("is_favorite"):
+            corner_top.append(ft.Icon(ft.Icons.FAVORITE, size=18, color=ft.Colors.ERROR))
+        corner_top.append(ft.Container(expand=True))
+        corner_top.append(
+            corner_scrim(
+                ft.PopupMenuButton(
+                    icon=ft.Icons.MORE_VERT,
+                    icon_color=ft.Colors.WHITE,
+                    icon_size=16,
+                    padding=0,
+                    width=20,
+                    height=20,
+                    size_constraints=ft.BoxConstraints(min_width=20, min_height=20),
+                    items=menu_items,
                 )
             )
-        return ft.Card(
-            content=ft.ListTile(
-                leading=leading,
-                title=title_row,
-                subtitle=ft.Column(subtitle_controls, spacing=3),
-                trailing=ft.Row(trailing_controls, tight=True),
-                on_click=open_detail,
-            )
         )
 
-    def confirm_delete(item: dict):
-        def do_delete(e):
-            page.close(dialog)
-            try:
-                api.delete_media(item["id"])
-            except ApiError as err:
-                notify(err.detail, error=True)
-                return
-            refresh()
-
-        dialog = ft.AlertDialog(
-            title=ft.Text(_('Delete "{title}"?').format(title=item["title"])),
-            actions=[
-                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: page.close(dialog)),
-                ft.IconButton(
-                    ft.Icons.DELETE_FOREVER, icon_color=ft.Colors.ERROR, tooltip=_("Delete"), on_click=do_delete
-                ),
-            ],
-        )
-        page.open(dialog)
-
-    # ---------- edit dialog (existing items: only notes + url have no other affordance) ----------
-
-    def open_notes_dialog(item: dict):
-        notes_tf = ft.TextField(label=_("Notes"), value=item.get("notes") or "", multiline=True)
-        url_tf = ft.TextField(label=_("URL (YouTube link etc.)"), value=item.get("url") or "")
-        error_text = ft.Text(color=ft.Colors.ERROR, visible=False)
-
-        def save(e):
-            payload = {
-                "notes": (notes_tf.value or "").strip() or None,
-                "url": (url_tf.value or "").strip() or None,
-            }
-            try:
-                api.update_media(item["id"], payload)
-            except ApiError as err:
-                set_field_error(page, error_text, err.detail)
-                return
-            page.close(dialog)
-            refresh()
-
-        dialog = ft.AlertDialog(
-            title=ft.Text(_('Edit "{title}"').format(title=item["title"])),
-            content=ft.Column([notes_tf, url_tf, error_text], tight=True, width=420),
-            actions=[
-                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: page.close(dialog)),
-                ft.IconButton(ft.Icons.CHECK, tooltip=_("Save"), on_click=save),
-            ],
-        )
-        page.open(dialog)
-
-    # ---------- add dialog (new items only: title/type/catalog search are set once here) ----------
-
-    def open_add_dialog():
-        # catalog metadata filled by picking a search result (TMDB for films/shows, Open Library for books)
-        meta = {
-            "poster_url": None,
-            "tmdb_id": None,
-            "runtime_minutes": None,
-            "total_episodes": None,
-            "genres": None,
-            "author": None,
-            "page_count": None,
-        }
-
-        def on_type_change(e=None):
-            tmdb_row.visible = type_dd.value in ("film", "tv_show", "book")
-            yt_row.visible = type_dd.value == "youtube"
-            tmdb_results.visible = False
-            status_dd.options = [ft.dropdown.Option(v, _(lbl)) for v, lbl in status_options(type_dd.value)]
-            page.update()
-
-        type_dd = ft.Dropdown(
-            label=_("Type"),
-            value="film",
-            options=[
-                ft.dropdown.Option("film", _("Film")),
-                ft.dropdown.Option("tv_show", _("TV Show")),
-                ft.dropdown.Option("book", _("Book")),
-                ft.dropdown.Option("youtube", _("YouTube video")),
-            ],
-            on_change=on_type_change,
-        )
-        title_tf = ft.TextField(label=_("Title"), value="")
-
-        # ----- catalog auto-fill -----
-        tmdb_query = ft.TextField(
-            label=_("Search the catalog"),
-            hint_text=_("Type a title, pick a result to auto-fill"),
-            expand=True,
-            on_submit=lambda e: run_tmdb_search(),
-        )
-        tmdb_results = ft.Column(spacing=0, visible=False, scroll=ft.ScrollMode.AUTO, height=180)
-
-        def pick_result(r: dict):
-            title_tf.value = r["title"]
-            if r.get("year"):
-                year_tf.value = str(r["year"])
-            meta["poster_url"] = r.get("poster_url")
-            meta["tmdb_id"] = r.get("tmdb_id")
-            meta["author"] = r.get("author")
-            meta["page_count"] = r.get("pages")
-            if r.get("tmdb_id"):
-                try:
-                    details = api.tmdb_details(type_dd.value, r["tmdb_id"])
-                    meta["runtime_minutes"] = details.get("runtime_minutes")
-                    meta["total_episodes"] = details.get("total_episodes")
-                    meta["genres"] = details.get("genres")
-                except Exception:
-                    # metadata is optional; keep whatever we have
-                    _log.warning("could not auto-fill TMDB details", exc_info=True)
-            tmdb_results.visible = False
-            page.update()
-
-        def run_tmdb_search():
-            query = (tmdb_query.value or "").strip() or (title_tf.value or "").strip()
-            if not query:
-                return
-            try:
-                results = api.books_search(query) if type_dd.value == "book" else api.tmdb_search(query, type_dd.value)
-            except ApiError as err:
-                set_field_error(page, error_text, err.detail)
-                return
-            error_text.visible = False
-            api.prefetch_posters([r.get("poster_url") for r in results], size="w92")
-
-            def result_tile(r: dict) -> ft.ListTile:
-                return ft.ListTile(
-                    dense=True,
-                    leading=poster_image(
-                        api, r.get("poster_url"), ft.Icons.IMAGE_NOT_SUPPORTED, width=32, height=48, border_radius=4
-                    ),
-                    title=ft.Text(f"{r['title']}" + (f" ({r['year']})" if r.get("year") else "")),
-                    subtitle=ft.Text(r.get("author") or r.get("overview") or "", max_lines=2),
-                    on_click=lambda e, res=r: pick_result(res),
-                )
-
-            tmdb_results.controls = [result_tile(r) for r in results] or [ft.ListTile(title=ft.Text(_("No results")))]
-            tmdb_results.visible = True
-            page.update()
-
-        tmdb_row = ft.Row(
-            [
-                tmdb_query,
-                ft.IconButton(
-                    ft.Icons.TRAVEL_EXPLORE, tooltip=_("Search the catalog"), on_click=lambda e: run_tmdb_search()
-                ),
-            ],
-            visible=True,
-        )
-
-        # ----- youtube auto-fill -----
-        def fetch_youtube(e=None):
-            url = (url_tf.value or "").strip()
-            if not url:
-                set_field_error(page, error_text, _("Paste a YouTube URL first"))
-                return
-            try:
-                info = api.youtube_resolve(url)
-            except ApiError as err:
-                set_field_error(page, error_text, err.detail)
-                return
-            error_text.visible = False
-            title_tf.value = info["title"]
-            url_tf.value = info["url"]
-            meta["poster_url"] = info.get("thumbnail_url")
-            if info.get("channel"):
-                meta["author"] = info["channel"]
-            page.update()
-
-        yt_row = ft.Row(
-            [ft.IconButton(ft.Icons.SMART_DISPLAY, tooltip=_("Fetch video info"), on_click=fetch_youtube)],
-            visible=False,
-        )
-
-        year_tf = ft.TextField(
-            label=_("Year"),
-            value="",
-            width=120,
-            keyboard_type=ft.KeyboardType.NUMBER,
-        )
-        url_tf = ft.TextField(label=_("URL (YouTube link etc.)"), value="")
-        status_dd = ft.Dropdown(
-            label=_("Status"),
-            value="want_to_watch",
-            options=[ft.dropdown.Option(v, _(lbl)) for v, lbl in status_options("film")],
-        )
-        rating_dd = ft.Dropdown(
-            label=_("Rating"),
-            value=None,
-            options=[ft.dropdown.Option(str(i), f"{i}/10") for i in range(1, 11)],
-            width=120,
-        )
-        episodes_tf = ft.TextField(
-            label=_("Episodes watched"),
-            value="",
-            width=160,
-            keyboard_type=ft.KeyboardType.NUMBER,
-        )
-        notes_tf = ft.TextField(label=_("Notes"), value="", multiline=True)
-        error_text = ft.Text(color=ft.Colors.ERROR, visible=False)
-
-        def parse_int(tf: ft.TextField) -> int | None:
-            value = (tf.value or "").strip()
-            return int(value) if value.isdigit() else None
-
-        def save(e):
-            if not (title_tf.value or "").strip():
-                set_field_error(page, error_text, _("Title is required"))
-                return
-            payload = {
-                "media_type": type_dd.value,
-                "title": title_tf.value.strip(),
-                "year": parse_int(year_tf),
-                "url": (url_tf.value or "").strip() or None,
-                "status": status_dd.value,
-                "rating": int(rating_dd.value) if rating_dd.value else None,
-                "notes": (notes_tf.value or "").strip() or None,
-                "episodes_watched": parse_int(episodes_tf) or 0,
-                **meta,
-            }
-            try:
-                api.create_media(payload)
-            except ApiError as err:
-                set_field_error(page, error_text, err.detail)
-                return
-            page.close(dialog)
-            refresh()
-
-        dialog = ft.AlertDialog(
-            title=ft.Text(_("Add media")),
-            content=ft.Column(
+        return ft.Container(
+            content=ft.Stack(
                 [
-                    type_dd,
-                    tmdb_row,
-                    tmdb_results,
-                    title_tf,
-                    ft.Row([year_tf, rating_dd]),
-                    url_tf,
-                    yt_row,
-                    status_dd,
-                    episodes_tf,
-                    notes_tf,
-                    error_text,
+                    ft.Container(content=art, top=0, left=0, right=0, bottom=0),
+                    ft.Container(
+                        gradient=ft.LinearGradient(
+                            begin=ft.Alignment.TOP_CENTER,
+                            end=ft.Alignment.BOTTOM_CENTER,
+                            colors=[
+                                ft.Colors.with_opacity(0, ft.Colors.BLACK),
+                                ft.Colors.with_opacity(0.85, ft.Colors.BLACK),
+                            ],
+                            stops=[0.5, 1.0],
+                        ),
+                        top=0,
+                        left=0,
+                        right=0,
+                        bottom=0,
+                    ),
+                    ft.Container(
+                        content=ft.Row(corner_top, spacing=4),
+                        top=4,
+                        left=6,
+                        right=4,
+                    ),
+                    ft.Container(
+                        content=ft.Column(bottom_stack, spacing=0, tight=True),
+                        left=7,
+                        right=7,
+                        bottom=12 if (progress is not None or is_finished) else 7,
+                    ),
+                    ft.Container(
+                        bgcolor=accents(page)["green"],
+                        height=3,
+                        left=0,
+                        right=0,
+                        bottom=0,
+                    )
+                    if is_finished
+                    else ft.Container(
+                        content=ft.ProgressBar(value=progress, color=status_color, bgcolor=ft.Colors.WHITE_24),
+                        height=3,
+                        left=0,
+                        right=0,
+                        bottom=0,
+                    )
+                    if progress is not None
+                    else ft.Container(height=3, left=0, right=0, bottom=0),
                 ],
-                tight=True,
-                scroll=ft.ScrollMode.AUTO,
-                width=420,
+                expand=True,
             ),
+            border_radius=10,
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            on_click=lambda e, it=item: open_detail(e, it),
+            ink=True,
+        )
+
+    def has_logged_info(item: dict) -> bool:
+        # anything beyond the bare "planned" state is something the user
+        # would lose for good: a rating, watch progress, or a status other
+        # than the initial want_to_watch
+        return (
+            bool(item.get("rating"))
+            or bool(item.get("episodes_watched"))
+            or item.get("status") != "want_to_watch"
+        )
+
+    def confirm_remove(item: dict):
+        remove_btn = ft.IconButton(ft.Icons.DELETE_FOREVER, icon_color=ft.Colors.ERROR, tooltip=_("Remove"))
+
+        def do_remove(e):
+            page.pop_dialog()
+            run_action(
+                page,
+                api,
+                lambda: api.delete_media(item["id"]),
+                on_error=lambda msg: notify(msg, error=True),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=refresh,
+                busy_control=remove_btn,
+            )
+
+        remove_btn.on_click = do_remove
+        warning = (
+            _("This will also erase its logged progress and rating — this can't be undone.")
+            if has_logged_info(item)
+            else None
+        )
+        dialog = ft.AlertDialog(
+            title=ft.Text(_('Remove "{title}"?').format(title=shown_title(page, item))),
+            content=ft.Text(warning, color=ft.Colors.ERROR) if warning else None,
             actions=[
-                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: page.close(dialog)),
-                ft.IconButton(ft.Icons.CHECK, tooltip=_("Save"), on_click=save),
+                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: page.pop_dialog()),
+                remove_btn,
             ],
         )
-        page.open(dialog)
+        page.show_dialog(dialog)
 
     # ---------- layout ----------
 
+    def persist_filters():
+        page.run_task(save_library_filters, api, selected_type[0], selected_status[0], favorites_only[0])
+
     def on_tab_change(e: ft.ControlEvent):
         selected_type[0] = MEDIA_TYPES[e.control.selected_index][0]
-        refresh()
+        persist_filters()
+        page.run_thread(refresh)
 
-    tabs = ft.Container(
-        content=ft.Tabs(
-            selected_index=0,
-            on_change=on_tab_change,
-            tabs=[ft.Tab(text=_(label), icon=icon) for _value, label, icon in MEDIA_TYPES],
-        ),
-        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+    tabs_control = ft.Tabs(
+        length=len(MEDIA_TYPES),
+        selected_index=0,
+        on_change=on_tab_change,
+        content=ft.TabBar(tabs=[ft.Tab(label=_(label), icon=icon) for _value, label, icon in MEDIA_TYPES]),
     )
+    tabs = ft.Container(content=tabs_control, clip_behavior=ft.ClipBehavior.HARD_EDGE)
 
     # ---------- status filter chips ----------
 
-    status_chips_holder = build_status_chip_bar(
-        page, selected_status, lambda v: page.run_thread(refresh), media_type=selected_type[0]
-    )
+    def on_status_change(v: str | None) -> None:
+        persist_filters()
+        page.run_thread(refresh)
+
+    status_chips_holder = build_status_chip_bar(page, selected_status, on_status_change, media_type=selected_type[0])
 
     bell_btn = ft.IconButton(
         ft.Icons.NOTIFICATIONS_NONE,
         tooltip=_("Notifications"),
-        on_click=lambda e: page.go("/notifications"),
+        on_click=lambda e: page.navigate("/notifications"),
     )
 
     def update_bell():
@@ -528,32 +636,51 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         favorites_only[0] = not favorites_only[0]
         fav_filter_btn.icon = ft.Icons.FAVORITE if favorites_only[0] else ft.Icons.FAVORITE_BORDER
         fav_filter_btn.icon_color = ft.Colors.ERROR if favorites_only[0] else None
-        refresh()
+        persist_filters()
+        # favorites is a client-side filter over the list already fetched for
+        # the current type/status/search — re-render from cache, no round-trip
+        cached = api.cache_get(cache_key())
+        if cached is not None:
+            page.run_thread(render, cached)
+        else:
+            page.run_thread(refresh)
 
     fav_filter_btn.on_click = toggle_fav_filter
 
     view = ft.View(
         route="/library",
         appbar=ft.AppBar(
-            leading=ft.Container(
-                content=logo(28),
-                padding=ft.padding.only(left=12),
-            ),
+            leading=home_button(page, tooltip=_("Home")),
             title=ft.Text("Xoutaim"),
             actions=[bell_btn, fav_filter_btn],
         ),
         navigation_bar=build_navbar(page, 0),
-        floating_action_button=ft.FloatingActionButton(icon=ft.Icons.ADD, on_click=lambda e: open_add_dialog()),
         controls=[
-            ft.Row([search_field, ft.IconButton(ft.Icons.REFRESH, on_click=lambda e: refresh())]),
+            ft.Row([search_field, ft.IconButton(ft.Icons.REFRESH, on_click=lambda e: page.run_thread(refresh))]),
             tabs,
             ft.Container(height=4),
             status_chips_holder,
-            items_column,
+            library_stack,
         ],
     )
 
-    items_column.controls = [loading_row()]
-    page.run_thread(refresh)
+    async def load_and_apply_filters():
+        # restore the last filters used on this account, then run the first
+        # fetch — avoids a flash of "All" before the saved filter kicks in
+        media_type, status, favorites = await load_library_filters(api)
+        if media_type not in {v for v, _l, _i in MEDIA_TYPES}:
+            media_type = None
+        selected_type[0] = media_type
+        selected_status[0] = status
+        favorites_only[0] = favorites
+        tabs_control.selected_index = next(i for i, (v, _l, _i) in enumerate(MEDIA_TYPES) if v == media_type)
+        status_chips_holder.content = status_chips_holder.rerender()
+        fav_filter_btn.icon = ft.Icons.FAVORITE if favorites else ft.Icons.FAVORITE_BORDER
+        fav_filter_btn.icon_color = ft.Colors.ERROR if favorites else None
+        page.update()
+        page.run_thread(refresh)
+
+    loading_overlay.visible = True
+    page.run_task(load_and_apply_filters)
     page.run_thread(update_bell)
     return view

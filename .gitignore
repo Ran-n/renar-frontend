@@ -1,5 +1,6 @@
 __pycache__/
 *.pyc
+src/xoutaim_frontend/_version.py
 .venv/
 venv/
 build/

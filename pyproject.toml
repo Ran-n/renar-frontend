@@ -1,6 +1,6 @@
 [project]
 name = "xoutaim-frontend"
-version = "0.1.0"
+version = "0.2.0"
 description = "Flet app (desktop, web and mobile) for Xoutaim — your personal media tracker."
 readme = "README.md"
 authors = [{ name = "Ran#" }]

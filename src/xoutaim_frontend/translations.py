@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/07/14 22:49:42.311465
+Revised: 2026/07/16 09:54:36.304691
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -25,9 +25,11 @@ GL = {
     "e.g. http://192.168.0.50:8000 from your phone": "p. ex. http://192.168.0.50:8000 desde o teu móbil",
     "Fill in both fields": "Enche os dous campos",
     "Cannot reach {url} — check the server address": "Non se pode conectar con {url} — comproba o enderezo do servidor",
-    "Your films, shows & videos in one place": "Os teus filmes, series e vídeos nun só lugar",
+    "Your films & TV shows in one place": "Os teus filmes e series nun só lugar",
     "Log in": "Iniciar sesión",
     "No account? Register": "Non tes conta? Rexístrate",
+    "{n} more taps to reveal server settings": "{n} toques máis para mostrar a configuración do servidor",
+    "{n} more taps to hide server settings": "{n} toques máis para ocultar a configuración do servidor",
     "Server address": "Enderezo do servidor",
     "Username": "Nome de usuario",
     "Email": "Correo electrónico",
@@ -406,6 +408,12 @@ GL = {
     ),
     "of {total}": "de {total}",
     "of {total} · top {pct}%": "de {total} · top {pct}%",
+    "of {total} · {standing}": "de {total} · {standing}",
+    "#{rank} of {total}": "#{rank} de {total}",
+    "#{rank} of {total} · {standing}": "#{rank} de {total} · {standing}",
+    "top {pct}%": "top {pct}%",
+    "bottom {pct}%": "bottom {pct}%",
+    "Premium unlocks your ranking": "Premium desbloquea a túa clasificación",
     "{week} eps · 7d · {streak}d streak": "{week} eps · 7d · {streak}d de racha",
     # home
     "Home": "Inicio",
@@ -446,6 +454,41 @@ GL = {
     "Mark as {status}": "Marcar como {status}",
     # comments
     "Post": "Publicar",
+    # welcome / onboarding
+    "Welcome to Xoutaim": "Benvido/a a Xoutaim",
+    "Your films & TV shows in one place. Here's a quick look at what's where.": (
+        "Os teus filmes e series nun só lugar. Aquí vai un repaso rápido a onde está cada cousa."
+    ),
+    (
+        "Your continue-watching hub — pick up where you left off. "
+        "The logo in the top-left corner (shown the same way on every other tab) always brings you back here."
+    ): (
+        "O teu centro para continuar vendo — retoma onde o deixaches. "
+        "O logotipo na esquina superior esquerda (o mesmo en todos os separadores) lévate sempre de volta aquí."
+    ),
+    "Everything you're watching, watched, or plan to watch. Add titles and track progress season by season.": (
+        "Todo o que estás a ver, viches ou planeas ver. "
+        "Engade títulos e fai o seguimento do progreso tempada por tempada."
+    ),
+    "Discover new films and shows, browse by genre, and see what's trending.": (
+        "Descobre novos filmes e series, navega por xéneros e mira o que está en tendencia."
+    ),
+    "New episodes and releases for the titles you follow, so you never miss a premiere.": (
+        "Novos episodios e estreos dos títulos que segues, para que non perdas ningunha estrea."
+    ),
+    "Your watch time, ratings, and genre breakdown — a look back at everything you've watched.": (
+        "O teu tempo de visionado, valoracións e distribución por xéneros — un repaso a todo o que viches."
+    ),
+    "Profile & friends": "Perfil e amigos",
+    "Customize your profile, follow friends, and see their activity from the Profile tab.": (
+        "Personaliza o teu perfil, segue amigos e mira a súa actividade desde o separador de Perfil."
+    ),
+    "Get Started": "Comezar",
+    "Next": "Seguinte",
+    "Previous": "Anterior",
+    "Skip": "Omitir",
+    "Tap the highlighted logo above to continue": "Toca o logotipo destacado de arriba para continuar",
+    "Tap the highlighted tab below to continue": "Toca o separador destacado de abaixo para continuar",
     # episode
     "No more episodes": "Sen máis episodios",
 }
@@ -466,9 +509,11 @@ PT = {
     "Cannot reach {url} — check the server address": (
         "Não foi possível ligar a {url} — verifique o endereço do servidor"
     ),
-    "Your films, shows & videos in one place": "Os seus filmes, séries e vídeos num só lugar",
+    "Your films & TV shows in one place": "Os seus filmes e séries num só lugar",
     "Log in": "Iniciar sessão",
     "No account? Register": "Não tem conta? Registe-se",
+    "{n} more taps to reveal server settings": "{n} toques para mostrar as definições do servidor",
+    "{n} more taps to hide server settings": "{n} toques para ocultar as definições do servidor",
     "Server address": "Endereço do servidor",
     "Username": "Nome de utilizador",
     "Email": "Email",
@@ -847,6 +892,12 @@ PT = {
     ),
     "of {total}": "de {total}",
     "of {total} · top {pct}%": "de {total} · top {pct}%",
+    "of {total} · {standing}": "de {total} · {standing}",
+    "#{rank} of {total}": "#{rank} de {total}",
+    "#{rank} of {total} · {standing}": "#{rank} de {total} · {standing}",
+    "top {pct}%": "top {pct}%",
+    "bottom {pct}%": "bottom {pct}%",
+    "Premium unlocks your ranking": "Premium desbloqueia o seu ranking",
     "{week} eps · 7d · {streak}d streak": "{week} eps · 7d · sequência de {streak}d",
     # home
     "Home": "Início",
@@ -887,6 +938,40 @@ PT = {
     "Mark as {status}": "Marcar como {status}",
     # comments
     "Post": "Publicar",
+    # welcome / onboarding
+    "Welcome to Xoutaim": "Bem-vindo/a ao Xoutaim",
+    "Your films & TV shows in one place. Here's a quick look at what's where.": (
+        "Os seus filmes e séries num só lugar. Aqui está uma visão rápida do que está onde."
+    ),
+    (
+        "Your continue-watching hub — pick up where you left off. "
+        "The logo in the top-left corner (shown the same way on every other tab) always brings you back here."
+    ): (
+        "O seu centro para continuar a ver — retome de onde ficou. "
+        "O logótipo no canto superior esquerdo (igual em todos os separadores) leva-o sempre de volta aqui."
+    ),
+    "Everything you're watching, watched, or plan to watch. Add titles and track progress season by season.": (
+        "Tudo o que está a ver, viu ou planeia ver. Adicione títulos e acompanhe o progresso temporada a temporada."
+    ),
+    "Discover new films and shows, browse by genre, and see what's trending.": (
+        "Descubra novos filmes e séries, navegue por género e veja o que está em tendência."
+    ),
+    "New episodes and releases for the titles you follow, so you never miss a premiere.": (
+        "Novos episódios e estreias dos títulos que segue, para nunca perder uma estreia."
+    ),
+    "Your watch time, ratings, and genre breakdown — a look back at everything you've watched.": (
+        "O seu tempo de visualização, classificações e distribuição por género — um resumo de tudo o que viu."
+    ),
+    "Profile & friends": "Perfil e amigos",
+    "Customize your profile, follow friends, and see their activity from the Profile tab.": (
+        "Personalize o seu perfil, siga amigos e veja a actividade deles no separador Perfil."
+    ),
+    "Get Started": "Começar",
+    "Next": "Seguinte",
+    "Previous": "Anterior",
+    "Skip": "Saltar",
+    "Tap the highlighted logo above to continue": "Toque o logótipo destacado acima para continuar",
+    "Tap the highlighted tab below to continue": "Toque o separador destacado abaixo para continuar",
     # episode
     "No more episodes": "Sem mais episódios",
 }
@@ -907,9 +992,11 @@ ES = {
     "Cannot reach {url} — check the server address": (
         "No se puede conectar con {url} — comprueba la dirección del servidor"
     ),
-    "Your films, shows & videos in one place": "Tus películas, series y vídeos en un solo lugar",
+    "Your films & TV shows in one place": "Tus películas y series en un solo lugar",
     "Log in": "Iniciar sesión",
     "No account? Register": "¿No tienes cuenta? Regístrate",
+    "{n} more taps to reveal server settings": "{n} toques más para mostrar la configuración del servidor",
+    "{n} more taps to hide server settings": "{n} toques más para ocultar la configuración del servidor",
     "Server address": "Dirección del servidor",
     "Username": "Nombre de usuario",
     "Email": "Correo electrónico",
@@ -1290,6 +1377,12 @@ ES = {
     ),
     "of {total}": "de {total}",
     "of {total} · top {pct}%": "de {total} · top {pct}%",
+    "of {total} · {standing}": "de {total} · {standing}",
+    "#{rank} of {total}": "#{rank} de {total}",
+    "#{rank} of {total} · {standing}": "#{rank} de {total} · {standing}",
+    "top {pct}%": "top {pct}%",
+    "bottom {pct}%": "bottom {pct}%",
+    "Premium unlocks your ranking": "Premium desbloquea tu clasificación",
     "{week} eps · 7d · {streak}d streak": "{week} eps · 7d · racha de {streak}d",
     # home
     "Home": "Inicio",
@@ -1330,6 +1423,41 @@ ES = {
     "Mark as {status}": "Marcar como {status}",
     # comments
     "Post": "Publicar",
+    # welcome / onboarding
+    "Welcome to Xoutaim": "Bienvenido/a a Xoutaim",
+    "Your films & TV shows in one place. Here's a quick look at what's where.": (
+        "Tus películas y series en un solo lugar. Un repaso rápido a dónde está cada cosa."
+    ),
+    (
+        "Your continue-watching hub — pick up where you left off. "
+        "The logo in the top-left corner (shown the same way on every other tab) always brings you back here."
+    ): (
+        "Tu centro para continuar viendo — retoma donde lo dejaste. "
+        "El logotipo en la esquina superior izquierda (igual en todas las pestañas) siempre te trae de vuelta aquí."
+    ),
+    "Everything you're watching, watched, or plan to watch. Add titles and track progress season by season.": (
+        "Todo lo que estás viendo, has visto o planeas ver. "
+        "Añade títulos y haz seguimiento del progreso temporada a temporada."
+    ),
+    "Discover new films and shows, browse by genre, and see what's trending.": (
+        "Descubre nuevas películas y series, navega por géneros y mira qué está en tendencia."
+    ),
+    "New episodes and releases for the titles you follow, so you never miss a premiere.": (
+        "Nuevos episodios y estrenos de los títulos que sigues, para que no te pierdas ningún estreno."
+    ),
+    "Your watch time, ratings, and genre breakdown — a look back at everything you've watched.": (
+        "Tu tiempo de visionado, valoraciones y distribución por géneros — un repaso a todo lo que has visto."
+    ),
+    "Profile & friends": "Perfil y amigos",
+    "Customize your profile, follow friends, and see their activity from the Profile tab.": (
+        "Personaliza tu perfil, sigue a amigos y ve su actividad desde la pestaña Perfil."
+    ),
+    "Get Started": "Empezar",
+    "Next": "Siguiente",
+    "Previous": "Anterior",
+    "Skip": "Omitir",
+    "Tap the highlighted logo above to continue": "Toca el logotipo destacado de arriba para continuar",
+    "Tap the highlighted tab below to continue": "Toca la pestaña destacada de abajo para continuar",
     # episode
     "No more episodes": "Sin más episodios",
 }
@@ -1348,9 +1476,11 @@ EO = {
     "e.g. http://192.168.0.50:8000 from your phone": "ekz. http://192.168.0.50:8000 el via poŝtelefono",
     "Fill in both fields": "Plenigu ambaŭ kampojn",
     "Cannot reach {url} — check the server address": "Ne eblas atingi {url} — kontrolu la servilan adreson",
-    "Your films, shows & videos in one place": "Viaj filmoj, serioj kaj videoj en unu loko",
+    "Your films & TV shows in one place": "Viaj filmoj kaj serioj en unu loko",
     "Log in": "Ensaluti",
     "No account? Register": "Ĉu sen konto? Registriĝu",
+    "{n} more taps to reveal server settings": "{n} pliaj tuŝoj por montri la servilajn agordojn",
+    "{n} more taps to hide server settings": "{n} pliaj tuŝoj por kaŝi la servilajn agordojn",
     "Server address": "Servila adreso",
     "Username": "Uzantnomo",
     "Email": "Retpoŝto",
@@ -1726,6 +1856,12 @@ EO = {
     ),
     "of {total}": "el {total}",
     "of {total} · top {pct}%": "el {total} · supraj {pct}%",
+    "of {total} · {standing}": "el {total} · {standing}",
+    "#{rank} of {total}": "#{rank} el {total}",
+    "#{rank} of {total} · {standing}": "#{rank} el {total} · {standing}",
+    "top {pct}%": "supraj {pct}%",
+    "bottom {pct}%": "lastaj {pct}%",
+    "Premium unlocks your ranking": "Premio malŝlosas vian rangon",
     "{week} eps · 7d · {streak}d streak": "{week} epizodoj · 7t · {streak}t seninterrompo",
     # home
     "Home": "Hejmo",
@@ -1766,6 +1902,40 @@ EO = {
     "Mark as {status}": "Marki kiel {status}",
     # comments
     "Post": "Sendi",
+    # welcome / onboarding
+    "Welcome to Xoutaim": "Bonvenon al Xoutaim",
+    "Your films & TV shows in one place. Here's a quick look at what's where.": (
+        "Viaj filmoj kaj televidaj serioj en unu loko. Jen rapida superrigardo de kio estas kie."
+    ),
+    (
+        "Your continue-watching hub — pick up where you left off. "
+        "The logo in the top-left corner (shown the same way on every other tab) always brings you back here."
+    ): (
+        "Via centro por daŭrigi rigardadon — reprenu de kie vi restis. "
+        "La emblemo en la supra maldekstra angulo (sama sur ĉiuj langetoj) ĉiam alportas vin reen ĉi tien."
+    ),
+    "Everything you're watching, watched, or plan to watch. Add titles and track progress season by season.": (
+        "Ĉio, kion vi rigardas, rigardis aŭ planas rigardi. Aldonu titolojn kaj spuradu progreson sezono post sezono."
+    ),
+    "Discover new films and shows, browse by genre, and see what's trending.": (
+        "Malkovru novajn filmojn kaj serieojn, foliumu laŭ ĝenro kaj vidu kio tendencas."
+    ),
+    "New episodes and releases for the titles you follow, so you never miss a premiere.": (
+        "Novaj epizodoj kaj eldonoj de titoloj, kiujn vi sekvas, por neniam maltrafi premieron."
+    ),
+    "Your watch time, ratings, and genre breakdown — a look back at everything you've watched.": (
+        "Via rigardotempo, taksadoj kaj distribuo laŭ ĝenro — retrospekto pri ĉio, kion vi rigardis."
+    ),
+    "Profile & friends": "Profilo kaj amikoj",
+    "Customize your profile, follow friends, and see their activity from the Profile tab.": (
+        "Personeciigu vian profilon, sekvu amikojn kaj vidu ilian agadon el la langeto Profilo."
+    ),
+    "Get Started": "Ekkomenci",
+    "Next": "Sekva",
+    "Previous": "Antaŭa",
+    "Skip": "Preterpasi",
+    "Tap the highlighted logo above to continue": "Tuŝetu la elstarigitan emblemon supre por daŭrigi",
+    "Tap the highlighted tab below to continue": "Tuŝetu la elstarigitan langeton malsupre por daŭrigi",
     # episode
     "No more episodes": "Ne plu da epizodoj",
 }

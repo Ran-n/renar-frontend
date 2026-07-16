@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/07/13 10:21:31.763045
+Revised: 2026/07/16 09:54:37.583079
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -831,6 +831,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
+            _log.warning("could not load title source", exc_info=True)
             body.controls = [ft.Text(_("Could not load this title"), color=ft.Colors.ERROR)]
             page.update()
             return

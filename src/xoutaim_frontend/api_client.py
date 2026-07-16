@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/07/14 23:30:05.301894
+Revised: 2026/07/16 09:54:36.055288
 
 HTTP client for the Xoutaim backend API.
 """
@@ -50,6 +50,21 @@ def frontend_version() -> str:
     except ImportError:
         _log.warning("frontend version unknown: no dist metadata, pyproject.toml or _version.py stamp")
         return "unknown"
+
+
+@cache  # dist-metadata lookup scans site-packages — do it once, not per render
+def configured_base_url() -> str:
+    """Backend URL to use when nothing else overrides it: the
+    `XOUTAIM_BUILD_API_URL` value `launcher.build()` freezes into
+    `_api_url.py` at build time, falling back to DEFAULT_BASE_URL for
+    source checkouts that were never built (`uv run app`/`uv run web`).
+    """
+    try:
+        from _api_url import api_url
+
+        return api_url
+    except ImportError:
+        return DEFAULT_BASE_URL
 
 
 _log = logging.getLogger(__name__)
@@ -336,6 +351,7 @@ class ApiClient:
         home_hero_enabled: bool | None = None,
         home_on_launch: bool | None = None,
         home_progress_style: str | None = None,
+        has_seen_welcome: bool | None = None,
     ) -> dict:
         payload = {}
         if username is not None:
@@ -362,6 +378,8 @@ class ApiClient:
             payload["home_on_launch"] = home_on_launch
         if home_progress_style is not None:
             payload["home_progress_style"] = home_progress_style
+        if has_seen_welcome is not None:
+            payload["has_seen_welcome"] = has_seen_welcome
         return self._request("PATCH", "/auth/profile", json=payload)
 
     def change_password(self, current: str, new: str) -> None:
@@ -383,6 +401,9 @@ class ApiClient:
         status_filter: str | None = None,
         search: str | None = None,
         lang: str | None = None,
+        favorites_only: bool = False,
+        limit: int | None = None,
+        offset: int = 0,
     ) -> list[dict]:
         params = {}
         if media_type:
@@ -393,6 +414,12 @@ class ApiClient:
             params["search"] = search
         if lang:
             params["lang"] = lang
+        if favorites_only:
+            params["favorites_only"] = "true"
+        if limit is not None:
+            params["limit"] = limit
+        if offset:
+            params["offset"] = offset
         return self._request("GET", "/media", params=params)
 
     def tmdb_search(self, query: str, media_type: str, language: str = "en") -> list[dict]:
@@ -416,8 +443,9 @@ class ApiClient:
     def stats(self) -> dict:
         return self._request("GET", "/stats")
 
-    def stats_ranking(self, metric: str = "watch_time") -> dict:
-        return self._request("GET", "/stats/ranking", params={"metric": metric})
+    def stats_ranking(self, metric: str | None = None) -> dict:
+        params = {"metric": metric} if metric is not None else None
+        return self._request("GET", "/stats/ranking", params=params)
 
     def stats_ranking_metrics(self) -> list[dict]:
         return self._request("GET", "/stats/ranking/metrics")
@@ -547,11 +575,21 @@ class ApiClient:
     def unfollow(self, user_id: int) -> None:
         self._request("DELETE", f"/users/{user_id}/follow")
 
-    def following(self, user_id: int) -> list[dict]:
-        return self._request("GET", f"/users/{user_id}/following")
+    def following(self, user_id: int, limit: int | None = None, offset: int = 0) -> list[dict]:
+        params = {}
+        if limit is not None:
+            params["limit"] = limit
+        if offset:
+            params["offset"] = offset
+        return self._request("GET", f"/users/{user_id}/following", params=params)
 
-    def followers(self, user_id: int) -> list[dict]:
-        return self._request("GET", f"/users/{user_id}/followers")
+    def followers(self, user_id: int, limit: int | None = None, offset: int = 0) -> list[dict]:
+        params = {}
+        if limit is not None:
+            params["limit"] = limit
+        if offset:
+            params["offset"] = offset
+        return self._request("GET", f"/users/{user_id}/followers", params=params)
 
     def user_media(self, user_id: int) -> list[dict]:
         return self._request("GET", f"/users/{user_id}/media")

@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.642563
-Revised: 2026/07/13 09:15:49.484299
+Revised: 2026/07/16 09:54:37.825559
 
 Public profile of another user: info, follow button, their library.
 """
+
+import logging
 
 import flet as ft
 
@@ -14,8 +16,10 @@ from branding import avatar, profile_header_stack, username_controls
 from i18n import tr
 from media_labels import TYPE_ICONS, status_label
 from views.lazy_list import fill_chunked
-from views.stats_view import format_watch_time
+from views.stats_shared import format_watch_time
 from views.ui import back_button, handle_401, loading_row, make_notifier, poster_image, run_action
+
+_log = logging.getLogger(__name__)
 
 
 def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -61,6 +65,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
+            _log.warning("could not load user profile for user_id=%r", user_id, exc_info=True)
             content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
             page.update()
             return

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/07/12 17:00:11.761821
+Revised: 2026/07/16 09:54:36.133351
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -64,6 +64,18 @@ def _clear_stale_flutter_template() -> None:
     _FLET_VERSION_STAMP.write_text(current)
 
 
+def _clear_app_pycache() -> None:
+    # flet build zips tool.flet.app.path verbatim into app.zip, __pycache__
+    # included. A .pyc compiled before a source edit still has the old
+    # constants folded into its bytecode, and the packaged runtime's mtime
+    # check doesn't reliably invalidate it after zip extraction on-device —
+    # so a stale .pyc can silently ship instead of the edited .py (e.g. an
+    # old _version.py bytecode overriding a bumped version string).
+    app_dir = Path(__file__).resolve().parent
+    for pycache in app_dir.rglob("__pycache__"):
+        shutil.rmtree(pycache, ignore_errors=True)
+
+
 def _stamp_app_version() -> None:
     # flet build packages only the app dir (tool.flet.app.path) plus
     # pip-installed dependencies: on device there is neither dist metadata
@@ -74,6 +86,17 @@ def _stamp_app_version() -> None:
         version = tomllib.load(f)["project"]["version"]
     stamp = Path(__file__).resolve().parent / "_version.py"
     stamp.write_text(f'version = "{version}"\n', encoding="utf-8")
+
+
+def _stamp_api_url() -> None:
+    # .env lives at the project root, outside tool.flet.app.path, so it
+    # never reaches the packaged build and there's no runtime env on-device
+    # to read XOUTAIM_API_URL from either — main.py would silently fall
+    # back to its localhost default. Freeze XOUTAIM_BUILD_API_URL into the
+    # packaged sources instead, same trick as _stamp_app_version() above.
+    api_url = os.environ.get("XOUTAIM_BUILD_API_URL", "http://127.0.0.1:8000")
+    stamp = Path(__file__).resolve().parent / "_api_url.py"
+    stamp.write_text(f'api_url = "{api_url}"\n', encoding="utf-8")
 
 
 def main() -> None:
@@ -121,7 +144,9 @@ def build() -> None:
         raise SystemExit(result.returncode)
 
     load_dotenv(find_dotenv(usecwd=True))
+    _clear_app_pycache()
     _stamp_app_version()
+    _stamp_api_url()
     _clear_stale_flutter_template()
     args = ["--split-per-abi" if a == "--split" else a for a in sys.argv[1:]]
     sys.argv = ["flet", "build", *args]

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/07/14 22:59:02.561356
+Revised: 2026/07/16 09:54:36.213547
 
 Xoutaim frontend — Flet app (desktop, web and mobile).
 """
@@ -57,7 +57,7 @@ except ModuleNotFoundError:
 except Exception:
     _log.warning("could not brand flet_web assets — Flet defaults stay", exc_info=True)
 
-from api_client import ApiClient
+from api_client import ApiClient, configured_base_url
 from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
 from themes import load_saved_theme
 from views.auth_views import login_view, register_view
@@ -81,6 +81,7 @@ from views.stats_view import stats_view
 from views.title_view import title_view
 from views.upcoming_view import upcoming_view
 from views.user_profile_view import user_profile_view
+from views.welcome_view import welcome_view
 
 
 async def main(page: ft.Page):
@@ -92,7 +93,7 @@ async def main(page: ft.Page):
     # Windows only accepts .ico here; a .png is silently ignored.
     page.window.icon = os.path.join(os.path.dirname(__file__), "assets", "icon.ico")
 
-    api = ApiClient(base_url=os.environ.get("XOUTAIM_API_URL", "http://127.0.0.1:8000"))
+    api = ApiClient(base_url=os.environ.get("XOUTAIM_API_URL", configured_base_url()))
 
     # a previously saved server address (phone pointing at the PC) wins
     saved_server = await ft.SharedPreferences().get("xoutaim.server")
@@ -107,6 +108,7 @@ async def main(page: ft.Page):
         # special-cases the unauthenticated path above and never looks here
         "/login": login_view,
         "/register": register_view,
+        "/welcome": welcome_view,
         "/home": home_view,
         "/library": library_view,
         "/explore": explore_view,
@@ -144,8 +146,9 @@ async def main(page: ft.Page):
         if page.views and page.views[-1].route == route:
             # replaying the same screen (e.g. after view_pop navigated here)
             page.views[-1] = view
-        elif not page.views or page.views[-1].route in (None, "/login", "/register"):
+        elif not page.views or page.views[-1].route in (None, "/login", "/register", "/welcome"):
             # first authenticated screen after login — start a fresh history
+            # (also leaving /welcome once finished, so back can't return to it)
             page.views.clear()
             page.views.append(view)
         else:
@@ -229,7 +232,10 @@ async def main(page: ft.Page):
             # account across devices, unlike shared_preferences
             await apply_lang(page, user["language"], api.user_id)
             set_show_original_titles(page, bool(user.get("show_original_titles", False)))
-            page.navigate("/home" if user.get("home_on_launch", True) else "/library")
+            if user.get("has_seen_welcome", False):
+                page.navigate("/home" if user.get("home_on_launch", True) else "/library")
+            else:
+                page.navigate("/welcome")
             return
         except Exception:
             _log.warning("could not restore saved session — clearing token", exc_info=True)

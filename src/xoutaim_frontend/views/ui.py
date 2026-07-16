@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/07/13 09:58:51.303176
+Revised: 2026/07/16 09:54:37.662146
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -68,6 +68,24 @@ def image_file_picker(page: ft.Page, on_bytes: Callable[[bytes], None], set_stat
     return pick
 
 
+def navigate_safe(page: ft.Page, route: str) -> None:
+    """Thread-safe equivalent of `page.navigate()`.
+
+    `page.navigate()` calls `asyncio.create_task()`, which needs a running
+    event loop *in the calling thread*. That's true for on_click handlers,
+    but not for code running via `page.run_thread` (e.g. a view's `load()`,
+    or a `run_action` on_success/on_error callback) — there it raises
+    "no running event loop" and the navigation silently never happens.
+    Route through `page.run_task`, which schedules onto the page's own loop
+    from any thread, and is safe to call from the UI thread too.
+    """
+
+    async def _go():
+        await page.push_route(route)
+
+    page.run_task(_go)
+
+
 def handle_401(page: ft.Page, api: ApiClient, err: ApiError) -> bool:
     """Expired/invalid session: drop the token and bounce to /login.
 
@@ -76,7 +94,7 @@ def handle_401(page: ft.Page, api: ApiClient, err: ApiError) -> bool:
     """
     if err.status_code == 401:
         api.logout()
-        page.navigate("/login")
+        navigate_safe(page, "/login")
         return True
     return False
 
@@ -127,8 +145,14 @@ def home_button(page: ft.Page, tooltip: str | None = None) -> ft.Container:
 
 
 def make_notifier(page: ft.Page) -> Callable[..., None]:
-    def notify(msg: str, error: bool = False) -> None:
-        page.show_dialog(ft.SnackBar(ft.Text(msg), bgcolor=ft.Colors.ERROR if error else None))
+    def notify(msg: str, error: bool = False, duration_ms: int | None = None) -> None:
+        page.show_dialog(
+            ft.SnackBar(
+                ft.Text(msg),
+                bgcolor=ft.Colors.ERROR if error else None,
+                duration=duration_ms if duration_ms is not None else 4000,
+            )
+        )
 
     return notify
 

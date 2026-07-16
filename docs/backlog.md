@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/07/13 08:41:01.324915 )
+[//]: # (+ Revised: 	2026/07/16 09:54:35.727429 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -19,13 +19,6 @@ half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
   parallelize per-item requests (e.g. one request per row/poster), and
   cache images and rarely-changing lookups client-side. Backend-side
   latency has its own entry in xoutaim-backend's `docs/backlog.md`.
-
-- **Minimize API calls; cache aggressively.** Don't re-fetch data the
-  client already has: keep a client-side cache of API responses (library,
-  profile, title/episode details, lookups) and reuse it when navigating
-  back to a view instead of re-requesting everything; invalidate or
-  refresh only what an action actually changed. Coalesce duplicate
-  in-flight requests for the same resource.
 
 ## Next iteration: new trackable media types
 
@@ -64,15 +57,40 @@ half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
 
 ## Features
 
-- **Premium-only ranking/badges (TV Time-style).** UI half of the backend
-  entry in xoutaim-backend's `docs/backlog.md`: a leaderboard/ranking view
-  and a set of unlockable badges for premium users, based on watch activity
-  (episodes/films watched, streaks, ratings, completions). Needs new UI
-  surfaces (profile badge shelf, ranking/leaderboard view) distinct from the
-  existing single premium/verified badge rendered via `branding.py`'s
-  `badge_icon()`/`premium_icon()`. Blocked on the backend data model and
-  scope decisions (global vs. friends-only ranking, fixed badge set vs.
-  tiers) landing first.
+- **Ranking view only has one metric to show; no badges yet.** UI half of
+  the backend entry in xoutaim-backend's `docs/backlog.md`.
+  `views/ranking_view.py` already renders whatever leaderboards
+  `/stats/ranking/metrics` returns (a tab strip appears once there's more
+  than one), so no frontend rework is needed to show additional
+  time-based rankings (shows vs. movies, per-show, per-franchise, per-
+  genre) once the backend adds them. A TV Time-style unlockable
+  **badge/achievement shelf** is a separate, currently nonexistent UI
+  surface — distinct from the existing single premium/verified badge
+  rendered via `branding.py`'s `badge_icon()`/`premium_icon()` — blocked
+  on the backend's `Achievement`/unlock data model landing first.
+
+## Login / register screen (`views/auth_views.py`)
+
+- **Registration needs an email-confirmation code step.** UI half of the
+  backend entry in xoutaim-backend's `docs/backlog.md`: today
+  `auth_views.py`'s register flow creates the account directly with no
+  verification step. Once the backend sends a one-time code to the
+  registering email, the frontend needs a new screen/step after register
+  submission that prompts for that code, calls the new verify endpoint,
+  and handles wrong-code/expired-code/resend cases — plus probably a
+  "pending verification" state if unconfirmed accounts are login-blocked.
+  Blocked on the backend's email-sending + verification-endpoint work
+  landing first.
+
+- **Registration needs a phone number field and confirmation code step.**
+  UI half of the backend entry in xoutaim-backend's `docs/backlog.md`:
+  there's no phone number field in the register form at all today. Once
+  the backend supports it, the frontend needs a phone input (with
+  country-code handling) on the register screen and the same kind of
+  code-entry step as email confirmation, for whichever SMS-verification
+  flow the backend ends up with. Blocked on the backend's phone field +
+  SMS-sending + verification-endpoint work landing first, and on the open
+  question there of whether phone confirmation is required or optional.
 
 ## TV Time import (`views/import_view.py`)
 
@@ -85,3 +103,33 @@ half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
   counts instead of prompting the user to retry. Needs the backend to
   distinguish "never run" from "lost mid-run" (see corresponding backend
   backlog entry) before this can be fixed correctly on this side.
+
+## Publishing (app stores, web, going public)
+
+Not yet scheduled. General launch prep (domain, HTTPS, privacy policy,
+payments, hosting) is tracked in xoutaim-backend's `docs/backlog.md`; this
+is the store-packaging half.
+
+- **Android release build/signing not set up.** Google Play wants an
+  `.aab`, not the `.apk` used for ad-hoc distribution today (see the
+  Flet-split-APK staleness note in project memory). Needs `flet build
+  appbundle` wired with a real upload keystore, generated once and stored
+  safely — losing it blocks future updates to the same listing. Google
+  Play Console account ($25 one-time) not created yet.
+
+- **iOS build has no verified path.** `flet build ipa` needs Xcode, i.e.
+  macOS (or a macOS CI runner like Codemagic/GitHub Actions) — not
+  confirmed available. Apple Developer Program account ($99/yr) not
+  created yet. Worth confirming a build path exists before assuming an
+  App Store release is scoped the same as the Android one.
+
+- **Web build isn't hosted anywhere yet.** `flet-web` is already wired for
+  local `flet run --web`/`serve_web.py` (see the dependency-group comment
+  in `pyproject.toml:24-32`), but `flet build web` output has never been
+  deployed. Needs a static host behind the future domain (e.g.
+  `app.<domain>`) pointed at the production backend, not localhost —
+  blocked on the domain/HTTPS items in the backend backlog.
+
+- **No store listing assets exist.** Icon, feature graphic, phone/tablet
+  screenshots, short/long descriptions, and Google's content-rating
+  questionnaire are all unstarted for both stores.

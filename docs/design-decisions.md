@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/07/12 17:25:56.577377 )
+[//]: # (+ Revised: 	2026/07/16 09:54:35.812045 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -36,6 +36,18 @@ number stored on the column. If the user switches a filter while a
 background chunk-append is mid-flight (e.g. seconds into a network call),
 the stale thread checks the generation before appending and bails instead
 of splicing old-filter rows into the new list.
+
+**Server-side pagination via `load_more`:** `fill_chunked` originally only
+chunked an already-fully-fetched `items` list. The library and
+following/followers views now hold libraries too large to fetch in one
+call, so `fill_chunked` accepts an optional `load_more` callback: when the
+locally-held `items` run out, it's called from a background thread (safe
+for a blocking network request passing `limit`/`offset`) to fetch the next
+page from the backend; an empty/falsy return means the server has nothing
+left, and no further calls are made. `suffix` controls append once,
+after the real items are fully exhausted — used instead of tacking a
+trailing control onto `items` itself, since `load_more` results get
+appended to the end of `items` and would land past a control placed there.
 
 ### Per-view result cache: stale-while-revalidate, and no rebuild when fresh data is identical
 
@@ -250,6 +262,21 @@ metadata the Python side can't read. The stamp is deliberately *last* in
 the chain so a stale leftover `_version.py` in a dev checkout can never
 shadow the live `pyproject.toml` value; single source of truth stays in
 `pyproject.toml`.
+
+### `uv run build` also stamps the packaged build's API URL into `_api_url.py`
+
+`_stamp_api_url()` in `launcher.py` freezes `XOUTAIM_BUILD_API_URL` (from
+`.env`, default `http://127.0.0.1:8000`) into `src/xoutaim_frontend/_api_url.py`
+(gitignored, regenerated on every build), the same trick as
+`_stamp_app_version()` above.
+
+**Why:** `.env` lives at the project root, outside `tool.flet.app.path`, so
+it never reaches the packaged build — there is no runtime environment
+on-device to read `XOUTAIM_API_URL` from either, and `main.py` would
+silently fall back to its localhost default. `XOUTAIM_BUILD_API_URL` is a
+separate setting from the dev-side `XOUTAIM_API_URL` specifically so a
+build can point at a phone-reachable LAN IP without touching the value
+used for local desktop/web runs.
 
 ### `flet_web` asset re-branding runs automatically, every start
 

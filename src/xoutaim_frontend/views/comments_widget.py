@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.941965
-Revised: 2026/07/14 23:01:05.642117
+Revised: 2026/07/16 09:54:36.462008
 
 Shared comment thread, used by both the title page and the episode page.
 
@@ -14,6 +14,7 @@ toggle: tapping it again retracts the report).
 """
 
 import asyncio
+import logging
 
 import flet as ft
 
@@ -21,6 +22,8 @@ from api_client import ApiClient
 from branding import avatar, username_controls
 from i18n import tr
 from views.ui import loading_row, open_user_profile, run_action
+
+_log = logging.getLogger(__name__)
 
 
 def _action_button(**kwargs) -> ft.IconButton:
@@ -300,6 +303,7 @@ def build_comments(
         try:
             cms = api.comments(media_type, tmdb_id, title, season, episode)
         except Exception:
+            _log.warning("could not load comments for tmdb_id=%r", tmdb_id, exc_info=True)
             comments_column.controls = [ft.Text(_("Could not load comments"))]
             page.update()
             return

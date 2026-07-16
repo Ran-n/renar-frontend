@@ -2,22 +2,28 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/07/13 08:28:37.602835
+Revised: 2026/07/16 09:54:36.383414
 
 Login and registration views.
 """
 
 import asyncio
 import logging
+import time
 
 import flet as ft
 
 from api_client import ApiClient, ApiError
 from branding import logo, primary_button
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
-from views.ui import set_field_error
+from views.ui import make_notifier, set_field_error
 
 _log = logging.getLogger(__name__)
+
+_SECRET_TAP_OPEN = 10  # taps to reveal the hidden server field
+_SECRET_TAP_CLOSE = 5  # taps to hide it again, once revealed
+_SECRET_TAP_HINT_AT = 5  # start the "N more taps" countdown this close to the target
+_SECRET_TAP_WINDOW = 1.5  # seconds between taps to keep counting
 
 
 def _save_draft(page: ft.Page, key: str, value: str) -> None:
@@ -125,6 +131,36 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
         server_field.visible = not server_field.visible
         page.update()
 
+    # secret gesture: tap the logo in quick succession to reveal/hide the
+    # server-address field, instead of a plainly visible toggle button.
+    # 10 taps to open, 5 to close again. Unlike Android's developer-options
+    # easter egg, there's no "you are now a developer" reveal message — just
+    # a quiet countdown hint for the last few taps.
+    notify = make_notifier(page)
+    _secret_tap_state = {"count": 0, "last": 0.0}
+
+    def logo_tapped(e):
+        now = time.monotonic()
+        if now - _secret_tap_state["last"] > _SECRET_TAP_WINDOW:
+            _secret_tap_state["count"] = 0
+        _secret_tap_state["last"] = now
+        _secret_tap_state["count"] += 1
+
+        target = _SECRET_TAP_CLOSE if server_field.visible else _SECRET_TAP_OPEN
+        remaining = target - _secret_tap_state["count"]
+        if remaining <= 0:
+            _secret_tap_state["count"] = 0
+            toggle_server(e)
+        elif remaining <= _SECRET_TAP_HINT_AT:
+            msg = (
+                _("{n} more taps to hide server settings").format(n=remaining)
+                if server_field.visible
+                else _("{n} more taps to reveal server settings").format(n=remaining)
+            )
+            # short-lived — taps arrive faster than the default snackbar
+            # duration, so a stale count would otherwise linger on screen
+            notify(msg, duration_ms=700)
+
     async def apply_server():
         url = (server_field.value or "").strip()
         if url and url != api.base_url:
@@ -166,7 +202,10 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
             await apply_lang(page, selected_lang, api.user_id)
             set_show_original_titles(page, bool(user.get("show_original_titles", False)))
             page._auth_draft = {}
-            page.navigate("/library")
+            if user.get("has_seen_welcome", False):
+                page.navigate("/home" if user.get("home_on_launch", True) else "/library")
+            else:
+                page.navigate("/welcome")
         except ApiError as err:
             set_field_error(page, error_text, err.detail)
         except Exception:
@@ -183,9 +222,9 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     form = ft.Column(
         [
-            logo(96),
+            ft.GestureDetector(content=logo(96), on_tap=logo_tapped),
             ft.Text("Xoutaim", size=40, weight=ft.FontWeight.BOLD),
-            ft.Text(_("Your films, shows & videos in one place"), size=14),
+            ft.Text(_("Your films & TV shows in one place"), size=14),
             ft.Container(height=20),
             username,
             password,
@@ -193,18 +232,10 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
             error_text,
             ft.Container(height=10),
             ft.Stack([login_button, loading_overlay]),
-            ft.Row(
-                [
-                    ft.IconButton(
-                        ft.Icons.PERSON_ADD,
-                        tooltip=_("No account? Register"),
-                        on_click=lambda e: page.navigate("/register"),
-                    ),
-                    ft.IconButton(
-                        ft.Icons.SETTINGS_ETHERNET, icon_size=18, tooltip=_("Server address"), on_click=toggle_server
-                    ),
-                ],
-                alignment=ft.MainAxisAlignment.CENTER,
+            ft.IconButton(
+                ft.Icons.PERSON_ADD,
+                tooltip=_("No account? Register"),
+                on_click=lambda e: page.navigate("/register"),
             ),
         ],
         alignment=ft.MainAxisAlignment.CENTER,
@@ -273,7 +304,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
             await asyncio.to_thread(api.register, username.value.strip(), email.value.strip(), password.value)
             await asyncio.to_thread(api.login, username.value.strip(), password.value)
             await ft.SharedPreferences().set("xoutaim.token", api.token)
-            await asyncio.to_thread(api.me)
+            await asyncio.to_thread(api.me)  # side-effect: populates api.user_id
             # brand-new account defaults to English server-side — push whatever
             # language was picked with the selector on this screen so it's
             # there from the first login on any other device too
@@ -285,7 +316,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
             await apply_lang(page, selected_lang, api.user_id)
             set_show_original_titles(page, False)  # brand-new account — server default
             page._auth_draft = {}
-            page.navigate("/library")
+            page.navigate("/welcome")
         except ApiError as err:
             set_field_error(page, error_text, err.detail)
         except Exception:

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/07 13:28:52.220753 )
-[//]: # (+ Revised: 	2026/07/13 13:41:41.999497 )
+[//]: # (+ Revised: 	2026/07/16 09:54:35.579517 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Xoutaim Frontend
@@ -47,6 +47,8 @@ Requires the [backend](../xoutaim-backend) running (default `http://127.0.0.1:80
   dimmed and locked with a link to the premium page, the backend is the
   actual enforcement
 - **Localization** — English, Galego, Português, Español, Esperanto
+- **Onboarding** — a one-time welcome tour shown after first login/registration,
+  gated server-side (`has_seen_welcome`) so it doesn't reappear on other devices
 
 ## Setup (uses [uv](https://docs.astral.sh/uv/))
 
@@ -54,6 +56,10 @@ Requires the [backend](../xoutaim-backend) running (default `http://127.0.0.1:80
 uv sync --extra desktop
 cp .env.example .env   # adjust XOUTAIM_FRONTEND_PORT / XOUTAIM_API_URL
 ```
+
+`XOUTAIM_BUILD_API_URL` is a separate setting for packaged builds (APK/IPA):
+`uv run build` stamps it into the app since packaged builds have no runtime
+`.env` — set it to your PC's LAN IP before building an APK for phone testing.
 
 ## Run
 

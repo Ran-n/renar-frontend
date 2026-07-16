@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.787609
-Revised: 2026/07/12 03:03:34.059083
+Revised: 2026/07/16 09:54:37.076023
 
 Notification center: new-episode alerts for tracked shows.
 """
@@ -13,7 +13,7 @@ import flet as ft
 
 from api_client import ApiClient, ApiError
 from i18n import tr
-from views.ui import handle_401, loading_row, make_notifier, run_action
+from views.ui import handle_401, loading_row, make_notifier, navigate_safe, run_action
 
 _log = logging.getLogger(__name__)
 
@@ -28,7 +28,7 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
         def navigate():
             if n.get("media_item_id"):
                 page.session.store.set("title_ctx", {"item_id": n["media_item_id"], "back": "/notifications"})
-                page.navigate("/title")
+                navigate_safe(page, "/title")
             else:
                 load()
 
@@ -106,6 +106,7 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
+            _log.warning("could not load notifications", exc_info=True)
             items_column.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
             page.update()
             return

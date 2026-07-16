@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/07/08 18:07:36.821782
+Revised: 2026/07/16 09:54:36.613565
 
 Episode detail page: still image, synopsis, guest cast and comments.
 
@@ -10,6 +10,7 @@ Browsable even when the show isn't in the user's library yet (`item_id` is
 then None and the watched/rate/rewatch controls are hidden).
 """
 
+import logging
 from concurrent.futures import ThreadPoolExecutor
 
 import flet as ft
@@ -21,6 +22,8 @@ from views.episode_still_picker import open_episode_still_picker
 from views.people_row import build_people_row
 from views.rating_dialog import open_rating_dialog
 from views.ui import back_button, backdrop_banner, corner_edit_button, loading_row, make_notifier, run_action
+
+_log = logging.getLogger(__name__)
 
 
 def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -241,6 +244,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             try:
                 eps = eps_future.result()
             except Exception:
+                _log.warning("could not load episode %d×%02d for tmdb_id=%r", season, episode, tmdb_id, exc_info=True)
                 body.controls = [ft.Text(_("Could not load this episode"), color=ft.Colors.ERROR)]
                 page.update()
                 return
@@ -264,6 +268,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                         None,
                     )
                 except Exception:
+                    _log.warning("could not load watch history for item_id=%r", item_id, exc_info=True)
                     state["watch"] = None
 
         build()
@@ -288,6 +293,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             adj_eps = api.tmdb_season(tmdb_id, target_season, language=get_lang(page))
         except Exception:
+            _log.warning("could not load adjacent season %d for tmdb_id=%r", target_season, tmdb_id, exc_info=True)
             adj_eps = None
         if not adj_eps:
             notify(_("No more episodes"))
@@ -312,9 +318,9 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
     def on_swipe_end(e: ft.DragEndEvent):
         v = e.primary_velocity or 0
         if v <= -SWIPE_THRESHOLD:
-            nav_click(-1)(e)
+            nav_click(1)(e)  # right-to-left (negative velocity) → next episode
         elif v >= SWIPE_THRESHOLD:
-            nav_click(1)(e)
+            nav_click(-1)(e)  # left-to-right (positive velocity) → previous episode
 
     swipe_area = ft.GestureDetector(content=body, on_horizontal_drag_end=on_swipe_end, expand=True)
 

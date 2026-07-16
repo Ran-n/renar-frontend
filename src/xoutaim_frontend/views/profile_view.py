@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/07/13 09:15:49.396128
+Revised: 2026/07/16 09:54:37.174514
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -18,7 +18,7 @@ from branding import avatar, display_user, premium_icon, profile_header_stack, u
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
 from themes import DEFAULT_PROGRESS_STYLE, PROGRESS_STYLES, THEMES, apply_theme, get_theme
 from views.nav import build_navbar
-from views.stats_view import format_watch_time
+from views.stats_shared import format_watch_time
 from views.ui import handle_401, home_button, loading_row, make_notifier, run_action, set_field_error
 
 _log = logging.getLogger(__name__)

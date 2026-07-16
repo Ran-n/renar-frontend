@@ -16,7 +16,7 @@ from api_client import ApiClient, ApiError
 from branding import locked_premium_icon
 from i18n import tr
 from themes import accents
-from views.stats_shared import format_watch_time
+from views.stats_shared import format_watch_time, standing_phrase
 from views.ui import handle_401, loading_row
 
 _log = logging.getLogger(__name__)
@@ -81,14 +81,16 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
 
+        standing = standing_phrase(r["rank"], r["total_users"], _)
         content.controls.append(
             ft.Container(
                 content=ft.Column(
                     [
+                        *([ft.Text(r["label"], size=13, weight=ft.FontWeight.W_600)] if len(metrics) <= 1 else []),
                         ft.Text(f"#{r['rank']}", size=48, weight=ft.FontWeight.BOLD),
                         ft.Text(
-                            _("of {total} · top {pct}%").format(total=r["total_users"], pct=r["percentile"])
-                            if r["percentile"] is not None
+                            _("of {total} · {standing}").format(total=r["total_users"], standing=standing)
+                            if standing
                             else _("of {total}").format(total=r["total_users"]),
                             size=13,
                             color=ft.Colors.ON_SURFACE_VARIANT,
@@ -114,12 +116,12 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         page.update()
 
-    def load(metric: str = "watch_time"):
+    def load(metric: str | None = None):
         content.controls.clear()
         content.controls.append(loading_row())
         page.update()
         try:
-            metrics = api.stats_ranking_metrics()
+            r = api.stats_ranking(metric)  # bundles the metrics list too - one request covers both
         except ApiError as err:
             if err.status_code == 403:
                 render_locked()
@@ -131,18 +133,13 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
-            _log.warning("could not load ranking metrics", exc_info=True)
+            _log.warning("could not load ranking data for metric %r", metric, exc_info=True)
             content.controls.clear()
             content.controls.append(ft.Text(_("Could not load ranking"), color=ft.Colors.ERROR))
             page.update()
             return
 
-        try:
-            r = api.stats_ranking(metric)
-        except Exception:
-            _log.warning("could not load ranking data for metric %r", metric, exc_info=True)
-            r = None
-        render_ranking(metrics, metric, r)
+        render_ranking(r["metrics"], r["metric"], r)
 
     view = ft.View(
         route="/stats/ranking",

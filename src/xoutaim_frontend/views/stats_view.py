@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.234829
-Revised: 2026/07/13 14:00:00.000000
+Revised: 2026/07/16 09:54:37.491552
 
 Stats overview: watch time at a glance, with links into detail pages.
 """
+
+import threading
 
 import flet as ft
 
@@ -14,16 +16,25 @@ from branding import locked_premium_icon
 from i18n import tr
 from themes import accents
 from views.nav import build_navbar
-from views.stats_shared import format_watch_time, load_stats, nav_link_row, stat_card
+from views.stats_shared import format_watch_time, load_stats, nav_link_row, standing_phrase, stat_card
 from views.ui import home_button, loading_row
 
 
-def _fill_rank_badge(badge: ft.Container, r: dict | None, _) -> None:
+def _fill_rank_badge(badge: ft.Container, r: dict | None, _, on_click_locked) -> None:
     """A small pill tucked right next to the label — a nod, not a
     distraction from the watch-time number itself. Full rank/percentile
-    detail lives in the ranking row below."""
+    detail lives in the ranking row below. Free accounts get a locked
+    version instead of nothing, so it's clear ranking exists but is gated."""
     if r is None:
-        badge.visible = False
+        badge.content = ft.Icon(ft.Icons.LOCK, size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        badge.alignment = ft.Alignment.CENTER
+        badge.tooltip = _("Premium unlocks your ranking")
+        badge.bgcolor = ft.Colors.SURFACE_CONTAINER_HIGHEST
+        badge.border_radius = 20
+        badge.padding = ft.Padding.symmetric(horizontal=8, vertical=4)
+        badge.on_click = on_click_locked
+        badge.ink = True
+        badge.visible = True
         return
     badge.content = ft.Row(
         [
@@ -41,6 +52,9 @@ def _fill_rank_badge(badge: ft.Container, r: dict | None, _) -> None:
     badge.bgcolor = ft.Colors.SURFACE_CONTAINER_HIGHEST
     badge.border_radius = 20
     badge.padding = ft.Padding.symmetric(horizontal=8, vertical=2)
+    badge.on_click = None
+    badge.tooltip = None
+    badge.alignment = None
     badge.visible = True
 
 
@@ -75,34 +89,45 @@ def _ranking_row(r: dict | None, _, acc, on_click, on_click_unlocked) -> ft.Cont
             ink=True,
             on_click=on_click,
         )
+    standing = standing_phrase(r["rank"], r["total_users"], _)
+    subtitle = (
+        _("#{rank} of {total} · {standing}").format(rank=r["rank"], total=r["total_users"], standing=standing)
+        if standing
+        else _("#{rank} of {total}").format(rank=r["rank"], total=r["total_users"])
+    )
     return nav_link_row(
         ft.Icons.EMOJI_EVENTS,
-        _("Ranking"),
-        _("#{rank} of {total} · top {pct}%").format(rank=r["rank"], total=r["total_users"], pct=r["percentile"]),
+        r["label"],
+        subtitle,
         acc["yellow"],
         on_click_unlocked,
     )
 
 
+_SKIP = object()  # sentinel: ranking fetch failed outright, leave the slot untouched
+
+
 def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
-    # Populated fresh by each fill() call, then mutated in place once
-    # load_ranking resolves — ranking loads after stats, as a second request.
+    # Populated fresh by each fill() call, then mutated in place once the
+    # ranking fetch resolves.
     refs: dict[str, ft.Container] = {}
 
-    def load_ranking():
+    def fetch_ranking() -> dict | None | object:
         try:
-            r = api.stats_ranking()
+            return api.stats_ranking()  # no metric -> backend picks the one the user ranks best on
         except ApiError as err:
-            if err.status_code != 403:
-                return  # some other failure — skip the card rather than clutter the page
-            r = None  # not premium — show the locked teaser
+            return None if err.status_code == 403 else _SKIP  # 403 = not premium, show locked teaser
         except Exception:
+            return _SKIP
+
+    def apply_ranking(r) -> None:
+        if r is _SKIP:
             return
         badge = refs.get("rank_badge")
         if badge is not None:
-            _fill_rank_badge(badge, r, _)
+            _fill_rank_badge(badge, r, _, lambda e: page.navigate("/premium"))
         slot = refs.get("ranking_slot")
         if slot is not None:
             slot.content = _ranking_row(
@@ -116,8 +141,23 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
         page.update()
 
     def load():
+        # Stats and ranking are independent requests — fetch ranking on its
+        # own thread so it overlaps with load_stats's network round trip
+        # instead of waiting behind it. UI application still happens after
+        # load_stats returns, since that's what builds rank_badge/ranking_slot
+        # in the first place (applying earlier would target stale/missing refs).
+        ranking_result: list = [_SKIP]
+
+        def run_ranking_fetch():
+            ranking_result[0] = fetch_ranking()
+
+        ranking_thread = threading.Thread(target=run_ranking_fetch, daemon=True)
+        ranking_thread.start()
+
         load_stats(page, api, content, fill)
-        load_ranking()
+
+        ranking_thread.join()
+        apply_ranking(ranking_result[0])
 
     def fill(s: dict | None):
         if s is None:

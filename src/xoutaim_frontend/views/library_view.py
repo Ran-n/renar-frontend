@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/07/13 13:14:08.530543
+Revised: 2026/07/16 09:54:36.918670
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -86,7 +86,7 @@ STATUS_ACCENTS = {
 
 
 def season_episode_label(item: dict) -> str | None:
-    """"3×05" (season×episode), the universal SxE format — None when the
+    """ "3×05" (season×episode), the universal SxE format — None when the
     show has no season/episode position yet (want_to_watch, or watched only
     through the coarse +1 flow before any Episode catalog data existed)."""
     season, episode = item.get("current_season"), item.get("current_episode")
@@ -192,22 +192,19 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     last_items: dict[str, list[dict]] = {"data": []}
 
     def cache_key() -> str:
-        return f"library:{selected_type[0]}:{selected_status[0]}:{search_field.value or ''}"
+        return f"library:{selected_type[0]}:{selected_status[0]}:{favorites_only[0]}:{search_field.value or ''}"
 
-    def render(items: list[dict], token: object | None = None) -> None:
+    def render(items: list[dict], token: object | None = None, load_more=None) -> None:
         if token is not None and latest["token"] is not token:
             return  # a newer filter/tab change superseded this render
         loading_overlay.visible = False
         last_items["data"] = items
-        if favorites_only[0]:
-            items = [it for it in items if it.get("is_favorite")]
         query = (search_field.value or "").strip()
-        display_items = list(items)
-        if query:
-            display_items.append({"_kind": "explore_prompt", "_query": query})
-        empty_overlay.visible = not display_items
-        if not display_items:
-            filtered = bool(selected_type[0]) or bool(selected_status[0]) or favorites_only[0] or bool(query)
+        # a search with zero library matches still shows its "look elsewhere"
+        # prompt tile in the grid, so the big empty-state overlay stays hidden
+        empty_overlay.visible = not items and not query
+        if empty_overlay.visible:
+            filtered = bool(selected_type[0]) or bool(selected_status[0]) or favorites_only[0]
             if filtered:
                 empty_icon.name = ft.Icons.FILTER_ALT_OFF
                 empty_title.value = _("No matches for this filter")
@@ -222,13 +219,18 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 empty_action.text = _("Explore")
                 empty_action.icon = ft.Icons.TRAVEL_EXPLORE
                 empty_action.on_click = lambda e: page.navigate("/explore")
+
+        suffix = [explore_prompt_card(query)] if query else None
+
         fill_chunked(
             page,
             api,
             items_grid,
-            display_items,
+            items,
             media_tile,
-            poster_size="w500",  # match media_tile's poster_image size so prefetch actually warms the cache
+            poster_size="w342",  # match media_tile's poster_image size so prefetch actually warms the cache
+            suffix=suffix,
+            load_more=load_more,
         )
 
     def show_error(msg: str, cached) -> None:
@@ -245,24 +247,38 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     # and without this a slow stale response would repaint over a newer one
     latest = {"token": None}
 
+    # first page paints immediately — no filter (including "All") blocks the
+    # first render on the whole matching set anymore. Every filter, search
+    # included, then keeps pulling the rest of the pages in the background
+    # (progressive: not gated on scrolling) while scrolling can also pull a
+    # page on demand if it outruns the background fetch — both paths share
+    # one lock/offset (fetch_more, built per refresh) so neither double-fetches.
+    _PAGE_SIZE = 60
+
+    def fetch_page(offset: int) -> list[dict]:
+        return api.list_media(
+            media_type=selected_type[0],
+            status_filter=selected_status[0],
+            search=search_field.value or None,
+            lang=get_lang(page),
+            favorites_only=favorites_only[0],
+            limit=_PAGE_SIZE,
+            offset=offset,
+        )
+
     def refresh():
         token = latest["token"] = object()
         key = cache_key()
         cached = api.cache_get(key)
         if cached is not None:
-            render(cached, token)  # paint the last-known list instantly, then refresh below
+            render(list(cached), token)  # paint the last-known list instantly, then refresh below
         else:
             items_grid.controls = []  # nothing to show yet on a cold filter
             empty_overlay.visible = False  # don't show a stale empty-state under the spinner
             loading_overlay.visible = True  # immediate feedback, centered over the viewport
             page.update()
         try:
-            items = api.list_media(
-                media_type=selected_type[0],
-                status_filter=selected_status[0],
-                search=search_field.value or None,
-                lang=get_lang(page),
-            )
+            items = fetch_page(0)
         except ApiError as err:
             if handle_401(page, api, err):
                 return
@@ -276,11 +292,47 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             show_error(_("Cannot reach server"), cached)
             return
 
-        changed = api.cache_set_changed(key, items)
         if latest["token"] is not token:
-            return  # a newer click superseded this fetch — its own render wins
-        if changed:
-            render(items)  # unchanged data keeps the rows already on screen
+            return  # a newer click superseded this fetch
+
+        api.cache_set_changed(key, list(items))  # a page-1 snapshot for the instant-paint cache
+
+        state = {"offset": len(items), "has_more": len(items) == _PAGE_SIZE}
+        fetch_lock = threading.Lock()
+
+        def fetch_more() -> list[dict]:
+            with fetch_lock:
+                if not state["has_more"] or latest["token"] is not token:
+                    return []
+                try:
+                    more = fetch_page(state["offset"])
+                except ApiError as err:
+                    handle_401(page, api, err)  # bounces to /login on an expired session; nothing else to do here
+                    state["has_more"] = False
+                    return []
+                except Exception:
+                    _log.warning("library fetch_more failed", exc_info=True)
+                    state["has_more"] = False
+                    return []
+                if latest["token"] is not token:
+                    return []
+                state["offset"] += len(more)
+                state["has_more"] = len(more) == _PAGE_SIZE
+                return more
+
+        # `items` is handed to fill_chunked (via render) by reference: both
+        # the background loop below and any scroll-triggered fetch_more()
+        # call extend this same list in place, so already-rendered rows never
+        # get rebuilt — new pages just become available for the next chunk
+        render(items, token, load_more=fetch_more if state["has_more"] else None)
+
+        while state["has_more"]:
+            more = fetch_more()
+            if latest["token"] is not token:
+                return  # a newer click superseded this fetch
+            if not more:
+                break
+            items.extend(more)
 
     def set_status(item: dict, new_status: str):
         run_action(
@@ -360,10 +412,6 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         page.navigate("/title")
 
     def media_tile(item: dict) -> ft.Control:
-        kind = item.get("_kind")
-        if kind == "explore_prompt":
-            return explore_prompt_card(item["_query"])
-
         def toggle_favorite(e, it=item):
             run_action(
                 page,
@@ -385,9 +433,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             menu_items.append(
                 ft.PopupMenuItem(
                     icon=ft.Icons.SKIP_NEXT,
-                    content=_("Mark as {status}").format(
-                        status=_(status_label(item["media_type"], target_status))
-                    ),
+                    content=_("Mark as {status}").format(status=_(status_label(item["media_type"], target_status))),
                     on_click=lambda e, it=item, s=target_status: set_status(it, s),
                 )
             )
@@ -423,7 +469,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             width=None,
             height=None,
             border_radius=0,
-            size="w500",
+            size="w342",
             icon_size=32,
             expand=True,
         )
@@ -549,11 +595,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         # anything beyond the bare "planned" state is something the user
         # would lose for good: a rating, watch progress, or a status other
         # than the initial want_to_watch
-        return (
-            bool(item.get("rating"))
-            or bool(item.get("episodes_watched"))
-            or item.get("status") != "want_to_watch"
-        )
+        return bool(item.get("rating")) or bool(item.get("episodes_watched")) or item.get("status") != "want_to_watch"
 
     def confirm_remove(item: dict):
         remove_btn = ft.IconButton(ft.Icons.DELETE_FOREVER, icon_color=ft.Colors.ERROR, tooltip=_("Remove"))
@@ -637,13 +679,10 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         fav_filter_btn.icon = ft.Icons.FAVORITE if favorites_only[0] else ft.Icons.FAVORITE_BORDER
         fav_filter_btn.icon_color = ft.Colors.ERROR if favorites_only[0] else None
         persist_filters()
-        # favorites is a client-side filter over the list already fetched for
-        # the current type/status/search — re-render from cache, no round-trip
-        cached = api.cache_get(cache_key())
-        if cached is not None:
-            page.run_thread(render, cached)
-        else:
-            page.run_thread(refresh)
+        # favorites is now filtered/paginated server-side (matches the other
+        # filters), so a full page-1 round-trip is needed — still instant in
+        # practice since that's a small, fast fetch
+        page.run_thread(refresh)
 
     fav_filter_btn.on_click = toggle_fav_filter
 

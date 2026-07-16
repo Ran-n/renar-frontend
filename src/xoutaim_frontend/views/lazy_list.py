@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/07/12 17:07:54.253469
+Revised: 2026/07/16 09:54:36.839281
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -40,6 +40,8 @@ def fill_chunked(
     poster_size: str | None = "w92",
     empty_state: ft.Control | None = None,
     prefix: list[ft.Control] | None = None,
+    suffix: list[ft.Control] | None = None,
+    load_more=None,
 ) -> None:
     """Fill a scrollable Column or GridView with `row_builder(item)` controls,
     chunk by chunk.
@@ -47,6 +49,17 @@ def fill_chunked(
     Replaces the container's contents (after optional `prefix` controls) and
     takes over its `on_scroll` handler. Works with GridView too since both
     controls expose `.controls` and `.on_scroll`.
+
+    `items` only needs to hold what's already fetched (e.g. a first page).
+    When the locally-held items run out and `load_more` is given, it's
+    called — from a background thread, safe for a blocking network request —
+    to fetch the next batch. An empty/falsy return means there's nothing
+    left, and no further calls are made.
+
+    `suffix` controls are appended once, after the real items are fully
+    exhausted (immediately if there's no `load_more`) — use this instead of
+    tacking a trailing control onto `items` itself, since `load_more` results
+    get appended to the end of `items` and would otherwise land past it.
     """
     # Each fill bumps the column's generation; a chunk-append thread from a
     # previous fill (its prefetch can be seconds into a network call when the
@@ -58,37 +71,59 @@ def fill_chunked(
     column.controls.clear()
     if prefix:
         column.controls.extend(prefix)
-    if not items:
+    if not items and load_more is None:
         column.on_scroll = None
-        if empty_state is not None:
+        if suffix:
+            column.controls.extend(suffix)
+        elif empty_state is not None:
             column.controls.append(empty_state)
         page.update()
         return
 
     lock = threading.Lock()
     next_index = [0]
+    exhausted = [load_more is None]  # True once load_more has confirmed there's nothing left
+    suffix_added = [False]
 
     def append_next():
         if not lock.acquire(blocking=False):
             return  # a chunk is already being built
         try:
             batch = items[next_index[0] : next_index[0] + CHUNK_SIZE]
-            if not batch:
-                return
-            api.prefetch_posters([it.get("poster_url") for it in batch], size=poster_size)
-            # build before advancing: if a row builder raises, the batch is
-            # not marked consumed and the next scroll retries it
-            rows = [row_builder(it) for it in batch]
-            if column._lazy_generation != generation:
-                return  # a newer fill replaced the list while we built
-            next_index[0] += len(batch)
-            column.controls.extend(rows)
+            if not batch and not exhausted[0]:
+                fetched = load_more()  # blocking network call — safe, we're off the UI thread
+                if column._lazy_generation != generation:
+                    return  # a newer fill replaced the list while we waited
+                if fetched:
+                    items.extend(fetched)
+                    batch = items[next_index[0] : next_index[0] + CHUNK_SIZE]
+                else:
+                    exhausted[0] = True
+
+            if batch:
+                api.prefetch_posters([it.get("poster_url") for it in batch], size=poster_size)
+                # build before advancing: if a row builder raises, the batch
+                # is not marked consumed and the next scroll retries it
+                rows = [row_builder(it) for it in batch]
+                if column._lazy_generation != generation:
+                    return  # a newer fill replaced the list while we built
+                next_index[0] += len(batch)
+                column.controls.extend(rows)
+            elif next_index[0] == 0 and empty_state is not None and not suffix:
+                column.controls.append(empty_state)  # exhausted with nothing ever loaded
+
+            # suffix (e.g. a trailing "search elsewhere" tile) only belongs
+            # past every real item, so it waits until nothing more can arrive
+            if exhausted[0] and next_index[0] >= len(items) and suffix and not suffix_added[0]:
+                suffix_added[0] = True
+                column.controls.extend(suffix)
+
             page.update()
         finally:
             lock.release()
 
     def on_scroll(e: ft.OnScrollEvent):
-        if next_index[0] >= len(items):
+        if next_index[0] >= len(items) and exhausted[0] and (not suffix or suffix_added[0]):
             return
         if e.pixels >= e.max_scroll_extent - _PRELOAD_PX:
             page.run_thread(append_next)
@@ -98,8 +133,21 @@ def fill_chunked(
     # conservative row height), so scrolling — the only trigger for further
     # chunks — is guaranteed to be possible on tall windows.
     overflow_px = (page.height or 850) + _PRELOAD_PX
-    while next_index[0] < len(items) and next_index[0] * _MIN_ROW_PX < overflow_px:
+    while (next_index[0] < len(items) or not exhausted[0]) and next_index[0] * _MIN_ROW_PX < overflow_px:
         before = next_index[0]
         append_next()
         if next_index[0] == before:
-            break  # stale generation or a failed batch — don't spin
+            break  # stale generation or a failed/empty batch — don't spin
+
+    # a short list that never overflows the viewport still needs its
+    # trailing suffix — the loop above only kept fetching real chunks
+    if (
+        exhausted[0]
+        and suffix
+        and not suffix_added[0]
+        and next_index[0] >= len(items)
+        and column._lazy_generation == generation
+    ):
+        suffix_added[0] = True
+        column.controls.extend(suffix)
+        page.update()

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.645646
-Revised: 2026/07/08 18:07:34.552879
+Revised: 2026/07/16 09:54:36.997290
 
 Shared bottom navigation bar.
 """
@@ -14,7 +14,7 @@ from i18n import tr
 ROUTES = ["/library", "/explore", "/upcoming", "/stats", "/profile"]
 
 
-def _destinations(_):
+def destinations(_):
     return [
         (ft.Icons.VIDEO_LIBRARY_OUTLINED, ft.Icons.VIDEO_LIBRARY, _("Library")),
         (ft.Icons.EXPLORE_OUTLINED, ft.Icons.EXPLORE, _("Explore")),
@@ -35,7 +35,7 @@ def build_navbar(page: ft.Page, selected_index: int) -> ft.NavigationBar:
         on_change=on_change,
         destinations=[
             ft.NavigationBarDestination(icon=icon, selected_icon=selected_icon, label=label)
-            for icon, selected_icon, label in _destinations(_)
+            for icon, selected_icon, label in destinations(_)
         ],
     )
 
@@ -70,7 +70,7 @@ def build_home_bottom_bar(page: ft.Page) -> ft.BottomAppBar:
         bgcolor=ft.Colors.SURFACE_CONTAINER,
         padding=ft.Padding(top=12, bottom=16, left=0, right=0),
         content=ft.Row(
-            [item(icon, label, route) for (icon, _sel, label), route in zip(_destinations(_), ROUTES, strict=True)],
+            [item(icon, label, route) for (icon, _sel, label), route in zip(destinations(_), ROUTES, strict=True)],
             spacing=0,
         ),
     )

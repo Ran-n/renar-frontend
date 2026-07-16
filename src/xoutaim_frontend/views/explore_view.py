@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/07/13 13:13:58.326612
+Revised: 2026/07/16 09:54:36.688324
 
 Explore view: trending/popular films & shows (TMDB) and books (Open Library), one-tap add.
 """
 
 import contextlib
+import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -15,8 +16,11 @@ import flet as ft
 
 from api_client import ApiClient, ApiError
 from i18n import get_lang, tr
+from views.lazy_list import fill_chunked
 from views.nav import build_navbar
 from views.ui import handle_401, home_button, make_notifier, poster_image
+
+_log = logging.getLogger(__name__)
 
 # book/youtube tabs hidden for now (scope narrowed to tv/movies); keep the
 # indices below so the underlying fetch/render logic doesn't need touching
@@ -118,7 +122,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         }
         try:
             if r.get("tmdb_id"):
-                details = api.tmdb_details(media_type, r["tmdb_id"])
+                details = api.tmdb_details(media_type, r["tmdb_id"], language=get_lang(page))
                 payload.update({
                     "runtime_minutes": details.get("runtime_minutes"),
                     "total_episodes": details.get("total_episodes"),
@@ -146,7 +150,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             ft.Icons.IMAGE_NOT_SUPPORTED,
             width=None,
             height=None,
-            size="w500",
+            size="w342",
             border_radius=8,
             icon_size=40,
             expand=True,
@@ -321,10 +325,16 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             return
         empty_hint.visible = False
         load_more_row.visible = False
-        # match result_card's poster_image size so prefetch actually warms the cache
-        api.prefetch_posters([r.get("poster_url") for r in results], size="w500")
-        grid.controls = [result_card(r) for r in results]
-        page.update()
+        # progressive: paints the first chunk as soon as its posters are
+        # ready instead of blocking on the whole batch (up to 60 for "All")
+        fill_chunked(
+            page,
+            api,
+            grid,
+            results,
+            result_card,
+            poster_size="w342",  # match result_card's poster_image size so prefetch actually warms the cache
+        )
 
     def _load_all(query: str) -> list[dict]:
         # "All" mixes the three catalogs client-side (the backend has no
@@ -384,6 +394,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             notify(err.detail, error=True)
             return
         except Exception:
+            _log.warning("could not load YouTube channel videos", exc_info=True)
             notify(_("Cannot reach server"), error=True)
             return
         state["yt_next_page"] = data.get("next_page_token")
@@ -403,13 +414,6 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def load():
         token = latest["token"] = object()
-        # fetched once per view visit, not on every tab switch/search keystroke —
-        # add_item() keeps it in sync afterwards, so re-fetching here would only
-        # add a full-library round trip to every interaction for no benefit
-        if not state["library_keys_loaded"]:
-            with contextlib.suppress(Exception):
-                state["library_keys"] = {item_key(m) for m in api.list_media()}
-                state["library_keys_loaded"] = True
         key = cache_key()
         cached = api.cache_get(key)
         if cached is not None:
@@ -418,6 +422,20 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             loading.visible = True
             grid.controls.clear()
             page.update()
+        # fetched once per view visit, not on every tab switch/search keystroke —
+        # add_item() keeps it in sync afterwards, so re-fetching here would only
+        # add a full-library round trip to every interaction for no benefit.
+        # Done after the instant-paint above so a cold library-keys fetch
+        # doesn't block the cached repaint on every Explore open. Deliberately
+        # NOT followed by a repaint: a stale "already added" icon here just
+        # means one tap that the backend's uq_user_title constraint rejects
+        # harmlessly — not worth a second full grid rebuild (visible flicker,
+        # doubles poster prefetch work) to fix a state that self-corrects the
+        # moment the real fetch below completes and re-renders anyway.
+        if not state["library_keys_loaded"]:
+            with contextlib.suppress(Exception):
+                state["library_keys"] = {item_key(m) for m in api.list_media()}
+                state["library_keys_loaded"] = True
         try:
             query = (search_field.value or "").strip()
             if state["media_type"] == "youtube":
@@ -442,6 +460,9 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
+            _log.warning(
+                "explore fetch failed for media_type=%r feed=%r", state["media_type"], state["feed"], exc_info=True
+            )
             if latest["token"] is not token:
                 return
             loading.visible = False

@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.097455
-Revised: 2026/07/12 03:03:33.866439
+Revised: 2026/07/16 09:54:36.537852
 
 Edit profile page: avatar with camera badge, name and email fields.
 """
 
 import base64
+import logging
 
 import flet as ft
 
@@ -15,7 +16,17 @@ from api_client import ApiClient, ApiError
 from branding import avatar, primary_button
 from i18n import tr
 from views.image_position_dialog import open_position_dialog
-from views.ui import handle_401, image_file_picker, loading_row, make_notifier, run_action, set_field_error
+from views.ui import (
+    handle_401,
+    image_file_picker,
+    loading_row,
+    make_notifier,
+    navigate_safe,
+    run_action,
+    set_field_error,
+)
+
+_log = logging.getLogger(__name__)
 
 
 def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -78,7 +89,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         def on_deleted():
             page.pop_dialog()
-            page.navigate("/login")
+            navigate_safe(page, "/login")
 
         def do_delete(e):
             if (confirm_tf.value or "").strip() != username:
@@ -124,7 +135,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def on_saved():
         notify(_("Profile saved"))
-        page.navigate("/profile")
+        navigate_safe(page, "/profile")
 
     def save(e):
         run_action(
@@ -200,6 +211,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
+            _log.warning("could not load user for edit profile", exc_info=True)
             content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
             page.update()
             return

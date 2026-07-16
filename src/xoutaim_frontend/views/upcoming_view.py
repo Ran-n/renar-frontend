@@ -2,12 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.507483
-Revised: 2026/07/13 13:24:00.142902
+Revised: 2026/07/16 09:54:37.740249
 
 Upcoming view: countdowns to next episodes and film releases (TV Time
 style). Future items load up front; scrolling up past the top of the list
 lazily pages in aired episodes / released films from /upcoming/history.
 """
+
+import logging
 
 import flet as ft
 
@@ -17,6 +19,8 @@ from views.lazy_list import fill_chunked
 from views.nav import build_navbar
 from views.status_chips import build_status_chip_bar
 from views.ui import handle_401, home_button, loading_row, poster_image
+
+_log = logging.getLogger(__name__)
 
 _TOP_PRELOAD_PX = 200  # start loading older history this close to the top
 _HISTORY_PAGE = 20
@@ -95,7 +99,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
                     alignment=ft.MainAxisAlignment.CENTER,
                 ),
                 on_click=open_title,
-            )
+            ),
         )
 
     def today_divider() -> ft.Control:
@@ -121,9 +125,11 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         history["controls"] = []
 
     def load_older() -> None:
-        if history["loading"] or history["exhausted"]:
-            return
-        history["loading"] = True
+        # loading is already latched True by combined_on_scroll before this
+        # runs (on a background thread) — latching it there, synchronously on
+        # the UI/event thread, is what prevents a burst of scroll events from
+        # dispatching several overlapping load_older() calls that each
+        # prepend their own batch and fight over the scroll-restore
         try:
             entries = api.upcoming_history(
                 status_filter=selected_status[0], before=history["before"], limit=_HISTORY_PAGE
@@ -133,6 +139,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
             handle_401(page, api, err)
             return
         except Exception:
+            _log.warning("could not load upcoming history page", exc_info=True)
             history["loading"] = False
             return
         if not entries:
@@ -202,6 +209,11 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
             if forward_on_scroll:
                 forward_on_scroll(e)
             if e.pixels <= _TOP_PRELOAD_PX and not history["loading"] and not history["exhausted"]:
+                # latch synchronously here (not inside load_older) so the
+                # burst of on_scroll events a single upward gesture produces
+                # can't all pass this check before the dispatched thread
+                # actually starts running
+                history["loading"] = True
                 page.run_thread(load_older)
 
         items_column.on_scroll = combined_on_scroll
@@ -230,6 +242,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
                 page.update()
             return
         except Exception:
+            _log.warning("could not load upcoming items", exc_info=True)
             if cached is None and latest["token"] is token:
                 items_column.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
                 page.update()

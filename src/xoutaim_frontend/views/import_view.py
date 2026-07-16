@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.378626
-Revised: 2026/07/08 18:07:37.396620
+Revised: 2026/07/16 09:54:36.764546
 
 Import your TV Time GDPR export (zip) into Xoutaim.
 """
@@ -16,10 +16,7 @@ import flet as ft
 from api_client import ApiClient
 from branding import primary_button
 from i18n import tr
-from views.ui import run_action
-
-UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
-UPLOAD_DIR.mkdir(exist_ok=True)
+from views.ui import UPLOAD_DIR, run_action
 
 _log = logging.getLogger(__name__)
 

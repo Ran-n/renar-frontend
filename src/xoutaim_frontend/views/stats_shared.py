@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/16 09:21:34.561040
+Revised: 2026/07/16 09:54:37.407712
+
 Shared helpers for the stats overview page and its drill-down detail pages.
 """
 
@@ -24,6 +28,18 @@ def format_watch_time(minutes: int, _=lambda s: s) -> str:
     if not parts:
         parts = [f"0{_('m')}"]
     return " ".join(parts[:3])
+
+
+def standing_phrase(rank: int, total_users: int, _=lambda s: s) -> str:
+    """'top X%' for the upper half, 'bottom X%' for the lower half — 'top 100%'
+    (dead last) doesn't read as intuitively bad as 'bottom X%' does."""
+    if total_users <= 0:
+        return ""
+    if rank * 2 <= total_users:
+        pct = round(rank / total_users * 100, 1)
+        return _("top {pct}%").format(pct=pct)
+    pct = round((total_users - rank + 1) / total_users * 100, 1)
+    return _("bottom {pct}%").format(pct=pct)
 
 
 def stat_card(value: str, label: str, icon: str, color: str) -> ft.Container:

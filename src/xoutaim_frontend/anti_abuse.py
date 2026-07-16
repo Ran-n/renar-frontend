@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.478655
-Revised: 2026/07/12 17:22:33.417897
+Revised: 2026/07/16 09:54:35.961773
 
 Scaled-down copy of xoutaim-backend's AbuseGuardMiddleware for this web
 server (a raw Flet/FastAPI app on its own port, scanned independently of
@@ -19,6 +19,7 @@ is unreachable, both fall back to a local-only, non-persisted ban so the
 defense still works; it just isn't shared or remembered across a restart.
 """
 
+import asyncio
 import logging
 import os
 import time
@@ -159,10 +160,11 @@ class AbuseGuardMiddleware(BaseHTTPMiddleware):
     def _client_ip(self, request: Request) -> str:
         return request.client.host if request.client else "unknown"
 
-    def _permaban(self, ip: str, reason: str) -> None:
+    async def _permaban(self, ip: str, reason: str) -> None:
         self.permabanned.add(ip)
         _log.warning("PERMABANNED %s: %s", ip, reason)
-        _report_permaban(ip, reason)
+        # best-effort, fire-and-forget — don't await so it never slows down the ban response
+        asyncio.get_running_loop().run_in_executor(None, _report_permaban, ip, reason)
 
     async def dispatch(self, request: Request, call_next) -> Response:
         if not ENABLED:
@@ -187,7 +189,7 @@ class AbuseGuardMiddleware(BaseHTTPMiddleware):
 
         path = request.url.path
         if _is_honeypot(path):
-            self._permaban(ip, f"honeypot hit: {path}")
+            await self._permaban(ip, f"honeypot hit: {path}")
             # look like any other missing path; don't reveal the trap
             return JSONResponse({"detail": "Not Found"}, status_code=404)
 
@@ -196,7 +198,7 @@ class AbuseGuardMiddleware(BaseHTTPMiddleware):
         hits.append(now)
         if len(hits) > FLOOD_BAN_PER_MINUTE:
             reason = f"flood: >{FLOOD_BAN_PER_MINUTE} req/min"
-            result = _report_strike(ip, reason)
+            result = await asyncio.to_thread(_report_strike, ip, reason)
             if result is None:
                 self.banned_until[ip] = now + BAN_MINUTES * _MINUTE
                 _log.warning("BANNED %s temporarily (local only): %s", ip, reason)

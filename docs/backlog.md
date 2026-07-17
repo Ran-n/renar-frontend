@@ -1,13 +1,13 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/07/17 19:31:12.120903 )
+[//]: # (+ Revised: 	2026/07/18 01:26:50.342839 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
 
 Known gaps and follow-ups, not yet scheduled. Some entries are the frontend
-half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
+half of a gap tracked in renar-backend's `docs/backlog.md`.
 
 ## Performance / responsiveness
 
@@ -18,10 +18,10 @@ half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
   skeleton content immediately and fill in data as it arrives, batch or
   parallelize per-item requests (e.g. one request per row/poster), and
   cache images and rarely-changing lookups client-side. Backend-side
-  latency has its own entry in xoutaim-backend's `docs/backlog.md`.
+  latency has its own entry in renar-backend's `docs/backlog.md`.
 
   **Done:** the backend's `list_media` no longer returns the caller's whole
-  library unbounded by default (see xoutaim-backend's `docs/backlog.md`).
+  library unbounded by default (see renar-backend's `docs/backlog.md`).
   Fixing that required updating three frontend call sites that relied on
   the old unbounded default:
   - `explore_view.py`'s "already in my library" icon check now calls the
@@ -77,7 +77,7 @@ half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
 ## Features
 
 - **Ranking view only has one metric to show; no badges yet.** UI half of
-  the backend entry in xoutaim-backend's `docs/backlog.md`.
+  the backend entry in renar-backend's `docs/backlog.md`.
   `views/ranking_view.py` already renders whatever leaderboards
   `/stats/ranking/metrics` returns (a tab strip appears once there's more
   than one), so no frontend rework is needed to show additional
@@ -90,12 +90,12 @@ half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
 
 ## Admin / operations
 
-- **No admin panel for the frontend surface itself.** xoutaim-backend has
+- **No admin panel for the frontend surface itself.** renar-backend has
   an admin panel (`routers/admin.py`) with a Site Settings page for
   runtime toggles (e.g. `bans_check_enabled`, `episode_check_enabled`,
-  `film_check_enabled`), but xoutaim-frontend has nothing equivalent —
-  its own runtime knobs (`anti_abuse.py`'s `XOUTAIM_ABUSE_GUARD_ENABLED`,
-  `XOUTAIM_ABUSE_SYNC_INTERVAL_SECONDS`, rate/flood/ban thresholds) are
+  `film_check_enabled`), but renar-frontend has nothing equivalent —
+  its own runtime knobs (`anti_abuse.py`'s `RENAR_ABUSE_GUARD_ENABLED`,
+  `RENAR_ABUSE_SYNC_INTERVAL_SECONDS`, rate/flood/ban thresholds) are
   env-var-only, requiring a restart to change. Came up when considering
   whether to toggle the frontend's hourly ban-list sync loop
   (`AbuseGuardMiddleware._sync_loop`) from the backend's admin page —
@@ -108,7 +108,7 @@ half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
 ## Login / register screen (`views/auth_views.py`)
 
 - **Registration needs an email-confirmation code step.** UI half of the
-  backend entry in xoutaim-backend's `docs/backlog.md`: today
+  backend entry in renar-backend's `docs/backlog.md`: today
   `auth_views.py`'s register flow creates the account directly with no
   verification step. Once the backend sends a one-time code to the
   registering email, the frontend needs a new screen/step after register
@@ -119,7 +119,7 @@ half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
   landing first.
 
 - **Registration needs a phone number field and confirmation code step.**
-  UI half of the backend entry in xoutaim-backend's `docs/backlog.md`:
+  UI half of the backend entry in renar-backend's `docs/backlog.md`:
   there's no phone number field in the register form at all today. Once
   the backend supports it, the frontend needs a phone input (with
   country-code handling) on the register screen and the same kind of
@@ -131,7 +131,7 @@ half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
 ## TV Time import (`views/import_view.py`)
 
 - **A lost/failed import is rendered as success.** `poll_status()`
-  ([import_view.py:30](../src/xoutaim_frontend/views/import_view.py#L30))
+  ([import_view.py:30](../src/renar_frontend/views/import_view.py#L30))
   treats any `finished: true` status with no `error` as a completed import
   and shows "Import complete ✓". If the backend process restarts mid-import,
   `/import/tvtime/status` falls back to `{"stage": "Never run", "finished":
@@ -143,10 +143,9 @@ half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
 ## Publishing (app stores, web, going public)
 
 Not yet scheduled. General launch prep (HTTPS, privacy policy, payments,
-hosting) is tracked in xoutaim-backend's `docs/backlog.md`; this is the
-store-packaging half. Domain (`breren.com`) is registered; this app's
-subdomain isn't picked yet since the app is being renamed away from
-"xoutaim".
+hosting) is tracked in renar-backend's `docs/backlog.md`; this is the
+store-packaging half. Domain (`breren.com`) is registered; app renamed to
+Renar, subdomain is `renar.breren.com`.
 
 - **Android release build/signing not set up.** Google Play wants an
   `.aab`, not the `.apk` used for ad-hoc distribution today (see the
@@ -164,10 +163,9 @@ subdomain isn't picked yet since the app is being renamed away from
 - **Web build isn't hosted anywhere yet.** `flet-web` is already wired for
   local `flet run --web`/`serve_web.py` (see the dependency-group comment
   in `pyproject.toml:24-32`), but `flet build web` output has never been
-  deployed. Needs a static host behind the app's future subdomain on
-  `breren.com` (e.g. `app.<subdomain>.breren.com`) pointed at the
-  production backend, not localhost — blocked on the subdomain name
-  (pending the app rename) and the HTTPS item in the backend backlog.
+  deployed. Needs a static host behind `renar.breren.com` pointed at the
+  production backend, not localhost — blocked on the HTTPS item in the
+  backend backlog.
 
 - **No store listing assets exist.** Icon, feature graphic, phone/tablet
   screenshots, short/long descriptions, and Google's content-rating

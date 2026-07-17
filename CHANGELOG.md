@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/17 23:13:12.708273 )
+[//]: # (+ Revised: 	2026/07/18 01:26:50.275047 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -29,14 +29,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Project renamed from Xoutaim to Renar: package `xoutaim_frontend` →
+  `renar_frontend`, PyPI/project name `xoutaim-frontend` → `renar-frontend`,
+  Flet `product` "Xoutaim" → "Renar", and every `XOUTAIM_*` env var (frontend
+  port/API URL/build API URL, anti-abuse guard settings) → `RENAR_*`.
+  Subdomain decided as `renar.breren.com` (see `docs/backlog.md`, Publishing
+  section)
 - `explore_view.py`'s "already in my library" check now uses `list_media_keys()` instead
   of fetching the whole library via `list_media()`; `title_view.py`'s detail lookup now
   uses `get_media_by_tmdb()` instead of scanning the whole library for a `tmdb_id` match;
   `home_view.py`'s "continue watching" row now passes `limit=6` — all three needed
   updating once the backend's `list_media` stopped defaulting to unbounded (see
-  xoutaim-backend's CHANGELOG)
+  renar-backend's CHANGELOG)
 
-- Regrouped the flat `src/xoutaim_frontend/` root files and the flat `views/`
+- Regrouped the flat `src/renar_frontend/` root files and the flat `views/`
   directory into Common-Closure-Principle subpackages (`i18n/`, `branding/`,
   `views/auth/`, `views/home/`, `views/library/`, `views/title/`,
   `views/profile/`, `views/social/`, `views/stats/`, `views/premium/`);
@@ -63,7 +69,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `favorites_only`); `fill_chunked` gained `load_more`/`suffix` params to support it
 - Secret server-address gesture on the login screen (rapid logo taps reveals/hides it)
 - Periodic permaban re-sync loop (`anti_abuse.py`): `_sync_loop` re-pulls the backend's
-  ban list every `XOUTAIM_ABUSE_SYNC_INTERVAL_SECONDS` (default 3600 s) so a ban recorded
+  ban list every `RENAR_ABUSE_SYNC_INTERVAL_SECONDS` (default 3600 s) so a ban recorded
   only on the backend after this process started is picked up without a restart; merge is
   additive-only (permabans never removed, temp-ban expiry takes the later of local vs.
   incoming)
@@ -82,7 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Ranking label and rank-badge lock state now driven by the backend's ranking
   metrics response instead of hardcoded strings
-- Flet app org identifier renamed `com.xoutaim` → `com.breren` in `pyproject.toml`
+- Flet app org identifier renamed `com.renar` → `com.breren` in `pyproject.toml`
 - `ApiClient.register()` now accepts an optional `invite_code` keyword arg, forwarded in
   the JSON body only when set
 
@@ -102,13 +108,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the backend's `/svc/bans` and `/svc/strikes`
 - Full test suite under `tests/` (translations, media labels, `ApiClient`
   caching, anti-abuse guard, comment thread flattening, navigation helpers)
-- `XOUTAIM_BUILD_API_URL` (`.env.example`) baked into packaged builds by
+- `RENAR_BUILD_API_URL` (`.env.example`) baked into packaged builds by
   `uv run build`, since packaged builds have no runtime `.env`
 - Localization: English, Galego, Português, Español, Esperanto, with a
   language picker in the profile view (`i18n.py`, `translations.py`)
 - `uv run app` / `uv run web` launcher entry points that read the serve
-  port from `XOUTAIM_FRONTEND_PORT` (`.env`) instead of a random free port
-- `.env.example` documenting `XOUTAIM_FRONTEND_PORT` and `XOUTAIM_API_URL`
+  port from `RENAR_FRONTEND_PORT` (`.env`) instead of a random free port
+- `.env.example` documenting `RENAR_FRONTEND_PORT` and `RENAR_API_URL`
 - Episode detail page (still image, synopsis, guest cast, comments),
   browsable even for shows not yet in the library
 - Shared comment threads (title and episode pages) with likes

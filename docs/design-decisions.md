@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/07/17 14:35:42.742569 )
+[//]: # (+ Revised: 	2026/07/18 00:26:58.443997 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -166,7 +166,7 @@ The `flet` CLI only accepts a port via `-p`/`--port` — it ignores
 `FLET_SERVER_PORT` and any pyproject setting, and picks a random free port
 if no flag is given. `uv run app` / `uv run web` (defined in
 `[project.scripts]`) load `.env`, then re-invoke `flet run` with
-`--port <XOUTAIM_FRONTEND_PORT>` inserted, so the app consistently serves
+`--port <RENAR_FRONTEND_PORT>` inserted, so the app consistently serves
 on a predictable port without every developer needing to remember the flag.
 
 ### `uv run web` builds the ASGI app itself instead of shelling out to `flet run --web`
@@ -190,7 +190,7 @@ Unlike `uv run app` (desktop/mobile), `uv run web` is directly internet-facing
 and gets scanned independently of the backend API — the backend's own
 `AbuseGuardMiddleware` has no visibility into traffic that never reaches it.
 `anti_abuse.py` mirrors the backend's guard (see
-`xoutaim-backend/docs/anti-abuse.md`) but scaled down: honeypot paths still
+`renar-backend/docs/anti-abuse.md`) but scaled down: honeypot paths still
 earn an instant permaban (zero false-positive risk), and floods still record
 a strike, but there's no login-backoff or probe-detection logic since this
 server has no auth endpoints and Flet's SPA fallback answers `200` for
@@ -198,7 +198,7 @@ almost any path (so 404-based probe counting wouldn't mean much here).
 
 **Why not give the frontend its own ban database?** This process has no
 database of its own at all — every ban decision is persisted on the backend
-instead, over `/svc/bans` and `/svc/strikes` (`XOUTAIM_INTERNAL_SECRET`, must
+instead, over `/svc/bans` and `/svc/strikes` (`RENAR_INTERNAL_SECRET`, must
 match the backend's `INTERNAL_SERVICE_SECRET`): honeypot hits go straight to
 `/svc/bans` (permaban, zero false-positive risk), floods go to `/svc/strikes`
 and go through the backend's own escalating strike logic (temp ban →
@@ -248,14 +248,14 @@ Flutter template re-fetch cost when nothing has actually changed.
 ### `uv run build` stamps the app version into `_version.py`
 
 `_stamp_app_version()` in `launcher.py` writes `project.version` from
-`pyproject.toml` into `src/xoutaim_frontend/_version.py` (gitignored,
+`pyproject.toml` into `src/renar_frontend/_version.py` (gitignored,
 regenerated on every build) before handing off to `flet build`.
 `frontend_version()` in `api_client.py` reads, in order: installed dist
 metadata → `pyproject.toml` at the checkout root → the `_version.py` stamp.
 
 **Why:** `flet build` packages only the app dir (`tool.flet.app.path`,
 flattened) plus pip-installed *dependencies* — on device there is neither a
-`xoutaim-frontend` dist-info nor a `pyproject.toml`, so both dev-side
+`renar-frontend` dist-info nor a `pyproject.toml`, so both dev-side
 sources fail and packaged builds (APK etc.) showed "unknown". flet does
 write `project.version` into the Android `versionName`, but that's manifest
 metadata the Python side can't read. The stamp is deliberately *last* in
@@ -265,23 +265,23 @@ shadow the live `pyproject.toml` value; single source of truth stays in
 
 ### `uv run build` also stamps the packaged build's API URL into `_api_url.py`
 
-`_stamp_api_url()` in `launcher.py` freezes `XOUTAIM_BUILD_API_URL` (from
-`.env`, default `http://127.0.0.1:8000`) into `src/xoutaim_frontend/_api_url.py`
+`_stamp_api_url()` in `launcher.py` freezes `RENAR_BUILD_API_URL` (from
+`.env`, default `http://127.0.0.1:8000`) into `src/renar_frontend/_api_url.py`
 (gitignored, regenerated on every build), the same trick as
 `_stamp_app_version()` above.
 
 **Why:** `.env` lives at the project root, outside `tool.flet.app.path`, so
 it never reaches the packaged build — there is no runtime environment
-on-device to read `XOUTAIM_API_URL` from either, and `main.py` would
-silently fall back to its localhost default. `XOUTAIM_BUILD_API_URL` is a
-separate setting from the dev-side `XOUTAIM_API_URL` specifically so a
+on-device to read `RENAR_API_URL` from either, and `main.py` would
+silently fall back to its localhost default. `RENAR_BUILD_API_URL` is a
+separate setting from the dev-side `RENAR_API_URL` specifically so a
 build can point at a phone-reachable LAN IP without touching the value
 used for local desktop/web runs.
 
 ### `flet_web` asset re-branding runs automatically, every start
 
 `brand_flet_web.py` overwrites Flet's default favicon/PWA icons/splash
-screen with Xoutaim's own, copying into `flet_web`'s `site-packages`
+screen with Renar's own, copying into `flet_web`'s `site-packages`
 install. It runs on every app start (idempotently — only writes files that
 differ) rather than once at install time.
 
@@ -587,7 +587,7 @@ dev environment complete.
 
 ### Grouping flat root-level files into subpackages
 
-The 14 peer files at `src/xoutaim_frontend/` were regrouped into two
+The 14 peer files at `src/renar_frontend/` were regrouped into two
 domain subpackages. Files that are cross-cutting infrastructure
 (`main.py`, `launcher.py`, `serve_web.py`, `api_client.py`, `_api_url.py`,
 `_version.py`, `anti_abuse.py`, `image_meta.py`, `media_labels.py`)

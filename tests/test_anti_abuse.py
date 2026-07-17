@@ -2,10 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.841369
-Revised: 2026/07/17 09:34:15.822520
+Revised: 2026/07/18 00:26:58.528340
 
 AbuseGuardMiddleware for the frontend's web server: a scaled-down mirror of
-xoutaim-backend's guard (honeypots + flood/soft-limit throttling), plus
+renar-backend's guard (honeypots + flood/soft-limit throttling), plus
 sharing permabans and strikes with the backend's persisted state over
 /svc/bans and /svc/strikes (preloaded at startup, then re-pulled on a long
 interval — see _sync_once/_sync_loop).

@@ -1,7 +1,7 @@
 [project]
-name = "xoutaim-frontend"
+name = "renar-frontend"
 version = "0.3.0"
-description = "Flet app (desktop, web and mobile) for Xoutaim — your personal media tracker."
+description = "Flet app (desktop, web and mobile) for Renar — your personal media tracker."
 readme = "README.md"
 authors = [{ name = "Ran#" }]
 license-files = ["LICENSE"]
@@ -13,9 +13,9 @@ dependencies = [
 ]
 
 [project.scripts]
-app = "xoutaim_frontend.launcher:main"
-web = "xoutaim_frontend.launcher:web"
-build = "xoutaim_frontend.launcher:build"
+app = "renar_frontend.launcher:main"
+web = "renar_frontend.launcher:web"
+build = "renar_frontend.launcher:build"
 
 [project.optional-dependencies]
 desktop = ["flet[all]==0.85.*"]
@@ -33,11 +33,11 @@ desktop = ["flet[all]==0.85.*"]
 dev = ["pytest>=8", "flet-web==0.85.*"]
 
 [tool.flet]
-product = "Xoutaim"
+product = "Renar"
 org = "com.breren"
 
 [tool.flet.app]
-path = "src/xoutaim_frontend"
+path = "src/renar_frontend"
 
 # path_provider_foundation >= 2.5 pulls objective_c >= 9.2, which needs the
 # Dart native-assets experiment and breaks `flet build`.
@@ -49,7 +49,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/xoutaim_frontend"]
+packages = ["src/renar_frontend"]
 
 [tool.ruff]
 src = ["src"]
@@ -68,7 +68,7 @@ known-first-party = ["_version", "anti_abuse", "api_client", "branding", "i18n",
 # main.py must configure logging/env/warnings and brand flet_web assets
 # before flet and the views are imported
 [tool.ruff.lint.per-file-ignores]
-"src/xoutaim_frontend/main.py" = ["E402"]
+"src/renar_frontend/main.py" = ["E402"]
 
 [tool.ruff.format]
 quote-style = "double"

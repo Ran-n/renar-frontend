@@ -1,14 +1,14 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/07 13:28:52.220753 )
-[//]: # (+ Revised: 	2026/07/17 18:30:12.857160 )
+[//]: # (+ Revised: 	2026/07/18 00:26:58.278867 )
 [//]: # ( ---------------------------------------------------------------------- )
 
-# Xoutaim Frontend
+# Renar Frontend
 
-Flet app (desktop, web and mobile) for Xoutaim — your personal media tracker (films, TV shows, books, YouTube videos and more).
+Flet app (desktop, web and mobile) for Renar — your personal media tracker (films, TV shows, books, YouTube videos and more).
 
-Requires the [backend](../xoutaim-backend) running (default `http://127.0.0.1:8000`).
+Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000`).
 
 > Books and YouTube videos are fully supported by the backend and data model,
 > but their tabs/cards are currently hidden in this frontend (scope narrowed
@@ -54,10 +54,10 @@ Requires the [backend](../xoutaim-backend) running (default `http://127.0.0.1:80
 
 ```powershell
 uv sync --extra desktop
-cp .env.example .env   # adjust XOUTAIM_FRONTEND_PORT / XOUTAIM_API_URL
+cp .env.example .env   # adjust RENAR_FRONTEND_PORT / RENAR_API_URL
 ```
 
-`XOUTAIM_BUILD_API_URL` is a separate setting for packaged builds (APK/IPA):
+`RENAR_BUILD_API_URL` is a separate setting for packaged builds (APK/IPA):
 `uv run build` stamps it into the app since packaged builds have no runtime
 `.env` — set it to your PC's LAN IP before building an APK for phone testing.
 
@@ -68,14 +68,14 @@ cp .env.example .env   # adjust XOUTAIM_FRONTEND_PORT / XOUTAIM_API_URL
 uv run app
 
 # Web browser (own guarded FastAPI/uvicorn server, not the flet CLI's — see
-# XOUTAIM_ABUSE_GUARD_ENABLED and friends in .env.example)
+# RENAR_ABUSE_GUARD_ENABLED and friends in .env.example)
 uv run web
 
-# Point at a different backend (or set XOUTAIM_API_URL in .env)
-$env:XOUTAIM_API_URL = "http://192.168.0.50:8000"; uv run app
+# Point at a different backend (or set RENAR_API_URL in .env)
+$env:RENAR_API_URL = "http://192.168.0.50:8000"; uv run app
 ```
 
-Both entry points read the port from `XOUTAIM_FRONTEND_PORT` (default `8550`,
+Both entry points read the port from `RENAR_FRONTEND_PORT` (default `8550`,
 set via `.env` or the real environment); pass `--port`/`-p` to override.
 
 ## Mobile
@@ -94,7 +94,7 @@ uv run build ipa           # iOS (requires macOS)
 
 Grab the built APK from `build/apk/app-arm64-v8a-release.apk`.
 
-When testing on a phone, set `XOUTAIM_API_URL` to your PC's LAN IP and add that
+When testing on a phone, set `RENAR_API_URL` to your PC's LAN IP and add that
 origin to the backend's `CORS_ORIGINS`.
 
 ## Tests

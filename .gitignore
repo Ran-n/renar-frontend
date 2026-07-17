@@ -1,7 +1,7 @@
 __pycache__/
 *.pyc
-src/xoutaim_frontend/_version.py
-src/xoutaim_frontend/_api_url.py
+src/renar_frontend/_version.py
+src/renar_frontend/_api_url.py
 .venv/
 venv/
 build/

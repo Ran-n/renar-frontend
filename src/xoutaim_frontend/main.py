@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/07/16 09:54:36.213547
+Revised: 2026/07/17 14:34:47.153145
 
 Xoutaim frontend — Flet app (desktop, web and mobile).
 """
@@ -48,7 +48,7 @@ import flet as ft
 # start, so a flet upgrade or fresh venv can't bring the Flet logo back.
 # Best effort: a read-only install just keeps the defaults.
 try:
-    from brand_flet_web import brand
+    from branding.brand_flet_web import brand
 
     brand()
 except ModuleNotFoundError:
@@ -58,30 +58,30 @@ except Exception:
     _log.warning("could not brand flet_web assets — Flet defaults stay", exc_info=True)
 
 from api_client import ApiClient, configured_base_url
+from branding.themes import load_saved_theme
 from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
-from themes import load_saved_theme
-from views.auth_views import login_view, register_view
-from views.edit_profile_view import edit_profile_view
-from views.episode_view import episode_view
-from views.explore_view import explore_view
-from views.home_progress_style_view import home_progress_style_view
-from views.home_view import home_view
-from views.import_view import import_view
-from views.library_view import library_view
-from views.notifications_view import notifications_view
-from views.premium_view import premium_view
-from views.profile_view import profile_view
-from views.ranking_view import ranking_view
-from views.social_view import social_view
-from views.stats_activity_view import stats_activity_view
-from views.stats_genres_view import stats_genres_view
-from views.stats_ratings_view import stats_ratings_view
-from views.stats_shows_view import stats_shows_view
-from views.stats_view import stats_view
-from views.title_view import title_view
-from views.upcoming_view import upcoming_view
-from views.user_profile_view import user_profile_view
-from views.welcome_view import welcome_view
+from views.auth.auth_views import login_view, register_view
+from views.auth.welcome_view import welcome_view
+from views.home.explore_view import explore_view
+from views.home.home_progress_style_view import home_progress_style_view
+from views.home.home_view import home_view
+from views.home.upcoming_view import upcoming_view
+from views.library.import_view import import_view
+from views.library.library_view import library_view
+from views.premium.premium_view import premium_view
+from views.profile.edit_profile_view import edit_profile_view
+from views.profile.profile_view import profile_view
+from views.profile.user_profile_view import user_profile_view
+from views.social.notifications_view import notifications_view
+from views.social.social_view import social_view
+from views.stats.ranking_view import ranking_view
+from views.stats.stats_activity_view import stats_activity_view
+from views.stats.stats_genres_view import stats_genres_view
+from views.stats.stats_ratings_view import stats_ratings_view
+from views.stats.stats_shows_view import stats_shows_view
+from views.stats.stats_view import stats_view
+from views.title.episode_view import episode_view
+from views.title.title_view import title_view
 
 
 async def main(page: ft.Page):

@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""
+Stats detail: full ranking / leaderboard standing.
+
+Backed by /stats/ranking?metric=..., generalized on the backend to support
+more than total watch time — /stats/ranking/metrics tells us which
+leaderboards exist, and the tab strip below only appears once there's more
+than one to switch between.
+"""
+
+import logging
+
+import flet as ft
+
+from api_client import ApiClient, ApiError
+from branding import locked_premium_icon
+from branding.themes import accents
+from i18n import tr
+from views.stats.stats_shared import format_watch_time, standing_phrase
+from views.ui import handle_401, loading_row
+
+_log = logging.getLogger(__name__)
+
+
+def _format_value(value: int, unit: str, _) -> str:
+    if unit == "minutes":
+        return format_watch_time(value, _)
+    return str(value)
+
+
+def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
+    _ = tr(page)
+    content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
+
+    def render_locked():
+        content.controls.clear()
+        content.controls.append(
+            ft.Container(
+                content=ft.Row(
+                    [
+                        locked_premium_icon(size=28),
+                        ft.Column(
+                            [
+                                ft.Text(_("Rankings are a premium feature"), weight=ft.FontWeight.W_500),
+                                ft.Text(
+                                    _("Tap to see what premium unlocks"), size=12, color=ft.Colors.ON_SURFACE_VARIANT
+                                ),
+                            ],
+                            spacing=0,
+                            expand=True,
+                        ),
+                        ft.Icon(ft.Icons.CHEVRON_RIGHT, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ],
+                    spacing=12,
+                ),
+                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                border_radius=12,
+                padding=16,
+                ink=True,
+                on_click=lambda e: page.navigate("/premium"),
+            )
+        )
+        page.update()
+
+    def render_ranking(metrics: list[dict], metric: str, r: dict | None):
+        content.controls.clear()
+        acc = accents(page)
+
+        if len(metrics) > 1:
+            keys = [m["key"] for m in metrics]
+            content.controls.append(
+                ft.Tabs(
+                    selected_index=keys.index(metric),
+                    tabs=[ft.Tab(text=m["label"]) for m in metrics],
+                    on_change=lambda e: page.run_thread(load, keys[e.control.selected_index]),
+                )
+            )
+
+        if r is None:
+            content.controls.append(ft.Text(_("Could not load ranking"), color=ft.Colors.ERROR))
+            page.update()
+            return
+
+        standing = standing_phrase(r["rank"], r["total_users"], _)
+        content.controls.append(
+            ft.Container(
+                content=ft.Column(
+                    [
+                        *([ft.Text(r["label"], size=13, weight=ft.FontWeight.W_600)] if len(metrics) <= 1 else []),
+                        ft.Text(f"#{r['rank']}", size=48, weight=ft.FontWeight.BOLD),
+                        ft.Text(
+                            _("of {total} · {standing}").format(total=r["total_users"], standing=standing)
+                            if standing
+                            else _("of {total}").format(total=r["total_users"]),
+                            size=13,
+                            color=ft.Colors.ON_SURFACE_VARIANT,
+                        ),
+                        ft.Container(height=8),
+                        ft.Row(
+                            [
+                                ft.Icon(ft.Icons.EMOJI_EVENTS, size=16, color=acc["yellow"]),
+                                ft.Text(_format_value(r["value"], r["unit"], _), size=18, weight=ft.FontWeight.W_600),
+                            ],
+                            alignment=ft.MainAxisAlignment.CENTER,
+                            spacing=6,
+                        ),
+                    ],
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=4,
+                ),
+                bgcolor=ft.Colors.PRIMARY_CONTAINER,
+                border_radius=16,
+                padding=24,
+                alignment=ft.Alignment.CENTER,
+            )
+        )
+        page.update()
+
+    def load(metric: str | None = None):
+        content.controls.clear()
+        content.controls.append(loading_row())
+        page.update()
+        try:
+            r = api.stats_ranking(metric)  # bundles the metrics list too - one request covers both
+        except ApiError as err:
+            if err.status_code == 403:
+                render_locked()
+                return
+            if handle_401(page, api, err):
+                return
+            content.controls.clear()
+            content.controls.append(ft.Text(_("Could not load ranking"), color=ft.Colors.ERROR))
+            page.update()
+            return
+        except Exception:
+            _log.warning("could not load ranking data for metric %r", metric, exc_info=True)
+            content.controls.clear()
+            content.controls.append(ft.Text(_("Could not load ranking"), color=ft.Colors.ERROR))
+            page.update()
+            return
+
+        render_ranking(r["metrics"], r["metric"], r)
+
+    view = ft.View(
+        route="/stats/ranking",
+        appbar=ft.AppBar(
+            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/stats")),
+            title=ft.Text(_("Ranking")),
+        ),
+        controls=[content],
+        padding=16,
+    )
+    content.controls = [loading_row()]
+    page.run_thread(load)
+    return view

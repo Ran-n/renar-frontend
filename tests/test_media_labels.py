@@ -7,6 +7,7 @@ Revised: 2026/07/12 03:03:35.006390
 media_labels: status labels, per-type feed verbs and show production status.
 """
 
+from i18n.translations import TRANSLATIONS
 from media_labels import (
     SHOW_ENDED_STATUSES,
     STATUS_VALUES,
@@ -15,7 +16,6 @@ from media_labels import (
     status_options,
     status_verb,
 )
-from translations import TRANSLATIONS
 
 
 def test_status_label_known_values():

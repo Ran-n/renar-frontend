@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/07 13:28:52.220753 )
-[//]: # (+ Revised: 	2026/07/16 09:54:35.579517 )
+[//]: # (+ Revised: 	2026/07/17 18:30:12.857160 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Xoutaim Frontend
@@ -12,8 +12,8 @@ Requires the [backend](../xoutaim-backend) running (default `http://127.0.0.1:80
 
 > Books and YouTube videos are fully supported by the backend and data model,
 > but their tabs/cards are currently hidden in this frontend (scope narrowed
-> to tv/movies for now) — see `views/explore_view.py`, `views/library_view.py`
-> and `views/stats_view.py`.
+> to tv/movies for now) — see `views/home/explore_view.py`, `views/library/library_view.py`
+> and `views/stats/stats_view.py`.
 
 ## Features
 

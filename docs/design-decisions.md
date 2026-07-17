@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/07/16 09:54:35.812045 )
+[//]: # (+ Revised: 	2026/07/17 14:35:42.742569 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -580,6 +580,77 @@ every version of `uvicorn`/`flet-web` looking for a compatible set, and
 fail with a manufactured "conflicting dependencies" error. Moving it out
 of project dependencies keeps the mobile build clean while keeping the
 dev environment complete.
+
+---
+
+## Package structure (Common Closure Principle)
+
+### Grouping flat root-level files into subpackages
+
+The 14 peer files at `src/xoutaim_frontend/` were regrouped into two
+domain subpackages. Files that are cross-cutting infrastructure
+(`main.py`, `launcher.py`, `serve_web.py`, `api_client.py`, `_api_url.py`,
+`_version.py`, `anti_abuse.py`, `image_meta.py`, `media_labels.py`)
+stay at root level.
+
+| subpackage | moved files | closed over |
+|---|---|---|
+| `i18n/` | `i18n.py` (→ `__init__.py`), `translations.py` | translation logic + the data it operates on: `i18n.py` is the sole importer of `translations.py`, they always change together |
+| `branding/` | `branding.py` (→ `__init__.py`), `brand_flet_web.py`, `themes.py` | all three govern the app's visual identity — artwork/badges in `branding`, PWA icon injection in `brand_flet_web`, and the theme/accent palette in `themes`; a brand refresh touches all three |
+
+`anti_abuse.py` stays at root despite being used only by `serve_web.py`;
+it is web-server middleware and belongs conceptually with the infra layer
+rather than any domain. `image_meta.py` and `media_labels.py` stay at root
+because they have no CCP link to each other: `image_meta` is an image-
+utility used by a single view widget (`image_position_dialog.py`), while
+`media_labels` is a cross-cutting domain label module consumed by six
+different feature areas.
+
+**CCP rationale:** `i18n/__init__.py` contains the translation function and
+language-persistence logic; `i18n/translations.py` contains the data it
+operates on. They are always edited together (adding a string or language
+requires touching both) and never independently. The `branding/` grouping
+follows the same logic: a visual identity change — new logo, new badge SVG,
+new accent palette, new PWA icon — touches all three files in that package
+and nothing outside it.
+
+### Grouping the flat `views/` directory into feature subpackages
+
+The 34 peer files under `views/` were regrouped into eight feature
+subpackages. Shared/cross-cutting widgets that multiple feature areas import
+stay directly under `views/`.
+
+**Shared at `views/` root** (imported by 3+ distinct feature subpackages):
+
+| file | consumers |
+|---|---|
+| `ui.py` | every feature area (14+ importers) |
+| `nav.py` | auth, home, library, profile, stats (7 importers) |
+| `lazy_list.py` | home, library, social, profile (5 importers) |
+| `status_chips.py` | library + home/upcoming (2 distinct feature areas) |
+| `image_position_dialog.py` | profile/edit_profile + premium (2 distinct feature areas) |
+
+**Feature subpackages:**
+
+| subpackage | moved files | CCP rationale |
+|---|---|---|
+| `views/auth/` | `auth_views.py`, `welcome_view.py` | login/register and the first-launch tour change together with auth flow |
+| `views/home/` | `home_view.py`, `home_progress_style_view.py`, `explore_view.py`, `upcoming_view.py` | the "continue watching" hub and its discovery tabs; `home_progress_style_view` is tightly coupled to `home_view` (`progress_control` import) |
+| `views/library/` | `library_view.py`, `import_view.py` | library browsing + TV Time import; both work on the user's tracked item list |
+| `views/title/` | `title_view.py`, `episode_view.py`, `image_pickers.py`, `backdrop_picker.py`, `episode_still_picker.py`, `poster_picker.py`, `comments_widget.py`, `people_row.py`, `rating_dialog.py` | all co-located because `comments_widget` and `people_row` are only ever imported by `title_view` and `episode_view`, and all three picker re-exports delegate directly to `image_pickers.py` |
+| `views/profile/` | `profile_view.py`, `edit_profile_view.py`, `user_profile_view.py` | own profile, edit, and public profile; all change with the user identity model |
+| `views/social/` | `social_view.py`, `notifications_view.py` | social feed and notification inbox; change together with follower/activity features |
+| `views/stats/` | `stats_view.py`, `stats_shared.py`, `stats_activity_view.py`, `stats_genres_view.py`, `stats_ratings_view.py`, `stats_shows_view.py`, `ranking_view.py` | six views all import from `stats_shared.py`; ranking belongs here rather than home because it imports `stats_shared` data helpers |
+| `views/premium/` | `premium_view.py` | standalone subscription settings page |
+
+`comments_widget.py` was deliberately placed in `views/title/` rather than
+`views/social/`, because grep shows it is only imported by `title_view` and
+`episode_view` — both already in `views/title/`. Its name suggests social
+but its actual callers are exclusively title-domain.
+
+**isort `known-first-party` update:** removed `brand_flet_web`, `themes`,
+and `translations` (absorbed into their parent package's top-level segment);
+`branding` and `i18n` remain as the package-level segments.
 
 ### Flet pinned to 0.85.3, not the latest patch on the 0.85.x line
 

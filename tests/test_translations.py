@@ -17,7 +17,7 @@ import re
 
 from conftest import SRC
 
-from translations import TRANSLATIONS
+from i18n.translations import TRANSLATIONS
 
 _PLACEHOLDER = re.compile(r"\{[a-z_]+\}")
 

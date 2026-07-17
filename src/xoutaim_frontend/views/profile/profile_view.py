@@ -1,0 +1,494 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/07 13:25:30.950835
+Revised: 2026/07/17 14:34:50.070775
+
+Profile view: identity header, quick numbers, and grouped settings list.
+"""
+
+import asyncio
+import logging
+from concurrent.futures import ThreadPoolExecutor
+
+import flet as ft
+
+from api_client import ApiClient, ApiError, frontend_version
+from branding import display_user, premium_icon, profile_header_stack, tappable_avatar, username_controls
+from branding.themes import DEFAULT_PROGRESS_STYLE, PROGRESS_STYLES, THEMES, apply_theme, get_theme
+from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
+from views.nav import build_navbar
+from views.stats.stats_shared import format_watch_time
+from views.ui import handle_401, home_button, loading_row, make_notifier, run_action, set_field_error
+
+_log = logging.getLogger(__name__)
+
+
+def _count_col(value: str, label: str) -> ft.Column:
+    return ft.Column(
+        [
+            ft.Text(value, size=18, weight=ft.FontWeight.BOLD),
+            ft.Text(label, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+        ],
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        spacing=2,
+    )
+
+
+def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
+    _ = tr(page)
+    content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=8)
+
+    notify = make_notifier(page)
+    state = {"premium": False}
+
+    def tile(icon, title, on_click, color=None, subtitle=None, trailing_chevron=True):
+        # `icon` is an icon name, or a ready control (e.g. the premium crown image)
+        return ft.ListTile(
+            leading=icon if isinstance(icon, ft.Control) else ft.Icon(icon, color=color),
+            title=ft.Text(title, color=color),
+            subtitle=ft.Text(subtitle, size=12, color=ft.Colors.ON_SURFACE_VARIANT) if subtitle else None,
+            trailing=ft.Icon(ft.Icons.CHEVRON_RIGHT, color=ft.Colors.ON_SURFACE_VARIANT) if trailing_chevron else None,
+            on_click=on_click,
+        )
+
+    def switch_tile(icon, title, subtitle, value: bool, on_toggle) -> ft.ListTile:
+        sw = ft.Switch(value=value)
+
+        def on_change(e):
+            new_value = sw.value
+
+            def revert(msg: str):
+                sw.value = not new_value
+                notify(msg, error=True)
+                page.update()
+
+            run_action(
+                page,
+                api,
+                lambda: on_toggle(new_value),
+                on_error=revert,
+                unreachable_msg=_("Cannot reach server"),
+            )
+
+        sw.on_change = on_change
+        return ft.ListTile(
+            leading=ft.Icon(icon),
+            title=ft.Text(title),
+            subtitle=ft.Text(subtitle, size=12, color=ft.Colors.ON_SURFACE_VARIANT) if subtitle else None,
+            trailing=sw,
+        )
+
+    def section(title: str, tiles: list) -> ft.Container:
+        return ft.Container(
+            content=ft.Column(
+                [
+                    ft.Container(
+                        content=ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY),
+                        padding=ft.Padding(left=16, top=8),
+                    ),
+                    *tiles,
+                ],
+                spacing=0,
+            ),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            border_radius=12,
+        )
+
+    # ---------- dialogs ----------
+
+    def open_theme_dialog(e):
+        current = get_theme(page)
+        premium = state["premium"]
+
+        def choose(name: str):
+            page.pop_dialog()
+            if name == current:
+                return
+
+            async def apply_and_refresh():
+                await apply_theme(page, name)
+                page.update()
+
+            def on_synced():
+                page.run_task(apply_and_refresh)
+
+            run_action(
+                page,
+                api,
+                lambda: api.update_profile(theme=name),
+                on_error=lambda msg: notify(msg, error=True),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=on_synced,
+            )
+
+        def unlock(e):
+            page.pop_dialog()
+            page.navigate("/premium")
+
+        def theme_row(key: str, spec: dict) -> ft.Control:
+            selected = key == current
+            locked = spec.get("premium") and not premium
+            if locked:
+                trailing = premium_icon(size=18)
+            elif selected:
+                trailing = ft.Icon(ft.Icons.CHECK, size=18, color=ft.Colors.PRIMARY)
+            else:
+                trailing = ft.Container()
+            return ft.Container(
+                content=ft.Row(
+                    [
+                        ft.Text(
+                            _(spec["label"]),
+                            size=15,
+                            weight=ft.FontWeight.W_600 if selected else None,
+                            color=(
+                                ft.Colors.PRIMARY if selected else (ft.Colors.ON_SURFACE_VARIANT if locked else None)
+                            ),
+                            expand=True,
+                        ),
+                        trailing,
+                    ],
+                    spacing=14,
+                ),
+                on_click=unlock if locked else (lambda e, k=key: choose(k)),
+                ink=True,
+                border_radius=8,
+                padding=ft.Padding(left=8, right=8, top=10, bottom=10),
+                tooltip=_("Requires Premium") if locked else None,
+            )
+
+        dialog = ft.AlertDialog(
+            title=ft.Text(_("Theme")),
+            content=ft.Column(
+                [theme_row(k, v) for k, v in THEMES.items()],
+                tight=True,
+                width=300,
+                spacing=2,
+            ),
+            actions=[ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: page.pop_dialog())],
+        )
+        page.show_dialog(dialog)
+
+    def open_language_dialog(e):
+        current = get_lang(page)
+
+        async def choose(code: str):
+            page.pop_dialog()
+            if code != current:
+                await apply_lang(page, code, api.user_id)
+                try:
+                    # must complete before we move on: the server is the source of
+                    # truth on next cold start (see main.py), so a language change
+                    # that isn't confirmed saved here can silently revert on relaunch
+                    await asyncio.to_thread(api.update_profile, language=code)
+                except Exception:
+                    _log.warning("could not sync language to backend", exc_info=True)
+                # rebuild the whole stack in the new language. page.navigate("/profile")
+                # would not work here: navigating to the current route makes Flet
+                # reuse the mounted view and skip the retranslated one.
+                reload = getattr(page, "reload_views", None)
+                if reload:
+                    reload()
+                else:
+                    page.navigate("/profile")
+
+        def lang_row(code: str, name: str) -> ft.Control:
+            selected = code == current
+            return ft.Container(
+                content=ft.Row(
+                    [
+                        flag_image(code, height=24),
+                        ft.Text(
+                            name,
+                            size=15,
+                            weight=ft.FontWeight.W_600 if selected else None,
+                            color=ft.Colors.PRIMARY if selected else None,
+                            expand=True,
+                        ),
+                        ft.Icon(ft.Icons.CHECK, size=18, color=ft.Colors.PRIMARY) if selected else ft.Container(),
+                    ],
+                    spacing=14,
+                ),
+                on_click=lambda e, c=code: page.run_task(choose, c),
+                ink=True,
+                border_radius=8,
+                padding=ft.Padding(left=8, right=8, top=10, bottom=10),
+            )
+
+        dialog = ft.AlertDialog(
+            title=ft.Text(_("Language")),
+            content=ft.Column(
+                [lang_row(code, name) for code, name in LANGUAGES.items()],
+                tight=True,
+                width=300,
+                spacing=2,
+            ),
+            actions=[ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: page.pop_dialog())],
+        )
+        page.show_dialog(dialog)
+
+    def open_change_password(e):
+        current_tf = ft.TextField(label=_("Current password"), password=True, can_reveal_password=True)
+        new_tf = ft.TextField(label=_("New password (min 8 chars)"), password=True, can_reveal_password=True)
+        err_text = ft.Text(color=ft.Colors.ERROR, visible=False)
+        save_btn = ft.IconButton(ft.Icons.CHECK, tooltip=_("Save"))
+
+        def on_saved():
+            page.pop_dialog()
+            notify(_("Password changed"))
+
+        def save(e):
+            run_action(
+                page,
+                api,
+                lambda: api.change_password(current_tf.value or "", new_tf.value or ""),
+                on_error=lambda msg: set_field_error(page, err_text, msg),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=on_saved,
+                busy_control=save_btn,
+            )
+
+        save_btn.on_click = save
+        dialog = ft.AlertDialog(
+            title=ft.Text(_("Change password")),
+            content=ft.Column([current_tf, new_tf, err_text], tight=True, width=320),
+            actions=[
+                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: page.pop_dialog()),
+                save_btn,
+            ],
+        )
+        page.show_dialog(dialog)
+
+    # ---------- layout ----------
+
+    def fill(user, s, social, server):
+        if user is None:
+            content.controls.append(ft.Text(_("Could not load profile"), color=ft.Colors.ERROR))
+            return
+
+        state["premium"] = bool(user.get("is_premium"))
+        state["progress_style"] = (
+            user.get("home_progress_style", DEFAULT_PROGRESS_STYLE) if state["premium"] else DEFAULT_PROGRESS_STYLE
+        )
+        shown = display_user(user)
+        foreground = ft.Column(
+            [
+                tappable_avatar(shown, 44, api, lambda e: page.navigate("/edit-profile")),
+                ft.Row(
+                    username_controls(shown, size=22, weight=ft.FontWeight.BOLD, badge_size=18, _=_),
+                    spacing=6,
+                    alignment=ft.MainAxisAlignment.CENTER,
+                ),
+                ft.Text(user["email"], size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=4,
+        )
+        header = profile_header_stack(shown, api, foreground)
+        content.controls.append(header)
+
+        numbers = []
+        if s is not None:
+            numbers += [
+                _count_col(str(s["total_items"]), _("Saved")),
+                _count_col(format_watch_time(s["total_watch_minutes"], _), _("Watched")),
+            ]
+        if social is not None:
+            numbers += [
+                _count_col(str(social["followers"]), _("Followers")),
+                _count_col(str(social["following"]), _("Following")),
+            ]
+        if numbers:
+            content.controls.append(
+                ft.Container(
+                    content=ft.Row(numbers, alignment=ft.MainAxisAlignment.SPACE_EVENLY),
+                    bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                    border_radius=12,
+                    padding=14,
+                )
+            )
+
+        # Language tile carries its own flag indicator instead of a chevron
+        lang_code = get_lang(page)
+        language_tile = ft.ListTile(
+            leading=ft.Icon(ft.Icons.TRANSLATE),
+            title=ft.Text(_("Language")),
+            subtitle=ft.Text(LANGUAGES[lang_code], size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+            trailing=flag_image(lang_code, height=22),
+            on_click=open_language_dialog,
+        )
+
+        content.controls.extend([
+            section(
+                _("Account"),
+                [
+                    tile(
+                        ft.Icons.PERSON_OUTLINE,
+                        _("Edit profile"),
+                        lambda e: page.navigate("/edit-profile"),
+                        subtitle=_("Name, email and photo"),
+                    ),
+                    tile(ft.Icons.LOCK_OUTLINE, _("Change password"), open_change_password),
+                    tile(
+                        ft.Icons.MOVE_TO_INBOX,
+                        _("Import from TV Time"),
+                        lambda e: page.navigate("/import-tvtime"),
+                        subtitle=_("Upload your GDPR export zip"),
+                    ),
+                    switch_tile(
+                        ft.Icons.HOME_OUTLINED,
+                        _("Open on Home"),
+                        _("Launch into Home instead of Library."),
+                        user.get("home_on_launch", True),
+                        lambda v: api.update_profile(home_on_launch=v),
+                    ),
+                ],
+            ),
+            section(
+                _("Premium"),
+                [
+                    tile(
+                        premium_icon(size=24),
+                        _("Premium"),
+                        lambda e: page.navigate("/premium"),
+                        subtitle=(
+                            _("Active until {date}").format(date=(user.get("premium_until") or "")[:10])
+                            if user.get("is_premium")
+                            else _("Badge, colors and custom posters")
+                        ),
+                    ),
+                ],
+            ),
+            section(
+                _("Social"),
+                [
+                    tile(ft.Icons.DYNAMIC_FEED, _("Activity feed"), lambda e: page.navigate("/social")),
+                    tile(ft.Icons.NOTIFICATIONS_NONE, _("Notifications"), lambda e: page.navigate("/notifications")),
+                ],
+            ),
+            section(
+                _("Appearance"),
+                [
+                    tile(
+                        ft.Icons.PALETTE_OUTLINED,
+                        _("Theme"),
+                        open_theme_dialog,
+                        subtitle=None if state["premium"] else _("Unlock more themes with Premium"),
+                    ),
+                    tile(
+                        ft.Icons.DONUT_LARGE_OUTLINED,
+                        _("Home progress style"),
+                        lambda e: page.navigate("/home-progress-style"),
+                        subtitle=(
+                            _(PROGRESS_STYLES[state["progress_style"]]["label"])
+                            if state["premium"]
+                            else _("Unlock more styles with Premium")
+                        ),
+                    ),
+                    switch_tile(
+                        ft.Icons.PLAY_CIRCLE_OUTLINE,
+                        _("Continue-watching hero"),
+                        _("Show a large featured card for your most recent watch at the top of Home."),
+                        user.get("home_hero_enabled", True),
+                        lambda v: (api.update_profile(home_hero_enabled=v), api.cache_invalidate("home")),
+                    ),
+                    switch_tile(
+                        ft.Icons.TRANSLATE,
+                        _("Show original titles"),
+                        _("Always show each title in its original language instead of yours."),
+                        user.get("show_original_titles", False),
+                        # picked at render time by library_view.shown_title() —
+                        # the next Library visit reflects it, no cache to bust
+                        lambda v: (api.update_profile(show_original_titles=v), set_show_original_titles(page, v)),
+                    ),
+                    language_tile,
+                ],
+            ),
+            section(
+                _("Session"),
+                [
+                    tile(
+                        ft.Icons.LOGOUT,
+                        _("Sign out"),
+                        lambda e: (api.logout(), page.navigate("/login")),
+                        trailing_chevron=False,
+                    ),
+                ],
+            ),
+            section(
+                _("About"),
+                [
+                    tile(
+                        ft.Icons.PHONE_ANDROID,
+                        _("App version"),
+                        None,
+                        subtitle=frontend_version(),
+                        trailing_chevron=False,
+                    ),
+                    tile(
+                        ft.Icons.DNS_OUTLINED,
+                        _("Server version"),
+                        None,
+                        subtitle=server["version"] if server else _("Unavailable"),
+                        trailing_chevron=False,
+                    ),
+                ],
+            ),
+        ])
+
+    def load():
+        cached = api.cache_get("profile")
+        if cached is not None:
+            content.controls.clear()
+            fill(*cached)  # paint the last-known profile instantly, then refresh below
+            page.update()
+
+        user = s = social = server = None
+        try:
+            user = api.me()
+        except ApiError as err:
+            if handle_401(page, api, err):
+                return
+        except Exception:
+            # fill() shows "Could not load profile" for whatever stayed None
+            _log.warning("profile load failed", exc_info=True)
+
+        if user is not None:
+            # stats, social counters and server info are independent of each
+            # other — fetch them at once so the wait is one round-trip, not three
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                stats_future = pool.submit(api.stats)
+                social_future = pool.submit(api.get_user, user["id"])
+                server_future = pool.submit(api.server_info)
+                try:
+                    s = stats_future.result()
+                except Exception:
+                    _log.warning("could not load stats for profile", exc_info=True)
+                try:
+                    social = social_future.result()
+                except Exception:
+                    _log.warning("could not load social counters for profile", exc_info=True)
+                try:
+                    server = server_future.result()
+                except Exception:
+                    _log.warning("could not load server info for profile", exc_info=True)
+
+        if user is None and cached is not None:
+            return  # keep showing the stale-but-valid profile rather than an error
+        if not api.cache_set_changed("profile", (user, s, social, server)) and cached is not None:
+            return  # unchanged data keeps the page already on screen
+        content.controls.clear()
+        fill(user, s, social, server)
+        page.update()
+
+    view = ft.View(
+        route="/profile",
+        appbar=ft.AppBar(leading=home_button(page, tooltip=_("Home")), title=ft.Text(_("Profile"))),
+        navigation_bar=build_navbar(page, 4),
+        controls=[content],
+        padding=16,
+    )
+    content.controls = [loading_row()]
+    page.run_thread(load)
+    return view

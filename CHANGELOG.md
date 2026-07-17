@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/17 12:35:05.793610 )
+[//]: # (+ Revised: 	2026/07/17 18:30:12.930928 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -23,6 +23,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Regrouped the flat `src/xoutaim_frontend/` root files and the flat `views/`
+  directory into Common-Closure-Principle subpackages (`i18n/`, `branding/`,
+  `views/auth/`, `views/home/`, `views/library/`, `views/title/`,
+  `views/profile/`, `views/social/`, `views/stats/`, `views/premium/`);
+  cross-cutting infra and shared widgets stay at their original root level
+  (see `docs/design-decisions.md`)
 - Extracted the three near-identical image-picker modules (`poster_picker.py`,
   `backdrop_picker.py`, `episode_still_picker.py`) into a shared
   `views/image_pickers.py` implementation

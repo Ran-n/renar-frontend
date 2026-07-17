@@ -8,7 +8,7 @@ Tests for the comments widget's pure helpers: collecting every author's
 avatar path across a nested reply tree (used to prefetch them in parallel).
 """
 
-from views.comments_widget import _avatar_paths
+from views.title.comments_widget import _avatar_paths
 
 
 def test_avatar_paths_flat_thread():

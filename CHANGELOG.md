@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/18 01:26:50.275047 )
+[//]: # (+ Revised: 	2026/07/18 01:32:40.357962 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -29,6 +29,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Home appbar logo enlarged (`logo(28)` → `logo(34)` in `home_view.py`) within its
+  existing 56×56 tap target
 - Project renamed from Xoutaim to Renar: package `xoutaim_frontend` →
   `renar_frontend`, PyPI/project name `xoutaim-frontend` → `renar-frontend`,
   Flet `product` "Xoutaim" → "Renar", and every `XOUTAIM_*` env var (frontend

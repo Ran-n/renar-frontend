@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/07/18 01:31:29.972074
+Revised: 2026/07/18 01:32:25.936191
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -590,7 +590,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/home",
         appbar=ft.AppBar(
-            leading=ft.Container(content=logo(28), width=56, height=56, alignment=ft.Alignment.CENTER),
+            leading=ft.Container(content=logo(34), width=56, height=56, alignment=ft.Alignment.CENTER),
             title=ft.Text(_("Home")),
             actions=[
                 ft.IconButton(

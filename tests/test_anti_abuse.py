@@ -2,13 +2,16 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.841369
-Revised: 2026/07/12 17:22:33.509187
+Revised: 2026/07/17 09:34:15.822520
 
 AbuseGuardMiddleware for the frontend's web server: a scaled-down mirror of
-xoutaim-backend's guard (honeypots + flood/soft-limit throttling), plus the
-push/preload of permabans and strikes to/from the backend's persisted state
-over /svc/bans and /svc/strikes.
+xoutaim-backend's guard (honeypots + flood/soft-limit throttling), plus
+sharing permabans and strikes with the backend's persisted state over
+/svc/bans and /svc/strikes (preloaded at startup, then re-pulled on a long
+interval — see _sync_once/_sync_loop).
 """
+
+import asyncio
 
 import pytest
 from fastapi import FastAPI
@@ -222,3 +225,72 @@ def test_preload_failure_starts_with_empty_ban_list(monkeypatch):
     monkeypatch.setattr(anti_abuse.httpx, "get", _raise)
     client = make_client()
     assert client.get("/").status_code == 200
+
+
+class _FakeBansResponse:
+    def __init__(self, ips, temp_bans):
+        self._body = {"ips": ips, "temp_bans": temp_bans}
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self._body
+
+
+def test_periodic_sync_picks_up_a_backend_only_permaban(monkeypatch):
+    """A ban recorded only on the backend (e.g. its own honeypot/admin
+    bait) *after* this process already started is picked up on the next
+    periodic sync, without a restart here."""
+    monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
+    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: _FakeBansResponse([], {}))
+    middleware = AbuseGuardMiddleware(app=lambda *a, **kw: None)
+    assert "203.0.113.30" not in middleware.permabanned  # not banned yet as of startup
+
+    # the backend bans it sometime after this process's startup preload
+    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: _FakeBansResponse(["203.0.113.30"], {}))
+    asyncio.run(middleware._sync_once())
+
+    assert "203.0.113.30" in middleware.permabanned
+
+
+def test_periodic_sync_never_shortens_a_known_temp_ban(monkeypatch):
+    """A stale periodic snapshot must only ever extend a temp ban this
+    process already knows about, never shorten it."""
+    monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
+    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: _FakeBansResponse([], {}))
+    middleware = AbuseGuardMiddleware(app=lambda *a, **kw: None)
+    middleware.banned_until["203.0.113.31"] = 9999999999.0  # fresher, longer, known locally
+
+    stale = {"203.0.113.31": 100.0}  # backend's snapshot is older/shorter
+    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: _FakeBansResponse([], stale))
+    asyncio.run(middleware._sync_once())
+
+    assert middleware.banned_until["203.0.113.31"] == 9999999999.0
+
+
+def test_periodic_sync_extends_an_unknown_temp_ban(monkeypatch):
+    monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
+    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: _FakeBansResponse([], {}))
+    middleware = AbuseGuardMiddleware(app=lambda *a, **kw: None)
+
+    fresh = {"203.0.113.32": 9999999999.0}
+    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: _FakeBansResponse([], fresh))
+    asyncio.run(middleware._sync_once())
+
+    assert middleware.banned_until["203.0.113.32"] == 9999999999.0
+
+
+def test_periodic_sync_failure_leaves_existing_state_untouched(monkeypatch):
+    monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
+
+    def _raise(*a, **kw):
+        raise anti_abuse.httpx.ConnectError("refused")
+
+    monkeypatch.setattr(anti_abuse.httpx, "get", _raise)
+
+    middleware = AbuseGuardMiddleware(app=lambda *a, **kw: None)
+    middleware.permabanned = {"203.0.113.33"}
+    asyncio.run(middleware._sync_once())
+
+    assert middleware.permabanned == {"203.0.113.33"}

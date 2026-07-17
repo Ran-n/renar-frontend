@@ -2,13 +2,17 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/07/16 09:54:36.304691
+Revised: 2026/07/17 09:34:16.082859
 
 Translation tables for the UI languages (see i18n.py).
 
-Keys are the English source strings exactly as they appear in the code;
-a missing key falls back to English at runtime. When adding or renaming
-a user-facing string, add/rename it in EVERY table below.
+Keys are the English source strings exactly as they appear in the code.
+English itself is a normal entry (EN, built below from the other tables'
+key set) rather than an implicit fallback of "no table found" — so it
+stays a first-class, swappable language if DEFAULT_LANG/the fallback ever
+changes to something other than English. When adding or renaming a
+user-facing string, add/rename it in EVERY table below (EN included, via
+the other tables' keys — see EN's definition).
 """
 
 GL = {
@@ -34,6 +38,8 @@ GL = {
     "Username": "Nome de usuario",
     "Email": "Correo electrónico",
     "Password (min 8 chars)": "Contrasinal (mín. 8 caracteres)",
+    "Invite code": "Código de convite",
+    "Registration is currently closed": "O rexistro está pechado neste momento",
     "Fill in all fields": "Enche todos os campos",
     "Cannot reach server — is the backend running?": "Non se pode conectar co servidor — está a funcionar o backend?",
     "Create account": "Crear conta",
@@ -518,6 +524,8 @@ PT = {
     "Username": "Nome de utilizador",
     "Email": "Email",
     "Password (min 8 chars)": "Palavra-passe (mín. 8 caracteres)",
+    "Invite code": "Código de convite",
+    "Registration is currently closed": "O registo está atualmente encerrado",
     "Fill in all fields": "Preencha todos os campos",
     "Cannot reach server — is the backend running?": ("Não foi possível ligar ao servidor — o backend está a correr?"),
     "Create account": "Criar conta",
@@ -1001,6 +1009,8 @@ ES = {
     "Username": "Nombre de usuario",
     "Email": "Correo electrónico",
     "Password (min 8 chars)": "Contraseña (mín. 8 caracteres)",
+    "Invite code": "Código de invitación",
+    "Registration is currently closed": "El registro está cerrado en este momento",
     "Fill in all fields": "Rellena todos los campos",
     "Cannot reach server — is the backend running?": (
         "No se puede conectar con el servidor — ¿está funcionando el backend?"
@@ -1485,6 +1495,8 @@ EO = {
     "Username": "Uzantnomo",
     "Email": "Retpoŝto",
     "Password (min 8 chars)": "Pasvorto (almenaŭ 8 signoj)",
+    "Invite code": "Invita kodo",
+    "Registration is currently closed": "Registriĝo estas nuntempe fermita",
     "Fill in all fields": "Plenigu ĉiujn kampojn",
     "Cannot reach server — is the backend running?": "Ne eblas atingi la servilon — ĉu la servilo funkcias?",
     "Create account": "Krei konton",
@@ -1940,7 +1952,13 @@ EO = {
     "No more episodes": "Ne plu da epizodoj",
 }
 
+# Identity table: every key already IS its own English text, by construction
+# (see module docstring) — this makes "en" a real, registered language
+# instead of relying on TRANSLATIONS.get() returning None for it.
+EN = {key: key for table in (GL, PT, ES, EO) for key in table}
+
 TRANSLATIONS = {
+    "en": EN,
     "gl": GL,
     "pt": PT,
     "es": ES,

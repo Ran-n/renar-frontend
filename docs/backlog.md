@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/07/16 09:54:35.727429 )
+[//]: # (+ Revised: 	2026/07/17 08:30:45.116110 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -68,6 +68,23 @@ half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
   surface — distinct from the existing single premium/verified badge
   rendered via `branding.py`'s `badge_icon()`/`premium_icon()` — blocked
   on the backend's `Achievement`/unlock data model landing first.
+
+## Admin / operations
+
+- **No admin panel for the frontend surface itself.** xoutaim-backend has
+  an admin panel (`routers/admin.py`) with a Site Settings page for
+  runtime toggles (e.g. `bans_check_enabled`, `episode_check_enabled`,
+  `film_check_enabled`), but xoutaim-frontend has nothing equivalent —
+  its own runtime knobs (`anti_abuse.py`'s `XOUTAIM_ABUSE_GUARD_ENABLED`,
+  `XOUTAIM_ABUSE_SYNC_INTERVAL_SECONDS`, rate/flood/ban thresholds) are
+  env-var-only, requiring a restart to change. Came up when considering
+  whether to toggle the frontend's hourly ban-list sync loop
+  (`AbuseGuardMiddleware._sync_loop`) from the backend's admin page —
+  decided against reaching across process boundaries for that (backend
+  admin shouldn't own behavior it doesn't run), which leaves no live
+  toggle for frontend-only settings today. Would need its own settings
+  store (this process has no DB of its own, per `anti_abuse.py`'s module
+  docstring) and its own protected admin surface.
 
 ## Login / register screen (`views/auth_views.py`)
 

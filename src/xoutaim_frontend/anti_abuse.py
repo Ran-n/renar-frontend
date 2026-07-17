@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.478655
-Revised: 2026/07/16 09:54:35.961773
+Revised: 2026/07/17 09:34:15.909224
 
 Scaled-down copy of xoutaim-backend's AbuseGuardMiddleware for this web
 server (a raw Flet/FastAPI app on its own port, scanned independently of
@@ -17,6 +17,22 @@ offenders — this process has no database of its own — so bans and strike
 counts survive a restart here and are shared with the API. If the backend
 is unreachable, both fall back to a local-only, non-persisted ban so the
 defense still works; it just isn't shared or remembered across a restart.
+
+The full ban list is pulled at startup (`_load_shared_state`, so a restart
+here doesn't grant amnesty to anything already known), then re-pulled on a
+long interval (default 60 minutes — see SYNC_INTERVAL_SECONDS) to catch a
+permaban recorded only on the backend (e.g. its own honeypot/admin bait)
+that this process was never told about directly. Permabans from that
+periodic refresh only ever get added, never removed — they don't expire,
+so staleness is harmless. Temp bans ride along in the same response at no
+extra cost, merged per-IP by taking whichever expiry is later (existing or
+incoming), so a stale periodic snapshot can only extend a temp ban this
+process already knows about, never shorten it.
+
+This is frontend-initiated (the backend never needs to know this surface
+exists), and unlike per-visitor checking, its cost is a fixed one call an
+hour, independent of how much traffic (including scanner/bot traffic) the
+frontend actually sees.
 """
 
 import asyncio
@@ -54,6 +70,11 @@ EXEMPT_IPS = frozenset(
 RATE_LIMIT_PER_MINUTE = _env_int("XOUTAIM_RATE_LIMIT_PER_MINUTE", 600)
 FLOOD_BAN_PER_MINUTE = _env_int("XOUTAIM_FLOOD_BAN_PER_MINUTE", 2000)
 BAN_MINUTES = _env_int("XOUTAIM_BAN_MINUTES", 60)
+# How often to re-pull the backend's permaban list after the initial
+# startup preload. Long by design: permabans never expire, so staleness is
+# free — this only bounds how long a backend-only ban (e.g. its own
+# honeypot/admin bait) takes to be discovered here.
+SYNC_INTERVAL_SECONDS = _env_int("XOUTAIM_ABUSE_SYNC_INTERVAL_SECONDS", 3600)
 
 # Same list the backend uses (see xoutaim_backend.security) — paths no real
 # Flet client ever requests. The app must never grow a real route that
@@ -156,9 +177,25 @@ class AbuseGuardMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.permabanned, self.banned_until = _load_shared_state()
         self.hits: dict[str, deque[float]] = defaultdict(deque)
+        self._sync_task: asyncio.Task | None = None
 
     def _client_ip(self, request: Request) -> str:
         return request.client.host if request.client else "unknown"
+
+    async def _sync_once(self) -> None:
+        try:
+            ips, temp_bans = await asyncio.to_thread(_load_shared_state)
+        except Exception:
+            _log.warning("periodic permaban sync failed", exc_info=True)
+            return
+        self.permabanned |= ips
+        for ip, until in temp_bans.items():
+            self.banned_until[ip] = max(until, self.banned_until.get(ip, 0.0))
+
+    async def _sync_loop(self) -> None:
+        while True:
+            await asyncio.sleep(SYNC_INTERVAL_SECONDS)
+            await self._sync_once()
 
     async def _permaban(self, ip: str, reason: str) -> None:
         self.permabanned.add(ip)
@@ -169,6 +206,9 @@ class AbuseGuardMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         if not ENABLED:
             return await call_next(request)
+
+        if self._sync_task is None:
+            self._sync_task = asyncio.create_task(self._sync_loop())
 
         ip = self._client_ip(request)
         if ip in EXEMPT_IPS:

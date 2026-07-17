@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/07/16 09:54:36.383414
+Revised: 2026/07/17 09:34:16.178479
 
 Login and registration views.
 """
@@ -220,6 +220,24 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
     login_button.on_click = do_login
     password.on_submit = do_login
 
+    register_link = ft.IconButton(
+        ft.Icons.PERSON_ADD,
+        tooltip=_("No account? Register"),
+        on_click=lambda e: page.navigate("/register"),
+    )
+
+    async def load_registration_visibility():
+        try:
+            status = await asyncio.to_thread(api.registration_status)
+        except Exception:
+            _log.warning("could not load registration status", exc_info=True)
+            return  # keep the link visible — a stale "closed" would just error on click
+        if not status.get("registration_open", True):
+            register_link.visible = False
+            page.update()
+
+    page.run_task(load_registration_visibility)
+
     form = ft.Column(
         [
             ft.GestureDetector(content=logo(96), on_tap=logo_tapped),
@@ -232,11 +250,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
             error_text,
             ft.Container(height=10),
             ft.Stack([login_button, loading_overlay]),
-            ft.IconButton(
-                ft.Icons.PERSON_ADD,
-                tooltip=_("No account? Register"),
-                on_click=lambda e: page.navigate("/register"),
-            ),
+            register_link,
         ],
         alignment=ft.MainAxisAlignment.CENTER,
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -280,6 +294,13 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         value=draft.get("password", ""),
         on_change=lambda e: _save_draft(page, "password", e.control.value),
     )
+    invite_code = ft.TextField(
+        label=_("Invite code"),
+        width=320,
+        visible=False,  # shown once registration-status confirms invite_only is on
+        value=draft.get("invite_code", ""),
+        on_change=lambda e: _save_draft(page, "invite_code", e.control.value),
+    )
     error_text = ft.Text(color=ft.Colors.ERROR, visible=False)
     register_button = primary_button(ft.Icons.APP_REGISTRATION, _("Register"), on_click=None)
     loading_ring = ft.ProgressRing(width=24, height=24, stroke_width=3, color=ft.Colors.ON_PRIMARY)
@@ -289,19 +310,47 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         username.disabled = busy
         email.disabled = busy
         password.disabled = busy
+        invite_code.disabled = busy
         register_button.disabled = busy
         register_button.icon_color = ft.Colors.TRANSPARENT if busy else None
         loading_overlay.visible = busy
         page.update()
 
+    async def load_registration_status():
+        try:
+            status = await asyncio.to_thread(api.registration_status)
+        except Exception:
+            _log.warning("could not load registration status", exc_info=True)
+            return  # keep the plain form — a stale invite_only=False is the safer default
+        if not status.get("registration_open", True):
+            set_field_error(page, error_text, _("Registration is currently closed"))
+            username.disabled = True
+            email.disabled = True
+            password.disabled = True
+            register_button.disabled = True
+            page.update()
+            return
+        if status.get("invite_only", False):
+            invite_code.visible = True
+            page.update()
+
     async def do_register(e):
         error_text.visible = False
-        if not username.value or not email.value or not password.value:
+        required = [username.value, email.value, password.value]
+        if invite_code.visible:
+            required.append(invite_code.value)
+        if not all(required):
             set_field_error(page, error_text, _("Fill in all fields"))
             return
         set_busy(True)
         try:
-            await asyncio.to_thread(api.register, username.value.strip(), email.value.strip(), password.value)
+            await asyncio.to_thread(
+                api.register,
+                username.value.strip(),
+                email.value.strip(),
+                password.value,
+                invite_code.value.strip() if invite_code.visible else None,
+            )
             await asyncio.to_thread(api.login, username.value.strip(), password.value)
             await ft.SharedPreferences().set("xoutaim.token", api.token)
             await asyncio.to_thread(api.me)  # side-effect: populates api.user_id
@@ -335,6 +384,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
             username,
             email,
             password,
+            invite_code,
             error_text,
             ft.Container(height=10),
             ft.Stack([register_button, loading_overlay]),
@@ -343,6 +393,8 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         alignment=ft.MainAxisAlignment.CENTER,
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
     )
+
+    page.run_task(load_registration_status)
 
     return ft.View(
         route="/register",

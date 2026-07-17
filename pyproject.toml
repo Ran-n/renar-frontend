@@ -1,6 +1,6 @@
 [project]
 name = "xoutaim-frontend"
-version = "0.2.0"
+version = "0.3.0"
 description = "Flet app (desktop, web and mobile) for Xoutaim — your personal media tracker."
 readme = "README.md"
 authors = [{ name = "Ran#" }]
@@ -34,7 +34,7 @@ dev = ["pytest>=8", "flet-web==0.85.*"]
 
 [tool.flet]
 product = "Xoutaim"
-org = "com.xoutaim"
+org = "com.breren"
 
 [tool.flet.app]
 path = "src/xoutaim_frontend"

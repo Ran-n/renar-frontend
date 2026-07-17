@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/07/16 09:54:36.055288
+Revised: 2026/07/17 09:34:15.996674
 
 HTTP client for the Xoutaim backend API.
 """
@@ -305,12 +305,17 @@ class ApiClient:
 
     # ---------- auth ----------
 
-    def register(self, username: str, email: str, password: str) -> dict:
-        return self._request(
-            "POST",
-            "/auth/register",
-            json={"username": username, "email": email, "password": password},
-        )
+    def register(self, username: str, email: str, password: str, invite_code: str | None = None) -> dict:
+        payload = {"username": username, "email": email, "password": password}
+        if invite_code:
+            payload["invite_code"] = invite_code
+        return self._request("POST", "/auth/register", json=payload)
+
+    def registration_status(self) -> dict:
+        """Unauthenticated: {registration_open, invite_only} — lets the
+        signup screen decide whether to show an invite-code field before
+        the user submits anything."""
+        return self._request("GET", "/auth/registration-status")
 
     def login(self, username: str, password: str) -> None:
         data = self._request(

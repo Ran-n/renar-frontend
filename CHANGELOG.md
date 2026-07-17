@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/16 09:54:35.477528 )
+[//]: # (+ Revised: 	2026/07/17 09:33:50.790211 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-07-17
+
 ### Added
 
 - Welcome onboarding tour (`welcome_view.py`) shown once after first login/registration,
@@ -19,11 +21,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Server-side paginated library and following/followers fetches (`limit`/`offset`/
   `favorites_only`); `fill_chunked` gained `load_more`/`suffix` params to support it
 - Secret server-address gesture on the login screen (rapid logo taps reveals/hides it)
+- Periodic permaban re-sync loop (`anti_abuse.py`): `_sync_loop` re-pulls the backend's
+  ban list every `XOUTAIM_ABUSE_SYNC_INTERVAL_SECONDS` (default 3600 s) so a ban recorded
+  only on the backend after this process started is picked up without a restart; merge is
+  additive-only (permabans never removed, temp-ban expiry takes the later of local vs.
+  incoming)
+- Invite-only registration gate: `register_view` calls `registration_status()` on load and
+  shows an `invite_code` field when `invite_only` is set; the login screen's Register link
+  is hidden when `registration_open=false`
+- `ApiClient.registration_status()` — unauthenticated `GET /auth/registration-status`,
+  used to gate the signup form before the user submits anything
+- English (`en`) registered as a first-class language in `translations.py` via an identity
+  table (`EN = {key: key …}`) so the fallback locale is swappable rather than implicit
+- Four `_sync_once`/merge-semantics tests in `tests/test_anti_abuse.py`: picks up a
+  backend-only permaban, never shortens a known temp ban, extends an unknown temp ban,
+  tolerates a sync failure without touching existing state
 
 ### Changed
 
 - Ranking label and rank-badge lock state now driven by the backend's ranking
   metrics response instead of hardcoded strings
+- Flet app org identifier renamed `com.xoutaim` → `com.breren` in `pyproject.toml`
+- `ApiClient.register()` now accepts an optional `invite_code` keyword arg, forwarded in
+  the JSON body only when set
 
 ## [0.2.0] - 2026-07-15
 

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/17 09:33:50.790211 )
+[//]: # (+ Revised: 	2026/07/17 12:35:05.793610 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Disabled register button now renders visually greyed out instead of looking enabled
+  (`auth_views.py`)
+- Library-key prefetch and stats-ranking fetch failures are now logged instead of being
+  silently swallowed (`explore_view.py`, `stats_view.py`)
+- `lazy_list.py` no longer aborts an entire batch render when a single row builder raises;
+  the failing item is logged and skipped
+
+### Changed
+
+- Extracted the three near-identical image-picker modules (`poster_picker.py`,
+  `backdrop_picker.py`, `episode_still_picker.py`) into a shared
+  `views/image_pickers.py` implementation
+- Extracted duplicated avatar-display and follow-button logic out of `profile_view.py`,
+  `edit_profile_view.py`, `user_profile_view.py`, and `social_view.py` into shared
+  `branding.tappable_avatar()` and `views/ui.make_follow_button()` helpers
+
+### Added
+
+- Unit tests for `image_meta.py` and the pan/crop arithmetic in `image_position_dialog.py`
 
 ## [0.3.0] - 2026-07-17
 

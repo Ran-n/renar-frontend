@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.642563
-Revised: 2026/07/16 09:54:37.825559
+Revised: 2026/07/17 10:14:41.752820
 
 Public profile of another user: info, follow button, their library.
 """
@@ -17,7 +17,7 @@ from i18n import tr
 from media_labels import TYPE_ICONS, status_label
 from views.lazy_list import fill_chunked
 from views.stats_shared import format_watch_time
-from views.ui import back_button, handle_401, loading_row, make_notifier, poster_image, run_action
+from views.ui import back_button, handle_401, loading_row, make_follow_button, make_notifier, poster_image
 
 _log = logging.getLogger(__name__)
 
@@ -70,31 +70,17 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
 
-        follow_btn = ft.IconButton(
-            ft.Icons.CHECK_CIRCLE if user["is_following"] else ft.Icons.ADD_CIRCLE_OUTLINE,
-            tooltip=_("Unfollow") if user["is_following"] else _("Follow"),
+        follow_btn = make_follow_button(
+            user,
+            user_id,
+            api,
+            page,
+            _,
+            notify,
+            load,
             icon_color=ft.Colors.PRIMARY,
             visible=not user["is_me"],
         )
-
-        def do_toggle():
-            if user["is_following"]:
-                api.unfollow(user_id)
-            else:
-                api.follow(user_id)
-
-        def toggle_follow(e):
-            run_action(
-                page,
-                api,
-                do_toggle,
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=load,
-                busy_control=follow_btn,
-            )
-
-        follow_btn.on_click = toggle_follow
 
         header_col = ft.Column(
             [

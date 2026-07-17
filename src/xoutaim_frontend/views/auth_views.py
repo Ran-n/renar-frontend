@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/07/17 09:34:16.178479
+Revised: 2026/07/17 10:03:29.308040
 
 Login and registration views.
 """
@@ -328,6 +328,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
             email.disabled = True
             password.disabled = True
             register_button.disabled = True
+            register_button.opacity = 0.5
             page.update()
             return
         if status.get("invite_only", False):

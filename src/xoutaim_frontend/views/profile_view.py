@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/07/16 09:54:37.174514
+Revised: 2026/07/17 10:14:41.612022
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 import flet as ft
 
 from api_client import ApiClient, ApiError, frontend_version
-from branding import avatar, display_user, premium_icon, profile_header_stack, username_controls
+from branding import display_user, premium_icon, profile_header_stack, tappable_avatar, username_controls
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
 from themes import DEFAULT_PROGRESS_STYLE, PROGRESS_STYLES, THEMES, apply_theme, get_theme
 from views.nav import build_navbar
@@ -143,9 +143,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                             size=15,
                             weight=ft.FontWeight.W_600 if selected else None,
                             color=(
-                                ft.Colors.PRIMARY
-                                if selected
-                                else (ft.Colors.ON_SURFACE_VARIANT if locked else None)
+                                ft.Colors.PRIMARY if selected else (ft.Colors.ON_SURFACE_VARIANT if locked else None)
                             ),
                             expand=True,
                         ),
@@ -276,11 +274,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         shown = display_user(user)
         foreground = ft.Column(
             [
-                ft.GestureDetector(
-                    content=avatar(shown, 44, api),
-                    on_tap=lambda e: page.navigate("/edit-profile"),
-                    mouse_cursor=ft.MouseCursor.CLICK,
-                ),
+                tappable_avatar(shown, 44, api, lambda e: page.navigate("/edit-profile")),
                 ft.Row(
                     username_controls(shown, size=22, weight=ft.FontWeight.BOLD, badge_size=18, _=_),
                     spacing=6,

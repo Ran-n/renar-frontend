@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.097455
-Revised: 2026/07/16 09:54:36.537852
+Revised: 2026/07/17 10:14:41.682709
 
 Edit profile page: avatar with camera badge, name and email fields.
 """
@@ -13,7 +13,7 @@ import logging
 import flet as ft
 
 from api_client import ApiClient, ApiError
-from branding import avatar, primary_button
+from branding import primary_button, tappable_avatar
 from i18n import tr
 from views.image_position_dialog import open_position_dialog
 from views.ui import (
@@ -157,28 +157,11 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def build():
         user = state["user"]
-        avatar_stack = ft.Stack(
-            [
-                avatar(user, 56, api),
-                ft.Container(
-                    content=ft.Icon(ft.Icons.PHOTO_CAMERA, size=18, color=ft.Colors.ON_PRIMARY),
-                    width=36,
-                    height=36,
-                    bgcolor=ft.Colors.PRIMARY,
-                    border_radius=18,
-                    alignment=ft.Alignment.CENTER,
-                    right=0,
-                    bottom=0,
-                ),
-            ],
-            width=112,
-            height=112,
-        )
         username_tf.value = user["username"]
         email_tf.value = user["email"]
         content.controls = [
             ft.Container(height=12),
-            ft.GestureDetector(content=avatar_stack, on_tap=pick_photo, mouse_cursor=ft.MouseCursor.CLICK),
+            tappable_avatar(user, 56, api, pick_photo, camera_badge=True),
             photo_status,
             username_tf,
             email_tf,

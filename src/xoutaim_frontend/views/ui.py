@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/07/16 09:54:37.662146
+Revised: 2026/07/17 10:14:41.540446
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -356,6 +356,53 @@ def corner_edit_button(icon: str, tooltip: str, on_click, **position) -> ft.Cont
         content=ft.Icon(icon, color=ft.Colors.WHITE, size=13),
         **position,
     )
+
+
+def make_follow_button(
+    user: dict,
+    user_id: int,
+    api: ApiClient,
+    page: ft.Page,
+    _,
+    notify,
+    on_done,
+    *,
+    icon_color: str | None = None,
+    visible: bool = True,
+) -> ft.IconButton:
+    """Follow/unfollow toggle button for a user, pre-wired with toggle logic.
+
+    ``on_done`` is called (no arguments) after the API call succeeds — typically
+    a list-refresh or a full view reload. Shared by user_profile_view and the
+    social view's user-tile so the icon selection, tooltip, and busy-guard are
+    defined in one place.
+    """
+    btn = ft.IconButton(
+        ft.Icons.CHECK_CIRCLE if user["is_following"] else ft.Icons.ADD_CIRCLE_OUTLINE,
+        tooltip=_("Unfollow") if user["is_following"] else _("Follow"),
+        icon_color=icon_color,
+        visible=visible,
+    )
+
+    def do_toggle():
+        if user["is_following"]:
+            api.unfollow(user_id)
+        else:
+            api.follow(user_id)
+
+    def on_click(e):
+        run_action(
+            page,
+            api,
+            do_toggle,
+            on_error=lambda msg: notify(msg, error=True),
+            unreachable_msg=_("Cannot reach server"),
+            on_success=on_done,
+            busy_control=btn,
+        )
+
+    btn.on_click = on_click
+    return btn
 
 
 def open_alternate_image_picker(

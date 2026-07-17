@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/17 00:00:00.000000
+Revised: 2026/07/17 10:03:29.588418
+
 Pixel dimensions of an uploaded image, read from its header only (no full
 decode, no Pillow dependency — the frontend ships to mobile via flet build,
 which does not guarantee wheels for C-extension packages). Used to size the

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/07/13 13:34:19.188926
+Revised: 2026/07/17 10:14:41.469633
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -171,6 +171,43 @@ def display_user(user: dict) -> dict:
     if user.get("is_premium", True):
         return user
     return {**user, "ring_color": None, "name_color": None, "background": None}
+
+
+def tappable_avatar(user: dict, radius: int, api, on_tap, *, camera_badge: bool = False) -> object:
+    """Avatar wrapped in a GestureDetector for tap-to-edit interactions.
+
+    Pass ``camera_badge=True`` (edit-profile view) to overlay a camera icon in
+    the bottom-right corner so the tap affordance is visually obvious. Badge
+    dimensions are derived from ``radius`` so the proportions stay consistent
+    across different avatar sizes.
+    """
+    import flet as ft
+
+    pic = avatar(user, radius, api)
+    if camera_badge:
+        badge_size = max(24, round(radius * 0.64))
+        pic = ft.Stack(
+            [
+                pic,
+                ft.Container(
+                    content=ft.Icon(
+                        ft.Icons.PHOTO_CAMERA,
+                        size=round(badge_size * 0.5),
+                        color=ft.Colors.ON_PRIMARY,
+                    ),
+                    width=badge_size,
+                    height=badge_size,
+                    bgcolor=ft.Colors.PRIMARY,
+                    border_radius=badge_size // 2,
+                    alignment=ft.Alignment.CENTER,
+                    right=0,
+                    bottom=0,
+                ),
+            ],
+            width=radius * 2,
+            height=radius * 2,
+        )
+    return ft.GestureDetector(content=pic, on_tap=on_tap, mouse_cursor=ft.MouseCursor.CLICK)
 
 
 def profile_header_stack(user: dict, api, foreground, padding=None) -> object:

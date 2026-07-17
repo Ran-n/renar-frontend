@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.091201
-Revised: 2026/07/16 09:54:37.332508
+Revised: 2026/07/17 10:14:41.822716
 
 Social view: activity feed of followed users, user search, following list.
 """
@@ -17,7 +17,7 @@ from branding import avatar, badge_icon, username_controls
 from i18n import tr
 from media_labels import status_verb
 from views.lazy_list import fill_chunked
-from views.ui import handle_401, loading_row, make_notifier, open_user_profile, poster_image, run_action
+from views.ui import handle_401, loading_row, make_follow_button, make_notifier, open_user_profile, poster_image
 
 _log = logging.getLogger(__name__)
 
@@ -112,28 +112,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
     # ---------- find / follow ----------
 
     def user_tile(u: dict, on_done) -> ft.ListTile:
-        def do_toggle():
-            if u["is_following"]:
-                api.unfollow(u["id"])
-            else:
-                api.follow(u["id"])
-
-        def toggle(e):
-            run_action(
-                page,
-                api,
-                do_toggle,
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=on_done,
-                busy_control=button,
-            )
-
-        button = ft.IconButton(
-            ft.Icons.CHECK_CIRCLE if u["is_following"] else ft.Icons.ADD_CIRCLE_OUTLINE,
-            tooltip=_("Unfollow") if u["is_following"] else _("Follow"),
-            on_click=toggle,
-        )
+        button = make_follow_button(u, u["id"], api, page, _, notify, on_done)
 
         return ft.ListTile(
             leading=avatar(u, 20, api),

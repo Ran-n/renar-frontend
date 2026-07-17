@@ -2,12 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/07/16 09:54:36.688324
+Revised: 2026/07/17 10:03:29.380699
 
 Explore view: trending/popular films & shows (TMDB) and books (Open Library), one-tap add.
 """
 
-import contextlib
 import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -433,9 +432,11 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         # doubles poster prefetch work) to fix a state that self-corrects the
         # moment the real fetch below completes and re-renders anyway.
         if not state["library_keys_loaded"]:
-            with contextlib.suppress(Exception):
+            try:
                 state["library_keys"] = {item_key(m) for m in api.list_media()}
                 state["library_keys_loaded"] = True
+            except Exception:
+                _log.warning("could not load library keys for 'already added' icons", exc_info=True)
         try:
             query = (search_field.value or "").strip()
             if state["media_type"] == "youtube":

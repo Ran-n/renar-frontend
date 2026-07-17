@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/17 00:00:00.000000
+Revised: 2026/07/17 10:14:41.891192
+
 Position picker: lets the user drag an oversized image within a fixed-aspect
 frame before it's uploaded, so they choose what part survives the server's
 center-crop-and-thumbnail step (avatar is square, background is an 8:3
@@ -25,6 +29,50 @@ FRAME_WIDTH = 280
 
 def _clamp(v: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, v))
+
+
+def _compute_display(
+    img_w: int,
+    img_h: int,
+    frame_w: float,
+    frame_h: float,
+) -> tuple[float, float, float, float, float]:
+    """Return ``(scale, disp_w, disp_h, max_off_x, max_off_y)``.
+
+    ``scale`` is the minimum zoom needed to cover the frame on both axes.
+    ``max_off_x / max_off_y`` are how far the panned image can travel before
+    one edge would leave the frame empty — used both for the initial centered
+    offset and the pan-clamp limits.
+    """
+    scale = max(frame_w / img_w, frame_h / img_h)
+    disp_w = img_w * scale
+    disp_h = img_h * scale
+    max_off_x = max(disp_w - frame_w, 0.0)
+    max_off_y = max(disp_h - frame_h, 0.0)
+    return scale, disp_w, disp_h, max_off_x, max_off_y
+
+
+def _compute_crop(
+    ox: float,
+    oy: float,
+    scale: float,
+    img_w: int,
+    img_h: int,
+    frame_w: float,
+    frame_h: float,
+) -> dict:
+    """Return fractional crop rect ``{"x", "y", "w", "h"}`` from the current pan offset.
+
+    All values are in the [0, 1] range relative to the original image
+    dimensions; the backend passes them directly to Pillow's crop call after
+    multiplying by pixel dimensions.
+    """
+    return {
+        "x": _clamp(-ox / scale / img_w, 0.0, 1.0),
+        "y": _clamp(-oy / scale / img_h, 0.0, 1.0),
+        "w": _clamp((frame_w / scale) / img_w, 0.0001, 1.0),
+        "h": _clamp((frame_h / scale) / img_h, 0.0001, 1.0),
+    }
 
 
 def open_position_dialog(
@@ -67,11 +115,7 @@ def open_position_dialog(
     frame_w = float(FRAME_WIDTH)
     frame_h = frame_w / aspect
 
-    scale = max(frame_w / img_w, frame_h / img_h)
-    disp_w = img_w * scale
-    disp_h = img_h * scale
-    max_off_x = max(disp_w - frame_w, 0.0)
-    max_off_y = max(disp_h - frame_h, 0.0)
+    scale, disp_w, disp_h, max_off_x, max_off_y = _compute_display(img_w, img_h, frame_w, frame_h)
 
     if max_off_x < 1 and max_off_y < 1:
         # Aspect already matches the frame almost exactly — nothing to pan.
@@ -142,12 +186,7 @@ def open_position_dialog(
     )
 
     def save(e):
-        crop = {
-            "x": _clamp(-state["ox"] / scale / img_w, 0.0, 1.0),
-            "y": _clamp(-state["oy"] / scale / img_h, 0.0, 1.0),
-            "w": _clamp((frame_w / scale) / img_w, 0.0001, 1.0),
-            "h": _clamp((frame_h / scale) / img_h, 0.0001, 1.0),
-        }
+        crop = _compute_crop(state["ox"], state["oy"], scale, img_w, img_h, frame_w, frame_h)
         page.pop_dialog()
         on_confirm(raw, crop)
 

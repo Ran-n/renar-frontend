@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.234829
-Revised: 2026/07/16 09:54:37.491552
+Revised: 2026/07/17 10:03:29.450110
 
 Stats overview: watch time at a glance, with links into detail pages.
 """
 
+import logging
 import threading
 
 import flet as ft
@@ -18,6 +19,8 @@ from themes import accents
 from views.nav import build_navbar
 from views.stats_shared import format_watch_time, load_stats, nav_link_row, standing_phrase, stat_card
 from views.ui import home_button, loading_row
+
+_log = logging.getLogger(__name__)
 
 
 def _fill_rank_badge(badge: ft.Container, r: dict | None, _, on_click_locked) -> None:
@@ -120,6 +123,7 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             return None if err.status_code == 403 else _SKIP  # 403 = not premium, show locked teaser
         except Exception:
+            _log.warning("ranking fetch failed", exc_info=True)
             return _SKIP
 
     def apply_ranking(r) -> None:

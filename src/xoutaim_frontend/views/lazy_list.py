@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/07/16 09:54:36.839281
+Revised: 2026/07/17 10:03:29.519636
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -12,11 +12,14 @@ the user scrolls near the bottom. Combined with the disk caches this means a
 first launch downloads a screenful, not the whole library.
 """
 
+import logging
 import threading
 
 import flet as ft
 
 from api_client import ApiClient
+
+_log = logging.getLogger(__name__)
 
 CHUNK_SIZE = 30
 _PRELOAD_PX = 900  # start building the next chunk this far above the bottom
@@ -104,7 +107,12 @@ def fill_chunked(
                 api.prefetch_posters([it.get("poster_url") for it in batch], size=poster_size)
                 # build before advancing: if a row builder raises, the batch
                 # is not marked consumed and the next scroll retries it
-                rows = [row_builder(it) for it in batch]
+                rows = []
+                for it in batch:
+                    try:
+                        rows.append(row_builder(it))
+                    except Exception:
+                        _log.error("row_builder raised for item %r", it, exc_info=True)
                 if column._lazy_generation != generation:
                     return  # a newer fill replaced the list while we built
                 next_index[0] += len(batch)

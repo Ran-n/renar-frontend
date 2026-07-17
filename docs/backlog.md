@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/07/17 08:30:45.116110 )
+[//]: # (+ Revised: 	2026/07/17 19:31:12.120903 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -19,6 +19,25 @@ half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
   parallelize per-item requests (e.g. one request per row/poster), and
   cache images and rarely-changing lookups client-side. Backend-side
   latency has its own entry in xoutaim-backend's `docs/backlog.md`.
+
+  **Done:** the backend's `list_media` no longer returns the caller's whole
+  library unbounded by default (see xoutaim-backend's `docs/backlog.md`).
+  Fixing that required updating three frontend call sites that relied on
+  the old unbounded default:
+  - `explore_view.py`'s "already in my library" icon check now calls the
+    new `api.list_media_keys()` (`GET /media/keys`) instead of
+    `api.list_media()` — same full-library coverage, much smaller payload.
+  - `title_view.py`'s `load()` now calls `api.get_media_by_tmdb(media_type,
+    tmdb_id)` (`GET /media/by_tmdb`) instead of fetching the whole library
+    and scanning it for a `tmdb_id` match.
+  - `home_view.py`'s "continue watching" row now passes `limit=6` (the most
+    it ever renders) to `list_media(status_filter="watching")` instead of
+    letting the default hand back everything.
+
+  `library_view.py` already paginated (`_PAGE_SIZE = 60`, matches the
+  backend's new default) and needed no change. The rest of this item —
+  skeleton/cached-first rendering, request batching, image caching — is
+  still open.
 
 ## Next iteration: new trackable media types
 
@@ -123,9 +142,11 @@ half of a gap tracked in xoutaim-backend's `docs/backlog.md`.
 
 ## Publishing (app stores, web, going public)
 
-Not yet scheduled. General launch prep (domain, HTTPS, privacy policy,
-payments, hosting) is tracked in xoutaim-backend's `docs/backlog.md`; this
-is the store-packaging half.
+Not yet scheduled. General launch prep (HTTPS, privacy policy, payments,
+hosting) is tracked in xoutaim-backend's `docs/backlog.md`; this is the
+store-packaging half. Domain (`breren.com`) is registered; this app's
+subdomain isn't picked yet since the app is being renamed away from
+"xoutaim".
 
 - **Android release build/signing not set up.** Google Play wants an
   `.aab`, not the `.apk` used for ad-hoc distribution today (see the
@@ -143,9 +164,10 @@ is the store-packaging half.
 - **Web build isn't hosted anywhere yet.** `flet-web` is already wired for
   local `flet run --web`/`serve_web.py` (see the dependency-group comment
   in `pyproject.toml:24-32`), but `flet build web` output has never been
-  deployed. Needs a static host behind the future domain (e.g.
-  `app.<domain>`) pointed at the production backend, not localhost —
-  blocked on the domain/HTTPS items in the backend backlog.
+  deployed. Needs a static host behind the app's future subdomain on
+  `breren.com` (e.g. `app.<subdomain>.breren.com`) pointed at the
+  production backend, not localhost — blocked on the subdomain name
+  (pending the app rename) and the HTTPS item in the backend backlog.
 
 - **No store listing assets exist.** Icon, feature graphic, phone/tablet
   screenshots, short/long descriptions, and Google's content-rating

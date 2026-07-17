@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/17 23:13:48.975998
+Revised: 2026/07/17 23:13:49.059411
+
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
 
@@ -562,7 +566,11 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
                 "season_color": user.get("home_season_color") if premium else None,
                 "series_color": user.get("home_series_color") if premium else None,
             }
-            items = api.list_media(status_filter="watching")
+            # 6 is the most this view ever renders (hero + 3 "also in
+            # progress", or up to 6 rows with the hero off) — matches the
+            # backend's now-default-limited list_media 1:1 instead of
+            # relying on it to hand back the whole library and slicing here.
+            items = api.list_media(status_filter="watching", limit=6)
         except ApiError as err:
             if handle_401(page, api, err):
                 return

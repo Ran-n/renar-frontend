@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/07/17 14:34:48.680125
+Revised: 2026/07/17 23:13:49.253463
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -819,11 +819,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             if ctx.get("item_id"):
                 state["item"] = api.get_media(ctx["item_id"])
             elif state["catalog"].get("tmdb_id"):
-                library = api.list_media(media_type=media_type())
-                state["item"] = next(
-                    (it for it in library if it.get("tmdb_id") == state["catalog"]["tmdb_id"]),
-                    None,
-                )
+                state["item"] = api.get_media_by_tmdb(media_type(), state["catalog"]["tmdb_id"])
         except ApiError as err:
             if handle_401(page, api, err):
                 return

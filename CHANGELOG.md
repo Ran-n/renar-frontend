@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/17 18:30:12.930928 )
+[//]: # (+ Revised: 	2026/07/17 23:13:12.708273 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+
+- `ApiClient.list_media_keys()`/`get_media_by_tmdb()` (`GET /media/keys`, `GET /media/by_tmdb`)
+- Edit profile: username and email each get their own inline save button instead of only
+  a combined "Save changes" (`edit_profile_view.py`)
 
 ### Fixed
 
@@ -22,6 +28,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the failing item is logged and skipped
 
 ### Changed
+
+- `explore_view.py`'s "already in my library" check now uses `list_media_keys()` instead
+  of fetching the whole library via `list_media()`; `title_view.py`'s detail lookup now
+  uses `get_media_by_tmdb()` instead of scanning the whole library for a `tmdb_id` match;
+  `home_view.py`'s "continue watching" row now passes `limit=6` — all three needed
+  updating once the backend's `list_media` stopped defaulting to unbounded (see
+  xoutaim-backend's CHANGELOG)
 
 - Regrouped the flat `src/xoutaim_frontend/` root files and the flat `views/`
   directory into Common-Closure-Principle subpackages (`i18n/`, `branding/`,

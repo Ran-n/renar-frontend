@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/07/17 09:34:15.996674
+Revised: 2026/07/17 20:11:30.529830
 
 HTTP client for the Xoutaim backend API.
 """
@@ -426,6 +426,17 @@ class ApiClient:
         if offset:
             params["offset"] = offset
         return self._request("GET", "/media", params=params)
+
+    def list_media_keys(self) -> list[dict]:
+        return self._request("GET", "/media/keys")
+
+    def get_media_by_tmdb(self, media_type: str, tmdb_id: int) -> dict | None:
+        try:
+            return self._request("GET", "/media/by_tmdb", params={"media_type": media_type, "tmdb_id": tmdb_id})
+        except ApiError as err:
+            if err.status_code == 404:
+                return None
+            raise
 
     def tmdb_search(self, query: str, media_type: str, language: str = "en") -> list[dict]:
         return self._request(

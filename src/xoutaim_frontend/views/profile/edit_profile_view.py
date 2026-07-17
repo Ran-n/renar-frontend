@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.097455
-Revised: 2026/07/17 14:34:50.227686
+Revised: 2026/07/17 19:50:38.031878
 
 Edit profile page: avatar with camera badge, name and email fields.
 """
@@ -41,9 +41,42 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     notify = make_notifier(page)
 
-    username_tf = ft.TextField(label=_("Username"), width=340)
-    email_tf = ft.TextField(label=_("Email"), width=340)
     photo_status = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+
+    def field_row(label: str, field_name: str) -> tuple[ft.TextField, ft.Row]:
+        """A field with its own inline save button, so username/email can be
+        saved one at a time instead of only via the combined "Save changes" button."""
+        tf = ft.TextField(label=label, expand=True)
+        save_icon = ft.IconButton(ft.Icons.CHECK, tooltip=_("Save"), disabled=True)
+
+        def on_change(e):
+            save_icon.disabled = (tf.value or "").strip() == (state["user"].get(field_name) or "")
+            page.update()
+
+        def on_field_saved():
+            state["user"][field_name] = (tf.value or "").strip()
+            save_icon.disabled = True
+            page.update()
+            notify(_("Saved"))
+
+        def save_field(e):
+            value = (tf.value or "").strip() or None
+            run_action(
+                page,
+                api,
+                lambda: api.update_profile(**{field_name: value}),
+                on_error=lambda msg: notify(msg, error=True),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=on_field_saved,
+                busy_control=save_icon,
+            )
+
+        tf.on_change = on_change
+        save_icon.on_click = save_field
+        return tf, ft.Row([tf, save_icon], alignment=ft.MainAxisAlignment.CENTER, width=340)
+
+    username_tf, username_row = field_row(_("Username"), "username")
+    email_tf, email_row = field_row(_("Email"), "email")
 
     def set_status(msg: str, error: bool = False):
         photo_status.value = msg
@@ -163,8 +196,8 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             ft.Container(height=12),
             tappable_avatar(user, 56, api, pick_photo, camera_badge=True),
             photo_status,
-            username_tf,
-            email_tf,
+            username_row,
+            email_row,
             ft.Container(height=4),
             save_btn,
             ft.Container(height=40),

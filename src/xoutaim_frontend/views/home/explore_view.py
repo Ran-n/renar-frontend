@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/07/17 14:34:47.924895
+Revised: 2026/07/17 23:13:49.174303
 
 Explore view: trending/popular films & shows (TMDB) and books (Open Library), one-tap add.
 """
@@ -433,7 +433,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         # moment the real fetch below completes and re-renders anyway.
         if not state["library_keys_loaded"]:
             try:
-                state["library_keys"] = {item_key(m) for m in api.list_media()}
+                state["library_keys"] = {item_key(m) for m in api.list_media_keys()}
                 state["library_keys_loaded"] = True
             except Exception:
                 _log.warning("could not load library keys for 'already added' icons", exc_info=True)

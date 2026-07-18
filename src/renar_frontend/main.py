@@ -86,12 +86,12 @@ from views.title.title_view import title_view
 
 async def main(page: ft.Page):
     page.title = "Renar"
+    # load_saved_theme -> apply_theme also sets page.window.icon to match
+    # the selected theme's light/dark mode.
     await load_saved_theme(page)
     await load_saved_lang(page)
     page.window.width = 480
     page.window.height = 850
-    # Windows only accepts .ico here; a .png is silently ignored.
-    page.window.icon = os.path.join(os.path.dirname(__file__), "assets", "icon.ico")
 
     api = ApiClient(base_url=os.environ.get("RENAR_API_URL", configured_base_url()))
 

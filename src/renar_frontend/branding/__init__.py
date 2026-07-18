@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/07/17 14:34:46.695130
+Revised: 2026/07/18 13:28:35.910084
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -10,11 +10,19 @@ asset serving.
 
 import base64
 import logging
+import weakref
 from pathlib import Path
 
 _log = logging.getLogger(__name__)
 
 _ASSETS = Path(__file__).parent.parent / "assets"
+
+# Image.src is a plain data URI that Flet never re-resolves on page.update()
+# the way theme-color tokens (ft.Colors.PRIMARY, ...) are, so a logo built
+# under one theme keeps that theme's PNG baked in forever unless something
+# flips it explicitly. Track every mounted logo per page (weakly, so views
+# popped off page.views don't leak) and let apply_theme() re-point them.
+_page_logos: weakref.WeakKeyDictionary[object, weakref.WeakSet] = weakref.WeakKeyDictionary()
 
 
 def _asset_b64(filename: str) -> str | None:
@@ -26,16 +34,45 @@ def _asset_b64(filename: str) -> str | None:
 
 
 LOGO_B64: str | None = _asset_b64("icon.png")
+LOGO_LIGHT_B64: str | None = _asset_b64("icon_light.png")
 _PREMIUM_BADGE_B64 = _asset_b64("badge_premium.svg")
 _VERIFIED_BADGE_B64 = _asset_b64("badge_verified.svg")
 
 
-def logo(size: int) -> object:
+def logo(size: int, page=None) -> object:
+    """App logo, dark-mark variant by default (matches the app icon).
+
+    Pass `page` so a light-theme page (white/light background) gets the
+    light-background variant (dark mark) instead of the dark-bg reversed
+    mark, which would otherwise wash out.
+    """
     import flet as ft
 
-    if LOGO_B64:
-        return ft.Image(src=LOGO_B64, width=size, height=size)
+    on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
+    b64 = (LOGO_LIGHT_B64 if on_light else LOGO_B64) or LOGO_B64
+    if b64:
+        img = ft.Image(src=b64, width=size, height=size)
+        if page is not None:
+            _page_logos.setdefault(page, weakref.WeakSet()).add(img)
+        return img
     return ft.Icon(ft.Icons.PLAY_CIRCLE, size=size)
+
+
+def sync_logo_theme(page) -> None:
+    """Re-point every logo mounted on `page` at the light/dark PNG matching
+    its current theme_mode. Call after changing page.theme_mode so logos
+    built under the previous theme don't keep showing the wrong variant."""
+    import flet as ft
+
+    logos = _page_logos.get(page)
+    if not logos:
+        return
+    on_light = page.theme_mode == ft.ThemeMode.LIGHT
+    b64 = (LOGO_LIGHT_B64 if on_light else LOGO_B64) or LOGO_B64
+    if not b64:
+        return
+    for img in logos:
+        img.src = b64
 
 
 def primary_button(icon, tooltip: str, on_click=None, width: int = 320) -> object:

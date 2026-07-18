@@ -590,7 +590,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/home",
         appbar=ft.AppBar(
-            leading=ft.Container(content=logo(34), width=56, height=56, alignment=ft.Alignment.CENTER),
+            leading=ft.Container(content=logo(34, page=page), width=56, height=56, alignment=ft.Alignment.CENTER),
             title=ft.Text(_("Home")),
             actions=[
                 ft.IconButton(

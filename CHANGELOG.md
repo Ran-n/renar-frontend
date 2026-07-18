@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/18 01:32:40.357962 )
+[//]: # (+ Revised: 	2026/07/18 16:47:20.185149 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -20,6 +20,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- App icon now switches with system light/dark mode: iOS dark/tinted appearances and
+  Android 13+ themed (monochrome) icon were never wired into the launcher-icon build
+  config, so the icon stayed static regardless of the phone's theme (`pyproject.toml`,
+  new `assets/icon_ios.png`)
+- Android 13+ themed icons only render on launchers that implement that API (Pixel,
+  OxygenOS, …) — Samsung One UI and Xiaomi MIUI/HyperOS never picked up the fix above.
+  Added `flutter_packages/icon_theme_switcher`, a local Flutter plugin that swaps an
+  `activity-alias` pair (flat light/dark launcher icons) via `PackageManager`, so the
+  icon follows system theme on every launcher
+- `icon_theme_switcher` only re-synced the icon on Flutter engine attach (cold launch);
+  since `MainActivity` declares `configChanges="...|uiMode"`, Android never recreates
+  the activity on a theme change, so the icon never updated after first launch. Now
+  also listens for `onConfigurationChanged`, so it re-syncs on every theme toggle,
+  foregrounded or backgrounded (actual home-screen refresh still depends on the
+  launcher app's own icon-cache rescan, which some OEM launchers throttle)
+- `icon_theme_switcher`'s install-time default alias was light; swapped so the dark
+  alias starts enabled, matching the app's dark default theme (`AndroidManifest.xml`)
+- The app's own default `android:icon` (adaptive icon: pale `icon.png` foreground on a
+  white background) is what `PackageInstaller` and the app-info screen show — the
+  `icon_theme_switcher` aliases never reach those surfaces. Its background is now
+  `#222222` instead of white, so the pre-launch/install icon isn't washed out
+  (`adaptive_icon_background` in `pyproject.toml`)
 - Disabled register button now renders visually greyed out instead of looking enabled
   (`auth_views.py`)
 - Library-key prefetch and stats-ranking fetch failures are now logged instead of being
@@ -31,6 +53,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Home appbar logo enlarged (`logo(28)` → `logo(34)` in `home_view.py`) within its
   existing 56×56 tap target
+- `ui.home_button()` (Library, Explore, Upcoming, Stats, Profile) was left at
+  `logo(28)`, so the appbar logo was smaller on every tab except Home; matched to
+  `logo(34)`
 - Project renamed from Xoutaim to Renar: package `xoutaim_frontend` →
   `renar_frontend`, PyPI/project name `xoutaim-frontend` → `renar-frontend`,
   Flet `product` "Xoutaim" → "Renar", and every `XOUTAIM_*` env var (frontend

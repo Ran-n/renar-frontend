@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/07/17 10:14:41.540446
+Revised: 2026/07/18 14:45:53.331299
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -132,7 +132,7 @@ def home_button(page: ft.Page, tooltip: str | None = None) -> ft.Container:
     from branding import logo
 
     return ft.Container(
-        content=logo(28),
+        content=logo(34, page=page),
         width=56,
         height=56,
         alignment=ft.Alignment.CENTER,

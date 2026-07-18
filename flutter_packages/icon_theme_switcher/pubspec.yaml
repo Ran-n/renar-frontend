@@ -1,0 +1,23 @@
+name: icon_theme_switcher
+description: >
+  Swaps the Android launcher icon (via activity-alias) to match system
+  light/dark mode, on launchers that don't implement Android's themed-icon
+  API. No Dart API — the swap runs entirely in native code on activity
+  attach.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.breren.icon_theme_switcher
+        pluginClass: IconThemeSwitcherPlugin

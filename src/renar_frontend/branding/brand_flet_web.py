@@ -13,21 +13,43 @@ fresh venv can't bring the Flet logo back. Can also be run by hand:
 
 import json
 import os
+import re
 import shutil
 
 ASSETS = os.path.join(os.path.dirname(__file__), "..", "assets")
 
 COPIES = [
     ("favicon.png", "favicon.png"),
+    ("favicon-light.png", "favicon-light.png"),
     ("icon-192.png", os.path.join("icons", "icon-192.png")),
     ("icon-512.png", os.path.join("icons", "icon-512.png")),
     ("icon-maskable-192.png", os.path.join("icons", "icon-maskable-192.png")),
     ("icon-maskable-512.png", os.path.join("icons", "icon-maskable-512.png")),
+    ("icon-monochrome.png", os.path.join("icons", "icon-monochrome.png")),
     ("apple-touch-icon.png", os.path.join("icons", "apple-touch-icon-192.png")),
     ("icon-192.png", os.path.join("icons", "loading-animation.png")),
 ]
 
 MANIFEST = dict(name="Renar", short_name="Renar", theme_color="#180D36", background_color="#180D36")
+
+# Android's adaptive-icon "monochrome" purpose: the launcher recolors this
+# single-color glyph to match the phone's theme/wallpaper (Material You).
+# It's additive — browsers that don't understand "monochrome" keep using the
+# maskable/plain icons already listed, so this is safe to always add.
+MONOCHROME_ICON = {
+    "src": "icons/icon-monochrome.png",
+    "sizes": "512x512",
+    "type": "image/png",
+    "purpose": "monochrome",
+}
+
+# Two <link rel="icon"> tags gated on prefers-color-scheme so the browser-tab
+# favicon (and installed-PWA taskbar/dock icon on platforms that resolve it
+# from these tags rather than the manifest) follows the OS light/dark theme.
+_FAVICON_BLOCK = """<!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon-light.png" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/png" href="favicon.png" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" type="image/png" href="favicon.png" />"""
 
 
 def _same_bytes(a: str, b: str) -> bool:
@@ -56,11 +78,29 @@ def brand() -> bool:
 
     manifest_path = os.path.join(web, "manifest.json")
     with open(manifest_path) as f:
-        manifest = json.load(f)
-    if manifest != {**manifest, **MANIFEST}:
-        manifest.update(MANIFEST)
+        old_manifest_text = f.read()
+        manifest = json.loads(old_manifest_text)
+    icons = manifest.setdefault("icons", [])
+    if MONOCHROME_ICON not in icons:
+        icons.append(MONOCHROME_ICON)
+    manifest.update(MANIFEST)
+    new_manifest_text = json.dumps(manifest, indent=2)
+    if new_manifest_text != old_manifest_text:
         with open(manifest_path, "w") as f:
-            json.dump(manifest, f, indent=2)
+            f.write(new_manifest_text)
+        changed = True
+
+    index_path = os.path.join(web, "index.html")
+    with open(index_path, encoding="utf-8") as f:
+        index_html = f.read()
+    patched_html = re.sub(
+        r"<!-- Favicon -->\n(?:.*\n)*?(?=\n  <title>)",
+        _FAVICON_BLOCK + "\n",
+        index_html,
+    )
+    if patched_html != index_html:
+        with open(index_path, "w", encoding="utf-8") as f:
+            f.write(patched_html)
         changed = True
 
     return changed

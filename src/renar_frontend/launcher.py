@@ -149,6 +149,18 @@ def build() -> None:
     _stamp_api_url()
     _clear_stale_flutter_template()
     args = ["--split-per-abi" if a == "--split" else a for a in sys.argv[1:]]
+    if "--android-adaptive-icon-background" not in args:
+        # assets/icon.png is transparent (it's also the in-app logo control's
+        # source), so without an explicit fill Android's adaptive icon
+        # background defaults to Flet's own color. Default it to the app's
+        # own default theme's background instead, so the home-screen icon at
+        # least matches Renar's default look rather than an unrelated one —
+        # a real per-install theme match isn't possible for a build-time
+        # asset. Override with --android-adaptive-icon-background yourself
+        # to pick a different theme's color for a given build.
+        from renar_frontend.branding.themes import GRUVBOX
+
+        args += ["--android-adaptive-icon-background", GRUVBOX["bg0"]]
     sys.argv = ["flet", "build", *args]
     from flet.cli import main as flet_main
 

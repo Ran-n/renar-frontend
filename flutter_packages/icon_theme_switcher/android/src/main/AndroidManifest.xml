@@ -1,0 +1,52 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    package="com.breren.icon_theme_switcher">
+
+    <application>
+        <!--
+          Legacy activity-alias icon swap: works on every launcher (unlike the
+          Android 13+ themed/monochrome icon, which only Pixel-style launchers
+          read). The host app's real MainActivity is disabled as a launcher
+          entry point (it has no icon of its own once this merges); both
+          aliases below target it instead, and IconThemeSwitcherPlugin
+          enables exactly one / disables the other at runtime based on the
+          system's light/dark mode. Launching a disabled activity via an
+          enabled alias that targets it is standard, explicitly-supported
+          Android behavior.
+        -->
+        <activity
+            android:name="${applicationId}.MainActivity"
+            android:enabled="false"
+            tools:node="merge" />
+
+        <activity-alias
+            android:name="com.breren.icon_theme_switcher.IconAliasLight"
+            android:targetActivity="${applicationId}.MainActivity"
+            android:icon="@mipmap/ic_launcher_light"
+            android:roundIcon="@mipmap/ic_launcher_light"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Dark is the install-time default (enabled here; IconAliasLight
+             starts disabled) — IconThemeSwitcherPlugin corrects it to match
+             the actual system theme the moment the app is first opened, but
+             a device that never launches the app keeps seeing this one. -->
+        <activity-alias
+            android:name="com.breren.icon_theme_switcher.IconAliasDark"
+            android:targetActivity="${applicationId}.MainActivity"
+            android:icon="@mipmap/ic_launcher_dark"
+            android:roundIcon="@mipmap/ic_launcher_dark"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

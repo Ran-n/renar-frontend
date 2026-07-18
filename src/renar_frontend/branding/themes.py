@@ -8,6 +8,7 @@ App themes. Gruvbox dark is the default.
 """
 
 import logging
+import os
 
 import flet as ft
 
@@ -15,6 +16,10 @@ _log = logging.getLogger(__name__)
 
 THEME_KEY = "renar.theme"
 DEFAULT_THEME = "gruvbox"
+
+_ASSETS = os.path.join(os.path.dirname(__file__), "..", "assets")
+_ICON_DARK = os.path.join(_ASSETS, "icon.ico")
+_ICON_LIGHT = os.path.join(_ASSETS, "icon-light.ico")
 
 GRUVBOX = {
     "bg0": "#282828",
@@ -298,10 +303,30 @@ def accents(page: ft.Page) -> dict[str, str]:
 
 async def apply_theme(page: ft.Page, name: str, save: bool = True) -> None:
     spec = THEMES.get(name) or THEMES[DEFAULT_THEME]
-    page._renar_theme = name if name in THEMES else DEFAULT_THEME
+    resolved_name = name if name in THEMES else DEFAULT_THEME
+    page._renar_theme = resolved_name
     page.theme = spec["theme"]
     page.theme_mode = spec["mode"]
     page.bgcolor = spec["bgcolor"]
+    from . import sync_logo_theme
+
+    sync_logo_theme(page)
+    # Desktop window/taskbar icon uses the selected theme's own background
+    # color as its tile, not a generic dark/light binary — falls back to the
+    # plain dark/light icon if a theme has no dedicated one generated yet.
+    # Windows only accepts .ico here; a .png is silently ignored.
+    themed_icon = os.path.join(_ASSETS, f"icon-theme-{resolved_name}.ico")
+    fallback_icon = _ICON_LIGHT if spec["mode"] == ft.ThemeMode.LIGHT else _ICON_DARK
+    page.window.icon = themed_icon if os.path.isfile(themed_icon) else fallback_icon
+    # A bare page.update() doesn't reliably flush a changed window.icon on
+    # its own — the taskbar icon would only catch up on the next unrelated
+    # full-page rebuild (e.g. navigating to another view). Updating the
+    # Window control directly forces that flush immediately. Skipped during
+    # the very first apply_theme() call at startup, before the page has
+    # rendered anything and window isn't mounted yet — that initial icon
+    # goes out with the page's own first render regardless.
+    if page.window.parent is not None:
+        page.window.update()
     if save:
         try:
             await ft.SharedPreferences().set(THEME_KEY, name)

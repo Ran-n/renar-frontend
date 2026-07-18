@@ -240,7 +240,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     form = ft.Column(
         [
-            ft.GestureDetector(content=logo(96), on_tap=logo_tapped),
+            ft.GestureDetector(content=logo(96, page=page), on_tap=logo_tapped),
             ft.Text("Renar", size=40, weight=ft.FontWeight.BOLD),
             ft.Text(_("Your films & TV shows in one place"), size=14),
             ft.Container(height=20),
@@ -379,7 +379,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     form = ft.Column(
         [
-            logo(72),
+            logo(72, page=page),
             ft.Text(_("Create account"), size=32, weight=ft.FontWeight.BOLD),
             ft.Container(height=20),
             username,

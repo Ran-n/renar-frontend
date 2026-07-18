@@ -44,6 +44,49 @@ path = "src/renar_frontend"
 [tool.flet.flutter.pubspec.dependency_overrides]
 path_provider_foundation = "2.4.1"
 
+[tool.flet.flutter.pubspec.dependencies]
+# Android has no OS-level "follow system light/dark mode" for launcher
+# icons the way iOS does — only the Android 13+ themed/monochrome icon
+# (adaptive_icon_monochrome below) comes close, and only launchers that
+# chose to implement that API read it (Pixel, OxygenOS, a few
+# AOSP-based ones — not Samsung One UI or Xiaomi MIUI/HyperOS, which
+# have their own separate, closed theming systems). This local plugin
+# is the universal fallback: an activity-alias pair with flat icons,
+# toggled at runtime by native code on activity attach and on every
+# onConfigurationChanged (MainActivity declares configChanges="...|uiMode",
+# so Android never recreates the activity for a theme change — that's the
+# only hook that fires reliably, foregrounded or backgrounded) — see
+# flutter_packages/icon_theme_switcher/. Works on every launcher; only
+# misses a theme change if the process was killed outright while
+# backgrounded (then it just resyncs on next cold launch).
+icon_theme_switcher = { path = "../../flutter_packages/icon_theme_switcher" }
+
+# flet's own icon customization (flet_cli/commands/build_base.py
+# customize_icons()) only ever populates image_path/image_path_ios/
+# image_path_android/adaptive_icon_foreground — it has no flag for iOS
+# dark/tinted appearances or Android 13+ themed (monochrome) icons, so
+# those flutter_launcher_icons keys have to be injected here instead.
+# Paths are relative to build/flutter/ (where `dart run
+# flutter_launcher_icons` is invoked), hence the ../../ back to src/.
+# assets/icon.png is the pale-glyph mark (meant for dark backgrounds);
+# assets/icon_light.png / icon_ios.png is the dark-glyph mark (meant for
+# light backgrounds) — see assets/icon_light.png for the "default"/light
+# iOS appearance, picked automatically by flet since it matches the
+# icon_ios.* naming convention customize_icons() already looks for.
+[tool.flet.flutter.pubspec.flutter_launcher_icons]
+image_path_ios_dark_transparent = "../../src/renar_frontend/assets/icon.png"
+image_path_ios_tinted_grayscale = "../../src/renar_frontend/assets/icon.png"
+desaturate_tinted_to_grayscale_ios = true
+
+# customize_icons() defaults this to white, pairing the pale (dark-background)
+# icon.png foreground with a white adaptive-icon background — the washed-out
+# icon PackageInstaller and app-info screens show, since those always read
+# the application's default android:icon, never the icon_theme_switcher
+# aliases. Matches flutter_native_splash's color_dark below so the default
+# icon is the dark variant everywhere the alias trick doesn't reach.
+adaptive_icon_background = "#222222"
+adaptive_icon_monochrome = "../../src/renar_frontend/assets/icon-monochrome.png"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

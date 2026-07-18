@@ -120,12 +120,12 @@ def _steps(_):
     ]
 
 
-def _mock_top_bar(title: str, on_tap) -> ft.Container:
+def _mock_top_bar(page: ft.Page, title: str, on_tap) -> ft.Container:
     """Stand-in for the real per-tab AppBar (ui.home_button + a title) —
     plain body content, positioned to fill the same top strip, so it can
     actually sit under the spotlight mask drawn in the same Stack."""
     logo_box = ft.Container(
-        content=logo(28),
+        content=logo(28, page=page),
         width=48,
         height=48,
         border_radius=24,
@@ -251,7 +251,7 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
     steps = _steps(_)
     state = {"index": 0, "home_on_launch": True, "busy": False}
 
-    intro_logo = ft.Container(content=logo(96), alignment=ft.Alignment.CENTER, height=0)
+    intro_logo = ft.Container(content=logo(96, page=page), alignment=ft.Alignment.CENTER, height=0)
     hint_text = ft.Text(size=12, color=_GB_FG_DIM, text_align=ft.TextAlign.CENTER)
     title_text = ft.Text(size=24, weight=ft.FontWeight.BOLD, color=_GB_FG, text_align=ft.TextAlign.CENTER)
     desc_text = ft.Text(size=14, color=_GB_FG_DIM, text_align=ft.TextAlign.CENTER)
@@ -347,13 +347,13 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
             _set_spotlight(None)
         elif kind == "home":
             intro_logo.height = 0
-            chrome_layer.controls = [_mock_top_bar("Home", None), _mock_home_bottom_bar(_, go_next)]
+            chrome_layer.controls = [_mock_top_bar(page, "Home", None), _mock_home_bottom_bar(_, go_next)]
             hint_text.value = _("Tap the highlighted logo above to continue")
             _set_spotlight((32, _TOP_BAR_HEIGHT / 2))
         else:
             intro_logo.height = 0
             chrome_layer.controls = [
-                _mock_top_bar(_TAB_APPBAR_TITLES[tab_index], go_next),
+                _mock_top_bar(page, _TAB_APPBAR_TITLES[tab_index], go_next),
                 _mock_bottom_tabs(tab_index, _, go_next),
             ]
             hint_text.value = _("Tap the highlighted tab below to continue")

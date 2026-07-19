@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/07/19 03:42:24.431708
+Revised: 2026/07/19 04:26:45.478138
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -506,6 +506,28 @@ GL = {
     ): (
         '"Renar" fórmase a partir de ren — viaxe, o curso dunha vida — e -ar — recipiente, aquilo que contén e perdura.'
     ),
+    "ren — journey": "ren — viaxe",
+    (
+        "From a root for flowing and running its course — the same sense "
+        "behind river names across old Celtic Europe, where a life, like a "
+        "current, moves and doesn't repeat itself."
+    ): (
+        "Dunha raíz que significa fluír e seguir o seu curso — o mesmo sentido "
+        "presente nos nomes de ríos por toda a vella Europa celta, onde unha "
+        "vida, coma unha corrente, avanza e non se repite."
+    ),
+    "-ar — vessel": "-ar — recipiente",
+    (
+        "A suffix still alive in Galician today, the one in pomar (orchard — "
+        '"place of apples") or hogar (hearth — "place of home"): a small '
+        "ending that turns a thing into the place where it gathers and stays."
+    ): (
+        'Un sufixo aínda vivo no galego actual, o de pomar ("lugar de mazás") '
+        'ou fogar ("lugar de lume"): unha pequena terminación que converte '
+        "unha cousa no lugar onde se reúne e permanece."
+    ),
+    "Pronunciation": "Pronuncia",
+    "REN-ar — /ˈre.nar/, with a light rolled r, as in Galician.": "REN-ar — /ˈre.nar/, cun erre suave, coma en galego.",
     (
         "It names two things at once: the journey itself — the continuous "
         "thread of a life, every book, film, city and encounter along it — "
@@ -1082,6 +1104,30 @@ PT = {
         '"Renar" is built from ren — journey, the course of a life — and '
         "-ar — vessel, the thing that holds and endures."
     ): '"Renar" é formado por ren — jornada, o percurso de uma vida — e -ar — vaso, aquilo que contém e perdura.',
+    "ren — journey": "ren — jornada",
+    (
+        "From a root for flowing and running its course — the same sense "
+        "behind river names across old Celtic Europe, where a life, like a "
+        "current, moves and doesn't repeat itself."
+    ): (
+        "De uma raiz que significa fluir e seguir o seu curso — o mesmo sentido "
+        "presente nos nomes de rios por toda a velha Europa celta, onde uma "
+        "vida, como uma corrente, avança e não se repete."
+    ),
+    "-ar — vessel": "-ar — vaso",
+    (
+        "A suffix still alive in Galician today, the one in pomar (orchard — "
+        '"place of apples") or hogar (hearth — "place of home"): a small '
+        "ending that turns a thing into the place where it gathers and stays."
+    ): (
+        'Um sufixo ainda vivo no galego atual, o de pomar ("lugar de maçãs") '
+        'ou fogar ("lugar do lume"): uma pequena terminação que transforma '
+        "uma coisa no lugar onde se reúne e permanece."
+    ),
+    "Pronunciation": "Pronúncia",
+    "REN-ar — /ˈre.nar/, with a light rolled r, as in Galician.": (
+        "REN-ar — /ˈre.nar/, com um erre suave, como em galego."
+    ),
     (
         "It names two things at once: the journey itself — the continuous "
         "thread of a life, every book, film, city and encounter along it — "
@@ -1664,6 +1710,30 @@ ES = {
         '"Renar" se forma a partir de ren — viaje, el curso de una vida — y '
         "-ar — vasija, aquello que contiene y perdura."
     ),
+    "ren — journey": "ren — viaje",
+    (
+        "From a root for flowing and running its course — the same sense "
+        "behind river names across old Celtic Europe, where a life, like a "
+        "current, moves and doesn't repeat itself."
+    ): (
+        "De una raíz que significa fluir y seguir su curso — el mismo sentido "
+        "presente en los nombres de ríos por toda la vieja Europa celta, donde "
+        "una vida, como una corriente, avanza y no se repite."
+    ),
+    "-ar — vessel": "-ar — vasija",
+    (
+        "A suffix still alive in Galician today, the one in pomar (orchard — "
+        '"place of apples") or hogar (hearth — "place of home"): a small '
+        "ending that turns a thing into the place where it gathers and stays."
+    ): (
+        'Un sufijo aún vivo en gallego hoy, el de pomar ("lugar de manzanas") '
+        'u hogar ("lugar del fuego"): una pequeña terminación que convierte '
+        "una cosa en el lugar donde se reúne y permanece."
+    ),
+    "Pronunciation": "Pronunciación",
+    "REN-ar — /ˈre.nar/, with a light rolled r, as in Galician.": (
+        "REN-ar — /ˈre.nar/, con una erre suave, como en gallego."
+    ),
     (
         "It names two things at once: the journey itself — the continuous "
         "thread of a life, every book, film, city and encounter along it — "
@@ -2236,6 +2306,30 @@ EO = {
         '"Renar" is built from ren — journey, the course of a life — and '
         "-ar — vessel, the thing that holds and endures."
     ): ('"Renar" konsistas el ren — vojaĝo, la kurso de vivo — kaj -ar — vazo, tio, kio tenas kaj daŭras.'),
+    "ren — journey": "ren — vojaĝo",
+    (
+        "From a root for flowing and running its course — the same sense "
+        "behind river names across old Celtic Europe, where a life, like a "
+        "current, moves and doesn't repeat itself."
+    ): (
+        "El radiko signifanta flui kaj sekvi sian kurson — la sama senco "
+        "kuŝanta malantaŭ riverononoj tra la malnova kelta Eŭropo, kie vivo, "
+        "kiel fluo, moviĝas kaj ne ripetiĝas."
+    ),
+    "-ar — vessel": "-ar — vazo",
+    (
+        "A suffix still alive in Galician today, the one in pomar (orchard — "
+        '"place of apples") or hogar (hearth — "place of home"): a small '
+        "ending that turns a thing into the place where it gathers and stays."
+    ): (
+        "Sufikso ankoraŭ vivanta en la galega lingvo hodiaŭ, tiu en pomar "
+        '("loko de pomoj") aŭ hogar ("loko de fajrejo"): malgranda finaĵo '
+        "kiu igas ion la lokon kie ĝi kolektiĝas kaj restas."
+    ),
+    "Pronunciation": "Prononco",
+    "REN-ar — /ˈre.nar/, with a light rolled r, as in Galician.": (
+        "REN-ar — /ˈre.nar/, kun malpeza rulita r, kiel en la galega."
+    ),
     (
         "It names two things at once: the journey itself — the continuous "
         "thread of a life, every book, film, city and encounter along it — "

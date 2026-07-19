@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.507483
-Revised: 2026/07/17 14:34:48.211101
+Revised: 2026/07/19 03:24:53.211341
 
 Upcoming view: countdowns to next episodes and film releases (TV Time
 style). Future items load up front; scrolling up past the top of the list
@@ -179,7 +179,6 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         prefix.append(ft.Container(key=_TODAY_KEY, height=0))
         fill_chunked(
             page,
-            api,
             items_column,
             entries,
             tile,
@@ -255,7 +254,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def on_status_change(v):
         reset_history()
-        items_column.controls = [loading_row()]
+        items_column.controls = [loading_row(page)]
         page.update()
         page.run_thread(load)
 
@@ -274,6 +273,6 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         ),
         padding=8,
     )
-    items_column.controls = [loading_row()]
+    items_column.controls = [loading_row(page)]
     page.run_thread(load)
     return view

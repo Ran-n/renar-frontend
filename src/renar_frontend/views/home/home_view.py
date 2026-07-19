@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/07/18 01:32:25.936191
+Revised: 2026/07/19 03:24:52.985819
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -606,6 +606,6 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         controls=[ft.Container(content=body, padding=ft.Padding(left=12, right=12, top=6), expand=True)],
     )
 
-    body.controls = [loading_row()]
+    body.controls = [loading_row(page)]
     page.run_thread(refresh)
     return view

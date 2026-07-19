@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.234829
-Revised: 2026/07/17 14:34:50.853842
+Revised: 2026/07/19 03:24:55.118570
 
 Stats overview: watch time at a glance, with links into detail pages.
 """
@@ -302,6 +302,6 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
         controls=[content],
         padding=16,
     )
-    content.controls = [loading_row()]
+    content.controls = [loading_row(page)]
     page.run_thread(load)
     return view

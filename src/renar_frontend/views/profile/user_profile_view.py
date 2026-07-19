@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.642563
-Revised: 2026/07/17 14:34:50.384710
+Revised: 2026/07/19 03:24:54.064730
 
 Public profile of another user: info, follow button, their library.
 """
@@ -109,7 +109,6 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         fill_chunked(
             page,
-            api,
             content,
             items,
             item_card,
@@ -131,6 +130,6 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         controls=[content],
         padding=16,
     )
-    content.controls = [loading_row()]
+    content.controls = [loading_row(page)]
     page.run_thread(load)
     return view

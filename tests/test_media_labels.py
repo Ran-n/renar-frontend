@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:58.101951
-Revised: 2026/07/12 03:03:35.006390
+Revised: 2026/07/18 19:41:56.204670
 
 media_labels: status labels, per-type feed verbs and show production status.
 """
@@ -20,7 +20,7 @@ from media_labels import (
 
 def test_status_label_known_values():
     assert status_label("film", "want_to_watch") == "Planned"
-    assert status_label("book", "completed") == "Finished"
+    assert status_label("tv_show", "completed") == "Finished"
 
 
 def test_status_label_unknown_value_falls_through():
@@ -40,8 +40,8 @@ def test_status_options_can_exclude_dropped():
 
 def test_status_verb_reads_per_type():
     assert status_verb({"media_type": "film", "status": "watching"}) == "is watching"
-    assert status_verb({"media_type": "book", "status": "watching"}) == "is reading"
-    assert status_verb({"media_type": "book", "status": "paused"}) == "paused"
+    assert status_verb({"media_type": "tv_show", "status": "watching"}) == "is watching"
+    assert status_verb({"media_type": "tv_show", "status": "paused"}) == "paused"
 
 
 def test_status_verb_unknown_status_falls_through():
@@ -60,7 +60,7 @@ def test_labels_and_verbs_are_translated_everywhere():
     """The dynamic strings (labels/verbs resolved at runtime, invisible to the
     AST scan in test_translations) must still exist in every locale table."""
     dynamic = {status_label(None, v) for v in STATUS_VALUES}
-    dynamic |= {status_verb({"media_type": t, "status": v}) for v in STATUS_VALUES for t in ("film", "book")}
+    dynamic |= {status_verb({"media_type": t, "status": v}) for v in STATUS_VALUES for t in ("film", "tv_show")}
     dynamic |= {"Airing", "Ended", "Canceled", "In production"}
     for lang, table in TRANSLATIONS.items():
         missing = dynamic - set(table)

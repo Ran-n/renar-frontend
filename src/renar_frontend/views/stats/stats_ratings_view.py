@@ -74,6 +74,6 @@ def stats_ratings_view(page: ft.Page, api: ApiClient) -> ft.View:
         controls=[content],
         padding=16,
     )
-    content.controls = [loading_row()]
+    content.controls = [loading_row(page)]
     page.run_thread(load)
     return view

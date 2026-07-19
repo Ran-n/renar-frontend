@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/07/18 00:26:58.443997 )
+[//]: # (+ Revised: 	2026/07/18 17:21:02.690065 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -14,10 +14,9 @@ original problem. Setup/run/feature docs are in the [top-level README](../README
 
 ### Chunked ("lazy") list rendering instead of rendering everything up front
 
-`views/lazy_list.py` renders `CHUNK_SIZE` (30) rows at a time, warming only
-that batch's posters in parallel, and appends the next chunk when the user
-scrolls near the bottom (`_PRELOAD_PX` = 900px early, so the next batch is
-ready before the user hits the end).
+`views/lazy_list.py` renders `CHUNK_SIZE` (30) rows at a time, and appends
+the next chunk when the user scrolls near the bottom (`_PRELOAD_PX` = 900px
+early, so the next batch is ready before the user hits the end).
 
 **Why:** a large library rendered and poster-fetched in one pass means a
 slow first paint proportional to library size. Chunking bounds first-paint
@@ -65,30 +64,25 @@ full page update) to display the same pixels is wasted CPU and a visible
 flicker. Error paths deliberately keep the stale-but-valid render instead
 of replacing content the user is reading with an error message.
 
-### One persistent pool for image prefetching (posters and avatars)
+### Posters and avatars load by URL, not fetched-and-embedded server-side
 
-`ApiClient._prefetch_pool` is a single long-lived 8-worker
-`ThreadPoolExecutor` shared by `prefetch_posters` and `prefetch_images`
-(the latter warms backend-served avatars, so user lists and comment
-threads don't fetch each picture sequentially, one blocking request per
-tile).
+`ApiClient.poster_src`/`image_src` build an absolute, client-fetchable URL
+(TMDB posters go through the same-origin `/tmdb/image/...` proxy; backend
+paths like `/images/<hash>` get the base URL prefixed) and every `ft.Image`
+uses that URL directly as `src`. Flet's own client fetches, decodes and
+caches each image itself.
 
-**Why persistent:** a prefetch burst fires on every scroll chunk and view
-build; creating and tearing down 8 OS threads per burst costs more than
-keeping idle workers parked. Deadlock-safe because prefetched fetchers
-never submit back into the pool.
-
-### Interactive API calls and image downloads use separate connection pools
-
-`ApiClient` keeps two `httpx.Client`s against the same base URL: one for
-API calls, one (`_img_client`) used only by the image fetch path.
-
-**Why:** both share nothing but the 10-connection limit — and a cold-cache
-poster burst (8 parallel fetches, more chunks queued behind) used to hold
-every connection, so tapping a filter or navigating meant the `list_media`
-request queued behind image downloads for seconds. The symptom was "I
-clicked and nothing happened". With separate pools, interactive calls
-never wait on images.
+**Why:** an earlier version fetched every poster's bytes server-side
+(Python), base64-encoded them, and inlined the resulting string into the
+control tree (`ft.Image(src=<base64>)`). That meant every `page.update()`
+for a chunk of rows had to serialize and transmit the full image bytes as
+text — for Explore/Library's `w342` posters, up to ~1.2 MB of base64 per
+30-row chunk — and the client still had to decode it into a bitmap. This
+cost was paid on every render, even with a warm server-side cache, since
+the bottleneck was the embed-and-retransmit step, not the fetch. Routing
+through the same-origin proxy instead of TMDB's own domain keeps the
+original base64 approach's main benefit (no third-party-domain CORS/ad-block
+exposure) without paying the transport/decode cost on every chunk.
 
 ### Latest click wins: stale fetch responses never render
 
@@ -123,19 +117,66 @@ longer exists anywhere — parsing/joining on commas in the frontend would
 just reintroduce a format the data model deliberately removed (and broke on
 genre names containing commas).
 
-### Two-tier poster cache: in-memory (per session) + on-disk (per device)
+### Persistent on-disk image cache (`image_disk_cache.py`)
 
-`ApiClient` keeps a bounded in-memory dict (`_POSTER_CACHE_MAX` = 1024
-entries, evicted oldest-first) on top of a persistent on-disk cache under
-`FLET_APP_STORAGE_TEMP` (the app's private storage on packaged
-Android/iOS/desktop builds; system temp dir during `flet run` development).
+`image_disk_cache.init()` is called once at startup (non-web only, via
+`ft.StoragePaths().get_application_cache_directory()`) and writes fetched
+images under a `posters/` subdirectory keyed by `sha256(url)`. `warm(url)`
+submits a background fetch to a bounded 4-worker pool backed by a shared
+`httpx.Client`; `cached_path(url)` returns the local `Path` if the file is
+already on disk, or `None`. `poster_image()` in `views/ui.py` checks
+`cached_path` first and, on a hit, passes the local file path as `src`
+instead of the network URL.
 
-**Why two tiers:** the disk cache means a library's posters are downloaded
-once per *device*, not once per *app launch* — restarting the app doesn't
-re-fetch everything. The in-memory tier avoids even a disk read for images
-already decoded this session. Failed fetches are remembered with a 60s
-retry backoff (`_FAIL_RETRY_S`) rather than either hammering a broken URL
-every render or caching the failure forever.
+**Why a separate module instead of staying in `ApiClient`:** the old
+`ApiClient`-embedded image cache mixed two concerns — the image fetch
+*strategy* (pool size, connection reuse) with the API *client contract* (URL
+building, auth, result caching). Extracting it lets `views/ui.py` call
+`warm()` directly at the point of `ft.Image` construction without coupling
+the view layer to `ApiClient`'s internals, and keeps `ApiClient` focused on
+the API transport layer.
+
+**Why a bounded pool instead of one thread per image:** a cold Explore grid
+(30-40 posters) would otherwise open that many simultaneous TCP+TLS
+connections to the backend's image proxy — measurably slowing the very load
+the cache is meant to make faster next time. Four workers + a shared client
+with connection reuse bounds the burst while still warming the cache promptly.
+
+**Why disk-path `src` on a hit instead of base64:** reading the file and
+base64-encoding it would reproduce the exact bottleneck the URL-based image
+approach was introduced to remove (see the "Posters and avatars load by URL"
+section above). The local file path is a valid `src` for `ft.Image` on
+desktop/mobile; Flutter's `FileImage` backend handles it natively.
+
+### Logo animations use frame-by-frame PNG playback, not embedded animated GIF/WebP
+
+`drawing_logo()` (self-drawing reveal, plays once then holds) and
+`animated_logo()` (continuous spin for loading states) step through stacks
+of PNG frames loaded from packed binary assets
+(`logo_draw_frames_{dark,light}.bin`, `logo_spin_frames_{dark,light}.bin`).
+Each asset is `[u16 count][u32 PNG length][u16 duration ms][PNG bytes]...`,
+parsed by `_load_frames()` and stored as `(data-uri src, duration_ms)` tuples.
+The Python control swaps `ft.Image.src` and sleeps `duration_ms / 1000` per
+frame on an asyncio task, using `gapless_playback=True` to suppress the blank
+frame that would otherwise flicker between each swap.
+
+**Why not GIF:** Flutter's `GifImage` renders frame-disposal transparency as
+opaque black instead of clearing to transparent — the spiral's transparent
+background becomes solid black on every frame transition.
+
+**Why not WebP ANIM:** the `loop` count in an ANIM chunk (`loop_count=1` for
+"play once") is not reliably honored by Flutter's `NetworkImage`/`MemoryImage`
+backends — in testing, a single-loop WebP still looped indefinitely.
+
+**Why not `ft.Rotate` with `on_animation_end`:** `ft.Rotate`'s CSS animation
+performed one silent 360° turn back to start position and then stopped; the
+`on_animation_end` callback to restart it never fired reliably enough for a
+smooth continuous spin.
+
+Frame-by-frame under Python control is the only approach that gives a
+guaranteed "play once and hold" and a guaranteed continuous spin, on both
+desktop (native Flutter) and web (CanvasKit/Skwasm), across dark and light
+themes.
 
 ### Requesting TMDB's smallest poster bucket for list rows
 

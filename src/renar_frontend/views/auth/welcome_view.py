@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/16 09:21:34.634563
-Revised: 2026/07/18 00:26:57.700424
+Revised: 2026/07/19 03:43:55.832527
 
 First-login welcome tour: a handful of steps introducing the app's main
 sections, shown once (has_seen_welcome flips server-side so it doesn't
@@ -26,7 +26,7 @@ import logging
 import flet as ft
 
 from api_client import ApiClient
-from branding import logo
+from branding import animated_logo, logo
 from branding.themes import GRUVBOX
 from i18n import tr
 from views.nav import destinations
@@ -251,7 +251,7 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
     steps = _steps(_)
     state = {"index": 0, "home_on_launch": True, "busy": False}
 
-    intro_logo = ft.Container(content=logo(96, page=page), alignment=ft.Alignment.CENTER, height=0)
+    intro_logo = ft.Container(content=animated_logo(96, page=page), alignment=ft.Alignment.CENTER, height=0)
     hint_text = ft.Text(size=12, color=_GB_FG_DIM, text_align=ft.TextAlign.CENTER)
     title_text = ft.Text(size=24, weight=ft.FontWeight.BOLD, color=_GB_FG, text_align=ft.TextAlign.CENTER)
     desc_text = ft.Text(size=14, color=_GB_FG_DIM, text_align=ft.TextAlign.CENTER)
@@ -259,7 +259,7 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
     prev_button = ft.TextButton(_("Previous"), style=ft.ButtonStyle(color=_GB_ORANGE))
     skip_button = ft.TextButton(_("Skip"), style=ft.ButtonStyle(color=_GB_ORANGE))
     next_button = ft.FilledButton(style=ft.ButtonStyle(bgcolor=_GB_YELLOW, color=_GB_BG0))
-    loading_ring = ft.ProgressRing(width=20, height=20, stroke_width=3, color=_GB_BG0)
+    loading_ring = animated_logo(20, page=page)
 
     # A single Stack is the whole View body (no view.appbar/navigation_bar):
     # chrome_layer holds our own mock top/bottom bars, spotlight_layer is the

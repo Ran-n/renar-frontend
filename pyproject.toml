@@ -1,6 +1,6 @@
 [project]
 name = "renar-frontend"
-version = "0.4.0"
+version = "0.5.0"
 description = "Flet app (desktop, web and mobile) for Renar — your personal media tracker."
 readme = "README.md"
 authors = [{ name = "Ran#" }]
@@ -10,6 +10,12 @@ dependencies = [
     "flet==0.85.3",
     "httpx>=0.28",
     "python-dotenv>=1.0",
+    # flet's Android/iOS build occasionally drops transitive deps that aren't
+    # listed directly (upstream flet-dev/flet#5376: httpx pulls certifi in
+    # normally, but the mobile build's own dependency scan sometimes misses
+    # it, crashing at startup with ModuleNotFoundError). Pinning it directly
+    # forces it into the bundle regardless.
+    "certifi>=2025.6.15",
 ]
 
 [project.scripts]
@@ -106,7 +112,7 @@ ignore = []
 
 # flet is not packaged with an app prefix: these top-level modules are ours
 [tool.ruff.lint.isort]
-known-first-party = ["_version", "anti_abuse", "api_client", "branding", "i18n", "image_meta", "launcher", "media_labels", "serve_web", "views"]
+known-first-party = ["_version", "anti_abuse", "api_client", "branding", "i18n", "image_disk_cache", "image_meta", "launcher", "media_labels", "serve_web", "views"]
 
 # main.py must configure logging/env/warnings and brand flet_web assets
 # before flet and the views are imported

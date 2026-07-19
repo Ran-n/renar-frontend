@@ -2,17 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:07:52.624156
-Revised: 2026/07/12 17:20:40.832711
+Revised: 2026/07/18 17:21:02.625126
 
 Tests for ApiClient's non-network logic: the per-view result cache with
-change detection, prefetch deduplication, and TMDB URL resizing. No backend
-needed — prefetch fetchers are stubbed with recorders.
+change detection, poster/image URL building, and TMDB URL resizing. No
+backend needed.
 """
 
-import base64
-from types import SimpleNamespace
-
-import api_client as api_client_module
 from api_client import ApiClient, _tmdb_resize
 
 
@@ -53,88 +49,54 @@ def test_logout_clears_result_cache():
     assert api.cache_get("k") is None
 
 
-# ---------- prefetch dedup ----------
-
-
-def test_prefetch_posters_skips_cached_dupes_and_nones():
+def test_set_base_url_recreates_client_and_clears_result_cache():
     api = make_client()
-    api._poster_cache["http://img/cached.jpg"] = "b64"
-    fetched: list[str] = []
-    api.poster_b64 = lambda url, size=None: fetched.append(url)
-
-    api.prefetch_posters(["http://img/a.jpg", "http://img/a.jpg", None, "http://img/cached.jpg", "http://img/b.jpg"])
-    assert sorted(fetched) == ["http://img/a.jpg", "http://img/b.jpg"]
-
-
-def test_prefetch_posters_dedupes_on_resized_url():
-    api = make_client()
-    fetched: list[str] = []
-    api.poster_b64 = lambda url, size=None: fetched.append(url)
-
-    # two size buckets of the same poster collapse to one w92 fetch
-    api.prefetch_posters(
-        ["https://image.tmdb.org/t/p/w342/x.jpg", "https://image.tmdb.org/t/p/w780/x.jpg"],
-        size="w92",
-    )
-    assert fetched == ["https://image.tmdb.org/t/p/w92/x.jpg"]
-
-
-def test_prefetch_images_skips_cached_dupes_and_nones():
-    api = make_client()
-    api._poster_cache["/images/cached"] = "b64"
-    fetched: list[str] = []
-    api.image_b64 = lambda path: fetched.append(path)
-
-    api.prefetch_images(["/images/a", None, "/images/a", "/images/cached"])
-    assert fetched == ["/images/a"]
-
-
-def test_prefetch_with_nothing_missing_is_a_noop():
-    api = make_client()
-    api._poster_cache["/images/a"] = "b64"
-    api.image_b64 = lambda path: (_ for _ in ()).throw(AssertionError("must not fetch"))
-    api.prefetch_images(["/images/a", None])
-
-
-# ---------- image fetching ----------
-
-
-def test_image_fetch_uses_the_dedicated_image_client(monkeypatch, tmp_path):
-    monkeypatch.setattr(api_client_module, "_DISK_CACHE", tmp_path / "cache")
-    api = make_client()
-    api._client = SimpleNamespace(
-        get=lambda url: (_ for _ in ()).throw(AssertionError("images must not use the API connection pool"))
-    )
-    api._img_client = SimpleNamespace(get=lambda url: SimpleNamespace(status_code=200, content=b"img-bytes"))
-    assert api.image_b64("/images/x") == base64.b64encode(b"img-bytes").decode()
-
-
-def test_failed_image_fetch_is_negative_cached(monkeypatch, tmp_path):
-    monkeypatch.setattr(api_client_module, "_DISK_CACHE", tmp_path / "cache")
-    api = make_client()
-    calls: list[str] = []
-
-    def get(url):
-        calls.append(url)
-        return SimpleNamespace(status_code=404, content=b"")
-
-    api._img_client = SimpleNamespace(get=get)
-    assert api.image_b64("/images/gone") is None
-    assert api.image_b64("/images/gone") is None  # served from the negative cache
-    assert len(calls) == 1
-
-
-def test_set_base_url_recreates_both_clients_and_clears_caches():
-    api = make_client()
-    old_client, old_img = api._client, api._img_client
-    api._poster_cache["k"] = "b64"
+    old_client = api._client
     api.cache_set_changed("view", [1])
     api.set_base_url("http://other.invalid/")
     assert api.base_url == "http://other.invalid"
     assert api._client is not old_client
-    assert api._img_client is not old_img
-    assert api._poster_cache == {}
     assert api.cache_get("view") is None
+
+
+# ---------- poster/image URL building ----------
+
+
+def test_poster_src_routes_tmdb_urls_through_same_origin_proxy():
+    api = make_client()
+    assert api.poster_src("https://image.tmdb.org/t/p/w342/x.jpg") == "http://test.invalid/tmdb/image/w342/x.jpg"
+
+
+def test_poster_src_resizes_before_building_the_proxy_url():
+    api = make_client()
+    assert api.poster_src("https://image.tmdb.org/t/p/w342/x.jpg", size="w92") == (
+        "http://test.invalid/tmdb/image/w92/x.jpg"
+    )
+
+
+def test_poster_src_prefixes_relative_backend_paths():
+    api = make_client()
+    assert api.poster_src("/images/abc123") == "http://test.invalid/images/abc123"
+
+
+def test_poster_src_leaves_other_absolute_urls_alone():
+    api = make_client()
+    assert api.poster_src("https://covers.openlibrary.org/b/id/1-M.jpg") == (
+        "https://covers.openlibrary.org/b/id/1-M.jpg"
+    )
+
+
+def test_poster_src_none_for_no_url():
+    assert make_client().poster_src(None) is None
+
+
+def test_image_src_prefixes_relative_backend_paths():
+    api = make_client()
+    assert api.image_src("/images/abc123") == "http://test.invalid/images/abc123"
+
+
+def test_image_src_none_for_no_path():
+    assert make_client().image_src(None) is None
 
 
 # ---------- TMDB URL resizing ----------

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.941965
-Revised: 2026/07/17 14:34:49.613519
+Revised: 2026/07/19 03:24:54.308182
 
 Shared comment thread, used by both the title page and the episode page.
 
@@ -54,17 +54,6 @@ def _reaction_pill(
         ink=True,
         animate=150,
     )
-
-
-def _avatar_paths(cms: list[dict]) -> list:
-    """Avatar paths of every author in the thread, replies included."""
-    paths = []
-    stack = list(cms)
-    while stack:
-        cm = stack.pop()
-        paths.append(cm.get("avatar"))
-        stack.extend(cm.get("replies") or [])
-    return paths
 
 
 def build_comments(
@@ -307,7 +296,6 @@ def build_comments(
             comments_column.controls = [ft.Text(_("Could not load comments"))]
             page.update()
             return
-        api.prefetch_images(_avatar_paths(cms))  # in parallel, not one per tile
         if not cms:
             comments_column.controls = [
                 ft.Text(_("No comments yet — be the first!"), color=ft.Colors.ON_SURFACE_VARIANT)
@@ -361,6 +349,6 @@ def build_comments(
     )
     # load in the background: the page that embeds this section must not
     # wait a network round-trip for comments before it can paint at all
-    comments_column.controls = [loading_row()]
+    comments_column.controls = [loading_row(page)]
     page.run_thread(load_comments)
     return section

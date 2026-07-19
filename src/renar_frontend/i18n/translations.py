@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/07/18 00:26:58.025372
+Revised: 2026/07/19 03:42:24.431708
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -72,7 +72,6 @@ GL = {
     "Cannot reach server": "Non se pode conectar co servidor",
     "Films": "Filmes",
     "TV Shows": "Series",
-    "Books": "Libros",
     "Status": "Estado",
     "Rating": "Valoración",
     "Notes": "Notas",
@@ -81,6 +80,7 @@ GL = {
     "Notifications": "Notificacións",
     # library
     "Search your library…": "Busca na túa biblioteca…",
+    "Search films & shows…": "Busca filmes e series…",
     "Your library is empty": "A túa biblioteca está baleira",
     "Explore to find movies and shows to track.": "Explora para atopar filmes e series que seguir.",
     "No matches for this filter": "Sen resultados para este filtro",
@@ -99,8 +99,6 @@ GL = {
     "Edit": "Editar",
     "Open link": "Abrir ligazón",
     "{views} views": "{views} visualizacións",
-    "YouTube": "YouTube",
-    "Search YouTube channels…": "Buscar canles de YouTube…",
     "Back to channel search": "Volver á busca de canles",
     "Already in your library": "Xa está na túa biblioteca",
     "Could not load trending channels": "Non se puideron cargar as canles en tendencia",
@@ -111,12 +109,10 @@ GL = {
     "Watched next episode": "Vin o seguinte episodio",
     'Delete "{title}"?': 'Eliminar "{title}"?',
     'Edit "{title}"': 'Editar "{title}"',
-    "URL (YouTube link etc.)": "URL (ligazón de YouTube etc.)",
     "Episodes watched": "Episodios vistos",
     "Show favorites only": "Mostrar só favoritos",
     "Refresh": "Actualizar",
     # explore
-    "Search films, shows & books…": "Busca filmes, series e libros…",
     'Added "{title}" to your library': 'Engadiuse "{title}" á túa biblioteca',
     "Add to library": "Engadir á biblioteca",
     "Trending": "Tendencias",
@@ -144,9 +140,7 @@ GL = {
     "Films watched": "Filmes vistos",
     "Shows completed": "Series rematadas",
     "Watching now": "Vendo agora",
-    "YouTube watched": "YouTube vistos",
     "Avg rating": "Valoración media",
-    "Books read": "Libros lidos",
     "Pages read": "Páxinas lidas",
     "Favorites": "Favoritos",
     "Total saved": "Total gardado",
@@ -497,6 +491,103 @@ GL = {
     "Tap the highlighted tab below to continue": "Toca o separador destacado de abaixo para continuar",
     # episode
     "No more episodes": "Sen máis episodios",
+    # about
+    "About Renar": "Sobre Renar",
+    "The name, the mark and the palette": "O nome, a marca e a paleta",
+    "The journey, and the vessel that holds it.": "A viaxe, e o recipiente que a contén.",
+    "The name": "O nome",
+    'Where "Renar" comes from, and how it\'s said.': 'De onde vén "Renar", e como se pronuncia.',
+    "The mark & the palette": "A marca e a paleta",
+    "Etymology": "Etimoloxía",
+    "The spiral's meaning, and the colors it's drawn in.": "O significado da espiral, e as cores en que está debuxada.",
+    (
+        '"Renar" is built from ren — journey, the course of a life — and '
+        "-ar — vessel, the thing that holds and endures."
+    ): (
+        '"Renar" fórmase a partir de ren — viaxe, o curso dunha vida — e -ar — recipiente, aquilo que contén e perdura.'
+    ),
+    (
+        "It names two things at once: the journey itself — the continuous "
+        "thread of a life, every book, film, city and encounter along it — "
+        "and the vessel that keeps it, the record without which the journey "
+        "would leave no trace."
+    ): (
+        "Nomea dúas cousas á vez: a propia viaxe — o fío continuo dunha vida, cada libro, "
+        "filme, cidade e encontro no seu percorrido — e o recipiente que a garda, o "
+        "rexistro sen o cal a viaxe non deixaría rastro."
+    ),
+    (
+        "Renar isn't an attested historical word. It's built to sound like "
+        "one — inspired by the phonology of ancient Gallaecian and "
+        "Proto-Celtic, the same way many enduring names are: a coherent "
+        "invented history, not a claim to authenticity."
+    ): (
+        "Renar non é unha palabra historicamente atestada. Está construída para soar coma "
+        "tal — inspirada na fonoloxía do galaico antigo e do protocelta, do mesmo xeito que "
+        "moitos nomes perdurables: unha historia inventada coherente, non unha reivindicación "
+        "de autenticidade."
+    ),
+    "The mark": "A marca",
+    (
+        "A single unbroken line spirals outward from a point at the centre "
+        "into a ring that holds it — one continuous mark, not two symbols "
+        "side by side."
+    ): (
+        "Unha soa liña ininterrompida despregase en espiral cara a fóra desde "
+        "un punto no centro ata un anel que a contén — unha marca continua, "
+        "non dous símbolos xuntos."
+    ),
+    "Open end — Ren": "Extremo aberto — Ren",
+    (
+        "The line begins as a single point at the centre: a person, at the "
+        "very start of their own life, with everything still ahead of them. "
+        "From there it spirals outward, loop by loop — each turn a subjourney "
+        "of its own, one book, one film, one evening — still loose, still "
+        "unfinished, because there's always another to come."
+    ): (
+        "A liña comeza como un só punto no centro: unha persoa, ben ao "
+        "principio da súa propia vida, con todo aínda por diante. Desde alí "
+        "despregase en espiral cara a fóra, volta a volta — cada volta é unha "
+        "subxornada propia, un libro, un filme, unha noite — aínda solta, "
+        "aínda inacabada, porque sempre hai outra por chegar."
+    ),
+    "Closed end — Ar": "Extremo pechado — Ar",
+    (
+        "It doesn't taper as it nears the ring. It meets it and stops, caught "
+        "by the boundary — the one ending that always arrives, and always "
+        "without warning. The vessel that keeps what passed through it."
+    ): (
+        "Non se estreita ao achegarse ao anel. Atópao e detense, atrapada "
+        "polo límite — o único final que sempre chega, e sempre sen avisar. "
+        "O recipiente que garda o que pasou por el."
+    ),
+    (
+        "The spiral and its ring take their shape from the cup-and-ring carvings "
+        "left across Atlantic Galicia in the Bronze Age, and from the old "
+        "tradition of giving a seal or coin die a fixed boundary to live inside."
+    ): (
+        "A espiral e o seu anel toman a súa forma dos petróglifos de cazoletas e "
+        "aneis deixados pola Galicia atlántica na Idade do Bronce, e da vella "
+        "tradición de dar a un selo ou cuño de moeda un límite fixo no que vivir."
+    ),
+    "The palette": "A paleta",
+    (
+        "Granite and weathered bronze rather than terracotta and cream — colors "
+        "worn by permanence, not warmed by nostalgia."
+    ): (
+        "Granito e bronce erosionado en vez de terracota e crema — cores "
+        "desgastadas pola permanencia, non quentadas pola nostalxia."
+    ),
+    "Slate ink": "Tinta de lousa",
+    "The mark and the type.": "A marca e o tipo de letra.",
+    "Patina": "Pátina",
+    "The single accent color, used once per view.": "A única cor de acento, usada unha vez por pantalla.",
+    "Bronze": "Bronce",
+    "Reserved for the vessel end of the mark.": "Reservada para o extremo do recipiente da marca.",
+    "Stone": "Pedra",
+    "The ground the mark rests on.": "O fondo sobre o que repousa a marca.",
+    "On dark": "Sobre escuro",
+    "On light": "Sobre claro",
 }
 
 PT = {
@@ -558,7 +649,6 @@ PT = {
     "Cannot reach server": "Não foi possível ligar ao servidor",
     "Films": "Filmes",
     "TV Shows": "Séries",
-    "Books": "Livros",
     "Status": "Estado",
     "Rating": "Classificação",
     "Notes": "Notas",
@@ -567,6 +657,7 @@ PT = {
     "Notifications": "Notificações",
     # library
     "Search your library…": "Pesquisar na sua biblioteca…",
+    "Search films & shows…": "Pesquisar filmes e séries…",
     "Your library is empty": "A tua biblioteca está vazia",
     "Explore to find movies and shows to track.": "Explore para encontrar filmes e séries para acompanhar.",
     "No matches for this filter": "Nenhum resultado para este filtro",
@@ -585,8 +676,6 @@ PT = {
     "Edit": "Editar",
     "Open link": "Abrir ligação",
     "{views} views": "{views} visualizações",
-    "YouTube": "YouTube",
-    "Search YouTube channels…": "Pesquisar canais do YouTube…",
     "Back to channel search": "Voltar à pesquisa de canais",
     "Already in your library": "Já está na sua biblioteca",
     "Could not load trending channels": "Não foi possível carregar os canais em alta",
@@ -597,12 +686,10 @@ PT = {
     "Watched next episode": "Vi o próximo episódio",
     'Delete "{title}"?': 'Eliminar "{title}"?',
     'Edit "{title}"': 'Editar "{title}"',
-    "URL (YouTube link etc.)": "URL (ligação do YouTube etc.)",
     "Episodes watched": "Episódios vistos",
     "Show favorites only": "Mostrar apenas favoritos",
     "Refresh": "Atualizar",
     # explore
-    "Search films, shows & books…": "Pesquisar filmes, séries e livros…",
     'Added "{title}" to your library': '"{title}" foi adicionado à sua biblioteca',
     "Add to library": "Adicionar à biblioteca",
     "Trending": "Tendências",
@@ -630,9 +717,7 @@ PT = {
     "Films watched": "Filmes vistos",
     "Shows completed": "Séries terminadas",
     "Watching now": "A ver agora",
-    "YouTube watched": "YouTube vistos",
     "Avg rating": "Classificação média",
-    "Books read": "Livros lidos",
     "Pages read": "Páginas lidas",
     "Favorites": "Favoritos",
     "Total saved": "Total guardado",
@@ -982,6 +1067,103 @@ PT = {
     "Tap the highlighted tab below to continue": "Toque o separador destacado abaixo para continuar",
     # episode
     "No more episodes": "Sem mais episódios",
+    # about
+    "About Renar": "Sobre o Renar",
+    "The name, the mark and the palette": "O nome, a marca e a paleta",
+    "The journey, and the vessel that holds it.": "A jornada, e o vaso que a contém.",
+    "The name": "O nome",
+    'Where "Renar" comes from, and how it\'s said.': 'De onde vem "Renar", e como se pronuncia.',
+    "The mark & the palette": "A marca e a paleta",
+    "Etymology": "Etimologia",
+    "The spiral's meaning, and the colors it's drawn in.": (
+        "O significado da espiral, e as cores em que está desenhada."
+    ),
+    (
+        '"Renar" is built from ren — journey, the course of a life — and '
+        "-ar — vessel, the thing that holds and endures."
+    ): '"Renar" é formado por ren — jornada, o percurso de uma vida — e -ar — vaso, aquilo que contém e perdura.',
+    (
+        "It names two things at once: the journey itself — the continuous "
+        "thread of a life, every book, film, city and encounter along it — "
+        "and the vessel that keeps it, the record without which the journey "
+        "would leave no trace."
+    ): (
+        "Nomeia duas coisas ao mesmo tempo: a própria jornada — o fio contínuo de uma vida, "
+        "cada livro, filme, cidade e encontro ao longo dela — e o vaso que a guarda, o "
+        "registo sem o qual a jornada não deixaria rasto."
+    ),
+    (
+        "Renar isn't an attested historical word. It's built to sound like "
+        "one — inspired by the phonology of ancient Gallaecian and "
+        "Proto-Celtic, the same way many enduring names are: a coherent "
+        "invented history, not a claim to authenticity."
+    ): (
+        "Renar não é uma palavra historicamente atestada. Foi construída para soar como "
+        "tal — inspirada na fonologia do galaico antigo e do proto-celta, da mesma forma "
+        "que muitos nomes duradouros: uma história inventada coerente, não uma reivindicação "
+        "de autenticidade."
+    ),
+    "The mark": "A marca",
+    (
+        "A single unbroken line spirals outward from a point at the centre "
+        "into a ring that holds it — one continuous mark, not two symbols "
+        "side by side."
+    ): (
+        "Uma única linha ininterrupta desenha uma espiral para fora, de um "
+        "ponto no centro até um anel que a contém — uma marca contínua, não "
+        "dois símbolos lado a lado."
+    ),
+    "Open end — Ren": "Ponta aberta — Ren",
+    (
+        "The line begins as a single point at the centre: a person, at the "
+        "very start of their own life, with everything still ahead of them. "
+        "From there it spirals outward, loop by loop — each turn a subjourney "
+        "of its own, one book, one film, one evening — still loose, still "
+        "unfinished, because there's always another to come."
+    ): (
+        "A linha começa como um único ponto no centro: uma pessoa, bem no "
+        "início da sua própria vida, com tudo ainda pela frente. Dali "
+        "espirala para fora, volta a volta — cada volta é uma subjornada "
+        "sua, um livro, um filme, uma noite — ainda solta, ainda inacabada, "
+        "porque há sempre outra por vir."
+    ),
+    "Closed end — Ar": "Ponta fechada — Ar",
+    (
+        "It doesn't taper as it nears the ring. It meets it and stops, caught "
+        "by the boundary — the one ending that always arrives, and always "
+        "without warning. The vessel that keeps what passed through it."
+    ): (
+        "Não se estreita ao aproximar-se do anel. Encontra-o e para, presa "
+        "pelo limite — o único fim que chega sempre, e sempre sem aviso. O "
+        "recipiente que guarda o que passou por ele."
+    ),
+    (
+        "The spiral and its ring take their shape from the cup-and-ring carvings "
+        "left across Atlantic Galicia in the Bronze Age, and from the old "
+        "tradition of giving a seal or coin die a fixed boundary to live inside."
+    ): (
+        "A espiral e o seu anel tomam forma das gravuras de covinhas e anéis "
+        "deixadas pela Galiza atlântica na Idade do Bronze, e da velha tradição "
+        "de dar a um selo ou cunho de moeda um limite fixo onde viver."
+    ),
+    "The palette": "A paleta",
+    (
+        "Granite and weathered bronze rather than terracotta and cream — colors "
+        "worn by permanence, not warmed by nostalgia."
+    ): (
+        "Granito e bronze desgastado em vez de terracota e creme — cores gastas "
+        "pela permanência, não aquecidas pela nostalgia."
+    ),
+    "Slate ink": "Tinta de ardósia",
+    "The mark and the type.": "A marca e o tipo de letra.",
+    "Patina": "Pátina",
+    "The single accent color, used once per view.": "A única cor de destaque, usada uma vez por ecrã.",
+    "Bronze": "Bronze",
+    "Reserved for the vessel end of the mark.": "Reservada para a ponta do vaso da marca.",
+    "Stone": "Pedra",
+    "The ground the mark rests on.": "O fundo sobre o qual a marca repousa.",
+    "On dark": "Sobre escuro",
+    "On light": "Sobre claro",
 }
 
 ES = {
@@ -1045,7 +1227,6 @@ ES = {
     "Cannot reach server": "No se puede conectar con el servidor",
     "Films": "Películas",
     "TV Shows": "Series",
-    "Books": "Libros",
     "Status": "Estado",
     "Rating": "Valoración",
     "Notes": "Notas",
@@ -1054,6 +1235,7 @@ ES = {
     "Notifications": "Notificaciones",
     # library
     "Search your library…": "Busca en tu biblioteca…",
+    "Search films & shows…": "Buscar películas y series…",
     "Your library is empty": "Tu biblioteca está vacía",
     "Explore to find movies and shows to track.": "Explora para encontrar películas y series que seguir.",
     "No matches for this filter": "Sin resultados para este filtro",
@@ -1072,8 +1254,6 @@ ES = {
     "Edit": "Editar",
     "Open link": "Abrir enlace",
     "{views} views": "{views} visualizaciones",
-    "YouTube": "YouTube",
-    "Search YouTube channels…": "Buscar canales de YouTube…",
     "Back to channel search": "Volver a la búsqueda de canales",
     "Already in your library": "Ya está en tu biblioteca",
     "Could not load trending channels": "No se pudieron cargar los canales en tendencia",
@@ -1084,12 +1264,10 @@ ES = {
     "Watched next episode": "Visto el siguiente episodio",
     'Delete "{title}"?': '¿Eliminar "{title}"?',
     'Edit "{title}"': 'Editar "{title}"',
-    "URL (YouTube link etc.)": "URL (enlace de YouTube etc.)",
     "Episodes watched": "Episodios vistos",
     "Show favorites only": "Mostrar solo favoritos",
     "Refresh": "Actualizar",
     # explore
-    "Search films, shows & books…": "Busca películas, series y libros…",
     'Added "{title}" to your library': 'Se añadió "{title}" a tu biblioteca',
     "Add to library": "Añadir a la biblioteca",
     "Trending": "Tendencias",
@@ -1117,9 +1295,7 @@ ES = {
     "Films watched": "Películas vistas",
     "Shows completed": "Series terminadas",
     "Watching now": "Viendo ahora",
-    "YouTube watched": "YouTube vistos",
     "Avg rating": "Valoración media",
-    "Books read": "Libros leídos",
     "Pages read": "Páginas leídas",
     "Favorites": "Favoritos",
     "Total saved": "Total guardado",
@@ -1470,6 +1646,107 @@ ES = {
     "Tap the highlighted tab below to continue": "Toca la pestaña destacada de abajo para continuar",
     # episode
     "No more episodes": "Sin más episodios",
+    # about
+    "About Renar": "Sobre Renar",
+    "The name, the mark and the palette": "El nombre, la marca y la paleta",
+    "The journey, and the vessel that holds it.": "El viaje, y la vasija que lo contiene.",
+    "The name": "El nombre",
+    'Where "Renar" comes from, and how it\'s said.': 'De dónde viene "Renar", y cómo se pronuncia.',
+    "The mark & the palette": "La marca y la paleta",
+    "Etymology": "Etimología",
+    "The spiral's meaning, and the colors it's drawn in.": (
+        "El significado de la espiral, y los colores en que está dibujada."
+    ),
+    (
+        '"Renar" is built from ren — journey, the course of a life — and '
+        "-ar — vessel, the thing that holds and endures."
+    ): (
+        '"Renar" se forma a partir de ren — viaje, el curso de una vida — y '
+        "-ar — vasija, aquello que contiene y perdura."
+    ),
+    (
+        "It names two things at once: the journey itself — the continuous "
+        "thread of a life, every book, film, city and encounter along it — "
+        "and the vessel that keeps it, the record without which the journey "
+        "would leave no trace."
+    ): (
+        "Nombra dos cosas a la vez: el viaje mismo — el hilo continuo de una vida, cada "
+        "libro, película, ciudad y encuentro a lo largo de él — y la vasija que lo guarda, "
+        "el registro sin el cual el viaje no dejaría rastro."
+    ),
+    (
+        "Renar isn't an attested historical word. It's built to sound like "
+        "one — inspired by the phonology of ancient Gallaecian and "
+        "Proto-Celtic, the same way many enduring names are: a coherent "
+        "invented history, not a claim to authenticity."
+    ): (
+        "Renar no es una palabra históricamente atestiguada. Está construida para sonar "
+        "como tal — inspirada en la fonología del galaico antiguo y del protocelta, igual "
+        "que muchos nombres perdurables: una historia inventada coherente, no una "
+        "pretensión de autenticidad."
+    ),
+    "The mark": "La marca",
+    (
+        "A single unbroken line spirals outward from a point at the centre "
+        "into a ring that holds it — one continuous mark, not two symbols "
+        "side by side."
+    ): (
+        "Una sola línea ininterrumpida traza una espiral hacia afuera desde "
+        "un punto en el centro hasta un anillo que la contiene — una marca "
+        "continua, no dos símbolos uno junto al otro."
+    ),
+    "Open end — Ren": "Extremo abierto — Ren",
+    (
+        "The line begins as a single point at the centre: a person, at the "
+        "very start of their own life, with everything still ahead of them. "
+        "From there it spirals outward, loop by loop — each turn a subjourney "
+        "of its own, one book, one film, one evening — still loose, still "
+        "unfinished, because there's always another to come."
+    ): (
+        "La línea comienza como un único punto en el centro: una persona, "
+        "justo al comienzo de su propia vida, con todo aún por delante. Desde "
+        "ahí se espirala hacia afuera, vuelta a vuelta — cada vuelta es una "
+        "subjornada propia, un libro, una película, una noche — todavía "
+        "suelta, todavía inacabada, porque siempre hay otra por llegar."
+    ),
+    "Closed end — Ar": "Extremo cerrado — Ar",
+    (
+        "It doesn't taper as it nears the ring. It meets it and stops, caught "
+        "by the boundary — the one ending that always arrives, and always "
+        "without warning. The vessel that keeps what passed through it."
+    ): (
+        "No se estrecha al acercarse al anillo. Lo encuentra y se detiene, "
+        "atrapada por el límite — el único final que siempre llega, y siempre "
+        "sin avisar. El recipiente que guarda lo que pasó por él."
+    ),
+    (
+        "The spiral and its ring take their shape from the cup-and-ring carvings "
+        "left across Atlantic Galicia in the Bronze Age, and from the old "
+        "tradition of giving a seal or coin die a fixed boundary to live inside."
+    ): (
+        "La espiral y su anillo toman su forma de los petroglifos de cazoletas "
+        "y anillos que dejó la Galicia atlántica en la Edad del Bronce, y de la "
+        "vieja tradición de dar a un sello o cuño de moneda un límite fijo en el "
+        "que vivir."
+    ),
+    "The palette": "La paleta",
+    (
+        "Granite and weathered bronze rather than terracotta and cream — colors "
+        "worn by permanence, not warmed by nostalgia."
+    ): (
+        "Granito y bronce curtido en vez de terracota y crema — colores "
+        "desgastados por la permanencia, no calentados por la nostalgia."
+    ),
+    "Slate ink": "Tinta de pizarra",
+    "The mark and the type.": "La marca y el tipo de letra.",
+    "Patina": "Pátina",
+    "The single accent color, used once per view.": "El único color de acento, usado una vez por pantalla.",
+    "Bronze": "Bronce",
+    "Reserved for the vessel end of the mark.": "Reservado para el extremo de la vasija de la marca.",
+    "Stone": "Piedra",
+    "The ground the mark rests on.": "El fondo sobre el que descansa la marca.",
+    "On dark": "Sobre oscuro",
+    "On light": "Sobre claro",
 }
 
 EO = {
@@ -1529,7 +1806,6 @@ EO = {
     "Cannot reach server": "Ne eblas atingi la servilon",
     "Films": "Filmoj",
     "TV Shows": "Serioj",
-    "Books": "Libroj",
     "Status": "Stato",
     "Rating": "Takso",
     "Notes": "Notoj",
@@ -1538,6 +1814,7 @@ EO = {
     "Notifications": "Sciigoj",
     # library
     "Search your library…": "Serĉu en via biblioteko…",
+    "Search films & shows…": "Serĉi filmojn kaj seriojn…",
     "Your library is empty": "Via biblioteko estas malplena",
     "Explore to find movies and shows to track.": "Esploru por trovi filmojn kaj seriojn por sekvi.",
     "No matches for this filter": "Neniuj rezultoj por ĉi tiu filtrilo",
@@ -1556,8 +1833,6 @@ EO = {
     "Edit": "Redakti",
     "Open link": "Malfermi ligilon",
     "{views} views": "{views} spektoj",
-    "YouTube": "YouTube",
-    "Search YouTube channels…": "Serĉi YouTube-kanalojn…",
     "Back to channel search": "Reveni al kanal-serĉo",
     "Already in your library": "Jam en via biblioteko",
     "Could not load trending channels": "Ne eblis ŝargi la furorajn kanalojn",
@@ -1568,12 +1843,10 @@ EO = {
     "Watched next episode": "Spektis la sekvan epizodon",
     'Delete "{title}"?': 'Ĉu forigi "{title}"?',
     'Edit "{title}"': 'Redakti "{title}"',
-    "URL (YouTube link etc.)": "URL (YouTube-ligilo ktp.)",
     "Episodes watched": "Spektitaj epizodoj",
     "Show favorites only": "Montri nur ŝatatajn",
     "Refresh": "Aktualigi",
     # explore
-    "Search films, shows & books…": "Serĉu filmojn, seriojn kaj librojn…",
     'Added "{title}" to your library': '"{title}" aldonita al via biblioteko',
     "Add to library": "Aldoni al la biblioteko",
     "Trending": "Furoraĵoj",
@@ -1601,9 +1874,7 @@ EO = {
     "Films watched": "Spektitaj filmoj",
     "Shows completed": "Finitaj serioj",
     "Watching now": "Nun spektataj",
-    "YouTube watched": "Spektitaj YouTube",
     "Avg rating": "Meza takso",
-    "Books read": "Legitaj libroj",
     "Pages read": "Legitaj paĝoj",
     "Favorites": "Ŝatataj",
     "Total saved": "Entute konservitaj",
@@ -1950,6 +2221,103 @@ EO = {
     "Tap the highlighted tab below to continue": "Tuŝetu la elstarigitan langeton malsupre por daŭrigi",
     # episode
     "No more episodes": "Ne plu da epizodoj",
+    # about
+    "About Renar": "Pri Renar",
+    "The name, the mark and the palette": "La nomo, la emblemo kaj la paletro",
+    "The journey, and the vessel that holds it.": "La vojaĝo, kaj la vazo kiu tenas ĝin.",
+    "The name": "La nomo",
+    'Where "Renar" comes from, and how it\'s said.': 'De kie venas "Renar", kaj kiel oni ĝin prononcas.',
+    "The mark & the palette": "La emblemo kaj la paletro",
+    "Etymology": "Etimologio",
+    "The spiral's meaning, and the colors it's drawn in.": (
+        "La signifo de la spiralo, kaj la koloroj en kiuj ĝi estas desegnita."
+    ),
+    (
+        '"Renar" is built from ren — journey, the course of a life — and '
+        "-ar — vessel, the thing that holds and endures."
+    ): ('"Renar" konsistas el ren — vojaĝo, la kurso de vivo — kaj -ar — vazo, tio, kio tenas kaj daŭras.'),
+    (
+        "It names two things at once: the journey itself — the continuous "
+        "thread of a life, every book, film, city and encounter along it — "
+        "and the vessel that keeps it, the record without which the journey "
+        "would leave no trace."
+    ): (
+        "Ĝi nomas du aferojn samtempe: la vojaĝon mem — la senĉesan fadenon de vivo, ĉiun "
+        "libron, filmon, urbon kaj renkonton laŭlonge de ĝi — kaj la vazon, kiu tenas ĝin, "
+        "la registron sen kiu la vojaĝo lasus neniun spuron."
+    ),
+    (
+        "Renar isn't an attested historical word. It's built to sound like "
+        "one — inspired by the phonology of ancient Gallaecian and "
+        "Proto-Celtic, the same way many enduring names are: a coherent "
+        "invented history, not a claim to authenticity."
+    ): (
+        "Renar ne estas atestita historia vorto. Ĝi estas konstruita por soni kiel unu — "
+        "inspirita de la fonologio de antikva Galekia kaj proto-kelta, samkiel multaj "
+        "daŭraj nomoj: kohera elpensita historio, ne aserto pri aŭtenteco."
+    ),
+    "The mark": "La emblemo",
+    (
+        "A single unbroken line spirals outward from a point at the centre "
+        "into a ring that holds it — one continuous mark, not two symbols "
+        "side by side."
+    ): (
+        "Unu senrompa linio spirale malvolviĝas ekstren de punkto en la "
+        "centro ĝis ringo, kiu tenas ĝin — unu daŭra emblemo, ne du apudaj "
+        "simboloj."
+    ),
+    "Open end — Ren": "Malferma fino — Ren",
+    (
+        "The line begins as a single point at the centre: a person, at the "
+        "very start of their own life, with everything still ahead of them. "
+        "From there it spirals outward, loop by loop — each turn a subjourney "
+        "of its own, one book, one film, one evening — still loose, still "
+        "unfinished, because there's always another to come."
+    ): (
+        "La linio komenciĝas kiel unuopa punkto en la centro: persono, ĝuste "
+        "ĉe la komenco de sia propra vivo, kun ĉio ankoraŭ antaŭ si. De tie "
+        "ĝi spirale malvolviĝas ekstren, spiro post spiro — ĉiu spiro estas "
+        "propra subvojaĝo, unu libro, unu filmo, unu vespero — ankoraŭ "
+        "malstreĉa, ankoraŭ nefinita, ĉar ĉiam venas alia."
+    ),
+    "Closed end — Ar": "Ferma fino — Ar",
+    (
+        "It doesn't taper as it nears the ring. It meets it and stops, caught "
+        "by the boundary — the one ending that always arrives, and always "
+        "without warning. The vessel that keeps what passed through it."
+    ): (
+        "Ĝi ne mallarĝiĝas kiam ĝi alproksimiĝas al la ringo. Ĝi renkontas "
+        "ĝin kaj haltas, kaptita de la limo — la sola fino, kiu ĉiam venas, "
+        "kaj ĉiam sen averto. La ujo, kiu konservas tion, kio trapasis ĝin."
+    ),
+    (
+        "The spiral and its ring take their shape from the cup-and-ring carvings "
+        "left across Atlantic Galicia in the Bronze Age, and from the old "
+        "tradition of giving a seal or coin die a fixed boundary to live inside."
+    ): (
+        "La spiralo kaj ĝia ringo prenas sian formon de la tas-kaj-ringaj "
+        "gravuraĵoj lasitaj tra Atlantika Galegio dum la Bronza Epoko, kaj de la "
+        "malnova tradicio doni al sigelo aŭ monera stampilo fiksan limon por "
+        "vivi interne."
+    ),
+    "The palette": "La paletro",
+    (
+        "Granite and weathered bronze rather than terracotta and cream — colors "
+        "worn by permanence, not warmed by nostalgia."
+    ): (
+        "Granito kaj eluzita bronzo anstataŭ terakoto kaj kremo — koloroj "
+        "eluzitaj de daŭreco, ne varmigitaj de nostalgio."
+    ),
+    "Slate ink": "Ardeza inko",
+    "The mark and the type.": "La emblemo kaj la tipara skribo.",
+    "Patina": "Patino",
+    "The single accent color, used once per view.": "La sola akcenta koloro, uzata unufoje po ekrano.",
+    "Bronze": "Bronzo",
+    "Reserved for the vessel end of the mark.": "Rezervita por la vaza fino de la emblemo.",
+    "Stone": "Ŝtono",
+    "The ground the mark rests on.": "La fono sur kiu la emblemo ripozas.",
+    "On dark": "Sur malhela fono",
+    "On light": "Sur hela fono",
 }
 
 # Identity table: every key already IS its own English text, by construction

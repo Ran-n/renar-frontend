@@ -2,10 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.671344
-Revised: 2026/07/10 18:19:21.772467
+Revised: 2026/07/18 19:41:56.065956
 
 Status wording. Labels are type-neutral ("Planned", "In progress") so the
-same word works for films, shows, books and videos alike.
+same word works for films and shows alike.
 """
 
 import flet as ft
@@ -31,8 +31,6 @@ STATUS_TRANSITIONS = {
 TYPE_ICONS = {
     "film": ft.Icons.MOVIE,
     "tv_show": ft.Icons.TV,
-    "youtube": ft.Icons.PLAY_CIRCLE,
-    "book": ft.Icons.MENU_BOOK,
 }
 
 
@@ -45,9 +43,6 @@ def status_options(media_type: str | None, include_dropped: bool = True) -> list
     return [(v, status_label(media_type, v)) for v in values]
 
 
-# Feed sentences ("Ana is watching X") read per-type, unlike the neutral
-# labels above — a book is read, not watched.
-
 _VERBS = {
     "want_to_watch": "wants to watch",
     "watching": "is watching",
@@ -56,16 +51,9 @@ _VERBS = {
     "dropped": "dropped",
 }
 
-_BOOK_VERBS = {
-    **_VERBS,
-    "want_to_watch": "wants to read",
-    "watching": "is reading",
-}
-
 
 def status_verb(entry: dict) -> str:
-    verbs = _BOOK_VERBS if entry.get("media_type") == "book" else _VERBS
-    return verbs.get(entry["status"], entry["status"])
+    return _VERBS.get(entry["status"], entry["status"])
 
 
 # TMDB production status -> the English source string we localize. Unknown

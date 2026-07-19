@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/07/18 00:26:57.597995
+Revised: 2026/07/19 04:08:47.187460
 
 Login and registration views.
 """
@@ -14,7 +14,7 @@ import time
 import flet as ft
 
 from api_client import ApiClient, ApiError
-from branding import logo, primary_button
+from branding import animated_logo, drawing_logo, logo, primary_button
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
 from views.ui import make_notifier, set_field_error
 
@@ -131,15 +131,15 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
         server_field.visible = not server_field.visible
         page.update()
 
-    # secret gesture: tap the logo in quick succession to reveal/hide the
-    # server-address field, instead of a plainly visible toggle button.
+    # secret gesture: tap the "Renar" name in quick succession to reveal/hide
+    # the server-address field, instead of a plainly visible toggle button.
     # 10 taps to open, 5 to close again. Unlike Android's developer-options
     # easter egg, there's no "you are now a developer" reveal message — just
     # a quiet countdown hint for the last few taps.
     notify = make_notifier(page)
     _secret_tap_state = {"count": 0, "last": 0.0}
 
-    def logo_tapped(e):
+    def name_tapped(e):
         now = time.monotonic()
         if now - _secret_tap_state["last"] > _SECRET_TAP_WINDOW:
             _secret_tap_state["count"] = 0
@@ -168,7 +168,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
             await ft.SharedPreferences().set("renar.server", api.base_url)
 
     login_button = primary_button(ft.Icons.LOGIN, _("Log in"), on_click=None)
-    loading_ring = ft.ProgressRing(width=24, height=24, stroke_width=3, color=ft.Colors.ON_PRIMARY)
+    loading_ring = animated_logo(24, page=page)
     loading_overlay = ft.Container(loading_ring, alignment=ft.Alignment.CENTER, width=320, height=48, visible=False)
 
     def set_busy(busy: bool):
@@ -240,8 +240,8 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     form = ft.Column(
         [
-            ft.GestureDetector(content=logo(96, page=page), on_tap=logo_tapped),
-            ft.Text("Renar", size=40, weight=ft.FontWeight.BOLD),
+            drawing_logo(96, page=page),
+            ft.GestureDetector(content=ft.Text("Renar", size=40, weight=ft.FontWeight.BOLD), on_tap=name_tapped),
             ft.Text(_("Your films & TV shows in one place"), size=14),
             ft.Container(height=20),
             username,
@@ -303,7 +303,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
     )
     error_text = ft.Text(color=ft.Colors.ERROR, visible=False)
     register_button = primary_button(ft.Icons.APP_REGISTRATION, _("Register"), on_click=None)
-    loading_ring = ft.ProgressRing(width=24, height=24, stroke_width=3, color=ft.Colors.ON_PRIMARY)
+    loading_ring = animated_logo(24, page=page)
     loading_overlay = ft.Container(loading_ring, alignment=ft.Alignment.CENTER, width=320, height=48, visible=False)
 
     def set_busy(busy: bool):

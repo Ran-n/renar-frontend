@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/18 16:51:09.709168 )
+[//]: # (+ Revised: 	2026/07/19 04:20:26.086729 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -9,6 +9,124 @@
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [0.5.0] - 2026-07-18
+
+### Added
+
+- "About Renar" page (`views/profile/about_view.py`, linked from Profile →
+  About): the story behind the name, the mark, and the palette, in every
+  supported language; hero logo collapses into the appbar mark on scroll;
+  brand-palette swatches show light/dark pairs with correct grounds regardless
+  of the current in-app theme
+- `image_disk_cache.py` — persistent on-disk poster/avatar cache for
+  desktop/mobile; the web build gets this for free from the browser's HTTP
+  cache. A bounded 4-worker `ThreadPoolExecutor` and shared `httpx.Client`
+  back the cache so a cold grid doesn't open a new TCP+TLS connection per
+  image; missed posters are fetched fire-and-forget while the current render
+  already shows them over the network
+- `drawing_logo()` in `branding/__init__.py` — self-drawing spiral reveal:
+  rings appear, the centre dot pops in, the spiral traces out to the tip, then
+  holds. Plays once on mount; tap to replay (ignores taps while mid-reveal so
+  spamming can't pile up overlapping animations). Used on the login screen
+  (replacing the static logo) and the About hero
+- `animated_logo()` in `branding/__init__.py` — continuously spinning mark for
+  loading states (library overlay, Explore spinner, login/register busy ring,
+  `loading_row()`); loops until the control unmounts
+- Both animated variants use frame-by-frame PNG playback loaded from packed
+  binary assets (`logo_draw_frames_{dark,light}.bin`,
+  `logo_spin_frames_{dark,light}.bin`): `[u16 frame count][u32 PNG len][u16
+  duration ms][PNG bytes]...`. GIF and WebP both looped indefinitely regardless
+  of loop-count encoding; stepping stills under our own control is the only way
+  to guarantee "plays once, then stays still"
+- `loading-animation.png` — APNG file for the Flet web PWA splash screen
+  (browsers sniff the file signature, not the extension, so it plays as a
+  spinning mark instead of a static frame)
+- `branding-tools/` — offline Python toolchain for regenerating the Renar mark
+  as PNG/ICO/SVG/animated-frame assets: `gen_logo.py` (static mark geometry),
+  `gen_logo_draw.py` (frame sequence for the self-drawing reveal),
+  `gen_logo_spin_frames.py` (spin loop frames), `gen_logo_animated.py` and
+  `gen_logo_draw_svg.py` (SVG variants), `logo_video.py` (video export)
+- All five locale tables (GL, PT, ES, EO; EN is implicit) updated with the
+  full "About Renar" page strings
+
+### Changed
+
+- **Image loading architecture**: `ApiClient.poster_b64()`/`image_b64()` →
+  `poster_src()`/`image_src()`. Images now load by URL directly in `ft.Image`
+  instead of being fetched server-side (Python), base64-encoded, and inlined
+  into the control tree. TMDB posters route through the same-origin
+  `/tmdb/image/...` proxy; backend images (`/images/<hash>`) get the base URL
+  prefixed. Each `page.update()` for a chunk of rows used to serialize the full
+  image bytes as text (~1.2 MB of base64 per 30-row `w342` chunk); with URL
+  sources the client fetches and caches images itself. See
+  `docs/design-decisions.md` for the full rationale
+- `ApiClient` lost its second image-fetch connection pool (`_img_client`), the
+  in-memory poster dict (`_poster_cache`), and the prefetch thread pool
+  (`_prefetch_pool`); `prefetch_posters()` and `prefetch_images()` removed
+  (`api_client.py`)
+- `ApiClient.books_search()`/`books_trending()` and the five
+  `youtube_*()` methods removed — books and YouTube are no longer exposed in
+  this frontend (scope narrowed to films and TV shows)
+- `views/lazy_list.fill_chunked()` signature: dropped `api` and `poster_size`
+  params; poster prefetching was the only caller-controlled concern and is now
+  handled by `image_disk_cache.py` (`lazy_list.py`)
+- `views/ui.loading_row()` renders `animated_logo(40)` instead of a
+  `ProgressRing`; accepts a `page` arg to pick the light/dark frame set
+- `views/ui.poster_image()` passes a URL `src` to `ft.Image`, checks
+  `image_disk_cache.cached_path()` for a local file first, and calls
+  `warm()` on misses; always returns a `ft.Container` (never a bare
+  `ft.Image`) so the themed bgcolor placeholder shows while the image loads
+- `views/ui.open_zoom_dialog()` shows the dialog immediately with the URL
+  image instead of blocking a background thread to fetch bytes first
+- `views/ui.backdrop_banner()` gained `size`/`zoom_size` params so episode
+  stills (max `w300`) and backdrops (max `w780`) can each specify their
+  valid TMDB bucket
+- `branding.avatar()` and `branding.profile_header_stack()` switched from
+  `image_b64` to `image_src` (`branding/__init__.py`)
+- `branding/brand_flet_web.py`: fixed incorrect mapping that was copying
+  `icon-192.png` in place of `loading-animation.png`; the actual APNG file
+  is now used
+- Explore: Books and YouTube tabs removed; "All" merges film + TV only; search
+  hint changed from "Search films, shows & books…" to "Search films & shows…";
+  loading spinner replaced with `animated_logo(24)` (`explore_view.py`)
+- Explore: `load()` now starts the library-keys fetch concurrently with the
+  catalog fetch instead of sequentially before it, removing a full extra round
+  trip from every cold Explore visit (`explore_view.py`)
+- Login screen: static `logo(96)` replaced with `drawing_logo(96)`; the
+  secret-tap gesture moved from the logo to the "Renar" text label (the
+  drawing logo needs its tap to replay the reveal) (`auth_views.py`)
+- Login and register screens: `ProgressRing` busy indicator replaced with
+  `animated_logo(24)` (`auth_views.py`)
+- Library loading overlay: `ProgressRing` replaced with `animated_logo(40)`;
+  a `_MIN_SPINNER_MS` = 400ms floor prevents the spinner flashing for a single
+  frame on fast local responses (`library_view.py`)
+- `media_labels.py`: book-specific feed verb overrides (`_BOOK_VERBS`) removed;
+  `TYPE_ICONS` entries for `youtube` and `book` removed; `status_verb()` is now
+  type-neutral
+- All views: `fill_chunked()` calls updated to drop `api`/`poster_size` params;
+  `loading_row()` calls updated to pass `page`; `api.prefetch_posters()`/
+  `prefetch_images()` call sites removed
+
+### Fixed
+
+- Explore grid cards requested TMDB's `w342` posters (~40 KB) for ~150 px cells
+  instead of the closest `w154` bucket (~10 KB) — a 4× reduction in bytes
+  fetched per card (`explore_view.py`)
+- The "already added" library-keys fetch ran sequentially before the catalog
+  fetch on every cold Explore visit; the two now run concurrently, removing a
+  full extra round trip from the first visit of a session (`explore_view.py`)
+- `loading-animation.png` was never actually served on the Flet web PWA splash:
+  `brand_flet_web.py`'s COPIES list was copying `icon-192.png` to that path,
+  so the spinner slot showed a static icon instead of the APNG animation
+  (`branding/brand_flet_web.py`)
+
+### Removed
+
+- `tests/test_comments_widget.py` — test file deleted (the `comments_widget`
+  module and its `CommentsWidget` class are unchanged and still present; this
+  test covered the thread-flattening helper which is now tested via
+  integration only)
 
 ## [0.4.0] - 2026-07-18
 

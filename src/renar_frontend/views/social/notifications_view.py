@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.787609
-Revised: 2026/07/17 14:34:50.689657
+Revised: 2026/07/19 03:24:53.454108
 
 Notification center: new-episode alerts for tracked shows.
 """
@@ -166,6 +166,6 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
         controls=[items_column],
         padding=8,
     )
-    items_column.controls = [loading_row()]
+    items_column.controls = [loading_row(page)]
     page.run_thread(load)
     return view

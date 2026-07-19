@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.356981
-Revised: 2026/07/17 14:34:49.767963
+Revised: 2026/07/18 17:21:02.310831
 
 Horizontally scrolling row of person cards (photo + name + role).
 
@@ -18,22 +18,18 @@ CARD_HEIGHT = 132
 
 
 def build_people_row(people: list[dict], api: ApiClient) -> ft.Container:
-    # no size hint: TMDB profile images only exist in w45/w185/h632 buckets,
-    # which _tmdb_resize (poster sizes) cannot express; the backend stores
-    # profiles at w185, so the fetch is already small
-    api.prefetch_posters([p.get("profile_url") for p in people])
     cards = []
     for p in people:
-        b64 = api.poster_b64(p.get("profile_url"))
+        src = api.poster_src(p.get("profile_url"))
         photo = (
             ft.Container(
-                content=ft.Image(src=b64, width=64, height=64, fit=ft.BoxFit.COVER),
+                content=ft.Image(src=src, width=64, height=64, fit=ft.BoxFit.COVER),
                 width=64,
                 height=64,
                 border_radius=32,
                 clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             )
-            if b64
+            if src
             else ft.CircleAvatar(content=ft.Text(p["name"][:1]), radius=32)
         )
         columns = [

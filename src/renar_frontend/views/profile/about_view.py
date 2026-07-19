@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/18 00:00:00.000000
+Revised: 2026/07/19 04:03:19.007693
+
+About view: the story behind the name, the mark, and the palette.
+"""
+
+import flet as ft
+
+from api_client import ApiClient
+from branding import LOGO_B64, LOGO_LIGHT_B64, drawing_logo, logo
+from i18n import tr
+from views.ui import back_button
+
+# Brand palette (fixed identity colors, distinct from the user's chosen
+# in-app theme in branding/themes.py) — light/dark pair per gen_logo.py.
+_SLATE_INK = ("#26282a", "#e9e5da")
+_PATINA = ("#3f6c5f", "#6fa391")
+_BRONZE = ("#a67a4f", "#c99b6c")
+_STONE = ("#edebe4", "#17191a")
+
+# Fixed grounds for the lockup preview below — not theme tokens: the point is
+# to show both mark variants on the background each was actually drawn for,
+# regardless of which theme the app happens to be in right now.
+_DARK_GROUND = "#17191a"
+_LIGHT_GROUND = "#edebe4"
+
+# Scroll distance (px) over which the hero collapses into the compact app
+# bar brand mark, mirroring an iOS/Material large-title collapse.
+_COLLAPSE_RANGE = 90.0
+
+
+def about_view(page: ft.Page, api: ApiClient) -> ft.View:
+    _ = tr(page)
+    on_light = page.theme_mode == ft.ThemeMode.LIGHT
+
+    def brand_color(pair: tuple[str, str]) -> str:
+        return pair[0] if on_light else pair[1]
+
+    def card(title: str, subtitle: str, *controls: ft.Control) -> ft.Container:
+        return ft.Container(
+            content=ft.Column(
+                [
+                    ft.Column(
+                        [
+                            ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY),
+                            ft.Text(subtitle, size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                        ],
+                        spacing=2,
+                    ),
+                    *controls,
+                ],
+                # Wider than a pair()'s internal spacing (4) so each chunk
+                # (intro, a pair, a divider, ...) reads as visually distinct
+                # from its neighbors instead of every line being equidistant.
+                spacing=14,
+            ),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            border_radius=12,
+            padding=18,
+        )
+
+    def body(text: str) -> ft.Text:
+        # height=1.45 (line-height multiplier) opens up the leading on these
+        # longer paragraphs — at the default (~1.15) they read as a dense
+        # block rather than something meant to be read start to finish.
+        return ft.Text(text, size=14, color=ft.Colors.ON_SURFACE, style=ft.TextStyle(height=1.45))
+
+    def aside(text: str) -> ft.Text:
+        """Supplementary italic note — historical/etymological color, not
+        load-bearing for the main point. Same treatment everywhere it's used
+        (name's phonology note, mark's cup-and-ring note, ...) rather than
+        each call site restating size/color/italic."""
+        return ft.Text(text, size=13, italic=True, color=ft.Colors.ON_SURFACE_VARIANT, style=ft.TextStyle(height=1.4))
+
+    def subhead(text: str) -> ft.Text:
+        return ft.Text(text, size=13, weight=ft.FontWeight.W_600)
+
+    def section_head(text: str) -> ft.Text:
+        return ft.Text(text, size=15, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE)
+
+    def pair(head: str, *paragraphs: str) -> ft.Column:
+        """A subhead and its supporting paragraph(s), grouped tightly so it
+        reads as one chunk — the card's own wider spacing then separates it
+        from the next chunk, instead of every line sitting at a uniform gap
+        regardless of which lines actually belong together."""
+        return ft.Column([subhead(head), *(body(p) for p in paragraphs)], spacing=4)
+
+    def section_divider() -> ft.Divider:
+        return ft.Divider(height=1, thickness=1, color=ft.Colors.OUTLINE_VARIANT)
+
+    def lockup(b64: str | None, ground: str, caption: str) -> ft.Column:
+        return ft.Column(
+            [
+                ft.Container(
+                    content=ft.Image(src=b64, width=48, height=48) if b64 else None,
+                    width=88,
+                    height=88,
+                    bgcolor=ground,
+                    border_radius=10,
+                    border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                    alignment=ft.Alignment.CENTER,
+                ),
+                ft.Text(caption, size=11, color=ft.Colors.ON_SURFACE_VARIANT, text_align=ft.TextAlign.CENTER),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=6,
+        )
+
+    def swatch(color_pair: tuple[str, str], name: str, note: str) -> ft.Row:
+        return ft.Row(
+            [
+                ft.Container(
+                    width=28,
+                    height=28,
+                    bgcolor=brand_color(color_pair),
+                    border_radius=6,
+                    # a border so the chip stays visible even when its color
+                    # is close to (or matches) the card background behind it
+                    # — the "Stone" swatch is exactly the light-theme ground
+                    border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                ),
+                ft.Column(
+                    [
+                        ft.Text(name, size=13, weight=ft.FontWeight.W_600),
+                        ft.Text(note, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ],
+                    spacing=0,
+                    expand=True,
+                ),
+            ],
+            spacing=12,
+        )
+
+    hero_ref: ft.Ref[ft.Container] = ft.Ref()
+    appbar_brand_ref: ft.Ref[ft.Container] = ft.Ref()
+
+    hero = ft.Container(
+        ref=hero_ref,
+        content=ft.Column(
+            [
+                # drawing_logo() plays its reveal once on mount and replays
+                # on tap entirely under its own control (see branding.py) —
+                # nothing to wire up here.
+                drawing_logo(96, page=page),
+                ft.Text("Renar", size=28, weight=ft.FontWeight.W_500),
+                ft.Text(
+                    _("The journey, and the vessel that holds it."),
+                    size=13,
+                    italic=True,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                    text_align=ft.TextAlign.CENTER,
+                ),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=8,
+        ),
+        opacity=1,
+        scale=1,
+        alignment=ft.Alignment.CENTER,
+    )
+
+    def on_content_scroll(e: ft.OnScrollEvent) -> None:
+        fraction = max(0.0, min(1.0, e.pixels / _COLLAPSE_RANGE))
+        hero_ref.current.opacity = 1 - fraction
+        hero_ref.current.scale = 1 - 0.12 * fraction
+        hero_ref.current.update()
+        appbar_brand_ref.current.opacity = fraction
+        appbar_brand_ref.current.update()
+
+    content = ft.Column(
+        [
+            hero,
+            card(
+                _("The name"),
+                _('Where "Renar" comes from, and how it\'s said.'),
+                body(
+                    _(
+                        '"Renar" is built from ren — journey, the course of a life — and '
+                        "-ar — vessel, the thing that holds and endures."
+                    )
+                ),
+                body(
+                    _(
+                        "It names two things at once: the journey itself — the continuous "
+                        "thread of a life, every book, film, city and encounter along it — "
+                        "and the vessel that keeps it, the record without which the journey "
+                        "would leave no trace."
+                    )
+                ),
+                section_divider(),
+                section_head(_("Etymology")),
+                pair(
+                    _("ren — journey"),
+                    _(
+                        "From a root for flowing and running its course — the same sense "
+                        "behind river names across old Celtic Europe, where a life, like a "
+                        "current, moves and doesn't repeat itself."
+                    ),
+                ),
+                pair(
+                    _("-ar — vessel"),
+                    _(
+                        "A suffix still alive in Galician today, the one in pomar (orchard — "
+                        '"place of apples") or hogar (hearth — "place of home"): a small '
+                        "ending that turns a thing into the place where it gathers and stays."
+                    ),
+                ),
+                section_divider(),
+                pair(_("Pronunciation"), _("REN-ar — /ˈre.nar/, with a light rolled r, as in Galician.")),
+                section_divider(),
+                aside(
+                    _(
+                        "Renar isn't an attested historical word. It's built to sound like "
+                        "one — inspired by the phonology of ancient Gallaecian and "
+                        "Proto-Celtic, the same way many enduring names are: a coherent "
+                        "invented history, not a claim to authenticity."
+                    )
+                ),
+            ),
+            card(
+                _("The mark & the palette"),
+                _("The spiral's meaning, and the colors it's drawn in."),
+                section_head(_("The mark")),
+                body(
+                    _(
+                        "A single unbroken line spirals outward from a point at the centre "
+                        "into a ring that holds it — one continuous mark, not two symbols "
+                        "side by side."
+                    )
+                ),
+                ft.Row(
+                    [
+                        lockup(LOGO_B64, _DARK_GROUND, _("On dark")),
+                        lockup(LOGO_LIGHT_B64, _LIGHT_GROUND, _("On light")),
+                    ],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    spacing=24,
+                ),
+                pair(
+                    _("Open end — Ren"),
+                    _(
+                        "The line begins as a single point at the centre: a person, at the "
+                        "very start of their own life, with everything still ahead of them. "
+                        "From there it spirals outward, loop by loop — each turn a subjourney "
+                        "of its own, one book, one film, one evening — still loose, still "
+                        "unfinished, because there's always another to come."
+                    ),
+                ),
+                pair(
+                    _("Closed end — Ar"),
+                    _(
+                        "It doesn't taper as it nears the ring. It meets it and stops, caught "
+                        "by the boundary — the one ending that always arrives, and always "
+                        "without warning. The vessel that keeps what passed through it."
+                    ),
+                ),
+                section_divider(),
+                aside(
+                    _(
+                        "The spiral and its ring take their shape from the cup-and-ring carvings "
+                        "left across Atlantic Galicia in the Bronze Age, and from the old "
+                        "tradition of giving a seal or coin die a fixed boundary to live inside."
+                    )
+                ),
+                section_divider(),
+                section_head(_("The palette")),
+                body(
+                    _(
+                        "Granite and weathered bronze rather than terracotta and cream — colors "
+                        "worn by permanence, not warmed by nostalgia."
+                    )
+                ),
+                ft.Column(
+                    [
+                        swatch(_SLATE_INK, _("Slate ink"), _("The mark and the type.")),
+                        swatch(_PATINA, _("Patina"), _("The single accent color, used once per view.")),
+                        swatch(_BRONZE, _("Bronze"), _("Reserved for the vessel end of the mark.")),
+                        swatch(_STONE, _("Stone"), _("The ground the mark rests on.")),
+                    ],
+                    spacing=10,
+                ),
+            ),
+            ft.Container(
+                content=ft.Text(
+                    "ren — journey · -ar — vessel",
+                    size=11,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                    text_align=ft.TextAlign.CENTER,
+                ),
+                alignment=ft.Alignment.CENTER,
+                padding=ft.Padding(top=4, bottom=16, left=0, right=0),
+            ),
+        ],
+        scroll=ft.ScrollMode.AUTO,
+        scroll_interval=0,
+        on_scroll=on_content_scroll,
+        expand=True,
+        spacing=16,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+    )
+
+    return ft.View(
+        route="/about",
+        appbar=ft.AppBar(
+            leading=back_button(page, "/profile"),
+            title=ft.Container(
+                ref=appbar_brand_ref,
+                content=ft.Row(
+                    [logo(24, page=page), ft.Text("Renar", size=18, weight=ft.FontWeight.W_500)],
+                    spacing=8,
+                    alignment=ft.MainAxisAlignment.START,
+                ),
+                opacity=0,
+            ),
+        ),
+        controls=[content],
+        padding=20,
+    )

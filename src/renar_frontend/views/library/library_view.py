@@ -2,17 +2,19 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/07/18 00:26:57.868827
+Revised: 2026/07/19 04:06:31.667517
 
 Library view: browse, filter, add, edit and delete saved media.
 """
 
 import logging
 import threading
+import time
 
 import flet as ft
 
 from api_client import ApiClient, ApiError
+from branding import animated_logo
 from branding.themes import accents
 from i18n import get_lang, get_show_original_titles, tr
 from media_labels import STATUS_TRANSITIONS, TYPE_ICONS, status_label
@@ -69,10 +71,6 @@ MEDIA_TYPES = [
     (None, "All", ft.Icons.APPS),
     ("film", "Films", ft.Icons.MOVIE),
     ("tv_show", "TV Shows", ft.Icons.TV),
-    # Books/YouTube hidden for now (scope narrowed to tv/movies); re-add here
-    # to bring the tab back — nothing else in this file needs to change.
-    # ("book", "Books", ft.Icons.MENU_BOOK),
-    # ("youtube", "YouTube", ft.Icons.PLAY_CIRCLE),
 ]
 
 # accent role per status; the color comes from the active theme's palette
@@ -136,7 +134,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     # overlaid rather than inserted as a grid tile, so it centers over the
     # whole viewport instead of being sized/positioned like a single poster
     loading_overlay = ft.Container(
-        content=ft.ProgressRing(),
+        content=animated_logo(40, page=page),
         alignment=ft.Alignment.CENTER,
         expand=True,
         visible=False,
@@ -191,13 +189,33 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     # same query on Explore, carrying over the type filter currently active
     last_items: dict[str, list[dict]] = {"data": []}
 
+    # the local API answers a cold library fetch fast enough that the
+    # spinner could otherwise be on screen for well under one animation
+    # frame — a flash, not visible motion. Pin a minimum time on screen from
+    # the moment it's shown so at least a few frames of the spin are visible.
+    _MIN_SPINNER_MS = 400
+    _spinner_shown_at: dict[str, float | None] = {"t": None}
+
+    def show_spinner() -> None:
+        loading_overlay.visible = True
+        _spinner_shown_at["t"] = time.monotonic()
+
+    def hide_spinner() -> None:
+        shown_at = _spinner_shown_at["t"]
+        if shown_at is not None:
+            remaining = _MIN_SPINNER_MS / 1000 - (time.monotonic() - shown_at)
+            if remaining > 0:
+                time.sleep(remaining)
+            _spinner_shown_at["t"] = None
+        loading_overlay.visible = False
+
     def cache_key() -> str:
         return f"library:{selected_type[0]}:{selected_status[0]}:{favorites_only[0]}:{search_field.value or ''}"
 
     def render(items: list[dict], token: object | None = None, load_more=None) -> None:
         if token is not None and latest["token"] is not token:
             return  # a newer filter/tab change superseded this render
-        loading_overlay.visible = False
+        hide_spinner()
         last_items["data"] = items
         query = (search_field.value or "").strip()
         # a search with zero library matches still shows its "look elsewhere"
@@ -224,11 +242,9 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         fill_chunked(
             page,
-            api,
             items_grid,
             items,
             media_tile,
-            poster_size="w342",  # match media_tile's poster_image size so prefetch actually warms the cache
             suffix=suffix,
             load_more=load_more,
         )
@@ -236,7 +252,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     def show_error(msg: str, cached) -> None:
         # with a cached list on screen a snackbar is enough; on a cold filter
         # the spinner must not stay behind — replace it with the error inline
-        loading_overlay.visible = False
+        hide_spinner()
         if cached is None:
             items_grid.controls = [ft.Text(msg, color=ft.Colors.ERROR)]
             page.update()
@@ -248,11 +264,9 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     latest = {"token": None}
 
     # first page paints immediately — no filter (including "All") blocks the
-    # first render on the whole matching set anymore. Every filter, search
-    # included, then keeps pulling the rest of the pages in the background
-    # (progressive: not gated on scrolling) while scrolling can also pull a
-    # page on demand if it outruns the background fetch — both paths share
-    # one lock/offset (fetch_more, built per refresh) so neither double-fetches.
+    # first render on the whole matching set anymore. Further pages are only
+    # fetched on demand as the user scrolls (fetch_more, built per refresh,
+    # guarded by fetch_lock so overlapping scroll callbacks don't double-fetch).
     _PAGE_SIZE = 60
 
     def fetch_page(offset: int) -> list[dict]:
@@ -275,7 +289,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         else:
             items_grid.controls = []  # nothing to show yet on a cold filter
             empty_overlay.visible = False  # don't show a stale empty-state under the spinner
-            loading_overlay.visible = True  # immediate feedback, centered over the viewport
+            show_spinner()  # immediate feedback, centered over the viewport
             page.update()
         try:
             items = fetch_page(0)
@@ -320,19 +334,10 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 state["has_more"] = len(more) == _PAGE_SIZE
                 return more
 
-        # `items` is handed to fill_chunked (via render) by reference: both
-        # the background loop below and any scroll-triggered fetch_more()
-        # call extend this same list in place, so already-rendered rows never
-        # get rebuilt — new pages just become available for the next chunk
+        # `items` is handed to fill_chunked (via render) by reference: fetch_more()
+        # extends this same list in place as the user scrolls, so already-rendered
+        # rows never get rebuilt — new pages just become available for the next chunk
         render(items, token, load_more=fetch_more if state["has_more"] else None)
-
-        while state["has_more"]:
-            more = fetch_more()
-            if latest["token"] is not token:
-                return  # a newer click superseded this fetch
-            if not more:
-                break
-            items.extend(more)
 
     def set_status(item: dict, new_status: str):
         run_action(
@@ -361,13 +366,10 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             on_success=refresh,
         )
 
-    # library's type filter has no youtube equivalent on Explore
-    LIBRARY_TYPE_TO_EXPLORE = {"film": "film", "tv_show": "tv_show", "book": "book"}
-
     def go_to_explore(query: str) -> None:
         page.session.store.set(
             "explore_ctx",
-            {"query": query, "media_type": LIBRARY_TYPE_TO_EXPLORE.get(selected_type[0], "all")},
+            {"query": query, "media_type": selected_type[0] or "all"},
         )
         page.navigate("/explore")
 
@@ -400,7 +402,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             alignment=ft.Alignment.CENTER,
             padding=12,
             border_radius=10,
-            border=ft.border.all(1.5, ft.Colors.with_opacity(0.5, gold)),
+            border=ft.Border.all(1.5, ft.Colors.with_opacity(0.5, gold)),
             bgcolor=ft.Colors.with_opacity(0.06, gold),
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             on_click=lambda e, q=query: go_to_explore(q),

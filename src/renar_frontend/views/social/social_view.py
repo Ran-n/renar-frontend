@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.091201
-Revised: 2026/07/17 14:34:50.536191
+Revised: 2026/07/19 04:06:31.779589
 
 Social view: activity feed of followed users, user search, following list.
 """
@@ -76,7 +76,6 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
     def render_feed(entries: list[dict]) -> None:
         fill_chunked(
             page,
-            api,
             feed_column,
             entries,
             feed_tile,
@@ -138,7 +137,6 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             _log.warning("user search failed", exc_info=True)
             notify(_("Cannot reach server"), error=True)
             return
-        api.prefetch_images([u.get("avatar") for u in users])  # in parallel, not one per tile
         search_results.controls = [user_tile(u, do_search) for u in users] if users else [ft.Text(_("No users found"))]
         page.update()
 
@@ -150,7 +148,6 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
     def render_following(users: list[dict], load_more=None) -> None:
         fill_chunked(
             page,
-            api,
             following_column,
             users,
             lambda u: user_tile(u, load_following),
@@ -191,14 +188,13 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             following_column.controls = [ft.Text(_("Cannot reach server"))]
             page.update()
             return
-        api.prefetch_images([u.get("avatar") for u in users])  # in parallel, not one per tile
 
         state = {"offset": len(users), "has_more": len(users) == _FOLLOWING_PAGE_SIZE}
         fetch_lock = threading.Lock()
 
         def fetch_more() -> list[dict]:
-            # shared by the background loop below and any scroll-triggered
-            # fetch from fill_chunked, so neither double-fetches a page
+            # guards overlapping scroll-triggered calls from fill_chunked so
+            # neither double-fetches a page
             with fetch_lock:
                 if not state["has_more"]:
                     return []
@@ -208,21 +204,14 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
                     _log.warning("following fetch_more failed at offset %d", state["offset"], exc_info=True)
                     state["has_more"] = False
                     return []
-                api.prefetch_images([u.get("avatar") for u in more])
                 state["offset"] += len(more)
                 state["has_more"] = len(more) == _FOLLOWING_PAGE_SIZE
                 return more
 
-        # `users` is handed to fill_chunked by reference — the background
-        # loop below extends it in place, so already-rendered tiles never
-        # get rebuilt, new pages just become available for the next scroll
+        # `users` is handed to fill_chunked by reference — fetch_more() extends
+        # it in place as the user scrolls, so already-rendered tiles never get
+        # rebuilt, new pages just become available for the next chunk
         render_following(users, load_more=fetch_more if state["has_more"] else None)
-
-        while state["has_more"]:
-            more = fetch_more()
-            if not more:
-                break
-            users.extend(more)
 
     # ---------- layout ----------
 
@@ -267,6 +256,6 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
         ),
         controls=[tabs, content],
     )
-    feed_column.controls = [loading_row()]
+    feed_column.controls = [loading_row(page)]
     page.run_thread(load_feed)
     return view

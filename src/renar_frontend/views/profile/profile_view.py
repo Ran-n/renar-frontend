@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/07/17 14:34:50.070775
+Revised: 2026/07/19 03:24:53.947463
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -420,6 +420,12 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                 _("About"),
                 [
                     tile(
+                        ft.Icons.INFO_OUTLINE,
+                        _("About Renar"),
+                        lambda e: page.navigate("/about"),
+                        subtitle=_("The name, the mark and the palette"),
+                    ),
+                    tile(
                         ft.Icons.PHONE_ANDROID,
                         _("App version"),
                         None,
@@ -489,6 +495,6 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         controls=[content],
         padding=16,
     )
-    content.controls = [loading_row()]
+    content.controls = [loading_row(page)]
     page.run_thread(load)
     return view

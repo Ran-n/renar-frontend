@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.097455
-Revised: 2026/07/17 19:50:38.031878
+Revised: 2026/07/19 03:24:53.817281
 
 Edit profile page: avatar with camera badge, name and email fields.
 """
@@ -242,6 +242,6 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         controls=[content],
         padding=16,
     )
-    content.controls = [loading_row()]
+    content.controls = [loading_row(page)]
     page.run_thread(load)
     return view

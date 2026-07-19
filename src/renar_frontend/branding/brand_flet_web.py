@@ -27,7 +27,9 @@ COPIES = [
     ("icon-maskable-512.png", os.path.join("icons", "icon-maskable-512.png")),
     ("icon-monochrome.png", os.path.join("icons", "icon-monochrome.png")),
     ("apple-touch-icon.png", os.path.join("icons", "apple-touch-icon-192.png")),
-    ("icon-192.png", os.path.join("icons", "loading-animation.png")),
+    # Animated PNG (APNG) — browsers sniff the file signature, not the
+    # extension, so this plays as a spinning mark instead of a static frame.
+    ("loading-animation.png", os.path.join("icons", "loading-animation.png")),
 ]
 
 MANIFEST = dict(name="Renar", short_name="Renar", theme_color="#180D36", background_color="#180D36")

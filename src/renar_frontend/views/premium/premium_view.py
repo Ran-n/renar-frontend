@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/10 18:25:42.810938
-Revised: 2026/07/17 14:34:51.935841
+Revised: 2026/07/19 03:24:53.690172
 
 Premium settings: subscription status, live style preview, the ring/name
 color pickers (palette comes from the server) and the verified-badge
@@ -243,15 +243,15 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         # ---- background image ----
         has_bg = bool(user.get("background"))
-        bg_b64 = api.image_b64(user.get("background")) if has_bg else None
+        bg_src = api.image_src(user.get("background")) if has_bg else None
         bg_preview = (
             ft.Container(
-                content=ft.Image(src=bg_b64, fit=ft.BoxFit.COVER, expand=True),
+                content=ft.Image(src=bg_src, fit=ft.BoxFit.COVER, expand=True),
                 height=100,
                 border_radius=10,
                 clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             )
-            if bg_b64
+            if bg_src
             else None
         )
         upload_btn = ft.OutlinedButton(
@@ -369,6 +369,6 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
         controls=[content],
         padding=16,
     )
-    content.controls = [loading_row()]
+    content.controls = [loading_row(page)]
     page.run_thread(load)
     return view

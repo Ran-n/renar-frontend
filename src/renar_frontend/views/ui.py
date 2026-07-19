@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/07/18 14:45:53.331299
+Revised: 2026/07/19 03:28:45.307747
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -16,6 +16,7 @@ import flet as ft
 
 from api_client import ApiClient, ApiError
 from i18n import tr
+from image_disk_cache import cached_path, warm
 
 _log = logging.getLogger(__name__)
 
@@ -218,8 +219,13 @@ def set_field_error(page: ft.Page, error_text: ft.Text, msg: str) -> None:
     page.update()
 
 
-def loading_row() -> ft.Row:
-    return ft.Row([ft.ProgressRing()], alignment=ft.MainAxisAlignment.CENTER)
+def loading_row(page: ft.Page | None = None) -> ft.Row:
+    """Shared loading placeholder — the brand mark spinning in place, instead
+    of a generic ProgressRing. Pass `page` so the mark picks the light/dark
+    variant matching the current theme (see `branding.animated_logo`)."""
+    from branding import animated_logo
+
+    return ft.Row([animated_logo(40, page=page)], alignment=ft.MainAxisAlignment.CENTER)
 
 
 def poster_image(
@@ -232,44 +238,92 @@ def poster_image(
     border_radius: int = 6,
     icon_size: int = 20,
     expand: bool = False,
-) -> ft.Image | ft.Container:
-    b64 = api.poster_b64(poster_url, size=size) if poster_url else None
-    if b64:
-        return ft.Image(
-            src=b64,
+) -> ft.Container:
+    src = api.poster_src(poster_url, size=size) if poster_url else None
+    fallback_content = ft.Icon(fallback_icon, size=icon_size)
+    if src:
+        # on desktop/mobile a previously-seen image is served from the local
+        # disk cache instead of the network (survives app restarts, unlike
+        # Flet's in-memory NetworkImage cache); a miss still shows `src` over
+        # the network immediately and warms the cache for next time
+        local = cached_path(src)
+        if local is not None:
+            src = str(local)
+        else:
+            warm(src)
+    if not src:
+        return ft.Container(
             width=width,
             height=height,
-            fit=ft.BoxFit.COVER,
             border_radius=border_radius,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            content=fallback_content,
+            alignment=ft.Alignment.CENTER,
             expand=expand,
         )
+    # the surface-colored Container paints on the very first frame — the
+    # network image loads and fetches in the background over it, so a slow
+    # connection shows a themed placeholder tile instead of a black/blank
+    # gap (Flet's Image shows nothing at all while `src` is a still-loading
+    # URL, unlike the old base64 approach where bytes were already in hand)
     return ft.Container(
         width=width,
         height=height,
         border_radius=border_radius,
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-        content=ft.Icon(fallback_icon, size=icon_size),
-        alignment=ft.Alignment.CENTER,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        # no `alignment` here: setting one makes Flutter's Container wrap the
+        # child in an Align, which gives it loose constraints instead of
+        # forcing it to fill the box — the Image would then size itself to
+        # its own natural pixel dimensions and just get centered, leaving the
+        # bgcolor above showing as bars on the sides instead of BoxFit.COVER
+        # actually cropping to fill.
+        content=ft.Image(
+            src=src,
+            fit=ft.BoxFit.COVER,
+            error_content=fallback_content,
+            expand=True,
+        ),
         expand=expand,
     )
 
 
-def open_zoom_dialog(page: ft.Page, api: ApiClient, src: str | None, width: int, size: str = "w1280") -> None:
-    """Show `src` full-size in a dialog. Shared by every tap-to-zoom backdrop/poster."""
+def open_zoom_dialog(
+    page: ft.Page, api: ApiClient, src: str | None, width: int, size: str = "w1280", height: int | None = None
+) -> None:
+    """Show `src` full-size in a dialog. Shared by every tap-to-zoom backdrop/poster.
+
+    `height` defaults to a 16:9 box (matches backdrops/stills, the two
+    existing callers); pass it explicitly for posters (2:3). A fixed-size,
+    themed-bgcolor Container behind the Image — same trick as `poster_image`
+    — means the dialog shows a properly sized placeholder immediately
+    instead of collapsing to a sliver while the full-res image is still
+    loading, and `error_content` keeps a failed/slow load from rendering as
+    a blank box with no feedback.
+    """
     if not src:
         return
-
-    def work():
-        big = api.poster_b64(src, size=size) or api.poster_b64(src)
-        if not big:
-            return
-        dialog = ft.AlertDialog(
-            content=ft.Image(src=big, width=width, border_radius=12, fit=ft.BoxFit.CONTAIN),
-            content_padding=8,
-        )
-        page.show_dialog(dialog)
-
-    page.run_thread(work)
+    big = api.poster_src(src, size=size)
+    if not big:
+        return
+    box_height = height if height is not None else round(width * 9 / 16)
+    dialog = ft.AlertDialog(
+        content=ft.Container(
+            width=width,
+            height=box_height,
+            border_radius=12,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            alignment=ft.Alignment.CENTER,
+            content=ft.Image(
+                src=big,
+                fit=ft.BoxFit.CONTAIN,
+                error_content=ft.Icon(ft.Icons.BROKEN_IMAGE, size=40),
+            ),
+        ),
+        content_padding=8,
+    )
+    page.show_dialog(dialog)
 
 
 def backdrop_banner(
@@ -280,16 +334,23 @@ def backdrop_banner(
     edit_button: ft.Control | None = None,
     height: int = 230,
     zoom_width: int = 780,
+    size: str = "w780",
+    zoom_size: str = "w1280",
 ) -> ft.Container | None:
     """Full-bleed art + bottom scrim + tap-to-zoom banner, used for both media
-    backdrops and episode stills so the two behave identically."""
+    backdrops and episode stills so the two behave identically.
+
+    `size`/`zoom_size` must match the TMDB buckets the image kind actually
+    supports (see `_tmdb_resize`'s docstring in api_client.py) — episode
+    stills only go up to w300/original, unlike backdrops (w780/w1280).
+    """
     if not backdrop_url:
         return None
 
     stack_controls = [
         ft.Container(
             content=poster_image(
-                api, backdrop_url, ft.Icons.MOVIE, width=None, height=None, size="w780", border_radius=0, expand=True
+                api, backdrop_url, ft.Icons.MOVIE, width=None, height=None, size=size, border_radius=0, expand=True
             ),
             top=0,
             left=0,
@@ -331,7 +392,7 @@ def backdrop_banner(
         # over this general zoom tap within their own bounds
         content=ft.GestureDetector(
             content=ft.Stack(stack_controls),
-            on_tap=lambda e: open_zoom_dialog(page, api, backdrop_url, zoom_width),
+            on_tap=lambda e: open_zoom_dialog(page, api, backdrop_url, zoom_width, size=zoom_size),
             mouse_cursor=ft.MouseCursor.CLICK,
         ),
     )
@@ -496,16 +557,15 @@ def open_alternate_image_picker(
                 grid_holder.controls = [ft.Text(load_error_label, color=ft.Colors.ERROR)]
                 page.update()
                 return
-            api.prefetch_posters([a["preview_url"] for a in alternates])
             tiles = []
             for a in alternates:
-                b64 = api.poster_b64(a["preview_url"])
-                if not b64:
+                src = api.poster_src(a["preview_url"])
+                if not src:
                     continue
                 tiles.append(
                     ft.GestureDetector(
                         content=ft.Image(
-                            src=b64, width=preview_width, height=preview_height, fit=ft.BoxFit.COVER, border_radius=8
+                            src=src, width=preview_width, height=preview_height, fit=ft.BoxFit.COVER, border_radius=8
                         ),
                         on_tap=lambda e, u=a["url"]: choose_tmdb(u),
                         mouse_cursor=ft.MouseCursor.CLICK,
@@ -528,7 +588,7 @@ def open_alternate_image_picker(
 
         content = ([ft.Row(top_row, wrap=True, spacing=8)] if top_row else []) + [status_text]
         if tmdb_alternates is not None:
-            grid_holder.controls = [loading_row()]
+            grid_holder.controls = [loading_row(page)]
             content.append(grid_holder)
             page.run_thread(load_alternates)
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/07/17 14:34:48.846604
+Revised: 2026/07/19 03:24:54.416796
 
 Episode detail page: still image, synopsis, guest cast and comments.
 
@@ -109,6 +109,8 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                 spacing=2,
             ),
             edit_button=still_edit_button,
+            size="w300",
+            zoom_size="original",
         )
 
         watch = state["watch"]
@@ -304,7 +306,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def nav_click(direction: int):
         def handler(e):
-            body.controls = [loading_row()]
+            body.controls = [loading_row(page)]
             page.update()
             page.run_thread(lambda: go_to(direction))
 
@@ -333,6 +335,6 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         controls=[swipe_area],
         padding=16,
     )
-    body.controls = [loading_row()]
+    body.controls = [loading_row(page)]
     page.run_thread(load)
     return view

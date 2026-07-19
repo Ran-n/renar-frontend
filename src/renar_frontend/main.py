@@ -60,6 +60,7 @@ except Exception:
 from api_client import ApiClient, configured_base_url
 from branding.themes import load_saved_theme
 from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
+from image_disk_cache import init as init_image_disk_cache
 from views.auth.auth_views import login_view, register_view
 from views.auth.welcome_view import welcome_view
 from views.home.explore_view import explore_view
@@ -69,6 +70,7 @@ from views.home.upcoming_view import upcoming_view
 from views.library.import_view import import_view
 from views.library.library_view import library_view
 from views.premium.premium_view import premium_view
+from views.profile.about_view import about_view
 from views.profile.edit_profile_view import edit_profile_view
 from views.profile.profile_view import profile_view
 from views.profile.user_profile_view import user_profile_view
@@ -92,6 +94,17 @@ async def main(page: ft.Page):
     await load_saved_lang(page)
     page.window.width = 480
     page.window.height = 850
+
+    if not page.web:
+        # web gets this for free from the browser's own HTTP cache; desktop/
+        # mobile need it done ourselves (see image_disk_cache.py)
+        try:
+            cache_dir = await ft.StoragePaths().get_application_cache_directory()
+            init_image_disk_cache(cache_dir)
+        except Exception:
+            _log.warning(
+                "could not resolve image disk cache directory — posters won't survive a restart", exc_info=True
+            )
 
     api = ApiClient(base_url=os.environ.get("RENAR_API_URL", configured_base_url()))
 
@@ -131,6 +144,7 @@ async def main(page: ft.Page):
         "/premium": premium_view,
         "/home-progress-style": home_progress_style_view,
         "/import-tvtime": import_view,
+        "/about": about_view,
     }
 
     def route_change(e: ft.RouteChangeEvent):

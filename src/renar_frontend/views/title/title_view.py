@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/07/18 00:26:57.945417
+Revised: 2026/07/19 03:24:54.965585
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -31,25 +31,12 @@ from views.ui import (
     loading_row,
     make_notifier,
     open_url,
+    open_zoom_dialog,
     poster_image,
     run_action,
 )
 
 _log = logging.getLogger(__name__)
-
-
-def _format_duration(seconds: int) -> str:
-    hours, rem = divmod(seconds, 3600)
-    minutes, secs = divmod(rem, 60)
-    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
-
-
-def _format_view_count(n: int) -> str:
-    if n >= 1_000_000:
-        return f"{n / 1_000_000:.1f}M"
-    if n >= 1_000:
-        return f"{n / 1_000:.1f}K"
-    return str(n)
 
 
 def title_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -87,14 +74,11 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
     def display_title() -> str:
         # localized title from TMDB (fetched in the user's app language),
         # falling back to the canonical one until details load or for
-        # media that has no TMDB details (books, youtube)
+        # a manually-entered item with no TMDB match
         return state["details"].get("title") or canonical_title()
 
     def tmdb_id():
         return (state["item"] or {}).get("tmdb_id") or state["catalog"].get("tmdb_id")
-
-    def video_url() -> str | None:
-        return (state["item"] or {}).get("url") or state["catalog"].get("url")
 
     def media_type() -> str:
         if state["item"]:
@@ -251,7 +235,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         def load_season(season_num: int):
             item = state["item"]
-            episode_list.controls = [loading_row()]
+            episode_list.controls = [loading_row(page)]
             page.update()
             page.run_thread(lambda: load_season_work(item, season_num))
 
@@ -474,20 +458,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def open_poster_zoom(e):
         src = (state["item"] or state["catalog"]).get("poster_url") or state["details"].get("poster_url")
-        if not src:
-            return
-
-        def work():
-            big = api.poster_b64(src, size="w780") or api.poster_b64(src)
-            if not big:
-                return
-            dialog = ft.AlertDialog(
-                content=ft.Image(src=big, width=430, border_radius=12, fit=ft.BoxFit.CONTAIN),
-                content_padding=8,
-            )
-            page.show_dialog(dialog)
-
-        page.run_thread(work)
+        open_zoom_dialog(page, api, src, 430, size="w780", height=645)
 
     def build():
         item, cat, details = state["item"], state["catalog"], state["details"]
@@ -593,22 +564,9 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         scores_row = ft.Row(score_chips, spacing=14, visible=bool(score_chips))
 
         facts = []
-        author = source.get("author") or cat.get("author")
-        if author:
-            facts.append(author)
-        pages = source.get("page_count") or cat.get("pages")
-        if pages:
-            facts.append(_("{pages} pages").format(pages=pages))
         runtime = details.get("runtime_minutes") or source.get("runtime_minutes")
         if runtime:
             facts.append(f"{runtime} min" if media_type() == "film" else f"~{runtime} min/ep")
-        if media_type() == "youtube":
-            duration = details.get("duration_seconds")
-            if duration:
-                facts.append(_format_duration(duration))
-            view_count = details.get("view_count")
-            if view_count is not None:
-                facts.append(_("{views} views").format(views=_format_view_count(view_count)))
         if details.get("total_seasons"):
             facts.append(
                 _("{seasons} seasons · {episodes} episodes").format(
@@ -716,8 +674,6 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     "year": cat.get("year") or details.get("year"),
                     "poster_url": cat.get("poster_url") or details.get("poster_url"),
                     "tmdb_id": cat.get("tmdb_id"),
-                    "author": cat.get("author"),
-                    "page_count": cat.get("pages"),
                     "url": cat.get("url"),
                     "status": status_dd.value,
                     "runtime_minutes": details.get("runtime_minutes"),
@@ -833,16 +789,13 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             return
 
         # details, credits and ratings are independent — fetch them at once so
-        # the spinner shows for one round-trip, not three. TMDB only covers
-        # films/shows; youtube has its own per-video lookup (description,
-        # duration, view count via the Data API); books have neither and
-        # fall back to the catalog/item fields already in `source` (see build()).
+        # the spinner shows for one round-trip, not three. A manually-entered
+        # item with no tmdb_id has neither and falls back to the catalog/item
+        # fields already in `source` (see build()).
         fetches = {"ratings": lambda: api.title_ratings(media_type(), tmdb_id(), canonical_title())}
         if media_type() in ("film", "tv_show") and tmdb_id():
             fetches["details"] = lambda: api.tmdb_details(media_type(), tmdb_id(), language=get_lang(page))
             fetches["credits"] = lambda: api.tmdb_credits(media_type(), tmdb_id())
-        elif media_type() == "youtube" and video_url():
-            fetches["details"] = lambda: api.youtube_video_info(video_url())
         with ThreadPoolExecutor(max_workers=len(fetches)) as pool:
             futures = {key: pool.submit(fn) for key, fn in fetches.items()}
             for key, future in futures.items():
@@ -873,6 +826,6 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         controls=[body],
         padding=16,
     )
-    body.controls = [loading_row()]
+    body.controls = [loading_row(page)]
     page.run_thread(load)
     return view

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/07/18 13:28:35.910084
+Revised: 2026/07/19 04:12:21.302427
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -10,6 +10,7 @@ asset serving.
 
 import base64
 import logging
+import struct
 import weakref
 from pathlib import Path
 
@@ -33,8 +34,48 @@ def _asset_b64(filename: str) -> str | None:
         return None
 
 
+def _load_frames(filename: str) -> list[tuple[str, int]] | None:
+    """Parse a packed frame-sequence asset (see branding-tools' extraction
+    step): [u16 frame count] then, per frame, [u32 PNG length][u16 duration
+    ms][PNG bytes]. Returns (data-uri src, duration_ms) per frame.
+
+    Frame-by-frame playback driven from Python, not an embedded animated
+    format: both GIF (Flutter renders frame-disposal transparency as opaque
+    black instead of clearing to transparent) and WebP (its ANIM loop count
+    isn't reliably honored either) turned out to loop indefinitely regardless
+    of how they were encoded. Stepping stills under our own control is the
+    only way to guarantee "plays once, then stays still."
+    """
+    try:
+        data = (_ASSETS / filename).read_bytes()
+    except OSError:
+        _log.warning("branding asset missing: %s", filename, exc_info=True)
+        return None
+    pos = 0
+    (count,) = struct.unpack_from(">H", data, pos)
+    pos += 2
+    frames = []
+    for _ in range(count):
+        length, duration_ms = struct.unpack_from(">IH", data, pos)
+        pos += 6
+        png = data[pos : pos + length]
+        pos += length
+        frames.append((f"data:image/png;base64,{base64.b64encode(png).decode()}", duration_ms))
+    return frames
+
+
 LOGO_B64: str | None = _asset_b64("icon.png")
 LOGO_LIGHT_B64: str | None = _asset_b64("icon_light.png")
+# Self-drawing reveal (rings -> dot -> spiral traced out to the tip, then
+# hold) as individual PNG frames, not a single animated file — see
+# _load_frames' docstring for why.
+DRAW_LOGO_FRAMES = _load_frames("logo_draw_frames_dark.bin")
+DRAW_LOGO_FRAMES_LIGHT = _load_frames("logo_draw_frames_light.bin")
+# Spinning mark (loading indicator): only the mark + dot rotate about the
+# rings' shared center, so it reads as a needle spinning inside a fixed
+# halo rather than the whole logo tumbling — see gen_logo_spin_frames.py.
+SPIN_LOGO_FRAMES = _load_frames("logo_spin_frames_dark.bin")
+SPIN_LOGO_FRAMES_LIGHT = _load_frames("logo_spin_frames_light.bin")
 _PREMIUM_BADGE_B64 = _asset_b64("badge_premium.svg")
 _VERIFIED_BADGE_B64 = _asset_b64("badge_verified.svg")
 
@@ -75,6 +116,125 @@ def sync_logo_theme(page) -> None:
         img.src = b64
 
 
+def drawing_logo(size: int, page=None) -> object:
+    """Self-drawing variant of `logo()`: rings appear, the centre dot pops
+    in, then the spiral traces out from the dot to the tip and holds — once
+    on mount, then sits still. Tap it to replay the reveal from the start —
+    ignored while a reveal is already playing, so spamming taps can't pile
+    up overlapping replays. Transparent background, so it drops onto any
+    surface like the static logo does. For a one-off branded moment (about
+    page, onboarding), not for static UI where `logo()` is the right call.
+
+    Frame-by-frame playback under our own control (see `_load_frames`) —
+    not an embedded animated GIF/WebP, both of which turned out to loop
+    indefinitely here regardless of encoding.
+    """
+    import asyncio
+
+    import flet as ft
+
+    on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
+    frames = (DRAW_LOGO_FRAMES_LIGHT if on_light else DRAW_LOGO_FRAMES) or DRAW_LOGO_FRAMES
+    if not frames:
+        return logo(size, page=page)
+
+    # gapless_playback keeps the previous frame on screen while the next
+    # one decodes — without it each src swap blanks the image for a beat,
+    # which at ~30 updates/sec reads as a flicker/jitter, not motion.
+    img = ft.Image(src=frames[0][0], width=size, height=size, fit=ft.BoxFit.CONTAIN, gapless_playback=True)
+
+    class _DrawingLogo(ft.Container):
+        _generation = 0
+        _playing = False
+
+        def did_mount(self):
+            self.replay()
+
+        def replay(self, e=None):
+            if self._playing:
+                return  # already mid-reveal — taps don't queue or restart it
+            self._generation += 1
+            if self.page is not None:
+                self.page.run_task(self._step, self._generation)
+
+        async def _step(self, generation: int):
+            self._playing = True
+            try:
+                last = len(frames) - 1
+                for i, (src, duration_ms) in enumerate(frames):
+                    if generation != self._generation:
+                        return  # superseded by a newer replay
+                    img.src = src
+                    img.update()
+                    # the last frame just holds on screen with nothing further
+                    # to draw, so unlock as soon as it's shown instead of
+                    # sleeping out its (unused) hold duration first — that
+                    # sleep was making a tap right after the reveal visually
+                    # finishes feel ignored for another beat
+                    if i == last:
+                        return
+                    await asyncio.sleep(duration_ms / 1000)
+            finally:
+                if generation == self._generation:
+                    self._playing = False
+
+    return _DrawingLogo(
+        content=img,
+        width=size,
+        height=size,
+        border_radius=size // 2,
+        alignment=ft.Alignment.CENTER,
+        ink=True,
+        on_click=lambda e: e.control.replay(),
+    )
+
+
+def animated_logo(size: int, page=None) -> object:
+    """Spinning variant of `logo()` — the mark rotates continuously about the
+    rings' shared center, on loop, for as long as this control stays
+    mounted. For a one-off branded moment (intro screen, loading state), not
+    for static UI (nav bars, headers, ...) where `logo()` is the right call.
+
+    Frame-by-frame playback under our own control (see `_load_frames`), not
+    an embedded animated GIF/WebP — a plain `ft.Rotate` transform driven by
+    `on_animation_end` turned out not to loop reliably either (one silent
+    360-degree turn back to the start, then nothing), same unreliability
+    `drawing_logo` already worked around.
+    """
+    import asyncio
+
+    import flet as ft
+
+    on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
+    frames = (SPIN_LOGO_FRAMES_LIGHT if on_light else SPIN_LOGO_FRAMES) or SPIN_LOGO_FRAMES
+    if not frames:
+        return logo(size, page=page)
+
+    img = ft.Image(src=frames[0][0], width=size, height=size, fit=ft.BoxFit.CONTAIN, gapless_playback=True)
+
+    class _SpinningLogo(ft.Container):
+        _generation = 0
+
+        def did_mount(self):
+            self._generation += 1
+            if self.page is not None:
+                self.page.run_task(self._loop, self._generation)
+
+        def will_unmount(self):
+            self._generation += 1  # invalidates any in-flight _loop
+
+        async def _loop(self, generation: int):
+            while generation == self._generation:
+                for src, duration_ms in frames:
+                    if generation != self._generation:
+                        return
+                    img.src = src
+                    img.update()
+                    await asyncio.sleep(duration_ms / 1000)
+
+    return _SpinningLogo(content=img, width=size, height=size, alignment=ft.Alignment.CENTER)
+
+
 def primary_button(icon, tooltip: str, on_click=None, width: int = 320) -> object:
     """Wide filled icon button used for a page's main action (log in, save…)."""
     import flet as ft
@@ -102,11 +262,11 @@ def avatar(user: dict, radius: int, api=None) -> object:
     """
     import flet as ft
 
-    b64 = api.image_b64(user.get("avatar")) if api else None
-    if b64:
+    src = api.image_src(user.get("avatar")) if api else None
+    if src:
         d = radius * 2
         pic = ft.Container(
-            content=ft.Image(src=b64, width=d, height=d, fit=ft.BoxFit.COVER),
+            content=ft.Image(src=src, width=d, height=d, fit=ft.BoxFit.COVER),
             width=d,
             height=d,
             border_radius=radius,
@@ -273,9 +433,9 @@ def profile_header_stack(user: dict, api, foreground, padding=None) -> object:
         padding = ft.Padding(top=12, bottom=4)
 
     bg_url = user.get("background")
-    b64 = api.image_b64(bg_url) if (api and bg_url) else None
+    src = api.image_src(bg_url) if (api and bg_url) else None
 
-    if not b64:
+    if not src:
         return ft.Container(
             content=foreground,
             padding=padding,
@@ -298,7 +458,7 @@ def profile_header_stack(user: dict, api, foreground, padding=None) -> object:
     # the Stack sizes itself to fit the foreground's actual content instead
     # of clipping it to a fixed height.
     bg_layer = ft.Container(
-        content=ft.Image(src=b64, fit=ft.BoxFit.COVER, expand=True),
+        content=ft.Image(src=src, fit=ft.BoxFit.COVER, expand=True),
         top=0,
         left=0,
         right=0,

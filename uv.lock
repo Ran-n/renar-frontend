@@ -600,9 +600,10 @@ wheels = [
 
 [[package]]
 name = "renar-frontend"
-version = "0.3.0"
+version = "0.5.0"
 source = { editable = "." }
 dependencies = [
+    { name = "certifi" },
     { name = "flet" },
     { name = "httpx" },
     { name = "python-dotenv" },
@@ -621,6 +622,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "certifi", specifier = ">=2025.6.15" },
     { name = "flet", specifier = "==0.85.3" },
     { name = "flet", extras = ["all"], marker = "extra == 'desktop'", specifier = "==0.85.*" },
     { name = "httpx", specifier = ">=0.28" },

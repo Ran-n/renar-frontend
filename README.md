@@ -1,26 +1,20 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/07 13:28:52.220753 )
-[//]: # (+ Revised: 	2026/07/18 00:26:58.278867 )
+[//]: # (+ Revised: 	2026/07/18 19:41:56.268960 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Renar Frontend
 
-Flet app (desktop, web and mobile) for Renar — your personal media tracker (films, TV shows, books, YouTube videos and more).
+Flet app (desktop, web and mobile) for Renar — your personal media tracker (films and TV shows).
 
 Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000`).
-
-> Books and YouTube videos are fully supported by the backend and data model,
-> but their tabs/cards are currently hidden in this frontend (scope narrowed
-> to tv/movies for now) — see `views/home/explore_view.py`, `views/library/library_view.py`
-> and `views/stats/stats_view.py`.
 
 ## Features
 
 - **Library** — watch status, per-episode season tracking with checkboxes,
   favorites, posters, search and type filters
-- **Explore** — TMDB trending/popular feeds and search for films/shows, Open Library
-  trending/search for books, one-tap add
+- **Explore** — TMDB trending/popular feeds and search for films/shows, one-tap add
 - **Social** — activity feed, find & follow users, view their profiles/libraries,
   comments with likes on every title
 - **Ratings** — grade shows/films 1-10, rate individual episodes; shows get a
@@ -49,6 +43,9 @@ Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000
 - **Localization** — English, Galego, Português, Español, Esperanto
 - **Onboarding** — a one-time welcome tour shown after first login/registration,
   gated server-side (`has_seen_welcome`) so it doesn't reappear on other devices
+- **About Renar** — in-app page (Profile → About) covering the name's
+  etymology, the spiral-mark's meaning, and the brand palette; available in
+  every supported language
 
 ## Setup (uses [uv](https://docs.astral.sh/uv/))
 
@@ -105,10 +102,10 @@ uv run pytest
 
 Covers the pure modules: locale-table completeness (every `_()` string in
 every language, placeholder integrity), the status label/verb mappings,
-`ApiClient`'s caching/prefetch helpers, the web server's anti-abuse guard,
-the comments widget's thread-flattening logic, and the navigation helpers
-(`open_user_profile`, `back_button`). Views are otherwise exercised
-manually — see `../manual-checks.md`.
+`ApiClient`'s result-cache and URL-building helpers, the web server's
+anti-abuse guard, and the navigation helpers (`open_user_profile`,
+`back_button`). Views are otherwise exercised manually — see
+`../manual-checks.md`.
 
 ## Docs
 

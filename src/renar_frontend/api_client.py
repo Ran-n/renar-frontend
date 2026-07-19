@@ -2,20 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/07/18 00:26:57.434847
+Revised: 2026/07/18 19:41:55.801063
 
 HTTP client for the Renar backend API.
 """
 
-import base64
-import hashlib
 import logging
-import os
-import tempfile
 import threading
-import time
 import tomllib
-from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _pkg_version
@@ -69,15 +63,6 @@ def configured_base_url() -> str:
 
 _log = logging.getLogger(__name__)
 
-_MISS = object()  # distinguishes "not cached" from a cached negative result
-_FAIL_RETRY_S = 60  # transient image-fetch failures are retried after this long
-
-# Persistent poster/image cache: survives app restarts, so a library is
-# downloaded once per device, not once per launch. Flet sets
-# FLET_APP_STORAGE_TEMP on packaged apps (Android/iOS/desktop); the system
-# temp dir is the fallback for `flet run` during development.
-_DISK_CACHE = Path(os.environ.get("FLET_APP_STORAGE_TEMP") or tempfile.gettempdir()) / "renar_image_cache"
-
 _TMDB_PREFIX = "https://image.tmdb.org/t/p/"
 
 
@@ -114,40 +99,12 @@ class ApiClient:
         self.on_logout = None  # optional callback (e.g. clear stored token)
         # one pooled client — avoids a new TCP+TLS handshake per call
         self._client = self._new_client()
-        # images get their own pool: a cold-cache poster burst (8 parallel
-        # fetches, more chunks queued behind) would otherwise hold every
-        # connection and make interactive calls (filter change, navigation)
-        # wait seconds for a free slot
-        self._img_client = self._new_client()
-        self._poster_cache: dict[str, str | None] = {}
-        self._cache_lock = threading.Lock()
-        self._fail_at: dict[str, float] = {}  # key -> monotonic time of last failure
-
-        # one persistent pool for image prefetching: a burst fires on every
-        # scroll chunk and view build, and spinning 8 threads up and down per
-        # burst costs more than keeping idle workers parked
-        self._prefetch_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="img-prefetch")
 
         # last-good result per view/query, so switching tabs repaints instantly
         # from memory while a background fetch brings it up to date, instead of
         # re-showing a loading spinner for data the user already saw
         self._result_cache: dict[str, object] = {}
         self._result_cache_lock = threading.Lock()
-
-    # In-memory cache bound: base64 posters are ~5 KB (w92) to ~50 KB (w342);
-    # 1024 entries keeps worst case well under ~50 MB while covering any
-    # realistic on-screen set.
-    _POSTER_CACHE_MAX = 1024
-
-    def _cache_set(self, key: str, value: str | None) -> None:
-        # prefetch_posters calls this from 8 threads — the len check and the
-        # eviction must be atomic or eviction races (double-pop, RuntimeError
-        # from next(iter(...)) racing an insert)
-        with self._cache_lock:
-            if len(self._poster_cache) >= self._POSTER_CACHE_MAX:
-                # FIFO eviction — evicted images reload from disk cache, not network
-                self._poster_cache.pop(next(iter(self._poster_cache)))
-            self._poster_cache[key] = value
 
     def _new_client(self) -> httpx.Client:
         return httpx.Client(
@@ -161,11 +118,7 @@ class ApiClient:
         """Repoint the client (e.g. phone app connecting to a PC over LAN)."""
         self.base_url = base_url.rstrip("/")
         self._client.close()
-        self._img_client.close()
         self._client = self._new_client()
-        self._img_client = self._new_client()
-        self._poster_cache.clear()
-        self._fail_at.clear()
         with self._result_cache_lock:
             self._result_cache.clear()
 
@@ -194,90 +147,31 @@ class ApiClient:
         with self._result_cache_lock:
             self._result_cache.pop(key, None)
 
+    def _full_url(self, path: str) -> str:
+        return f"{self.base_url}{path}" if path.startswith("/") else path
+
     def poster_src(self, url: str | None, size: str | None = None) -> str | None:
-        """Route poster URLs through the backend proxy so they always load."""
-        if url and url.startswith(_TMDB_PREFIX):
-            url = _tmdb_resize(url, size)
-            return f"{self.base_url}/tmdb/image/{url[len(_TMDB_PREFIX) :]}"
-        return url
+        """Absolute, client-fetchable URL for a poster/backdrop/profile image.
 
-    # ---------- image cache (memory -> disk -> network) ----------
-
-    @staticmethod
-    def _disk_path(key: str) -> Path:
-        return _DISK_CACHE / hashlib.blake2b(key.encode(), digest_size=32).hexdigest()
-
-    def _store(self, key: str, data: bytes) -> str:
-        b64 = base64.b64encode(data).decode()
-        self._cache_set(key, b64)
-        try:
-            _DISK_CACHE.mkdir(parents=True, exist_ok=True)
-            path = self._disk_path(key)
-            tmp = path.with_suffix(f".{os.getpid()}.tmp")
-            tmp.write_bytes(data)
-            tmp.replace(path)  # atomic: parallel fetchers never mix bytes
-        except OSError:
-            # cache is best-effort; the image still renders this session
-            _log.warning("could not write image disk cache for %s", key, exc_info=True)
-        return b64
-
-    def _fetch_b64(self, key: str, request_url: str) -> str | None:
-        """Memory -> disk -> network, with a retry backoff on network errors."""
-        cached = self._poster_cache.get(key, _MISS)
-        if cached is not _MISS:
-            return cached
-        try:
-            b64 = base64.b64encode(self._disk_path(key).read_bytes()).decode()
-        except OSError:
-            pass  # not on disk yet — fall through to the network
-        else:
-            self._cache_set(key, b64)
-            return b64
-        failed_at = self._fail_at.get(key)
-        if failed_at is not None and time.monotonic() - failed_at < _FAIL_RETRY_S:
-            return None  # endpoint was just failing — don't block every row on it
-        try:
-            resp = self._img_client.get(request_url)
-        except Exception:
-            # transient (endpoint down/slow): back off for _FAIL_RETRY_S so a
-            # rebuild doesn't pay a fresh blocking timeout per image, then retry
-            _log.warning("image fetch failed for %s", request_url, exc_info=True)
-            self._fail_at[key] = time.monotonic()
-            return None
-        if resp.status_code != 200:
-            self._cache_set(key, None)  # negative cache, memory only
-            return None
-        return self._store(key, resp.content)
-
-    def poster_b64(self, url: str | None, size: str | None = None) -> str | None:
-        """Poster bytes as base64, fetched server-side (Python), never by the
-        browser — immune to ad blockers, DNS filters and CORS entirely."""
+        TMDB URLs go through our same-origin proxy (`/tmdb/image/...`) so the
+        client's own image loader fetches and caches them directly — no bytes
+        are read or re-encoded server-side. Relative backend paths (custom
+        overrides, e.g. `/images/<hash>`) get the base URL prefixed; anything
+        else (an already-absolute URL) passes through.
+        """
         if not url:
             return None
-        url = _tmdb_resize(url, size)
-        return self._fetch_b64(url, self.poster_src(url))
+        if url.startswith(_TMDB_PREFIX):
+            url = _tmdb_resize(url, size)
+            return self._full_url(f"/tmdb/image/{url[len(_TMDB_PREFIX) :]}")
+        return self._full_url(url)
 
-    def image_b64(self, path: str | None) -> str | None:
-        """Any backend-served image (e.g. /images/<hash> avatars) as base64."""
+    def image_src(self, path: str | None) -> str | None:
+        """Absolute, client-fetchable URL for a backend-served image path
+        (e.g. `/images/<hash>` avatars/backgrounds)."""
         if not path:
             return None
-        return self._fetch_b64(path, path)
-
-    def _prefetch(self, keys: list, fetch) -> None:
-        missing = [k for k in dict.fromkeys(keys) if k and k not in self._poster_cache]
-        if not missing:
-            return
-        # map() consumes the results, so this blocks until the batch is warm
-        list(self._prefetch_pool.map(fetch, missing))
-
-    def prefetch_posters(self, urls: list, size: str | None = None) -> None:
-        """Warm the poster cache in parallel before building a batch of rows."""
-        self._prefetch([_tmdb_resize(u, size) for u in urls if u], self.poster_b64)
-
-    def prefetch_images(self, paths: list) -> None:
-        """Warm the cache for backend-served images (avatars) in parallel,
-        so lists of users/comments don't fetch each picture sequentially."""
-        self._prefetch(list(paths), self.image_b64)
+        return self._full_url(path)
 
     # ---------- internals ----------
 
@@ -486,34 +380,6 @@ class ApiClient:
         if before:
             params["before"] = before
         return self._request("GET", "/upcoming/history", params=params)
-
-    # ---------- books ----------
-
-    def books_search(self, query: str) -> list[dict]:
-        return self._request("GET", "/books/search", params={"query": query})
-
-    def books_trending(self) -> list[dict]:
-        return self._request("GET", "/books/trending")
-
-    # ---------- youtube ----------
-
-    def youtube_resolve(self, url: str) -> dict:
-        return self._request("GET", "/youtube/resolve", params={"url": url})
-
-    def youtube_search_channels(self, query: str) -> list[dict]:
-        return self._request("GET", "/youtube/search_channels", params={"query": query})
-
-    def youtube_trending_channels(self) -> list[dict]:
-        return self._request("GET", "/youtube/trending_channels")
-
-    def youtube_channel_videos(self, channel_id: str, page_token: str | None = None) -> dict:
-        params = {"channel_id": channel_id}
-        if page_token:
-            params["page_token"] = page_token
-        return self._request("GET", "/youtube/channel_videos", params=params)
-
-    def youtube_video_info(self, url: str) -> dict:
-        return self._request("GET", "/youtube/video_info", params={"url": url})
 
     # ---------- tv time import ----------
 

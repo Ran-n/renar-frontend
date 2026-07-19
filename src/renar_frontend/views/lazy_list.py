@@ -2,14 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/07/17 10:03:29.519636
+Revised: 2026/07/19 04:15:43.248395
 
 Chunked list rendering: rows (and their posters) load on demand.
 
-Instead of fetching every poster up front, a view renders CHUNK_SIZE rows,
-warms only that batch's posters in parallel, and appends the next chunk when
-the user scrolls near the bottom. Combined with the disk caches this means a
-first launch downloads a screenful, not the whole library.
+Instead of building every row up front, a view renders CHUNK_SIZE rows and
+appends the next chunk when the user scrolls near the bottom — posters are
+loaded by the client directly from their URL, not fetched by this code.
 """
 
 import logging
@@ -17,30 +16,27 @@ import threading
 
 import flet as ft
 
-from api_client import ApiClient
-
 _log = logging.getLogger(__name__)
 
 CHUNK_SIZE = 30
 _PRELOAD_PX = 900  # start building the next chunk this far above the bottom
 
-# Conservative lower bound on a row's height, used to size the initial fill.
-# on_scroll only fires when the user scrolls, so if the first batch doesn't
-# overflow the viewport there would be no way to ever load the rest.
-# The smallest real row across the views using fill_chunked is a ~72px Card;
-# 60 keeps a safety margin without eagerly building (and fetching posters
-# for) twice the rows a screen can actually show.
+# Conservative lower bound on a single grid/list row's height, used to size
+# the initial fill. on_scroll only fires when the user scrolls, so if the
+# first batch doesn't overflow the viewport there would be no way to ever
+# load the rest. The smallest real row across the views using fill_chunked
+# is a ~72px Card; 60 keeps a safety margin without eagerly building (and
+# fetching posters for) twice the rows a screen can actually show. For a
+# GridView this is a per-row estimate, not per-item — see runs_count below.
 _MIN_ROW_PX = 60
 
 
 def fill_chunked(
     page: ft.Page,
-    api: ApiClient,
     column: ft.Column | ft.GridView,
     items: list[dict],
     row_builder,
     *,
-    poster_size: str | None = "w92",
     empty_state: ft.Control | None = None,
     prefix: list[ft.Control] | None = None,
     suffix: list[ft.Control] | None = None,
@@ -104,7 +100,6 @@ def fill_chunked(
                     exhausted[0] = True
 
             if batch:
-                api.prefetch_posters([it.get("poster_url") for it in batch], size=poster_size)
                 # build before advancing: if a row builder raises, the batch
                 # is not marked consumed and the next scroll retries it
                 rows = []
@@ -133,15 +128,26 @@ def fill_chunked(
     def on_scroll(e: ft.OnScrollEvent):
         if next_index[0] >= len(items) and exhausted[0] and (not suffix or suffix_added[0]):
             return
+        if lock.locked():
+            return  # a chunk is already being built — this event has nothing to add
         if e.pixels >= e.max_scroll_extent - _PRELOAD_PX:
             page.run_thread(append_next)
 
     column.on_scroll = on_scroll
     # Load chunks until the list must overflow the viewport (estimated with a
     # conservative row height), so scrolling — the only trigger for further
-    # chunks — is guaranteed to be possible on tall windows.
+    # chunks — is guaranteed to be possible on tall windows. A GridView packs
+    # `runs_count` items per row, so its per-item footprint is a fraction of
+    # a Column row's — divide the count into rows first or this estimate
+    # comes out several times too tall and stops loading before the viewport
+    # is actually full.
+    runs_count = getattr(column, "runs_count", None) or 1
     overflow_px = (page.height or 850) + _PRELOAD_PX
-    while (next_index[0] < len(items) or not exhausted[0]) and next_index[0] * _MIN_ROW_PX < overflow_px:
+
+    def _estimated_height(loaded_count: int) -> float:
+        return -(-loaded_count // runs_count) * _MIN_ROW_PX  # ceil division
+
+    while (next_index[0] < len(items) or not exhausted[0]) and _estimated_height(next_index[0]) < overflow_px:
         before = next_index[0]
         append_next()
         if next_index[0] == before:

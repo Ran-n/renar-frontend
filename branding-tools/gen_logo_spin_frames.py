@@ -1,4 +1,10 @@
-"""Generates the spinning-mark loading indicator as a packed frame sequence
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/21 08:42:13.354265
+Revised: 2026/07/21 09:51:25.871100
+
+Generates the spinning-mark loading indicator as a packed frame sequence
 (same [u16 count][u32 len][u16 duration_ms][PNG] format gen_logo_draw's
 packer emits — see branding._load_frames' docstring for why frame-by-frame
 beats an embedded animated GIF/WebP here).

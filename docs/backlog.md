@@ -1,13 +1,23 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/07/18 01:26:50.342839 )
+[//]: # (+ Revised: 	2026/07/26 20:59:28.658302 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
 
 Known gaps and follow-ups, not yet scheduled. Some entries are the frontend
 half of a gap tracked in renar-backend's `docs/backlog.md`.
+
+## Flagged during 2026-07-21 full sweep, not fixed (owner decision needed)
+
+- **`image_disk_cache.py` uses SHA-256, not blake3, for local cache
+  filenames.** See renar-backend's `docs/design-decisions.md` ("Frontend
+  disk cache keys: SHA-256 of the URL, not the server's blake3 hash") for
+  the full reasoning — left as SHA-256 because `blake3` has no published
+  PyPI wheels for the Android/iOS targets this app ships to, and the
+  algorithm choice has no correctness/performance impact either way (this
+  is a cache-key derivation, not a security-sensitive hash).
 
 ## Performance / responsiveness
 
@@ -74,6 +84,68 @@ half of a gap tracked in renar-backend's `docs/backlog.md`.
   place data, coordinates, images) or OpenStreetMap/Nominatim for
   landmark lookup; not yet researched in depth.
 
+## Startup / loading screen
+
+- **Implemented splash doesn't match the designed artifact.** The
+  black-screen fix (native splash hand-off to `branding.pulsing_logo()` +
+  progress bar in `main.py`) was implemented from the artifact mockup at
+  https://claude.ai/code/artifact/d9abc1de-dd23-4681-9738-b2275cbf6853, but
+  the shipped result diverges from what was designed there — owner flagged
+  it doesn't look like the artifact. Needs a side-by-side review of the
+  artifact vs. the running app to pin down what's actually off (layout,
+  spacing, bar behavior, logo sizing, timing) before deciding on a fix.
+
+## Bugs
+
+- **Users can mark future (unaired) episodes as watched.** No guard exists
+  for episodes whose `air_date` is in the future. Touch points:
+  `title_view.py` — `episode_row()` checkmark and `toggle()` (disable/skip
+  when `air_date > today`); `mark_all()` and `mark_whole_show()` must skip
+  future-dated episodes; `episode_view.py` — `toggle()`, `check_btn`, and
+  `mark_earlier_gap()` / `mark_later_gap()` must not include them. Disabled
+  state must be visually distinct (greyed) with an explanatory tooltip
+  ("Airs on DD/MM/YYYY"). Backend enforces this independently — see
+  `renar-backend/BACKLOG.md`.
+
+- **A show fully caught up with aired episodes still appears in "Watch
+  Next".** If all aired episodes are checked, the show should leave the
+  "Continue Watching" list and only re-enter once a new episode actually
+  airs (even if future episodes are scheduled). Fix is primarily backend-
+  side (`list_media` query exclusion); no frontend logic change beyond
+  consuming the corrected response. See `renar-backend/BACKLOG.md`.
+
+- **New aired episodes should rank #2 in "Watch Next"** (immediately below
+  the most recently actively-watched title). Depends on the fully-caught-up
+  bug above being fixed first; ordering is controlled by the backend's
+  `list_media` query — no frontend ordering change needed. See
+  `renar-backend/BACKLOG.md`.
+
+- **Explore/Trending "added" state goes stale after navigating away and
+  back.** `explore_view.py` — `_load_keys()` populates `state["library_keys"]`
+  once and sets `library_keys_loaded = True`; that flag is never reset on
+  re-entry, so additions made on the title page aren't reflected. Fix:
+  reset `library_keys_loaded` (or re-trigger `_load_keys()`) on every
+  re-entry into Explore, or invalidate the key set whenever a library
+  add/remove happens. Also reported on a fresh load (no prior navigation
+  away/back): items already in the library show the unadded "+" state —
+  possibly a race between card render and the async key fetch, or a key-
+  format mismatch between `api.list_media_keys()` and `result_card()`'s
+  lookup. Needs separate investigation.
+
+- **Card titles get cut off / truncated.** Home screen hero/continuing cards:
+  title text runs past the card's right edge and gets hard-clipped mid-word
+  instead of wrapping or ellipsizing. Decide fix: multi-line wrap, font-size
+  reduction, wider card, or ellipsis truncation. Not yet scoped.
+
+- **Same truncation on Explore search results.** Explore result cards
+  already ellipsize ("In the Tall Grass Countr…") rather than hard-clip,
+  but the fix should be consistent across both card styles.
+
+- **Some items show no poster at all.** In Explore search results, some
+  entries render a broken-image placeholder even though title/rating/"+"
+  all render fine. Needs investigation: missing poster URL from the API, a
+  failed image fetch, or no configured fallback image for that state.
+
 ## Features
 
 - **Ranking view only has one metric to show; no badges yet.** UI half of
@@ -87,6 +159,18 @@ half of a gap tracked in renar-backend's `docs/backlog.md`.
   surface — distinct from the existing single premium/verified badge
   rendered via `branding.py`'s `badge_icon()`/`premium_icon()` — blocked
   on the backend's `Achievement`/unlock data model landing first.
+
+## Export data screen (`views/profile/export_data_view.py`)
+
+- **"Download" button looks identical to "Request export".** Both
+  `request_btn` and `download_btn`
+  ([export_data_view.py:33-34](../src/renar_frontend/views/profile/export_data_view.py#L33-L34))
+  are built with the same `primary_button()` style. Once the export is
+  ready and `download_btn` becomes visible, there's no visual distinction
+  between "start a new export" and "download the one that's ready" — they
+  read as the same action. Give the ready-to-download state a visually
+  distinct treatment (different color/emphasis) so it doesn't look like a
+  second request button.
 
 ## Admin / operations
 
@@ -105,18 +189,16 @@ half of a gap tracked in renar-backend's `docs/backlog.md`.
   store (this process has no DB of its own, per `anti_abuse.py`'s module
   docstring) and its own protected admin surface.
 
-## Login / register screen (`views/auth_views.py`)
+## Login / register screen (`views/auth/auth_views.py`)
 
-- **Registration needs an email-confirmation code step.** UI half of the
-  backend entry in renar-backend's `docs/backlog.md`: today
-  `auth_views.py`'s register flow creates the account directly with no
-  verification step. Once the backend sends a one-time code to the
-  registering email, the frontend needs a new screen/step after register
-  submission that prompts for that code, calls the new verify endpoint,
-  and handles wrong-code/expired-code/resend cases — plus probably a
-  "pending verification" state if unconfirmed accounts are login-blocked.
-  Blocked on the backend's email-sending + verification-endpoint work
-  landing first.
+- **Registration needs an email-confirmation code step — done.** New
+  `views/auth/confirm_email_view.py` (route `/confirm-email`): reached from
+  `register_view` right after account creation and from `login_view` when
+  `/auth/login` 403s with `email_not_confirmed` (grace period expired).
+  Handles wrong/expired code, resend, and the two-step email-change flow's
+  "check your new address" intermediate state. A soft snackbar nudge (not a
+  block) appears after login when still within the grace period but
+  unconfirmed — see `complete_login` in `auth_views.py`.
 
 - **Registration needs a phone number field and confirmation code step.**
   UI half of the backend entry in renar-backend's `docs/backlog.md`:
@@ -128,10 +210,10 @@ half of a gap tracked in renar-backend's `docs/backlog.md`.
   SMS-sending + verification-endpoint work landing first, and on the open
   question there of whether phone confirmation is required or optional.
 
-## TV Time import (`views/import_view.py`)
+## TV Time import (`views/library/import_view.py`)
 
 - **A lost/failed import is rendered as success.** `poll_status()`
-  ([import_view.py:30](../src/renar_frontend/views/import_view.py#L30))
+  ([import_view.py:30](../src/renar_frontend/views/library/import_view.py#L30))
   treats any `finished: true` status with no `error` as a completed import
   and shows "Import complete ✓". If the backend process restarts mid-import,
   `/import/tvtime/status` falls back to `{"stage": "Never run", "finished":
@@ -139,6 +221,53 @@ half of a gap tracked in renar-backend's `docs/backlog.md`.
   counts instead of prompting the user to retry. Needs the backend to
   distinguish "never run" from "lost mid-run" (see corresponding backend
   backlog entry) before this can be fixed correctly on this side.
+
+## Planned features
+
+- **Diary view — chronological watch/activity log.** A Letterboxd-style
+  diary: reverse-chronological log of everything watched/completed, with the
+  date marked. No equivalent today (`stats_activity_view.py` is a chart, not
+  a log). Minimum shape: flat list of watch events (film/episode title,
+  poster, date, rating if any), filterable by type and date range. Needs a
+  new backend endpoint (e.g. `GET /diary`) and a new frontend view. See
+  `renar-backend/BACKLOG.md`.
+
+- **Chronological comments view.** The existing comments thread
+  (`views/title/comments_widget.py`) renders in the order the server returns
+  them. Add a sort toggle (oldest first / newest first). Backend needs
+  `?sort=asc|desc` on `GET /media/{id}/comments`; frontend adds a toggle in
+  the comments header. See `renar-backend/BACKLOG.md`.
+
+- **Reviews.** A Reviews section alongside Comments on the title page:
+  longer, more considered write-ups distinct from the casual comment thread.
+  Frontend: new section on the title page (review composer + reviews list),
+  optionally a structured rating alongside the text. See
+  `renar-backend/BACKLOG.md` for the backend side.
+
+- **Configurable library page size (premium).** `_PAGE_SIZE` is hardcoded
+  to `60` in `library_view.py`. Allow premium users to change items per page
+  in the Library (premium-gated, visually dimmed/locked for free users).
+  Persisted locally or server-side. Passed as `limit` param to
+  `api.list_media()`. See `renar-backend/BACKLOG.md` if persisted server-side.
+
+- **Share — film, show, episode, comment.** Copy a shareable deep link to
+  clipboard (minimum); native share sheet on mobile (enhanced). Needs a URL
+  scheme / redirect endpoint for title pages and comments; backend needs
+  shareable URL generation. Touch points: share buttons on title cards, title
+  pages, and comment tiles. See `renar-backend/BACKLOG.md`.
+
+- **Social login: Continue with Google / Continue with Apple.** Not
+  committed — revisit once signup-funnel data shows password-registration
+  drop-off is a problem worth solving. `auth_views.py` (buttons + OAuth flow),
+  new `ApiClient` methods hitting `/auth/google` and `/auth/apple`. Apple
+  requires a paid Apple Developer account; defer if Android/web-only for now.
+  New `GOOGLE_CLIENT_ID` / `APPLE_*` entries in `.env.example`. See
+  `renar-backend/BACKLOG.md` for the matching backend-side work.
+
+- **Recommendation feed.** Endless-scroll personalized feed (swipe through
+  recommendations). Depends on backend taste-inferer/recommendation endpoint.
+  New feed view with implicit signal capture (dwell time, skip) and explicit
+  capture (like/save/dismiss) per card. See `renar-backend/BACKLOG.md`.
 
 ## Publishing (app stores, web, going public)
 

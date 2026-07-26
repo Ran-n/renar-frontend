@@ -1,5 +1,12 @@
-"""Shared ffmpeg frame-sequence -> video/GIF/APNG assembly, used by every
-gen_logo_*_animated.py script so the encoding settings stay in one place."""
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/21 08:42:13.088028
+Revised: 2026/07/21 09:51:25.993930
+
+Shared ffmpeg frame-sequence -> video/GIF/APNG assembly, used by every
+gen_logo_*_animated.py script so the encoding settings stay in one place.
+"""
 
 import os
 import subprocess

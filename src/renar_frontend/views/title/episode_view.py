@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/07/19 03:24:54.416796
+Revised: 2026/07/22 17:09:33.798310
 
 Episode detail page: still image, synopsis, guest cast and comments.
 
@@ -16,9 +16,11 @@ from concurrent.futures import ThreadPoolExecutor
 import flet as ft
 
 from api_client import ApiClient
+from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label
 from i18n import get_lang, tr
 from views.title.comments_widget import build_comments
 from views.title.episode_still_picker import open_episode_still_picker
+from views.title.mark_earlier_dialog import open_mark_earlier_dialog, open_unmark_later_dialog
 from views.title.people_row import build_people_row
 from views.title.rating_dialog import open_rating_dialog
 from views.ui import back_button, backdrop_banner, corner_edit_button, loading_row, make_notifier, run_action
@@ -36,7 +38,14 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
     episode: int = ctx.get("episode")
     back_route: str = ctx.get("back", "/title")
 
-    state: dict = {"ep": None, "watch": None, "eps": None, "custom_still_url": None}
+    state: dict = {
+        "ep": None,
+        "watch": None,
+        "eps": None,
+        "watched_all": {},
+        "custom_still_url": None,
+        "episode_style": DEFAULT_EPISODE_LABEL_STYLE,
+    }
     body = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=18)
     title_text = ft.Text(_("Episode"))
 
@@ -76,7 +85,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
 
-        title_text.value = f"{show_title} · {season}×{episode:02d}"
+        title_text.value = f"{show_title} · {format_episode_label(state['episode_style'], season, episode, page)}"
 
         still_url = state["custom_still_url"] or ep.get("still_url")
 
@@ -123,8 +132,170 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         if item_id:
 
+            def mark_earlier_gap():
+                # Offer to catch up any unwatched episodes before this one —
+                # within the currently loaded season, and in every earlier
+                # season too (fetched fresh here since only the current
+                # season's episode list is cached in state), so a user
+                # skipping ahead — including straight into a new season —
+                # doesn't leave gaps behind.
+                eps = state["eps"] or []
+                current_gap = [
+                    prev
+                    for prev in eps
+                    if prev["episode"] < episode and (season, prev["episode"]) not in state["watched_all"]
+                ]
+
+                earlier_gap: dict[int, list[int]] = {}
+                if season > 1:
+                    with ThreadPoolExecutor(max_workers=4) as pool:
+                        futures = {
+                            s: pool.submit(api.tmdb_season, tmdb_id, s, get_lang(page)) for s in range(1, season)
+                        }
+                        for s, fut in futures.items():
+                            try:
+                                season_eps = fut.result()
+                            except Exception:
+                                _log.warning(
+                                    "could not load season %d for tmdb_id=%r while checking earlier gaps",
+                                    s,
+                                    tmdb_id,
+                                    exc_info=True,
+                                )
+                                continue
+                            missing = [
+                                e["episode"] for e in season_eps if (s, e["episode"]) not in state["watched_all"]
+                            ]
+                            if missing:
+                                earlier_gap[s] = missing
+
+                total_gap = len(current_gap) + sum(len(v) for v in earlier_gap.values())
+                if total_gap == 0:
+                    return
+
+                def on_confirm():
+                    errors: list[int] = []
+
+                    def mark_all_gaps():
+                        for s, episodes in earlier_gap.items():
+                            try:
+                                api.bulk_episodes(item_id, s, episodes, watched=True)
+                            except Exception:
+                                _log.warning("could not bulk-mark season %d for item_id=%r", s, item_id, exc_info=True)
+                                errors.append(s)
+                        if current_gap:
+                            try:
+                                api.bulk_episodes(
+                                    item_id, season, [prev["episode"] for prev in current_gap], watched=True
+                                )
+                            except Exception:
+                                _log.warning(
+                                    "could not bulk-mark season %d for item_id=%r", season, item_id, exc_info=True
+                                )
+                                errors.append(season)
+                        # Refresh from the server rather than reconstructing
+                        # state by hand — with several sequential requests in
+                        # flight, a partial failure must never leave the UI
+                        # claiming episodes are watched that the server
+                        # didn't actually save (or vice versa).
+                        watched_data = api.list_episodes(item_id)
+                        state["watched_all"] = {(w["season"], w["episode"]): w for w in watched_data["watched"]}
+                        state["watch"] = state["watched_all"].get((season, episode))
+
+                    def on_done():
+                        build()
+                        if errors:
+                            notify(_("Could not mark all earlier episodes — please try again"), error=True)
+
+                    run_action(
+                        page,
+                        api,
+                        mark_all_gaps,
+                        on_error=lambda msg: notify(msg, error=True),
+                        unreachable_msg=_("Cannot reach server"),
+                        on_success=on_done,
+                    )
+
+                open_mark_earlier_dialog(page, total_gap, on_confirm)
+
+            def mark_later_gap():
+                # Any episode already marked watched that comes after this
+                # one — same season or any later season. Unlike the
+                # earlier-gap case, this needs no extra fetch at all:
+                # state["watched_all"] already spans the whole show (from
+                # list_episodes), so later watched episodes are just a
+                # filter over it, not something that has to be looked up
+                # season by season.
+                later = [
+                    (s, e)
+                    for (s, e) in state["watched_all"]
+                    if (s, e) != (season, episode) and (s > season or (s == season and e > episode))
+                ]
+                if not later:
+                    return
+
+                def on_confirm():
+                    errors: list[int] = []
+
+                    def unmark_all_later():
+                        by_season: dict[int, list[int]] = {}
+                        for s, e in later:
+                            by_season.setdefault(s, []).append(e)
+                        for s, episodes in by_season.items():
+                            try:
+                                api.bulk_episodes(item_id, s, episodes, watched=False)
+                            except Exception:
+                                _log.warning(
+                                    "could not bulk-unmark season %d for item_id=%r", s, item_id, exc_info=True
+                                )
+                                errors.append(s)
+                        # Same reasoning as mark_earlier_gap's refresh: a
+                        # partial failure across several sequential requests
+                        # must never leave the UI out of sync with the server.
+                        watched_data = api.list_episodes(item_id)
+                        state["watched_all"] = {(w["season"], w["episode"]): w for w in watched_data["watched"]}
+                        state["watch"] = state["watched_all"].get((season, episode))
+
+                    def on_done():
+                        build()
+                        if errors:
+                            notify(_("Could not unmark all later episodes — please try again"), error=True)
+
+                    run_action(
+                        page,
+                        api,
+                        unmark_all_later,
+                        on_error=lambda msg: notify(msg, error=True),
+                        unreachable_msg=_("Cannot reach server"),
+                        on_success=on_done,
+                    )
+
+                open_unmark_later_dialog(page, len(later), on_confirm)
+
             def toggle(e):
-                now_watched = state["watch"] is None
+                w = state["watch"]
+                rw = (w or {}).get("rewatch_count") or 0
+
+                if w is not None and rw > 0:
+                    # Already rewatched at least once — step down one
+                    # rewatch instead of jumping straight to fully
+                    # unwatched, same as the season-list rows.
+                    def on_undone():
+                        state["watch"] = {**w, "rewatch_count": rw - 1}
+                        state["watched_all"][(season, episode)] = state["watch"]
+                        build()
+
+                    run_action(
+                        page,
+                        api,
+                        lambda: api.undo_rewatch(item_id, season, episode),
+                        on_error=lambda msg: notify(msg, error=True),
+                        unreachable_msg=_("Cannot reach server"),
+                        on_success=on_undone,
+                    )
+                    return
+
+                now_watched = w is None
 
                 def on_toggled():
                     state["watch"] = (
@@ -132,7 +303,15 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                         if now_watched
                         else None
                     )
+                    if state["watch"] is None:
+                        state["watched_all"].pop((season, episode), None)
+                    else:
+                        state["watched_all"][(season, episode)] = state["watch"]
                     build()
+                    if now_watched:
+                        mark_earlier_gap()
+                    else:
+                        mark_later_gap()
 
                 run_action(
                     page,
@@ -185,12 +364,26 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
 
             rating = (watch or {}).get("rating")
             rewatch_count = (watch or {}).get("rewatch_count") or 0
+            # Long-pressing the checkmark once watched logs a rewatch
+            # (badge shows the count), same as the season-list rows — no
+            # separate rewatch icon needed. Tapping it again steps a
+            # rewatched episode down by one instead of fully unwatching it
+            # (see toggle()); only once rewatch_count is back to 0 does a
+            # tap actually unmark the episode.
+            if watch is None:
+                check_tooltip = _("Mark watched")
+            elif rewatch_count > 0:
+                check_tooltip = _("Tap to undo last rewatch · long-press to log another")
+            else:
+                check_tooltip = _("Tap to unmark · long-press to log a rewatch")
             check_btn = ft.IconButton(
                 icon=ft.Icons.CHECK_CIRCLE if watch is not None else ft.Icons.RADIO_BUTTON_UNCHECKED,
                 icon_color=ft.Colors.PRIMARY if watch is not None else ft.Colors.ON_SURFACE_VARIANT,
                 icon_size=28,
-                tooltip=_("Mark unwatched") if watch is not None else _("Mark watched"),
+                badge=str(rewatch_count) if rewatch_count else None,
+                tooltip=check_tooltip,
                 on_click=toggle,
+                on_long_press=(lambda e: do_rewatch(e)) if watch is not None else None,
             )
             actions_row = [check_btn]
             if watch is not None:
@@ -202,15 +395,6 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                         badge=str(rating) if rating else None,
                         tooltip=_("Your rating: {rating}/10").format(rating=rating) if rating else _("Rate"),
                         on_click=rate,
-                    )
-                )
-                actions_row.append(
-                    ft.IconButton(
-                        icon=ft.Icons.REPLAY,
-                        icon_size=24,
-                        badge=str(rewatch_count) if rewatch_count else None,
-                        tooltip=_("Mark as rewatched"),
-                        on_click=do_rewatch,
                     )
                 )
             controls.append(ft.Row(actions_row, alignment=ft.MainAxisAlignment.START, spacing=0))
@@ -238,11 +422,17 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         cached["comments"] = None
         cached["guest_row"] = None
 
-        # the season and the user's watch history are independent — fetch both
-        # at once so the spinner shows for one round-trip, not two
-        with ThreadPoolExecutor(max_workers=2) as pool:
+        # the season, the user's watch history and their (premium-gated)
+        # episode label style are all independent — fetch together so the
+        # spinner shows for one round-trip, not three. The style is
+        # re-derived from a fresh /auth/me on every load() rather than
+        # trusted from a cache, so a lapsed subscription can't keep a
+        # premium format showing indefinitely for the life of the app
+        # process (same reasoning as home_view.py's equivalent fetch).
+        with ThreadPoolExecutor(max_workers=3) as pool:
             eps_future = pool.submit(api.tmdb_season, tmdb_id, season, get_lang(page))
             watched_future = pool.submit(api.list_episodes, item_id) if item_id else None
+            me_future = pool.submit(api.me)
             try:
                 eps = eps_future.result()
             except Exception:
@@ -257,10 +447,8 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             if watched_future is not None:
                 try:
                     watched_data = watched_future.result()
-                    state["watch"] = next(
-                        (w for w in watched_data["watched"] if w["season"] == season and w["episode"] == episode),
-                        None,
-                    )
+                    state["watched_all"] = {(w["season"], w["episode"]): w for w in watched_data["watched"]}
+                    state["watch"] = state["watched_all"].get((season, episode))
                     state["custom_still_url"] = next(
                         (
                             s["still_url"]
@@ -272,6 +460,18 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                 except Exception:
                     _log.warning("could not load watch history for item_id=%r", item_id, exc_info=True)
                     state["watch"] = None
+                    state["watched_all"] = {}
+
+            try:
+                user = me_future.result()
+                state["episode_style"] = (
+                    user.get("episode_label_style", DEFAULT_EPISODE_LABEL_STYLE)
+                    if user.get("is_premium")
+                    else DEFAULT_EPISODE_LABEL_STYLE
+                )
+            except Exception:
+                _log.warning("could not refresh episode label style — using free default", exc_info=True)
+                state["episode_style"] = DEFAULT_EPISODE_LABEL_STYLE
 
         build()
 

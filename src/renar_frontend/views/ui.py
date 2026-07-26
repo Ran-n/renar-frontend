@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/07/19 03:28:45.307747
+Revised: 2026/07/21 09:51:28.659170
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -124,23 +124,36 @@ def back_button(page: ft.Page, fallback: str) -> ft.IconButton:
     return ft.IconButton(ft.Icons.ARROW_BACK, on_click=go)
 
 
-def home_button(page: ft.Page, tooltip: str | None = None) -> ft.Container:
+def home_button(page: ft.Page, tooltip: str | None = None, *, auto_draw: bool = False) -> ft.Container:
     """App logo as an AppBar leading control that jumps to `/home`, shared by
     every top-level tab (Library, Explore, Upcoming, Stats, Profile) so the
-    same tap target is always in the same place. `border_radius` matches the
-    logo's own footprint so the ink ripple hugs the icon instead of spilling
-    into a rectangle around it."""
-    from branding import logo
+    same tap target is always in the same place. Tap plays the self-drawing
+    reveal — that replaces the plain ink ripple as the tap's feedback — and
+    navigates in the same gesture; `border_radius` still matches the logo's
+    own footprint so the tap target itself stays circular.
+
+    Tapping this button tears down the tapping screen (and this control
+    along with it) as part of the same navigation, so the reveal it starts
+    there never gets to finish playing. Pass `auto_draw=True` — Home's own
+    call — so the logo draws itself on mount instead: that's what actually
+    lands on screen as "opens while drawing" for every route that leads to
+    Home, tap-triggered or not.
+    """
+    from branding import DRAW_LOGO_FRAMES, DRAW_LOGO_FRAMES_LIGHT, LOGO_B64, LOGO_LIGHT_B64, interactive_mark
+
+    on_light = page.theme_mode == ft.ThemeMode.LIGHT
+    draw_frames = (DRAW_LOGO_FRAMES_LIGHT if on_light else DRAW_LOGO_FRAMES) or DRAW_LOGO_FRAMES
+    b64 = (LOGO_LIGHT_B64 if on_light else LOGO_B64) or LOGO_B64
+
+    mark = interactive_mark(b64, draw_frames, None, 46, auto_draw=auto_draw, on_tap=lambda e: page.navigate("/home"))
 
     return ft.Container(
-        content=logo(34, page=page),
+        content=mark,
         width=56,
         height=56,
         alignment=ft.Alignment.CENTER,
         border_radius=8,
         clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-        on_click=lambda e: page.navigate("/home"),
-        ink=True,
         tooltip=tooltip,
     )
 

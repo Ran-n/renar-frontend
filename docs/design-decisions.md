@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/07/18 17:21:02.690065 )
+[//]: # (+ Revised: 	2026/07/21 16:15:28.458701 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -240,7 +240,7 @@ almost any path (so 404-based probe counting wouldn't mean much here).
 **Why not give the frontend its own ban database?** This process has no
 database of its own at all — every ban decision is persisted on the backend
 instead, over `/svc/bans` and `/svc/strikes` (`RENAR_INTERNAL_SECRET`, must
-match the backend's `INTERNAL_SERVICE_SECRET`): honeypot hits go straight to
+match the backend's `RENAR_INTERNAL_SECRET`): honeypot hits go straight to
 `/svc/bans` (permaban, zero false-positive risk), floods go to `/svc/strikes`
 and go through the backend's own escalating strike logic (temp ban →
 doubling on repeat offenses → permaban past the threshold) rather than a
@@ -285,6 +285,78 @@ half-upgraded pair broke a plugin (`battery_plus`) whose Gradle script
 needed a Kotlin Gradle Plugin API only the newer version has. Version-
 gating the wipe (instead of clearing on every build) avoids paying the
 Flutter template re-fetch cost when nothing has actually changed.
+
+### `uv run build` also unconditionally clears `build/.hash/package`
+
+`_clear_package_hash()` in `launcher.py` deletes `build/.hash/package`
+before every `flet build`, regardless of whether the `flet` version changed.
+
+**Why:** `flet build`'s packaging step skips reinstalling Python
+dependencies (`--skip-site-packages`) whenever this file's stored hash
+still matches the current pip args, and it's otherwise only cleared by
+the version-gated wipe above — never on a plain `pyproject.toml`
+dependency edit. This bit in practice: adding `certifi>=2025.6.15` to
+`project.dependencies` (see the comment on that line) didn't actually
+reach a shipped APK — the stale hash kept short-circuiting the
+reinstall, so certifi was pinned in source but never present in
+`build/apk/*.apk`, and the app crashed on device with
+`ModuleNotFoundError: No module named 'certifi'` despite rebuilding.
+Deleting just this one file (not all of `build/.hash`) forces a real
+pip resolve/install of the project's small pure-Python dependency set
+on every build, which is cheap — unlike the Flutter template rewipe
+above, there's no expensive re-fetch being guarded here.
+
+### Android APK manifest is hand-patched for `usesCleartextTraffic="true"`
+
+`build/flutter/android/app/src/main/AndroidManifest.xml` has
+`android:usesCleartextTraffic="true"` added to the `<application>` tag,
+by directly editing the file after `flet build apk` generates it —
+`flet_cli`'s build command has no option for this attribute (checked: no
+`--android-*` flag or `tool.flet.android.*` pyproject key touches it,
+only permissions/features/meta-data/providers).
+
+**Why:** the register screen's Cloudflare Turnstile widget (`turnstile_field.py`)
+loads its page in a `flet_webview.WebView`, and Android blocks cleartext
+(plain `http://`) traffic for the system WebView component by default
+since API 28 — independently of the app's own `httpx`-based API calls,
+which use Python's own socket stack and are entirely unaffected by this
+policy. That mismatch is exactly what made login/register/polling work
+over `http://api.renar.breren.com:8882` while the widget's WebView showed
+"Webpage not available": same host, same port, two different network
+stacks with two different cleartext policies. This isn't just a
+localhost/dev concern either — the register screen's own Server field
+hint text (`e.g. http://192.168.0.50:8000 from your phone`) makes
+arbitrary self-hosted `http://` servers a first-class, documented use
+case, so cleartext support needs to stay on regardless of whether the
+"real" deployment eventually moves to HTTPS.
+
+**Durability caveat:** this is a manual edit to a *generated* file, not a
+pyproject.toml setting, so it isn't reliably source-controlled. It
+survives ordinary repeated `uv run build apk` runs because
+`create_flutter_project()`'s cookiecutter re-render is hash-gated on
+template inputs (product/org/permissions/etc.) and skips re-rendering
+when nothing relevant changed (see the `build/flutter` template-cache
+entry above) — but it will silently disappear the next time `build/flutter`
+gets wiped: a `flet` version bump, `--clear-cache`, or a fresh checkout.
+**If the widget ever shows "Webpage not available" again after a rebuild,
+re-check this attribute first** before re-diagnosing from scratch. A
+proper fix would be a custom Flutter template (`tool.flet.template.dir`)
+carrying this permanently, or a `launcher.py` post-build patch step that
+detects and repairs it automatically — neither exists yet; this note is
+the interim safeguard.
+
+**Superseded by:** serving the widget (and everything else) over real
+HTTPS instead of `http://`, which sidesteps Android's cleartext policy
+entirely and needs no manifest attribute at all. Parked for now: the
+deployment host's port 80 is already owned by an unrelated existing
+service (a Kestrel app, `Server: Kestrel` header, redirects to `web/`),
+so Let's Encrypt's usual HTTP-01 challenge can't run there without
+disturbing it; a DNS-01 challenge (this domain's DNS is on Cloudflare —
+`certbot-dns-cloudflare` would work) or simply enabling Cloudflare's
+proxy (orange cloud) for the `api` record — free automatic TLS at
+Cloudflare's edge, no cert management on this host at all — were both
+raised as options and left for a deliberate follow-up rather than decided
+under time pressure.
 
 ### `uv run build` stamps the app version into `_version.py`
 
@@ -344,6 +416,166 @@ and verifies its own upload URLs within a single run, so there's no need
 for the key to be stable across restarts or shared across processes —
 generating it fresh avoids a secret that would otherwise need to be
 distributed/rotated for no benefit.
+
+### View modules are imported lazily on first navigation
+
+`main.py`'s `_view(module_path, attr)` helper returns a builder that calls
+`importlib.import_module("views." + module_path)` only on the first navigation
+to that route; `importlib` caches the module thereafter so repeat visits don't
+re-import. All ~30 view builders are registered this way.
+
+**Why:** all view imports ran unconditionally at startup before this change.
+Each import pulls in flet, the views' own helpers, and anything else they
+reference at module scope — across ~30 files that's a meaningful chunk of
+Python's cold-boot interpreter time. That time was dead-screen time: the
+multi-second gap before Flet even connects to Flutter, covered by the generic
+native/startup-screen splash (see `_patch_startup_screen` and
+`_patch_loading_page` below). Deferring them until the route is first used
+shrinks that gap proportionally to the number of views the session never visits.
+
+### Token stored in OS keystore, not `SharedPreferences`
+
+`main.py` stores and retrieves the login token via
+`flet_secure_storage.SecureStorage` (Keychain on iOS/macOS, Android Keystore
+on Android, DPAPI on Windows) rather than Flet's `SharedPreferences`.
+
+**Why:** `SharedPreferences` is plaintext (an `NSUserDefaults` plist on iOS,
+a plain XML file on Android). A token stored there is readable by anyone with
+filesystem access to the app's data directory, which on a rooted Android device
+or a macOS sandbox escape is trivially attainable. The OS keystore gives
+hardware-backed encryption at rest with no meaningful usability cost (same
+async API, same single-field round-trip).
+
+### Session restore: 401 clears the token; network errors do not
+
+`main.py`'s saved-session restore catches `ApiError` and `Exception` separately.
+An `ApiError` with `status_code == 401` means the server explicitly rejected
+the token (expired, revoked, or the user was deleted) — the token is cleared.
+Any other exception (network unreachable, DNS failure, timeout) leaves the
+token intact.
+
+**Why:** a user who's offline when the app starts has a valid token that can't
+be verified right now. Clearing it would silently log them out, requiring a
+fresh username/password entry the next time they're online. Only the server's
+explicit 401 (`{"detail": "Invalid or expired token"}`) is evidence that the
+token itself is bad and should be discarded; a transport failure is not.
+
+### Branded boot/startup and loading screens in `launcher.py`
+
+`_patch_startup_screen()` edits `build/flutter/lib/main.dart` (Flet's
+checked-out Flutter template) to flip `showAppBootScreen` and
+`showAppStartupScreen` to `true` and replace their generic placeholder strings
+with Renar-branded messages. `_patch_loading_page()` replaces the pub-cache
+copy of Flet's `loading_page.dart` with a branded variant: the Renar mark
+(base64-inlined `icon_small.png` / `icon_small_light.png`) centered on the
+Gruvbox light/dark splash backgrounds with a matching primary-color progress
+bar.
+
+**Why these two separate patches:** `main.dart` lives inside `build/flutter`
+(the checked-out template, re-used across builds of the same flet version) and
+covers the gap after the native OS splash is dismissed until Python finishes
+cold-booting. `loading_page.dart` lives in Dart's global pub-cache (keyed by
+flet version, shared by every project on the machine) and covers the Dart
+pub-solve + Flutter framework initialisation phase inside that same gap.
+Neither file has a `flet build` flag or `pyproject.toml` key that reaches it.
+
+Both patches are idempotent: `_patch_startup_screen` returns `False` when the
+constants are already patched (and the caller skips the second build);
+`_patch_loading_page` checks for a header marker before writing. When either
+patch is applied for the first time (fresh checkout or flet version bump),
+`build()` runs a second `_run_flet_build()` — the first build compiled from
+the unpatched files so its output doesn't reflect the changes yet.
+
+### `launcher.py` stages Flutter extensions before the first pub solve
+
+`_stage_flutter_extensions()` copies installed Flutter extension packages
+(e.g. `flet_webview`'s Dart package) from every `site-packages/flutter`
+directory on `sys.path` into `build/flutter-packages` before `dart run
+serious_python:main package`.
+
+**Why:** Flet 0.85 writes path dependencies such as `flet_webview` into the
+generated pubspec, but copies those packages from the Python environment only
+*after* its own first pub solve. A fresh `build/.hash` (clean checkout or
+hash change) therefore fails — Dart's pub solver can't find the path
+dependencies referenced in pubspec before Flet has staged them. Staging them
+up-front via `BaseBuildCommand.run`'s monkey-patched hook (triggered only at
+the `serious_python:main` invocation, not on every subprocess) lets a clean
+build succeed in one pass.
+
+### `_verify_android_dependencies_bundled()` catches silent APK build failures
+
+After `flet build apk` finishes, `_verify_android_dependencies_bundled()`
+opens each output APK with `zipfile` and checks for
+`lib/<abi>/libpythonsitepackages.so` (the Gradle task that bundles third-party
+Python packages) and that `certifi` is present inside it.
+
+**Why:** the Gradle task that bundles third-party deps silently no-ops instead
+of failing when its ABI filter matches nothing (e.g. `--arch arm64` instead of
+the real ABI name `arm64-v8a`) or when `build/.hash/package`'s stale-hash bug
+short-circuited the reinstall. `flet build` reports success either way and
+produces an APK that crashes on-device with `ModuleNotFoundError` — with no
+build-time signal at all. The post-build check raises `SystemExit` with a clear
+diagnostic message rather than letting a broken APK reach a device.
+
+### `lazy_list.py` applies all UI mutations from the page's event loop thread
+
+`_commit(page, mutate)` schedules mutations to `column.controls` and calls to
+`page.update()` onto the page's own asyncio event loop via `page.run_task`
+(which uses `asyncio.run_coroutine_threadsafe` under the hood) instead of
+calling them directly from `fill_chunked`'s worker thread.
+
+**Why:** Flet's control tree and `page.update()` are only safe to call from
+the loop that also dispatches incoming events (taps, scroll, navigation). A
+direct call from a `ThreadPoolExecutor` worker races that dispatch loop and can
+wedge the whole page: every further tap and scroll callback silently does
+nothing, with no traceback or error. The same hazard exists for `page.navigate`
+and is handled the same way by `views/ui.py`'s `navigate_safe`.
+
+### `branding/__init__.py` loads frame sets lazily via PEP 562 `__getattr__`
+
+`DRAW_LOGO_FRAMES`, `SPIN_LOGO_FRAMES`, `PULSE_LOGO_FRAMES` and their
+light-variant counterparts are not decoded at import time. Instead, a module-
+level `__getattr__(name)` (PEP 562) decodes the `.bin` asset file on the
+first access and caches the result in `globals()` so later accesses hit the
+plain module global (no overhead after first use).
+
+**Why:** `branding` is imported unconditionally at startup (for
+`pulsing_logo()`, used in the startup splash). Before this change, all six
+frame sets — ~150 PNG frames combined — were decoded and base64-encoded on
+every cold boot, including logged-out sessions that never reach the About page
+or the drawing reveal. Moving to lazy loading means only the screens that
+actually need a given frame set pay that cost.
+
+### `title_view.py` preserves scroll position across episode-toggle rebuilds
+
+`body.on_scroll` tracks the current pixel offset into a `scroll_state` dict.
+After any rebuild that replaces `body.controls` wholesale (e.g. an episode
+toggle's `refresh_item_status()` → `load_season()`), `body.scroll_to(offset=
+scroll_state["pixels"], duration=0)` is scheduled via `page.run_task` to
+restore the position.
+
+**Why:** `body.controls` replacement (not insertion) resets the scroll offset
+to zero — Flutter treats it as a brand-new list. Without the restore, every
+episode checkbox tap visibly jumps the screen back to the top. `duration=0`
+makes the restore instantaneous (no animation) so the jump-then-snap isn't
+visible, same technique as `upcoming_view.py`'s history-insert scroll
+correction.
+
+### Still-airing completed shows show "Caught up", not "Finished"
+
+`media_labels.status_label()` returns `"Caught up"` when `status ==
+"completed"`, `media_type == "tv_show"`, and `show_status` is not in
+`SHOW_ENDED_STATUSES` (i.e. the show is still in production). It returns
+`"Finished"` for films and for shows whose TMDB production status is in
+`SHOW_ENDED_STATUSES`.
+
+**Why:** "Finished" reads as "the show is over", which is accurate for an
+ended or cancelled series but misleading for a show that's still airing new
+seasons — in that context the user has only caught up to what's aired so far.
+`show_status` (from TMDB's production status field) is what distinguishes the
+two cases. Callers that don't have `show_status` handy (unknown, not yet
+loaded) fall through to the plain "Finished" label, which is safe (conservative
+rather than wrong).
 
 ### Frontend/backend version shown to every user, no admin role gate
 

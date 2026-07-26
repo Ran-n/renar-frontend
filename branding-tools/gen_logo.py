@@ -1,5 +1,12 @@
-"""Generates Renar spiral-mark PNG/ICO/SVG assets, reproducing the exact
-geometry from the approved artifact's drawSpiral() canvas routine."""
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/21 08:41:13.887704
+Revised: 2026/07/21 09:51:25.364816
+
+Generates Renar spiral-mark PNG/ICO/SVG assets, reproducing the exact
+geometry from the approved artifact's drawSpiral() canvas routine.
+"""
 
 import math
 import os
@@ -76,9 +83,7 @@ def build_geometry(
     cap_steps = 20
     for i in range(cap_steps + 1):
         a = a0 + (a1 - a0) * (i / cap_steps)
-        cap.append(
-            (inner_x + math.cos(a) * inner_w / 2, inner_y + math.sin(a) * inner_w / 2)
-        )
+        cap.append((inner_x + math.cos(a) * inner_w / 2, inner_y + math.sin(a) * inner_w / 2))
 
     polygon = left + cap + list(reversed(right))
     return {
@@ -97,9 +102,7 @@ def build_geometry(
     }
 
 
-STANDARD = dict(
-    rOuterFrac=0.32, rInnerFrac=0.038, strokeOuterFrac=0.009, strokeInnerFrac=0.09
-)
+STANDARD = dict(rOuterFrac=0.32, rInnerFrac=0.038, strokeOuterFrac=0.009, strokeInnerFrac=0.09)
 MASKABLE_SCALE = 0.75  # keep the ring safely inside the platform safe-zone
 
 
@@ -240,9 +243,7 @@ light_bg_jobs = [
 ]
 
 for name, size, geom_kwargs, bg, rounded in light_bg_jobs:
-    img = render(
-        size, geom_kwargs, MARK_LIGHT, RING_LIGHT, DOT_LIGHT, bg, rounded=rounded
-    )
+    img = render(size, geom_kwargs, MARK_LIGHT, RING_LIGHT, DOT_LIGHT, bg, rounded=rounded)
     img.save(os.path.join(OUT, f"{name}.png"))
     print(f"wrote {name}.png @ {size}x{size}")
 
@@ -258,9 +259,7 @@ print("wrote icon-light.ico")
 # the only standards-based way a *manifest* icon can react to phone theme;
 # there's no equivalent for a true light/dark asset swap on install.
 monochrome_geom = {k: v * MASKABLE_SCALE for k, v in STANDARD.items()}
-monochrome_img = render(
-    512, monochrome_geom, MONOCHROME, MONOCHROME, MONOCHROME, TRANSPARENT
-)
+monochrome_img = render(512, monochrome_geom, MONOCHROME, MONOCHROME, MONOCHROME, TRANSPARENT)
 monochrome_img.save(os.path.join(OUT, "icon-monochrome.png"))
 print("wrote icon-monochrome.png @ 512x512")
 
@@ -285,9 +284,7 @@ THEME_BACKGROUNDS = {
 
 for theme_name, (bg_hex, mode) in THEME_BACKGROUNDS.items():
     bg = hex_to_rgba(bg_hex)
-    mark, ring, dot = (
-        (MARK, RING, DOT) if mode == "dark" else (MARK_LIGHT, RING_LIGHT, DOT_LIGHT)
-    )
+    mark, ring, dot = (MARK, RING, DOT) if mode == "dark" else (MARK_LIGHT, RING_LIGHT, DOT_LIGHT)
     img = render(256, STANDARD, mark, ring, dot, bg, rounded=True)
     png_path = os.path.join(OUT, f"icon-theme-{theme_name}.png")
     img.save(png_path)

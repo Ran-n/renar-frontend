@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.671344
-Revised: 2026/07/18 19:41:56.065956
+Revised: 2026/07/22 16:09:28.111447
 
 Status wording. Labels are type-neutral ("Planned", "In progress") so the
 same word works for films and shows alike.
@@ -34,13 +34,22 @@ TYPE_ICONS = {
 }
 
 
-def status_label(media_type: str | None, status: str) -> str:
+def status_label(media_type: str | None, status: str, show_status: str | None = None) -> str:
+    # "Finished" reads as "the show is over" — true for a film, but wrong for
+    # a still-airing show where the user has only caught up to what's aired
+    # so far. show_status (the show's own TMDB production status) is what
+    # tells the two apart; SHOW_ENDED_STATUSES is empty/unknown-safe (an
+    # unset show_status falls through to the plain "Finished" label).
+    if status == "completed" and media_type == "tv_show" and show_status and show_status not in SHOW_ENDED_STATUSES:
+        return "Caught up"
     return _LABELS.get(status, status)
 
 
-def status_options(media_type: str | None, include_dropped: bool = True) -> list[tuple[str, str]]:
+def status_options(
+    media_type: str | None, include_dropped: bool = True, show_status: str | None = None
+) -> list[tuple[str, str]]:
     values = [v for v in STATUS_VALUES if include_dropped or v != "dropped"]
-    return [(v, status_label(media_type, v)) for v in values]
+    return [(v, status_label(media_type, v, show_status)) for v in values]
 
 
 _VERBS = {

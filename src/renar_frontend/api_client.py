@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/07/18 19:41:55.801063
+Revised: 2026/07/22 17:09:33.879171
 
 HTTP client for the Renar backend API.
 """
@@ -199,10 +199,19 @@ class ApiClient:
 
     # ---------- auth ----------
 
-    def register(self, username: str, email: str, password: str, invite_code: str | None = None) -> dict:
+    def register(
+        self,
+        username: str,
+        email: str,
+        password: str,
+        invite_code: str | None = None,
+        turnstile_token: str | None = None,
+    ) -> dict:
         payload = {"username": username, "email": email, "password": password}
         if invite_code:
             payload["invite_code"] = invite_code
+        if turnstile_token:
+            payload["turnstile_token"] = turnstile_token
         return self._request("POST", "/auth/register", json=payload)
 
     def registration_status(self) -> dict:
@@ -211,6 +220,27 @@ class ApiClient:
         the user submits anything."""
         return self._request("GET", "/auth/registration-status")
 
+    def turnstile_widget_url(self, session_id: str, theme: str) -> str:
+        """Absolute URL for the Turnstile widget page a WebView loads directly
+        (see views/auth/turnstile_field.py) — the page itself, and its
+        callback, live on the backend (see users/turnstile.py's docstring:
+        the widget needs a real, Cloudflare-registered hostname a WebView can
+        navigate to, which the frontend doesn't reliably have on every
+        platform/build)."""
+        return self._full_url(f"/auth/turnstile-widget/{session_id}?theme={theme}")
+
+    def create_turnstile_session(self) -> dict:
+        """{"session_id", "site_key"}. 404s if Turnstile isn't configured —
+        callers should only reach this after registration_status() returned a
+        non-null turnstile_site_key."""
+        return self._request("POST", "/auth/turnstile-session")
+
+    def turnstile_token(self, session_id: str) -> str | None:
+        """Polled after configuring the widget; None until its callback has
+        fired. The backend clears the session on the first non-null result,
+        so this should only be called in a loop that stops once it does."""
+        return self._request("GET", f"/auth/turnstile-token/{session_id}").get("token")
+
     def login(self, username: str, password: str) -> None:
         data = self._request(
             "POST",
@@ -218,6 +248,34 @@ class ApiClient:
             data={"username": username, "password": password},
         )
         self.token = data["access_token"]
+
+    def confirm_email(self, username: str, password: str, code: str) -> dict:
+        """Credential-based, not bearer-token-based — matches the backend's
+        /auth/confirm-email (see its docstring): an account past the login
+        grace period has no token to authenticate with otherwise. Returns
+        {"status": "confirmed" | "change_pending_new_email"}."""
+        return self._request(
+            "POST",
+            "/auth/confirm-email",
+            json={"username": username, "password": password, "code": code},
+        )
+
+    def change_unconfirmed_email(self, username: str, password: str, email: str) -> dict:
+        """Fix a typo'd registration email before the account has ever been
+        confirmed — only valid in that exact window (see the backend
+        endpoint's docstring). Returns {"email": "<normalized>"}."""
+        return self._request(
+            "POST",
+            "/auth/change-unconfirmed-email",
+            json={"username": username, "password": password, "email": email},
+        )
+
+    def resend_confirmation(self, username: str, password: str) -> None:
+        self._request(
+            "POST",
+            "/auth/resend-confirmation",
+            json={"username": username, "password": password},
+        )
 
     def logout(self) -> None:
         self.token = None
@@ -250,6 +308,7 @@ class ApiClient:
         home_hero_enabled: bool | None = None,
         home_on_launch: bool | None = None,
         home_progress_style: str | None = None,
+        episode_label_style: str | None = None,
         has_seen_welcome: bool | None = None,
     ) -> dict:
         payload = {}
@@ -277,16 +336,22 @@ class ApiClient:
             payload["home_on_launch"] = home_on_launch
         if home_progress_style is not None:
             payload["home_progress_style"] = home_progress_style
+        if episode_label_style is not None:
+            payload["episode_label_style"] = episode_label_style
         if has_seen_welcome is not None:
             payload["has_seen_welcome"] = has_seen_welcome
         return self._request("PATCH", "/auth/profile", json=payload)
 
     def change_password(self, current: str, new: str) -> None:
-        self._request(
+        # The backend invalidates every token issued before this call
+        # (including the one authenticating it), so it hands back a fresh
+        # one — swap it in or the very next request 401s.
+        data = self._request(
             "POST",
             "/auth/change_password",
             json={"current_password": current, "new_password": new},
         )
+        self.token = data["access_token"]
 
     def delete_account(self) -> None:
         self._request("DELETE", "/auth/me")
@@ -301,6 +366,7 @@ class ApiClient:
         search: str | None = None,
         lang: str | None = None,
         favorites_only: bool = False,
+        order_by: str | None = None,
         limit: int | None = None,
         offset: int = 0,
     ) -> list[dict]:
@@ -315,6 +381,8 @@ class ApiClient:
             params["lang"] = lang
         if favorites_only:
             params["favorites_only"] = "true"
+        if order_by:
+            params["order_by"] = order_by
         if limit is not None:
             params["limit"] = limit
         if offset:
@@ -367,16 +435,26 @@ class ApiClient:
             params={"media_type": media_type, "tmdb_id": tmdb_id},
         )
 
-    def upcoming(self, status_filter: str | None = None) -> list[dict]:
-        params = {"status_filter": status_filter} if status_filter else {}
+    def upcoming(self, status_filter: str | None = None, media_type: str | None = None) -> list[dict]:
+        params: dict = {}
+        if status_filter:
+            params["status_filter"] = status_filter
+        if media_type:
+            params["media_type"] = media_type
         return self._request("GET", "/upcoming", params=params)
 
     def upcoming_history(
-        self, status_filter: str | None = None, before: str | None = None, limit: int = 20
+        self,
+        status_filter: str | None = None,
+        media_type: str | None = None,
+        before: str | None = None,
+        limit: int = 20,
     ) -> list[dict]:
         params: dict = {"limit": limit}
         if status_filter:
             params["status_filter"] = status_filter
+        if media_type:
+            params["media_type"] = media_type
         if before:
             params["before"] = before
         return self._request("GET", "/upcoming/history", params=params)
@@ -394,6 +472,26 @@ class ApiClient:
 
     def import_tvtime_status(self) -> dict:
         return self._request("GET", "/import/tvtime/status")
+
+    # ---------- personal data export (GDPR Art. 20) ----------
+
+    def request_export(self) -> dict:
+        return self._request("POST", "/export/data")
+
+    def export_status(self) -> dict:
+        return self._request("GET", "/export/data/status")
+
+    def download_export(self) -> bytes:
+        """Raw zip bytes for the finished export — bypasses _handle's JSON
+        decoding since the caller writes this straight to a file."""
+        resp = self._client.get("/export/data/download", headers=self._headers())
+        if resp.status_code >= 400:
+            try:
+                detail = resp.json().get("detail", resp.text)
+            except Exception:
+                detail = resp.text
+            raise ApiError(resp.status_code, str(detail))
+        return resp.content
 
     def tmdb_season(self, tmdb_id: int, season_number: int, language: str = "en") -> list[dict]:
         return self._request(
@@ -431,6 +529,13 @@ class ApiClient:
     def rewatch(self, item_id: int, season: int | None = None, episode: int | None = None) -> dict:
         return self._request(
             "POST",
+            f"/media/{item_id}/rewatch",
+            json={"season": season, "episode": episode},
+        )
+
+    def undo_rewatch(self, item_id: int, season: int | None = None, episode: int | None = None) -> dict:
+        return self._request(
+            "DELETE",
             f"/media/{item_id}/rewatch",
             json={"season": season, "episode": episode},
         )
@@ -487,7 +592,12 @@ class ApiClient:
         return self._request("GET", "/premium/palette")["colors"]
 
     def update_premium_style(
-        self, ring_color=_UNSET, name_color=_UNSET, home_season_color=_UNSET, home_series_color=_UNSET
+        self,
+        ring_color=_UNSET,
+        name_color=_UNSET,
+        home_season_color=_UNSET,
+        home_series_color=_UNSET,
+        status_colors=_UNSET,
     ) -> dict:
         payload = {}
         if ring_color is not self._UNSET:
@@ -498,6 +608,9 @@ class ApiClient:
             payload["home_season_color"] = home_season_color
         if home_series_color is not self._UNSET:
             payload["home_series_color"] = home_series_color
+        if status_colors is not self._UNSET:
+            # {"watching": "#hex"} sets one status, {"watching": None} clears it
+            payload["status_colors"] = status_colors
         return self._request("PATCH", "/premium/style", json=payload)
 
     def request_verification(self) -> dict:

@@ -1,4 +1,10 @@
-"""Generates an animated (spinning) version of the Renar spiral mark.
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/21 08:42:12.832656
+Revised: 2026/07/21 09:51:25.489160
+
+Generates an animated (spinning) version of the Renar spiral mark.
 
 Renders one rotation of the same geometry gen_logo.py uses (the whole mark
 rigidly spinning about its own center, rings included) as a PNG frame

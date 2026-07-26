@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/07/19 04:12:21.302427
+Revised: 2026/07/23 15:41:06.338842
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -24,6 +24,17 @@ _ASSETS = Path(__file__).parent.parent / "assets"
 # flips it explicitly. Track every mounted logo per page (weakly, so views
 # popped off page.views don't leak) and let apply_theme() re-point them.
 _page_logos: weakref.WeakKeyDictionary[object, weakref.WeakSet] = weakref.WeakKeyDictionary()
+
+
+def _mounted_page(control) -> object | None:
+    """`control.page` raises RuntimeError (not None) once a control is
+    unmounted or before it's ever mounted, so every did-it-get-removed-mid-
+    animation check in this module needs this instead of a bare
+    `control.page is None`."""
+    try:
+        return control.page
+    except RuntimeError:
+        return None
 
 
 def _asset_b64(filename: str) -> str | None:
@@ -66,18 +77,57 @@ def _load_frames(filename: str) -> list[tuple[str, int]] | None:
 
 LOGO_B64: str | None = _asset_b64("icon.png")
 LOGO_LIGHT_B64: str | None = _asset_b64("icon_light.png")
-# Self-drawing reveal (rings -> dot -> spiral traced out to the tip, then
-# hold) as individual PNG frames, not a single animated file — see
-# _load_frames' docstring for why.
-DRAW_LOGO_FRAMES = _load_frames("logo_draw_frames_dark.bin")
-DRAW_LOGO_FRAMES_LIGHT = _load_frames("logo_draw_frames_light.bin")
-# Spinning mark (loading indicator): only the mark + dot rotate about the
-# rings' shared center, so it reads as a needle spinning inside a fixed
-# halo rather than the whole logo tumbling — see gen_logo_spin_frames.py.
-SPIN_LOGO_FRAMES = _load_frames("logo_spin_frames_dark.bin")
-SPIN_LOGO_FRAMES_LIGHT = _load_frames("logo_spin_frames_light.bin")
 _PREMIUM_BADGE_B64 = _asset_b64("badge_premium.svg")
 _VERIFIED_BADGE_B64 = _asset_b64("badge_verified.svg")
+
+# Self-drawing reveal (rings -> dot -> spiral traced out to the tip, then
+# hold) as individual PNG frames, not a single animated file — see
+# _load_frames' docstring for why. Spinning mark (loading indicator): only
+# the mark + dot rotate about the rings' shared center, so it reads as a
+# needle spinning inside a fixed halo rather than the whole logo tumbling —
+# see gen_logo_spin_frames.py. Pulsating mark (PULSE_*): NOT what
+# pulsing_logo() actually plays (that's a live scale/opacity transform — see
+# its docstring) — kept loaded, unused, as a ready-made fallback in case
+# that live transform ever proves as unreliable here as the plain
+# `ft.Rotate` loop did. See gen_logo_pulse_frames.py.
+#
+# All six are `__getattr__`-lazy (PEP 562) rather than loaded at import
+# time: `branding` itself is imported unconditionally at app startup (for
+# the splash's pulsing_logo()), but these frame sets are only ever needed
+# by specific screens (about_view, home_button's drawing reveal, ...) —
+# decoding and base64-encoding ~150 PNG frames combined on every single
+# cold boot, including logged-out ones that never reach those screens, was
+# pure waste sitting in the unbrandable gap before Python's first paint.
+_FRAME_ASSETS = {
+    "DRAW_LOGO_FRAMES": "logo_draw_frames_dark.bin",
+    "DRAW_LOGO_FRAMES_LIGHT": "logo_draw_frames_light.bin",
+    "SPIN_LOGO_FRAMES": "logo_spin_frames_dark.bin",
+    "SPIN_LOGO_FRAMES_LIGHT": "logo_spin_frames_light.bin",
+    "PULSE_LOGO_FRAMES": "logo_pulse_frames_dark.bin",
+    "PULSE_LOGO_FRAMES_LIGHT": "logo_pulse_frames_light.bin",
+}
+
+
+def _frames(name: str):
+    """Load-and-cache one of _FRAME_ASSETS' lazy sets by name. `__getattr__`
+    below is what makes `from branding import DRAW_LOGO_FRAMES` etc. work for
+    outside callers; code inside this module (drawing_logo, animated_logo)
+    calls this directly instead, since a bare name reference here would hit
+    Python's normal global lookup — which never triggers `__getattr__` — and
+    NameError before the lazy value is ever populated into globals()."""
+    value = globals().get(name, ...)
+    if value is not ...:
+        return value
+    return __getattr__(name)
+
+
+def __getattr__(name: str):
+    filename = _FRAME_ASSETS.get(name)
+    if filename is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = _load_frames(filename)
+    globals()[name] = value  # cache: later accesses hit the plain module global
+    return value
 
 
 def logo(size: int, page=None) -> object:
@@ -116,61 +166,88 @@ def sync_logo_theme(page) -> None:
         img.src = b64
 
 
-def drawing_logo(size: int, page=None) -> object:
-    """Self-drawing variant of `logo()`: rings appear, the centre dot pops
-    in, then the spiral traces out from the dot to the tip and holds — once
-    on mount, then sits still. Tap it to replay the reveal from the start —
-    ignored while a reveal is already playing, so spamming taps can't pile
-    up overlapping replays. Transparent background, so it drops onto any
-    surface like the static logo does. For a one-off branded moment (about
-    page, onboarding), not for static UI where `logo()` is the right call.
+def interactive_mark(
+    b64: str | None, draw_frames, spin_frames, size: int, *, auto_draw: bool = False, on_tap=None
+) -> object:
+    """Tap replays the self-drawing reveal; double-tap spins the mark one
+    full turn. The reveal settles back on the plain static mark (`b64`)
+    rather than holding on a draw frame, so a tap always leaves the control
+    on the same resting image regardless of how the last reveal ended.
 
-    Frame-by-frame playback under our own control (see `_load_frames`) —
-    not an embedded animated GIF/WebP, both of which turned out to loop
-    indefinitely here regardless of encoding.
+    `on_tap`, when given, fires alongside every tap (e.g. `home_button`'s
+    navigation) — the draw reveal is the tap's visual feedback, not a
+    separate ripple layered on top of it.
+
+    The reveal is real raster content change (spiral tracing out frame by
+    frame) so it has to be server-driven, one `img.src` swap per frame. The
+    spin isn't: the ring layer is a plain circle, rotation-invariant, so
+    turning the *whole* mark 360 degrees looks identical to the old
+    approach of only rotating the mark+dot across 24 discrete frames — but
+    a client-side `rotate` transform gets Flutter to interpolate the turn
+    at its own frame rate instead of us pushing ~10 src swaps/sec over the
+    socket and having the animation stutter on every round trip that misses
+    its slot. So spin uses `animate_rotation`, draw still steps frames.
+
+    A `_playing` guard (shared by both gestures) drops a tap mid-spin or a
+    double-tap mid-reveal rather than queueing or overlapping it with the
+    one in flight. `gapless_playback` keeps the previous draw frame on
+    screen while the next decodes, so a src swap never blanks the image for
+    a beat (a visible flicker at ~30 updates/sec).
+
+    Pass `auto_draw=True` to play the reveal once on mount (login/register's
+    splash use) instead of waiting for a first tap (about page's preview
+    tiles, which start on the plain static mark).
+
+    Shared by `drawing_logo` (theme-aware: picks light/dark frames itself)
+    and about_view's light/dark mark previews (explicit b64/frames per fixed
+    ground) — same gesture plumbing, different frame source.
     """
     import asyncio
+    import math
 
     import flet as ft
 
-    on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
-    frames = (DRAW_LOGO_FRAMES_LIGHT if on_light else DRAW_LOGO_FRAMES) or DRAW_LOGO_FRAMES
-    if not frames:
-        return logo(size, page=page)
+    if not b64:
+        return ft.GestureDetector(
+            content=ft.Icon(ft.Icons.PLAY_CIRCLE, size=size), on_tap=on_tap, mouse_cursor=ft.MouseCursor.CLICK
+        )
 
-    # gapless_playback keeps the previous frame on screen while the next
-    # one decodes — without it each src swap blanks the image for a beat,
-    # which at ~30 updates/sec reads as a flicker/jitter, not motion.
-    img = ft.Image(src=frames[0][0], width=size, height=size, fit=ft.BoxFit.CONTAIN, gapless_playback=True)
+    # Matches the total runtime of the old 24-frame/100ms spin sequence, so
+    # the turn still takes as long as it used to — only the smoothness
+    # changes, not the pacing.
+    spin_ms = sum(duration for _, duration in spin_frames) if spin_frames else 0
 
-    class _DrawingLogo(ft.Container):
+    img = ft.Image(src=b64, width=size, height=size, fit=ft.BoxFit.CONTAIN, gapless_playback=True)
+    spin_host = ft.Container(
+        content=img,
+        width=size,
+        height=size,
+        alignment=ft.Alignment.CENTER,
+        rotate=0.0,
+        animate_rotation=ft.Animation(spin_ms or 1, ft.AnimationCurve.EASE_IN_OUT),
+    )
+
+    class _InteractiveMark(ft.GestureDetector):
         _generation = 0
         _playing = False
+        _spin_angle = 0.0
 
         def did_mount(self):
-            self.replay()
+            if auto_draw:
+                self._start_draw()
 
-        def replay(self, e=None):
-            if self._playing:
-                return  # already mid-reveal — taps don't queue or restart it
-            self._generation += 1
-            if self.page is not None:
-                self.page.run_task(self._step, self._generation)
-
-        async def _step(self, generation: int):
+        async def _play_draw(self, generation: int) -> None:
             self._playing = True
             try:
-                last = len(frames) - 1
-                for i, (src, duration_ms) in enumerate(frames):
-                    if generation != self._generation:
-                        return  # superseded by a newer replay
+                last = len(draw_frames) - 1
+                for i, (src, duration_ms) in enumerate(draw_frames):
+                    if generation != self._generation or _mounted_page(self) is None:
+                        return  # superseded by a newer gesture, or unmounted mid-reveal
                     img.src = src
-                    img.update()
-                    # the last frame just holds on screen with nothing further
-                    # to draw, so unlock as soon as it's shown instead of
-                    # sleeping out its (unused) hold duration first — that
-                    # sleep was making a tap right after the reveal visually
-                    # finishes feel ignored for another beat
+                    try:
+                        img.update()
+                    except RuntimeError:
+                        return  # session torn down mid-reveal, before will_unmount ran
                     if i == last:
                         return
                     await asyncio.sleep(duration_ms / 1000)
@@ -178,14 +255,82 @@ def drawing_logo(size: int, page=None) -> object:
                 if generation == self._generation:
                     self._playing = False
 
-    return _DrawingLogo(
-        content=img,
+        def _start_draw(self) -> None:
+            page = _mounted_page(self)
+            if self._playing or not draw_frames or page is None:
+                return
+            self._generation += 1
+            page.run_task(self._play_draw, self._generation)
+
+        def draw(self, e: object | None = None) -> None:
+            # A real tap: fire the caller's own handler (e.g. home_button's
+            # navigate) alongside the reveal. did_mount's auto-play calls
+            # _start_draw directly instead of this — it isn't a tap, so it
+            # must not re-fire on_tap (home_button's navigate would loop:
+            # mount -> navigate("/home") -> remount -> navigate again).
+            if on_tap is not None:
+                on_tap(e)
+            self._start_draw()
+
+        def spin(self, e: object | None = None) -> None:
+            if self._playing or not spin_frames or _mounted_page(self) is None:
+                return
+            self._playing = True
+            self._spin_angle += 2 * math.pi
+            spin_host.rotate = ft.Rotate(self._spin_angle)
+            spin_host.update()
+
+        def _spin_done(self, e: object | None = None) -> None:
+            self._playing = False
+
+    mark = _InteractiveMark(
+        content=spin_host,
+        on_tap=lambda e: e.control.draw(),
+        # Wiring on_double_tap at all makes Flutter hold every single tap for
+        # the double-tap timeout before firing it, waiting to see if a second
+        # tap follows — worth it where spin is actually reachable, but for
+        # home_button (no spin_frames) that would just delay navigation.
+        on_double_tap=(lambda e: e.control.spin()) if spin_frames else None,
+        mouse_cursor=ft.MouseCursor.CLICK,
+    )
+    spin_host.on_animation_end = mark._spin_done
+    return mark
+
+
+def drawing_logo(size: int, page=None) -> object:
+    """Self-drawing variant of `logo()`: rings appear, the centre dot pops
+    in, then the spiral traces out from the dot to the tip and holds — once
+    on mount, then sits still. Tap it to replay the reveal from the start;
+    double-tap spins the mark one full turn instead. Either gesture is
+    ignored while the other is still playing, so spamming taps can't pile up
+    overlapping replays. Transparent background, so it drops onto any
+    surface like the static logo does. For a one-off branded moment (login,
+    register, about page), not for static UI where `logo()` is the right
+    call.
+
+    Frame-by-frame playback under our own control (see `_load_frames`) —
+    not an embedded animated GIF/WebP, both of which turned out to loop
+    indefinitely here regardless of encoding.
+    """
+    import flet as ft
+
+    on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
+    draw_frames = (_frames("DRAW_LOGO_FRAMES_LIGHT") if on_light else _frames("DRAW_LOGO_FRAMES")) or _frames(
+        "DRAW_LOGO_FRAMES"
+    )
+    spin_frames = (_frames("SPIN_LOGO_FRAMES_LIGHT") if on_light else _frames("SPIN_LOGO_FRAMES")) or _frames(
+        "SPIN_LOGO_FRAMES"
+    )
+    if not draw_frames:
+        return logo(size, page=page)
+    b64 = (LOGO_LIGHT_B64 if on_light else LOGO_B64) or LOGO_B64
+
+    return ft.Container(
+        content=interactive_mark(b64, draw_frames, spin_frames, size, auto_draw=True),
         width=size,
         height=size,
         border_radius=size // 2,
         alignment=ft.Alignment.CENTER,
-        ink=True,
-        on_click=lambda e: e.control.replay(),
     )
 
 
@@ -206,7 +351,9 @@ def animated_logo(size: int, page=None) -> object:
     import flet as ft
 
     on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
-    frames = (SPIN_LOGO_FRAMES_LIGHT if on_light else SPIN_LOGO_FRAMES) or SPIN_LOGO_FRAMES
+    frames = (_frames("SPIN_LOGO_FRAMES_LIGHT") if on_light else _frames("SPIN_LOGO_FRAMES")) or _frames(
+        "SPIN_LOGO_FRAMES"
+    )
     if not frames:
         return logo(size, page=page)
 
@@ -217,8 +364,9 @@ def animated_logo(size: int, page=None) -> object:
 
         def did_mount(self):
             self._generation += 1
-            if self.page is not None:
-                self.page.run_task(self._loop, self._generation)
+            page = _mounted_page(self)
+            if page is not None:
+                page.run_task(self._loop, self._generation)
 
         def will_unmount(self):
             self._generation += 1  # invalidates any in-flight _loop
@@ -229,10 +377,97 @@ def animated_logo(size: int, page=None) -> object:
                     if generation != self._generation:
                         return
                     img.src = src
-                    img.update()
+                    try:
+                        img.update()
+                    except RuntimeError:
+                        # Session was torn down (client disconnect) in the
+                        # window between the generation check above and this
+                        # update — will_unmount hasn't run yet to bump
+                        # _generation, so the check alone can't catch it.
+                        return
                     await asyncio.sleep(duration_ms / 1000)
 
     return _SpinningLogo(content=img, width=size, height=size, alignment=ft.Alignment.CENTER)
+
+
+# Peak growth and dim-to-bright range at the mid-breath, matching the CSS
+# splash mockup's `scale(1.08)` / opacity 0.88->1. Half-cycle duration, not
+# full: the loop below toggles grown<->rest every _PULSE_HALF_MS, so a full
+# breath (rest -> grown -> rest) takes twice this.
+_PULSE_SCALE = 1.08
+_PULSE_REST_OPACITY = 0.88
+_PULSE_HALF_MS = 900
+
+
+def pulsing_logo(size: int, page=None) -> object:
+    """Pulsing variant of `logo()` — the mark breathes (scale + opacity) in
+    place, on loop, for as long as this control stays mounted. For a one-off
+    branded moment (splash hand-off, loading state), not for static UI where
+    `logo()` is the right call.
+
+    Unlike `animated_logo()`/`drawing_logo()`, this does NOT swap through
+    pre-rendered PNG frames — it drives a live client-side `scale`/`opacity`
+    transform instead, so Flutter interpolates the breathing locally rather
+    than us pushing ~13 image swaps/sec over the socket. Lighter on both CPU
+    (no per-frame PNG decode) and bandwidth than a frame-based pulse would
+    be, and there's a real frame-based one in reserve if this ever needs it
+    (`PULSE_LOGO_FRAMES`, built by gen_logo_pulse_frames.py the same way as
+    the spin/draw indicators).
+
+    The loop times its own toggle off `asyncio.sleep` rather than waiting on
+    `on_animation_end` — `animated_logo()`'s docstring found that callback
+    doesn't reliably fire on every cycle here, so nothing about this loop's
+    continuation depends on it firing at all.
+    """
+    import asyncio
+
+    import flet as ft
+
+    on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
+    b64 = (LOGO_LIGHT_B64 if on_light else LOGO_B64) or LOGO_B64
+    if not b64:
+        return logo(size, page=page)
+
+    img = ft.Image(src=b64, width=size, height=size, fit=ft.BoxFit.CONTAIN)
+
+    class _PulsingLogo(ft.Container):
+        _generation = 0
+        _grown = False
+
+        def did_mount(self):
+            self._generation += 1
+            page = _mounted_page(self)
+            if page is not None:
+                page.run_task(self._loop, self._generation)
+
+        def will_unmount(self):
+            self._generation += 1  # invalidates any in-flight _loop
+
+        async def _loop(self, generation: int):
+            while generation == self._generation:
+                self._grown = not self._grown
+                self.scale = _PULSE_SCALE if self._grown else 1.0
+                self.opacity = 1.0 if self._grown else _PULSE_REST_OPACITY
+                try:
+                    self.update()
+                except RuntimeError:
+                    # Session was torn down (client disconnect) in the window
+                    # between the generation check above and this update —
+                    # will_unmount hasn't run yet to bump _generation, so the
+                    # check alone can't catch it.
+                    return
+                await asyncio.sleep(_PULSE_HALF_MS / 1000)
+
+    return _PulsingLogo(
+        content=img,
+        width=size,
+        height=size,
+        alignment=ft.Alignment.CENTER,
+        scale=1.0,
+        opacity=_PULSE_REST_OPACITY,
+        animate_scale=ft.Animation(_PULSE_HALF_MS, ft.AnimationCurve.EASE_IN_OUT),
+        animate_opacity=ft.Animation(_PULSE_HALF_MS, ft.AnimationCurve.EASE_IN_OUT),
+    )
 
 
 def primary_button(icon, tooltip: str, on_click=None, width: int = 320) -> object:

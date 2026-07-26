@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/07/19 03:24:52.985819
+Revised: 2026/07/23 08:34:32.768335
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -16,23 +16,24 @@ import logging
 import flet as ft
 
 from api_client import ApiClient, ApiError
-from branding import logo, needs_halo
-from branding.themes import DEFAULT_PROGRESS_STYLE, accents
+from branding import needs_halo
+from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, DEFAULT_PROGRESS_STYLE, accents, format_episode_label
 from i18n import tr
 from media_labels import TYPE_ICONS
 from views.nav import build_home_bottom_bar
-from views.ui import handle_401, loading_row, make_notifier, poster_image, run_action
+from views.ui import handle_401, home_button, loading_row, make_notifier, poster_image, run_action
 
 _log = logging.getLogger(__name__)
 
 
-def next_episode_label(item: dict) -> str | None:
-    """ "3×05" (season×episode) of the *next* episode to watch — None once
-    the show has no next episode (fully watched) or no position yet."""
+def next_episode_label(item: dict, style: str, page: ft.Page) -> str | None:
+    """Season/episode label of the *next* episode to watch, in the given
+    (already premium-gated) format — None once the show has no next episode
+    (fully watched) or no position yet."""
     season, episode = item.get("next_season"), item.get("next_episode")
     if season is None or episode is None:
         return None
-    return f"{season}×{episode:02d}"
+    return format_episode_label(style, season, episode, page)
 
 
 def _ring_badge(season_progress, show_progress, season_color, series_color, size: int, track_color: str, backed: bool):
@@ -233,12 +234,18 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
             open_detail(item["id"])
 
     def watch_next_episode(item: dict, on_done):
-        eps = (item.get("episodes_watched") or 0) + 1
-        payload = {"episodes_watched": eps}
-        if item.get("status") in ("want_to_watch", "paused"):
-            payload["status"] = "watching"
-        if item.get("total_episodes") and eps >= item["total_episodes"]:
-            payload["status"] = "completed"
+        # A film has no episode rows at all, so "mark watched" for one IS a
+        # direct status change — episodes_watched/total_episodes below are
+        # TV-only fields the backend now rejects on a film (see media.py).
+        if item["media_type"] == "film":
+            payload = {"status": "completed"}
+        else:
+            eps = (item.get("episodes_watched") or 0) + 1
+            payload = {"episodes_watched": eps}
+            if item.get("status") in ("want_to_watch", "paused"):
+                payload["status"] = "watching"
+            if item.get("total_episodes") and eps >= item["total_episodes"]:
+                payload["status"] = "completed"
         run_action(
             page,
             api,
@@ -263,7 +270,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         corner_poster = poster_image(
             api, item.get("poster_url"), TYPE_ICONS.get(item["media_type"], ft.Icons.APPS), width=44, height=44
         )
-        se = next_episode_label(item)
+        se = next_episode_label(item, prefs["episode_style"], page)
         meta_bits = [b for b in (se, item.get("next_episode_name")) if b]
         status_color = accents(page)["yellow"]
         show_progress = (
@@ -371,7 +378,9 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
                                                 [
                                                     ft.Icon(ft.Icons.CHECK, size=14, color=ft.Colors.BLACK),
                                                     ft.Text(
-                                                        _("Mark next episode watched"),
+                                                        _("Mark as watched")
+                                                        if item["media_type"] == "film"
+                                                        else _("Mark next episode watched"),
                                                         size=12,
                                                         weight=ft.FontWeight.W_800,
                                                         color=ft.Colors.BLACK,
@@ -400,7 +409,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
 
     def continuing_row(item: dict, on_watched) -> ft.Container:
-        se = next_episode_label(item)
+        se = next_episode_label(item, prefs["episode_style"], page)
         ep_name = item.get("next_episode_name")
         meta = " · ".join(b for b in (se, ep_name) if b)
         art = ft.Container(
@@ -461,7 +470,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
             ft.IconButton(
                 ft.Icons.CHECK_CIRCLE_OUTLINE,
                 icon_color=ft.Colors.PRIMARY,
-                tooltip=_("Watched next episode"),
+                tooltip=_("Mark as watched") if item["media_type"] == "film" else _("Watched next episode"),
                 on_click=lambda e: watch_next_episode(item, on_watched),
             )
         )
@@ -479,7 +488,12 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
     hero_enabled = [True]
     # Progress-indicator style/colors (Profile → Home → Progress style, and
     # Premium → Style for the colors). Free default: rings, theme accents.
-    prefs = {"style": DEFAULT_PROGRESS_STYLE, "season_color": None, "series_color": None}
+    prefs = {
+        "style": DEFAULT_PROGRESS_STYLE,
+        "season_color": None,
+        "series_color": None,
+        "episode_style": DEFAULT_EPISODE_LABEL_STYLE,
+    }
 
     def render(items: list[dict]) -> None:
         if not items:
@@ -517,7 +531,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         if hero_enabled[0]:
             controls: list[ft.Control] = [hero_card(items[0], refresh_ref["fn"])]
-            rest = items[1:4]
+            rest = items[1:6]
             if rest:
                 controls.append(
                     ft.Container(
@@ -565,12 +579,17 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
                 "style": user.get("home_progress_style", DEFAULT_PROGRESS_STYLE) if premium else DEFAULT_PROGRESS_STYLE,
                 "season_color": user.get("home_season_color") if premium else None,
                 "series_color": user.get("home_series_color") if premium else None,
+                "episode_style": (
+                    user.get("episode_label_style", DEFAULT_EPISODE_LABEL_STYLE)
+                    if premium
+                    else DEFAULT_EPISODE_LABEL_STYLE
+                ),
             }
-            # 6 is the most this view ever renders (hero + 3 "also in
+            # 6 is the most this view ever renders (hero + 5 "also in
             # progress", or up to 6 rows with the hero off) — matches the
             # backend's now-default-limited list_media 1:1 instead of
             # relying on it to hand back the whole library and slicing here.
-            items = api.list_media(status_filter="watching", limit=6)
+            items = api.list_media(status_filter="watching", order_by="last_watched", limit=6)
         except ApiError as err:
             if handle_401(page, api, err):
                 return
@@ -590,7 +609,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/home",
         appbar=ft.AppBar(
-            leading=ft.Container(content=logo(34, page=page), width=56, height=56, alignment=ft.Alignment.CENTER),
+            leading=home_button(page, tooltip=_("Home"), auto_draw=True),
             title=ft.Text(_("Home")),
             actions=[
                 ft.IconButton(

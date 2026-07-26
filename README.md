@@ -31,15 +31,22 @@ Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000
   by watch time and other metrics; premium unlocks rank badge on the overview)
 - **Notifications** — bell with unread badge; alerts when tracked shows air new episodes
 - **Import** — bring your history over from a TV Time GDPR export zip
-- **Account** — persistent login across restarts, profile editing with avatar,
-  background image, theme selection, language selection, change password,
-  delete account
 - **Premium** — avatar ring color and username color pickers, verified-badge
   request flow, custom posters/backdrops (TMDB alternate or upload) and
   custom episode stills (TMDB alternate) on owned library entries; progress
-  ring accent colors for the Home screen; free accounts see every control
-  dimmed and locked with a link to the premium page, the backend is the
-  actual enforcement
+  ring accent colors for the Home screen; per-status library card accent
+  colors; episode label style picker (free `1×05`, premium `S01E05` /
+  localized / verbose); free accounts see every control dimmed and locked with
+  a link to the premium page, the backend is the actual enforcement
+- **Account** — persistent login across restarts (token stored in the OS
+  keystore on mobile, DPAPI on Windows), profile editing with avatar,
+  background image, theme selection, language selection, change password,
+  delete account; GDPR Art. 20 **personal data export** (request + poll +
+  download as a zip — available to every account, premium only affects queue
+  priority)
+- **Registration** — Cloudflare Turnstile captcha on web/mobile (skipped on
+  desktop where WebView is unavailable); email confirmation code step after
+  account creation, with resend and email-correction support
 - **Localization** — English, Galego, Português, Español, Esperanto
 - **Onboarding** — a one-time welcome tour shown after first login/registration,
   gated server-side (`has_seen_welcome`) so it doesn't reappear on other devices
@@ -57,6 +64,9 @@ cp .env.example .env   # adjust RENAR_FRONTEND_PORT / RENAR_API_URL
 `RENAR_BUILD_API_URL` is a separate setting for packaged builds (APK/IPA):
 `uv run build` stamps it into the app since packaged builds have no runtime
 `.env` — set it to your PC's LAN IP before building an APK for phone testing.
+
+`FLET_SERVER_IP` controls which interface `uv run web` binds to (default
+`0.0.0.0`; set to `127.0.0.1` when running behind a reverse proxy).
 
 ## Run
 
@@ -79,9 +89,11 @@ set via `.env` or the real environment); pass `--port`/`-p` to override.
 
 Test on a phone with the [Flet](https://flet.dev/docs/getting-started/testing-on-android) app,
 or build installables with `uv run build` (wraps `flet build` — stamps the app
-version into the package, clears a stale `build/flutter` template on flet
-version bumps, and on Windows re-execs itself with `PYTHONUTF8=1` so Unicode
-status glyphs in flet's build output don't crash the console):
+version and packaged API URL, clears a stale `build/flutter` template on flet
+version bumps, patches Flet's boot/loading screen with Renar branding, stages
+Flutter extensions before the first pub solve, verifies third-party Python
+dependencies are bundled in the output APK, and on Windows re-execs with
+`PYTHONUTF8=1` so Unicode status glyphs don't crash the console):
 
 ```powershell
 uv run build apk --split   # Android, one APK per ABI (arm64-v8a is the one to

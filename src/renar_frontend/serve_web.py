@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.653291
-Revised: 2026/07/13 08:14:29.715165
+Revised: 2026/07/21 14:45:40.888574
 
 Runs the frontend as a FastAPI/uvicorn web server directly, instead of
 `flet run --web` shelling out to the Flet CLI's own web-server subprocess.
@@ -21,6 +21,12 @@ import flet as ft
 import uvicorn
 from dotenv import find_dotenv, load_dotenv
 
+# Must run before importing anti_abuse below: that module reads
+# RENAR_INTERNAL_SECRET (and other RENAR_* settings) from os.environ at
+# import time, so loading .env after the import would freeze it on a
+# missing/stale value instead of what's actually configured.
+load_dotenv(find_dotenv(usecwd=True))
+
 # main.py uses flat imports (`from api_client import ApiClient`), same as
 # under `flet run` — mirror that by putting this file's own directory on
 # sys.path, same trick tests/conftest.py uses.
@@ -33,7 +39,6 @@ _log = logging.getLogger(__name__)
 
 
 def run() -> None:
-    load_dotenv(find_dotenv(usecwd=True))
     from main import main as flet_main  # deferred: main.py sets up logging/env/branding on import
 
     port = int(os.environ.get("RENAR_FRONTEND_PORT", DEFAULT_PORT))

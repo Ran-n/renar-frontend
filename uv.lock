@@ -225,6 +225,18 @@ wheels = [
 ]
 
 [[package]]
+name = "flet-secure-storage"
+version = "0.85.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "flet" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/79/ea/edf5185770d49b0ff7f8cce77ff57155b6b35fd5161879a84ee154513348/flet_secure_storage-0.85.3.tar.gz", hash = "sha256:4870aac748c29696c9cb7717ea7662e9ace068a8ac3e5ca08e0ec9692256c5c8", size = 15688, upload-time = "2026-06-08T01:57:23.768Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/db/cb/70308b53dee319a5357ab5caef6efe46b48fe66b83d9de543d0cf2fc6424/flet_secure_storage-0.85.3-py3-none-any.whl", hash = "sha256:06cdee4004183acb0fc55dd3ab615cb2387e2c4e17d0c0e0f3c0d9e64cda16c5", size = 16550, upload-time = "2026-06-08T01:57:24.408Z" },
+]
+
+[[package]]
 name = "flet-web"
 version = "0.85.3"
 source = { registry = "https://pypi.org/simple" }
@@ -236,6 +248,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/46/2f/e02726358e23286c5b71f18fc30cc3f2044ff27a60a74bb709449011abe6/flet_web-0.85.3.tar.gz", hash = "sha256:9fb3d13508d82facd68b58ee5dca84dc4d76082678e64443a55d84ca6fc85068", size = 18560, upload-time = "2026-06-08T01:56:46.903Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/12/f0/818f45bacad66a2e3a7a6184f770871cbc422cc491f481c066d29a9213ff/flet_web-0.85.3-py3-none-any.whl", hash = "sha256:df229757bc93b1dd9113a82208d83e9397f6c426fc18a5049df84afc64cf4d9c", size = 23943263, upload-time = "2026-06-08T01:56:48.294Z" },
+]
+
+[[package]]
+name = "flet-webview"
+version = "0.85.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "flet" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/43/79/0c14a4765d1d3b1cf0555a76ce69db31f95ffeb01573db8276fad4349d47/flet_webview-0.85.3.tar.gz", hash = "sha256:1388a213acba01fc791fe720e3286ef74b5ea731a059d2f75fe0c08f4bfe4292", size = 12914, upload-time = "2026-06-08T01:57:28.04Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b7/6f/934faee40ecea53cb83b62b137c706529fb3591a942bf3fac748e7a3882e/flet_webview-0.85.3-py3-none-any.whl", hash = "sha256:0b40ecc49a168c030e08aff4a72735de1b73fef66b35f3fe3cb7c18a7cc9c369", size = 16168, upload-time = "2026-06-08T01:57:29.176Z" },
 ]
 
 [[package]]
@@ -258,6 +282,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/06/94/82699a10bca87a5556c9c59b5963f2d039dbd239f25bc2a63907a05a14cb/httpcore-1.0.9.tar.gz", hash = "sha256:6e34463af53fd2ab5d807f399a9b45ea31c3dfa2276f15a2c3f00afff6e176e8", size = 85484, upload-time = "2025-04-24T22:06:22.219Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/7e/f5/f66802a942d491edb555dd61e3a9961140fd64c90bce1eafd741609d334d/httpcore-1.0.9-py3-none-any.whl", hash = "sha256:2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55", size = 78784, upload-time = "2025-04-24T22:06:20.566Z" },
+]
+
+[[package]]
+name = "httpcore2"
+version = "2.7.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "h11" },
+    { name = "truststore" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d5/fe/6a3f9f1a8bb8733326140737446aaf72fddb8b54b8f202302f5c84960613/httpcore2-2.7.0.tar.gz", hash = "sha256:6dc0fedf329a52a990930a5579edfebaea81118ea700ea0dd7de2b5e5be49efc", size = 65593, upload-time = "2026-07-14T20:40:01.111Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6f/6c/62e2e279e63fc4f7a5ee841ef13175a8bbc613f258e9dcc186e9de803a42/httpcore2-2.7.0-py3-none-any.whl", hash = "sha256:1452f589fe23f55b44546cd884294c41a29330af902bc0b71a761fd52d18f92b", size = 81506, upload-time = "2026-07-14T20:39:58.053Z" },
 ]
 
 [[package]]
@@ -295,6 +332,21 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/b1/df/48c586a5fe32a0f01324ee087459e112ebb7224f646c0b5023f5e79e9956/httpx-0.28.1.tar.gz", hash = "sha256:75e98c5f16b0f35b567856f597f06ff2270a374470a5c2392242528e3e3e42fc", size = 141406, upload-time = "2024-12-06T15:37:23.222Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2a/39/e50c7c3a983047577ee07d2a9e53faf5a69493943ec3f6a384bdc792deb2/httpx-0.28.1-py3-none-any.whl", hash = "sha256:d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad", size = 73517, upload-time = "2024-12-06T15:37:21.509Z" },
+]
+
+[[package]]
+name = "httpx2"
+version = "2.7.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "httpcore2" },
+    { name = "idna" },
+    { name = "truststore" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a3/4a/129b2e21b90ac2985d3928d96792bccc39bc6dfe796c5eee2d8ec06d4105/httpx2-2.7.0.tar.gz", hash = "sha256:8b30709aed5c8465b0dd3b95c09ce301c8f79e7e7a2d00ab0af551e0d0375b07", size = 94487, upload-time = "2026-07-14T20:40:02.318Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1d/b8/c341bba6411bdfda786020343c47a75ef472f6085caf82391b142b1a3ad9/httpx2-2.7.0-py3-none-any.whl", hash = "sha256:ed2a2719c696789e09493bd8e2bec3d8bd925cc6e26b68389ec25ade132f7bf4", size = 90234, upload-time = "2026-07-14T20:39:59.531Z" },
 ]
 
 [[package]]
@@ -605,6 +657,8 @@ source = { editable = "." }
 dependencies = [
     { name = "certifi" },
     { name = "flet" },
+    { name = "flet-secure-storage" },
+    { name = "flet-webview" },
     { name = "httpx" },
     { name = "python-dotenv" },
 ]
@@ -617,6 +671,7 @@ desktop = [
 [package.dev-dependencies]
 dev = [
     { name = "flet-web" },
+    { name = "httpx2" },
     { name = "pytest" },
 ]
 
@@ -625,6 +680,8 @@ requires-dist = [
     { name = "certifi", specifier = ">=2025.6.15" },
     { name = "flet", specifier = "==0.85.3" },
     { name = "flet", extras = ["all"], marker = "extra == 'desktop'", specifier = "==0.85.*" },
+    { name = "flet-secure-storage", specifier = "==0.85.*" },
+    { name = "flet-webview", specifier = "==0.85.*" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "python-dotenv", specifier = ">=1.0" },
 ]
@@ -633,6 +690,7 @@ provides-extras = ["desktop"]
 [package.metadata.requires-dev]
 dev = [
     { name = "flet-web", specifier = "==0.85.*" },
+    { name = "httpx2" },
     { name = "pytest", specifier = ">=8" },
 ]
 
@@ -704,6 +762,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/ab/e2/e9a00f0ccb71718418230718b3d900e71a5d16e701a3dae079a21e9cd8f8/text-unidecode-1.3.tar.gz", hash = "sha256:bad6603bb14d279193107714b288be206cac565dfa49aa5b105294dd5c4aab93", size = 76885, upload-time = "2019-08-30T21:36:45.405Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a6/a5/c0b6468d3824fe3fde30dbb5e1f687b291608f9473681bbf7dabbf5a87d7/text_unidecode-1.3-py2.py3-none-any.whl", hash = "sha256:1311f10e8b895935241623731c2ba64f4c455287888b18189350b67134a822e8", size = 78154, upload-time = "2019-08-30T21:37:03.543Z" },
+]
+
+[[package]]
+name = "truststore"
+version = "0.10.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/53/a3/1585216310e344e8102c22482f6060c7a6ea0322b63e026372e6dcefcfd6/truststore-0.10.4.tar.gz", hash = "sha256:9d91bd436463ad5e4ee4aba766628dd6cd7010cf3e2461756b3303710eebc301", size = 26169, upload-time = "2025-08-12T18:49:02.73Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/19/97/56608b2249fe206a67cd573bc93cd9896e1efb9e98bce9c163bcdc704b88/truststore-0.10.4-py3-none-any.whl", hash = "sha256:adaeaecf1cbb5f4de3b1959b42d41f6fab57b2b1666adb59e89cb0b53361d981", size = 18660, upload-time = "2025-08-12T18:49:01.46Z" },
 ]
 
 [[package]]

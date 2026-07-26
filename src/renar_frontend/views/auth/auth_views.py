@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/07/19 04:08:47.187460
+Revised: 2026/07/21 09:51:27.232029
 
 Login and registration views.
 """
@@ -12,10 +12,12 @@ import logging
 import time
 
 import flet as ft
+import flet_secure_storage as fss
 
 from api_client import ApiClient, ApiError
-from branding import animated_logo, drawing_logo, logo, primary_button
+from branding import animated_logo, drawing_logo, primary_button
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
+from views.auth.turnstile_field import TurnstileField
 from views.ui import make_notifier, set_field_error
 
 _log = logging.getLogger(__name__)
@@ -34,6 +36,66 @@ def _save_draft(page: ft.Page, key: str, value: str) -> None:
         draft = {}
         page._auth_draft = draft
     draft[key] = value
+
+
+def _secret_server_field(page: ft.Page, api: ApiClient) -> tuple[ft.TextField, callable, callable]:
+    """Server-address field hidden behind a secret tap gesture, shared by
+    login_view and register_view: tap the "Renar" name in quick succession
+    to reveal/hide it (10 taps to open, 5 to close), instead of a plainly
+    visible toggle button. Unlike Android's developer-options easter egg,
+    there's no "you are now a developer" reveal message — just a quiet
+    countdown hint for the last few taps.
+
+    Returns (server_field, name_tapped, apply_server) for the caller to wire
+    into its own layout/gesture detector/submit flow.
+    """
+    _ = tr(page)
+    notify = make_notifier(page)
+    server_field = ft.TextField(
+        label=_("Server"),
+        value=api.base_url,
+        width=320,
+        dense=True,
+        prefix_icon=ft.Icons.DNS,
+        visible=False,
+        helper=_("e.g. http://192.168.0.50:8000 from your phone"),
+    )
+
+    def toggle_server(e):
+        server_field.visible = not server_field.visible
+        page.update()
+
+    _secret_tap_state = {"count": 0, "last": 0.0}
+
+    def name_tapped(e):
+        now = time.monotonic()
+        if now - _secret_tap_state["last"] > _SECRET_TAP_WINDOW:
+            _secret_tap_state["count"] = 0
+        _secret_tap_state["last"] = now
+        _secret_tap_state["count"] += 1
+
+        target = _SECRET_TAP_CLOSE if server_field.visible else _SECRET_TAP_OPEN
+        remaining = target - _secret_tap_state["count"]
+        if remaining <= 0:
+            _secret_tap_state["count"] = 0
+            toggle_server(e)
+        elif remaining <= _SECRET_TAP_HINT_AT:
+            msg = (
+                _("{n} more taps to hide server settings").format(n=remaining)
+                if server_field.visible
+                else _("{n} more taps to reveal server settings").format(n=remaining)
+            )
+            # short-lived — taps arrive faster than the default snackbar
+            # duration, so a stale count would otherwise linger on screen
+            notify(msg, duration_ms=700)
+
+    async def apply_server():
+        url = (server_field.value or "").strip()
+        if url and url != api.base_url:
+            api.set_base_url(url)
+            await ft.SharedPreferences().set("renar.server", api.base_url)
+
+    return server_field, name_tapped, apply_server
 
 
 def _language_selector(page: ft.Page) -> ft.Control:
@@ -98,6 +160,54 @@ def _language_selector(page: ft.Page) -> ft.Control:
     )
 
 
+async def complete_login(page: ft.Page, api: ApiClient) -> None:
+    """After api.token is already set (by api.login): persist it, fetch
+    /me, sync language/prefs, clear the auth draft, and navigate to the
+    right first screen. Shared by do_login and confirm_email_view's
+    post-confirm login (see views/auth/confirm_email_view.py) — both reach
+    this the same way, an authenticated token in hand with nowhere to go
+    yet."""
+    await fss.SecureStorage().set("renar.token", api.token)
+    user = await asyncio.to_thread(api.me)
+    # whatever language was picked (or left default) on the pre-login screens
+    # wins and becomes the account's language on any device, not just
+    # whatever was last saved server-side
+    selected_lang = get_lang(page)
+    if selected_lang != user["language"]:
+        try:
+            await asyncio.to_thread(api.update_profile, language=selected_lang)
+        except Exception:
+            _log.warning("could not sync selected language to backend", exc_info=True)
+    await apply_lang(page, selected_lang, api.user_id)
+    set_show_original_titles(page, bool(user.get("show_original_titles", False)))
+    if not user.get("email_confirmed", True):
+        # still inside the login grace period (routers/auth.py's login would
+        # have 403'd otherwise) — a soft nudge, not a block. The action
+        # re-navigates through /confirm-email, which needs the draft's
+        # username/password — grab _ and clear the draft after, not before.
+        _ = tr(page)
+        username_for_confirm = getattr(page, "_auth_draft", {}).get("username", "")
+        password_for_confirm = getattr(page, "_auth_draft", {}).get("password", "")
+
+        def _go_confirm(e):
+            page._auth_draft = {"username": username_for_confirm, "password": password_for_confirm}
+            page.navigate("/confirm-email")
+
+        page.show_dialog(
+            ft.SnackBar(
+                ft.Text(_("Please confirm your email address")),
+                action=_("Confirm now"),
+                on_action=_go_confirm,
+                duration=8000,
+            )
+        )
+    page._auth_draft = {}
+    if user.get("has_seen_welcome", False):
+        page.navigate("/home" if user.get("home_on_launch", True) else "/library")
+    else:
+        page.navigate("/welcome")
+
+
 def login_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     draft = getattr(page, "_auth_draft", {})
@@ -117,55 +227,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
         on_change=lambda e: _save_draft(page, "password", e.control.value),
     )
     error_text = ft.Text(color=ft.Colors.ERROR, visible=False)
-    server_field = ft.TextField(
-        label=_("Server"),
-        value=api.base_url,
-        width=320,
-        dense=True,
-        prefix_icon=ft.Icons.DNS,
-        visible=False,
-        helper=_("e.g. http://192.168.0.50:8000 from your phone"),
-    )
-
-    def toggle_server(e):
-        server_field.visible = not server_field.visible
-        page.update()
-
-    # secret gesture: tap the "Renar" name in quick succession to reveal/hide
-    # the server-address field, instead of a plainly visible toggle button.
-    # 10 taps to open, 5 to close again. Unlike Android's developer-options
-    # easter egg, there's no "you are now a developer" reveal message — just
-    # a quiet countdown hint for the last few taps.
-    notify = make_notifier(page)
-    _secret_tap_state = {"count": 0, "last": 0.0}
-
-    def name_tapped(e):
-        now = time.monotonic()
-        if now - _secret_tap_state["last"] > _SECRET_TAP_WINDOW:
-            _secret_tap_state["count"] = 0
-        _secret_tap_state["last"] = now
-        _secret_tap_state["count"] += 1
-
-        target = _SECRET_TAP_CLOSE if server_field.visible else _SECRET_TAP_OPEN
-        remaining = target - _secret_tap_state["count"]
-        if remaining <= 0:
-            _secret_tap_state["count"] = 0
-            toggle_server(e)
-        elif remaining <= _SECRET_TAP_HINT_AT:
-            msg = (
-                _("{n} more taps to hide server settings").format(n=remaining)
-                if server_field.visible
-                else _("{n} more taps to reveal server settings").format(n=remaining)
-            )
-            # short-lived — taps arrive faster than the default snackbar
-            # duration, so a stale count would otherwise linger on screen
-            notify(msg, duration_ms=700)
-
-    async def apply_server():
-        url = (server_field.value or "").strip()
-        if url and url != api.base_url:
-            api.set_base_url(url)
-            await ft.SharedPreferences().set("renar.server", api.base_url)
+    server_field, name_tapped, apply_server = _secret_server_field(page, api)
 
     login_button = primary_button(ft.Icons.LOGIN, _("Log in"), on_click=None)
     loading_ring = animated_logo(24, page=page)
@@ -176,6 +238,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
         password.disabled = busy
         login_button.disabled = busy
         login_button.icon_color = ft.Colors.TRANSPARENT if busy else None
+        login_button.opacity = 0.5 if busy else 1
         loading_overlay.visible = busy
         page.update()
 
@@ -188,32 +251,26 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
         set_busy(True)
         try:
             await asyncio.to_thread(api.login, username.value.strip(), password.value)
-            await ft.SharedPreferences().set("renar.token", api.token)
-            user = await asyncio.to_thread(api.me)
-            # whatever language was picked (or left default) on this screen
-            # wins and becomes the account's language on any device, not just
-            # whatever was last saved server-side
-            selected_lang = get_lang(page)
-            if selected_lang != user["language"]:
-                try:
-                    await asyncio.to_thread(api.update_profile, language=selected_lang)
-                except Exception:
-                    _log.warning("could not sync selected language to backend", exc_info=True)
-            await apply_lang(page, selected_lang, api.user_id)
-            set_show_original_titles(page, bool(user.get("show_original_titles", False)))
-            page._auth_draft = {}
-            if user.get("has_seen_welcome", False):
-                page.navigate("/home" if user.get("home_on_launch", True) else "/library")
-            else:
-                page.navigate("/welcome")
+            await complete_login(page, api)
         except ApiError as err:
-            set_field_error(page, error_text, err.detail)
+            if err.detail == "email_not_confirmed":
+                # the grace period expired — the account can't get a token
+                # at all until it confirms; the draft still has username/
+                # password, which confirm_email_view reads (and needs, since
+                # /auth/confirm-email is credential- not token-based).
+                page.navigate("/confirm-email")
+            else:
+                set_field_error(page, error_text, err.detail)
         except Exception:
             _log.warning("login request failed", exc_info=True)
-            server_field.visible = True
-            set_field_error(
-                page, error_text, _("Cannot reach {url} — check the server address").format(url=api.base_url)
-            )
+            if server_field.visible:
+                # debug mode already revealed (secret tap) — the user can see
+                # and edit the server address, so the url is fair to show
+                set_field_error(
+                    page, error_text, _("Cannot reach {url} — check the server address").format(url=api.base_url)
+                )
+            else:
+                set_field_error(page, error_text, _("Cannot reach server — is the backend running?"))
         finally:
             set_busy(False)
 
@@ -302,6 +359,9 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         on_change=lambda e: _save_draft(page, "invite_code", e.control.value),
     )
     error_text = ft.Text(color=ft.Colors.ERROR, visible=False)
+    server_field, name_tapped, apply_server = _secret_server_field(page, api)
+
+    turnstile = TurnstileField(page, _, api)
     register_button = primary_button(ft.Icons.APP_REGISTRATION, _("Register"), on_click=None)
     loading_ring = animated_logo(24, page=page)
     loading_overlay = ft.Container(loading_ring, alignment=ft.Alignment.CENTER, width=320, height=48, visible=False)
@@ -313,8 +373,17 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         invite_code.disabled = busy
         register_button.disabled = busy
         register_button.icon_color = ft.Colors.TRANSPARENT if busy else None
+        register_button.opacity = 0.5 if busy else 1
         loading_overlay.visible = busy
         page.update()
+
+    # True (require confirmation) is the safe default if the status fetch
+    # below fails: do_register still routes through /confirm-email, and an
+    # account that turns out to be auto-confirmed just sees a harmless "no
+    # confirmation pending" there with a working "back to login" escape —
+    # the reverse default (skip the screen) would silently strand a user who
+    # actually needs to confirm.
+    reg_state = {"email_confirmation_enabled": True}
 
     async def load_registration_status():
         try:
@@ -322,6 +391,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         except Exception:
             _log.warning("could not load registration status", exc_info=True)
             return  # keep the plain form — a stale invite_only=False is the safer default
+        reg_state["email_confirmation_enabled"] = status.get("email_confirmation_enabled", True)
         if not status.get("registration_open", True):
             set_field_error(page, error_text, _("Registration is currently closed"))
             username.disabled = True
@@ -334,6 +404,8 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         if status.get("invite_only", False):
             invite_code.visible = True
             page.update()
+        if status.get("turnstile_site_key"):
+            await turnstile.configure()
 
     async def do_register(e):
         error_text.visible = False
@@ -343,6 +415,10 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         if not all(required):
             set_field_error(page, error_text, _("Fill in all fields"))
             return
+        if not turnstile.resolved:
+            set_field_error(page, error_text, _("Verification not complete — try again"))
+            return
+        await apply_server()
         set_busy(True)
         try:
             await asyncio.to_thread(
@@ -351,22 +427,21 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
                 email.value.strip(),
                 password.value,
                 invite_code.value.strip() if invite_code.visible else None,
+                turnstile.token,
             )
-            await asyncio.to_thread(api.login, username.value.strip(), password.value)
-            await ft.SharedPreferences().set("renar.token", api.token)
-            await asyncio.to_thread(api.me)  # side-effect: populates api.user_id
-            # brand-new account defaults to English server-side — push whatever
-            # language was picked with the selector on this screen so it's
-            # there from the first login on any other device too
-            selected_lang = get_lang(page)
-            try:
-                await asyncio.to_thread(api.update_profile, language=selected_lang)
-            except Exception:
-                _log.warning("could not sync selected language to backend", exc_info=True)
-            await apply_lang(page, selected_lang, api.user_id)
-            set_show_original_titles(page, False)  # brand-new account — server default
-            page._auth_draft = {}
-            page.navigate("/welcome")
+            if reg_state["email_confirmation_enabled"]:
+                # username/email/password are already in page._auth_draft
+                # (each field's on_change saves it) — confirm_email_view
+                # reads them from there, since /auth/confirm-email is
+                # credential-based, not token-based (there's no token yet:
+                # register doesn't log in).
+                page.navigate("/confirm-email")
+            else:
+                # admin has the feature off (site_settings.email_confirmation_enabled)
+                # — the account came back already confirmed, no code was
+                # sent, so there's nothing to confirm; log straight in.
+                await asyncio.to_thread(api.login, username.value.strip(), password.value)
+                await complete_login(page, api)
         except ApiError as err:
             set_field_error(page, error_text, err.detail)
         except Exception:
@@ -379,13 +454,16 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     form = ft.Column(
         [
-            logo(72, page=page),
+            drawing_logo(96, page=page),
+            ft.GestureDetector(content=ft.Text("Renar", size=24, weight=ft.FontWeight.W_600), on_tap=name_tapped),
             ft.Text(_("Create account"), size=32, weight=ft.FontWeight.BOLD),
             ft.Container(height=20),
             username,
             email,
             password,
             invite_code,
+            server_field,
+            turnstile.control,
             error_text,
             ft.Container(height=10),
             ft.Stack([register_button, loading_overlay]),

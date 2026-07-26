@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.642563
-Revised: 2026/07/19 03:24:54.064730
+Revised: 2026/07/22 16:09:28.268779
 
 Public profile of another user: info, follow button, their library.
 """
@@ -30,7 +30,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
     notify = make_notifier(page)
 
     def item_card(item: dict) -> ft.Card:
-        subtitle = [_(status_label(item["media_type"], item["status"]))]
+        subtitle = [_(status_label(item["media_type"], item["status"], item.get("show_status")))]
         if item.get("year"):
             subtitle.append(str(item["year"]))
         if item["media_type"] == "tv_show" and item.get("episodes_watched"):

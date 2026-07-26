@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.256058
-Revised: 2026/07/18 00:26:57.514868
+Revised: 2026/07/21 09:51:26.605979
 
 Copy the app icons over flet_web's defaults (favicon, PWA icons, splash).
 
@@ -12,9 +12,12 @@ fresh venv can't bring the Flet logo back. Can also be run by hand:
 """
 
 import json
+import logging
 import os
 import re
 import shutil
+
+_log = logging.getLogger(__name__)
 
 ASSETS = os.path.join(os.path.dirname(__file__), "..", "assets")
 
@@ -109,4 +112,5 @@ def brand() -> bool:
 
 
 if __name__ == "__main__":
-    print("flet_web branded as Renar" if brand() else "flet_web already branded")
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    _log.info("flet_web branded as Renar" if brand() else "flet_web already branded")

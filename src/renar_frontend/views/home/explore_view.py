@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/07/19 03:43:55.633458
+Revised: 2026/07/26 20:54:00.997085
 
 Explore view: trending/popular films & shows (TMDB), one-tap add.
 """
@@ -24,14 +24,56 @@ _log = logging.getLogger(__name__)
 
 MEDIA_TYPE_TAB_INDEX = {"all": 0, "film": 1, "tv_show": 2}
 
+# persisted across sessions, scoped per account like the library filters
+_MEDIA_TYPE_KEY = "renar.explore.filter_media_type"
+_FEED_KEY = "renar.explore.filter_feed"
+
+# session-only (not SharedPreferences): survives this view being torn down and
+# rebuilt when navigating to an item's detail page and back, so the query
+# isn't lost — distinct from explore_ctx below, which is a one-shot explicit
+# hand-off from Library's "Search Explore" prompt, not a same-view revisit
+_SEARCH_SESSION_KEY = "explore_search_text"
+
+
+def _filter_keys(user_id: int | None) -> tuple[str, str]:
+    suffix = f".{user_id}" if user_id is not None else ""
+    return _MEDIA_TYPE_KEY + suffix, _FEED_KEY + suffix
+
+
+async def save_explore_filters(api: ApiClient, media_type: str, feed: str) -> None:
+    type_key, feed_key = _filter_keys(api.user_id)
+    try:
+        prefs = ft.SharedPreferences()
+        await prefs.set(type_key, media_type)
+        await prefs.set(feed_key, feed)
+    except Exception:
+        # filters still apply this session; they just won't persist
+        _log.warning("could not save explore filters", exc_info=True)
+
+
+async def load_explore_filters(api: ApiClient) -> tuple[str | None, str | None]:
+    type_key, feed_key = _filter_keys(api.user_id)
+    try:
+        prefs = ft.SharedPreferences()
+        media_type = await prefs.get(type_key) or None
+        feed = await prefs.get(feed_key) or None
+    except Exception:
+        _log.warning("could not read saved explore filters — using defaults", exc_info=True)
+        return None, None
+    return media_type, feed
+
 
 def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     # a search started from Library (via the "Search Explore" prompt) arrives
-    # here with a pending query and type filter to pick up where it left off
+    # here with a pending query and type filter to pick up where it left off;
+    # that explicit hand-off takes priority over the persisted filter below
     explore_ctx = page.session.store.get("explore_ctx") or {}
     page.session.store.set("explore_ctx", None)  # one-shot: consumed here, not replayed on a later visit
-    initial_media_type = explore_ctx.get("media_type", "all")
+    ctx_media_type = explore_ctx.get("media_type")
+    initial_media_type = ctx_media_type or "all"
+    if explore_ctx.get("query"):
+        page.session.store.set(_SEARCH_SESSION_KEY, explore_ctx["query"])
     state = {
         "media_type": initial_media_type,
         "feed": "trending",
@@ -53,16 +95,26 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
     search_debounce = {"timer": None}
 
     def on_search_change(e):
+        page.session.store.set(_SEARCH_SESSION_KEY, e.control.value or "")
         if search_debounce["timer"] is not None:
             search_debounce["timer"].cancel()
         timer = threading.Timer(0.4, lambda: page.run_thread(load))
         search_debounce["timer"] = timer
         timer.start()
 
+    def clear_search(e):
+        if search_debounce["timer"] is not None:
+            search_debounce["timer"].cancel()
+        search_field.value = ""
+        page.session.store.set(_SEARCH_SESSION_KEY, "")
+        page.update()
+        page.run_thread(load)
+
     search_field = ft.TextField(
         hint_text=_("Search films & shows…"),
-        value=explore_ctx.get("query") or "",
+        value=explore_ctx.get("query") or page.session.store.get(_SEARCH_SESSION_KEY) or "",
         prefix_icon=ft.Icons.SEARCH,
+        suffix=ft.IconButton(ft.Icons.CLOSE, icon_size=18, tooltip=_("Clear search"), on_click=clear_search),
         expand=True,
         border_radius=24,
         dense=True,
@@ -239,6 +291,13 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         token = latest["token"] = object()
         key = cache_key()
         cached = api.cache_get(key)
+        # if the keys aren't loaded yet (fresh view, e.g. just navigated back
+        # from a title page), this instant-paint necessarily renders every
+        # card against an empty state["library_keys"] — every "already added"
+        # badge in this paint is wrong, not just possibly stale, so the final
+        # render below must not be skipped even if the catalog data itself
+        # turns out unchanged.
+        keys_stale_at_instant_paint = cached is not None and not state["library_keys_loaded"]
         if cached is not None:
             render(cached)  # paint the last-known results instantly, then refresh below
         else:
@@ -249,12 +308,11 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         # add_item() keeps it in sync afterwards, so re-fetching here would only
         # add a full-library round trip to every interaction for no benefit.
         # Done after the instant-paint above so a cold library-keys fetch
-        # doesn't block the cached repaint on every Explore open. Deliberately
-        # NOT followed by a repaint: a stale "already added" icon here just
-        # means one tap that the backend's uq_user_title constraint rejects
-        # harmlessly — not worth a second full grid rebuild (visible flicker,
-        # doubles poster prefetch work) to fix a state that self-corrects the
-        # moment the real fetch below completes and re-renders anyway.
+        # doesn't block the cached repaint on every Explore open. The instant
+        # paint above may have shown wrong "already added" badges (see
+        # keys_stale_at_instant_paint) — that's corrected by forcing a repaint
+        # below once the keys are in, rather than relying on the catalog data
+        # having changed.
         # Run alongside the catalog fetch below (not before it) — the two
         # calls hit unrelated endpoints, so waiting on one before starting
         # the other only added a full extra round trip to the very first
@@ -305,23 +363,31 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         changed = api.cache_set_changed(key, results)
         if latest["token"] is not token:
             return  # a newer click superseded this fetch — its own render wins
-        if changed or cached is None:
+        if changed or cached is None or keys_stale_at_instant_paint:
             # cached is None means we never painted anything for this key yet
             # (grid was cleared to the loading state) — a concurrent duplicate
             # fetch for the same key can win the cache write first and leave
             # `changed` False, which must not skip the first-ever render.
+            # keys_stale_at_instant_paint means the instant paint above used
+            # an empty/incomplete library_keys — that paint must always be
+            # corrected regardless of whether the catalog data changed.
             render(results)
         else:
             loading.visible = False
             page.update()
 
+    def persist_filters():
+        page.run_task(save_explore_filters, api, state["media_type"], state["feed"])
+
     def on_type_tab(e: ft.ControlEvent):
         state["media_type"] = ["all", "film", "tv_show"][e.control.selected_index]
         feed_selector.visible = True
+        persist_filters()
         page.run_thread(load)
 
     def on_feed_change(e: ft.ControlEvent):
         state["feed"] = "trending" if "trending" in e.control.selected else "popular"
+        persist_filters()
         page.run_thread(load)
 
     type_tabs = ft.Tabs(
@@ -360,5 +426,23 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             grid,
         ],
     )
-    page.run_thread(load)
+
+    async def load_and_apply_filters():
+        # a query/type hand-off from Library wins outright; otherwise restore
+        # the last filters used on this account before the first fetch, to
+        # avoid a flash of "All"/"Trending" before the saved filter kicks in
+        if ctx_media_type is None:
+            media_type, feed = await load_explore_filters(api)
+            if media_type not in MEDIA_TYPE_TAB_INDEX:
+                media_type = "all"
+            if feed not in {"trending", "popular"}:
+                feed = "trending"
+            state["media_type"] = media_type
+            state["feed"] = feed
+            type_tabs.selected_index = MEDIA_TYPE_TAB_INDEX[media_type]
+            feed_selector.selected = [feed]
+            page.update()
+        page.run_thread(load)
+
+    page.run_task(load_and_apply_filters)
     return view

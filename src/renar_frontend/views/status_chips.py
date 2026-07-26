@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/07/08 18:07:34.716961
+Revised: 2026/07/21 09:51:28.404518
 
 Status filter chip bar shared by library and upcoming views.
 """
@@ -18,13 +18,14 @@ from media_labels import status_label
 FILTER_ORDER = ["watching", "want_to_watch", "paused", "completed", "dropped"]
 
 
-def build_status_chip_bar(
+def build_chip_bar(
     page: ft.Page,
     selected: list[str | None],
     on_change: Callable[[str | None], None],
-    media_type: str | None = None,
+    filters: list[tuple[str | None, str]],
 ) -> ft.Container:
-    _ = tr(page)
+    """Generic single-select chip row — status and media-type filter bars
+    are both thin wrappers around this with their own `filters` list."""
     holder = ft.Container(
         padding=ft.Padding(left=4, right=12),
         height=50,
@@ -32,7 +33,6 @@ def build_status_chip_bar(
     )
 
     def render() -> ft.Row:
-        filters = [(None, _("All"))] + [(v, _(status_label(media_type, v))) for v in FILTER_ORDER]
         chips = []
         for value, label in filters:
             is_selected = selected[0] == value
@@ -66,3 +66,14 @@ def build_status_chip_bar(
     # filter) without losing the on_chip closures bound to this holder
     holder.rerender = lambda: render()
     return holder
+
+
+def build_status_chip_bar(
+    page: ft.Page,
+    selected: list[str | None],
+    on_change: Callable[[str | None], None],
+    media_type: str | None = None,
+) -> ft.Container:
+    _ = tr(page)
+    filters = [(None, _("All"))] + [(v, _(status_label(media_type, v))) for v in FILTER_ORDER]
+    return build_chip_bar(page, selected, on_change, filters)

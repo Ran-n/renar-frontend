@@ -1,4 +1,10 @@
-"""Generates renar-mark-draw.svg: a scalable, SMIL-animated version of the
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/21 08:42:12.574868
+Revised: 2026/07/23 09:55:46.352444
+
+Generates renar-mark-draw.svg: a scalable, SMIL-animated version of the
 "line drawn from the dot" reveal produced by gen_logo_draw.py.
 
 Same technique, done natively in SVG so there's no raster/frame cost: a
@@ -31,9 +37,7 @@ RING_OPACITY = 0.4
 
 
 def path_length(points):
-    return sum(
-        math.hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in zip(points, points[1:])
-    )
+    return sum(math.hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in zip(points, points[1:], strict=False))
 
 
 def build_svg():
@@ -66,7 +70,7 @@ def build_svg():
   <path d="{polygon_d}" fill="{MARK_HEX}" mask="url(#draw-mask)"/>
   <circle cx="{dcx:.2f}" cy="{dcy:.2f}" r="0" fill="{DOT_HEX}">
     <animate attributeName="r" values="0;0;{dr:.2f};{dr:.2f}" keyTimes="0;{dot_start_frac:.4f};{draw_start_frac:.4f};1"
-             calcMode="spline" keySplines="0 0 1 1;0.34 1.56 0.64 1;0 0 1 1"
+             calcMode="spline" keySplines="0 0 1 1;0.34 1 0.64 1;0 0 1 1"
              dur="{TOTAL_S:.2f}s" repeatCount="indefinite"/>
   </circle>
 </svg>

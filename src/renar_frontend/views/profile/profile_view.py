@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/07/19 03:24:53.947463
+Revised: 2026/07/21 09:51:28.277560
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -12,10 +12,19 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 
 import flet as ft
+import flet_secure_storage as fss
 
 from api_client import ApiClient, ApiError, frontend_version
 from branding import display_user, premium_icon, profile_header_stack, tappable_avatar, username_controls
-from branding.themes import DEFAULT_PROGRESS_STYLE, PROGRESS_STYLES, THEMES, apply_theme, get_theme
+from branding.themes import (
+    DEFAULT_EPISODE_LABEL_STYLE,
+    DEFAULT_PROGRESS_STYLE,
+    PROGRESS_STYLES,
+    THEMES,
+    apply_theme,
+    format_episode_label,
+    get_theme,
+)
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
 from views.nav import build_navbar
 from views.stats.stats_shared import format_watch_time
@@ -41,6 +50,23 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     notify = make_notifier(page)
     state = {"premium": False}
+
+    # main.py's router rebuilds this view from scratch every time the user
+    # backs out of an option screen back onto /profile (deliberately, so data
+    # stays fresh — see route_change's "replaying the same screen" branch).
+    # That means a fresh `content` Column here too, so the scroll offset has
+    # to survive in page.session.store instead of a local closure var, or
+    # the screen visibly snaps back to the top on every such return.
+    content.on_scroll = lambda e: page.session.store.set("profile_scroll_offset", e.pixels)
+
+    def restore_scroll():
+        offset = page.session.store.get("profile_scroll_offset") or 0
+        if offset > 0:
+
+            async def do_restore():
+                await content.scroll_to(offset=offset, duration=0)
+
+            page.run_task(do_restore)
 
     def tile(icon, title, on_click, color=None, subtitle=None, trailing_chevron=True):
         # `icon` is an icon name, or a ready control (e.g. the premium crown image)
@@ -235,6 +261,11 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         save_btn = ft.IconButton(ft.Icons.CHECK, tooltip=_("Save"))
 
         def on_saved():
+            # api.change_password already swapped in the fresh token (the
+            # old one stops working the instant the password changes) —
+            # persist it or a restart would try the dead one and force a
+            # needless re-login.
+            page.run_task(fss.SecureStorage().set, "renar.token", api.token)
             page.pop_dialog()
             notify(_("Password changed"))
 
@@ -270,6 +301,11 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         state["premium"] = bool(user.get("is_premium"))
         state["progress_style"] = (
             user.get("home_progress_style", DEFAULT_PROGRESS_STYLE) if state["premium"] else DEFAULT_PROGRESS_STYLE
+        )
+        state["episode_label_style"] = (
+            user.get("episode_label_style", DEFAULT_EPISODE_LABEL_STYLE)
+            if state["premium"]
+            else DEFAULT_EPISODE_LABEL_STYLE
         )
         shown = display_user(user)
         foreground = ft.Column(
@@ -336,6 +372,12 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                         lambda e: page.navigate("/import-tvtime"),
                         subtitle=_("Upload your GDPR export zip"),
                     ),
+                    tile(
+                        ft.Icons.DOWNLOAD_OUTLINED,
+                        _("Export your data"),
+                        lambda e: page.navigate("/export-data"),
+                        subtitle=_("Download everything Renar stores about your account"),
+                    ),
                     switch_tile(
                         ft.Icons.HOME_OUTLINED,
                         _("Open on Home"),
@@ -385,6 +427,22 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                             if state["premium"]
                             else _("Unlock more styles with Premium")
                         ),
+                    ),
+                    tile(
+                        ft.Icons.NUMBERS_OUTLINED,
+                        _("Episode label"),
+                        lambda e: page.navigate("/episode-label-style"),
+                        subtitle=(
+                            format_episode_label(state["episode_label_style"], 1, 5, page)
+                            if state["premium"]
+                            else _("Unlock more styles with Premium")
+                        ),
+                    ),
+                    tile(
+                        ft.Icons.COLOR_LENS_OUTLINED,
+                        _("Status colors"),
+                        lambda e: page.navigate("/library-status-colors"),
+                        subtitle=None if state["premium"] else _("Unlock custom colors with Premium"),
                     ),
                     switch_tile(
                         ft.Icons.PLAY_CIRCLE_OUTLINE,
@@ -449,6 +507,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             content.controls.clear()
             fill(*cached)  # paint the last-known profile instantly, then refresh below
             page.update()
+            restore_scroll()
 
         user = s = social = server = None
         try:
@@ -487,6 +546,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         content.controls.clear()
         fill(user, s, social, server)
         page.update()
+        restore_scroll()
 
     view = ft.View(
         route="/profile",

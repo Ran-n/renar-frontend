@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/07/18 00:26:57.356259
+Revised: 2026/07/23 16:17:08.123287
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
 
 import asyncio
+import importlib
 import logging
 import os
 import secrets
@@ -43,6 +44,7 @@ warnings.filterwarnings(
 )
 
 import flet as ft
+import flet_secure_storage as fss
 
 # Replace flet_web's default favicon/PWA icons/splash with ours on every
 # start, so a flet upgrade or fresh venv can't bring the Flet logo back.
@@ -57,41 +59,131 @@ except ModuleNotFoundError:
 except Exception:
     _log.warning("could not brand flet_web assets — Flet defaults stay", exc_info=True)
 
-from api_client import ApiClient, configured_base_url
+from api_client import ApiClient, ApiError, configured_base_url
+from branding import pulsing_logo
 from branding.themes import load_saved_theme
 from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
 from image_disk_cache import init as init_image_disk_cache
-from views.auth.auth_views import login_view, register_view
-from views.auth.welcome_view import welcome_view
-from views.home.explore_view import explore_view
-from views.home.home_progress_style_view import home_progress_style_view
-from views.home.home_view import home_view
-from views.home.upcoming_view import upcoming_view
-from views.library.import_view import import_view
-from views.library.library_view import library_view
-from views.premium.premium_view import premium_view
-from views.profile.about_view import about_view
-from views.profile.edit_profile_view import edit_profile_view
-from views.profile.profile_view import profile_view
-from views.profile.user_profile_view import user_profile_view
-from views.social.notifications_view import notifications_view
-from views.social.social_view import social_view
-from views.stats.ranking_view import ranking_view
-from views.stats.stats_activity_view import stats_activity_view
-from views.stats.stats_genres_view import stats_genres_view
-from views.stats.stats_ratings_view import stats_ratings_view
-from views.stats.stats_shows_view import stats_shows_view
-from views.stats.stats_view import stats_view
-from views.title.episode_view import episode_view
-from views.title.title_view import title_view
+from views.nav import ROUTES as TAB_ROUTES
+
+
+def _view(module_path: str, attr: str):
+    """Import a view module (and call its builder) only once that view is
+    actually navigated to, instead of all ~30 view modules eagerly at
+    startup. Those imports run during Python's interpreter cold boot — the
+    multi-second gap before Flet even connects to Flutter, covered by the
+    generic native/startup-screen splash (see launcher.py) — so trimming
+    what's imported there shrinks that unbranded gap. importlib caches the
+    module after the first call, so repeat navigations to the same route
+    don't re-import it."""
+
+    def build(page, api):
+        module = importlib.import_module(f"views.{module_path}")
+        return getattr(module, attr)(page, api)
+
+    return build
+
+
+login_view = _view("auth.auth_views", "login_view")
+register_view = _view("auth.auth_views", "register_view")
+confirm_email_view = _view("auth.confirm_email_view", "confirm_email_view")
+welcome_view = _view("auth.welcome_view", "welcome_view")
+home_view = _view("home.home_view", "home_view")
+library_view = _view("library.library_view", "library_view")
+explore_view = _view("home.explore_view", "explore_view")
+upcoming_view = _view("home.upcoming_view", "upcoming_view")
+social_view = _view("social.social_view", "social_view")
+stats_view = _view("stats.stats_view", "stats_view")
+ranking_view = _view("stats.ranking_view", "ranking_view")
+stats_activity_view = _view("stats.stats_activity_view", "stats_activity_view")
+stats_shows_view = _view("stats.stats_shows_view", "stats_shows_view")
+stats_ratings_view = _view("stats.stats_ratings_view", "stats_ratings_view")
+stats_genres_view = _view("stats.stats_genres_view", "stats_genres_view")
+profile_view = _view("profile.profile_view", "profile_view")
+title_view = _view("title.title_view", "title_view")
+episode_view = _view("title.episode_view", "episode_view")
+notifications_view = _view("social.notifications_view", "notifications_view")
+user_profile_view = _view("profile.user_profile_view", "user_profile_view")
+edit_profile_view = _view("profile.edit_profile_view", "edit_profile_view")
+premium_view = _view("premium.premium_view", "premium_view")
+home_progress_style_view = _view("home.home_progress_style_view", "home_progress_style_view")
+episode_label_style_view = _view("home.episode_label_style_view", "episode_label_style_view")
+library_status_colors_view = _view("library.library_status_colors_view", "library_status_colors_view")
+import_view = _view("library.import_view", "import_view")
+export_data_view = _view("profile.export_data_view", "export_data_view")
+about_view = _view("profile.about_view", "about_view")
 
 
 async def main(page: ft.Page):
     page.title = "Renar"
+
     # load_saved_theme -> apply_theme also sets page.window.icon to match
-    # the selected theme's light/dark mode.
+    # the selected theme's light/dark mode. Loaded before the splash below
+    # paints, not guessed from page.platform_brightness, so the hand-off
+    # renders in whatever theme the user actually has saved (Nord, Dracula,
+    # Catppuccin, ...) instead of always falling back to Gruvbox — both
+    # reads are local SharedPreferences lookups, not network calls, so this
+    # doesn't meaningfully delay the first paint below.
     await load_saved_theme(page)
     await load_saved_lang(page)
+
+    # Paint something the instant those two fast, local reads finish —
+    # otherwise Flutter has nothing to show past its own native splash (a
+    # static image; see flutter_native_splash's color/color_dark in
+    # pyproject.toml) until session-restore finishes below. Gets replaced
+    # outright by page.navigate() once the real destination is known, so
+    # it's never a real View of its own.
+    #
+    # This has to visually continue launcher.py's _patch_loading_page()
+    # screen (Flutter's own placeholder for the gap before this even runs —
+    # see its docstring) without a visible seam, since from the user's
+    # perspective it's one continuous wait, not two screens: same logo size,
+    # same bar position/colors, no status text (matches that screen having
+    # none), and indeterminate throughout rather than a fixed value — there
+    # is no real fraction-complete to report for either the interpreter
+    # cold-boot that screen covers or the saved-session network check this
+    # one covers, so a moving-but-not-quantified bar is the honest signal,
+    # not a fabricated percentage. year_2023=True opts out of Material 3's
+    # newer indicator, which grows its fill in from 0 on every fresh mount
+    # (the classic style paints value directly, no such animation) — without
+    # it, this bar visibly "restarts" right at the handoff even though
+    # launcher.py's screen already had an identical-looking bar on screen.
+    splash_bg = page.bgcolor or ("#fffbfe" if page.theme_mode == ft.ThemeMode.LIGHT else "#141218")
+    splash_bar = ft.ProgressBar(
+        value=None,
+        width=130,
+        height=3,
+        color=ft.Colors.PRIMARY,
+        bgcolor=ft.Colors.with_opacity(0.14, ft.Colors.ON_SURFACE),
+        year_2023=True,
+    )
+    # route=None (not a real route) so route_change's "first authenticated
+    # screen after login" branch below recognizes this as a view safe to
+    # clear away outright, whichever destination turns out to be first —
+    # otherwise a route like "/home" that isn't in TAB_ROUTES would append
+    # past this instead of replacing it, leaving it reachable via back.
+    page.views.clear()
+    page.views.append(
+        ft.View(
+            route=None,
+            controls=[
+                ft.Container(
+                    content=ft.Column(
+                        [pulsing_logo(72, page=page), splash_bar],
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        spacing=12,
+                        tight=True,
+                    ),
+                    alignment=ft.Alignment.CENTER,
+                    expand=True,
+                )
+            ],
+            bgcolor=splash_bg,
+            padding=0,
+        )
+    )
+    page.update()
+
     page.window.width = 480
     page.window.height = 850
 
@@ -114,13 +206,15 @@ async def main(page: ft.Page):
         api.set_base_url(saved_server)
 
     TOKEN_KEY = "renar.token"
-    api.on_logout = lambda: page.run_task(ft.SharedPreferences().remove, TOKEN_KEY)
+    secure_storage = fss.SecureStorage()
+    api.on_logout = lambda: page.run_task(secure_storage.remove, TOKEN_KEY)
 
     routes = {
-        # only consulted by reload_views() for these two — route_change()
+        # only consulted by reload_views() for these three — route_change()
         # special-cases the unauthenticated path above and never looks here
         "/login": login_view,
         "/register": register_view,
+        "/confirm-email": confirm_email_view,
         "/welcome": welcome_view,
         "/home": home_view,
         "/library": library_view,
@@ -143,15 +237,27 @@ async def main(page: ft.Page):
         "/edit-profile": edit_profile_view,
         "/premium": premium_view,
         "/home-progress-style": home_progress_style_view,
+        "/episode-label-style": episode_label_style_view,
+        "/library-status-colors": library_status_colors_view,
         "/import-tvtime": import_view,
+        "/export-data": export_data_view,
         "/about": about_view,
     }
 
     def route_change(e: ft.RouteChangeEvent):
         route = page.route
         if api.token is None:
+            # /confirm-email is reachable with no token by design: right
+            # after register (no login call made yet) and when /auth/login
+            # 403s past the grace period (see auth_views.py's do_login) — both
+            # need the screen itself, not a bounce to login/register.
             page.views.clear()
-            page.views.append(register_view(page, api) if route == "/register" else login_view(page, api))
+            if route == "/register":
+                page.views.append(register_view(page, api))
+            elif route == "/confirm-email":
+                page.views.append(confirm_email_view(page, api))
+            else:
+                page.views.append(login_view(page, api))
             page.update()
             return
 
@@ -160,9 +266,20 @@ async def main(page: ft.Page):
         if page.views and page.views[-1].route == route:
             # replaying the same screen (e.g. after view_pop navigated here)
             page.views[-1] = view
-        elif not page.views or page.views[-1].route in (None, "/login", "/register", "/welcome"):
+        elif not page.views or page.views[-1].route in (None, "/login", "/register", "/confirm-email", "/welcome"):
             # first authenticated screen after login — start a fresh history
             # (also leaving /welcome once finished, so back can't return to it)
+            page.views.clear()
+            page.views.append(view)
+        elif route in TAB_ROUTES:
+            # switching bottom-nav tabs is lateral, not drill-down — replace
+            # the stack instead of pushing onto it. Without this, repeatedly
+            # switching tabs (completely normal usage) grows page.views
+            # without bound, since every previous view stays fully alive
+            # (still mounted, still ticking any of its own background tasks)
+            # forever — never popped, since nobody "back"s out of five tabs.
+            # Left unbounded for long enough, that's exactly the kind of
+            # thing that can make a whole app grind to a halt.
             page.views.clear()
             page.views.append(view)
         else:
@@ -237,7 +354,7 @@ async def main(page: ft.Page):
     page.on_app_lifecycle_state_change = refresh_lang_on_resume
 
     # restore a previous session so refreshes/restarts don't log the user out
-    saved = await ft.SharedPreferences().get(TOKEN_KEY)
+    saved = await secure_storage.get(TOKEN_KEY)
     if saved:
         api.token = saved
         try:
@@ -251,10 +368,19 @@ async def main(page: ft.Page):
             else:
                 page.navigate("/welcome")
             return
-        except Exception:
-            _log.warning("could not restore saved session — clearing token", exc_info=True)
+        except ApiError as err:
             api.token = None
-            await ft.SharedPreferences().remove(TOKEN_KEY)
+            if err.status_code == 401:
+                _log.info("saved session token is no longer valid — clearing it")
+                await secure_storage.remove(TOKEN_KEY)
+            else:
+                _log.warning("could not restore saved session (server error %s)", err.status_code, exc_info=True)
+        except Exception:
+            # network/DNS/timeout — the token itself may still be valid, so
+            # don't delete it: an offline user shouldn't come back online to
+            # find themselves logged out.
+            _log.warning("could not restore saved session — server unreachable", exc_info=True)
+            api.token = None
     page.navigate("/login")
 
 

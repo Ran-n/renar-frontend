@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/10 18:25:42.810938
-Revised: 2026/07/19 03:24:53.690172
+Revised: 2026/07/21 09:51:28.025271
 
 Premium settings: subscription status, live style preview, the ring/name
 color pickers (palette comes from the server) and the verified-badge
@@ -139,13 +139,27 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
             status_icon = premium_icon(size=22, tooltip=_("Premium"))
             status_icon.opacity = 0.4  # locked features must look locked
 
-        # what premium actually does — kept 1:1 with the cards below, so this
-        # list never promises something the page can't back up
+        # what premium actually does — kept 1:1 with every require_premium gate
+        # in the backend (style/background/verification have cards below;
+        # themes, progress style, episode label, status colors and ranking
+        # are edited from the Profile and Stats pages; custom posters,
+        # backdrops and episode stills are edited from the title/episode
+        # pages), so this list never promises something the account can't
+        # back up. The one exception is priority processing (users/
+        # export_queue.py): every account can request a data export for
+        # free, premium just gets dequeued first — never a way to withhold
+        # a free feature, only to process it faster.
         benefits = [
             (ft.Icons.WORKSPACE_PREMIUM, _("Premium badge next to your name")),
             (ft.Icons.PALETTE, _("Custom photo ring & username color")),
+            (ft.Icons.PALETTE_OUTLINED, _("Extra app themes")),
             (ft.Icons.DONUT_LARGE_OUTLINED, _("More Home progress styles & colors")),
+            (ft.Icons.NUMBERS_OUTLINED, _("More episode label formats")),
+            (ft.Icons.COLOR_LENS_OUTLINED, _("Custom watch-status colors")),
             (ft.Icons.WALLPAPER, _("Custom profile background image")),
+            (ft.Icons.IMAGE_OUTLINED, _("Custom posters, backdrops & episode stills")),
+            (ft.Icons.EMOJI_EVENTS, _("Leaderboard rankings")),
+            (ft.Icons.BOLT, _("Priority access to free features")),
             (ft.Icons.VERIFIED_OUTLINED, _("Verified badge for public figures")),
         ]
 

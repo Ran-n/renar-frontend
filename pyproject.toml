@@ -8,6 +8,8 @@ license-files = ["LICENSE"]
 requires-python = ">=3.14"
 dependencies = [
     "flet==0.85.3",
+    "flet-webview==0.85.*",  # Cloudflare Turnstile widget on the register screen
+    "flet-secure-storage==0.85.*",  # OS-keystore-backed storage for the persisted login token
     "httpx>=0.28",
     "python-dotenv>=1.0",
     # flet's Android/iOS build occasionally drops transitive deps that aren't
@@ -36,7 +38,15 @@ desktop = ["flet[all]==0.85.*"]
 # a dependency group means `uv sync` still installs it for local `flet run
 # --web`/serve_web.py, but flet's build tool (which only reads
 # project.dependencies) never sees it.
-dev = ["pytest>=8", "flet-web==0.85.*"]
+dev = [
+    "pytest>=8",
+    "flet-web==0.85.*",
+    # starlette.testclient (used by tests/test_anti_abuse.py) deprecated
+    # taking plain httpx and now prefers this Pydantic-maintained fork —
+    # test-only, not part of the shipped app, so it lives here rather than
+    # in [project.dependencies].
+    "httpx2",
+]
 
 [tool.flet]
 product = "Renar"
@@ -93,6 +103,34 @@ desaturate_tinted_to_grayscale_ios = true
 adaptive_icon_background = "#222222"
 adaptive_icon_monochrome = "../../src/renar_frontend/assets/icon-monochrome.png"
 
+# The OS-level launch splash (static image, can't animate — main.py's first
+# paint hands off to branding.pulsing_logo() the instant Flutter can render,
+# for the animated part). Colors are the app's own default theme's bg0
+# (Gruvbox light/dark from branding/themes.py — GRUVBOX_LIGHT/GRUVBOX, not
+# separately invented ones) since this has to be picked before Python (and
+# so the actual saved theme) is even running. main.py's own splash reads
+# the real saved theme instead, so an account on a non-default theme (Nord,
+# Dracula, ...) sees one visible color swap at that hand-off — inherent to
+# not being able to know the saved theme pre-Python, not a bug.
+#
+# This has to be the flat `tool.flet.splash.*` key `flet build`'s own
+# customize_splash_images() actually reads (mirrors --splash-color/
+# --splash-dark-color) — NOT a raw `tool.flet.flutter.pubspec.
+# flutter_native_splash` table. That function fully recomputes and
+# overwrites pubspec.yaml's `flutter_native_splash` block from these two
+# keys (falling back to Flet's own white/#222222 defaults when unset), so a
+# raw pubspec table here would just get silently discarded.
+#
+# The logo shown centered on top of these colors is NOT set here — Flet's
+# customize_splash_images() picks it up unconditionally by filename
+# convention: assets/splash.* is the image used against `color` (the light
+# background, so it's icon_light.png's dark-mark variant), assets/
+# splash_dark.* against `dark_color` (the dark background, icon.png's pale-
+# mark variant) — see find_platform_image() in flet_cli's build_base.py.
+[tool.flet.splash]
+color = "#fbf1c7"
+dark_color = "#282828"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
@@ -112,12 +150,15 @@ ignore = []
 
 # flet is not packaged with an app prefix: these top-level modules are ours
 [tool.ruff.lint.isort]
-known-first-party = ["_version", "anti_abuse", "api_client", "branding", "i18n", "image_disk_cache", "image_meta", "launcher", "media_labels", "serve_web", "views"]
+known-first-party = ["_version", "anti_abuse", "api_client", "branding", "gen_logo", "gen_logo_draw", "i18n", "image_disk_cache", "image_meta", "launcher", "logo_video", "media_labels", "serve_web", "views"]
 
 # main.py must configure logging/env/warnings and brand flet_web assets
 # before flet and the views are imported
 [tool.ruff.lint.per-file-ignores]
 "src/renar_frontend/main.py" = ["E402"]
+# SVG template strings contain inherently long attribute value lines that
+# cannot be broken without producing different SVG output.
+"branding-tools/gen_logo_draw_svg.py" = ["E501"]
 
 [tool.ruff.format]
 quote-style = "double"

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/07/17 14:34:47.002967
+Revised: 2026/07/21 09:51:26.728378
 
 App themes. Gruvbox dark is the default.
 """
@@ -289,6 +289,48 @@ PROGRESS_STYLES = {
     "capsule": {"label": "Capsule bar", "premium": True},
     "chips": {"label": "Percent chips", "premium": True},
 }
+
+
+# Season/episode label format shown next to episode titles (Upcoming, Title,
+# Episode). Mirrors the backend's premium.EPISODE_LABEL_STYLES — "cross" is
+# the only free style.
+DEFAULT_EPISODE_LABEL_STYLE = "cross"
+EPISODE_LABEL_STYLES = {
+    "cross": {"label": "Compact", "premium": False},
+    "standard": {"label": "Abbreviated", "premium": True},
+    "literal": {"label": "Always S01E05", "premium": True},
+    "verbose": {"label": "Full text", "premium": True},
+}
+
+# First letter of the localized "season"/"episode" words, used by the
+# "standard" style ("S01E05" in English, "T01E05" where the local word for
+# season starts with T, etc.) — mirrors i18n/translations.py's "Season"/
+# "Episode" entries; keep in sync if those change. "literal" ignores this
+# and always renders the English S/E, for anyone who just wants the familiar
+# SxxExx form regardless of language.
+_SEASON_EPISODE_LETTERS = {
+    "en": ("S", "E"),
+    "gl": ("T", "E"),
+    "pt": ("T", "E"),
+    "es": ("T", "E"),
+    "eo": ("S", "E"),
+}
+
+
+def format_episode_label(style: str, season: int, episode: int, page: ft.Page) -> str:
+    if style == "literal":
+        return f"S{season:02d}E{episode:02d}"
+    if style == "standard":
+        from i18n import get_lang
+
+        s_letter, e_letter = _SEASON_EPISODE_LETTERS.get(get_lang(page), ("S", "E"))
+        return f"{s_letter}{season:02d}{e_letter}{episode:02d}"
+    if style == "verbose":
+        from i18n import tr
+
+        _ = tr(page)
+        return f"{_('Season {n}').format(n=season)} · {_('Episode {n}').format(n=episode)}"
+    return f"{season}×{episode:02d}"
 
 
 def get_theme(page: ft.Page) -> str:

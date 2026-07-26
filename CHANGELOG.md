@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/19 04:20:26.086729 )
+[//]: # (+ Revised: 	2026/07/26 23:31:08.624648 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -9,6 +9,290 @@
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+
+- Email confirmation flow: `views/auth/confirm_email_view.py`, a code-entry
+  screen reached from `register_view()` right after account creation and
+  from `login_view()`'s `do_login` when `/auth/login` 403s with
+  `email_not_confirmed` past the grace period; both paths are credential-
+  (username + password, read from `page._auth_draft`) not token-based,
+  since an unconfirmed account past its grace period has no token to
+  authenticate with. Supports editing a typo'd registration email
+  (`do_edit_email` → `ApiClient.change_unconfirmed_email()`) and resending
+  the code (`ApiClient.resend_confirmation()`)
+- `ApiClient.confirm_email()`, `change_unconfirmed_email()`,
+  `resend_confirmation()` (`POST /auth/confirm-email`,
+  `/auth/change-unconfirmed-email`, `/auth/resend-confirmation`)
+  (`api_client.py`)
+- `views/auth/auth_views.complete_login()` — extracted the post-login
+  sequence (persist token, fetch `/me`, sync language, clear the auth
+  draft, navigate) shared by `do_login` and `confirm_email_view.do_confirm`;
+  also now shows a "Please confirm your email address" snackbar when `/me`
+  reports `email_confirmed: False` during the login grace period
+  (`auth_views.py`)
+- Cloudflare Turnstile captcha on registration: `views/auth/
+  turnstile_field.py`'s `TurnstileField` wraps a `flet_webview.WebView`
+  pointed at a backend-hosted widget page (`ApiClient.turnstile_widget_url()`),
+  polling `ApiClient.turnstile_token()` until the page's own callback
+  resolves a token. Skipped entirely on Windows/Linux desktop (no WebView
+  support in `flet_webview`) and only configured when
+  `registration_status()` returns a `turnstile_site_key`. New
+  `flet-webview==0.85.*` dependency (`pyproject.toml`)
+- `ApiClient.create_turnstile_session()`, `turnstile_widget_url()`,
+  `turnstile_token()` (`POST /auth/turnstile-session`, `GET
+  /auth/turnstile-widget/<id>`, `GET /auth/turnstile-token/<id>`);
+  `ApiClient.register()` gained a `turnstile_token` param (`api_client.py`)
+- `register_view()`: secret server-address reveal (same tap-the-name
+  gesture as `login_view()`) via a new `server_field`/`toggle_server`/
+  `name_tapped`, so the backend URL can be set from the register screen
+  too, not only login (`auth_views.py`)
+- Episode label style picker: `views/home/episode_label_style_view.py`, a
+  premium-gated style picker (free "cross" `1×05`; premium "standard"
+  localized `S01E05`, "literal" always `S01E05`, "verbose" `Season 1 ·
+  Episode 5`) mirroring `home_progress_style_view.py`'s shape, wired at
+  `/episode-label-style` and linked from `profile_view.py`
+- `branding/themes.format_episode_label()`, `EPISODE_LABEL_STYLES`,
+  `DEFAULT_EPISODE_LABEL_STYLE` — mirrors the backend's
+  `premium.EPISODE_LABEL_STYLES`; `_SEASON_EPISODE_LETTERS` supplies the
+  localized season/episode letters used by the "standard" style. Consumed
+  by `library_view.season_episode_label()`, `home_view.next_episode_label()`,
+  `upcoming_view.tile()` and `episode_view.build()`, each re-deriving the
+  style from a fresh `/auth/me` on every load so a lapsed subscription
+  can't keep a premium format showing indefinitely
+- `ApiClient.update_profile()` gained an `episode_label_style` param
+  (`api_client.py`)
+- Library status colors: `views/library/library_status_colors_view.py`, a
+  premium-gated per-status accent-color picker (Library card badge bar /
+  progress fill) with a live `mini_card()` preview matching the real
+  card's gradient + accent-bar styling, wired at `/library-status-colors`
+  and linked from `profile_view.py`
+- `ApiClient.update_premium_style()` gained a `status_colors` param
+  (`{"watching": "#hex"}` sets one status, `{"watching": None}` clears it
+  back to the theme default) (`api_client.py`)
+- `library_view.py`: card status-accent bars now read per-status color
+  overrides from `user.status_colors` (falling back to the existing
+  `STATUS_ACCENTS` theme mapping) and render a subtle halo border
+  (`branding.needs_halo()`) when the chosen color is a near-neutral that
+  would otherwise vanish into the card's gradient
+- Personal data export (GDPR Art. 20): `views/profile/export_data_view.py`,
+  wired at `/export-data` and linked from `profile_view.py`; polls
+  `ApiClient.export_status()` while queued/processing, then downloads via
+  `ApiClient.download_export()` and saves through `ft.FilePicker`.
+  Available to every account — premium only affects queue priority, never
+  whether the export exists (backend `users/export_queue.py`)
+- `ApiClient.request_export()`, `export_status()`, `download_export()`
+  (`POST /export/data`, `GET /export/data/status`, `GET
+  /export/data/download`) — `download_export()` bypasses `_handle`'s JSON
+  decoding and returns raw zip bytes for the caller to write straight to a
+  file (`api_client.py`)
+- `ApiClient.upcoming()`/`upcoming_history()` gained a `media_type` param;
+  `upcoming_view.py` gained a media-type tab bar (`MEDIA_TYPES`,
+  `on_media_type_tab`), persisted per-account via
+  `save_upcoming_filters()`/`load_upcoming_filters()` — same pattern as the
+  new per-account filter persistence in `explore_view.py`
+  (`save_explore_filters()`/`load_explore_filters()`)
+- `upcoming_view.py`: a background-prefetched history window
+  (`_INITIAL_HISTORY_LIMIT` = 100) makes the first "Load older" tap
+  instant, but nothing splices into the visible list until tapped, so the
+  view always opens on today. The insert's height is measured for real via
+  `history_column`'s `on_size_change` (`on_history_size_change`) rather
+  than pixel-estimated — two independent estimates were both observed to
+  settle at different, wrong resting positions regardless of settle delay.
+  The insert/scroll-correct sequence runs behind a small `hide_overlay`
+  pill so the jump-then-snap isn't visible. Added a "Today"/"Coming up"
+  section divider (`section_divider()`), and tapping a TV-show row now
+  opens the specific `/episode` instead of always the base `/title`
+  (`open_row()`)
+- `import_view.py`: import stats now include comments and rewatches
+  (`STAGES` gained "Importing comments"/"Importing rewatches"; new
+  `_stat_tile()` result grid); a "What gets imported?" info dialog
+  (`show_coverage_dialog()`, `IMPORTED_GROUPS`/`NOT_IMPORTED_GROUPS`)
+  explains exactly what the TV Time import does and doesn't bring in, and
+  why for each excluded item
+- `branding.interactive_mark()` — generalizes the old `drawing_logo()`
+  internals into a reusable tap-to-draw/double-tap-to-spin control; spin
+  now uses a client-side `animate_rotation` transform (interpolated by
+  Flutter) instead of the old 24-discrete-frame sprite sheet, since the
+  ring layer is rotation-invariant to a whole-mark turn. `drawing_logo()`
+  and `about_view.py`'s light/dark mark previews (`lockup()`) both now go
+  through it; `ui.home_button()` switched from a plain `logo()` + ink
+  ripple to `interactive_mark(..., auto_draw=...)`, so Home's appbar mark
+  plays the draw reveal on mount and every other tab's home button plays
+  it on tap
+- `branding-tools/gen_logo_draw_frames.py` — packs the self-drawing reveal
+  into the `logo_draw_frames_{dark,light}.bin` frame format, collapsing
+  consecutive byte-identical frames (the start/end holds) into one packed
+  entry with summed duration instead of storing duplicate PNGs
+- `branding-tools/gen_logo_pulse_frames.py`, `gen_logo_pulse_svg.py`,
+  `renar-mark-pulse.svg` — pulse-animation branding tools generating
+  `logo_pulse_frames_{dark,light}.bin`; assets loaded lazily under
+  `PULSE_LOGO_FRAMES`/`PULSE_LOGO_FRAMES_LIGHT` (kept as a ready-made
+  fallback for `pulsing_logo()`, which currently uses a live Flutter
+  transform instead)
+- `assets/splash.png`, `assets/splash_dark.png` — static splash images (dark
+  mark on light background / light mark on dark background) referenced by
+  `[tool.flet.splash]` in `pyproject.toml` for the OS-level native splash
+  screen before Flutter renders its first frame
+- `main.py`: `page.views` is now cleared (not pushed) when navigating
+  between bottom-nav tab routes (`TAB_ROUTES` from `views/nav.py`), so
+  repeatedly switching tabs no longer grows the view stack — and each
+  view's still-mounted background tasks — without bound
+- `main.py`: all ~30 view modules now import lazily via a `_view()` helper
+  that defers `importlib.import_module` until the route is first navigated
+  to, cutting cold-boot import time (and the branded gap it covers before
+  Flutter can render anything useful); `importlib` caches the module after
+  the first call so repeat navigations don't re-import
+- `main.py`: `pulsing_logo()` animated splash (logo + indeterminate progress
+  bar) replaces the blank screen between `load_saved_theme` / `load_saved_lang`
+  and session-restore; visually continues the Flutter-side loading page with
+  the same logo size, bar position and colors to avoid a visible seam
+- `main.py`: login token now stored in `flet_secure_storage.SecureStorage`
+  (OS keystore — Keychain on iOS/macOS, Keystore on Android, DPAPI on
+  Windows) instead of plain `ft.SharedPreferences`; new
+  `flet-secure-storage==0.85.*` dependency
+- `main.py`: new routes wired — `/confirm-email` (`confirm_email_view`),
+  `/episode-label-style` (`episode_label_style_view`),
+  `/library-status-colors` (`library_status_colors_view`), `/export-data`
+  (`export_data_view`)
+- `launcher.py`: `_patch_startup_screen()` — patches Flet's generated
+  `build/flutter/lib/main.dart` to flip `showAppBootScreen` and
+  `showAppStartupScreen` to `true` and replace their generic messages with
+  Renar-branded ones; idempotent, only does real work after a `flet` version
+  bump wipes the template
+- `launcher.py`: `_patch_loading_page()` — replaces Flet's generic grey
+  loading page (shown while Dart's pub solve runs and Python is first
+  bootstrapped) with a branded variant: the Renar mark (base64-encoded
+  `icon_small.png` / `icon_small_light.png`) centered on the correct
+  Gruvbox light/dark background with a matching primary-color progress bar;
+  patches Flet's global pub-cache copy (resolved via `package_config.json`)
+  so the change survives between builds of the same flet version; idempotent
+  via a header marker
+- `launcher.py`: `_run_flet_build()` — wraps `flet_main()` and swallows
+  `SystemExit(0)` so `build()` can continue after a successful `flet build`
+  (flet's own `cleanup()` calls `sys.exit` unconditionally on success and
+  failure; a bare `flet_main()` call therefore never returns, silently
+  skipping every post-build step)
+- `launcher.py`: `_stage_flutter_extensions()` — copies installed Flutter
+  extension packages (e.g. `flet_webview`) from the active venv's
+  `site-packages/flutter` directory into `build/flutter-packages` before
+  `dart run serious_python:main package`, so a clean build with path
+  dependencies in the generated pubspec succeeds in one invocation
+- `launcher.py`: `_verify_android_dependencies_bundled()` — post-build
+  check that every expected ABI's APK contains
+  `lib/<abi>/libpythonsitepackages.so` (third-party Python packages) and
+  that `certifi` is present inside it; raises `SystemExit` with a clear
+  diagnostic instead of producing a silently broken APK that only crashes
+  on-device
+- `launcher.py`: `build()` now runs a second `_run_flet_build()` when either
+  `_patch_startup_screen()` or `_patch_loading_page()` returns `True` (first
+  build after a flet version bump, or a clean checkout); the first build
+  compiled from unpatched files, so the re-run applies the patches properly
+- `views/title/mark_earlier_dialog.py` — two confirmation dialogs:
+  `open_mark_earlier_dialog()` (offered when marking an episode that skips
+  unwatched earlier ones) and `open_unmark_later_dialog()` (offered when
+  unmarking an episode that has later watched ones)
+- `episode_view.py`: `mark_earlier_gap()` scans the current season's episode
+  list plus all earlier seasons (via a parallel `ThreadPoolExecutor` fetch)
+  and offers `open_mark_earlier_dialog()` when unwatched gaps exist before
+  the episode just marked; `mark_later_gap()` does the reverse (filters
+  `watched_all` for later watched episodes and offers
+  `open_unmark_later_dialog()`); `watched_all` now stores the full show
+  watch history as `{(season, episode): watch_record}` so gap detection
+  needs no extra API calls
+- `media_labels.py`: `status_label()` gains a `show_status` param; returns
+  "Caught up" (not "Finished") when `status == "completed"`, `media_type ==
+  "tv_show"`, and the show's TMDB production status is not in
+  `SHOW_ENDED_STATUSES` (i.e. the show is still airing). `status_options()`
+  passes `show_status` through; callers in `title_view.py`,
+  `user_profile_view.py` and `library_view.py` supply it
+- `lazy_list.py`: `_commit(page, mutate)` schedules any UI-tree mutation onto
+  the page's own event loop via `page.run_task` instead of calling
+  `column.controls.extend` / `page.update()` directly from the worker thread;
+  a "Loading more…" tile is shown while the next chunk is being fetched and
+  removed before the real rows land; a "— End of the list —" indicator is
+  appended once the list is fully exhausted; `_gridview_columns()` estimates
+  the current column count for `max_extent`-based `GridView`s so
+  `_row_filler()` can pad the last real item onto a full row before the end
+  indicator
+- `home_view.py`: "also in progress" row expanded from 3 to 5 items;
+  `list_media()` now passes `order_by="last_watched"` so the hero + row
+  reflect actual recency, not insertion order
+- `.env.example`: documented `FLET_SERVER_IP` (host to bind the web server
+  to; `uv run web` only)
+- All five locale tables (GL, PT, ES, EO; EN is implicit) updated with
+  strings for email confirmation, Turnstile, episode label styles, status
+  colors, data export and the updated import-coverage dialog
+
+### Changed
+
+- `views/status_chips.py`: `build_status_chip_bar()` split into a generic
+  `build_chip_bar(filters=...)` plus the existing status-specific wrapper,
+  so `upcoming_view.py`'s new media-type tab bar can reuse the same
+  chip-rendering code
+- `library_view.py`/`home_view.py`: the premium-prefs dict fetched from
+  `/auth/me` (`load_premium_prefs()`/`prefs`) now also carries
+  `episode_style` alongside the existing progress-style/color prefs
+- `views/ui.home_button()` no longer uses a plain `ink=True` ripple as tap
+  feedback; tapping it now plays the self-drawing reveal via
+  `interactive_mark()` instead
+- `episode_view.py`: separate "Mark as rewatched" `ft.IconButton` (replay
+  icon) removed from the actions row; rewatch is now triggered by long-
+  pressing the watched checkmark (already checked → long-press logs a
+  rewatch; rewatch count shown as a badge on the checkmark). Tapping the
+  checkmark while `rewatch_count > 0` decrements the count by one instead
+  of fully unwatching — fully unwatching requires tapping down to zero first
+- `title_view.py` episode rows: the separate rewatch button removed; long-
+  press on the checkmark logs a rewatch (badge shows the count). Episode
+  number badge replaces the rewatch button slot; each row is wrapped in a
+  `row_container` with `border_radius=8` for a cleaner separator
+- `title_view.py` info layout: genres now appear first (fastest "what is
+  this" scan), then the compact facts line, then ratings — previously
+  ratings led and genres came last
+- `title_view.py`: tracking controls (status dropdown, grade, rewatch, etc.)
+  now wrapped in a `SURFACE_CONTAINER_HIGHEST` card with `border_radius=12`
+  when the title is in the user's library; untracked "Add to Library" row
+  stays unstyled
+- `branding/__init__.py`: frame sets (`DRAW_LOGO_FRAMES`, `SPIN_LOGO_FRAMES`,
+  etc.) now lazy-loaded on first access via PEP 562 `__getattr__` instead
+  of decoded at import time; only the screens that actually need them pay
+  the decoding cost (cutting cold-boot import cost for logged-out sessions
+  that never reach those screens)
+
+### Fixed
+
+- `auth_views.py`'s `do_login`: the "Cannot reach {url} — check the server
+  address" error only names the configured backend URL once the secret
+  debug tap has already revealed `server_field`; otherwise a generic
+  "Cannot reach server — is the backend running?" is shown, so the
+  configured backend address isn't disclosed to a user who never opened
+  debug mode
+- `home_view.py`'s hero card and "also in progress" rows: the mark-watched
+  button/tooltip always read "Mark next episode watched", including for
+  films, and `watch_next_episode()` only ever sent `episodes_watched`
+  (transitioning to `completed` only when `eps >= total_episodes`, a
+  condition that's never true for a film since `total_episodes` is a
+  TV-show-only field) — so tapping it on a film silently incremented
+  `episodes_watched` forever without marking it watched. Now branches on
+  `item["media_type"]`: films show "Mark as watched" and send
+  `{"status": "completed"}` directly
+- `main.py` session restore: an HTTP 401 response (token explicitly rejected
+  by the server) now clears the saved token; a network/timeout error does not
+  — the token itself is likely still valid and clearing it would log out an
+  offline user who just can't reach the backend right now
+- `title_view.py`: scroll position lost whenever `episode_row()` toggled
+  a watch state and triggered a full `body.controls` rebuild (which resets
+  the scroll offset); pixel offset now tracked via `body.on_scroll` and
+  restored asynchronously after each rebuild via `body.scroll_to(duration=0)`
+- `episode_view.py`: episode label style now applied to the episode page's
+  title text (previously always showed the free-tier `1×05` format regardless
+  of premium subscription)
+- `serve_web.py`: `.env` file was loaded after `anti_abuse` was imported,
+  so `RENAR_INTERNAL_SECRET` (and other `RENAR_*` settings read at import
+  time) always read stale/missing values from the environment; load order
+  corrected — `load_dotenv` now runs before any `RENAR_*`-reading import
 
 ## [0.5.0] - 2026-07-18
 

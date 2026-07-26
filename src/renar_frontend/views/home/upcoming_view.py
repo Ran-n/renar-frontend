@@ -2,18 +2,34 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.507483
-Revised: 2026/07/19 03:24:53.211341
+Revised: 2026/07/21 09:51:27.636815
 
 Upcoming view: countdowns to next episodes and film releases (TV Time
-style). Future items load up front; scrolling up past the top of the list
-lazily pages in aired episodes / released films from /upcoming/history.
+style). Future items load up front; a generous window of aired episodes /
+released films is prefetched in the background too, from
+/upcoming/history, so the first "Load older" tap is instant — but nothing
+is spliced into the visible list until that tap, so the view always opens
+on today, not buried under history.
+
+Revealing/paging in history pushes today (and whatever the user is
+currently looking at) down by however tall the new content turns out to
+be — verified by hand that pixel-estimating that height (even accounting
+for Column spacing) is unreliable: two independent estimates landed at
+noticeably different, both wrong, resting positions with the exact same
+shortfall regardless of how long a settle delay was added first, which
+ruled out timing and pointed squarely at the estimate itself. So the
+inserted block is measured for real via Flet's on_size_change instead of
+guessed — see history_column below.
 """
 
+import asyncio
 import logging
 
 import flet as ft
 
 from api_client import ApiClient, ApiError
+from branding import animated_logo
+from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label
 from i18n import tr
 from views.lazy_list import fill_chunked
 from views.nav import build_navbar
@@ -22,9 +38,82 @@ from views.ui import handle_401, home_button, loading_row, poster_image
 
 _log = logging.getLogger(__name__)
 
-_TOP_PRELOAD_PX = 200  # start loading older history this close to the top
-_HISTORY_PAGE = 20
-_TODAY_KEY = "upcoming-today"  # scroll anchor at the history/future-items boundary
+# persisted across sessions, scoped per account like Library's filters
+_TYPE_KEY = "renar.upcoming.filter_type"
+_STATUS_KEY = "renar.upcoming.filter_status"
+# distinct from "not saved yet" (None) so an explicit "All" choice persists
+_ALL_SENTINEL = "__all__"
+
+# fetched once per status filter so ordinary scrolling through recent
+# history never triggers a prepend — only exhausting this window does
+_INITIAL_HISTORY_LIMIT = 100
+_HISTORY_PAGE = 20  # size of each subsequent explicit "Load older" tap
+_TOP_REVEAL_PX = 40  # reveal "Load older" once scrolled this close to the top
+# a plain Column builds every child eagerly (no windowing the way a real
+# ListView.builder gets); repeatedly tapping "Load older" during a long
+# session otherwise accumulates an unbounded number of Card+Image widgets
+# in memory, which is exactly the kind of thing that can make a whole app
+# grind to a halt on a real device even outside this screen. Cap it well
+# past what anyone would reasonably browse in one sitting.
+_MAX_HISTORY_ITEMS = 500
+
+# `scroll_to(scroll_key=...)` (Flutter's ensureVisible) proved unreliable —
+# `scroll_to(offset=...)`/`delta=...` (a plain ScrollController jump) is what
+# actually works.
+_LOAD_OLDER_ROW_EST_PX = 56  # rough height of the "Load older" row/spinner — a
+# single small element, so a rough estimate here is fine; unlike a 100-tile
+# history block, the error can't compound into anything noticeable
+# give up waiting for a size measurement — kept short: whatever's covering
+# the list stays up for this long in the worst case, and a multi-second
+# cover reads as the app having frozen, not as "still loading"
+_HISTORY_SIZE_SETTLE_TIMEOUT_S = 0.5
+# the insert-then-correct sequence below happens behind a spinner overlay
+# (see hide_overlay), so the user never sees the jump-then-snap in between —
+# just a brief, ordinary loading spinner. Fade duration for that overlay
+# appearing/disappearing.
+_FADE_MS = 90
+
+# same tab bar the Library view uses for its media-type filter — same
+# order, icons and `None`-for-"all" convention, for a consistent feel
+MEDIA_TYPES = [
+    (None, "All", ft.Icons.APPS),
+    ("film", "Films", ft.Icons.MOVIE),
+    ("tv_show", "TV Shows", ft.Icons.TV),
+]
+
+
+def _filter_keys(user_id: int | None) -> tuple[str, str]:
+    suffix = f".{user_id}" if user_id is not None else ""
+    return _TYPE_KEY + suffix, _STATUS_KEY + suffix
+
+
+async def save_upcoming_filters(api: ApiClient, media_type: str | None, status: str | None) -> None:
+    type_key, status_key = _filter_keys(api.user_id)
+    try:
+        prefs = ft.SharedPreferences()
+        await prefs.set(type_key, media_type or _ALL_SENTINEL)
+        await prefs.set(status_key, status or _ALL_SENTINEL)
+    except Exception:
+        # filters still apply this session; they just won't persist
+        _log.warning("could not save upcoming filters", exc_info=True)
+
+
+async def load_upcoming_filters(api: ApiClient) -> tuple[str | None, str | None] | None:
+    """`None` return means nothing was ever saved — caller keeps its own
+    hardcoded defaults rather than an explicit (possibly different) choice."""
+    type_key, status_key = _filter_keys(api.user_id)
+    try:
+        prefs = ft.SharedPreferences()
+        raw_type = await prefs.get(type_key)
+        raw_status = await prefs.get(status_key)
+    except Exception:
+        _log.warning("could not read saved upcoming filters — using defaults", exc_info=True)
+        return None
+    if raw_type is None and raw_status is None:
+        return None
+    media_type = None if raw_type in (None, _ALL_SENTINEL) else raw_type
+    status = None if raw_status in (None, _ALL_SENTINEL) else raw_status
+    return media_type, status
 
 
 def _countdown(days: int, _) -> tuple[str, str]:
@@ -61,21 +150,150 @@ def _countdown(days: int, _) -> tuple[str, str]:
 def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     selected_status: list[str | None] = ["watching"]
+    selected_media_type: list[str | None] = [None]
     # ALWAYS (not AUTO): AUTO only enables scroll physics once content already
     # overflows the viewport, so a short future-items list would give no way
-    # to even start the up-scroll gesture that pages in older history.
+    # to even start the up-scroll gesture that browses into history.
     items_column = ft.Column(spacing=8, scroll=ft.ScrollMode.ALWAYS, expand=True)
+    # a small floating pill (not a full-screen cover) shown near the top
+    # while history is inserted and the scroll corrected underneath — enough
+    # to mask the brief jump-then-snap without blanking out the whole list,
+    # which read as the app having broken/frozen
+    hide_overlay = ft.Container(
+        content=ft.Row(
+            [
+                animated_logo(32, page=page),
+                ft.Text(_("Loading…"), size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+            ],
+            spacing=10,
+            tight=True,
+        ),
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+        border_radius=24,
+        padding=ft.Padding(18, 8, 20, 8),
+        margin=ft.Margin(0, 12, 0, 0),
+        visible=False,
+        opacity=0,
+        animate_opacity=ft.Animation(_FADE_MS, ft.AnimationCurve.EASE_IN_OUT),
+    )
     future_entries: dict = {"items": []}
-    history: dict = {"before": None, "loading": False, "exhausted": False, "controls": []}
+    # premium-gated episode label style; re-derived from a fresh /auth/me on
+    # every load() (see home_view.py's equivalent comment) rather than
+    # trusted from a cache, so a lapsed subscription can't keep a premium
+    # format showing indefinitely for the life of the app process
+    episode_style_state: dict = {"style": DEFAULT_EPISODE_LABEL_STYLE, "rendered": DEFAULT_EPISODE_LABEL_STYLE}
+    history: dict = {
+        "before": None,
+        "loading": False,
+        "exhausted": False,
+        "controls": [],
+        "initial_fetched": False,
+        # whether history["controls"] have actually been spliced into
+        # items_column yet. Prefetching happens in the background regardless
+        # (so the first tap is instant), but nothing is inserted above today
+        # until the user asks for it — what matters is going forward, history
+        # is only there for curiosity, so the view opens on today by
+        # construction (index 0 is the load-older row, index 1 is today).
+        "revealed": False,
+        # the "Load older" row only becomes visible once the user actually
+        # scrolls up close to the top — see combined_on_scroll — instead of
+        # sitting there permanently
+        "load_older_seen": False,
+        # true for the duration of _apply_history_insert_hidden (fade out ->
+        # mutate -> measure -> scroll correct -> fade in). Guards against a
+        # rapid re-tap starting a second, overlapping transition before the
+        # first one finishes — found by inspection while chasing a report of
+        # the app becoming unresponsive after extended use: history["revealed"]
+        # used to only flip inside the *deferred* mutate() closure, so a tap
+        # landing in that window re-entered the reveal branch and ran two
+        # concurrent fades fighting over the same hide_overlay/history_column.
+        "transition_active": False,
+    }
+    # last pixel offset reported by on_scroll — lets a background data
+    # refresh restore roughly where the user was instead of snapping to 0
+    scroll_state: dict = {"pixels": 0.0}
+    # pixel offset of "today" from the top of the column, used by the "back
+    # to today" FAB — kept in sync with history_column's *measured* height
+    # (see on_history_size_change) every time history grows above it
+    today_offset: dict = {"px": float(_LOAD_OLDER_ROW_EST_PX)}
+    # last real rendered height Flet reported for history_column, and the
+    # asyncio.Event a pending insert is waiting on to learn the new one
+    history_measured: dict = {"height": 0.0}
+    history_settle: dict = {"event": None}
 
-    def tile(entry: dict) -> ft.Card:
-        # stable per-entry key so load_older can scroll back to the row that
-        # was on top before the older batch got prepended, instead of the
-        # list rebuild resetting the scroll offset to 0
+    def on_history_size_change(e: ft.LayoutSizeChangeEvent) -> None:
+        history_measured["height"] = e.height
+        today_offset["px"] = _LOAD_OLDER_ROW_EST_PX + e.height
+        evt = history_settle["event"]
+        if evt is not None:
+            evt.set()
+
+    # holds the revealed/paged-in history tiles (plus the "Today" divider, as
+    # its own last child) as ONE nested control, so inserting/prepending into
+    # it only ever changes ITS OWN size — which on_size_change reports
+    # precisely — instead of splicing loose tiles into items_column, where
+    # the only way to learn how much that grew the list would be to guess
+    history_column = ft.Column(spacing=8, controls=[], size_change_interval=0, on_size_change=on_history_size_change)
+
+    async def _show_hide_overlay(show: bool) -> None:
+        if show:
+            hide_overlay.visible = True
+            hide_overlay.opacity = 0
+            page.update()
+            hide_overlay.opacity = 1
+            page.update()
+        else:
+            hide_overlay.opacity = 0
+            page.update()
+        await asyncio.sleep(_FADE_MS / 1000)
+        if not show:
+            hide_overlay.visible = False
+            page.update()
+
+    async def _apply_history_insert_hidden(mutate) -> None:
+        # `mutate` inserts/prepends into history_column. Covers the list with
+        # a spinner overlay first, applies the change and its scroll
+        # correction underneath (out of sight), then uncovers it — so the
+        # user never sees the jump-then-snap in between, only a brief,
+        # ordinary-looking loading spinner. The uncover is in a `finally`: if
+        # anything below raises, the list must not get stuck hidden — that
+        # looks exactly like "nothing happens" on every subsequent
+        # interaction, including an unrelated one like the back-to-today FAB.
+        old_height = history_measured["height"]
+        await _show_hide_overlay(True)
+        try:
+            mutate()
+            render_load_older_row()
+            page.update()
+
+            evt = asyncio.Event()
+            history_settle["event"] = evt
+            try:
+                await asyncio.wait_for(evt.wait(), timeout=_HISTORY_SIZE_SETTLE_TIMEOUT_S)
+            except TimeoutError:
+                _log.warning("history_column size change didn't fire in time — scroll position may be off")
+            finally:
+                history_settle["event"] = None
+            delta = history_measured["height"] - old_height
+            if delta > 0:
+                await items_column.scroll_to(delta=delta, duration=0)
+        except Exception:
+            _log.warning("history insert failed mid-transition", exc_info=True)
+        finally:
+            await _show_hide_overlay(False)
+            history["transition_active"] = False
+
+    def tile(entry: dict) -> ft.Control:
+        if "_divider" in entry:
+            # marks the boundary between today's items and later ones — see
+            # render()'s `decorated` list; not a real /upcoming entry
+            return section_divider(entry["_divider"])
+        # stable per-entry key — still useful as a Flutter widget identity
+        # across rebuilds, even though scroll_key lookups aren't used anymore
         entry_key = f"upcoming-{entry['item_id']}-{entry['date']}-{entry.get('season')}-{entry.get('episode')}"
         leading = poster_image(api, entry.get("poster_url"), ft.Icons.MOVIE)
         if entry["media_type"] == "tv_show":
-            what = f"S{entry['season']:02d}E{entry['episode']:02d}" + (
+            what = format_episode_label(episode_style_state["style"], entry["season"], entry["episode"], page) + (
                 f" · {entry['episode_name']}" if entry.get("episode_name") else ""
             )
         else:
@@ -85,6 +303,39 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         def open_title(e, item_id=entry["item_id"]):
             page.session.store.set("title_ctx", {"item_id": item_id, "back": "/upcoming"})
             page.navigate("/title")
+
+        def open_row(e, entry=entry):
+            # same poster-vs-rest split as everywhere else in the app (see
+            # home_view.open_item/continuing_row): the poster (wrapped
+            # separately below, with its own on_click) always goes to the
+            # base title, the rest of the row goes to the specific episode.
+            # Films have no episode concept, so this just falls through to
+            # open_title — no distinction to make there.
+            if (
+                entry["media_type"] == "tv_show"
+                and entry.get("tmdb_id")
+                and entry.get("season") is not None
+                and entry.get("episode") is not None
+            ):
+                page.session.store.set(
+                    "episode_ctx",
+                    {
+                        "tmdb_id": entry["tmdb_id"],
+                        "item_id": entry["item_id"],
+                        "show_title": entry.get("title", "?"),
+                        "season": entry["season"],
+                        "episode": entry["episode"],
+                        "back": "/upcoming",
+                    },
+                )
+                page.navigate("/episode")
+            else:
+                open_title(e)
+
+        # nested Container gets its own tap target inside the ListTile, so
+        # tapping the poster stops there instead of bubbling out to the
+        # ListTile's own on_click below.
+        leading = ft.Container(content=leading, on_click=open_title, ink=True, border_radius=6)
 
         return ft.Card(
             key=entry_key,
@@ -98,16 +349,16 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
                     [ft.Text(label, size=14, weight=ft.FontWeight.BOLD, color=color)],
                     alignment=ft.MainAxisAlignment.CENTER,
                 ),
-                on_click=open_title,
+                on_click=open_row,
             ),
         )
 
-    def today_divider() -> ft.Control:
+    def section_divider(label: str) -> ft.Control:
         return ft.Container(
             content=ft.Row(
                 [
                     ft.Container(height=1, bgcolor=ft.Colors.OUTLINE_VARIANT, expand=True),
-                    ft.Text(_("Today"), size=11, color=ft.Colors.ON_SURFACE_VARIANT, weight=ft.FontWeight.W_500),
+                    ft.Text(label, size=11, color=ft.Colors.ON_SURFACE_VARIANT, weight=ft.FontWeight.W_500),
                     ft.Container(height=1, bgcolor=ft.Colors.OUTLINE_VARIANT, expand=True),
                 ],
                 spacing=8,
@@ -116,71 +367,155 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
 
     def cache_key() -> str:
-        return f"upcoming:{selected_status[0]}"
+        return f"upcoming:{selected_status[0]}:{selected_media_type[0]}"
+
+    def history_cache_key() -> str:
+        return f"upcoming_history:{selected_status[0]}:{selected_media_type[0]}"
 
     def reset_history() -> None:
         history["before"] = None
         history["loading"] = False
         history["exhausted"] = False
         history["controls"] = []
+        history["initial_fetched"] = False
+        history["revealed"] = False
+        history["load_older_seen"] = False
+        history_column.controls = []
+        history_measured["height"] = 0.0
+        today_offset["px"] = float(_LOAD_OLDER_ROW_EST_PX)
 
-    def load_older() -> None:
-        # loading is already latched True by combined_on_scroll before this
-        # runs (on a background thread) — latching it there, synchronously on
-        # the UI/event thread, is what prevents a burst of scroll events from
-        # dispatching several overlapping load_older() calls that each
-        # prepend their own batch and fight over the scroll-restore
+    # tapping it is the sole way older history ever gets prepended, so a
+    # deliberate, expected shift replaces the old auto-trigger-on-scroll that
+    # surprised users mid-gesture. Stays hidden (see combined_on_scroll)
+    # until the user actually tries to scroll up past the top, instead of
+    # permanently occupying space above "today".
+    load_older_row = ft.Container(padding=ft.Padding(0, 8, 0, 8), on_click=lambda e: None, visible=False)
+
+    def render_load_older_row() -> None:
+        if history["loading"]:
+            load_older_row.content = ft.Row(
+                [
+                    ft.ProgressRing(width=16, height=16, stroke_width=2),
+                    ft.Text(_("Loading…"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                ],
+                alignment=ft.MainAxisAlignment.CENTER,
+                spacing=8,
+            )
+            load_older_row.on_click = None
+        else:
+            load_older_row.content = ft.Row(
+                [
+                    ft.Icon(ft.Icons.HISTORY, size=16, color=ft.Colors.PRIMARY),
+                    ft.Text(_("Load older"), size=12, color=ft.Colors.PRIMARY, weight=ft.FontWeight.W_600),
+                ],
+                alignment=ft.MainAxisAlignment.CENTER,
+                spacing=8,
+            )
+            load_older_row.on_click = on_load_older_click
+        load_older_row.visible = history["load_older_seen"] and not history["exhausted"]
+
+    def fetch_more_history() -> None:
+        # runs on a background thread (dispatched from on_load_older_click)
+        # once the prefetched initial window is already revealed and
+        # exhausted — pages in the next batch beyond it
         try:
             entries = api.upcoming_history(
-                status_filter=selected_status[0], before=history["before"], limit=_HISTORY_PAGE
+                status_filter=selected_status[0],
+                media_type=selected_media_type[0],
+                before=history["before"],
+                limit=_HISTORY_PAGE,
             )
         except ApiError as err:
             history["loading"] = False
+            render_load_older_row()
+            page.update()
             handle_401(page, api, err)
             return
         except Exception:
-            _log.warning("could not load upcoming history page", exc_info=True)
+            _log.warning("could not load older upcoming history", exc_info=True)
             history["loading"] = False
+            render_load_older_row()
+            page.update()
             return
         if not entries:
             history["loading"] = False
             history["exhausted"] = True
+            render_load_older_row()
+            page.update()
             return
-        # the row currently on top of the loaded history (or the today
-        # anchor, if none loaded yet) — insert-and-restore instead of a full
-        # render() rebuild, which used to reset the scroll offset to 0 and
-        # visibly fling the list to the top on every page
-        anchor_key = history["controls"][0].key if history["controls"] else _TODAY_KEY
         # entries arrive most-recent-first; reverse to ascending order and
-        # prepend so the list stays chronological (oldest at the very top)
+        # prepend (right after the load-older row, which stays first) so the
+        # list stays chronological (oldest at the very top).
         new_tiles = [tile(e) for e in reversed(entries)]
         history["controls"] = new_tiles + history["controls"]
         history["before"] = entries[-1]["date"]
-        items_column.controls[0:0] = new_tiles
+        was_revealed = history["revealed"]
+        history["revealed"] = True
+        if len(history["controls"]) >= _MAX_HISTORY_ITEMS:
+            history["exhausted"] = True
+
+        def mutate():
+            if was_revealed:
+                history_column.controls[0:0] = new_tiles
+            else:
+                history_column.controls = new_tiles
+
+        history["loading"] = False
+        history["transition_active"] = True
+        page.run_task(_apply_history_insert_hidden, mutate)
+
+    def on_load_older_click(e) -> None:
+        if history["loading"] or history["exhausted"] or history["transition_active"]:
+            return
+        if history["controls"] and not history["revealed"]:
+            # the background prefetch already has the full initial window —
+            # reveal it instantly, no network round-trip needed. Inserted
+            # right after the (unmoving) load-older row, same as above.
+            # `revealed`/`transition_active` flip synchronously, before the
+            # deferred fade/mutate even starts, so a rapid re-tap lands in
+            # the `history["loading"]` branch below instead of re-entering
+            # this one and racing the first tap's own transition.
+            history["revealed"] = True
+            history["transition_active"] = True
+
+            def mutate():
+                history_column.controls = list(history["controls"])
+
+            page.run_task(_apply_history_insert_hidden, mutate)
+            return
+        history["loading"] = True
+        render_load_older_row()
         page.update()
-
-        async def restore_scroll():
-            # keep "loading" true until the correction lands so continued
-            # upward scrolling during the async scroll_to can't re-enter
-            # load_older() and stack another jump on top of this one
-            await items_column.scroll_to(scroll_key=anchor_key, duration=0)
-            history["loading"] = False
-
-        page.run_task(restore_scroll)
+        page.run_thread(fetch_more_history)
 
     def render(entries: list[dict]) -> None:
+        # fill_chunked below rebuilds items_column from scratch, which resets
+        # its scroll offset to 0 — capture where the user is now so it can be
+        # restored after the rebuild instead of flinging the list to the top
+        restore_offset = scroll_state["pixels"]
         future_entries["items"] = entries
-        prefix = list(history["controls"])
-        if prefix:
-            prefix.append(today_divider())
-        # invisible anchor at the history/future-items boundary so the
-        # "back to today" button has somewhere to scroll to, whether or not
-        # any history has been loaded yet
-        prefix.append(ft.Container(key=_TODAY_KEY, height=0))
+        render_load_older_row()
+        # history_column stays empty (zero height) until the user reveals it
+        # (see on_load_older_click) — index 0 is the load-older row, index 1
+        # is history_column, then the first future item — so with nothing
+        # revealed yet, the view opens on today by construction
+        prefix: list[ft.Control] = [load_older_row, history_column]
+        # entries are date-sorted ascending, so "today" (days_until == 0)
+        # entries, if any, are always a contiguous run at the very front —
+        # label that run "Today" and split it from the rest with "Coming up"
+        # so today doesn't blur into "next week"/"next month" at a glance.
+        # Always present (not tied to history being revealed) so it reads
+        # the same whether or not there's any history above it.
+        today_count = sum(1 for e in entries if e["days_until"] == 0)
+        decorated: list[dict] = list(entries)
+        if today_count > 0:
+            decorated.insert(0, {"_divider": _("Today")})
+            if today_count < len(entries):
+                decorated.insert(today_count + 1, {"_divider": _("Coming up")})
         fill_chunked(
             page,
             items_column,
-            entries,
+            decorated,
             tile,
             empty_state=ft.Container(
                 content=ft.Column(
@@ -200,22 +535,37 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
             prefix=prefix,
         )
         # fill_chunked owns on_scroll for the forward (future-items) chunk
-        # loading; wrap it so scrolling near the top also pages in older
-        # history without disturbing that bottom-loading behavior.
+        # loading; wrap it just to keep scroll_state current for the
+        # background-refresh restore below.
         forward_on_scroll = items_column.on_scroll
 
         def combined_on_scroll(e: ft.OnScrollEvent):
+            scroll_state["pixels"] = e.pixels
+            # close enough to the top that scrolling up another notch would
+            # be trying to reach history — that's the one moment "Load
+            # older" is actually relevant, so that's when it first appears
+            if not history["load_older_seen"] and e.pixels <= _TOP_REVEAL_PX:
+                history["load_older_seen"] = True
+                render_load_older_row()
+                page.update()
             if forward_on_scroll:
                 forward_on_scroll(e)
-            if e.pixels <= _TOP_PRELOAD_PX and not history["loading"] and not history["exhausted"]:
-                # latch synchronously here (not inside load_older) so the
-                # burst of on_scroll events a single upward gesture produces
-                # can't all pass this check before the dispatched thread
-                # actually starts running
-                history["loading"] = True
-                page.run_thread(load_older)
 
         items_column.on_scroll = combined_on_scroll
+
+        if restore_offset > 0:
+            # same guard as back_to_today: don't let this race a concurrent
+            # history-insert scroll correction — whichever lands last at the
+            # client wins either way, so make it always this one.
+            history["transition_active"] = True
+
+            async def restore_render_scroll():
+                try:
+                    await items_column.scroll_to(offset=restore_offset, duration=0)
+                finally:
+                    history["transition_active"] = False
+
+            page.run_task(restore_render_scroll)
 
     # newest load wins: rapid status-chip clicks fire overlapping fetches
     # (this endpoint can be slow), and without this a stale response would
@@ -224,15 +574,31 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def load():
         token = latest["token"] = object()
+        try:
+            user = api.me()
+            episode_style_state["style"] = (
+                user.get("episode_label_style", DEFAULT_EPISODE_LABEL_STYLE)
+                if user.get("is_premium")
+                else DEFAULT_EPISODE_LABEL_STYLE
+            )
+        except Exception:
+            _log.warning("could not refresh episode label style — using free default", exc_info=True)
         key = cache_key()
+        hkey = history_cache_key()
         cached = api.cache_get(key)
+        cached_history = api.cache_get(hkey)
+        if cached_history is not None and not history["controls"]:
+            history["controls"] = [tile(e) for e in reversed(cached_history)]
+            if cached_history:
+                history["before"] = cached_history[-1]["date"]
+            history["exhausted"] = len(cached_history) < _INITIAL_HISTORY_LIMIT
         if cached is not None:
             # the backend computation behind this endpoint can take well over
             # a minute on a large library — paint the last-known list instantly
             # instead of blocking the tab switch on a fresh round-trip
             render(cached)
         try:
-            entries = api.upcoming(status_filter=selected_status[0])
+            entries = api.upcoming(status_filter=selected_status[0], media_type=selected_media_type[0])
         except ApiError as err:
             if handle_401(page, api, err):
                 return
@@ -246,33 +612,129 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
                 items_column.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
                 page.update()
             return
-        changed = api.cache_set_changed(key, entries)
+        # the episode label style can flip between two loads even when the
+        # entries list itself doesn't (premium lapsing/renewing with no
+        # library change in between) — force the repaint in that case too,
+        # not just when cache_set_changed sees different entries
+        style_changed = episode_style_state["style"] != episode_style_state["rendered"]
+        episode_style_state["rendered"] = episode_style_state["style"]
+        changed = api.cache_set_changed(key, entries) or style_changed
+        if latest["token"] is not token:
+            return  # a newer click superseded this fetch — its own render wins
+
+        history_changed = False
+        if not history["initial_fetched"]:
+            # lock the "Load older" button out while the automatic initial
+            # window is in flight — a tap racing this fetch would splice its
+            # own page in with `before=None` too, duplicating entries
+            history["loading"] = True
+            try:
+                history_entries = api.upcoming_history(
+                    status_filter=selected_status[0],
+                    media_type=selected_media_type[0],
+                    limit=_INITIAL_HISTORY_LIMIT,
+                )
+            except ApiError as err:
+                history_entries = None
+                handle_401(page, api, err)
+            except Exception:
+                _log.warning("could not load initial upcoming history window", exc_info=True)
+                history_entries = None
+            history["loading"] = False
+            if history_entries is not None and latest["token"] is token:
+                history["initial_fetched"] = True
+                history_changed = api.cache_set_changed(hkey, history_entries)
+                history["controls"] = [tile(e) for e in reversed(history_entries)]
+                if history_entries:
+                    history["before"] = history_entries[-1]["date"]
+                history["exhausted"] = len(history_entries) < _INITIAL_HISTORY_LIMIT
+
         if latest["token"] is not token:
             return  # a newer click superseded this fetch — its own render wins
         if changed:
             render(entries)  # unchanged data keeps the rows already on screen
+        elif history_changed:
+            # history isn't shown until revealed, so a full rebuild would
+            # only cost a flicker for no visible change — just refresh the
+            # load-older row's exhausted/loading state
+            render_load_older_row()
+            page.update()
 
     def on_status_change(v):
+        page.run_task(save_upcoming_filters, api, selected_media_type[0], selected_status[0])
+        reset_history()
+        items_column.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
+    def on_media_type_tab(e: ft.ControlEvent):
+        selected_media_type[0] = MEDIA_TYPES[e.control.selected_index][0]
+        page.run_task(save_upcoming_filters, api, selected_media_type[0], selected_status[0])
         reset_history()
         items_column.controls = [loading_row(page)]
         page.update()
         page.run_thread(load)
 
     status_chips_holder = build_status_chip_bar(page, selected_status, on_status_change)
+    tabs_control = ft.Tabs(
+        length=len(MEDIA_TYPES),
+        selected_index=0,
+        on_change=on_media_type_tab,
+        content=ft.TabBar(tabs=[ft.Tab(label=_(label), icon=icon) for _value, label, icon in MEDIA_TYPES]),
+    )
+    media_type_tabs = ft.Container(content=tabs_control, clip_behavior=ft.ClipBehavior.HARD_EDGE)
 
     def back_to_today(e):
-        page.run_task(items_column.scroll_to, scroll_key=_TODAY_KEY, duration=300)
+        async def go():
+            try:
+                # a "Load older" transition (_apply_history_insert_hidden)
+                # issues its own scroll correction around the same time as
+                # ours if the tap lands mid-transition — whichever message
+                # reaches the client last wins, so without this wait our
+                # jump could get silently overwritten by that other one,
+                # looking like the button did nothing until it settles.
+                # Bounded so a stuck transition can't hang this forever.
+                for _ in range(20):  # ~1s max
+                    if not history["transition_active"]:
+                        break
+                    await asyncio.sleep(0.05)
+                await items_column.scroll_to(offset=today_offset["px"], duration=300)
+            except Exception:
+                _log.warning("back_to_today scroll_to failed", exc_info=True)
+
+        page.run_task(go)
 
     view = ft.View(
         route="/upcoming",
         appbar=ft.AppBar(leading=home_button(page, tooltip=_("Home")), title=ft.Text(_("Upcoming"))),
         navigation_bar=build_navbar(page, 2),
-        controls=[status_chips_holder, items_column],
+        controls=[
+            media_type_tabs,
+            status_chips_holder,
+            ft.Stack([items_column, hide_overlay], expand=True, alignment=ft.Alignment.TOP_CENTER),
+        ],
         floating_action_button=ft.FloatingActionButton(
             icon=ft.Icons.TODAY, tooltip=_("Back to today"), on_click=back_to_today
         ),
         padding=8,
     )
+
+    async def load_and_apply_filters():
+        # restore the last filters used on this account before the first
+        # fetch — avoids a flash of "watching"/"All" before the saved filter
+        # kicks in, and matches Library's own restore-then-fetch order
+        saved = await load_upcoming_filters(api)
+        if saved is not None:
+            media_type, status = saved
+            if media_type not in {v for v, _l, _i in MEDIA_TYPES}:
+                media_type = None
+            selected_media_type[0] = media_type
+            selected_status[0] = status
+            tabs_control.selected_index = next(i for i, (v, _l, _i) in enumerate(MEDIA_TYPES) if v == media_type)
+            status_chips_holder.content = status_chips_holder.rerender()
+            page.update()
+        page.run_thread(load)
+
     items_column.controls = [loading_row(page)]
-    page.run_thread(load)
+    page.run_task(load_and_apply_filters)
     return view

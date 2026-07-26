@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/18 00:00:00.000000
-Revised: 2026/07/19 04:03:19.007693
+Revised: 2026/07/21 09:51:28.152991
 
 About view: the story behind the name, the mark, and the palette.
 """
@@ -10,7 +10,17 @@ About view: the story behind the name, the mark, and the palette.
 import flet as ft
 
 from api_client import ApiClient
-from branding import LOGO_B64, LOGO_LIGHT_B64, drawing_logo, logo
+from branding import (
+    DRAW_LOGO_FRAMES,
+    DRAW_LOGO_FRAMES_LIGHT,
+    LOGO_B64,
+    LOGO_LIGHT_B64,
+    SPIN_LOGO_FRAMES,
+    SPIN_LOGO_FRAMES_LIGHT,
+    drawing_logo,
+    interactive_mark,
+    logo,
+)
 from i18n import tr
 from views.ui import back_button
 
@@ -91,22 +101,23 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:
     def section_divider() -> ft.Divider:
         return ft.Divider(height=1, thickness=1, color=ft.Colors.OUTLINE_VARIANT)
 
-    def lockup(b64: str | None, ground: str, caption: str) -> ft.Column:
+    def lockup(b64: str | None, draw_frames, spin_frames, ground: str, caption: str) -> ft.Column:
         return ft.Column(
             [
                 ft.Container(
-                    content=ft.Image(src=b64, width=48, height=48) if b64 else None,
-                    width=88,
-                    height=88,
+                    content=interactive_mark(b64, draw_frames, spin_frames, 176),
+                    height=184,
+                    padding=4,
                     bgcolor=ground,
-                    border_radius=10,
-                    border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                    border_radius=8,
                     alignment=ft.Alignment.CENTER,
+                    expand=True,
                 ),
                 ft.Text(caption, size=11, color=ft.Colors.ON_SURFACE_VARIANT, text_align=ft.TextAlign.CENTER),
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=6,
+            expand=True,
         )
 
     def swatch(color_pair: tuple[str, str], name: str, note: str) -> ft.Row:
@@ -233,11 +244,17 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:
                 ),
                 ft.Row(
                     [
-                        lockup(LOGO_B64, _DARK_GROUND, _("On dark")),
-                        lockup(LOGO_LIGHT_B64, _LIGHT_GROUND, _("On light")),
+                        lockup(LOGO_B64, DRAW_LOGO_FRAMES, SPIN_LOGO_FRAMES, _DARK_GROUND, _("On dark")),
+                        lockup(
+                            LOGO_LIGHT_B64,
+                            DRAW_LOGO_FRAMES_LIGHT,
+                            SPIN_LOGO_FRAMES_LIGHT,
+                            _LIGHT_GROUND,
+                            _("On light"),
+                        ),
                     ],
                     alignment=ft.MainAxisAlignment.CENTER,
-                    spacing=24,
+                    spacing=16,
                 ),
                 pair(
                     _("Open end — Ren"),

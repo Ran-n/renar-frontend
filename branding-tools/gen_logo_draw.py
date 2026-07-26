@@ -1,4 +1,10 @@
-"""Generates a "hand-drawn" reveal of the Renar spiral mark: the two orbit
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/21 08:41:57.117605
+Revised: 2026/07/21 09:51:25.613935
+
+Generates a "hand-drawn" reveal of the Renar spiral mark: the two orbit
 rings are on screen from frame one, the central dot pops in, then the line
 grows outward from the dot to the outer tip, then the whole thing holds
 before looping.
@@ -121,9 +127,7 @@ def render_frame(size, mark_rgba, ring_rgba, dot_rgba, bg_rgba, t):
 
         mark_layer = Image.new("RGBA", (S, S), (0, 0, 0, 0))
         ImageDraw.Draw(mark_layer).polygon(geom["polygon"], fill=mark_rgba)
-        revealed_mark = Image.composite(
-            mark_layer, Image.new("RGBA", (S, S), (0, 0, 0, 0)), mask
-        )
+        revealed_mark = Image.composite(mark_layer, Image.new("RGBA", (S, S), (0, 0, 0, 0)), mask)
         composited = Image.alpha_composite(composited, revealed_mark)
 
         # Redraw the dot on top: the reveal mask can eat into it near the

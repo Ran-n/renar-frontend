@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/07/19 04:06:31.667517
+Revised: 2026/07/26 20:50:28.002344
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -14,10 +14,10 @@ import time
 import flet as ft
 
 from api_client import ApiClient, ApiError
-from branding import animated_logo
-from branding.themes import accents
+from branding import animated_logo, needs_halo
+from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, accents, format_episode_label
 from i18n import get_lang, get_show_original_titles, tr
-from media_labels import STATUS_TRANSITIONS, TYPE_ICONS, status_label
+from media_labels import SHOW_ENDED_STATUSES, STATUS_TRANSITIONS, TYPE_ICONS, status_label
 from views.lazy_list import fill_chunked
 from views.nav import build_navbar
 from views.status_chips import build_status_chip_bar
@@ -29,6 +29,11 @@ _log = logging.getLogger(__name__)
 _TYPE_KEY = "renar.library.filter_type"
 _STATUS_KEY = "renar.library.filter_status"
 _FAV_KEY = "renar.library.filter_favorites"
+
+# session-only (not SharedPreferences): survives this view being torn down and
+# rebuilt when navigating to an item's detail page and back, so the query
+# isn't lost — doesn't need to outlive the app process like the filters above
+_SEARCH_SESSION_KEY = "library_search_text"
 
 
 def shown_title(page: ft.Page, item: dict) -> str:
@@ -83,18 +88,35 @@ STATUS_ACCENTS = {
 }
 
 
-def season_episode_label(item: dict) -> str | None:
-    """ "3×05" (season×episode), the universal SxE format — None when the
-    show has no season/episode position yet (want_to_watch, or watched only
-    through the coarse +1 flow before any Episode catalog data existed)."""
+def season_episode_label(item: dict, style: str, page: ft.Page) -> str | None:
+    """Season/episode label in the given (already premium-gated) format —
+    None when the show has no season/episode position yet (want_to_watch,
+    or watched only through the coarse +1 flow before any Episode catalog
+    data existed)."""
     season, episode = item.get("current_season"), item.get("current_episode")
     if season is None or episode is None:
         return None
-    return f"{season}×{episode:02d}"
+    return format_episode_label(style, season, episode, page)
 
 
 def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
+    # premium-gated display prefs (per-status color overrides, episode label
+    # style); defaults until load_premium_prefs() completes, so the first
+    # paint of a cold visit uses the free/theme defaults for one frame at most
+    status_colors_state: dict[str, object] = {"colors": {}, "episode_style": DEFAULT_EPISODE_LABEL_STYLE}
+
+    def load_premium_prefs() -> None:
+        try:
+            user = api.me()
+            premium = bool(user.get("is_premium"))
+            status_colors_state["colors"] = (user.get("status_colors") or {}) if premium else {}
+            status_colors_state["episode_style"] = (
+                user.get("episode_label_style", DEFAULT_EPISODE_LABEL_STYLE) if premium else DEFAULT_EPISODE_LABEL_STYLE
+            )
+        except Exception:
+            _log.warning("could not load premium display prefs — using free defaults", exc_info=True)
+
     selected_type: list[str | None] = [None]  # mutable holder for closures
     # "All" by default — the in-progress-first default moved to Home, so
     # landing on Library shows the actual catalog, not a watching queue.
@@ -106,15 +128,26 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     search_debounce = {"timer": None}
 
     def on_search_change(e):
+        page.session.store.set(_SEARCH_SESSION_KEY, e.control.value or "")
         if search_debounce["timer"] is not None:
             search_debounce["timer"].cancel()
         timer = threading.Timer(0.4, lambda: page.run_thread(refresh))
         search_debounce["timer"] = timer
         timer.start()
 
+    def clear_search(e):
+        if search_debounce["timer"] is not None:
+            search_debounce["timer"].cancel()
+        search_field.value = ""
+        page.session.store.set(_SEARCH_SESSION_KEY, "")
+        page.update()
+        page.run_thread(refresh)
+
     search_field = ft.TextField(
         hint_text=_("Search your library…"),
+        value=page.session.store.get(_SEARCH_SESSION_KEY) or "",
         prefix_icon=ft.Icons.SEARCH,
+        suffix=ft.IconButton(ft.Icons.CLOSE, icon_size=18, tooltip=_("Clear search"), on_click=clear_search),
         expand=True,
         border_radius=24,
         dense=True,
@@ -157,6 +190,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         selected_status[0] = None
         favorites_only[0] = False
         search_field.value = ""
+        page.session.store.set(_SEARCH_SESSION_KEY, "")
         tabs_control.selected_index = 0
         status_chips_holder.content = status_chips_holder.rerender()
         fav_filter_btn.icon = ft.Icons.FAVORITE_BORDER
@@ -435,7 +469,9 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             menu_items.append(
                 ft.PopupMenuItem(
                     icon=ft.Icons.SKIP_NEXT,
-                    content=_("Mark as {status}").format(status=_(status_label(item["media_type"], target_status))),
+                    content=_("Mark as {status}").format(
+                        status=_(status_label(item["media_type"], target_status, item.get("show_status")))
+                    ),
                     on_click=lambda e, it=item, s=target_status: set_status(it, s),
                 )
             )
@@ -461,8 +497,20 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             )
         )
 
-        accent_key = STATUS_ACCENTS.get(item["status"])
-        status_color = accents(page)[accent_key] if accent_key else ft.Colors.ON_SURFACE_VARIANT
+        # "completed" covers two different realities for a show: actually
+        # over, or just caught up on everything aired so far while it keeps
+        # airing — same status value (status_label already renders the
+        # latter as "Caught up"), so give it a distinct default accent too
+        # rather than looking identical to a truly finished show.
+        is_caught_up_airing = (
+            item["status"] == "completed"
+            and item["media_type"] == "tv_show"
+            and item.get("show_status")
+            and item["show_status"] not in SHOW_ENDED_STATUSES
+        )
+        accent_key = "aqua" if is_caught_up_airing else STATUS_ACCENTS.get(item["status"])
+        default_status_color = accents(page)[accent_key] if accent_key else ft.Colors.ON_SURFACE_VARIANT
+        status_color = status_colors_state["colors"].get(item["status"]) or default_status_color
 
         art = poster_image(
             api,
@@ -478,8 +526,10 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         # sub-label under the title: season×episode for a TV show mid-watch,
         # otherwise the coarse status word (Planned, Finished, ...)
-        se_label = item["media_type"] == "tv_show" and season_episode_label(item)
-        sub_label = se_label or _(status_label(item["media_type"], item["status"]))
+        se_label = item["media_type"] == "tv_show" and season_episode_label(
+            item, status_colors_state["episode_style"], page
+        )
+        sub_label = se_label or _(status_label(item["media_type"], item["status"], item.get("show_status")))
 
         bottom_stack: list[ft.Control] = [
             ft.Column(
@@ -567,11 +617,14 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                         bottom=12 if (progress is not None or is_finished) else 7,
                     ),
                     ft.Container(
-                        bgcolor=accents(page)["green"],
+                        bgcolor=status_color,
                         height=3,
                         left=0,
                         right=0,
                         bottom=0,
+                        border=ft.Border(top=ft.BorderSide(1, ft.Colors.with_opacity(0.5, ft.Colors.ON_SURFACE)))
+                        if needs_halo(status_color)
+                        else None,
                     )
                     if is_finished
                     else ft.Container(
@@ -580,6 +633,9 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                         left=0,
                         right=0,
                         bottom=0,
+                        border=ft.Border(top=ft.BorderSide(1, ft.Colors.with_opacity(0.5, ft.Colors.ON_SURFACE)))
+                        if needs_halo(status_color)
+                        else None,
                     )
                     if progress is not None
                     else ft.Container(height=3, left=0, right=0, bottom=0),
@@ -719,7 +775,12 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         fav_filter_btn.icon = ft.Icons.FAVORITE if favorites else ft.Icons.FAVORITE_BORDER
         fav_filter_btn.icon_color = ft.Colors.ERROR if favorites else None
         page.update()
-        page.run_thread(refresh)
+
+        def load_colors_then_refresh():
+            load_premium_prefs()  # ahead of refresh() so the first paint is already correct
+            refresh()
+
+        page.run_thread(load_colors_then_refresh)
 
     loading_overlay.visible = True
     page.run_task(load_and_apply_filters)

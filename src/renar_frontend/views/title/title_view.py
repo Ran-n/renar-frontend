@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/07/19 03:24:54.965585
+Revised: 2026/07/23 12:20:08.813327
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -20,6 +20,7 @@ from i18n import get_lang, tr
 from media_labels import SHOW_ENDED_STATUSES, show_status_label, status_options
 from views.title.backdrop_picker import open_backdrop_picker
 from views.title.comments_widget import build_comments
+from views.title.mark_earlier_dialog import open_mark_earlier_dialog, open_unmark_later_dialog
 from views.title.people_row import build_people_row
 from views.title.poster_picker import open_poster_picker
 from views.title.rating_dialog import open_rating_dialog
@@ -54,6 +55,14 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
     }
 
     body = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=18)
+    # build() replaces body.controls wholesale (new widget instances) on every
+    # refresh — e.g. an episode toggle's refresh_item_status() — which resets
+    # the scroll offset back to the top. Track the last pixel offset here and
+    # restore it after such a rebuild so marking episodes watched doesn't
+    # visibly move the screen (same technique as upcoming_view.py's history
+    # scroll restore).
+    scroll_state: dict = {"pixels": 0.0}
+    body.on_scroll = lambda e: scroll_state.__setitem__("pixels", e.pixels)
     summary_text = ft.Text(size=13, color=ft.Colors.PRIMARY)
     episodes_section = ft.Column(spacing=6)
     fav_button = ft.IconButton(ft.Icons.FAVORITE_BORDER, tooltip=_("Favorite"), visible=False)
@@ -161,6 +170,27 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             on_success=on_rewatched,
         )
 
+    def undo_rewatch_show(e):
+        # Long-press counterpart to rewatch_show: undoes one rewatch at a
+        # time. No client-side count to gate on here — the backend 404s
+        # ("No rewatch to undo") when there's nothing to remove, same as
+        # any other error surfaced through notify().
+        holder: dict = {}
+
+        def on_undone():
+            apply_summary(holder["s"])
+            notify(_('Undid the last rewatch of "{title}"').format(title=display_title()))
+            page.update()
+
+        run_action(
+            page,
+            api,
+            lambda: holder.__setitem__("s", api.undo_rewatch(state["item"]["id"])),
+            on_error=lambda msg: notify(msg, error=True),
+            unreachable_msg=_("Cannot reach server"),
+            on_success=on_undone,
+        )
+
     # ---------- episodes (TV shows — browsable even when not tracked) ----------
 
     def open_episode(ep: dict):
@@ -232,6 +262,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         episode_list = ft.Column(spacing=0)
         mark_all_btn = ft.IconButton()
+        mark_show_btn = ft.IconButton()
 
         def load_season(season_num: int):
             item = state["item"]
@@ -261,29 +292,201 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 key = (ep["season"], ep["episode"])
                 row_state = {"w": watched.get(key)}
 
+                # Long-pressing the checkmark once watched logs a rewatch
+                # (badge shows the count) instead of a third icon button
+                # crowding the row — tap keeps its one job (toggle watched).
                 check_btn = ft.IconButton(icon_size=24, visible=bool(item), tooltip=_("Mark watched"))
                 rate_btn = ft.IconButton(icon_size=20, visible=bool(item), tooltip=_("Rate"))
-                rewatch_btn = ft.IconButton(
-                    ft.Icons.REPLAY, icon_size=18, tooltip=_("Mark as rewatched"), visible=bool(item)
+                # Plain episode number, no "E" prefix — the badge itself
+                # already reads as "this is the episode index" from its
+                # shape/position, so the letter was redundant. Doubles (with
+                # row_container below) as an at-a-glance watched marker down
+                # the whole season list, not just a per-row icon.
+                number_badge = ft.Container(
+                    content=ft.Text(str(ep["episode"]), size=12, weight=ft.FontWeight.W_600),
+                    width=28,
+                    height=28,
+                    border_radius=8,
+                    alignment=ft.Alignment.CENTER,
                 )
+                row_container = ft.Container(border_radius=8, padding=ft.Padding(top=6, bottom=6, left=6, right=6))
 
                 def render():
                     w = row_state["w"]
+                    rw = (w or {}).get("rewatch_count") or 0
                     check_btn.icon = ft.Icons.CHECK_CIRCLE if w else ft.Icons.RADIO_BUTTON_UNCHECKED
                     check_btn.icon_color = ft.Colors.PRIMARY if w else ft.Colors.ON_SURFACE_VARIANT
-                    check_btn.tooltip = _("Mark unwatched") if w else _("Mark watched")
+                    if w is None:
+                        check_btn.tooltip = _("Mark watched")
+                    elif rw > 0:
+                        check_btn.tooltip = _("Tap to undo last rewatch · long-press to log another")
+                    else:
+                        check_btn.tooltip = _("Tap to unmark · long-press to log a rewatch")
+                    check_btn.badge = str(rw) if rw else None
                     rating = (w or {}).get("rating")
                     rate_btn.icon = ft.Icons.STAR if rating else ft.Icons.STAR_BORDER
                     rate_btn.icon_color = ft.Colors.PRIMARY if rating else ft.Colors.ON_SURFACE_VARIANT
                     rate_btn.badge = str(rating) if rating else None
                     rate_btn.tooltip = _("Your rating: {rating}/10").format(rating=rating) if rating else _("Rate")
                     rate_btn.disabled = w is None
-                    rewatch_btn.disabled = w is None
-                    rw = (w or {}).get("rewatch_count") or 0
-                    rewatch_btn.badge = str(rw) if rw else None
+                    number_badge.bgcolor = (
+                        ft.Colors.with_opacity(0.16, ft.Colors.PRIMARY) if w else ft.Colors.SURFACE_CONTAINER_HIGHEST
+                    )
+                    number_badge.content.color = ft.Colors.PRIMARY if w else ft.Colors.ON_SURFACE_VARIANT
+                    row_container.bgcolor = ft.Colors.with_opacity(0.05, ft.Colors.PRIMARY) if w else None
+
+                def mark_earlier_gap():
+                    # Offer to catch up any unwatched episodes before this
+                    # one — within the currently loaded season, and in every
+                    # earlier season too (fetched fresh here since only the
+                    # current season's episode list is loaded), so skipping
+                    # ahead into a new season doesn't leave gaps behind.
+                    current_gap = [
+                        prev
+                        for prev in eps
+                        if prev["episode"] < ep["episode"] and (ep["season"], prev["episode"]) not in watched
+                    ]
+
+                    earlier_gap: dict[int, list[int]] = {}
+                    if ep["season"] > 1:
+                        with ThreadPoolExecutor(max_workers=4) as pool:
+                            futures = {
+                                s: pool.submit(api.tmdb_season, tmdb_id(), s, get_lang(page))
+                                for s in range(1, ep["season"])
+                            }
+                            for s, fut in futures.items():
+                                try:
+                                    season_eps = fut.result()
+                                except Exception:
+                                    _log.warning(
+                                        "could not load season %d while checking earlier gaps", s, exc_info=True
+                                    )
+                                    continue
+                                missing = [e["episode"] for e in season_eps if (s, e["episode"]) not in watched]
+                                if missing:
+                                    earlier_gap[s] = missing
+
+                    total_gap = len(current_gap) + sum(len(v) for v in earlier_gap.values())
+                    if total_gap == 0:
+                        return
+
+                    def on_confirm():
+                        errors: list[int] = []
+
+                        def mark_all_gaps():
+                            for s, episodes in earlier_gap.items():
+                                try:
+                                    api.bulk_episodes(item["id"], s, episodes, watched=True)
+                                except Exception:
+                                    _log.warning("could not bulk-mark season %d", s, exc_info=True)
+                                    errors.append(s)
+                            if current_gap:
+                                try:
+                                    api.bulk_episodes(
+                                        item["id"],
+                                        ep["season"],
+                                        [prev["episode"] for prev in current_gap],
+                                        watched=True,
+                                    )
+                                except Exception:
+                                    _log.warning("could not bulk-mark season %d", ep["season"], exc_info=True)
+                                    errors.append(ep["season"])
+
+                        def on_done():
+                            refresh_summary()
+                            load_season(season_num)
+                            refresh_item_status()
+                            if errors:
+                                notify(_("Could not mark all earlier episodes — please try again"), error=True)
+
+                        run_action(
+                            page,
+                            api,
+                            mark_all_gaps,
+                            on_error=lambda msg: notify(msg, error=True),
+                            unreachable_msg=_("Cannot reach server"),
+                            on_success=on_done,
+                        )
+
+                    open_mark_earlier_dialog(page, total_gap, on_confirm)
+
+                def mark_later_gap():
+                    # Any episode already marked watched that comes after
+                    # this one — same season or any later season. No extra
+                    # fetch needed: `watched` already spans the whole show
+                    # (api.list_episodes isn't scoped to one season), unlike
+                    # the earlier-gap case which needs each season's full
+                    # episode list to know what's unwatched.
+                    later = [
+                        (s, e)
+                        for (s, e) in watched
+                        if (s, e) != (ep["season"], ep["episode"])
+                        and (s > ep["season"] or (s == ep["season"] and e > ep["episode"]))
+                    ]
+                    if not later:
+                        return
+
+                    def on_confirm():
+                        errors: list[int] = []
+
+                        def unmark_all_later():
+                            by_season: dict[int, list[int]] = {}
+                            for s, e in later:
+                                by_season.setdefault(s, []).append(e)
+                            for s, episodes in by_season.items():
+                                try:
+                                    api.bulk_episodes(item["id"], s, episodes, watched=False)
+                                except Exception:
+                                    _log.warning("could not bulk-unmark season %d", s, exc_info=True)
+                                    errors.append(s)
+
+                        def on_done():
+                            refresh_summary()
+                            load_season(season_num)
+                            refresh_item_status()
+                            if errors:
+                                notify(_("Could not unmark all later episodes — please try again"), error=True)
+
+                        run_action(
+                            page,
+                            api,
+                            unmark_all_later,
+                            on_error=lambda msg: notify(msg, error=True),
+                            unreachable_msg=_("Cannot reach server"),
+                            on_success=on_done,
+                        )
+
+                    open_unmark_later_dialog(page, len(later), on_confirm)
 
                 def toggle(e):
-                    now_watched = row_state["w"] is None
+                    w = row_state["w"]
+                    rw = (w or {}).get("rewatch_count") or 0
+
+                    if w is not None and rw > 0:
+                        # Already rewatched at least once — step down one
+                        # rewatch instead of jumping straight to fully
+                        # unwatched, so "unmark" can't silently erase a
+                        # rewatch count in one tap.
+                        holder: dict = {}
+
+                        def on_undone():
+                            row_state["w"] = {**w, "rewatch_count": rw - 1}
+                            watched[key] = row_state["w"]
+                            apply_summary(holder["s"])
+                            render()
+                            page.update()
+
+                        run_action(
+                            page,
+                            api,
+                            lambda: holder.__setitem__("s", api.undo_rewatch(item["id"], ep["season"], ep["episode"])),
+                            on_error=lambda msg: notify(msg, error=True),
+                            unreachable_msg=_("Cannot reach server"),
+                            on_success=on_undone,
+                        )
+                        return
+
+                    now_watched = w is None
                     holder: dict = {}
 
                     def on_toggled():
@@ -302,6 +505,10 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         render()
                         page.update()
                         refresh_item_status()
+                        if now_watched:
+                            mark_earlier_gap()
+                        else:
+                            mark_later_gap()
 
                     run_action(
                         page,
@@ -344,7 +551,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
                     open_rating_dialog(
                         page,
-                        _("Rate {name}").format(name=f"E{ep['episode']:02d} · {ep['name']}"),
+                        _("Rate {name}").format(name=f"{ep['episode']}. {ep['name']}"),
                         (row_state["w"] or {}).get("rating"),
                         save,
                     )
@@ -370,37 +577,39 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         on_success=on_rewatched,
                     )
 
+                def on_check_long_press(e):
+                    if row_state["w"] is not None:
+                        do_rewatch(e)
+
                 check_btn.on_click = toggle
+                check_btn.on_long_press = on_check_long_press
                 rate_btn.on_click = rate
-                rewatch_btn.on_click = do_rewatch
                 render()
-                return ft.Container(
-                    content=ft.Row(
-                        [
-                            check_btn,
-                            ft.GestureDetector(
-                                content=ft.Column(
-                                    [
-                                        ft.Text(
-                                            f"E{ep['episode']:02d} · {ep['name']}",
-                                            max_lines=1,
-                                            overflow=ft.TextOverflow.ELLIPSIS,
-                                        ),
-                                        ft.Text(ep.get("air_date") or "", size=11, color=ft.Colors.ON_SURFACE_VARIANT),
-                                    ],
-                                    spacing=0,
-                                ),
-                                expand=True,
-                                on_tap=lambda e, ep=ep: open_episode(ep),
-                                mouse_cursor=ft.MouseCursor.CLICK,
+                row_container.content = ft.Row(
+                    [
+                        check_btn,
+                        number_badge,
+                        ft.GestureDetector(
+                            content=ft.Column(
+                                [
+                                    ft.Text(
+                                        ep["name"],
+                                        max_lines=1,
+                                        overflow=ft.TextOverflow.ELLIPSIS,
+                                    ),
+                                    ft.Text(ep.get("air_date") or "", size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+                                ],
+                                spacing=0,
                             ),
-                            rewatch_btn,
-                            rate_btn,
-                        ],
-                        spacing=6,
-                    ),
-                    padding=ft.Padding(top=2, bottom=2),
+                            expand=True,
+                            on_tap=lambda e, ep=ep: open_episode(ep),
+                            mouse_cursor=ft.MouseCursor.CLICK,
+                        ),
+                        rate_btn,
+                    ],
+                    spacing=8,
                 )
+                return row_container
 
             def render_mark_all():
                 all_watched = bool(eps) and all((ep["season"], ep["episode"]) in watched for ep in eps)
@@ -432,15 +641,83 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     on_success=on_marked,
                 )
 
+            def render_mark_show():
+                # Whole-show toggle state comes from the item's own counters
+                # (already fetched, no extra request) rather than from every
+                # season's watched set, which isn't loaded at once anywhere.
+                total = item.get("total_episodes") if item else None
+                mark_show_btn.visible = bool(item) and bool(total)
+                if not mark_show_btn.visible:
+                    return
+                all_watched = (item.get("episodes_watched") or 0) >= total
+                mark_show_btn.icon = ft.Icons.DONE_ALL
+                mark_show_btn.icon_color = ft.Colors.PRIMARY if all_watched else ft.Colors.ON_SURFACE_VARIANT
+                mark_show_btn.tooltip = (
+                    _("Unmark whole show as watched") if all_watched else _("Mark whole show watched")
+                )
+                mark_show_btn.on_click = lambda e: mark_whole_show(not all_watched)
+
+            def mark_whole_show(watched_value: bool):
+                seasons_now = state["details"].get("seasons") or []
+
+                def do_mark():
+                    # One tmdb_season fetch + one bulk_episodes call per season,
+                    # in parallel — the seasons aren't cached anywhere except
+                    # the one currently on screen, so every other season's
+                    # episode list has to be fetched fresh to know what to mark.
+                    with ThreadPoolExecutor(max_workers=4) as pool:
+                        futures = {
+                            s["season"]: pool.submit(api.tmdb_season, tmdb_id(), s["season"], get_lang(page))
+                            for s in seasons_now
+                        }
+                        for season_num_, fut in futures.items():
+                            try:
+                                season_eps = fut.result()
+                            except Exception:
+                                _log.warning(
+                                    "could not load season %d while marking whole show", season_num_, exc_info=True
+                                )
+                                continue
+                            if not season_eps:
+                                continue
+                            api.bulk_episodes(
+                                item["id"], season_num_, [e["episode"] for e in season_eps], watched=watched_value
+                            )
+
+                def on_marked():
+                    refresh_summary()
+                    # refresh_item_status() must run first: it updates
+                    # state["item"]'s episodes_watched/total counters, and
+                    # load_season() snapshots state["item"] into the season
+                    # reload — reversed, mark_show_btn would render one step
+                    # stale until the next season switch.
+                    refresh_item_status()
+                    load_season(int(season_dd.value))
+
+                def on_mark_error(msg: str):
+                    notify(msg, error=True)
+                    refresh_item_status()
+                    load_season(int(season_dd.value))
+
+                run_action(
+                    page,
+                    api,
+                    do_mark,
+                    on_error=on_mark_error,
+                    unreachable_msg=_("Cannot reach server"),
+                    on_success=on_marked,
+                )
+
             mark_all_btn.visible = bool(item)
             if item:
                 render_mark_all()
+                render_mark_show()
             episode_list.controls = [episode_row(ep) for ep in eps]
             page.update()
 
         episodes_section.controls = [
             section(_("Episodes")),
-            ft.Row([season_dd, mark_all_btn]),
+            ft.Row([season_dd, mark_all_btn, mark_show_btn]),
             episode_list,
         ]
 
@@ -545,23 +822,27 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             page, api, backdrop_url, overlay_content=backdrop_overlay, edit_button=backdrop_edit_button
         )
 
-        # scores — Renar's own aggregate first, TMDB's second, both separate
-        # from the personal-facts line and from the user's own grade button.
-        vote = details.get("vote_average") or cat.get("vote_average")
-        ratings = state["ratings"]
-        score_chips = []
-        if ratings.get("average"):
-            score_chips.append(
-                ft.Text(
-                    _("★ {avg}/10 Renar · {count} ratings").format(avg=ratings["average"], count=ratings["count"]),
-                    size=13,
-                    weight=ft.FontWeight.W_600,
-                    color=ft.Colors.PRIMARY,
+        # ---------- info: what the title itself is ----------
+        # Genres first — the fastest "what kind of thing is this" scan —
+        # then the compact facts line, then ratings last, since a score is
+        # an opinion about the thing, not a fact describing it. All three
+        # stay outside the tracking card below: this is about the title,
+        # not about what the viewer has done with it.
+        genres = details.get("genres") or source.get("genres") or []
+        genre_chips = ft.Row(
+            [
+                ft.Container(
+                    content=ft.Text(g, size=12),
+                    padding=ft.Padding(left=10, right=10, top=4, bottom=4),
+                    bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                    border_radius=14,
                 )
-            )
-        if vote:
-            score_chips.append(ft.Text(f"TMDB {vote}", size=12, color=ft.Colors.ON_SURFACE_VARIANT))
-        scores_row = ft.Row(score_chips, spacing=14, visible=bool(score_chips))
+                for g in genres
+            ],
+            wrap=True,
+            spacing=6,
+            run_spacing=6,
+        )
 
         facts = []
         runtime = details.get("runtime_minutes") or source.get("runtime_minutes")
@@ -582,32 +863,34 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 facts.append(f"{translated} ({details['last_air_year']})")
             else:
                 facts.append(translated)
+        facts_text = ft.Text(" · ".join(facts), size=13, color=ft.Colors.ON_SURFACE_VARIANT, visible=bool(facts))
 
-        genres = details.get("genres") or source.get("genres") or []
-        genre_chips = ft.Row(
-            [
-                ft.Container(
-                    content=ft.Text(g, size=12),
-                    padding=ft.Padding(left=10, right=10, top=4, bottom=4),
-                    bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                    border_radius=14,
+        vote = details.get("vote_average") or cat.get("vote_average")
+        ratings = state["ratings"]
+        score_chips = []
+        if ratings.get("average"):
+            score_chips.append(
+                ft.Text(
+                    _("★ {avg}/10 Renar · {count} ratings").format(avg=ratings["average"], count=ratings["count"]),
+                    size=13,
+                    weight=ft.FontWeight.W_600,
+                    color=ft.Colors.PRIMARY,
                 )
-                for g in genres
-            ],
-            wrap=True,
-            spacing=6,
-            run_spacing=6,
-        )
-        spacer = ft.Container(height=6, visible=bool(genre_chips.controls))
+            )
+        if vote:
+            score_chips.append(ft.Text(f"TMDB {vote}", size=12, color=ft.Colors.ON_SURFACE_VARIANT))
+        scores_row = ft.Row(score_chips, spacing=14, visible=bool(score_chips))
 
-        # action area — the ONLY part that depends on ownership
+        # ---------- tracking: what the viewer has done with it ----------
         if item:
             status_dd = ft.Dropdown(
                 label=_("Status"),
                 value=item["status"],
                 width=170,
                 dense=True,
-                options=[ft.dropdown.Option(v, _(lbl)) for v, lbl in status_options(media_type())],
+                options=[
+                    ft.dropdown.Option(v, _(lbl)) for v, lbl in status_options(media_type(), show_status=show_status)
+                ],
                 on_select=lambda e: patch_item({"status": e.control.value}),
             )
 
@@ -628,7 +911,12 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 ),
                 on_click=rate_show,
             )
-            rewatch_show_btn = ft.IconButton(ft.Icons.REPLAY, tooltip=_("Mark as rewatched"), on_click=rewatch_show)
+            rewatch_show_btn = ft.IconButton(
+                ft.Icons.REPLAY,
+                tooltip=_("Tap to log a rewatch · long-press to undo the last one"),
+                on_click=rewatch_show,
+                on_long_press=undo_rewatch_show,
+            )
             action_controls = [
                 ft.Row([status_dd, grade_btn, rewatch_show_btn], alignment=ft.MainAxisAlignment.START, spacing=8)
             ]
@@ -661,7 +949,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 width=170,
                 dense=True,
                 options=[
-                    ft.dropdown.Option(v, _(lbl)) for v, lbl in status_options(media_type(), include_dropped=False)
+                    ft.dropdown.Option(v, _(lbl))
+                    for v, lbl in status_options(media_type(), include_dropped=False, show_status=show_status)
                 ],
             )
 
@@ -719,12 +1008,21 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 )
             )
 
+        # Contained in its own card only once it's a real tracking dashboard
+        # (status/grade/rewatch/progress) — the plain "add to library" row
+        # for an untracked title doesn't need the visual weight of a card.
+        tracking_area = (
+            ft.Container(content=action_area, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, border_radius=12, padding=14)
+            if item
+            else action_area
+        )
+
         info_column = [
-            scores_row,
-            ft.Text(" · ".join(facts), size=13, color=ft.Colors.ON_SURFACE_VARIANT, visible=bool(facts)),
             genre_chips,
-            spacer,
-            action_area,
+            facts_text,
+            scores_row,
+            ft.Container(height=10, visible=bool(genre_chips.controls or facts_text.visible or scores_row.visible)),
+            tracking_area,
         ]
         if backdrop:
             # poster + title already live inside the banner above; this block
@@ -767,6 +1065,13 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             )
         body.controls += [section(_("Comments")), cached["comments"]]
         page.update()
+
+        if scroll_state["pixels"] > 0:
+
+            async def restore_scroll():
+                await body.scroll_to(offset=scroll_state["pixels"], duration=0)
+
+            page.run_task(restore_scroll)
 
     # ---------- load ----------
 

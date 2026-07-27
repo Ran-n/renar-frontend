@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/26 23:41:23.840025 )
+[//]: # (+ Revised: 	2026/07/27 13:52:44.371670 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,44 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.7.1] - 2026-07-27
+
+### Added
+
+- `views/profile/import_view.py` (moved from `views/library/`, route renamed
+  `/import-tvtime` → `/import`, profile menu tile renamed "Import from TV
+  Time" → "Import"): a source picker now shown before the file dialog,
+  fetched from the new `GET /import/sources` and rendered as one card per
+  origin with its brand mark, so the account can restore a Renar-native
+  export (`.7z`, account migration/recovery) as well as migrate from TV
+  Time — the picked source travels back as `claimed_kind` on upload
+  (`ApiClient.import_data()`) and the backend cross-checks it against what
+  the file's contents actually are, rejecting a mismatch with a clear
+  "this looks like X, not Y" instead of guessing. Intro copy shortened into
+  a pill instead of an unconstrained centered paragraph, the "Import from"
+  caption replaced with a bordered fieldset card and an overlapping
+  "Source" pill label, source card corners rounded further, and Renar's/TV
+  Time's real logo marks now render bigger than their layout slot and bleed
+  outward from it (`_MARK_SLOT`, `_RENAR_MARK_SIZE`, `_TVTIME_MARK_SIZE`,
+  `_KIND_MARK_SIZE`) so the brand artwork stands out without growing the
+  card itself
+- `ApiClient.import_sources()`, `import_data()` (replaces `import_tvtime()`),
+  `import_status()` (replaces `import_tvtime_status()`) (`api_client.py`)
+
+### Changed
+
+- `branding.primary_button()`: `bgcolor`/`color` are now per-state
+  (`ft.ControlState.DISABLED` at 12%/38% opacity) instead of flat colors,
+  so a disabled button actually renders dimmed instead of looking identical
+  to an active one — affects every screen using `primary_button` (import,
+  export, auth, edit profile)
+- `ApiClient.download_export()` now returns `(filename, bytes)` instead of
+  just `bytes` — the export archive is `.7z` now (was `.zip`) and the
+  filename carries the build timestamp, both read from the server's
+  `Content-Disposition` header rather than hardcoded; `export_data_view.py`'s
+  save-to-disk flow passes the server-given filename through instead of a
+  fixed `renar-export.zip`
 
 ## [0.6.0] - 2026-07-26
 

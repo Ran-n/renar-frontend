@@ -109,7 +109,7 @@ premium_view = _view("premium.premium_view", "premium_view")
 home_progress_style_view = _view("home.home_progress_style_view", "home_progress_style_view")
 episode_label_style_view = _view("home.episode_label_style_view", "episode_label_style_view")
 library_status_colors_view = _view("library.library_status_colors_view", "library_status_colors_view")
-import_view = _view("library.import_view", "import_view")
+import_view = _view("profile.import_view", "import_view")
 export_data_view = _view("profile.export_data_view", "export_data_view")
 about_view = _view("profile.about_view", "about_view")
 
@@ -239,7 +239,7 @@ async def main(page: ft.Page):
         "/home-progress-style": home_progress_style_view,
         "/episode-label-style": episode_label_style_view,
         "/library-status-colors": library_status_colors_view,
-        "/import-tvtime": import_view,
+        "/import": import_view,
         "/export-data": export_data_view,
         "/about": about_view,
     }

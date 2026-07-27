@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/07/26 20:59:28.658302 )
+[//]: # (+ Revised: 	2026/07/27 13:50:25.344854 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -210,17 +210,22 @@ half of a gap tracked in renar-backend's `docs/backlog.md`.
   SMS-sending + verification-endpoint work landing first, and on the open
   question there of whether phone confirmation is required or optional.
 
-## TV Time import (`views/library/import_view.py`)
+## Import (`views/profile/import_view.py`)
 
-- **A lost/failed import is rendered as success.** `poll_status()`
-  ([import_view.py:30](../src/renar_frontend/views/library/import_view.py#L30))
-  treats any `finished: true` status with no `error` as a completed import
-  and shows "Import complete ✓". If the backend process restarts mid-import,
-  `/import/tvtime/status` falls back to `{"stage": "Never run", "finished":
-  true}` (no error, no summary) — which renders as success with all-zero
-  counts instead of prompting the user to retry. Needs the backend to
-  distinguish "never run" from "lost mid-run" (see corresponding backend
-  backlog entry) before this can be fixed correctly on this side.
+Moved from `views/library/` and reworked into a multi-source picker (Renar
+export restore, TV Time migration) backed by the backend's generalized
+`GET /import/sources` / `POST /import` / `GET /import/status` — see
+`renar-backend/docs/backlog.md`'s "Import system" section for the backend
+side.
+
+- **A lost/failed import is rendered as success — fixed.** `poll_status()`
+  (`import_view.py`) treats any `finished: true` status with no `error` as
+  a completed import and shows "Import complete ✓"; it already checks
+  `st.get("error")` and renders "Import failed: {error}" when present. The
+  backend's `GET /import/status` now distinguishes "never run" from
+  "lost mid-run" (an explicit "Import was interrupted by a server restart"
+  error) instead of the old fallback that looked identical to a genuine
+  never-run state, so this no longer misrenders as success.
 
 ## Planned features
 

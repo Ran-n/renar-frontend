@@ -439,6 +439,30 @@ GL = {
         "Dispoñible para toda conta — premium só afecta á rapidez coa que\n"
         "se atende unha solicitude, nunca a se podes exportar ou non."
     ),
+    # import (unified: backend auto-detects the origin)
+    "Restore a Renar export, or migrate from TV Time": "Restaura unha exportación de Renar ou migra desde TV Time",
+    "Import from:": "Importar desde:",
+    "Choose export file": "Escolle o ficheiro de exportación",
+    "Restoring profile settings": "Restaurando as preferencias de perfil",
+    "Importing library": "Importando a biblioteca",
+    "Restoring follows": "Restaurando os seguidos",
+    "Library entries added": "Elementos engadidos á biblioteca",
+    "Follows restored": "Seguidos restaurados",
+    "{n} entries already in your library": "{n} xa estaban na túa biblioteca",
+    "{n} follows already in place": "{n} seguidos xa estaban activos",
+    "{n} comments couldn't be reattached": "{n} comentarios non puideron religarse",
+    (
+        "Upload an export and Renar will recognize it automatically — no need to "
+        'pick a format yourself. Use a Renar export (.7z, from "Export your data") '
+        "to restore or migrate an account, or a TV Time GDPR export (.zip) to bring "
+        "in your shows, watch history, and comments from that app."
+    ): (
+        "Sube unha exportación e Renar recoñeceraa automaticamente: non fai falta "
+        'escoller o formato ti mesmo. Usa unha exportación de Renar (.7z, desde '
+        '"Exportar os teus datos") para restaurar ou migrar unha conta, ou unha '
+        "exportación GDPR de TV Time (.zip) para traer as túas series, historial de "
+        "visionado e comentarios desde esa aplicación."
+    ),
     # premium
     "Premium": "Premium",
     "Verified": "Verificado",
@@ -1188,6 +1212,30 @@ PT = {
         "de visualização), comentários e seus seguidores/seguidos.\n"
         "Disponível para toda conta — premium só afeta a rapidez com que\n"
         "um pedido é atendido, nunca se você pode exportar ou não."
+    ),
+    # import (unified: backend auto-detects the origin)
+    "Restore a Renar export, or migrate from TV Time": "Restaure uma exportação do Renar ou migre do TV Time",
+    "Import from:": "Importar de:",
+    "Choose export file": "Escolher ficheiro de exportação",
+    "Restoring profile settings": "A restaurar as definições de perfil",
+    "Importing library": "A importar a biblioteca",
+    "Restoring follows": "A restaurar os seguimentos",
+    "Library entries added": "Itens adicionados à biblioteca",
+    "Follows restored": "Seguimentos restaurados",
+    "{n} entries already in your library": "{n} já estavam na sua biblioteca",
+    "{n} follows already in place": "{n} seguimentos já estavam em vigor",
+    "{n} comments couldn't be reattached": "{n} comentários não puderam ser reanexados",
+    (
+        "Upload an export and Renar will recognize it automatically — no need to "
+        'pick a format yourself. Use a Renar export (.7z, from "Export your data") '
+        "to restore or migrate an account, or a TV Time GDPR export (.zip) to bring "
+        "in your shows, watch history, and comments from that app."
+    ): (
+        "Carregue uma exportação e o Renar vai reconhecê-la automaticamente: não é "
+        'preciso escolher o formato você mesmo. Use uma exportação do Renar (.7z, de '
+        '"Exportar os seus dados") para restaurar ou migrar uma conta, ou uma '
+        "exportação GDPR do TV Time (.zip) para trazer as suas séries, histórico de "
+        "visualização e comentários dessa aplicação."
     ),
     # premium
     "Premium": "Premium",
@@ -1942,6 +1990,30 @@ ES = {
         "para toda cuenta — premium solo afecta a la rapidez con la que se\n"
         "atiende una solicitud, nunca a si puedes exportar o no."
     ),
+    # import (unified: backend auto-detects the origin)
+    "Restore a Renar export, or migrate from TV Time": "Restaura una exportación de Renar o migra desde TV Time",
+    "Import from:": "Importar desde:",
+    "Choose export file": "Elegir archivo de exportación",
+    "Restoring profile settings": "Restaurando los ajustes de perfil",
+    "Importing library": "Importando la biblioteca",
+    "Restoring follows": "Restaurando los seguidos",
+    "Library entries added": "Elementos añadidos a la biblioteca",
+    "Follows restored": "Seguidos restaurados",
+    "{n} entries already in your library": "{n} ya estaban en tu biblioteca",
+    "{n} follows already in place": "{n} seguidos ya estaban activos",
+    "{n} comments couldn't be reattached": "{n} comentarios no se pudieron reenlazar",
+    (
+        "Upload an export and Renar will recognize it automatically — no need to "
+        'pick a format yourself. Use a Renar export (.7z, from "Export your data") '
+        "to restore or migrate an account, or a TV Time GDPR export (.zip) to bring "
+        "in your shows, watch history, and comments from that app."
+    ): (
+        "Sube una exportación y Renar la reconocerá automáticamente: no hace falta "
+        'elegir el formato tú mismo. Usa una exportación de Renar (.7z, desde '
+        '"Exportar tus datos") para restaurar o migrar una cuenta, o una '
+        "exportación GDPR de TV Time (.zip) para traer tus series, historial de "
+        "visualización y comentarios desde esa aplicación."
+    ),
     # premium
     "Premium": "Premium",
     "Verified": "Verificado",
@@ -2693,6 +2765,29 @@ EO = {
         "komentoj, kaj viaj sekvantoj/sekvatoj. Disponebla por ĉiu konto —\n"
         "premio nur influas kiom rapide peto estas traktata, neniam ĉu vi\n"
         "povas eksporti aŭ ne."
+    ),
+    # import (unified: backend auto-detects the origin)
+    "Restore a Renar export, or migrate from TV Time": "Restarigu eksportaĵon de Renar, aŭ migru el TV Time",
+    "Import from:": "Importi de:",
+    "Choose export file": "Elekti eksportan dosieron",
+    "Restoring profile settings": "Restarigante profilajn agordojn",
+    "Importing library": "Importante la bibliotekon",
+    "Restoring follows": "Restarigante sekvatojn",
+    "Library entries added": "Bibliotekaj eroj aldonitaj",
+    "Follows restored": "Sekvatoj restarigitaj",
+    "{n} entries already in your library": "{n} jam estis en via biblioteko",
+    "{n} follows already in place": "{n} sekvatoj jam estis aktivaj",
+    "{n} comments couldn't be reattached": "{n} komentoj ne povis esti rekunligitaj",
+    (
+        "Upload an export and Renar will recognize it automatically — no need to "
+        'pick a format yourself. Use a Renar export (.7z, from "Export your data") '
+        "to restore or migrate an account, or a TV Time GDPR export (.zip) to bring "
+        "in your shows, watch history, and comments from that app."
+    ): (
+        "Alŝutu eksportaĵon kaj Renar rekonos ĝin aŭtomate: vi ne devas mem elekti "
+        'la formaton. Uzu eksportaĵon de Renar (.7z, de "Eksportu viajn datumojn") '
+        "por restarigi aŭ migri konton, aŭ GDPR-eksportaĵon de TV Time (.zip) por "
+        "alporti viajn spektaĵojn, spektohistorion kaj komentojn de tiu aplikaĵo."
     ),
     # premium
     "Premium": "Altkvalita",

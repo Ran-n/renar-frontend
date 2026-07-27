@@ -459,19 +459,28 @@ class ApiClient:
             params["before"] = before
         return self._request("GET", "/upcoming/history", params=params)
 
-    # ---------- tv time import ----------
+    # ---------- import (backend auto-detects the origin from file content) ----------
 
-    def import_tvtime(self, zip_bytes: bytes, filename: str) -> dict:
+    def import_sources(self) -> list[dict]:
+        """(kind, label) for every registered importer — feeds the "which
+        are you importing from?" picker shown before the file dialog."""
+        return self._request("GET", "/import/sources")
+
+    def import_data(self, file_bytes: bytes, filename: str, claimed_kind: str | None = None) -> dict:
+        """`claimed_kind` is the source the user picked; the backend cross-
+        checks it against what the file's contents actually detect as and
+        rejects a mismatch instead of trusting or silently overriding it."""
         resp = self._client.post(
-            "/import/tvtime",
-            files={"file": (filename, zip_bytes, "application/zip")},
+            "/import",
+            data={"claimed_kind": claimed_kind} if claimed_kind else None,
+            files={"file": (filename, file_bytes, "application/octet-stream")},
             headers=self._headers(),
             timeout=300,  # big uploads
         )
         return self._handle(resp)
 
-    def import_tvtime_status(self) -> dict:
-        return self._request("GET", "/import/tvtime/status")
+    def import_status(self) -> dict:
+        return self._request("GET", "/import/status")
 
     # ---------- personal data export (GDPR Art. 20) ----------
 
@@ -481,9 +490,12 @@ class ApiClient:
     def export_status(self) -> dict:
         return self._request("GET", "/export/data/status")
 
-    def download_export(self) -> bytes:
-        """Raw zip bytes for the finished export — bypasses _handle's JSON
-        decoding since the caller writes this straight to a file."""
+    def download_export(self) -> tuple[str, bytes]:
+        """(filename, raw archive bytes) for the finished export — bypasses
+        _handle's JSON decoding since the caller writes this straight to a
+        file. The filename (with its build timestamp) comes from the
+        server's Content-Disposition header rather than being hardcoded here,
+        since only the backend knows when the export was actually built."""
         resp = self._client.get("/export/data/download", headers=self._headers())
         if resp.status_code >= 400:
             try:
@@ -491,7 +503,8 @@ class ApiClient:
             except Exception:
                 detail = resp.text
             raise ApiError(resp.status_code, str(detail))
-        return resp.content
+        filename = resp.headers.get("content-disposition", "").split("filename=")[-1].strip('"') or "renar-export.7z"
+        return filename, resp.content
 
     def tmdb_season(self, tmdb_id: int, season_number: int, language: str = "en") -> list[dict]:
         return self._request(

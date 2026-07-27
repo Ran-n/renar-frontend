@@ -108,8 +108,8 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
         download_btn.disabled = False
         page.update()
 
-    async def _save_to_disk(content: bytes) -> None:
-        path = await picker.save_file(file_name="renar-export.zip", src_bytes=content)
+    async def _save_to_disk(filename: str, content: bytes) -> None:
+        path = await picker.save_file(file_name=filename, src_bytes=content)
         if not (page.web or page.platform.is_mobile()) and path:
             try:
                 Path(path).write_bytes(content)
@@ -123,7 +123,7 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         def work():
             try:
-                content = api.download_export()
+                filename, content = api.download_export()
             except ApiError as err:
                 if handle_401(page, api, err):
                     return
@@ -135,7 +135,7 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
                 notify(_("Cannot reach server"), error=True)
                 _finish_download()
                 return
-            page.run_task(_save_to_disk, content)
+            page.run_task(_save_to_disk, filename, content)
 
         page.run_thread(work)
 

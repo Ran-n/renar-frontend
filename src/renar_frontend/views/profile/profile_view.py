@@ -367,16 +367,16 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                     ),
                     tile(ft.Icons.LOCK_OUTLINE, _("Change password"), open_change_password),
                     tile(
-                        ft.Icons.MOVE_TO_INBOX,
-                        _("Import from TV Time"),
-                        lambda e: page.navigate("/import-tvtime"),
-                        subtitle=_("Upload your GDPR export zip"),
-                    ),
-                    tile(
                         ft.Icons.DOWNLOAD_OUTLINED,
                         _("Export your data"),
                         lambda e: page.navigate("/export-data"),
                         subtitle=_("Download everything Renar stores about your account"),
+                    ),
+                    tile(
+                        ft.Icons.MOVE_TO_INBOX,
+                        _("Import"),
+                        lambda e: page.navigate("/import"),
+                        subtitle=_("Restore a Renar export, or migrate from TV Time"),
                     ),
                     switch_tile(
                         ft.Icons.HOME_OUTLINED,

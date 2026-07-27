@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/07/23 15:41:06.338842
+Revised: 2026/07/27 13:01:26.536186
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -471,7 +471,13 @@ def pulsing_logo(size: int, page=None) -> object:
 
 
 def primary_button(icon, tooltip: str, on_click=None, width: int = 320) -> object:
-    """Wide filled icon button used for a page's main action (log in, save…)."""
+    """Wide filled icon button used for a page's main action (log in, save…).
+
+    bgcolor/color are per-state (not flat values) so a disabled button
+    actually looks disabled — a flat color applies unchanged to every state,
+    including DISABLED, so `pick_btn.disabled = True` would otherwise render
+    identically to the active button.
+    """
     import flet as ft
 
     return ft.IconButton(
@@ -481,7 +487,15 @@ def primary_button(icon, tooltip: str, on_click=None, width: int = 320) -> objec
         width=width,
         height=48,
         style=ft.ButtonStyle(
-            bgcolor=ft.Colors.PRIMARY, color=ft.Colors.ON_PRIMARY, shape=ft.RoundedRectangleBorder(radius=8)
+            bgcolor={
+                ft.ControlState.DISABLED: ft.Colors.with_opacity(0.12, ft.Colors.ON_SURFACE),
+                ft.ControlState.DEFAULT: ft.Colors.PRIMARY,
+            },
+            color={
+                ft.ControlState.DISABLED: ft.Colors.with_opacity(0.38, ft.Colors.ON_SURFACE),
+                ft.ControlState.DEFAULT: ft.Colors.ON_PRIMARY,
+            },
+            shape=ft.RoundedRectangleBorder(radius=8),
         ),
         on_click=on_click,
     )

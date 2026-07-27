@@ -1,0 +1,685 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/07/27 00:00:00.000000
+Revised: 2026/07/27 13:21:21.476529
+
+One upload button for every import origin Renar understands (a Renar
+export, a TV Time GDPR export, and whatever gets added later) — the backend
+auto-detects which one a file is by its contents (routers/imports.py) and
+reports back which `kind` it ran, which is all this view needs to pick the
+right stage list/icons/result recap below. Adding a new origin here is one
+entry in KIND_STAGES/KIND_ICONS/KIND_RECAP (and, for its own visual mark,
+KIND_MARK — an unrecognized kind still gets a generic icon, so the picker
+never breaks for a source added only on the backend so far), not a new view.
+
+Before the file dialog, the user first taps which source they're importing
+from (GET /import/sources) — the tap travels back as `claimed_kind` on the
+upload, and the backend cross-checks it against what the file's contents
+actually detect as. This puts the responsibility of "which one is this" on
+the user (clearer errors than a silent guess) while the existing detection
+system still has final say: a mismatch is rejected, never silently trusted
+or silently overridden.
+
+assets/tvtime_logo.png: TV Time's own app icon mark, rasterized from
+https://commons.wikimedia.org/wiki/File:Logo_TV_Time.svg (CC BY-SA 4.0,
+uploader "Vegetapple"). Used here under nominative fair use — identifying a
+compatible import source, the same way apps show a "Sign in with Google"
+mark — not to imply endorsement by TV Time. Kept local to this view rather
+than in the shared branding/ package, which is Renar's own identity only.
+"""
+
+import base64
+import logging
+import time
+from pathlib import Path
+
+import flet as ft
+
+from api_client import ApiClient
+from branding import logo, primary_button
+from i18n import tr
+from views.ui import UPLOAD_DIR, run_action
+
+_log = logging.getLogger(__name__)
+
+_ASSETS = Path(__file__).resolve().parent.parent.parent / "assets"
+
+
+def _tvtime_logo_b64() -> str | None:
+    try:
+        return base64.b64encode((_ASSETS / "tvtime_logo.png").read_bytes()).decode()
+    except OSError:
+        _log.warning("tvtime_logo.png missing from assets", exc_info=True)
+        return None
+
+
+_TVTIME_LOGO_B64 = _tvtime_logo_b64()
+
+KIND_STAGES = {
+    "renar": [
+        "Restoring profile settings",
+        "Importing library",
+        "Importing comments",
+        "Restoring follows",
+    ],
+    "tvtime": [
+        "Matching shows",
+        "Importing episode history",
+        "Matching movies",
+        "Importing comments",
+        "Importing rewatches",
+    ],
+}
+
+KIND_ICONS = {
+    "renar": {
+        "Restoring profile settings": ft.Icons.TUNE,
+        "Importing library": ft.Icons.VIDEO_LIBRARY_OUTLINED,
+        "Importing comments": ft.Icons.CHAT_BUBBLE_OUTLINE,
+        "Restoring follows": ft.Icons.PEOPLE_OUTLINE,
+    },
+    "tvtime": {
+        "Matching shows": ft.Icons.VIDEO_LIBRARY_OUTLINED,
+        "Importing episode history": ft.Icons.HISTORY,
+        "Matching movies": ft.Icons.MOVIE_OUTLINED,
+        "Importing comments": ft.Icons.CHAT_BUBBLE_OUTLINE,
+        "Importing rewatches": ft.Icons.REPLAY,
+    },
+}
+
+# (icon, recap label, summary field) per kind — data-driven so a new origin
+# only needs an entry here, not a new recap-building function.
+KIND_RECAP = {
+    "renar": [
+        (ft.Icons.VIDEO_LIBRARY_OUTLINED, "Library entries added", "library_entries"),
+        (ft.Icons.PLAY_CIRCLE_OUTLINE, "Episodes recorded", "episodes"),
+        (ft.Icons.CHAT_BUBBLE_OUTLINE, "Comments imported", "comments"),
+        (ft.Icons.PEOPLE_OUTLINE, "Follows restored", "follows"),
+    ],
+    "tvtime": [
+        (ft.Icons.VIDEO_LIBRARY_OUTLINED, "Shows matched", "shows"),
+        (ft.Icons.PLAY_CIRCLE_OUTLINE, "Episodes recorded", "episodes"),
+        (ft.Icons.MOVIE_OUTLINED, "Movies matched", "movies"),
+        (ft.Icons.CHAT_BUBBLE_OUTLINE, "Comments imported", "comments"),
+        (ft.Icons.REPLAY, "Rewatches recorded", "rewatches"),
+    ],
+}
+
+# (translated-format extra-bits label, summary field) shown as a small line
+# under the recap card, per kind.
+KIND_EXTRA_BITS = {
+    "renar": [
+        ("{n} entries already in your library", "library_updated"),
+        ("{n} follows already in place", "follows_skipped"),
+        ("{n} comments couldn't be reattached", "comments_skipped"),
+    ],
+    "tvtime": [
+        ("{n} updated with new data", "updated"),
+        ("{n} already in your library", "skipped"),
+    ],
+}
+
+
+# Every source's mark sits in the same _MARK_SLOT-sized box so the cards
+# line up, but real brand artwork renders bigger than the slot and bleeds
+# outward from it (see _source_card) — the generic icon badge (no real
+# asset to show off) stays at the plain slot size.
+_MARK_SLOT = 56
+_RENAR_MARK_SIZE = 84
+_TVTIME_MARK_SIZE = 68
+_KIND_MARK_SIZE = {"renar": _RENAR_MARK_SIZE, "tvtime": _TVTIME_MARK_SIZE}
+
+
+def _icon_mark(icon: str) -> ft.Container:
+    """A Material icon inside a tinted circular badge, matching the visual
+    weight of Renar's real logo image below — a bare icon floating next to
+    a full-color PNG logo reads as an afterthought; this makes every
+    non-Renar source (which has no real brand asset available to embed —
+    see _source_mark) look like a deliberate, equally finished mark."""
+    return ft.Container(
+        width=_MARK_SLOT,
+        height=_MARK_SLOT,
+        border_radius=_MARK_SLOT // 2,
+        bgcolor=ft.Colors.with_opacity(0.15, ft.Colors.PRIMARY),
+        alignment=ft.Alignment.CENTER,
+        content=ft.Icon(icon, size=_MARK_SLOT * 0.55, color=ft.Colors.PRIMARY),
+    )
+
+
+def _source_mark(kind: str, page: ft.Page) -> ft.Control:
+    """Renar and TV Time both get their real app icon mark; anything else
+    gets a tinted Material-icon badge instead of a fabricated brand logo
+    Renar has no asset for — a plain icon + the name (from GET
+    /import/sources) is enough for the picker to do its job. An unrecognized
+    kind (a backend-only-so-far addition) still renders something sensible
+    instead of erroring the whole picker.
+    """
+    if kind == "renar":
+        mark = logo(_RENAR_MARK_SIZE, page)
+        if isinstance(mark, ft.Image):
+            mark.fit = ft.BoxFit.CONTAIN
+        return mark
+    if kind == "tvtime" and _TVTIME_LOGO_B64:
+        return ft.Image(
+            src=_TVTIME_LOGO_B64,
+            width=_TVTIME_MARK_SIZE,
+            height=_TVTIME_MARK_SIZE,
+            fit=ft.BoxFit.COVER,
+            border_radius=12,
+        )
+    if kind == "tvtime":
+        return _icon_mark(ft.Icons.LIVE_TV)
+    return _icon_mark(ft.Icons.UPLOAD_FILE)
+
+
+def _source_card(mark: ft.Control, label: str, selected: bool, on_click, mark_size: int = _MARK_SLOT) -> ft.Container:
+    bleed = (mark_size - _MARK_SLOT) / 2
+    mark_slot = ft.Stack(
+        [
+            ft.Container(
+                content=mark,
+                top=-bleed,
+                left=-bleed,
+                right=-bleed,
+                bottom=-bleed,
+            )
+        ],
+        width=_MARK_SLOT,
+        height=_MARK_SLOT,
+        clip_behavior=ft.ClipBehavior.NONE,
+    )
+    return ft.Container(
+        width=104,
+        padding=ft.Padding(left=12, right=12, top=20, bottom=18),
+        border_radius=24,
+        bgcolor=ft.Colors.PRIMARY_CONTAINER if selected else ft.Colors.SURFACE_CONTAINER_HIGHEST,
+        border=ft.Border.all(2, ft.Colors.PRIMARY) if selected else None,
+        ink=True,
+        on_click=on_click,
+        content=ft.Column(
+            [
+                mark_slot,
+                ft.Text(
+                    label,
+                    size=12,
+                    text_align=ft.TextAlign.CENTER,
+                    weight=ft.FontWeight.BOLD if selected else None,
+                ),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=16,
+        ),
+    )
+
+
+def _recap_row(icon, label: str, value: int) -> ft.Container:
+    return ft.Container(
+        padding=ft.Padding.symmetric(vertical=10),
+        content=ft.Row(
+            [
+                ft.Container(
+                    content=ft.Icon(icon, size=17, color=ft.Colors.PRIMARY),
+                    width=32,
+                    height=32,
+                    border_radius=16,
+                    bgcolor=ft.Colors.with_opacity(0.15, ft.Colors.PRIMARY),
+                    alignment=ft.Alignment.CENTER,
+                ),
+                ft.Text(label, size=13, expand=True),
+                ft.Text(f"{value:,}", size=16, weight=ft.FontWeight.BOLD),
+            ],
+            spacing=12,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+    )
+
+
+def import_view(page: ft.Page, api: ApiClient) -> ft.View:
+    _ = tr(page)
+    upload_status_text = ft.Text("", size=14)
+    overall_label = ft.Text(_("Overall progress"), size=12, color=ft.Colors.ON_SURFACE_VARIANT, visible=False)
+    overall_bar = ft.ProgressBar(value=0, visible=False)
+    result_column = ft.Column(spacing=12)
+    _PICK_TOOLTIP_IDLE = _("Choose a source above first")
+    _PICK_TOOLTIP_READY = _("Choose export file")
+    pick_btn = primary_button(ft.Icons.UPLOAD_FILE, _PICK_TOOLTIP_IDLE)
+    pick_btn.disabled = True
+    stage_list = ft.Column(spacing=2, visible=False)
+
+    # The source picker: one card per GET /import/sources entry, tap to pick.
+    # `chosen` is mutable so nested closures (select_source, start_import)
+    # can read/write the current pick without a `nonlocal` per function.
+    chosen: dict[str, str | None] = {"kind": None}
+    sources_row = ft.Row(spacing=10, wrap=True, alignment=ft.MainAxisAlignment.CENTER)
+    # A bordered "fieldset" card with the label as a pill overlapping its top
+    # edge, instead of a plain caption floating above the logo row — a bare
+    # line of text sitting on its own above unrelated-looking cards read as
+    # disconnected filler rather than a label for what's below it.
+    sources_field = ft.Container(
+        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+        border_radius=16,
+        padding=ft.Padding(left=14, right=14, top=22, bottom=14),
+        content=sources_row,
+    )
+    sources_label_pill = ft.Container(
+        bgcolor=ft.Colors.SURFACE,
+        padding=ft.Padding.symmetric(horizontal=10, vertical=2),
+        content=ft.Text(_("Source"), size=12, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE_VARIANT),
+    )
+    sources_section = ft.Stack(
+        [
+            sources_field,
+            ft.Container(content=sources_label_pill, top=-11, left=0, right=0, alignment=ft.Alignment.TOP_CENTER),
+        ],
+        clip_behavior=ft.ClipBehavior.NONE,  # Stack clips to its bounds by default, which cropped the
+        # pill label sitting at top=-11 half outside sources_field's own top edge.
+    )
+
+    # Populated once the kind is known (from the POST /import response, or
+    # from an in-progress/finished status found on load) — a stage's row
+    # list depends on which importer matched, so it can't be built upfront.
+    stage_rows: list[dict] = []
+
+    def build_stages(kind: str) -> None:
+        stage_rows.clear()
+        stage_list.controls.clear()
+        icons = KIND_ICONS.get(kind, {})
+        for stage_name in KIND_STAGES.get(kind, []):
+            icon_ctrl = ft.Icon(ft.Icons.RADIO_BUTTON_UNCHECKED, size=18, color=ft.Colors.ON_SURFACE_VARIANT)
+            label_ctrl = ft.Text(_(stage_name), size=13, color=ft.Colors.ON_SURFACE_VARIANT)
+            bar_ctrl = ft.ProgressBar(value=0, visible=False, height=3)
+            detail_ctrl = ft.Text("", size=11, color=ft.Colors.ON_SURFACE_VARIANT)
+            stage_rows.append({
+                "name": stage_name,
+                "icon": icon_ctrl,
+                "label": label_ctrl,
+                "bar": bar_ctrl,
+                "detail": detail_ctrl,
+            })
+            stage_list.controls.append(
+                ft.Container(
+                    padding=ft.Padding.symmetric(vertical=5, horizontal=8),
+                    content=ft.Row(
+                        [icon_ctrl, ft.Column([label_ctrl, bar_ctrl, detail_ctrl], spacing=2, expand=True)],
+                        spacing=10,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                )
+            )
+        for s in stage_rows:
+            s["_icon_name"] = icons.get(s["name"], ft.Icons.SYNC)
+
+    def set_stage(msg: str, error: bool = False):
+        upload_status_text.value = msg
+        upload_status_text.color = ft.Colors.ERROR if error else None
+        page.update()
+
+    def build_result(kind: str, s: dict, width: float) -> list:
+        header = ft.Row(
+            [
+                ft.Column(
+                    [
+                        ft.Container(
+                            content=ft.Icon(ft.Icons.CHECK, size=26, color=ft.Colors.ON_PRIMARY),
+                            width=44,
+                            height=44,
+                            border_radius=22,
+                            bgcolor=ft.Colors.PRIMARY,
+                            alignment=ft.Alignment.CENTER,
+                        ),
+                        ft.Text(_("Import complete"), size=20, weight=ft.FontWeight.BOLD),
+                    ],
+                    spacing=10,
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                )
+            ],
+            alignment=ft.MainAxisAlignment.CENTER,
+        )
+
+        recap_children: list = []
+        for i, (icon, label, field) in enumerate(KIND_RECAP.get(kind, [])):
+            if i:
+                recap_children.append(ft.Divider(height=1, thickness=1, color=ft.Colors.OUTLINE_VARIANT))
+            recap_children.append(_recap_row(icon, _(label), s.get(field, 0)))
+
+        recap_card = ft.Container(
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            border_radius=12,
+            padding=ft.Padding.symmetric(horizontal=14, vertical=2),
+            content=ft.Column(recap_children, spacing=0),
+        )
+
+        controls = [header, ft.Container(height=20), recap_card]
+
+        extra_bits = [_(label).format(n=s[field]) for label, field in KIND_EXTRA_BITS.get(kind, []) if s.get(field)]
+        if extra_bits:
+            controls.append(
+                ft.Text(
+                    " · ".join(extra_bits),
+                    size=12,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                    text_align=ft.TextAlign.CENTER,
+                )
+            )
+
+        if s.get("errors"):
+            controls.append(
+                ft.Container(
+                    bgcolor=ft.Colors.with_opacity(0.12, ft.Colors.ERROR),
+                    border_radius=8,
+                    padding=10,
+                    content=ft.Row(
+                        [
+                            ft.Icon(ft.Icons.ERROR_OUTLINE, size=16, color=ft.Colors.ERROR),
+                            ft.Text(
+                                _("{n} failed due to a server error, try re-running the import").format(n=s["errors"]),
+                                size=12,
+                                color=ft.Colors.ERROR,
+                                expand=True,
+                            ),
+                        ],
+                        spacing=8,
+                    ),
+                )
+            )
+
+        if s.get("unmatched"):
+            controls.append(
+                ft.Container(
+                    bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                    border_radius=8,
+                    padding=10,
+                    content=ft.Column(
+                        [
+                            ft.Text(
+                                _("Couldn't match ({n})").format(n=len(s["unmatched"])),
+                                size=13,
+                                weight=ft.FontWeight.W_600,
+                            ),
+                            ft.Text(
+                                _(
+                                    "These may not be on TMDB yet, or the title didn't match closely enough. "
+                                    "Try re-running the import later."
+                                ),
+                                text_align=ft.TextAlign.JUSTIFY,
+                                size=11,
+                                color=ft.Colors.ON_SURFACE_VARIANT,
+                            ),
+                            ft.Row(
+                                [ft.Chip(label=ft.Text(t, size=11)) for t in s["unmatched"]],
+                                wrap=True,
+                                spacing=4,
+                                run_spacing=4,
+                            ),
+                        ],
+                        spacing=6,
+                    ),
+                )
+            )
+
+        controls.append(ft.Container(height=24))
+        controls.append(
+            primary_button(
+                ft.Icons.VIDEO_LIBRARY, _("Go to library"), on_click=lambda e: page.navigate("/library"), width=width
+            )
+        )
+        return controls
+
+    def poll_status():
+        def safe_update() -> bool:
+            try:
+                page.update()
+                return True
+            except RuntimeError:
+                _log.info("import status poll stopped: session closed mid-update")
+                return False
+
+        upload_status_text.value = ""
+        overall_label.visible = True
+        overall_bar.visible = True
+        stage_list.visible = True
+        if not safe_update():
+            return
+
+        kind_seen: str | None = None
+        while view in page.views:
+            try:
+                st = api.import_status()
+            except Exception:
+                _log.warning("import status poll failed — retrying", exc_info=True)
+                time.sleep(3)
+                continue
+
+            kind = st.get("kind")
+            if kind and kind != kind_seen:
+                kind_seen = kind
+                build_stages(kind)
+                if not safe_update():
+                    return
+
+            stages = KIND_STAGES.get(kind_seen, [])
+            stage = st.get("stage") or ""
+            total = st.get("total") or 0
+            done = st.get("done") or 0
+            finished = st.get("finished")
+            idx_current = stages.index(stage) if stage in stages else -1
+
+            for i, s in enumerate(stage_rows):
+                if finished or i < idx_current:
+                    s["icon"].name = ft.Icons.CHECK_CIRCLE
+                    s["icon"].color = ft.Colors.PRIMARY
+                    s["label"].color = ft.Colors.ON_SURFACE
+                    s["label"].weight = None
+                    s["bar"].visible = False
+                    s["detail"].value = ""
+                elif i == idx_current:
+                    s["icon"].name = s["_icon_name"]
+                    s["icon"].color = ft.Colors.PRIMARY
+                    s["label"].color = ft.Colors.ON_SURFACE
+                    s["label"].weight = ft.FontWeight.BOLD
+                    s["bar"].visible = True
+                    s["bar"].value = (done / total) if total else None
+                    s["detail"].value = f"{done}/{total}" if total else ""
+                else:
+                    s["icon"].name = ft.Icons.RADIO_BUTTON_UNCHECKED
+                    s["icon"].color = ft.Colors.ON_SURFACE_VARIANT
+                    s["label"].color = ft.Colors.ON_SURFACE_VARIANT
+                    s["label"].weight = None
+                    s["bar"].visible = False
+                    s["detail"].value = ""
+
+            if idx_current >= 0 and stages:
+                fraction = (done / total) if total else 0
+                overall_bar.value = (idx_current + fraction) / len(stages)
+            elif finished and not st.get("error"):
+                overall_bar.value = 1
+            else:
+                overall_bar.value = 0
+
+            if not safe_update():
+                return
+            if finished:
+                overall_label.visible = False
+                overall_bar.visible = False
+                stage_list.visible = False
+                if st.get("error"):
+                    set_stage(_("Import failed: {error}").format(error=st["error"]), error=True)
+                    result_column.controls = []
+                    pick_btn.disabled = chosen["kind"] is None
+                    sources_section.visible = True
+                else:
+                    content_width = max(320, min(560, (page.width or 392) - 32))
+                    result_column.controls = build_result(kind_seen, st.get("summary") or {}, content_width)
+                    body.controls = [ft.Container(width=content_width, content=result_column)]
+                safe_update()
+                return
+            time.sleep(1)
+
+    loaded_sources: list[dict] = []
+
+    def rebuild_source_cards():
+        sources_row.controls.clear()
+        for s in loaded_sources:
+            kind, label = s["kind"], s["label"]
+            sources_row.controls.append(
+                _source_card(
+                    _source_mark(kind, page),
+                    label,
+                    chosen["kind"] == kind,
+                    on_click=lambda e, k=kind: select_source(k),
+                    mark_size=_KIND_MARK_SIZE.get(kind, _MARK_SLOT),
+                )
+            )
+
+    def select_source(kind: str):
+        chosen["kind"] = kind
+        rebuild_source_cards()
+        pick_btn.disabled = False
+        pick_btn.tooltip = _PICK_TOOLTIP_READY
+        page.update()
+
+    def start_import(raw: bytes, name: str):
+        pick_btn.disabled = True
+        sources_section.visible = False
+        result_column.controls = []
+        set_stage(_("Uploading…"))
+
+        def on_upload_error(msg: str):
+            set_stage(msg, error=True)
+            pick_btn.disabled = chosen["kind"] is None
+            sources_section.visible = True
+            page.update()
+
+        run_action(
+            page,
+            api,
+            lambda: api.import_data(raw, name, chosen["kind"]),
+            on_error=on_upload_error,
+            unreachable_msg=_("Cannot reach server"),
+            on_success=poll_status,
+        )
+
+    def on_upload(e: ft.FilePickerUploadEvent):
+        if e.error:
+            set_stage(_("Upload failed: {error}").format(error=e.error), error=True)
+            return
+        if e.progress == 1:
+            path = UPLOAD_DIR / e.file_name
+            try:
+                start_import(path.read_bytes(), e.file_name)
+            finally:
+                try:
+                    path.unlink()
+                except OSError:
+                    _log.warning("could not delete uploaded temp file %s", path, exc_info=True)
+
+    picker = ft.FilePicker(on_upload=on_upload)
+
+    async def pick_file(e):
+        files = await picker.pick_files(allow_multiple=False, allowed_extensions=["7z", "zip"])
+        if not files:
+            return
+        f = files[0]
+        if f.path:  # desktop
+            try:
+                start_import(Path(f.path).read_bytes(), f.name)
+            except OSError:
+                set_stage(_("Could not read that file"), error=True)
+        else:  # web upload
+            set_stage(_("Uploading…"))
+            try:
+                await picker.upload([ft.FilePickerUploadFile(upload_url=page.get_upload_url(f.name, 600), name=f.name)])
+            except Exception as exc:
+                set_stage(_("Upload error: {error}").format(error=exc), error=True)
+
+    pick_btn.on_click = pick_file
+
+    def load():
+        try:
+            sources = api.import_sources()
+        except Exception:
+            _log.warning("import sources load failed", exc_info=True)
+            sources = []
+        loaded_sources[:] = sources
+        rebuild_source_cards()
+
+        try:
+            st = api.import_status()
+        except Exception:
+            _log.warning("import status load failed", exc_info=True)
+            page.update()
+            return
+        if st.get("kind") and not st.get("finished", True):
+            pick_btn.disabled = True
+            sources_section.visible = False
+            build_stages(st["kind"])
+            page.update()
+            poll_status()
+        else:
+            page.update()
+
+    body = ft.Column(
+        [
+            ft.Container(height=12),
+            ft.Container(
+                width=72,
+                height=72,
+                border_radius=36,
+                bgcolor=ft.Colors.with_opacity(0.15, ft.Colors.PRIMARY),
+                alignment=ft.Alignment.CENTER,
+                content=ft.Icon(ft.Icons.MOVE_TO_INBOX, size=36, color=ft.Colors.PRIMARY),
+            ),
+            ft.Text(_("Import"), size=22, weight=ft.FontWeight.BOLD),
+            ft.Container(
+                width=340,
+                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                border_radius=20,
+                padding=ft.Padding.symmetric(horizontal=18, vertical=12),
+                content=ft.Text(
+                    _(
+                        "Pick where your export is from below, then upload the file. Renar checks "
+                        "it matches before importing anything, so a wrong guess never overwrites "
+                        "your library."
+                    ),
+                    text_align=ft.TextAlign.JUSTIFY,
+                    size=13,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                ),
+            ),
+            ft.Container(height=16),
+            sources_section,
+            ft.Container(height=16),
+            pick_btn,
+            upload_status_text,
+            ft.Container(height=8),
+            ft.Container(
+                width=360,
+                content=ft.Column(
+                    [
+                        overall_label,
+                        overall_bar,
+                        ft.Container(height=10),
+                        stage_list,
+                    ],
+                    spacing=4,
+                ),
+            ),
+        ],
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        scroll=ft.ScrollMode.AUTO,
+        expand=True,
+        spacing=8,
+    )
+
+    view = ft.View(
+        route="/import",
+        appbar=ft.AppBar(
+            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/profile")),
+            title=ft.Text(_("Import")),
+        ),
+        controls=[body],
+        padding=16,
+    )
+    page.run_thread(load)
+    return view

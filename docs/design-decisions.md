@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/07/21 16:15:28.458701 )
+[//]: # (+ Revised: 	2026/07/27 13:50:25.415758 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -909,7 +909,7 @@ stay directly under `views/`.
 |---|---|---|
 | `views/auth/` | `auth_views.py`, `welcome_view.py` | login/register and the first-launch tour change together with auth flow |
 | `views/home/` | `home_view.py`, `home_progress_style_view.py`, `explore_view.py`, `upcoming_view.py` | the "continue watching" hub and its discovery tabs; `home_progress_style_view` is tightly coupled to `home_view` (`progress_control` import) |
-| `views/library/` | `library_view.py`, `import_view.py` | library browsing + TV Time import; both work on the user's tracked item list |
+| `views/library/` | `library_view.py` | library browsing |
 | `views/title/` | `title_view.py`, `episode_view.py`, `image_pickers.py`, `backdrop_picker.py`, `episode_still_picker.py`, `poster_picker.py`, `comments_widget.py`, `people_row.py`, `rating_dialog.py` | all co-located because `comments_widget` and `people_row` are only ever imported by `title_view` and `episode_view`, and all three picker re-exports delegate directly to `image_pickers.py` |
 | `views/profile/` | `profile_view.py`, `edit_profile_view.py`, `user_profile_view.py` | own profile, edit, and public profile; all change with the user identity model |
 | `views/social/` | `social_view.py`, `notifications_view.py` | social feed and notification inbox; change together with follower/activity features |

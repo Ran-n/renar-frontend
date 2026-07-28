@@ -45,6 +45,10 @@ GL = {
     "Verified — you're human": "Verificado — non es un robot",
     "Verification not complete — try again": "Verificación incompleta — téntao de novo",
     "Cannot reach server — is the backend running?": "Non se pode conectar co servidor — está a funcionar o backend?",
+    "Too many attempts — please wait a moment and try again": (
+        "Demasiados intentos — agarda un momento e téntao de novo"
+    ),
+    "Access blocked — contact support if this persists": "Acceso bloqueado — contacta con soporte se persiste",
     "Create account": "Crear conta",
     "Register": "Rexistrarse",
     "Back to login": "Volver ao inicio de sesión",
@@ -849,6 +853,10 @@ PT = {
     "Verified — you're human": "Verificado — não é um robô",
     "Verification not complete — try again": "Verificação incompleta — tente novamente",
     "Cannot reach server — is the backend running?": ("Não foi possível ligar ao servidor — o backend está a correr?"),
+    "Too many attempts — please wait a moment and try again": (
+        "Demasiadas tentativas — aguarde um momento e tente novamente"
+    ),
+    "Access blocked — contact support if this persists": "Acesso bloqueado — contacte o suporte se isto persistir",
     "Create account": "Criar conta",
     "Register": "Registar",
     "Back to login": "Voltar ao início de sessão",
@@ -1655,6 +1663,10 @@ ES = {
     "Cannot reach server — is the backend running?": (
         "No se puede conectar con el servidor — ¿está funcionando el backend?"
     ),
+    "Too many attempts — please wait a moment and try again": (
+        "Demasiados intentos — espera un momento y vuelve a intentarlo"
+    ),
+    "Access blocked — contact support if this persists": "Acceso bloqueado — contacta con soporte si esto persiste",
     "Create account": "Crear cuenta",
     "Register": "Registrarse",
     "Back to login": "Volver al inicio de sesión",
@@ -2461,6 +2473,10 @@ EO = {
     "Verified — you're human": "Konfirmite — vi ne estas roboto",
     "Verification not complete — try again": "Nekompleta konfirmo — provu denove",
     "Cannot reach server — is the backend running?": "Ne eblas atingi la servilon — ĉu la servilo funkcias?",
+    "Too many attempts — please wait a moment and try again": (
+        "Tro da provoj — bonvolu atendi momenton kaj provu denove"
+    ),
+    "Access blocked — contact support if this persists": "Aliro blokita — kontaktu subtenon se tio daŭras",
     "Create account": "Krei konton",
     "Register": "Registriĝi",
     "Back to login": "Reen al ensaluto",

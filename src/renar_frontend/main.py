@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/07/23 16:17:08.123287
+Revised: 2026/07/28 21:24:37.438647
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -13,6 +13,7 @@ import logging
 import os
 import secrets
 import threading
+import time
 import warnings
 
 from dotenv import load_dotenv
@@ -45,6 +46,7 @@ warnings.filterwarnings(
 
 import flet as ft
 import flet_secure_storage as fss
+import httpx
 
 # Replace flet_web's default favicon/PWA icons/splash with ours on every
 # start, so a flet upgrade or fresh venv can't bring the Flet logo back.
@@ -65,6 +67,7 @@ from branding.themes import load_saved_theme
 from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
 from image_disk_cache import init as init_image_disk_cache
 from views.nav import ROUTES as TAB_ROUTES
+from views.ui import make_notifier
 
 
 def _view(module_path: str, attr: str):
@@ -286,6 +289,22 @@ async def main(page: ft.Page):
             # normal forward navigation — keep history so back can return to it
             page.views.append(view)
         page.update()
+        if api.token is not None:
+            # Start (or no-op if already running) the persistent events
+            # listener that pushes settings changes from other sessions —
+            # lazily kicked off here since this fires on both the first
+            # post-login navigation and every session-restore, without
+            # needing a separate hook into the login view.
+            page.run_task(listen_for_events)
+            # Fire-and-forget, throttled: a fallback in case the events
+            # stream above is down (proxy/firewall blocking SSE, backend
+            # restart) — catches account-setting changes made on another
+            # device that the push channel missed. Runs after page.update()
+            # so it can never swallow/interrupt the navigation that
+            # triggered it — if it ends up applying a new language, it does
+            # so as a second, separate re-render of the screen already
+            # reached.
+            page.run_task(check_remote_settings)
 
     page.on_route_change = route_change
 
@@ -333,23 +352,111 @@ async def main(page: ft.Page):
 
     page.on_view_pop = view_pop
 
-    # Coming back to the foreground (phone unlocked, window refocused): pick up
-    # a language change made on another device. The server is the source of
-    # truth for language, but it's only read at startup/login — an app kept
-    # alive in the background would otherwise show the old language until its
-    # process is killed.
-    async def refresh_lang_on_resume(e: ft.AppLifecycleStateChangeEvent):
-        if e.state != ft.AppLifecycleState.RESUME or api.token is None:
+    # Pick up account-level settings (language, show_original_titles) changed
+    # on another device. The server is the source of truth for these, but
+    # they're only read at startup/login by default — a session kept alive
+    # elsewhere would otherwise show stale values indefinitely. Throttled
+    # since it's triggered on every navigation (see below), not just resume.
+    _lang_check = {"last": 0.0, "in_flight": False, "seen": None}
+    _LANG_CHECK_MIN_INTERVAL_S = 15.0
+    # Every field the backend's update_profile()/premium's update_style()
+    # publish settings_changed for (see renar-backend's routers/auth.py and
+    # routers/premium.py) — a snapshot of these is compared across checks so
+    # *any* of them changing (not just language) rebuilds the visible
+    # screen, not just the ones with dedicated page state (language,
+    # show_original_titles).
+    _RENDERING_FIELDS = (
+        "language",
+        "theme",
+        "show_original_titles",
+        "home_hero_enabled",
+        "home_progress_style",
+        "episode_label_style",
+        "avatar",
+        "background",
+        "ring_color",
+        "name_color",
+        "home_season_color",
+        "home_series_color",
+        "status_colors",
+    )
+
+    async def check_remote_settings(force: bool = False):
+        if api.token is None or _lang_check["in_flight"]:
             return
+        now = time.monotonic()
+        if not force and now - _lang_check["last"] < _LANG_CHECK_MIN_INTERVAL_S:
+            return
+        _lang_check["in_flight"] = True
         try:
             user = await asyncio.to_thread(api.me)
         except Exception:
-            _log.warning("could not refresh language from server on resume", exc_info=True)
+            _log.warning("could not refresh account settings from server", exc_info=True)
             return
+        finally:
+            _lang_check["in_flight"] = False
+        _lang_check["last"] = time.monotonic()
         set_show_original_titles(page, bool(user.get("show_original_titles", False)))
         if user["language"] and user["language"] != get_lang(page):
             await apply_lang(page, user["language"], api.user_id)
+        snapshot = tuple(user.get(f) for f in _RENDERING_FIELDS)
+        previous, _lang_check["seen"] = _lang_check["seen"], snapshot
+        # previous is None on the very first check (nothing to compare against
+        # yet — the just-built startup view already reflects this snapshot)
+        if previous is not None and snapshot != previous:
             reload_views()
+
+    # Primary sync mechanism: a long-lived SSE connection to the backend's
+    # `GET /events` (see renar-backend's routers/events.py). Any other
+    # session that changes a rendering-affecting setting causes the backend
+    # to push a `settings_changed` event to every open session on the same
+    # account, which triggers an immediate (unthrottled) check_remote_settings
+    # — no navigation or app-resume needed on the receiving end. SSE over
+    # plain httpx rather than a WebSocket: the `websockets` package has no
+    # prebuilt wheels for this app's Android/iOS build targets (see the
+    # flet-web dependency-group comment above), while httpx is already a
+    # hard dependency and streams a chunked response the same way.
+    _events_listener = {"running": False}
+
+    async def listen_for_events():
+        if _events_listener["running"] or api.token is None:
+            return
+        _events_listener["running"] = True
+        backoff = 2.0
+        try:
+            while api.token is not None:
+                try:
+                    async with (
+                        httpx.AsyncClient(
+                            base_url=api.base_url,
+                            timeout=httpx.Timeout(connect=10, read=None, write=10, pool=10),
+                        ) as client,
+                        client.stream("GET", "/events", headers={"Authorization": f"Bearer {api.token}"}) as resp,
+                    ):
+                        if resp.status_code != 200:
+                            raise ApiError(resp.status_code, "could not open events stream")
+                        backoff = 2.0
+                        async for line in resp.aiter_lines():
+                            if not line.startswith("event:"):
+                                continue  # blank separator lines and ": heartbeat" comments
+                            event_type = line[len("event:") :].strip()
+                            if event_type == "settings_changed":
+                                await check_remote_settings(force=True)
+                except Exception:
+                    _log.info("events stream disconnected, retrying in %.0fs", backoff)
+                if api.token is None:
+                    break
+                await asyncio.sleep(backoff)
+                backoff = min(backoff * 2, 60.0)
+        finally:
+            _events_listener["running"] = False
+
+    # Phone unlocked / window refocused: mobile OSes reliably fire RESUME on
+    # this; desktop window managers don't always, so this alone isn't enough
+    # (see the route_change fallback below).
+    async def refresh_lang_on_resume(e: ft.AppLifecycleStateChangeEvent):
+        if e.state == ft.AppLifecycleState.RESUME:
+            await check_remote_settings(force=True)
 
     page.on_app_lifecycle_state_change = refresh_lang_on_resume
 
@@ -369,11 +476,23 @@ async def main(page: ft.Page):
                 page.navigate("/welcome")
             return
         except ApiError as err:
-            api.token = None
             if err.status_code == 401:
+                api.token = None
                 _log.info("saved session token is no longer valid — clearing it")
                 await secure_storage.remove(TOKEN_KEY)
+            elif err.status_code in (403, 429):
+                # IP-level block (ban/rate-limit), not a bad token — the
+                # token stays valid, so don't clear it; the user just needs
+                # to wait it out rather than log in again.
+                _log.info("could not restore saved session — %s: %s", err.status_code, err.detail)
+                make_notifier(page)(
+                    tr(page)("Too many attempts — please wait a moment and try again")
+                    if err.status_code == 429
+                    else tr(page)("Access blocked — contact support if this persists"),
+                    error=True,
+                )
             else:
+                api.token = None
                 _log.warning("could not restore saved session (server error %s)", err.status_code, exc_info=True)
         except Exception:
             # network/DNS/timeout — the token itself may still be valid, so

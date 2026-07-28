@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/07/23 12:20:08.813327
+Revised: 2026/07/28 12:30:46.034113
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -735,7 +735,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def open_poster_zoom(e):
         src = (state["item"] or state["catalog"]).get("poster_url") or state["details"].get("poster_url")
-        open_zoom_dialog(page, api, src, 430, size="w780", height=645)
+        open_zoom_dialog(page, api, src, 430, size="w780")
 
     def build():
         item, cat, details = state["item"], state["catalog"], state["details"]

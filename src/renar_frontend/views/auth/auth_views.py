@@ -259,6 +259,10 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
                 # password, which confirm_email_view reads (and needs, since
                 # /auth/confirm-email is credential- not token-based).
                 page.navigate("/confirm-email")
+            elif err.status_code == 429:
+                set_field_error(page, error_text, _("Too many attempts — please wait a moment and try again"))
+            elif err.status_code == 403:
+                set_field_error(page, error_text, _("Access blocked — contact support if this persists"))
             else:
                 set_field_error(page, error_text, err.detail)
         except Exception:

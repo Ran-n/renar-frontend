@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/07/23 08:34:32.768335
+Revised: 2026/07/28 13:35:28.496804
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -24,6 +24,37 @@ from views.nav import build_home_bottom_bar
 from views.ui import handle_401, home_button, loading_row, make_notifier, poster_image, run_action
 
 _log = logging.getLogger(__name__)
+
+# Rough pixel budget for how many "also in progress"/plain rows fit above the
+# fold, so a tall screen shows more than a short one instead of a fixed count
+# for everyone — the priority is landing "See full library" on screen with no
+# scroll needed. These are estimates (Flet gives no pre-layout measurement),
+# so `body`'s own scroll stays as the safety net for a screen shorter or a
+# row taller than assumed.
+_APPBAR_HEIGHT = 56
+_BOTTOM_BAR_HEIGHT = 80
+_BODY_VERTICAL_MARGIN = 6 + 12  # Container top padding + bottom safety cushion
+_HERO_HEIGHT = 190
+_LABEL_HEIGHT = 24  # "ALSO IN PROGRESS" container
+_ROW_HEIGHT = 76  # continuing_row: 60 poster + 8+8 padding
+_FOOTER_HEIGHT = 40  # "See full library" button
+_ROW_SPACING = 10  # matches body Column's own spacing
+_MAX_FETCH = 20  # ceiling so even a very tall screen never needs a refetch
+
+
+def _visible_row_count(page: ft.Page, hero_enabled: bool) -> int:
+    """How many "also in progress"/plain rows fit without scrolling, given
+    the current window height. Clamped so short screens still get at least
+    one row (hero can be cropped by the view's own scroll if truly tiny) and
+    tall ones never ask for more than `_MAX_FETCH` fetched items."""
+    available = (page.height or 850) - _APPBAR_HEIGHT - _BOTTOM_BAR_HEIGHT - _BODY_VERTICAL_MARGIN
+    if hero_enabled:
+        budget = available - _HERO_HEIGHT - _LABEL_HEIGHT - _FOOTER_HEIGHT - 2 * _ROW_SPACING
+        n = budget // (_ROW_HEIGHT + _ROW_SPACING)
+        return max(0, min(int(n), _MAX_FETCH - 1))
+    budget = available - _FOOTER_HEIGHT
+    n = budget // (_ROW_HEIGHT + _ROW_SPACING)
+    return max(1, min(int(n), _MAX_FETCH))
 
 
 def next_episode_label(item: dict, style: str, page: ft.Page) -> str | None:
@@ -194,7 +225,7 @@ def progress_control(style: str, season_progress, show_progress, season_color: s
         return _capsule_bar(season_progress, show_progress, season_color, series_color, height, track)
     if style == "chips":
         return _percent_chips(season_progress, show_progress, season_color, series_color)
-    size = 40 if context == "hero" else 34
+    size = 48 if context == "hero" else 34
     # hero: white trough against the dark backing circle. row: a trough tied
     # to the theme's own foreground, since the row's flat surface can be
     # light or dark depending on theme.
@@ -268,7 +299,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
             expand=True,
         )
         corner_poster = poster_image(
-            api, item.get("poster_url"), TYPE_ICONS.get(item["media_type"], ft.Icons.APPS), width=44, height=44
+            api, item.get("poster_url"), TYPE_ICONS.get(item["media_type"], ft.Icons.APPS), width=44, height=66
         )
         se = next_episode_label(item, prefs["episode_style"], page)
         meta_bits = [b for b in (se, item.get("next_episode_name")) if b]
@@ -327,7 +358,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
                         on_click=lambda e: open_detail(item["id"]),
                         ink=True,
                     ),
-                    ft.Container(content=ring_badge, top=12, left=68) if ring_badge is not None else ft.Container(),
+                    ft.Container(content=ring_badge, top=21, left=68) if ring_badge is not None else ft.Container(),
                     ft.Container(
                         content=ft.Row(
                             [
@@ -414,7 +445,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         meta = " · ".join(b for b in (se, ep_name) if b)
         art = ft.Container(
             content=poster_image(
-                api, item.get("poster_url"), TYPE_ICONS.get(item["media_type"], ft.Icons.APPS), width=40, height=52
+                api, item.get("poster_url"), TYPE_ICONS.get(item["media_type"], ft.Icons.APPS), width=40, height=60
             ),
             border_radius=6,
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
@@ -495,7 +526,12 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         "episode_style": DEFAULT_EPISODE_LABEL_STYLE,
     }
 
+    last_items: list[dict] = []
+    loaded = [False]
+
     def render(items: list[dict]) -> None:
+        last_items[:] = items
+        loaded[0] = True
         if not items:
             body.controls = [
                 ft.Container(
@@ -528,10 +564,11 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         refresh_ref = {"fn": lambda: None}
         refresh_ref["fn"] = lambda: page.run_thread(refresh)
+        n = _visible_row_count(page, hero_enabled[0])
 
         if hero_enabled[0]:
             controls: list[ft.Control] = [hero_card(items[0], refresh_ref["fn"])]
-            rest = items[1:6]
+            rest = items[1 : 1 + n]
             if rest:
                 controls.append(
                     ft.Container(
@@ -546,7 +583,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
                 )
                 controls.extend(continuing_row(it, refresh_ref["fn"]) for it in rest)
         else:
-            controls = [continuing_row(it, refresh_ref["fn"]) for it in items[:6]]
+            controls = [continuing_row(it, refresh_ref["fn"]) for it in items[:n]]
         controls.append(
             ft.Container(
                 content=ft.TextButton(_("See full library →"), on_click=lambda e: page.navigate("/library")),
@@ -585,11 +622,10 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
                     else DEFAULT_EPISODE_LABEL_STYLE
                 ),
             }
-            # 6 is the most this view ever renders (hero + 5 "also in
-            # progress", or up to 6 rows with the hero off) — matches the
-            # backend's now-default-limited list_media 1:1 instead of
-            # relying on it to hand back the whole library and slicing here.
-            items = api.list_media(status_filter="watching", order_by="last_watched", limit=6)
+            # _MAX_FETCH is the most this view could ever render (a very tall
+            # screen, hero off) — how many of these actually show is decided
+            # per-render by _visible_row_count, not by what's fetched here.
+            items = api.list_media(status_filter="watching", order_by="last_watched", limit=_MAX_FETCH)
         except ApiError as err:
             if handle_401(page, api, err):
                 return
@@ -624,6 +660,10 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         bottom_appbar=build_home_bottom_bar(page),
         controls=[ft.Container(content=body, padding=ft.Padding(left=12, right=12, top=6), expand=True)],
     )
+
+    # rotate/resize (or a desktop window drag) changes how many rows fit —
+    # re-render off the already-fetched list rather than refetching.
+    page.on_resize = lambda e: render(last_items) if loaded[0] else None
 
     body.controls = [loading_row(page)]
     page.run_thread(refresh)

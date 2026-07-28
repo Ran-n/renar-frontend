@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/07/21 09:51:28.659170
+Revised: 2026/07/28 13:09:48.730470
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -301,35 +301,30 @@ def poster_image(
     )
 
 
-def open_zoom_dialog(
-    page: ft.Page, api: ApiClient, src: str | None, width: int, size: str = "w1280", height: int | None = None
-) -> None:
+def open_zoom_dialog(page: ft.Page, api: ApiClient, src: str | None, width: int, size: str = "w1280") -> None:
     """Show `src` full-size in a dialog. Shared by every tap-to-zoom backdrop/poster.
 
-    `height` defaults to a 16:9 box (matches backdrops/stills, the two
-    existing callers); pass it explicitly for posters (2:3). A fixed-size,
-    themed-bgcolor Container behind the Image — same trick as `poster_image`
-    — means the dialog shows a properly sized placeholder immediately
-    instead of collapsing to a sliver while the full-res image is still
-    loading, and `error_content` keeps a failed/slow load from rendering as
-    a blank box with no feedback.
+    The actual TMDB image rarely matches a caller-guessed aspect ratio (16:9
+    for backdrops/stills, 2:3 for posters) exactly, so forcing the Image
+    into a fixed-size box with `BoxFit.CONTAIN` used to letterbox it,
+    padding the dialog out with empty themed-bgcolor bands that added no
+    value. Instead, only `width` is fixed and the height is left for Flet to
+    derive from the image's own aspect ratio, so the dialog hugs the image
+    exactly.
     """
     if not src:
         return
     big = api.poster_src(src, size=size)
     if not big:
         return
-    box_height = height if height is not None else round(width * 9 / 16)
     dialog = ft.AlertDialog(
         content=ft.Container(
             width=width,
-            height=box_height,
             border_radius=12,
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-            alignment=ft.Alignment.CENTER,
             content=ft.Image(
                 src=big,
+                width=width,
                 fit=ft.BoxFit.CONTAIN,
                 error_content=ft.Icon(ft.Icons.BROKEN_IMAGE, size=40),
             ),
@@ -497,15 +492,23 @@ def open_alternate_image_picker(
     alternates_label: str = "",
     no_alternates_label: str = "",
     load_error_label: str = "",
+    current_url: str | None = None,
     on_changed: Callable[[dict], None],
 ) -> None:
     """Premium-gated "pick an image" dialog: a grid of TMDB alternates and
     (optionally) an upload button and a "restore default" button. Shared by
     the poster, backdrop and episode-still pickers — they differ only in
     which endpoints they call and what they call the image, not in how the
-    dialog behaves."""
+    dialog behaves. `current_url`, when given, marks whichever alternate
+    tile matches it as the active one — compared by TMDB filename, not the
+    full URL, since the same underlying image is fetched at different size
+    buckets depending on context (e.g. a default episode still is `w300`
+    while this picker's own alternates are `original`)."""
     _ = tr(page)
     notify = make_notifier(page)
+
+    def _same_tmdb_image(url: str, other: str) -> bool:
+        return url.rsplit("/", 1)[-1] == other.rsplit("/", 1)[-1]
 
     def show_locked():
         from branding import premium_icon
@@ -527,10 +530,41 @@ def open_alternate_image_picker(
     def show_picker():
         holder: dict = {}
         status_text = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        buttons: list[ft.Control] = []
+        # (detector, its real tap handler) for every alternate tile — kept
+        # separate from the detector's own `on_tap` so set_busy() can blank
+        # it out and restore the exact same handler afterwards, without
+        # caring whether that tile is also the current-selection one (whose
+        # handler is already None and should stay that way).
+        tile_taps: list[tuple[ft.GestureDetector, Callable | None]] = []
+        busy_overlay = ft.Container(
+            content=loading_row(page),
+            alignment=ft.Alignment.CENTER,
+            bgcolor=ft.Colors.with_opacity(0.6, ft.Colors.SURFACE),
+            visible=False,
+        )
+        close_button = ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: page.pop_dialog())
 
         def set_status(msg: str, error: bool = False):
             status_text.value = msg
             status_text.color = ft.Colors.ERROR if error else ft.Colors.ON_SURFACE_VARIANT
+            page.update()
+
+        def set_busy(busy: bool):
+            # tiles/buttons stay disabled and the grid dims under a spinner
+            # for the whole round trip — otherwise the only feedback was a
+            # small status line, easy to miss, with nothing stopping a
+            # second tap while the first was still in flight.
+            busy_overlay.visible = busy
+            close_button.disabled = busy
+            for b in buttons:
+                b.disabled = busy
+            for detector, tap in tile_taps:
+                detector.content.opacity = 0.4 if busy else 1.0
+                detector.mouse_cursor = (
+                    ft.MouseCursor.BASIC if busy else (ft.MouseCursor.CLICK if tap else ft.MouseCursor.BASIC)
+                )
+                detector.on_tap = None if busy else tap
             page.update()
 
         def finish():
@@ -539,11 +573,17 @@ def open_alternate_image_picker(
             on_changed(holder["item"])
 
         def apply(call):
+            set_busy(True)
+
+            def on_error(msg: str):
+                set_busy(False)
+                set_status(msg, error=True)
+
             run_action(
                 page,
                 api,
                 lambda: holder.__setitem__("item", call()),
-                on_error=lambda msg: set_status(msg, error=True),
+                on_error=on_error,
                 unreachable_msg=_("Cannot reach server"),
                 on_success=finish,
             )
@@ -570,20 +610,65 @@ def open_alternate_image_picker(
                 grid_holder.controls = [ft.Text(load_error_label, color=ft.Colors.ERROR)]
                 page.update()
                 return
+            tile_taps.clear()
             tiles = []
             for a in alternates:
                 src = api.poster_src(a["preview_url"])
                 if not src:
                     continue
-                tiles.append(
-                    ft.GestureDetector(
-                        content=ft.Image(
-                            src=src, width=preview_width, height=preview_height, fit=ft.BoxFit.COVER, border_radius=8
-                        ),
-                        on_tap=lambda e, u=a["url"]: choose_tmdb(u),
-                        mouse_cursor=ft.MouseCursor.CLICK,
-                    )
+                is_current = current_url is not None and _same_tmdb_image(a["url"], current_url)
+                tap = None if is_current else (lambda e, u=a["url"]: choose_tmdb(u))
+                # A same-hue border competes with the photo's own colors and
+                # can vanish against a matching background (reported:
+                # invisible on a gold/yellow poster) — a solid-fill mat
+                # behind the image reads as a frame regardless of what's in
+                # the picture. The mat eats into the image's own box (rather
+                # than growing the tile) so every tile keeps the same
+                # footprint in the grid.
+                mat = 3 if is_current else 0
+                image = ft.Container(
+                    content=ft.Image(
+                        src=src,
+                        width=preview_width - 2 * mat,
+                        height=preview_height - 2 * mat,
+                        fit=ft.BoxFit.COVER,
+                        border_radius=6,
+                    ),
+                    border_radius=6,
                 )
+                if is_current:
+                    image = ft.Container(
+                        content=image,
+                        padding=mat,
+                        bgcolor=ft.Colors.PRIMARY,
+                        border_radius=8,
+                    )
+                detector = ft.GestureDetector(
+                    content=image,
+                    on_tap=tap,
+                    mouse_cursor=ft.MouseCursor.CLICK if tap else ft.MouseCursor.BASIC,
+                )
+                tile_taps.append((detector, tap))
+                if is_current:
+                    tiles.append(
+                        ft.Stack(
+                            [
+                                detector,
+                                ft.Container(
+                                    content=ft.Icon(ft.Icons.CHECK_CIRCLE, color=ft.Colors.PRIMARY, size=18),
+                                    bgcolor=ft.Colors.WHITE,
+                                    border_radius=999,
+                                    padding=2,
+                                    top=1,
+                                    right=1,
+                                ),
+                            ],
+                            width=preview_width,
+                            height=preview_height,
+                        )
+                    )
+                else:
+                    tiles.append(detector)
             grid.controls = tiles
             grid_holder.controls = (
                 [ft.Text(alternates_label, size=13, weight=ft.FontWeight.W_500), grid]
@@ -595,9 +680,13 @@ def open_alternate_image_picker(
         top_row = []
         if apply_upload is not None:
             pick_file = image_file_picker(page, upload_bytes, set_status, _)
-            top_row.append(ft.OutlinedButton(_("Upload image"), icon=ft.Icons.UPLOAD_FILE, on_click=pick_file))
+            upload_button = ft.OutlinedButton(_("Upload image"), icon=ft.Icons.UPLOAD_FILE, on_click=pick_file)
+            buttons.append(upload_button)
+            top_row.append(upload_button)
         if clear_custom is not None:
-            top_row.append(ft.OutlinedButton(restore_label, icon=ft.Icons.RESTORE, on_click=clear))
+            restore_button = ft.OutlinedButton(restore_label, icon=ft.Icons.RESTORE, on_click=clear)
+            buttons.append(restore_button)
+            top_row.append(restore_button)
 
         content = ([ft.Row(top_row, wrap=True, spacing=8)] if top_row else []) + [status_text]
         if tmdb_alternates is not None:
@@ -607,8 +696,15 @@ def open_alternate_image_picker(
 
         dialog = ft.AlertDialog(
             title=ft.Text(dialog_title),
-            content=ft.Column(content, tight=True, width=420, scroll=ft.ScrollMode.AUTO, height=460),
-            actions=[ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: page.pop_dialog())],
+            content=ft.Stack(
+                [
+                    ft.Column(content, tight=True, width=420, scroll=ft.ScrollMode.AUTO, height=460),
+                    busy_overlay,
+                ],
+                width=420,
+                height=460,
+            ),
+            actions=[close_button],
         )
         page.show_dialog(dialog)
 

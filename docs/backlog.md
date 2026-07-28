@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/07/28 09:51:59.433685 )
+[//]: # (+ Revised: 	2026/07/28 17:43:09.486730 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -84,6 +84,37 @@ half of a gap tracked in renar-backend's `docs/backlog.md`.
   place data, coordinates, images) or OpenStreetMap/Nominatim for
   landmark lookup; not yet researched in depth.
 
+## Multi-session sync
+
+- **Fixed — account settings now push live to every open session, instead
+  of relying on the receiving session to notice on its own.** Started as a
+  report that a language change on the phone wasn't reaching an open
+  desktop session at all. Root cause: the only cross-session refresh was
+  `refresh_lang_on_resume`, gated solely on `AppLifecycleState.RESUME` —
+  reliable on mobile (backgrounding/foregrounding) but not on desktop
+  window managers on refocus, so a desktop session could go its whole
+  lifetime without a single RESUME firing. (The earlier "tapping Stats
+  fixed it" report was coincidental: refocusing the desktop window is what
+  generated the RESUME event; the Stats tap just happened right after.)
+
+  A first pass added a throttled poll on every navigation as a desktop
+  fallback, but the owner wanted real push, not "eventually, on next
+  screen change." Final design: the backend (`renar-backend`'s new
+  `routers/events.py` + `events.py`) exposes `GET /events`, a
+  Server-Sent-Events stream per session, and `PATCH /auth/profile` /
+  `PATCH /premium/style` publish a `settings_changed` event to it after
+  committing. `main.py`'s `listen_for_events()` keeps one such stream open
+  per session and reacts within about a second — no navigation or resume
+  needed. The RESUME trigger and the throttled per-navigation poll both
+  stay in place as fallbacks for when the stream itself is down. Covers
+  language, theme, show_original_titles, home_hero_enabled,
+  home_progress_style, episode_label_style, avatar, background, and the
+  premium style picker's colors (ring/name/season/series/status) — not
+  general data (watch status, library, comments, notifications), which is
+  a separate, unaddressed problem. See `docs/design-decisions.md`'s
+  "Account settings sync across open sessions" entry for the full design
+  and why SSE rather than a WebSocket (Android/iOS wheel availability).
+
 ## Startup / loading screen
 
 - **Implemented splash doesn't match the designed artifact.** The
@@ -145,6 +176,78 @@ half of a gap tracked in renar-backend's `docs/backlog.md`.
   entries render a broken-image placeholder even though title/rating/"+"
   all render fine. Needs investigation: missing poster URL from the API, a
   failed image fetch, or no configured fallback image for that state.
+
+- **Tap-to-zoom poster/backdrop popup padded itself out with empty
+  bands — fixed.** Reported as the popup window growing bigger with visible
+  bands around the image that weren't part of it. Root cause:
+  `open_zoom_dialog` (`views/ui.py`) forced the image into a fixed-size box
+  guessed from the caller (16:9 for backdrops, a hardcoded 2:3 for posters)
+  with `BoxFit.CONTAIN` — any real TMDB image whose actual aspect ratio
+  didn't match that guess got letterboxed, with the gap filled by the box's
+  own themed background color. Fix: the dialog no longer forces a height:
+  only `width` is fixed and the `Image`'s height is left to Flet, so it
+  renders at the image's real aspect ratio and the dialog hugs it exactly,
+  with no leftover bands. `open_zoom_dialog`'s now-unused `height` parameter
+  was removed along with the one caller that passed it
+  (`title_view.py`'s `open_poster_zoom`).
+
+- **Changing a poster/backdrop gave no visible feedback while the change was
+  applying, and the current image wasn't marked as selected — fixed.** In
+  the "Change poster"/"Change backdrop"/"Change episode still" picker
+  (`open_alternate_image_picker` in `views/ui.py`, opened via
+  `image_pickers.py`): the alternates grid now takes a `current_url` param
+  and marks the matching tile with a primary-color border + check-circle
+  badge, disabling its own tap (already the active choice). Tapping any
+  other alternate, upload, or restore now dims the whole grid under the
+  brand spinner (`loading_row()` — not a generic `ProgressRing`, matching
+  every other loading state in the app) and disables every button/tile for
+  the duration of the request, instead of relying solely on the
+  easy-to-miss "Applying…" status line.
+
+  Making the "current" match actually fire needed a **renar-backend**
+  change, not just a frontend one: `item["custom_poster_url"]`/
+  `custom_backdrop_url` point at the backend's own re-hosted,
+  content-addressed copy (`/images/<hash>`), which has no relationship to
+  the TMDB CDN URL (`https://image.tmdb.org/t/p/...`) the alternates grid
+  compares against — direct string equality could never match, so the
+  first version of this fix silently never highlighted anything. Fixed by
+  adding `Image.source_url` (renar-backend, migration `40c05acfeddb`):
+  `image_row_for()` now records the TMDB URL an alternate was downloaded
+  from (uploads still have none), and `LibraryEntry` exposes it back out as
+  `custom_poster_source_url`/`custom_backdrop_source_url`
+  (`EpisodeCustomStill`'s equivalent rides along on `list_episodes`'
+  `custom_stills[].still_source_url`) — see renar-backend's
+  `docs/backlog.md`/CHANGELOG for the backend side. The frontend now
+  compares against *_source_url, not the re-hosted path.
+
+  Two follow-up rounds after the initial fix, both owner-reported against
+  the live app:
+
+  - **Contrast:** a same-hue primary-color border around the current tile
+    was invisible against a matching poster background (reported: a gold/
+    yellow poster). Replaced with a solid primary-color mat behind the
+    image (eats into the tile's own box rather than growing it, so the grid
+    stays aligned) and an opaque white backing circle behind the check
+    badge — visible regardless of the photo's own colors.
+  - **Default pick, and pre-existing custom picks:** `current_url` now
+    falls back to the item's actual on-screen poster/backdrop/still URL
+    when there's no custom override, so the *default* TMDB image
+    highlights too (not just a previously-chosen alternate) — matching is
+    also now by TMDB filename rather than the full URL, since a default
+    episode still is served at `w300` while this picker's own alternates
+    are `original`; comparing full URLs would've silently never matched
+    there even with a real source_url recorded. Separately, a **custom**
+    pick made *before* this feature existed has `source_url = NULL` with
+    no way to recover which TMDB URL it came from — reported as "doesn't
+    work for [an item] I edited before this change." Re-picking the same
+    alternate doesn't fix it on its own either: dedup finds the existing
+    (pre-fix) image row by content hash and returns early, never touching
+    its `source_url` — see renar-backend's `docs/design-decisions.md`
+    ("`images.source_url`: a best-effort provenance hint") for the
+    backfill-on-dedup-hit fix that makes re-picking work. Bottom line for
+    any custom pick made before this feature shipped: open the picker and
+    tap the alternate again once — the highlight then works on every
+    reopen after that.
 
 ## Features
 

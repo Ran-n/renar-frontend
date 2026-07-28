@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/07/27 13:50:25.415758 )
+[//]: # (+ Revised: 	2026/07/28 17:43:09.574248 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -47,6 +47,21 @@ left, and no further calls are made. `suffix` controls append once,
 after the real items are fully exhausted — used instead of tacking a
 trailing control onto `items` itself, since `load_more` results get
 appended to the end of `items` and would land past a control placed there.
+
+### Home view fetches a ceiling, but renders a height-derived count
+
+`home_view` fetches up to `_MAX_FETCH` (20) "watching" items, but only
+renders as many hero-adjacent/plain rows as `_visible_row_count` estimates
+will fit above the fold, given `page.height` and a set of measured/estimated
+row heights. It re-renders (not refetches) off the already-fetched list on
+`page.on_resize` — a rotate, window resize, or desktop drag changes how many
+rows fit without needing another round trip.
+
+**Why:** a fixed row count (previously 5/6) either wastes space on a tall
+screen or forces a scroll to reach "See full library" on a short one. Flet
+gives no pre-layout measurement, so the row/hero/footer heights are
+estimates rather than exact — `body`'s own scroll stays as the safety net
+for a screen shorter, or a row taller, than assumed.
 
 ### Per-view result cache: stale-while-revalidate, and no rebuild when fresh data is identical
 
@@ -644,20 +659,60 @@ the key, so adding a new UI string never requires touching the translation
 tables, and a missing translation degrades gracefully instead of showing a
 raw key like `library.title` to the user.
 
-### Language follows the account — devices re-read it on app resume
+### Account settings sync across open sessions — pushed via SSE, not polled
 
-The server's `language` field on the user is the source of truth: the app
-pushes it when the user picks a language and applies it at login/startup,
-and additionally re-fetches it whenever the app returns to the foreground
-(`on_app_lifecycle_state_change` → `RESUME`), reloading the visible view if
-it changed. `SharedPreferences` only caches it for the pre-login screens
-and offline starts.
+Changing a rendering-affecting account setting (language, theme,
+show_original_titles, home_hero_enabled, home_progress_style,
+episode_label_style, avatar, background, or any of the premium style
+picker's colors) on one device is pushed to every other currently-open
+session on the same account, which re-renders the screen it's showing
+within about a second — no navigation or app-resume required on the
+receiving end.
 
-**Why:** startup/login sync alone is not enough on mobile — Android keeps
-the app process alive in the background for long stretches, so a language
-changed on the desktop would not show up on the phone until its process was
-actually killed. Refreshing on resume covers the real flow (change on one
-device, then pick up the other) without any push channel.
+**How:** the backend (`renar-backend`'s `routers/events.py` +
+`events.py`) exposes `GET /events`, a Server-Sent-Events stream per
+session; `PATCH /auth/profile` and `PATCH /premium/style` publish a
+`settings_changed` event to it after committing. `main.py`'s
+`listen_for_events()` keeps one such stream open for the lifetime of the
+session (auto-reconnecting with backoff if it drops) and, on receiving the
+event, calls `check_remote_settings(force=True)` immediately: it re-fetches
+the profile, applies the language if it changed, and compares a snapshot of
+every rendering field listed above against the last-seen one — if *any*
+differ, it calls `reload_views()` to rebuild the screen currently on
+screen. `SharedPreferences` only caches the language for the pre-login
+screens and offline starts.
+
+A throttled fallback (`check_remote_settings(force=False)` from
+`route_change`, at most once per 15s) stays in place for when the SSE
+connection itself is unavailable (proxy blocking streaming responses,
+brief backend restart) — it runs *after* `page.update()` for the
+navigation already in flight so it can never swallow/interrupt the tap
+that triggered it; if it does find a change, that lands as a second,
+separate re-render of the screen already reached. `AppLifecycleState` →
+`RESUME` also forces an immediate check, for the same reason as before.
+
+**Why SSE, not a WebSocket:** the `websockets` package (needed for
+FastAPI's `WebSocket` support) has no prebuilt wheels for this app's
+Android/iOS build targets — the same class of problem the flet-web
+dependency-group comment above documents for `uvicorn[standard]`'s native
+extras. SSE is a plain streamed HTTP GET, so it works over `httpx`, a hard
+dependency already shipped on every platform.
+
+**Why polling wasn't enough on its own** (kept only as a fallback):
+startup/login sync alone doesn't help — Android keeps the app process
+alive in the background for long stretches, so a change made elsewhere
+wouldn't show up until the process was killed. `RESUME` alone isn't enough
+either: desktop window managers don't reliably fire
+`AppLifecycleState.RESUME` on window refocus, so a desktop session left
+open could go its entire lifetime without ever re-checking, and even the
+navigation-triggered poll only caught a change once a screen change
+happened to occur, or after up to 15s of throttling.
+
+**Not covered by this channel:** actual data — watch status, library
+additions, comments, notifications — none of that goes through `/events`.
+This is account-settings sync only; see `docs/backlog.md` for the
+data-sync gaps ("Watch Next" staleness, Explore's stale "added" state,
+etc.), which are a separate problem.
 
 ### Locale completeness is enforced by tests, not review
 
@@ -698,6 +753,38 @@ helper for button-triggered calls.
 loaders, and per-view copies of session policy drift (one forgetting the
 `api.logout()` would leave a dead token that keeps failing every request).
 One helper makes "what happens when a token expires" a single decision.
+
+### A 403/429 on session restore doesn't clear the saved token
+
+`main.py`'s startup check restores a saved session by calling the API with
+the stored token. A 401 means the token itself is invalid, so it's cleared
+(`secure_storage.remove(TOKEN_KEY)`). A 403 (banned/blocked) or 429
+(rate-limited) means the *request* was refused, not the token — clearing it
+would force a full re-login for a problem that has nothing to do with
+credentials. Both surface a notification instead and leave the token in
+place so the next attempt (after the block/limit clears) succeeds without
+the user having to log in again. `login_view` shows the same two messages
+for the equivalent responses to a fresh login attempt.
+
+### The alternates picker highlights the current pick via TMDB URL, not the re-hosted one
+
+`open_alternate_image_picker` (`views/ui.py`) takes a `current_url` and
+marks whichever grid tile matches it. The comparison is by TMDB filename
+(`_same_tmdb_image`), not full-URL equality, because the same underlying
+image is fetched at different size buckets in different contexts (e.g. a
+default episode still is `w300`, the picker's own alternates are
+`original`) — and because the app's own `custom_poster_url`/
+`custom_backdrop_url` point at the backend's re-hosted, content-addressed
+`/images/<hash>`, which has no relationship to a TMDB CDN URL at all.
+Matching those requires the backend to separately record which TMDB URL a
+custom image was picked from (`Image.source_url`, renar-backend) and hand
+it back out; see renar-backend's design-decisions.md for that side.
+
+**Why:** without a stable, comparable identity, "this is your current
+pick" either can't be shown or ends up brittle against server-side size
+changes. Filename comparison against the recorded source URL is the
+narrowest thing that's actually stable across those two directions of
+churn.
 
 ### Show production status is a fact, not a chip system
 

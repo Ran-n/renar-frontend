@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/07/22 17:09:33.798310
+Revised: 2026/07/28 13:09:48.905741
 
 Episode detail page: still image, synopsis, guest cast and comments.
 
@@ -44,6 +44,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         "eps": None,
         "watched_all": {},
         "custom_still_url": None,
+        "custom_still_source_url": None,
         "episode_style": DEFAULT_EPISODE_LABEL_STYLE,
     }
     body = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=18)
@@ -94,13 +95,23 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
 
             def on_still_changed(updated: dict):
                 state["custom_still_url"] = updated["still_url"]
+                state["custom_still_source_url"] = updated.get("still_source_url")
                 build()
 
             still_edit_button = corner_edit_button(
                 ft.Icons.IMAGE_OUTLINED,
                 _("Change episode still"),
                 lambda e: open_episode_still_picker(
-                    page, api, item_id, tmdb_id, season, episode, state["custom_still_url"], on_still_changed
+                    page,
+                    api,
+                    item_id,
+                    tmdb_id,
+                    season,
+                    episode,
+                    state["custom_still_url"],
+                    state["custom_still_source_url"],
+                    ep.get("still_url"),
+                    on_still_changed,
                 ),
                 top=10,
                 right=10,
@@ -444,19 +455,23 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             state["ep"] = next((e for e in eps if e["episode"] == episode), None)
 
             state["custom_still_url"] = None
+            state["custom_still_source_url"] = None
             if watched_future is not None:
                 try:
                     watched_data = watched_future.result()
                     state["watched_all"] = {(w["season"], w["episode"]): w for w in watched_data["watched"]}
                     state["watch"] = state["watched_all"].get((season, episode))
-                    state["custom_still_url"] = next(
+                    custom_still = next(
                         (
-                            s["still_url"]
+                            s
                             for s in watched_data.get("custom_stills", [])
                             if s["season"] == season and s["episode"] == episode
                         ),
                         None,
                     )
+                    if custom_still is not None:
+                        state["custom_still_url"] = custom_still["still_url"]
+                        state["custom_still_source_url"] = custom_still.get("still_source_url")
                 except Exception:
                     _log.warning("could not load watch history for item_id=%r", item_id, exc_info=True)
                     state["watch"] = None

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 00:00:00.000000
-Revised: 2026/07/17 14:34:49.458348
+Revised: 2026/07/28 13:09:48.815613
 
 Shared image-picker openers for poster, backdrop, and episode stills.
 
@@ -50,6 +50,11 @@ def open_poster_picker(page: ft.Page, api: ApiClient, item: dict, on_changed) ->
         alternates_label=_("Official posters"),
         no_alternates_label=_("No alternate posters found"),
         load_error_label=_("Could not load posters"),
+        # Falls back to the poster actually on screen (the default TMDB one,
+        # same URL shape as the alternates list) when there's no custom
+        # override yet, so the picker can highlight the default pick too —
+        # not just a previously-chosen alternate.
+        current_url=item.get("custom_poster_source_url") or item.get("poster_url"),
         on_changed=on_changed,
     )
 
@@ -77,6 +82,7 @@ def open_backdrop_picker(page: ft.Page, api: ApiClient, item: dict, on_changed) 
         alternates_label=_("Official backdrops"),
         no_alternates_label=_("No alternate backdrops found"),
         load_error_label=_("Could not load backdrops"),
+        current_url=item.get("custom_backdrop_source_url") or item.get("backdrop_url"),
         on_changed=on_changed,
     )
 
@@ -89,10 +95,15 @@ def open_episode_still_picker(
     season: int,
     episode: int,
     custom_still_url: str | None,
+    custom_still_source_url: str | None,
+    default_still_url: str | None,
     on_changed,
 ) -> None:
-    """Calls `on_changed({"still_url": ...})` after the still is set or
-    cleared (`still_url` is None once cleared)."""
+    """Calls `on_changed({"still_url": ..., "still_source_url": ...})` after
+    the still is set or cleared (both None once cleared). `default_still_url`
+    is the episode's own TMDB still (shown when there's no custom override)
+    — passed so the picker can highlight it too, not just a previously-
+    chosen alternate."""
     _ = tr(page)
     open_alternate_image_picker(
         page,
@@ -110,5 +121,6 @@ def open_episode_still_picker(
         alternates_label=_("Official stills"),
         no_alternates_label=_("No alternate stills found"),
         load_error_label=_("Could not load stills"),
+        current_url=custom_still_source_url or default_still_url,
         on_changed=on_changed,
     )

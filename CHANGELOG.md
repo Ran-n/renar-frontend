@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/28 09:54:54.559478 )
+[//]: # (+ Revised: 	2026/07/28 21:14:26.177981 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,65 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.8.0] - 2026-07-28
+
+### Added
+
+- Login and saved-session restore now distinguish an IP-level block from a
+  bad token: `login_view` and `main.py`'s startup session check treat a 403
+  as "access blocked" and a 429 as "too many attempts", each with its own
+  message, instead of falling through to the generic error text — and
+  crucially, a 403/429 during session restore no longer clears the saved
+  token (`main.py`), since the token itself may still be valid and the user
+  just needs to wait it out. New locale keys in all four tables (GL/PT/ES/EO).
+- Account settings sync across open sessions, pushed instead of polled:
+  `main.py`'s `listen_for_events()` keeps a long-lived SSE connection open
+  to renar-backend's new `GET /events` for the lifetime of a logged-in
+  session (reconnects with backoff on drop), triggering an immediate
+  `check_remote_settings()` the instant another session changes a
+  rendering-affecting field (language, theme, progress/episode-label
+  style, avatar/background, accent colors, status colors —
+  `_RENDERING_FIELDS`) — no navigation or app-resume needed on the
+  receiving end. The existing throttled (15s) poll-on-navigation stays in
+  place as a fallback for when the SSE channel is down (proxy/firewall
+  blocking it, backend restart). See `docs/design-decisions.md` and
+  renar-backend's CHANGELOG for the server side and why SSE over a
+  WebSocket
+
+### Changed
+
+- `open_alternate_image_picker` (`views/ui.py`), shared by the poster,
+  backdrop and episode-still pickers, now takes a `current_url` param and
+  marks the matching alternate tile with a solid primary-color mat behind
+  the image (eats into the tile's own box rather than growing it, so the
+  grid stays aligned) and a check badge on an opaque white backing circle —
+  a same-hue border was tried first and reported invisible against a
+  matching poster background — and dims the whole grid under `loading_row()`
+  (not a generic `ProgressRing`) with every button/tile disabled for the
+  duration of a request instead of relying on an easy-to-miss status line.
+  Matching is by TMDB filename, not the full URL (a default episode still
+  is served at `w300` while this picker's own alternates are `original`),
+  and needed a renar-backend change (`Image.source_url`, migration
+  `40c05acfeddb`, later fixed to also backfill on a dedup hit) since the
+  re-hosted `/images/<hash>` URL has no relationship to the TMDB CDN URL the
+  alternates grid compares against — see renar-backend's CHANGELOG.
+  `open_poster_picker`/`open_backdrop_picker`/`open_episode_still_picker`
+  (`image_pickers.py`) pass the new `*_source_url` fields through, falling
+  back to the item's own default TMDB image when there's no custom override
+  — so the default pick highlights too, not just a previously-chosen
+  alternate
+- `home_view`'s "also in progress" row count is now computed from the
+  window's actual height (`_visible_row_count`) instead of a hardcoded 5/6,
+  so a tall screen shows more rows and a short one doesn't need to scroll to
+  reach "See full library"; re-renders (not refetches) on `page.on_resize`
+- `open_zoom_dialog` (`views/ui.py`) no longer forces the popup into a
+  caller-guessed aspect ratio (16:9 or a hardcoded 2:3) with letterboxing;
+  only `width` is fixed and height follows the image's own aspect ratio, so
+  the dialog hugs the image exactly. Its now-unused `height` parameter and
+  `title_view.py`'s only caller passing it were removed
+
+## [0.7.2] - 2026-07-28
 
 ### Fixed
 

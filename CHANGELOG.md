@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/27 13:52:44.371670 )
+[//]: # (+ Revised: 	2026/07/28 09:54:54.559478 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Changed
+
+- `views/profile/export_data_view.py` reworked: the two same-colored
+  `primary_button()`s ("Request export" / "Download") that made the
+  ready-to-download state indistinguishable from a fresh request are
+  replaced with a single `action_btn` whose icon/tooltip/action swap per
+  state (`_set_action`), with re-requesting a completed export demoted to
+  a small `retry_link` text button instead of a second full-size slab.
+  Status now renders as a left-accent-striped card (`status_card`) with a
+  per-state icon and color (`_STATE_STYLE`: queued/processing/ready/failed)
+  and an indeterminate progress bar while queued/processing, replacing the
+  old plain `ProgressRing` + colorless status text. Adds a category-chip
+  row (`_CATEGORIES`/`_category_chip`) listing what an export contains,
+  reusing the same icon vocabulary `import_view.py`'s `KIND_ICONS["renar"]`
+  uses for the mirror-image restore flow. Fixes the backlog item asking
+  for a visually distinct ready-to-download state.
 
 ## [0.7.1] - 2026-07-27
 

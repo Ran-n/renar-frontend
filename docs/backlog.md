@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/07/27 13:50:25.344854 )
+[//]: # (+ Revised: 	2026/07/28 09:51:59.433685 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -159,18 +159,6 @@ half of a gap tracked in renar-backend's `docs/backlog.md`.
   surface — distinct from the existing single premium/verified badge
   rendered via `branding.py`'s `badge_icon()`/`premium_icon()` — blocked
   on the backend's `Achievement`/unlock data model landing first.
-
-## Export data screen (`views/profile/export_data_view.py`)
-
-- **"Download" button looks identical to "Request export".** Both
-  `request_btn` and `download_btn`
-  ([export_data_view.py:33-34](../src/renar_frontend/views/profile/export_data_view.py#L33-L34))
-  are built with the same `primary_button()` style. Once the export is
-  ready and `download_btn` becomes visible, there's no visual distinction
-  between "start a new export" and "download the one that's ready" — they
-  read as the same action. Give the ready-to-download state a visually
-  distinct treatment (different color/emphasis) so it doesn't look like a
-  second request button.
 
 ## Admin / operations
 

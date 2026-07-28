@@ -12,6 +12,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `i18n/translations.py`: added 10 missing translation keys to all four locale
+  tables (GL/PT/ES/EO): `"Clear search"`, `"Source"`, `"Choose a source above
+  first"`, `"Request a new export"`, `"Retry export"`,
+  `"A full copy of everything Renar knows…"`,
+  `"Available to every account…"`,
+  `"Pick where your export is from…"`,
+  `"{n} failed due to a server error, try re-running the import"`, and
+  `"Profile settings"`. All were used via `_()` in `export_data_view.py` and
+  `import_view.py` but absent from every locale, falling back to English for all
+  non-English users. `tests/test_translations.py` now passes: 87 passed.
+
 ### Changed
 
 - `views/profile/export_data_view.py` reworked: the two same-colored

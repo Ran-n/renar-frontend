@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/07/23 16:17:08.239686
+Revised: 2026/07/28 10:36:46.343506
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -108,6 +108,7 @@ GL = {
         "Proba outra pestana, ou limpa os filtros para ver toda a túa biblioteca."
     ),
     "Clear filters": "Limpar filtros",
+    "Clear search": "Limpar a busca",
     'Search Explore for "{query}"': 'Buscar "{query}" en Explorar',
     "From Explore": "Desde Explorar",
     "No matches on Explore either": "Tampouco hai resultados en Explorar",
@@ -333,6 +334,7 @@ GL = {
     ),
     "Delete forever": "Eliminar para sempre",
     "Profile saved": "Perfil gardado",
+    "Profile settings": "Preferencias de perfil",
     "Save changes": "Gardar os cambios",
     "Change photo": "Cambiar a foto",
     "Delete account…": "Eliminar a conta…",
@@ -426,6 +428,19 @@ GL = {
     "Export failed: {error}": "Fallou a exportación: {error}",
     "Requesting…": "Solicitando…",
     "Could not save the file": "Non se puido gardar o ficheiro",
+    "Request a new export": "Solicitar nova exportación",
+    "Retry export": "Repetir a exportación",
+    "A full copy of everything Renar knows about your account, ready to download.": (
+        "Unha copia completa de todo o que Renar sabe da túa conta, lista para descargar."
+    ),
+    (
+        "Available to every account. A fresh export can be requested every 7 days "
+        "(1 day for premium). Premium never changes whether you can export, only how "
+        "often and how quickly."
+    ): (
+        "Dispoñible para todas as contas. Pódese pedir unha exportación nova cada 7 días "
+        "(1 día para premium). Premium nunca cambia se podes exportar, só a frecuencia e a rapidez."
+    ),
     (
         "Download everything Renar stores about your account: profile\n"
         "settings, your library (ratings, notes, favorites, watch\n"
@@ -458,10 +473,23 @@ GL = {
         "in your shows, watch history, and comments from that app."
     ): (
         "Sube unha exportación e Renar recoñeceraa automaticamente: non fai falta "
-        'escoller o formato ti mesmo. Usa unha exportación de Renar (.7z, desde '
+        "escoller o formato ti mesmo. Usa unha exportación de Renar (.7z, desde "
         '"Exportar os teus datos") para restaurar ou migrar unha conta, ou unha '
         "exportación GDPR de TV Time (.zip) para traer as túas series, historial de "
         "visionado e comentarios desde esa aplicación."
+    ),
+    "Source": "Orixe",
+    "Choose a source above first": "Escolle primeiro unha orixe arriba",
+    "{n} failed due to a server error, try re-running the import": (
+        "{n} fallaron por un erro do servidor, proba a executar a importación de novo"
+    ),
+    (
+        "Pick where your export is from below, then upload the file. Renar checks "
+        "it matches before importing anything, so a wrong guess never overwrites "
+        "your library."
+    ): (
+        "Indica a orixe da exportación abaixo e sobe o ficheiro. Renar compróbao antes de importar "
+        "nada, así que unha escolma incorrecta nunca sobreescribe a túa biblioteca."
     ),
     # premium
     "Premium": "Premium",
@@ -884,6 +912,7 @@ PT = {
         "Tente outra aba, ou limpe os filtros para ver toda a sua biblioteca."
     ),
     "Clear filters": "Limpar filtros",
+    "Clear search": "Limpar pesquisa",
     'Search Explore for "{query}"': 'Buscar "{query}" em Explorar',
     "From Explore": "De Explorar",
     "No matches on Explore either": "Também não há resultados em Explorar",
@@ -1107,6 +1136,7 @@ PT = {
     ),
     "Delete forever": "Eliminar para sempre",
     "Profile saved": "Perfil guardado",
+    "Profile settings": "Definições de perfil",
     "Save changes": "Guardar alterações",
     "Change photo": "Alterar foto",
     "Delete account…": "Eliminar conta…",
@@ -1200,6 +1230,19 @@ PT = {
     "Export failed: {error}": "A exportação falhou: {error}",
     "Requesting…": "Solicitando…",
     "Could not save the file": "Não foi possível salvar o arquivo",
+    "Request a new export": "Solicitar nova exportação",
+    "Retry export": "Tentar exportação novamente",
+    "A full copy of everything Renar knows about your account, ready to download.": (
+        "Uma cópia completa de tudo o que o Renar sabe da sua conta, pronta para descarregar."
+    ),
+    (
+        "Available to every account. A fresh export can be requested every 7 days "
+        "(1 day for premium). Premium never changes whether you can export, only how "
+        "often and how quickly."
+    ): (
+        "Disponível para todas as contas. Uma nova exportação pode ser pedida a cada 7 dias "
+        "(1 dia para premium). Premium nunca muda se pode exportar, apenas com que frequência e rapidez."
+    ),
     (
         "Download everything Renar stores about your account: profile\n"
         "settings, your library (ratings, notes, favorites, watch\n"
@@ -1232,10 +1275,24 @@ PT = {
         "in your shows, watch history, and comments from that app."
     ): (
         "Carregue uma exportação e o Renar vai reconhecê-la automaticamente: não é "
-        'preciso escolher o formato você mesmo. Use uma exportação do Renar (.7z, de '
+        "preciso escolher o formato você mesmo. Use uma exportação do Renar (.7z, de "
         '"Exportar os seus dados") para restaurar ou migrar uma conta, ou uma '
         "exportação GDPR do TV Time (.zip) para trazer as suas séries, histórico de "
         "visualização e comentários dessa aplicação."
+    ),
+    "Source": "Origem",
+    "Choose a source above first": "Escolha primeiro uma origem acima",
+    "{n} failed due to a server error, try re-running the import": (
+        "{n} falharam por um erro do servidor, tente executar a importação novamente"
+    ),
+    (
+        "Pick where your export is from below, then upload the file. Renar checks "
+        "it matches before importing anything, so a wrong guess never overwrites "
+        "your library."
+    ): (
+        "Indique abaixo a origem da sua exportação e depois carregue o ficheiro. O Renar verifica "
+        "se corresponde antes de importar qualquer coisa, por isso uma escolha errada "
+        "nunca sobrescreve a sua biblioteca."
     ),
     # premium
     "Premium": "Premium",
@@ -1661,6 +1718,7 @@ ES = {
         "Prueba otra pestaña, o borra los filtros para ver toda tu biblioteca."
     ),
     "Clear filters": "Borrar filtros",
+    "Clear search": "Borrar búsqueda",
     'Search Explore for "{query}"': 'Buscar "{query}" en Explorar',
     "From Explore": "Desde Explorar",
     "No matches on Explore either": "Tampoco hay resultados en Explorar",
@@ -1884,6 +1942,7 @@ ES = {
     ),
     "Delete forever": "Eliminar para siempre",
     "Profile saved": "Perfil guardado",
+    "Profile settings": "Ajustes de perfil",
     "Save changes": "Guardar cambios",
     "Change photo": "Cambiar la foto",
     "Delete account…": "Eliminar cuenta…",
@@ -1977,6 +2036,19 @@ ES = {
     "Export failed: {error}": "Falló la exportación: {error}",
     "Requesting…": "Solicitando…",
     "Could not save the file": "No se pudo guardar el archivo",
+    "Request a new export": "Solicitar nueva exportación",
+    "Retry export": "Reintentar la exportación",
+    "A full copy of everything Renar knows about your account, ready to download.": (
+        "Una copia completa de todo lo que Renar sabe sobre tu cuenta, lista para descargar."
+    ),
+    (
+        "Available to every account. A fresh export can be requested every 7 days "
+        "(1 day for premium). Premium never changes whether you can export, only how "
+        "often and how quickly."
+    ): (
+        "Disponible para todas las cuentas. Se puede pedir una exportación nueva cada 7 días "
+        "(1 día para premium). Premium nunca cambia si puedes exportar, solo la frecuencia y la rapidez."
+    ),
     (
         "Download everything Renar stores about your account: profile\n"
         "settings, your library (ratings, notes, favorites, watch\n"
@@ -2009,10 +2081,23 @@ ES = {
         "in your shows, watch history, and comments from that app."
     ): (
         "Sube una exportación y Renar la reconocerá automáticamente: no hace falta "
-        'elegir el formato tú mismo. Usa una exportación de Renar (.7z, desde '
+        "elegir el formato tú mismo. Usa una exportación de Renar (.7z, desde "
         '"Exportar tus datos") para restaurar o migrar una cuenta, o una '
         "exportación GDPR de TV Time (.zip) para traer tus series, historial de "
         "visualización y comentarios desde esa aplicación."
+    ),
+    "Source": "Origen",
+    "Choose a source above first": "Elige primero un origen arriba",
+    "{n} failed due to a server error, try re-running the import": (
+        "{n} fallaron por un error del servidor, intenta volver a ejecutar la importación"
+    ),
+    (
+        "Pick where your export is from below, then upload the file. Renar checks "
+        "it matches before importing anything, so a wrong guess never overwrites "
+        "your library."
+    ): (
+        "Indica el origen de tu exportación abajo y sube el archivo. Renar lo verifica antes de importar "
+        "nada, así que una elección incorrecta nunca sobreescribe tu biblioteca."
     ),
     # premium
     "Premium": "Premium",
@@ -2439,6 +2524,7 @@ EO = {
         "Provu alian langeton, aŭ forigu la filtrilojn por vidi vian tutan bibliotekon."
     ),
     "Clear filters": "Forigi filtrilojn",
+    "Clear search": "Forigi serĉon",
     'Search Explore for "{query}"': 'Serĉi "{query}" en Esplori',
     "From Explore": "El Esplori",
     "No matches on Explore either": "Ankaŭ neniuj rezultoj en Esplori",
@@ -2661,6 +2747,7 @@ EO = {
     ),
     "Delete forever": "Forigi por ĉiam",
     "Profile saved": "Profilo konservita",
+    "Profile settings": "Profilaj agordoj",
     "Save changes": "Konservi ŝanĝojn",
     "Change photo": "Ŝanĝi foton",
     "Delete account…": "Forigi konton…",
@@ -2753,6 +2840,19 @@ EO = {
     "Export failed: {error}": "Eksporto malsukcesis: {error}",
     "Requesting…": "Petante…",
     "Could not save the file": "Ne eblis konservi la dosieron",
+    "Request a new export": "Peti novan eksporton",
+    "Retry export": "Reprovi eksporton",
+    "A full copy of everything Renar knows about your account, ready to download.": (
+        "Kompleta kopio de ĉio, kion Renar scias pri via konto, preta por elŝuto."
+    ),
+    (
+        "Available to every account. A fresh export can be requested every 7 days "
+        "(1 day for premium). Premium never changes whether you can export, only how "
+        "often and how quickly."
+    ): (
+        "Disponebla por ĉiu konto. Nova eksporto povas esti petita ĉiujn 7 tagojn "
+        "(1 tagon por altkvalitkontoj). Altkvalitkonto neniam ŝanĝas ĉu vi povas eksporti, nur kiom ofte kaj rapide."
+    ),
     (
         "Download everything Renar stores about your account: profile\n"
         "settings, your library (ratings, notes, favorites, watch\n"
@@ -2788,6 +2888,19 @@ EO = {
         'la formaton. Uzu eksportaĵon de Renar (.7z, de "Eksportu viajn datumojn") '
         "por restarigi aŭ migri konton, aŭ GDPR-eksportaĵon de TV Time (.zip) por "
         "alporti viajn spektaĵojn, spektohistorion kaj komentojn de tiu aplikaĵo."
+    ),
+    "Source": "Fonto",
+    "Choose a source above first": "Unue elektu fonton supre",
+    "{n} failed due to a server error, try re-running the import": (
+        "{n} malsukcesis pro servila eraro, provu reruli la importon"
+    ),
+    (
+        "Pick where your export is from below, then upload the file. Renar checks "
+        "it matches before importing anything, so a wrong guess never overwrites "
+        "your library."
+    ): (
+        "Indiku sube la fonton de via eksportaĵo, poste alŝutu la dosieron. Renar kontrolas ĉu ĝi kongruas "
+        "antaŭ importi ion, do malĝusta diveno neniam superskribus vian bibliotekon."
     ),
     # premium
     "Premium": "Altkvalita",

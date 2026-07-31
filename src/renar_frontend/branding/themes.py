@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/07/21 09:51:26.728378
+Revised: 2026/07/30 09:58:20.037124
 
 App themes. Gruvbox dark is the default.
 """
@@ -343,6 +343,34 @@ def accents(page: ft.Page) -> dict[str, str]:
     return spec["accents"]
 
 
+def _shift(hex_color: str, toward: str, amount: float) -> str:
+    """Blend `hex_color` toward `toward` by `amount` (0-1)."""
+    a = hex_color.lstrip("#")
+    b = toward.lstrip("#")
+    r, g, bl = (int(a[i : i + 2], 16) + (int(b[i : i + 2], 16) - int(a[i : i + 2], 16)) * amount for i in (0, 2, 4))
+    return f"#{round(r):02x}{round(g):02x}{round(bl):02x}"
+
+
+def surface_colors(page: ft.Page) -> tuple[str, str]:
+    """(bgcolor, text_color) for a themed, visibly-elevated banner surface.
+    Computed directly from the active theme's own data rather than passed as
+    an ft.Colors.* token — SnackBar in this Flet/Flutter version doesn't
+    reliably inherit the page's custom ColorScheme roles (PRIMARY_CONTAINER
+    etc. silently fall back to Flutter's stock Material baseline instead),
+    so a literal, always-current hex value has to be computed here and
+    passed in directly. Uses the primary_container role (not
+    surface_container_highest) since a banner needs to visibly stand out
+    from the page behind it, not blend into it."""
+    spec = THEMES.get(get_theme(page)) or THEMES[DEFAULT_THEME]
+    scheme = spec["theme"].color_scheme
+    if scheme is not None and scheme.primary_container and scheme.on_primary_container:
+        return scheme.primary_container, scheme.on_primary_container
+    light = spec["mode"] == ft.ThemeMode.LIGHT
+    base = spec["bgcolor"] or ("#fffbfe" if light else "#141218")
+    bg = _shift(base, "#000000" if light else "#ffffff", 0.2)
+    return bg, ("#000000" if light else "#ffffff")
+
+
 async def apply_theme(page: ft.Page, name: str, save: bool = True) -> None:
     spec = THEMES.get(name) or THEMES[DEFAULT_THEME]
     resolved_name = name if name in THEMES else DEFAULT_THEME
@@ -369,6 +397,14 @@ async def apply_theme(page: ft.Page, name: str, save: bool = True) -> None:
     # goes out with the page's own first render regardless.
     if page.window.parent is not None:
         page.window.update()
+    # If the confirm-email nudge (see views/ui.py's show_confirm_email_banner)
+    # happens to still be on screen, recolor it in place — its colors are
+    # computed once at construction (SnackBar doesn't pick up this app's
+    # ColorScheme roles reactively), so a live theme switch would otherwise
+    # leave it showing stale colors until the next login.
+    from views.ui import refresh_confirm_email_banner_theme
+
+    refresh_confirm_email_banner_theme(page)
     if save:
         try:
             await ft.SharedPreferences().set(THEME_KEY, name)

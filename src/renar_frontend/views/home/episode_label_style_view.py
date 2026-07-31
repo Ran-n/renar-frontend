@@ -14,7 +14,7 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import premium_icon
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, EPISODE_LABEL_STYLES, format_episode_label
 from i18n import tr
@@ -135,7 +135,7 @@ def episode_label_style_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
-            _log.warning("episode label style page load failed", exc_info=True)
+            log_api_failure(_log, "episode label style page load failed")
             content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
             page.update()
             return

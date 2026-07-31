@@ -15,7 +15,7 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import needs_halo
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, DEFAULT_PROGRESS_STYLE, accents, format_episode_label
 from i18n import tr
@@ -633,7 +633,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
                 notify(err.detail, error=True)
             return
         except Exception:
-            _log.warning("could not load home", exc_info=True)
+            log_api_failure(_log, "could not load home")
             if cached is None:
                 notify(_("Cannot reach server"), error=True)
             return
@@ -662,8 +662,12 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
     )
 
     # rotate/resize (or a desktop window drag) changes how many rows fit —
-    # re-render off the already-fetched list rather than refetching.
-    page.on_resize = lambda e: render(last_items) if loaded[0] else None
+    # re-render off the already-fetched list rather than refetching. Routed
+    # through run_thread like refresh()'s own call to render() below: render()
+    # calls poster_image() per row, which does a synchronous disk-cache stat
+    # per poster — inline on the resize/rotate event thread that would jank
+    # the gesture itself, especially on a rapid window drag.
+    page.on_resize = lambda e: page.run_thread(render, last_items) if loaded[0] else None
 
     body.controls = [loading_row(page)]
     page.run_thread(refresh)

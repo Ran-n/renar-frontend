@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/07/21 09:51:27.232029
+Revised: 2026/07/30 17:00:19.617987
 
 Login and registration views.
 """
@@ -14,11 +14,11 @@ import time
 import flet as ft
 import flet_secure_storage as fss
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import animated_logo, drawing_logo, primary_button
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
 from views.auth.turnstile_field import TurnstileField
-from views.ui import make_notifier, set_field_error
+from views.ui import make_notifier, set_field_error, show_confirm_email_banner
 
 _log = logging.getLogger(__name__)
 
@@ -36,6 +36,13 @@ def _save_draft(page: ft.Page, key: str, value: str) -> None:
         draft = {}
         page._auth_draft = draft
     draft[key] = value
+
+
+def _set_confirm_reason(page: ft.Page, reason: str) -> None:
+    # confirm_email_view reads this to tell an account-just-created user
+    # apart from one whose login grace period already expired — the two
+    # need different framing (see confirm_email_view.py's ACCOUNT_STATE_TEXT).
+    _save_draft(page, "confirm_reason", reason)
 
 
 def _secret_server_field(page: ft.Page, api: ApiClient) -> tuple[ft.TextField, callable, callable]:
@@ -177,7 +184,7 @@ async def complete_login(page: ft.Page, api: ApiClient) -> None:
         try:
             await asyncio.to_thread(api.update_profile, language=selected_lang)
         except Exception:
-            _log.warning("could not sync selected language to backend", exc_info=True)
+            log_api_failure(_log, "could not sync selected language to backend")
     await apply_lang(page, selected_lang, api.user_id)
     set_show_original_titles(page, bool(user.get("show_original_titles", False)))
     if not user.get("email_confirmed", True):
@@ -185,22 +192,29 @@ async def complete_login(page: ft.Page, api: ApiClient) -> None:
         # have 403'd otherwise) — a soft nudge, not a block. The action
         # re-navigates through /confirm-email, which needs the draft's
         # username/password — grab _ and clear the draft after, not before.
-        _ = tr(page)
         username_for_confirm = getattr(page, "_auth_draft", {}).get("username", "")
         password_for_confirm = getattr(page, "_auth_draft", {}).get("password", "")
+        # confirm_email_view stamps this on its own draft whenever it sends a
+        # code, so a code sent on an earlier visit stays valid across this
+        # function's own draft reset below — e.g. session mode's back button
+        # is complete_login itself, so "send code, go back" re-enters here
+        # and would otherwise wipe the stamp before the user gets a chance to
+        # click the banner back to /confirm-email.
+        code_sent_at_for_confirm = getattr(page, "_auth_draft", {}).get("code_sent_at")
+
+        email_for_confirm = user.get("email", "")
 
         def _go_confirm(e):
-            page._auth_draft = {"username": username_for_confirm, "password": password_for_confirm}
+            page._auth_draft = {
+                "username": username_for_confirm,
+                "password": password_for_confirm,
+                "email": email_for_confirm,
+                "confirm_reason": "login_reminder",
+                "code_sent_at": code_sent_at_for_confirm,
+            }
             page.navigate("/confirm-email")
 
-        page.show_dialog(
-            ft.SnackBar(
-                ft.Text(_("Please confirm your email address")),
-                action=_("Confirm now"),
-                on_action=_go_confirm,
-                duration=8000,
-            )
-        )
+        show_confirm_email_banner(page, _go_confirm)
     page._auth_draft = {}
     if user.get("has_seen_welcome", False):
         page.navigate("/home" if user.get("home_on_launch", True) else "/library")
@@ -258,6 +272,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
                 # at all until it confirms; the draft still has username/
                 # password, which confirm_email_view reads (and needs, since
                 # /auth/confirm-email is credential- not token-based).
+                _set_confirm_reason(page, "login_blocked")
                 page.navigate("/confirm-email")
             elif err.status_code == 429:
                 set_field_error(page, error_text, _("Too many attempts — please wait a moment and try again"))
@@ -266,7 +281,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
             else:
                 set_field_error(page, error_text, err.detail)
         except Exception:
-            _log.warning("login request failed", exc_info=True)
+            log_api_failure(_log, "login request failed")
             if server_field.visible:
                 # debug mode already revealed (secret tap) — the user can see
                 # and edit the server address, so the url is fair to show
@@ -291,7 +306,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             status = await asyncio.to_thread(api.registration_status)
         except Exception:
-            _log.warning("could not load registration status", exc_info=True)
+            log_api_failure(_log, "could not load registration status")
             return  # keep the link visible — a stale "closed" would just error on click
         if not status.get("registration_open", True):
             register_link.visible = False
@@ -393,7 +408,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             status = await asyncio.to_thread(api.registration_status)
         except Exception:
-            _log.warning("could not load registration status", exc_info=True)
+            log_api_failure(_log, "could not load registration status")
             return  # keep the plain form — a stale invite_only=False is the safer default
         reg_state["email_confirmation_enabled"] = status.get("email_confirmation_enabled", True)
         if not status.get("registration_open", True):
@@ -439,6 +454,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
                 # reads them from there, since /auth/confirm-email is
                 # credential-based, not token-based (there's no token yet:
                 # register doesn't log in).
+                _set_confirm_reason(page, "register")
                 page.navigate("/confirm-email")
             else:
                 # admin has the feature off (site_settings.email_confirmation_enabled)
@@ -449,7 +465,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             set_field_error(page, error_text, err.detail)
         except Exception:
-            _log.warning("register request failed", exc_info=True)
+            log_api_failure(_log, "register request failed")
             set_field_error(page, error_text, _("Cannot reach server — is the backend running?"))
         finally:
             set_busy(False)

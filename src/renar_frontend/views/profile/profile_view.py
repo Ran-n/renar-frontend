@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/07/21 09:51:28.277560
+Revised: 2026/07/29 16:34:49.962808
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 import flet as ft
 import flet_secure_storage as fss
 
-from api_client import ApiClient, ApiError, frontend_version
+from api_client import ApiClient, ApiError, frontend_version, log_api_failure
 from branding import display_user, premium_icon, profile_header_stack, tappable_avatar, username_controls
 from branding.themes import (
     DEFAULT_EPISODE_LABEL_STYLE,
@@ -209,7 +209,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                     # that isn't confirmed saved here can silently revert on relaunch
                     await asyncio.to_thread(api.update_profile, language=code)
                 except Exception:
-                    _log.warning("could not sync language to backend", exc_info=True)
+                    log_api_failure(_log, "could not sync language to backend")
                 # rebuild the whole stack in the new language. page.navigate("/profile")
                 # would not work here: navigating to the current route makes Flet
                 # reuse the mounted view and skip the retranslated one.
@@ -355,38 +355,59 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             on_click=open_language_dialog,
         )
 
-        content.controls.extend([
-            section(
-                _("Account"),
-                [
-                    tile(
-                        ft.Icons.PERSON_OUTLINE,
-                        _("Edit profile"),
-                        lambda e: page.navigate("/edit-profile"),
-                        subtitle=_("Name, email and photo"),
-                    ),
-                    tile(ft.Icons.LOCK_OUTLINE, _("Change password"), open_change_password),
-                    tile(
-                        ft.Icons.DOWNLOAD_OUTLINED,
-                        _("Export your data"),
-                        lambda e: page.navigate("/export-data"),
-                        subtitle=_("Download everything Renar stores about your account"),
-                    ),
-                    tile(
-                        ft.Icons.MOVE_TO_INBOX,
-                        _("Import"),
-                        lambda e: page.navigate("/import"),
-                        subtitle=_("Restore a Renar export, or migrate from TV Time"),
-                    ),
-                    switch_tile(
-                        ft.Icons.HOME_OUTLINED,
-                        _("Open on Home"),
-                        _("Launch into Home instead of Library."),
-                        user.get("home_on_launch", True),
-                        lambda v: api.update_profile(home_on_launch=v),
-                    ),
-                ],
+        def go_verify_email(e):
+            # Registered while confirmation wasn't required (see models.py's
+            # User.email_confirmation_bypassed) — nothing is gated on this,
+            # so the tile below only ever offers it, never demands it.
+            page._auth_draft = {
+                "username": user.get("username", ""),
+                "email": user.get("email", ""),
+                "confirm_reason": "voluntary",
+            }
+            page.navigate("/confirm-email")
+
+        account_tiles = [
+            tile(
+                ft.Icons.PERSON_OUTLINE,
+                _("Edit profile"),
+                lambda e: page.navigate("/edit-profile"),
+                subtitle=_("Name, email and photo"),
             ),
+            tile(ft.Icons.LOCK_OUTLINE, _("Change password"), open_change_password),
+        ]
+        if user.get("email_confirmation_bypassed"):
+            account_tiles.append(
+                tile(
+                    ft.Icons.MARK_EMAIL_READ_OUTLINED,
+                    _("Verify email"),
+                    go_verify_email,
+                    subtitle=_("Optional — no obligation to confirm"),
+                )
+            )
+        account_tiles += [
+            tile(
+                ft.Icons.DOWNLOAD_OUTLINED,
+                _("Export your data"),
+                lambda e: page.navigate("/export-data"),
+                subtitle=_("Download everything Renar stores about your account"),
+            ),
+            tile(
+                ft.Icons.MOVE_TO_INBOX,
+                _("Import"),
+                lambda e: page.navigate("/import"),
+                subtitle=_("Restore a Renar export, or migrate from TV Time"),
+            ),
+            switch_tile(
+                ft.Icons.HOME_OUTLINED,
+                _("Open on Home"),
+                _("Launch into Home instead of Library."),
+                user.get("home_on_launch", True),
+                lambda v: api.update_profile(home_on_launch=v),
+            ),
+        ]
+
+        content.controls.extend([
+            section(_("Account"), account_tiles),
             section(
                 _("Premium"),
                 [
@@ -517,7 +538,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                 return
         except Exception:
             # fill() shows "Could not load profile" for whatever stayed None
-            _log.warning("profile load failed", exc_info=True)
+            log_api_failure(_log, "profile load failed")
 
         if user is not None:
             # stats, social counters and server info are independent of each
@@ -529,15 +550,15 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                 try:
                     s = stats_future.result()
                 except Exception:
-                    _log.warning("could not load stats for profile", exc_info=True)
+                    log_api_failure(_log, "could not load stats for profile")
                 try:
                     social = social_future.result()
                 except Exception:
-                    _log.warning("could not load social counters for profile", exc_info=True)
+                    log_api_failure(_log, "could not load social counters for profile")
                 try:
                     server = server_future.result()
                 except Exception:
-                    _log.warning("could not load server info for profile", exc_info=True)
+                    log_api_failure(_log, "could not load server info for profile")
 
         if user is None and cached is not None:
             return  # keep showing the stale-but-valid profile rather than an error

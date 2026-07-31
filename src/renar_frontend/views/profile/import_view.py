@@ -36,7 +36,7 @@ from pathlib import Path
 
 import flet as ft
 
-from api_client import ApiClient
+from api_client import ApiClient, log_api_failure
 from branding import logo, primary_button
 from i18n import tr
 from views.ui import UPLOAD_DIR, run_action
@@ -447,7 +447,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
             try:
                 st = api.import_status()
             except Exception:
-                _log.warning("import status poll failed — retrying", exc_info=True)
+                log_api_failure(_log, "import status poll failed — retrying")
                 time.sleep(3)
                 continue
 
@@ -599,7 +599,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             sources = api.import_sources()
         except Exception:
-            _log.warning("import sources load failed", exc_info=True)
+            log_api_failure(_log, "import sources load failed")
             sources = []
         loaded_sources[:] = sources
         rebuild_source_cards()
@@ -607,7 +607,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             st = api.import_status()
         except Exception:
-            _log.warning("import status load failed", exc_info=True)
+            log_api_failure(_log, "import status load failed")
             page.update()
             return
         if st.get("kind") and not st.get("finished", True):

@@ -12,7 +12,7 @@ from collections.abc import Callable
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from views.ui import handle_401
 
 _log = logging.getLogger(__name__)
@@ -110,7 +110,7 @@ def load_stats(
             return
         s = None
     except Exception:
-        _log.warning("could not load stats", exc_info=True)
+        log_api_failure(_log, "could not load stats")
         s = None
     if s is None and cached is not None:
         return  # keep showing the stale-but-valid stats rather than an error

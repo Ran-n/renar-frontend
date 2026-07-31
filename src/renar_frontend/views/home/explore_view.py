@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/07/26 20:54:00.997085
+Revised: 2026/07/31 00:26:06.175690
 
 Explore view: trending/popular films & shows (TMDB), one-tap add.
 """
@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import animated_logo
 from i18n import get_lang, tr
 from views.lazy_list import fill_chunked
@@ -114,7 +114,22 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         hint_text=_("Search films & shows…"),
         value=explore_ctx.get("query") or page.session.store.get(_SEARCH_SESSION_KEY) or "",
         prefix_icon=ft.Icons.SEARCH,
-        suffix=ft.IconButton(ft.Icons.CLOSE, icon_size=18, tooltip=_("Clear search"), on_click=clear_search),
+        # prefix/suffix icon slots default to Material's 48dp minimum
+        # tap-target box, which is taller than this dense field's actual
+        # text row — the icon centers correctly within *that* box, but the
+        # box itself isn't the same height as the text line, so the icon
+        # reads as off-center relative to the hint/typed text. Zeroing the
+        # min constraints lets each icon's box shrink to its own content
+        # instead, so it centers against the text row itself.
+        prefix_icon_size_constraints=ft.BoxConstraints(min_width=0, min_height=0),
+        # suffix_icon (not suffix) so the clear button is centered in its
+        # icon box the same way prefix_icon is — suffix aligns the whole
+        # IconButton's box to the input's text baseline instead, and an
+        # IconButton has no intrinsic baseline of its own, so Flutter falls
+        # back to aligning the box's bottom edge to the baseline, pushing
+        # the icon glyph visibly above the hint/typed text.
+        suffix_icon=ft.IconButton(ft.Icons.CLOSE, icon_size=18, tooltip=_("Clear search"), on_click=clear_search),
+        suffix_icon_size_constraints=ft.BoxConstraints(min_width=0, min_height=0),
         expand=True,
         border_radius=24,
         dense=True,
@@ -144,6 +159,13 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             "tmdb_id": r.get("tmdb_id"),
             "status": "want_to_watch",
         }
+        if btn is not None:
+            # immediate feedback: this tap can take two sequential round
+            # trips (tmdb_details + create_media) before anything visibly
+            # changes otherwise, inviting a confused repeat tap
+            btn.disabled = True
+            btn.icon = ft.Icons.HOURGLASS_EMPTY
+            page.update()
         try:
             if r.get("tmdb_id"):
                 details = api.tmdb_details(media_type, r["tmdb_id"], language=get_lang(page))
@@ -164,8 +186,16 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
                 page.update()
         except ApiError as err:
             notify(err.detail, error=True)
+            if btn is not None:
+                btn.icon = ft.Icons.ADD_CIRCLE_OUTLINE
+                btn.disabled = False
+                page.update()
         except Exception:
             notify(_("Cannot reach server"), error=True)
+            if btn is not None:
+                btn.icon = ft.Icons.ADD_CIRCLE_OUTLINE
+                btn.disabled = False
+                page.update()
 
     def result_card(r: dict) -> ft.Container:
         poster = poster_image(
@@ -325,7 +355,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
                     state["library_keys"] = {item_key(m) for m in api.list_media_keys()}
                     state["library_keys_loaded"] = True
                 except Exception:
-                    _log.warning("could not load library keys for 'already added' icons", exc_info=True)
+                    log_api_failure(_log, "could not load library keys for 'already added' icons")
 
             key_load_thread = threading.Thread(target=_load_keys, daemon=True)
             key_load_thread.start()
@@ -349,9 +379,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
-            _log.warning(
-                "explore fetch failed for media_type=%r feed=%r", state["media_type"], state["feed"], exc_info=True
-            )
+            log_api_failure(_log, "explore fetch failed for media_type=%r feed=%r", state["media_type"], state["feed"])
             if latest["token"] is not token:
                 return
             loading.visible = False

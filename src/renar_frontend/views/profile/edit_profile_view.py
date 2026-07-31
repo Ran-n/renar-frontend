@@ -12,7 +12,7 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import primary_button, tappable_avatar
 from i18n import tr
 from views.image_position_dialog import open_position_dialog
@@ -227,7 +227,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
-            _log.warning("could not load user for edit profile", exc_info=True)
+            log_api_failure(_log, "could not load user for edit profile")
             content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
             page.update()
             return

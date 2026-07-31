@@ -11,7 +11,7 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from i18n import tr
 from views.ui import handle_401, loading_row, make_notifier, navigate_safe, run_action
 
@@ -23,6 +23,11 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
     items_column = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO, expand=True)
 
     notify = make_notifier(page)
+
+    # the last fetched list, so mark-read/delete/mark-all/delete-all can
+    # repaint from it directly instead of re-issuing `GET /notifications`
+    # and rebuilding every tile just to flip one flag or drop one row
+    latest_notifs: list = []
 
     def tile(n: dict) -> ft.Card:
         def navigate():
@@ -42,29 +47,37 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
                     api.mark_notification_read(n["id"])
                 except Exception:
                     # navigation still proceeds; it just stays unread
-                    _log.warning("could not mark notification %s read", n["id"], exc_info=True)
+                    log_api_failure(_log, "could not mark notification %s read", n["id"])
                 navigate()
 
             page.run_thread(mark_read)
 
         def on_mark_read(e, n=n):
+            def on_read():
+                n["read"] = True
+                render_notifs()
+
             run_action(
                 page,
                 api,
                 lambda: api.mark_notification_read(n["id"]),
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
-                on_success=load,
+                on_success=on_read,
             )
 
         def on_delete(e, n=n):
+            def on_deleted():
+                latest_notifs[:] = [it for it in latest_notifs if it["id"] != n["id"]]
+                render_notifs()
+
             run_action(
                 page,
                 api,
                 lambda: api.delete_notification(n["id"]),
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
-                on_success=load,
+                on_success=on_deleted,
             )
 
         trailing_actions = []
@@ -96,23 +109,10 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
             ),
         )
 
-    def load():
-        try:
-            notifs = api.notifications()
-        except ApiError as err:
-            if handle_401(page, api, err):
-                return
-            items_column.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
-            page.update()
-            return
-        except Exception:
-            _log.warning("could not load notifications", exc_info=True)
-            items_column.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
-            page.update()
-            return
+    def render_notifs():
         items_column.controls = (
-            [tile(n) for n in notifs]
-            if notifs
+            [tile(n) for n in latest_notifs]
+            if latest_notifs
             else [
                 ft.Container(
                     content=ft.Column(
@@ -133,24 +133,50 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         page.update()
 
+    def load():
+        try:
+            notifs = api.notifications()
+        except ApiError as err:
+            if handle_401(page, api, err):
+                return
+            items_column.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+            page.update()
+            return
+        except Exception:
+            log_api_failure(_log, "could not load notifications")
+            items_column.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+            page.update()
+            return
+        latest_notifs[:] = notifs
+        render_notifs()
+
     def mark_all(e):
+        def on_marked():
+            for n in latest_notifs:
+                n["read"] = True
+            render_notifs()
+
         run_action(
             page,
             api,
             api.mark_all_notifications_read,
             on_error=lambda msg: notify(msg, error=True),
             unreachable_msg=_("Cannot reach server"),
-            on_success=load,
+            on_success=on_marked,
         )
 
     def delete_all(e):
+        def on_deleted():
+            latest_notifs.clear()
+            render_notifs()
+
         run_action(
             page,
             api,
             api.delete_all_notifications,
             on_error=lambda msg: notify(msg, error=True),
             unreachable_msg=_("Cannot reach server"),
-            on_success=load,
+            on_success=on_deleted,
         )
 
     view = ft.View(

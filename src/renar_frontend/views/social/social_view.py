@@ -12,7 +12,7 @@ import threading
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import avatar, badge_icon, username_controls
 from i18n import tr
 from media_labels import status_verb
@@ -100,7 +100,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
                 page.update()
             return
         except Exception:
-            _log.warning("could not load social feed", exc_info=True)
+            log_api_failure(_log, "could not load social feed")
             if cached is None:
                 feed_column.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
                 page.update()
@@ -134,7 +134,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
                 notify(err.detail, error=True)
             return
         except Exception:
-            _log.warning("user search failed", exc_info=True)
+            log_api_failure(_log, "user search failed")
             notify(_("Cannot reach server"), error=True)
             return
         search_results.controls = [user_tile(u, do_search) for u in users] if users else [ft.Text(_("No users found"))]
@@ -167,7 +167,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
-            _log.warning("could not resolve user_id for following list", exc_info=True)
+            log_api_failure(_log, "could not resolve user_id for following list")
             following_column.controls = [ft.Text(_("Cannot reach server"))]
             page.update()
             return
@@ -184,7 +184,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
-            _log.warning("could not load following list", exc_info=True)
+            log_api_failure(_log, "could not load following list")
             following_column.controls = [ft.Text(_("Cannot reach server"))]
             page.update()
             return
@@ -201,7 +201,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
                 try:
                     more = fetch_page(state["offset"])
                 except Exception:
-                    _log.warning("following fetch_more failed at offset %d", state["offset"], exc_info=True)
+                    log_api_failure(_log, "following fetch_more failed at offset %d", state["offset"])
                     state["has_more"] = False
                     return []
                 state["offset"] += len(more)

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import primary_button
 from i18n import tr
 from views.ui import handle_401, make_notifier, run_action
@@ -141,7 +141,7 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
                 _reset_buttons()
                 return
             except Exception:
-                _log.warning("export status poll failed — retrying", exc_info=True)
+                log_api_failure(_log, "export status poll failed — retrying")
                 time.sleep(3)
                 continue
 
@@ -218,7 +218,7 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
                 _finish_download()
                 return
             except Exception:
-                _log.warning("export download failed", exc_info=True)
+                log_api_failure(_log, "export download failed")
                 notify(_("Cannot reach server"), error=True)
                 _finish_download()
                 return
@@ -235,7 +235,7 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
             set_status(err.detail, state="failed")
             return
         except Exception:
-            _log.warning("export status load failed", exc_info=True)
+            log_api_failure(_log, "export status load failed")
             set_status(_("Cannot reach server"), state="failed")
             return
 

@@ -9,7 +9,11 @@ change detection, poster/image URL building, and TMDB URL resizing. No
 backend needed.
 """
 
-from api_client import ApiClient, _tmdb_resize
+import logging
+
+import httpx
+
+from api_client import ApiClient, _tmdb_resize, log_api_failure
 
 
 def make_client() -> ApiClient:
@@ -114,3 +118,38 @@ def test_tmdb_resize_leaves_non_tmdb_urls_alone():
 
 def test_tmdb_resize_without_size_is_a_noop():
     assert _tmdb_resize("https://image.tmdb.org/t/p/w342/x.jpg", None) == "https://image.tmdb.org/t/p/w342/x.jpg"
+
+
+# ---------- log_api_failure ----------
+
+
+def test_log_api_failure_skips_traceback_for_transport_errors(caplog):
+    try:
+        raise httpx.ConnectError("connection refused")
+    except Exception:
+        with caplog.at_level(logging.WARNING):
+            log_api_failure(logging.getLogger("test"), "could not reach backend")
+    assert len(caplog.records) == 1
+    assert caplog.records[0].exc_info is None
+    assert "could not reach backend" in caplog.records[0].message
+
+
+def test_log_api_failure_keeps_traceback_for_unexpected_errors(caplog):
+    try:
+        raise ValueError("boom")
+    except Exception:
+        with caplog.at_level(logging.WARNING):
+            log_api_failure(logging.getLogger("test"), "unexpected failure")
+    assert len(caplog.records) == 1
+    assert caplog.records[0].exc_info is not None
+
+
+def test_log_api_failure_formats_args_before_the_exception():
+    try:
+        raise httpx.ConnectError("refused")
+    except Exception:
+        logger = logging.getLogger("test")
+        messages = []
+        logger.warning = lambda msg, *a: messages.append(msg % a)
+        log_api_failure(logger, "could not report permaban for %s to backend", "1.2.3.4")
+    assert messages == ["could not report permaban for 1.2.3.4 to backend — server unreachable: refused"]

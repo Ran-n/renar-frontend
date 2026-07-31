@@ -27,7 +27,7 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import animated_logo
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label
 from i18n import tr
@@ -432,7 +432,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
             handle_401(page, api, err)
             return
         except Exception:
-            _log.warning("could not load older upcoming history", exc_info=True)
+            log_api_failure(_log, "could not load older upcoming history")
             history["loading"] = False
             render_load_older_row()
             page.update()
@@ -582,7 +582,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
                 else DEFAULT_EPISODE_LABEL_STYLE
             )
         except Exception:
-            _log.warning("could not refresh episode label style — using free default", exc_info=True)
+            log_api_failure(_log, "could not refresh episode label style — using free default")
         key = cache_key()
         hkey = history_cache_key()
         cached = api.cache_get(key)
@@ -607,7 +607,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
                 page.update()
             return
         except Exception:
-            _log.warning("could not load upcoming items", exc_info=True)
+            log_api_failure(_log, "could not load upcoming items")
             if cached is None and latest["token"] is token:
                 items_column.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
                 page.update()
@@ -638,7 +638,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
                 history_entries = None
                 handle_401(page, api, err)
             except Exception:
-                _log.warning("could not load initial upcoming history window", exc_info=True)
+                log_api_failure(_log, "could not load initial upcoming history window")
                 history_entries = None
             history["loading"] = False
             if history_entries is not None and latest["token"] is token:

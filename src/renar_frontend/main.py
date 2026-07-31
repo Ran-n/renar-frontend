@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/07/28 21:24:37.438647
+Revised: 2026/07/30 17:58:03.132024
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -61,13 +61,13 @@ except ModuleNotFoundError:
 except Exception:
     _log.warning("could not brand flet_web assets — Flet defaults stay", exc_info=True)
 
-from api_client import ApiClient, ApiError, configured_base_url
+from api_client import ApiClient, ApiError, configured_base_url, log_api_failure
 from branding import pulsing_logo
 from branding.themes import load_saved_theme
 from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
 from image_disk_cache import init as init_image_disk_cache
 from views.nav import ROUTES as TAB_ROUTES
-from views.ui import make_notifier
+from views.ui import make_notifier, show_confirm_email_banner
 
 
 def _view(module_path: str, attr: str):
@@ -207,6 +207,20 @@ async def main(page: ft.Page):
     saved_server = await ft.SharedPreferences().get("renar.server")
     if saved_server:
         api.set_base_url(saved_server)
+
+    # A confirmation code sent on a previous run of the app is still good
+    # for up to confirm_email_view's _CODE_TTL_MINUTES — page._auth_draft is
+    # purely in-memory and gone the moment the process exits, so without
+    # this a code sent seconds before quitting would show as stale the
+    # instant the app relaunches. Read once here (confirm_email_view can
+    # only run synchronously) and gate on the email matching, so a stamp
+    # left behind by one account is never applied to a different one that
+    # confirms next. See confirm_email_view.py's arm_expiry_watch for the
+    # writer side.
+    _persisted_sent_at = await ft.SharedPreferences().get("renar.confirm_code_sent_at")
+    _persisted_email = await ft.SharedPreferences().get("renar.confirm_code_email")
+    if _persisted_sent_at is not None and _persisted_email:
+        page._persisted_confirm_code = {"sent_at": _persisted_sent_at, "email": _persisted_email}
 
     TOKEN_KEY = "renar.token"
     secure_storage = fss.SecureStorage()
@@ -391,7 +405,7 @@ async def main(page: ft.Page):
         try:
             user = await asyncio.to_thread(api.me)
         except Exception:
-            _log.warning("could not refresh account settings from server", exc_info=True)
+            log_api_failure(_log, "could not refresh account settings from server")
             return
         finally:
             _lang_check["in_flight"] = False
@@ -470,6 +484,23 @@ async def main(page: ft.Page):
             # account across devices, unlike shared_preferences
             await apply_lang(page, user["language"], api.user_id)
             set_show_original_titles(page, bool(user.get("show_original_titles", False)))
+            if not user.get("email_confirmed", True):
+                # same soft nudge complete_login shows after a manual login —
+                # session-restore skips do_login entirely, so it has to be
+                # repeated here or a restored user would never see it. The
+                # token is already valid (that's how restore got this far),
+                # so confirm_email_view's session mode handles this without
+                # asking for the password again — see confirm_email_session
+                # on the backend.
+                def _go_confirm(e):
+                    page._auth_draft = {
+                        "username": user.get("username", ""),
+                        "email": user.get("email", ""),
+                        "confirm_reason": "login_reminder",
+                    }
+                    page.navigate("/confirm-email")
+
+                show_confirm_email_banner(page, _go_confirm)
             if user.get("has_seen_welcome", False):
                 page.navigate("/home" if user.get("home_on_launch", True) else "/library")
             else:
@@ -493,13 +524,12 @@ async def main(page: ft.Page):
                 )
             else:
                 api.token = None
-                _log.warning("could not restore saved session (server error %s)", err.status_code, exc_info=True)
+                log_api_failure(_log, "could not restore saved session (server error %s)", err.status_code)
         except Exception:
             # network/DNS/timeout — the token itself may still be valid, so
             # don't delete it: an offline user shouldn't come back online to
             # find themselves logged out.
-            _log.warning("could not restore saved session — server unreachable", exc_info=True)
-            api.token = None
+            log_api_failure(_log, "could not restore saved session — server unreachable")
     page.navigate("/login")
 
 

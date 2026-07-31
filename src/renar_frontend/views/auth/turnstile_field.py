@@ -29,6 +29,8 @@ import logging
 import flet as ft
 from flet_webview import WebView
 
+from api_client import log_api_failure
+
 _log = logging.getLogger(__name__)
 
 _POLL_INTERVAL_SECONDS = 0.7
@@ -79,7 +81,7 @@ class TurnstileField:
         try:
             session = await asyncio.to_thread(self.api.create_turnstile_session)
         except Exception:
-            _log.warning("could not create turnstile session", exc_info=True)
+            log_api_failure(_log, "could not create turnstile session")
             return  # stays resolved=True — a signup blocked on a down endpoint is worse than an unchecked one
 
         theme = "light" if self.page.theme_mode == ft.ThemeMode.LIGHT else "dark"
@@ -104,7 +106,7 @@ class TurnstileField:
             try:
                 token = await asyncio.to_thread(self.api.turnstile_token, session_id)
             except Exception:
-                _log.warning("turnstile token poll failed", exc_info=True)
+                log_api_failure(_log, "turnstile token poll failed")
                 return
             if token:
                 self._mark_resolved(token)

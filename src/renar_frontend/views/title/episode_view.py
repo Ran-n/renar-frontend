@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import flet as ft
 
-from api_client import ApiClient
+from api_client import ApiClient, log_api_failure
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label
 from i18n import get_lang, tr
 from views.title.comments_widget import build_comments
@@ -167,11 +167,11 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                             try:
                                 season_eps = fut.result()
                             except Exception:
-                                _log.warning(
+                                log_api_failure(
+                                    _log,
                                     "could not load season %d for tmdb_id=%r while checking earlier gaps",
                                     s,
                                     tmdb_id,
-                                    exc_info=True,
                                 )
                                 continue
                             missing = [
@@ -192,7 +192,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                             try:
                                 api.bulk_episodes(item_id, s, episodes, watched=True)
                             except Exception:
-                                _log.warning("could not bulk-mark season %d for item_id=%r", s, item_id, exc_info=True)
+                                log_api_failure(_log, "could not bulk-mark season %d for item_id=%r", s, item_id)
                                 errors.append(s)
                         if current_gap:
                             try:
@@ -200,9 +200,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                                     item_id, season, [prev["episode"] for prev in current_gap], watched=True
                                 )
                             except Exception:
-                                _log.warning(
-                                    "could not bulk-mark season %d for item_id=%r", season, item_id, exc_info=True
-                                )
+                                log_api_failure(_log, "could not bulk-mark season %d for item_id=%r", season, item_id)
                                 errors.append(season)
                         # Refresh from the server rather than reconstructing
                         # state by hand — with several sequential requests in
@@ -256,9 +254,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                             try:
                                 api.bulk_episodes(item_id, s, episodes, watched=False)
                             except Exception:
-                                _log.warning(
-                                    "could not bulk-unmark season %d for item_id=%r", s, item_id, exc_info=True
-                                )
+                                log_api_failure(_log, "could not bulk-unmark season %d for item_id=%r", s, item_id)
                                 errors.append(s)
                         # Same reasoning as mark_earlier_gap's refresh: a
                         # partial failure across several sequential requests
@@ -447,7 +443,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             try:
                 eps = eps_future.result()
             except Exception:
-                _log.warning("could not load episode %d×%02d for tmdb_id=%r", season, episode, tmdb_id, exc_info=True)
+                log_api_failure(_log, "could not load episode %d×%02d for tmdb_id=%r", season, episode, tmdb_id)
                 body.controls = [ft.Text(_("Could not load this episode"), color=ft.Colors.ERROR)]
                 page.update()
                 return
@@ -473,7 +469,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                         state["custom_still_url"] = custom_still["still_url"]
                         state["custom_still_source_url"] = custom_still.get("still_source_url")
                 except Exception:
-                    _log.warning("could not load watch history for item_id=%r", item_id, exc_info=True)
+                    log_api_failure(_log, "could not load watch history for item_id=%r", item_id)
                     state["watch"] = None
                     state["watched_all"] = {}
 
@@ -485,7 +481,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                     else DEFAULT_EPISODE_LABEL_STYLE
                 )
             except Exception:
-                _log.warning("could not refresh episode label style — using free default", exc_info=True)
+                log_api_failure(_log, "could not refresh episode label style — using free default")
                 state["episode_style"] = DEFAULT_EPISODE_LABEL_STYLE
 
         build()
@@ -510,7 +506,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             adj_eps = api.tmdb_season(tmdb_id, target_season, language=get_lang(page))
         except Exception:
-            _log.warning("could not load adjacent season %d for tmdb_id=%r", target_season, tmdb_id, exc_info=True)
+            log_api_failure(_log, "could not load adjacent season %d for tmdb_id=%r", target_season, tmdb_id)
             adj_eps = None
         if not adj_eps:
             notify(_("No more episodes"))

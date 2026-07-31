@@ -25,7 +25,7 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient
+from api_client import ApiClient, log_api_failure
 from branding import animated_logo, logo
 from branding.themes import GRUVBOX
 from i18n import tr
@@ -416,7 +416,7 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
             user = api.me()
             state["home_on_launch"] = bool(user.get("home_on_launch", True))
         except Exception:
-            _log.warning("welcome tour: could not fetch user prefs", exc_info=True)
+            log_api_failure(_log, "welcome tour: could not fetch user prefs")
         render()
 
     render()

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/07/26 20:50:28.002344
+Revised: 2026/07/31 00:26:16.244247
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -13,7 +13,7 @@ import time
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import animated_logo, needs_halo
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, accents, format_episode_label
 from i18n import get_lang, get_show_original_titles, tr
@@ -115,7 +115,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 user.get("episode_label_style", DEFAULT_EPISODE_LABEL_STYLE) if premium else DEFAULT_EPISODE_LABEL_STYLE
             )
         except Exception:
-            _log.warning("could not load premium display prefs — using free defaults", exc_info=True)
+            log_api_failure(_log, "could not load premium display prefs — using free defaults")
 
     selected_type: list[str | None] = [None]  # mutable holder for closures
     # "All" by default — the in-progress-first default moved to Home, so
@@ -147,7 +147,11 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         hint_text=_("Search your library…"),
         value=page.session.store.get(_SEARCH_SESSION_KEY) or "",
         prefix_icon=ft.Icons.SEARCH,
-        suffix=ft.IconButton(ft.Icons.CLOSE, icon_size=18, tooltip=_("Clear search"), on_click=clear_search),
+        # icon size constraints + suffix_icon (not suffix) — see
+        # explore_view.py's search_field for why.
+        prefix_icon_size_constraints=ft.BoxConstraints(min_width=0, min_height=0),
+        suffix_icon=ft.IconButton(ft.Icons.CLOSE, icon_size=18, tooltip=_("Clear search"), on_click=clear_search),
+        suffix_icon_size_constraints=ft.BoxConstraints(min_width=0, min_height=0),
         expand=True,
         border_radius=24,
         dense=True,
@@ -297,6 +301,11 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     # and without this a slow stale response would repaint over a newer one
     latest = {"token": None}
 
+    # the fetch_more closure bound to the currently-rendered page, so a local
+    # patch (apply_local_update below) can re-render without losing the
+    # ability to load further pages — it's only ever (re)built by refresh()
+    pagination_state: dict = {"fetch_more": None}
+
     # first page paints immediately — no filter (including "All") blocks the
     # first render on the whole matching set anymore. Further pages are only
     # fetched on demand as the user scrolls (fetch_more, built per refresh,
@@ -359,7 +368,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                     state["has_more"] = False
                     return []
                 except Exception:
-                    _log.warning("library fetch_more failed", exc_info=True)
+                    log_api_failure(_log, "library fetch_more failed")
                     state["has_more"] = False
                     return []
                 if latest["token"] is not token:
@@ -371,16 +380,61 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         # `items` is handed to fill_chunked (via render) by reference: fetch_more()
         # extends this same list in place as the user scrolls, so already-rendered
         # rows never get rebuilt — new pages just become available for the next chunk
-        render(items, token, load_more=fetch_more if state["has_more"] else None)
+        pagination_state["fetch_more"] = fetch_more if state["has_more"] else None
+        render(items, token, load_more=pagination_state["fetch_more"])
+
+    def matches_active_filters(item: dict) -> bool:
+        if selected_type[0] and item.get("media_type") != selected_type[0]:
+            return False
+        if selected_status[0] and item.get("status") != selected_status[0]:
+            return False
+        return not (favorites_only[0] and not item.get("is_favorite"))
+
+    def apply_local_update(token: object, updated_item: dict | None) -> None:
+        """Patch a single item into the already-rendered list from an
+        action's own response, instead of set_status/toggle_favorite/etc.
+        re-issuing a full `GET /media` just to repaint — that extra round
+        trip (on top of the PATCH itself) is what made a single tap feel
+        like it hung for several seconds on a slow mobile connection."""
+        if latest["token"] is not token:
+            return  # a filter/tab change (or a fresh refresh) already superseded this list
+        if not updated_item:
+            page.run_thread(refresh)  # no usable item back — fall back to a real refresh
+            return
+        data = last_items["data"]
+        for i, existing in enumerate(data):
+            if existing.get("id") == updated_item.get("id"):
+                merged = {**existing, **updated_item}
+                # e.g. marking an item completed while viewing the "watching"
+                # tab — the change makes it stop matching the active filter,
+                # so it must drop out of view now rather than lag until the
+                # next full refresh
+                if matches_active_filters(merged):
+                    data[i] = merged
+                else:
+                    data.pop(i)
+                break
+        api.cache_set_changed(cache_key(), list(data))
+        render(data, token, load_more=pagination_state["fetch_more"])
+
+    def remove_local(token: object, item_id: int) -> None:
+        if latest["token"] is not token:
+            return
+        data = [it for it in last_items["data"] if it.get("id") != item_id]
+        last_items["data"] = data
+        api.cache_set_changed(cache_key(), list(data))
+        render(data, token, load_more=pagination_state["fetch_more"])
 
     def set_status(item: dict, new_status: str):
+        token = latest["token"]
+        result: dict = {}
         run_action(
             page,
             api,
-            lambda: api.update_media(item["id"], {"status": new_status}),
+            lambda: result.update(item=api.update_media(item["id"], {"status": new_status})),
             on_error=lambda msg: notify(msg, error=True),
             unreachable_msg=_("Cannot reach server"),
-            on_success=refresh,
+            on_success=lambda: apply_local_update(token, result.get("item")),
         )
 
     def watch_next_episode(item: dict):
@@ -391,13 +445,15 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         # finished the show? mark completed
         if item.get("total_episodes") and eps >= item["total_episodes"]:
             payload["status"] = "completed"
+        token = latest["token"]
+        result: dict = {}
         run_action(
             page,
             api,
-            lambda: api.update_media(item["id"], payload),
+            lambda: result.update(item=api.update_media(item["id"], payload)),
             on_error=lambda msg: notify(msg, error=True),
             unreachable_msg=_("Cannot reach server"),
-            on_success=refresh,
+            on_success=lambda: apply_local_update(token, result.get("item")),
         )
 
     def go_to_explore(query: str) -> None:
@@ -449,13 +505,15 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def media_tile(item: dict) -> ft.Control:
         def toggle_favorite(e, it=item):
+            token = latest["token"]
+            result: dict = {}
             run_action(
                 page,
                 api,
-                lambda: api.update_media(it["id"], {"is_favorite": not it.get("is_favorite")}),
+                lambda: result.update(item=api.update_media(it["id"], {"is_favorite": not it.get("is_favorite")})),
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
-                on_success=refresh,
+                on_success=lambda: apply_local_update(token, result.get("item")),
             )
 
         menu_items = [
@@ -660,13 +718,14 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         def do_remove(e):
             page.pop_dialog()
+            token = latest["token"]
             run_action(
                 page,
                 api,
                 lambda: api.delete_media(item["id"]),
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
-                on_success=refresh,
+                on_success=lambda: remove_local(token, item["id"]),
                 busy_control=remove_btn,
             )
 
@@ -723,7 +782,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             count = api.unread_count()
         except Exception:
             # the bell just keeps its previous state
-            _log.warning("could not fetch unread count", exc_info=True)
+            log_api_failure(_log, "could not fetch unread count")
             return
         bell_btn.icon = ft.Icons.NOTIFICATIONS_ACTIVE if count else ft.Icons.NOTIFICATIONS_NONE
         bell_btn.icon_color = ft.Colors.PRIMARY if count else None

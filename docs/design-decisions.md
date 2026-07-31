@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/07/28 17:43:09.574248 )
+[//]: # (+ Revised: 	2026/07/30 12:33:40.914189 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -475,6 +475,25 @@ fresh username/password entry the next time they're online. Only the server's
 explicit 401 (`{"detail": "Invalid or expired token"}`) is evidence that the
 token itself is bad and should be discarded; a transport failure is not.
 
+### A bypassed account's email verification is offered, never enforced
+
+`profile_view.py` shows a "Verify email" tile only when `/auth/me` reports
+`email_confirmation_bypassed` (the backend auto-confirmed the account
+because registration didn't require it at the time — see renar-backend's
+`docs/design-decisions.md` on `email_confirmed` vs.
+`email_confirmation_bypassed`). Tapping it routes into the same
+`confirm_email_view` used by login-gate reminders, in session mode, with a
+distinct `confirm_reason: "voluntary"` — deliberately worded as an offer
+("you can verify it here anytime, but there's no obligation to"), not the
+grace-period/cleanup warnings the other entry points show, since nothing
+is actually at risk for this account.
+
+**Why:** the account is already fully functional — `email_confirmed` is
+already `True`, nothing in the app is gated on it. Reusing the grace-period
+copy here would manufacture urgency around a decision (whether to prove
+ownership of an address the backend already trusts) that has no deadline
+and no consequence either way.
+
 ### Branded boot/startup and loading screens in `launcher.py`
 
 `_patch_startup_screen()` edits `build/flutter/lib/main.dart` (Flet's
@@ -753,6 +772,126 @@ helper for button-triggered calls.
 loaders, and per-view copies of session policy drift (one forgetting the
 `api.logout()` would leave a dead token that keeps failing every request).
 One helper makes "what happens when a token expires" a single decision.
+
+### `SnackBar` colors are computed in Python and re-shown fresh on theme change, never mutated in place
+
+The confirm-email nudge (`views/ui.py`'s `show_confirm_email_banner`/
+`refresh_confirm_email_banner_theme`, called from `main.py` and
+`auth_views.py`'s `complete_login`) computes its `bgcolor`/text colors via
+`branding/themes.py`'s `surface_colors()` — a plain Python function
+returning literal hex — rather than passing `ft.Colors.PRIMARY_CONTAINER`-
+style theme tokens. `apply_theme()` calls `refresh_confirm_email_banner_theme()`
+on every theme switch, which **pops the existing SnackBar and shows a brand
+new one** (`page.pop_dialog()` + rebuild) instead of mutating the live
+control's properties and calling `.update()`.
+
+**Why not `ft.Colors.*` tokens:** they look like the obviously-correct
+answer (resolved client-side from the page's `ColorScheme`, so they
+_should_ be reactive for free) but `SnackBar` in this Flet/Flutter version
+(0.85.3) doesn't reliably inherit this app's custom `ColorScheme` roles at
+all — `PRIMARY_CONTAINER` silently rendered as Flutter's stock Material
+baseline blue, on every theme, confirmed by testing a fresh, single
+instance end-to-end. `surface_container_highest` (tried first) technically
+did inherit correctly, but is only a few percent off the page's own
+background — on a dark theme the banner was indistinguishable from empty
+space. `primary_container`/`on_primary_container` (used now) gives real
+contrast and is defined per-theme in `_gruvbox_dark_theme()` and friends;
+themes without an explicit `ColorScheme` override (Nord, Dracula, Midnight,
+...) fall back to a computed lighten/darken of the theme's own `bgcolor`.
+
+**Why re-show instead of mutate-in-place:** mutating `banner.bgcolor`/
+`banner.content.color`/`banner.action.text_color` and calling
+`page.update(banner, banner.content, banner.action)` (each nested control
+needs patching explicitly — a parent's `.update()` doesn't cascade to
+already-mounted children) reports success with no exception and
+`banner.open` stays `True`, but the client silently stops applying further
+property changes to an already-shown `SnackBar` once it's been on screen
+for a while — confirmed by waiting past the 8s `duration` before
+switching theme in a controlled test: the mutate-and-update approach left
+the banner frozen with its original colors indefinitely, while popping and
+re-showing a fresh `SnackBar` control always renders correctly, since a
+newly mounted widget has no stale client-side state to ignore.
+
+**A red herring ruled out along the way:** `SnackBar`'s `duration` does
+*not* flip `dialog.open = False` server-side on a timer — dismissal is
+client-driven (`Page._wrap_dialog_on_dismiss` only removes the dialog from
+`page._dialogs.controls` once Flutter reports the dismiss animation
+finished), so gating the refresh on `banner.open` was never the actual
+bug, even though it looked like a plausible one.
+
+**If this resurfaces after a Flet upgrade:** re-check whether newer Flet
+versions fixed `SnackBar`'s `ColorScheme` inheritance or in-place
+`.update()` reactivity — the token-based approach and the mutate-in-place
+approach are both simpler and worth retrying before assuming the
+dismiss-and-recreate workaround is still needed.
+
+**Same root cause hit the generic notifier too:** `views/ui.py`'s
+`make_notifier` (the plain "A new code has been sent"-style toast used
+across the app, distinct from the confirm-email nudge above) left
+`bgcolor` unset entirely, which doesn't fall back to the page's theme at
+all — it falls back to Flutter's own stock Material default, a pale
+neutral that looked jarring against a dark theme. Fixed the same way:
+`surface_colors()` for the background/text (`ft.Colors.ERROR`/`ON_ERROR`
+for the `error=True` case), computed fresh on every call rather than
+cached, so it's never stale — unlike the confirm-email banner, a
+notifier's `SnackBar` is short-lived enough (default 4s) that the
+mutate-in-place staleness problem above never has a chance to manifest,
+so no re-show-on-theme-change plumbing was needed here.
+
+### A sent confirmation code survives navigating away and an app restart
+
+`confirm_email_view.py` is rebuilt from scratch on every navigation (it's
+just a route like any other), so nothing in its own closures — the
+expiry-watch generation counter, the resend-cooldown timer — survives
+leaving the screen and coming back. Originally that meant clicking
+"Resend code", navigating away (even just via the session-mode back
+button, which round-trips through `complete_login`), and returning showed
+the "code is stale, send a new one" state again even though the code sent
+seconds earlier was still perfectly valid for another 15 minutes.
+
+The fix stamps `time.time()` (wall-clock, not `time.monotonic()` — it has
+to stay meaningful across a process restart, not just across this view's
+own teardown/rebuild) into three places whenever `arm_expiry_watch()` sees
+a fresh send:
+
+1. `page._auth_draft["code_sent_at"]` — covers same-run navigation, since
+   that dict outlives the view (survives until something explicitly
+   rebuilds it).
+2. `page._persisted_confirm_code` (`{"sent_at", "email"}`) — a page-level
+   cache updated synchronously, so it stays authoritative for the rest of
+   the running session even through the two places that rebuild
+   `page._auth_draft` from scratch without knowing to carry the stamp
+   forward themselves (`main.py`'s and `profile_view.py`'s own
+   confirm-email entry points). `complete_login` (`auth_views.py`) also
+   carries the stamp through its own draft reset directly, as a second,
+   more direct line of defense for the path the back button actually
+   uses.
+3. `SharedPreferences` (`renar.confirm_code_sent_at` /
+   `renar.confirm_code_email`) — the only one of the three that survives
+   the process itself exiting. `main.py` reads it once at startup into
+   `page._persisted_confirm_code`, since `confirm_email_view` can only run
+   synchronously and can't `await` a fresh read at mount time.
+
+At mount, `confirm_email_view` checks the in-memory draft first, then
+falls back to `page._persisted_confirm_code` — gated on the email
+matching, so a stamp left behind by one account is never read as "still
+valid" while confirming a different one — and resumes the remaining TTL
+window (or resend cooldown, same stamp) if it hasn't actually expired yet,
+instead of unconditionally treating every non-`register` mount as having
+"no idea how long ago the last code was sent" the way it originally did.
+
+**Why not skip the SharedPreferences leg and just accept that a full app
+restart re-shows the stale state:** the same-process fix alone still left
+the exact repro from `views/auth/auth_views.py` in place for a relaunch
+mid-flow — closing and reopening the app is completely normal within a
+15-minute code TTL, and re-showing "send a new code" for a code that's
+still good is the specific behavior this whole fix exists to remove.
+
+**Why the resend cooldown reuses this same stamp** (see `_RESEND_COOLDOWN_SECONDS`
+in `confirm_email_view.py`) rather than tracking its own: it's the same
+question — "how long ago did a code last go out" — so a second timestamp
+would just be this one, duplicated, with its own chance to drift out of
+sync across the same navigate-away/app-restart cases above.
 
 ### A 403/429 on session restore doesn't clear the saved token
 

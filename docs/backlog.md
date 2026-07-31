@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/07/28 17:43:09.486730 )
+[//]: # (+ Revised: 	2026/07/30 18:05:37.656616 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -18,6 +18,32 @@ half of a gap tracked in renar-backend's `docs/backlog.md`.
   PyPI wheels for the Android/iOS targets this app ships to, and the
   algorithm choice has no correctness/performance impact either way (this
   is a cache-key derivation, not a security-sensitive hash).
+
+## Flagged during 2026-07-30 full sweep, not fixed (owner decision needed)
+
+- **`title_view.py`'s `mark_whole_show` has no per-season failure
+  accounting.** `do_mark()` calls `api.bulk_episodes()` once per season with
+  no per-season try/except; if one season's call raises, the remaining
+  seasons are never processed, and `run_action`'s error surface doesn't
+  say which seasons made it and which didn't. Fixing it needs restructuring
+  the loop into a per-season result accumulator, the same shape
+  `mark_earlier_gap`/`mark_later_gap` already use.
+
+- **Rapid double-tap on a comment's like/dislike can desync the local
+  count from the server.** If both taps dispatch before either `on_liked`
+  callback fires, both requests go out; the server itself is idempotent,
+  but the second local callback flips the displayed count back, so the
+  UI can end up showing "not liked" while the server has it recorded as
+  liked. Bounded (no crash, corrects on next reload), but not actually
+  fixed.
+
+- **`confirm_email_view.py`'s `login_reminder`/`login_blocked` "days left"
+  copy always shows the full grace period, never the actual remaining
+  days.** `_GRACE_DAYS` is a frontend constant; `/auth/me` doesn't return
+  how many of the grace period's days are actually left for a given
+  account, so the message reads "you have 7 days left" even on day 6.
+  Needs a `grace_days_remaining`-style field added to the backend's `/me`
+  response before the frontend can show the real number.
 
 ## Performance / responsiveness
 
@@ -48,6 +74,19 @@ half of a gap tracked in renar-backend's `docs/backlog.md`.
   backend's new default) and needed no change. The rest of this item —
   skeleton/cached-first rendering, request batching, image caching — is
   still open.
+
+  **Also done:** several per-item actions that used to trigger a second
+  full list refetch now repaint locally from the mutating call's own
+  response instead. `library_view.py`'s status change/favorite/remove/
+  watch-next actions, `notifications_view.py`'s mark-read/delete/mark-all/
+  delete-all, `comments_widget.py`'s like/dislike/report toggle, and
+  `title_view.py`'s single-episode `toggle`/`rate` (via the new
+  `apply_item_status` helper, replacing a `GET /media/{id}` round trip)
+  all update their already-rendered in-memory list and re-render from that
+  instead of re-querying the server. Bulk operations (`mark_all`, `mark_
+  whole_show`, `mark_earlier_gap`/`mark_later_gap`) still use the old
+  `refresh_item_status()` full refetch, since no single API response covers
+  a multi-episode change.
 
 ## Next iteration: new trackable media types
 
@@ -284,12 +323,35 @@ half of a gap tracked in renar-backend's `docs/backlog.md`.
 
 - **Registration needs an email-confirmation code step — done.** New
   `views/auth/confirm_email_view.py` (route `/confirm-email`): reached from
-  `register_view` right after account creation and from `login_view` when
-  `/auth/login` 403s with `email_not_confirmed` (grace period expired).
-  Handles wrong/expired code, resend, and the two-step email-change flow's
-  "check your new address" intermediate state. A soft snackbar nudge (not a
-  block) appears after login when still within the grace period but
-  unconfirmed — see `complete_login` in `auth_views.py`.
+  `register_view` right after account creation, from `login_view` when
+  `/auth/login` 403s with `email_not_confirmed` (grace period expired), and
+  from `main.py`'s session-restore when a restored token belongs to a
+  still-unconfirmed account. The first two are credential-based
+  (username + password, since an account past its grace period has no
+  token to authenticate with); session-restore already holds a valid token,
+  so the view switches to bearer-token mode (`use_session`, wired to
+  `/auth/confirm-email-session` + `/auth/resend-confirmation-session`) and
+  skips asking for the password again. Handles wrong/expired code (a
+  client-side TTL timer plus reactive detection of the backend's
+  expired/burned/no-pending-code errors, both collapsing to the same "send
+  a new one" state), resend, and the two-step email-change flow's "check
+  your new address" intermediate state. A soft snackbar nudge (not a block)
+  appears after login when still within the grace period but unconfirmed —
+  see `complete_login` in `auth_views.py`. A sent code's TTL and the
+  "Resend code" cooldown both survive the view being torn down and rebuilt
+  (every navigation) and a full app restart — see design-decisions.md's
+  "A sent confirmation code survives navigating away and an app restart".
+
+  A fourth entry point is purely optional: `profile_view.py`'s "Verify
+  email" tile, shown only when `/auth/me` reports
+  `email_confirmation_bypassed` (the account was auto-confirmed because
+  registration didn't require it at the time — see renar-backend's
+  `docs/design-decisions.md` on `email_confirmed` vs.
+  `email_confirmation_bypassed`). It reuses the same session-mode
+  `confirm_email_view` with a distinct `confirm_reason: "voluntary"`
+  framing (no grace/cleanup warnings — there is nothing to lose by not
+  doing it). Nothing in the app gates on this; it exists purely so a
+  bypassed user who wants to prove ownership of their address for real can.
 
 - **Registration needs a phone number field and confirmation code step.**
   UI half of the backend entry in renar-backend's `docs/backlog.md`:

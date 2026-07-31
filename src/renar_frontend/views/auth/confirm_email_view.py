@@ -2,23 +2,29 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/20 13:20:00.000000
-Revised: 2026/07/21 09:51:28.911166
+Revised: 2026/07/30 18:03:46.707355
 
 Email confirmation code entry — reached from register_view (right after
-account creation) and from login_view (when /auth/login 403s with
-"email_not_confirmed", the grace period having expired). See
-routers/auth.py's /auth/confirm-email + /auth/resend-confirmation on the
-backend, and their docstrings for why both are credential- (username +
-password), not token-based: an unconfirmed account past its grace period has
-no way to obtain a token at all otherwise.
+account creation), from login_view (when /auth/login 403s with
+"email_not_confirmed", the grace period having expired), and from a
+still-logged-in but unconfirmed session (main.py's session-restore). The
+first two are credential-based (username + password) against
+routers/auth.py's /auth/confirm-email + /auth/resend-confirmation — see
+their docstrings for why: an unconfirmed account past its grace period has
+no way to obtain a token at all otherwise. The session-restore case already
+holds a valid token, so it instead uses the bearer-token variants
+/auth/confirm-email-session + /auth/resend-confirmation-session (see
+use_session below).
 """
 
 import asyncio
+import contextlib
 import logging
+import time
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import animated_logo, drawing_logo, primary_button
 from i18n import tr
 from views.auth.auth_views import complete_login
@@ -26,14 +32,35 @@ from views.ui import make_notifier, set_field_error
 
 _log = logging.getLogger(__name__)
 
+# Mirrors users/email_confirmation.py's EMAIL_CONFIRMATION_GRACE_DAYS /
+# CLEANUP_AFTER_DAYS / CODE_TTL_MINUTES on the backend. Not exposed via any
+# API response, so kept in sync by hand — update both places together if
+# either changes.
+_GRACE_DAYS = 7
+_CLEANUP_DAYS = 14
+_CODE_TTL_MINUTES = 15
+
+# Client-side "Resend code" cooldown — not a substitute for the backend's own
+# throttle (email_confirmation.py's RESEND_LIMIT/RESEND_WINDOW_MINUTES: 3
+# per 5 minutes, which is what actually stops abuse), just UX so a repeated
+# or double-tap doesn't sit there doing nothing until a 429 eventually comes
+# back. Deliberately looser than the backend's window so a legitimate user
+# waiting out this cooldown never trips the backend limit either.
+_RESEND_COOLDOWN_SECONDS = 60
+
 
 def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     draft = getattr(page, "_auth_draft", {})
     username = (draft.get("username") or "").strip()
     password = draft.get("password") or ""
+    # A still-logged-in user (restored session, still inside the grace
+    # period) already proved identity via the token — no need to ask for
+    # the password again. See confirm_email_session's docstring on the
+    # backend for why this doesn't apply once the token/grace period is gone.
+    use_session = bool(api.token) and not password
 
-    if not username or not password:
+    if not username and not use_session:
         # Lost state — e.g. the app was killed and relaunched mid-flow, or
         # this route was reached directly. Nothing to confirm with; send the
         # user back rather than build a form that can only ever 401.
@@ -57,25 +84,280 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
 
     # Mutable, not a plain local: do_edit_email's closure needs to update it
-    # after a successful edit, and info_text's initial value below needs to
-    # read it before that closure even exists.
+    # after a successful edit, and _sent_to_controls' initial value below
+    # needs to read it before that closure even exists.
     email_state = {"value": draft.get("email") or ""}
 
-    def _sent_to_text() -> str:
-        if email_state["value"]:
-            return _("We sent a code to {email}.").format(email=email_state["value"])
-        return _("We sent a confirmation code to your email.")
+    def _sent_to_controls() -> list:
+        """The address this code went to is the one fact on this screen
+        worth a second look — a wrong one means the code goes nowhere the
+        user can reach. Bolded inline (the translated template is split on
+        its own {email} placeholder, not a hardcoded string split, so this
+        stays correct for any locale) rather than left as a plain sentence,
+        so it doesn't just blend into the surrounding whitespace."""
+        if not email_state["value"]:
+            return [ft.Text(_("We sent a confirmation code to your email."), size=13)]
+        prefix, _sep, suffix = _("We sent a code to {email}").partition("{email}")
+        controls = [ft.Text(prefix, size=13)] if prefix else []
+        controls.append(ft.Text(email_state["value"], size=13, weight=ft.FontWeight.W_700, color=ft.Colors.ON_SURFACE))
+        if suffix:
+            controls.append(ft.Text(suffix, size=13))
+        return controls
 
+    # Shared look for both boxed notices below: a small icon in its own tinted
+    # badge (rather than a bare glyph) plus a left accent bar instead of a
+    # full outline — reads as one deliberate component in two colors, not two
+    # slightly-different boxes that happen to look similar.
+    def _notice_content(icon: str, color: str, text: str) -> ft.Row:
+        return ft.Row(
+            [
+                ft.Container(
+                    content=ft.Icon(icon, color=color, size=16),
+                    width=28,
+                    height=28,
+                    border_radius=8,
+                    bgcolor=ft.Colors.with_opacity(0.16, color),
+                    alignment=ft.Alignment.CENTER,
+                ),
+                ft.Text(text, size=13, expand=True),
+            ],
+            spacing=10,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+
+    def _notice_card(icon: str, color: str, text: str) -> ft.Container:
+        return ft.Container(
+            content=_notice_content(icon, color, text),
+            width=340,
+            padding=ft.Padding(left=14, top=12, right=14, bottom=12),
+            border_radius=14,
+            bgcolor=ft.Colors.with_opacity(0.07, color),
+            border=ft.Border(left=ft.BorderSide(3, color)),
+            animate_opacity=ft.Animation(180, ft.AnimationCurve.EASE_OUT),
+        )
+
+    # Wide letter-spacing + a monospace-leaning weight is the "one code, six
+    # digits" look every OTP entry field uses; code_progress below (a thin
+    # fill bar under the field) replaces Flet's default "0/6" counter with
+    # something that reads at a glance instead of needing to be read at all.
     code = ft.TextField(
         label=_("6-digit code"),
         autofocus=True,
         width=320,
         max_length=6,
         keyboard_type=ft.KeyboardType.NUMBER,
+        input_filter=ft.NumbersOnlyInputFilter(),
         text_align=ft.TextAlign.CENTER,
+        text_style=ft.TextStyle(size=26, weight=ft.FontWeight.W_600, letter_spacing=10),
+        counter="",
     )
-    info_text = ft.Text(_sent_to_text(), size=13, text_align=ft.TextAlign.CENTER)
+    code_fill = ft.Container(
+        width=0,
+        height=3,
+        bgcolor=ft.Colors.PRIMARY,
+        border_radius=2,
+        animate=ft.Animation(180, ft.AnimationCurve.EASE_OUT),
+    )
+    code_track = ft.Container(
+        content=ft.Row([code_fill], alignment=ft.MainAxisAlignment.START),
+        width=320,
+        height=3,
+        bgcolor=ft.Colors.with_opacity(0.12, ft.Colors.ON_SURFACE),
+        border_radius=2,
+    )
+
+    def _on_code_change(e):
+        error_text.visible = False
+        code_fill.width = 320 * (len(code.value or "") / 6)
+        page.update()
+
+    code.on_change = _on_code_change
+
+    # Pencil + visible label (not icon-only — that relies on a hover
+    # tooltip a touch device never shows) right under the address it edits,
+    # in email_line below, rather than a bare disconnected link elsewhere
+    # on the screen.
+    edit_email_button = ft.TextButton(
+        content=ft.Text(_("Wrong email? Edit"), size=12),
+        icon=ft.Icons.EDIT_OUTLINED,
+        icon_color=ft.Colors.PRIMARY,
+        style=ft.ButtonStyle(padding=ft.Padding(left=6, top=0, right=10, bottom=0)),
+        on_click=lambda e: page.run_task(do_edit_email, e),
+    )
+    # Its own line below the address, not squeezed onto the same one — a
+    # realistic username@domain plus the edit label together overflow a
+    # narrow phone width and clip the label off-screen if forced side by side.
+    info_row = ft.Row(_sent_to_controls(), alignment=ft.MainAxisAlignment.CENTER, spacing=2, wrap=True)
+    email_line = ft.Column([info_row, edit_email_button], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=0)
     error_text = ft.Text(color=ft.Colors.ERROR, visible=False)
+
+    stale_notice = _notice_card(ft.Icons.WARNING_AMBER_ROUNDED, ft.Colors.AMBER, "")
+    stale_notice.visible = False
+
+    # Substrings of the backend's confirm-email detail strings that mean no
+    # code will ever be accepted anymore (expired / burned by too many wrong
+    # tries / never existed) — as opposed to "Incorrect code", which just
+    # means try again. See routers/auth.py's _confirm_email_code.
+    _STALE_CODE_MARKERS = ("expired", "too many attempts", "no confirmation is pending")
+
+    def set_stale(
+        stale: bool,
+        message: str | None = None,
+        icon: str = ft.Icons.WARNING_AMBER_ROUNDED,
+        color: str = ft.Colors.AMBER,
+    ):
+        code.visible = not stale
+        code_track.visible = not stale
+        resend_link.visible = not stale
+        error_text.visible = False
+        stale_notice.visible = stale
+        # The primary button always does whatever's actionable right now:
+        # submit a code when one is live, or go fetch one when it isn't —
+        # never a dead "Confirm" button sitting over a hidden input.
+        confirm_button.icon = ft.Icons.OUTGOING_MAIL if stale else ft.Icons.CHECK_CIRCLE
+        confirm_button.tooltip = _("Send code") if stale else _("Confirm")
+        confirm_button.on_click = do_resend if stale else do_confirm
+        if stale:
+            stale_notice.content = _notice_content(
+                icon, color, message or _("This code is no longer valid. Send a new one below.")
+            )
+            stale_notice.bgcolor = ft.Colors.with_opacity(0.07, color)
+            stale_notice.border = ft.Border(left=ft.BorderSide(3, color))
+        else:
+            code.value = ""
+            code_fill.width = 0
+
+    # A code that's just quietly expired without ever being submitted would
+    # otherwise leave this screen showing "enter your code" forever — the
+    # ApiError branch in do_confirm below only catches staleness reactively,
+    # on submit. This mirrors the backend's TTL client-side so the screen
+    # flips on its own once time's up. Re-armed (via a generation counter,
+    # so a stale in-flight timer from a since-superseded code can't fire
+    # late and undo things) every time a fresh code actually goes out:
+    # initial mount, resend, edit-email, and the change_pending_new_email hop.
+    #
+    # `remaining_seconds=None` means "a code was just sent, start a full
+    # window" — that also stamps draft["code_sent_at"] (wall-clock, not
+    # monotonic: it has to stay meaningful across a process restart, not
+    # just across this view being torn down and rebuilt within one) and
+    # mirrors it to SharedPreferences, which is what lets the mount-time
+    # check below resume an in-flight code instead of forcing stale —
+    # both when navigating away from this screen and back within the same
+    # run (draft/page._auth_draft outlives the view) and when the app is
+    # closed and relaunched entirely (nothing in-memory survives that; see
+    # main.py's page._persisted_confirm_code, loaded once at startup since
+    # this view itself can only run synchronously).
+    _expiry_watch = {"generation": 0}
+
+    # The two resend affordances — resend_link (visible once a code is
+    # active) and confirm_button itself once set_stale wires it to do_resend
+    # — both need disabling together while the cooldown is live, so this is
+    # one switch rather than two copies of the same disable/countdown logic.
+    _resend_cooldown = {"generation": 0}
+
+    def _set_resend_cooldown_ui(remaining: float) -> None:
+        active = remaining > 0
+        resend_link.disabled = active
+        resend_link.content = (
+            _("Resend code ({seconds}s)").format(seconds=int(remaining) + 1) if active else _("Resend code")
+        )
+        if stale_notice.visible:
+            confirm_button.disabled = active
+            confirm_button.tooltip = (
+                _("Wait {seconds}s to resend").format(seconds=int(remaining) + 1) if active else _("Send code")
+            )
+        with contextlib.suppress(Exception):
+            page.update()
+
+    def arm_resend_cooldown(sent_at: float | None) -> None:
+        _resend_cooldown["generation"] += 1
+        generation = _resend_cooldown["generation"]
+
+        async def tick():
+            while True:
+                remaining = _RESEND_COOLDOWN_SECONDS - (time.time() - sent_at) if sent_at is not None else 0
+                if _resend_cooldown["generation"] != generation:
+                    return
+                _set_resend_cooldown_ui(remaining)
+                if remaining <= 0:
+                    return
+                await asyncio.sleep(1)
+
+        page.run_task(tick)
+
+    def _persist_code_sent_at(sent_at: float) -> None:
+        # Updates page._persisted_confirm_code synchronously (not just the
+        # disk write below, which only feeds the *next* app startup) so the
+        # mount-time fallback stays accurate for the rest of this run too —
+        # covering every place that rebuilds page._auth_draft from scratch
+        # (main.py's and profile_view.py's own confirm-email entry points)
+        # without each of those needing to know to carry the stamp forward.
+        page._persisted_confirm_code = {"sent_at": sent_at, "email": email_state["value"]}
+
+        async def _save():
+            prefs = ft.SharedPreferences()
+            await prefs.set("renar.confirm_code_sent_at", sent_at)
+            await prefs.set("renar.confirm_code_email", email_state["value"])
+
+        page.run_task(_save)
+
+    def arm_expiry_watch(remaining_seconds: float | None = None, sent_at: float | None = None):
+        if remaining_seconds is None:
+            sent_at = time.time()
+            draft["code_sent_at"] = sent_at
+            remaining_seconds = _CODE_TTL_MINUTES * 60
+            _persist_code_sent_at(sent_at)
+        _expiry_watch["generation"] += 1
+        generation = _expiry_watch["generation"]
+
+        async def watch():
+            await asyncio.sleep(remaining_seconds)
+            if _expiry_watch["generation"] != generation or stale_notice.visible:
+                return
+            set_stale(True)
+            with contextlib.suppress(Exception):
+                page.update()
+
+        page.run_task(watch)
+        # `sent_at` is always known here — freshly stamped just above for a
+        # real send, or handed in by the mount-time resume branch below —
+        # so the resend cooldown can be armed off the same instant the code
+        # itself actually went out, not off "whenever this happens to run".
+        arm_resend_cooldown(sent_at)
+
+    confirm_reason = draft.get("confirm_reason")
+    account_state_text = None
+    account_state_icon = ft.Icons.INFO_OUTLINE
+    account_state_color = ft.Colors.PRIMARY
+    if confirm_reason == "register":
+        account_state_text = _(
+            "Your account has been created and you can already log in — but you have {days} days to confirm "
+            "your email. After that you won't be able to log in until you confirm, and an unconfirmed account "
+            "is deleted after {cleanup_days} days."
+        ).format(days=_GRACE_DAYS, cleanup_days=_CLEANUP_DAYS)
+    elif confirm_reason == "login_reminder":
+        account_state_text = _(
+            "You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed "
+            "accounts are deleted after {cleanup_days} days."
+        ).format(days=_GRACE_DAYS, cleanup_days=_CLEANUP_DAYS)
+    elif confirm_reason == "login_blocked":
+        account_state_text = _(
+            "Your account exists, but the {days}-day grace period to confirm your email has passed, so you "
+            "can't log in until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days."
+        ).format(days=_GRACE_DAYS, cleanup_days=_CLEANUP_DAYS)
+        account_state_icon = ft.Icons.WARNING_AMBER_ROUNDED
+        account_state_color = ft.Colors.AMBER
+    elif confirm_reason == "voluntary":
+        # Reached from profile_view's "Verify email" tile — only shown for an
+        # email_confirmation_bypassed account (registered while confirmation
+        # wasn't required, see models.py's User.email_confirmation_bypassed).
+        # Nothing is gated on it, so this framing must read as an offer, not
+        # the grace/cleanup warnings above.
+        account_state_text = _(
+            "Your email isn't required to be confirmed — you can verify it here anytime, but there's no obligation to."
+        )
+    account_state_control = _notice_card(account_state_icon, account_state_color, account_state_text or "")
+    account_state_control.visible = account_state_text is not None
 
     async def do_edit_email(e):
         email_field = ft.TextField(label=_("Email"), value=email_state["value"], width=280, autofocus=True)
@@ -87,11 +369,15 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
                 set_field_error(page, dialog_error, _("Enter an email address"))
                 return
             try:
-                result = await asyncio.to_thread(api.change_unconfirmed_email, username, password, new_email)
+                if use_session:
+                    result = await asyncio.to_thread(api.change_unconfirmed_email_session, new_email)
+                else:
+                    result = await asyncio.to_thread(api.change_unconfirmed_email, username, password, new_email)
                 email_state["value"] = result["email"]
                 draft["email"] = result["email"]
-                info_text.value = _sent_to_text()
-                code.value = ""
+                info_row.controls = _sent_to_controls()
+                set_stale(False)
+                arm_expiry_watch()
                 error_text.visible = False
                 page.pop_dialog()
                 page.update()
@@ -99,7 +385,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
             except ApiError as err:
                 set_field_error(page, dialog_error, err.detail)
             except Exception:
-                _log.warning("change-unconfirmed-email request failed", exc_info=True)
+                log_api_failure(_log, "change-unconfirmed-email request failed")
                 set_field_error(page, dialog_error, _("Cannot reach server — is the backend running?"))
 
         page.show_dialog(
@@ -120,8 +406,10 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def set_busy(busy: bool):
         code.disabled = busy
+        edit_email_button.disabled = busy
         confirm_button.disabled = busy
         confirm_button.icon_color = ft.Colors.TRANSPARENT if busy else None
+        confirm_button.opacity = 0.5 if busy else 1
         loading_overlay.visible = busy
         page.update()
 
@@ -133,52 +421,173 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
             return
         set_busy(True)
         try:
-            result = await asyncio.to_thread(api.confirm_email, username, password, entered)
+            if use_session:
+                result = await asyncio.to_thread(api.confirm_email_session, entered)
+            else:
+                result = await asyncio.to_thread(api.confirm_email, username, password, entered)
             if result.get("status") == "change_pending_new_email":
                 # the OLD address just authorized the change — not done yet:
                 # a fresh code was sent to the NEW address, still on this screen
                 code.value = ""
-                info_text.value = _("Now check your new email address for another code.")
+                code_fill.width = 0
+                info_row.controls = [ft.Text(_("Now check your new email address for another code."), size=13)]
+                arm_expiry_watch()
                 page.update()
                 notify(_("A new code was sent to your new email address"))
+            elif use_session:
+                # already holding a valid token — no need to log in again,
+                # just resume where session-restore left off
+                await complete_login(page, api)
             else:
                 await asyncio.to_thread(api.login, username, password)
                 await complete_login(page, api)
         except ApiError as err:
-            set_field_error(page, error_text, err.detail)
+            if any(marker in err.detail.lower() for marker in _STALE_CODE_MARKERS):
+                set_stale(True)
+                page.update()
+            else:
+                set_field_error(page, error_text, err.detail)
         except Exception:
-            _log.warning("confirm-email request failed", exc_info=True)
+            log_api_failure(_log, "confirm-email request failed")
             set_field_error(page, error_text, _("Cannot reach server — is the backend running?"))
         finally:
             set_busy(False)
 
     async def do_resend(e):
+        set_busy(True)
         try:
-            await asyncio.to_thread(api.resend_confirmation, username, password)
+            if use_session:
+                await asyncio.to_thread(api.resend_confirmation_session)
+            else:
+                await asyncio.to_thread(api.resend_confirmation, username, password)
+            set_stale(False)
+            arm_expiry_watch()
+            page.update()
             notify(_("A new code has been sent"))
         except ApiError as err:
             notify(err.detail, error=True)
         except Exception:
-            _log.warning("resend-confirmation request failed", exc_info=True)
+            log_api_failure(_log, "resend-confirmation request failed")
             notify(_("Cannot reach server — is the backend running?"), error=True)
+        finally:
+            set_busy(False)
 
-    confirm_button.on_click = do_confirm
     code.on_submit = do_confirm
+
+    # Secondary path for "the code's still valid but never arrived" — the
+    # primary button already IS the resend action once a code goes stale
+    # (see set_stale), so this stays hidden then to avoid offering the same
+    # action twice.
+    resend_link = ft.TextButton(_("Resend code"), on_click=lambda e: page.run_task(do_resend, e))
+
+    back_button = ft.IconButton(
+        ft.Icons.ARROW_BACK,
+        tooltip=_("Back") if use_session else _("Back to login"),
+        # session mode: still logged in, so "back" means dismiss the
+        # reminder and resume, not log out
+        on_click=(lambda e: page.run_task(complete_login, page, api))
+        if use_session
+        else (lambda e: page.navigate("/login")),
+    )
+
+    # Only meaningful in session mode: the credential-based paths (register,
+    # login_blocked) never held a token to begin with, so back_button already
+    # lands on /login with nothing to sign out of. A still-logged-in user
+    # stuck on this reminder otherwise has no way off it except confirming
+    # or waiting out the grace period — this gives them an explicit exit.
+    # The common "Not you? Sign out" idiom (Google et al.) instead of a
+    # passive "Signed in as X" statement with a separate action tacked on:
+    # the identity fact and the escape hatch are the same sentence, since
+    # the only reason to know who's signed in here is to decide whether to
+    # sign out of them.
+    identity_row = ft.TextButton(
+        content=ft.Text(_("Not {username}? Sign out").format(username=username), size=12),
+        on_click=lambda e: (api.logout(), page.navigate("/login")),
+        # only show when we actually know who's signed in — an empty username
+        # would produce "Not ? Sign out", which is confusing
+        visible=use_session and bool(username),
+    )
+
+    # Soft ambient glow under the CTA — same blurred-shadow-not-hard-stroke
+    # idea as branding.py's username halo, tinted amber to match the button
+    # itself rather than a generic drop shadow.
+    confirm_row = ft.Container(
+        content=ft.Stack([confirm_button, loading_overlay]),
+        shadow=ft.BoxShadow(
+            blur_radius=20, color=ft.Colors.with_opacity(0.35, ft.Colors.AMBER), offset=ft.Offset(0, 6)
+        ),
+    )
+    # Only "register" mounts right after create_and_send_code actually ran
+    # (routers/auth.py's /auth/register) — login_reminder (session-restore)
+    # and login_blocked (an old login 403) both land here with no idea how
+    # long ago the last code was sent, since neither endpoint sends a fresh
+    # one. Assuming freshness there would arm a brand new 15-minute window
+    # on a code that may have expired hours or days ago — showing an input
+    # that can only ever reject.
+    #
+    # But "no idea" only holds the *first* time this view is reached: once
+    # arm_expiry_watch() has stamped draft["code_sent_at"] (register's own
+    # initial send, or any resend/edit-email/change-pending-email since),
+    # that timestamp survives this view being torn down and rebuilt on
+    # navigation even though nothing else here does. So re-entering the
+    # screen shortly after sending a code — the same "click send, go back,
+    # come back" case this exists to prevent — resumes the remaining window
+    # instead of re-forcing stale. Only a genuinely expired (or never sent)
+    # code falls back to the "stale" state only Resend can act on.
+    set_stale(False)  # baseline: also wires confirm_button to do_confirm before any branch below
+    _sent_at = draft.get("code_sent_at")
+    if _sent_at is None:
+        # Nothing survived in-memory (fresh process) — fall back to the
+        # SharedPreferences stamp main.py loaded at startup, but only for
+        # the same email: a code sent to one account must never resume as
+        # "still active" on a screen now confirming a different one.
+        _persisted = getattr(page, "_persisted_confirm_code", None)
+        if _persisted and _persisted.get("email") == email_state["value"]:
+            _sent_at = _persisted.get("sent_at")
+    if _sent_at is None and confirm_reason == "register":
+        arm_expiry_watch()
+    else:
+        _elapsed = time.time() - _sent_at if _sent_at is not None else None
+        if _elapsed is not None and _elapsed < _CODE_TTL_MINUTES * 60:
+            arm_expiry_watch(remaining_seconds=_CODE_TTL_MINUTES * 60 - _elapsed, sent_at=_sent_at)
+        else:
+            set_stale(
+                True,
+                message=_("Request a new code below to confirm your email."),
+                icon=ft.Icons.MARK_EMAIL_UNREAD_OUTLINED,
+                color=ft.Colors.PRIMARY,
+            )
+
+    # Five groups — why → who → which email → act → leave — on a three-tier
+    # gap scale instead of ad hoc spacer heights: TIGHT within a group (facts
+    # that belong on the same visual line of thought), RELATED between
+    # adjacent groups that are still both "context", GROUP at the two real
+    # breaks (context → action, action → leave). Kept deliberately snug —
+    # this screen has few, short elements, so generous spacing reads as
+    # empty rather than airy and buries which line actually matters (the
+    # target email, see _sent_to_controls) under a sea of identical gaps.
+    _GAP_TIGHT, _GAP_RELATED, _GAP_GROUP = 4, 8, 16
 
     form = ft.Column(
         [
             drawing_logo(96, page=page),
             ft.Text(_("Confirm your email"), size=28, weight=ft.FontWeight.BOLD),
-            ft.Container(height=8),
-            info_text,
-            ft.TextButton(_("Wrong email? Edit"), on_click=lambda e: page.run_task(do_edit_email, e)),
-            ft.Container(height=8),
+            ft.Container(height=_GAP_RELATED),
+            account_state_control,
+            ft.Container(height=_GAP_TIGHT),
+            identity_row,
+            ft.Container(height=_GAP_TIGHT),
+            email_line,
+            ft.Container(height=_GAP_GROUP),
             code,
+            code_track,
             error_text,
-            ft.Container(height=10),
-            ft.Stack([confirm_button, loading_overlay]),
-            ft.TextButton(_("Resend code"), on_click=do_resend),
-            ft.IconButton(ft.Icons.ARROW_BACK, tooltip=_("Back to login"), on_click=lambda e: page.navigate("/login")),
+            stale_notice,
+            ft.Container(height=_GAP_RELATED),
+            confirm_row,
+            resend_link,
+            ft.Container(height=_GAP_GROUP),
+            back_button,
         ],
         alignment=ft.MainAxisAlignment.CENTER,
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,

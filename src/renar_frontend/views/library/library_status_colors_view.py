@@ -15,7 +15,7 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import needs_halo, premium_icon
 from branding.themes import accents
 from i18n import tr
@@ -194,7 +194,7 @@ def library_status_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
-            _log.warning("library status colors page load failed", exc_info=True)
+            log_api_failure(_log, "library status colors page load failed")
             content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
             page.update()
             return

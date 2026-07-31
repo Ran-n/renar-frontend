@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.478655
-Revised: 2026/07/21 11:37:46.630081
+Revised: 2026/07/29 11:51:13.964425
 
 Scaled-down copy of renar-backend's AbuseGuardMiddleware for this web
 server (a raw Flet/FastAPI app on its own port, scanned independently of
@@ -45,6 +45,8 @@ import httpx
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
+
+from api_client import log_api_failure
 
 _log = logging.getLogger(__name__)
 
@@ -129,7 +131,7 @@ def _report_permaban(ip: str, reason: str) -> None:
             timeout=5,
         )
     except Exception:
-        _log.warning("could not report permaban for %s to backend", ip, exc_info=True)
+        log_api_failure(_log, "could not report permaban for %s to backend", ip)
 
 
 def _load_shared_state() -> tuple[set[str], dict[str, float]]:
@@ -147,7 +149,7 @@ def _load_shared_state() -> tuple[set[str], dict[str, float]]:
         data = resp.json()
         return set(data["ips"]), dict(data["temp_bans"])
     except Exception:
-        _log.warning("could not preload shared ban state from backend", exc_info=True)
+        log_api_failure(_log, "could not preload shared ban state from backend")
         return set(), {}
 
 
@@ -168,7 +170,7 @@ def _report_strike(ip: str, reason: str) -> dict | None:
         resp.raise_for_status()
         return resp.json()
     except Exception:
-        _log.warning("could not report strike for %s to backend", ip, exc_info=True)
+        log_api_failure(_log, "could not report strike for %s to backend", ip)
         return None
 
 
@@ -186,7 +188,7 @@ class AbuseGuardMiddleware(BaseHTTPMiddleware):
         try:
             ips, temp_bans = await asyncio.to_thread(_load_shared_state)
         except Exception:
-            _log.warning("periodic permaban sync failed", exc_info=True)
+            log_api_failure(_log, "periodic permaban sync failed")
             return
         self.permabanned |= ips
         for ip, until in temp_bans.items():

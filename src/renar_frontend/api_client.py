@@ -8,6 +8,7 @@ HTTP client for the Renar backend API.
 """
 
 import logging
+import sys
 import threading
 import tomllib
 from functools import cache
@@ -89,6 +90,19 @@ class ApiError(Exception):
         self.status_code = status_code
         self.detail = detail
         super().__init__(f"{status_code}: {detail}")
+
+
+def log_api_failure(log: logging.Logger, msg: str, *args: object) -> None:
+    """Log a failed API call from an `except` block: a full traceback for
+    genuinely unexpected errors, but just one concise line for plain
+    connectivity failures (backend not running/unreachable, timed out) —
+    those are expected and routine, not bugs, and don't need a stack dump.
+    """
+    exc = sys.exception()
+    if isinstance(exc, httpx.TransportError):
+        log.warning(f"{msg} — server unreachable: %s", *args, exc)
+    else:
+        log.warning(msg, *args, exc_info=True)
 
 
 class ApiClient:
@@ -276,6 +290,22 @@ class ApiClient:
             "/auth/resend-confirmation",
             json={"username": username, "password": password},
         )
+
+    def confirm_email_session(self, code: str) -> dict:
+        """Bearer-token variant of confirm_email — for a user who already
+        holds a valid token (still inside the login grace period), so
+        re-entering the password would be redundant. Returns
+        {"status": "confirmed" | "change_pending_new_email"}."""
+        return self._request("POST", "/auth/confirm-email-session", json={"code": code})
+
+    def resend_confirmation_session(self) -> None:
+        self._request("POST", "/auth/resend-confirmation-session")
+
+    def change_unconfirmed_email_session(self, email: str) -> dict:
+        """Bearer-token variant of change_unconfirmed_email, for a user who
+        already holds a valid token (still inside the login grace period).
+        Returns {"email": "<normalized>"}."""
+        return self._request("POST", "/auth/change-unconfirmed-email-session", json={"email": email})
 
     def logout(self) -> None:
         self.token = None

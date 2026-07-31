@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from i18n import get_lang, tr
 from media_labels import SHOW_ENDED_STATUSES, show_status_label, status_options
 from views.title.backdrop_picker import open_backdrop_picker
@@ -121,27 +121,51 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             apply_summary(api.list_episodes(state["item"]["id"]))
         except Exception:
             # the score line just stays as it was
-            _log.warning("could not refresh episode summary", exc_info=True)
+            log_api_failure(_log, "could not refresh episode summary")
 
     def refresh_item_status():
         # the backend auto-promotes want_to_watch -> watching (and -> completed)
         # as episodes are watched, but episode toggles don't return the item —
         # pull it so the status dropdown/progress bar reflect that without a
-        # page revisit.
+        # page revisit. Used by the multi-call bulk-mark flows (mark_all,
+        # mark_whole_show, the earlier/later-gap dialogs), which touch several
+        # seasons at once and don't have one single response to read the new
+        # status from — apply_item_status below covers the common single-episode
+        # case without this extra round trip.
         if not state["item"]:
             return
         try:
             state["item"] = api.get_media(state["item"]["id"])
         except Exception:
-            _log.warning("could not refresh item status", exc_info=True)
+            log_api_failure(_log, "could not refresh item status")
         build()
 
-    def patch_item(payload: dict):
+    def apply_item_status(summary: dict):
+        # a single set_episode/rewatch call's own response already carries
+        # the item's post-_sync_progress status/progress fields — no need
+        # for refresh_item_status()'s extra GET just to pick those up.
+        if not state["item"]:
+            return
+        state["item"] = {
+            **state["item"],
+            "status": summary.get("item_status", state["item"].get("status")),
+            "episodes_watched": summary.get("item_episodes_watched", state["item"].get("episodes_watched")),
+            "current_season": summary.get("item_current_season", state["item"].get("current_season")),
+            "current_episode": summary.get("item_current_episode", state["item"].get("current_episode")),
+        }
+        build()
+
+    def patch_item(payload: dict, needs_summary: bool = False):
+        # api.update_media already returns the full updated item, so a plain
+        # field patch (favorite, status) needs nothing further — only a
+        # rating change shifts combined_score, which lives in the separate
+        # episode-ratings summary and does need a fresh refresh_summary().
         def do_patch():
             state["item"] = api.update_media(state["item"]["id"], payload)
 
         def on_patched():
-            refresh_summary()
+            if needs_summary:
+                refresh_summary()
             build()
 
         run_action(
@@ -234,7 +258,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             try:
                 watched_data = api.list_episodes(item["id"])
             except Exception:
-                _log.warning("could not determine last-watched season", exc_info=True)
+                log_api_failure(_log, "could not determine last-watched season")
                 return seasons[0]["season"]
             watched_list = watched_data.get("watched") or []
             if not watched_list:
@@ -274,7 +298,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             try:
                 eps = api.tmdb_season(tmdb_id(), season_num, language=get_lang(page))
             except Exception:
-                _log.warning("could not load season %d episodes", season_num, exc_info=True)
+                log_api_failure(_log, "could not load season %d episodes", season_num)
                 episode_list.controls = [ft.Text(_("Could not load episodes"))]
                 page.update()
                 return
@@ -286,7 +310,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     watched = {(w["season"], w["episode"]): w for w in watched_data["watched"]}
                 except Exception:
                     # checkboxes render unchecked; toggling still works
-                    _log.warning("could not load watched episodes", exc_info=True)
+                    log_api_failure(_log, "could not load watched episodes")
 
             def episode_row(ep: dict) -> ft.Container:
                 key = (ep["season"], ep["episode"])
@@ -358,9 +382,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 try:
                                     season_eps = fut.result()
                                 except Exception:
-                                    _log.warning(
-                                        "could not load season %d while checking earlier gaps", s, exc_info=True
-                                    )
+                                    log_api_failure(_log, "could not load season %d while checking earlier gaps", s)
                                     continue
                                 missing = [e["episode"] for e in season_eps if (s, e["episode"]) not in watched]
                                 if missing:
@@ -378,7 +400,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 try:
                                     api.bulk_episodes(item["id"], s, episodes, watched=True)
                                 except Exception:
-                                    _log.warning("could not bulk-mark season %d", s, exc_info=True)
+                                    log_api_failure(_log, "could not bulk-mark season %d", s)
                                     errors.append(s)
                             if current_gap:
                                 try:
@@ -389,7 +411,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                                         watched=True,
                                     )
                                 except Exception:
-                                    _log.warning("could not bulk-mark season %d", ep["season"], exc_info=True)
+                                    log_api_failure(_log, "could not bulk-mark season %d", ep["season"])
                                     errors.append(ep["season"])
 
                         def on_done():
@@ -437,7 +459,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 try:
                                     api.bulk_episodes(item["id"], s, episodes, watched=False)
                                 except Exception:
-                                    _log.warning("could not bulk-unmark season %d", s, exc_info=True)
+                                    log_api_failure(_log, "could not bulk-unmark season %d", s)
                                     errors.append(s)
 
                         def on_done():
@@ -504,7 +526,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         apply_summary(holder["s"])
                         render()
                         page.update()
-                        refresh_item_status()
+                        apply_item_status(holder["s"])
                         if now_watched:
                             mark_earlier_gap()
                         else:
@@ -535,7 +557,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                             apply_summary(holder["s"])
                             render()
                             page.update()
-                            refresh_item_status()
+                            apply_item_status(holder["s"])
 
                         run_action(
                             page,
@@ -566,7 +588,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         apply_summary(holder["s"])
                         render()
                         page.update()
-                        refresh_item_status()
+                        apply_item_status(holder["s"])
 
                     run_action(
                         page,
@@ -674,9 +696,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                             try:
                                 season_eps = fut.result()
                             except Exception:
-                                _log.warning(
-                                    "could not load season %d while marking whole show", season_num_, exc_info=True
-                                )
+                                log_api_failure(_log, "could not load season %d while marking whole show", season_num_)
                                 continue
                             if not season_eps:
                                 continue
@@ -899,7 +919,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     page,
                     _("Rate {name}").format(name=display_title()),
                     item.get("rating"),
-                    lambda v: patch_item({"rating": v}),
+                    lambda v: patch_item({"rating": v}, needs_summary=True),
                 )
 
             grade_btn = ft.IconButton(
@@ -1088,7 +1108,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
-            _log.warning("could not load title source", exc_info=True)
+            log_api_failure(_log, "could not load title source")
             body.controls = [ft.Text(_("Could not load this title"), color=ft.Colors.ERROR)]
             page.update()
             return
@@ -1107,7 +1127,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 try:
                     state[key] = future.result()
                 except Exception:
-                    _log.warning("could not load %s", key, exc_info=True)
+                    log_api_failure(_log, "could not load %s", key)
                     state[key] = {}
 
         # for tracked shows with seasons, load_season (via build_episodes)

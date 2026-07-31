@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/07/28 13:09:48.730470
+Revised: 2026/07/30 12:29:07.641275
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from i18n import tr
 from image_disk_cache import cached_path, warm
 
@@ -159,16 +159,71 @@ def home_button(page: ft.Page, tooltip: str | None = None, *, auto_draw: bool = 
 
 
 def make_notifier(page: ft.Page) -> Callable[..., None]:
+    """Snackbar notifier. Colors come from surface_colors()/ft.Colors.ON_ERROR
+    rather than leaving bgcolor unset — like show_confirm_email_banner below,
+    an unset SnackBar bgcolor falls back to Flutter's own Material default
+    (a light neutral) instead of this app's ColorScheme, so on a dark theme
+    it renders as a pale box no matter how the rest of the screen looks."""
+
     def notify(msg: str, error: bool = False, duration_ms: int | None = None) -> None:
+        from branding.themes import surface_colors
+
+        bg, fg = (ft.Colors.ERROR, ft.Colors.ON_ERROR) if error else surface_colors(page)
         page.show_dialog(
             ft.SnackBar(
-                ft.Text(msg),
-                bgcolor=ft.Colors.ERROR if error else None,
+                ft.Text(msg, color=fg),
+                bgcolor=bg,
                 duration=duration_ms if duration_ms is not None else 4000,
             )
         )
 
     return notify
+
+
+def _build_confirm_email_banner(page: ft.Page, on_confirm: Callable) -> ft.SnackBar:
+    from branding.themes import accents, surface_colors
+
+    _ = tr(page)
+    bg, fg = surface_colors(page)
+    return ft.SnackBar(
+        ft.Text(_("Please confirm your email address"), color=fg),
+        bgcolor=bg,
+        action=ft.SnackBarAction(label=_("Confirm now"), text_color=accents(page)["yellow"], on_click=on_confirm),
+        duration=8000,
+    )
+
+
+def show_confirm_email_banner(page: ft.Page, on_confirm: Callable) -> None:
+    """The soft "please confirm your email" nudge shown after login/session-
+    restore for an account still inside its grace period (see main.py and
+    auth_views.py's complete_login). Its colors come from surface_colors()
+    rather than an ft.Colors.* token — SnackBar doesn't pick up this app's
+    custom ColorScheme roles reactively — so if the user switches theme
+    while this is still on screen, apply_theme() calls
+    refresh_confirm_email_banner_theme() below to put up a freshly colored
+    one instead of leaving it stuck with the colors it was built with."""
+    page._confirm_email_on_confirm = on_confirm
+    banner = _build_confirm_email_banner(page, on_confirm)
+    page._confirm_email_banner = banner
+    page.show_dialog(banner)
+
+
+def refresh_confirm_email_banner_theme(page: ft.Page) -> None:
+    """Swap in a freshly colored confirm-email banner if one is currently
+    showing — see show_confirm_email_banner() for why this is needed at
+    all. Mutating the existing SnackBar's colors and calling update() looks
+    like it succeeds (no exception, banner.open stays True) but the client
+    silently ignores it once the widget has been on screen a while — Flet's
+    SnackBar isn't wired to repaint from further server-side property
+    changes the way ordinary page content is. Popping it and showing a
+    brand new one sidesteps that: a freshly mounted widget always renders
+    with whatever colors it's built with."""
+    on_confirm = getattr(page, "_confirm_email_on_confirm", None)
+    banner = getattr(page, "_confirm_email_banner", None)
+    if banner is None or on_confirm is None:
+        return
+    page.pop_dialog()
+    show_confirm_email_banner(page, on_confirm)
 
 
 def open_url(page: ft.Page, url: str) -> None:
@@ -213,7 +268,7 @@ def run_action(
             on_error(err.detail)
             return
         except Exception:
-            _log.warning("action failed", exc_info=True)
+            log_api_failure(_log, "action failed")
             on_error(unreachable_msg)
             return
         finally:
@@ -606,7 +661,7 @@ def open_alternate_image_picker(
             try:
                 alternates = tmdb_alternates()
             except Exception:
-                _log.warning("could not load alternate images", exc_info=True)
+                log_api_failure(_log, "could not load alternate images")
                 grid_holder.controls = [ft.Text(load_error_label, color=ft.Colors.ERROR)]
                 page.update()
                 return
@@ -712,7 +767,7 @@ def open_alternate_image_picker(
         try:
             me = api.me()
         except Exception:
-            _log.warning("could not check premium state", exc_info=True)
+            log_api_failure(_log, "could not check premium state")
             notify(_("Cannot reach server"), error=True)
             return
         if me.get("is_premium"):

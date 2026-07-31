@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/28 21:14:26.177981 )
+[//]: # (+ Revised: 	2026/07/31 19:29:22.169785 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,109 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.9.0] - 2026-07-31
+
+### Added
+
+- `confirm_email_view.py` visually reworked into one shared screen for all
+  four entry points (fresh registration, an expired-grace-period login
+  block, a soft post-login/session-restore reminder, and the new voluntary
+  path below), each with its own framing text/icon/color via
+  `confirm_reason` (`register`/`login_blocked`/`login_reminder`/
+  `voluntary`) instead of one generic "enter your code" screen. Adds a
+  6-digit code field with a live fill-progress bar (replacing Flet's
+  default character counter), boxed notice cards for both the account-state
+  banner and the stale-code state, an "edit email" affordance inline under
+  the target address, and a "Not {username}? Sign out" escape hatch for
+  session mode (the only entry point where staying stuck here isn't
+  otherwise escapable without confirming or waiting out the grace period).
+- `confirm_email_view.py` gained a session-mode entry point: `main.py`'s
+  session-restore routes a still-unconfirmed restored token straight into
+  it (bearer-token `/auth/confirm-email-session` +
+  `/auth/resend-confirmation-session`, no password re-prompt) instead of
+  only reaching the view via fresh login/register.
+- `profile_view.py`'s "Verify email" tile: shown only when `/auth/me`
+  reports `email_confirmation_bypassed` (renar-backend auto-confirmed the
+  account because registration didn't require it at the time). Routes into
+  the same session-mode `confirm_email_view` with a distinct
+  `confirm_reason: "voluntary"` — an offer, not a warning, since the
+  account already works either way. See renar-backend's
+  `docs/design-decisions.md` for the `email_confirmed` vs.
+  `email_confirmation_bypassed` split.
+- `confirm_email_view.py`'s "Resend code" now has a 60s client-side
+  cooldown (with a live countdown label) after every send, so repeated
+  clicks can't spam the endpoint between round trips — the backend's own
+  3-per-5-minutes throttle (`email_confirmation.py`) remains the actual
+  enforcement; this is just UX so a legitimate resend never has to wait
+  for a 429 to find out it should slow down.
+
+### Changed
+
+- Mutating actions across `library_view.py` (status/favorite/watch-next-
+  episode/remove), `notifications_view.py` (mark-read/delete/mark-all/
+  delete-all), `comments_widget.py` (like/dislike/report), and
+  `title_view.py` (episode watch toggles) now patch the already-rendered
+  local list/tree from the action's own response instead of re-issuing a
+  full `GET` and rebuilding everything just to reflect one field flipping
+  — each PATCH/DELETE's response already carries what changed (or, for
+  like/dislike, the new state is fully predictable since the two are
+  mutually exclusive server-side), so there's nothing a refetch would
+  learn that the local patch doesn't already know. Removes a second round
+  trip that made a single tap feel laggy on a slow connection.
+  `library_view.py`'s local patch also re-checks the item against the
+  active type/status/favorites filters, so e.g. marking a "watching" item
+  completed drops it out of the "watching" tab immediately rather than
+  lagging until the next full refresh.
+- `explore_view.py`'s "add to library" button now disables and shows an
+  hourglass icon immediately on tap (reverting on error), since the add
+  can take two sequential round trips (`tmdb_details` + `create_media`)
+  before anything else visibly changes — previously nothing indicated the
+  tap had registered, inviting a confused repeat click.
+- `explore_view.py`'s and `library_view.py`'s search fields switched from
+  `suffix`/bare `prefix_icon` to `suffix_icon` with zeroed
+  `prefix_icon_size_constraints`/`suffix_icon_size_constraints`: the
+  default 48dp Material tap-target box is taller than these dense fields'
+  text row, so both the search and clear icons rendered visibly off-center
+  against the hint/typed text; `suffix` also has no intrinsic baseline of
+  its own, pushing the clear icon above the line entirely.
+- `api_client.py`'s new `log_api_failure()` replaces `_log.warning(...,
+  exc_info=True)` at every `except Exception` around an API call (~50
+  call sites across `views/`, `main.py`, `anti_abuse.py`): a plain
+  connectivity failure (`httpx.TransportError` — backend not running,
+  DNS, timeout) now logs one concise line instead of a full traceback,
+  since those are routine and expected, not bugs; a genuinely unexpected
+  exception still gets the full `exc_info=True` dump.
+
+### Fixed
+
+- `main.py`'s session-restore was clearing `api.token` on a plain network
+  failure (DNS/timeout/server unreachable) despite the adjacent comment
+  explicitly saying not to — an offline user restarting the app mid-outage
+  would come back online already logged out. The token is no longer
+  touched on that path; only a 401 from the server clears it.
+- `confirm_email_view.py`'s "Confirm" button didn't visually dim while a
+  confirm/resend request was in flight (disabled but same opacity as
+  enabled), and its "Edit email" button stayed clickable during that
+  window — tapping it mid-request could fire a concurrent email-change
+  call against the same in-flight code confirmation. Both buttons now
+  share the same busy state.
+- `confirm_email_view.py`'s "Not {username}? Sign out" row no longer
+  renders with an empty username ("Not ? Sign out") if a future session-
+  mode entry point ever omits it from the draft.
+- `confirm_email_view.py` no longer shows the "code is stale, send a new
+  one" state after navigating away (even just via the session-mode back
+  button) and back with a code that's still well within its 15-minute
+  TTL — the sent-at timestamp now survives same-run navigation
+  (`page._auth_draft` / `page._persisted_confirm_code`) and a full app
+  restart (`SharedPreferences`, loaded once at startup by `main.py`). See
+  design-decisions.md's "A sent confirmation code survives navigating
+  away and an app restart".
+- `views/ui.py`'s `make_notifier` (the general snackbar toast) rendered as
+  Flutter's stock pale Material default instead of this app's theme,
+  since its `bgcolor` was left unset — same root cause as the
+  confirm-email banner's own SnackBar theming fix, now applied here too
+  via `surface_colors()`.
 
 ## [0.8.0] - 2026-07-28
 

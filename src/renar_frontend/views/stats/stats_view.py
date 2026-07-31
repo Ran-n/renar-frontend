@@ -12,7 +12,7 @@ import threading
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import locked_premium_icon
 from branding.themes import accents
 from i18n import tr
@@ -123,7 +123,7 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             return None if err.status_code == 403 else _SKIP  # 403 = not premium, show locked teaser
         except Exception:
-            _log.warning("ranking fetch failed", exc_info=True)
+            log_api_failure(_log, "ranking fetch failed")
             return _SKIP
 
     def apply_ranking(r) -> None:

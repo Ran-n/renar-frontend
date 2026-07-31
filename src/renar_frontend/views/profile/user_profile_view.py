@@ -11,7 +11,7 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import avatar, profile_header_stack, username_controls
 from i18n import tr
 from media_labels import TYPE_ICONS, status_label
@@ -65,7 +65,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
-            _log.warning("could not load user profile for user_id=%r", user_id, exc_info=True)
+            log_api_failure(_log, "could not load user profile for user_id=%r", user_id)
             content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
             page.update()
             return

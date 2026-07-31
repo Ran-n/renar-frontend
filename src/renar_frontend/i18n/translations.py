@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/07/28 10:36:46.343506
+Revised: 2026/07/29 16:34:55.953756
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -52,6 +52,7 @@ GL = {
     "Create account": "Crear conta",
     "Register": "Rexistrarse",
     "Back to login": "Volver ao inicio de sesión",
+    "Back": "Atrás",
     "Please log in again to continue.": "Inicia sesión de novo para continuar.",
     "6-digit code": "Código de 6 díxitos",
     "We sent a confirmation code to your email.": "Enviámosche un código de confirmación ao teu correo.",
@@ -60,14 +61,48 @@ GL = {
     "A new code was sent to your new email address": "Enviouse un novo código ao teu novo correo electrónico",
     "A new code has been sent": "Enviouse un novo código",
     "Resend code": "Reenviar código",
+    "Resend code ({seconds}s)": "Reenviar código ({seconds}s)",
+    "Wait {seconds}s to resend": "Agarda {seconds}s para reenviar",
+    "Send code": "Enviar código",
+    "Not {username}? Sign out": "¿Non es {username}? Pechar sesión",
     "Confirm your email": "Confirma o teu correo",
     "Confirm": "Confirmar",
     "Please confirm your email address": "Confirma o teu enderezo de correo electrónico",
     "Confirm now": "Confirmar agora",
-    "We sent a code to {email}.": "Enviámosche un código a {email}.",
+    "We sent a code to {email}": "Enviámosche un código a {email}",
+    "This code is no longer valid. Send a new one below.": (
+        "Este código xa non é válido. Envía un novo a continuación."
+    ),
+    "Request a new code below to confirm your email.": (
+        "Solicita un novo código a continuación para confirmar o teu correo."
+    ),
     "Wrong email? Edit": "¿Correo incorrecto? Editar",
     "Edit email address": "Editar enderezo de correo",
     "Enter an email address": "Introduce un enderezo de correo",
+    "Your account has been created and you can already log in — but you have {days} days to confirm "
+    "your email. After that you won't be able to log in until you confirm, and an unconfirmed account "
+    "is deleted after {cleanup_days} days.": (
+        "A túa conta xa foi creada e xa podes iniciar sesión, pero tes {days} días para confirmar o teu "
+        "correo. Despois diso non poderás iniciar sesión ata que o confirmes, e unha conta sen confirmar "
+        "elimínase pasados {cleanup_days} días."
+    ),
+    "You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed "
+    "accounts are deleted after {cleanup_days} days.": (
+        "Quédanche {days} días para confirmar o teu correo, ou non poderás iniciar sesión. As contas sen "
+        "confirmar elimínanse pasados {cleanup_days} días."
+    ),
+    "Your account exists, but the {days}-day grace period to confirm your email has passed, so you "
+    "can't log in until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days.": (
+        "A túa conta existe, pero o período de graza de {days} días para confirmar o teu correo xa "
+        "pasou, así que non podes iniciar sesión ata que o confirmes. As contas sen confirmar "
+        "elimínanse pasados {cleanup_days} días."
+    ),
+    "Your email isn't required to be confirmed — you can verify it here anytime, but there's no obligation to.": (
+        "O teu correo non precisa confirmación — podes verificalo aquí cando queiras, pero non hai "
+        "ningunha obriga de facelo."
+    ),
+    "Verify email": "Verificar correo",
+    "Optional — no obligation to confirm": "Opcional — sen obriga de confirmar",
     "Press back again to exit": "Preme atrás outra vez para saír",
     # statuses & feed verbs
     "Planned": "Pendente",
@@ -860,6 +895,7 @@ PT = {
     "Create account": "Criar conta",
     "Register": "Registar",
     "Back to login": "Voltar ao início de sessão",
+    "Back": "Voltar",
     "Please log in again to continue.": "Inicie sessão novamente para continuar.",
     "6-digit code": "Código de 6 dígitos",
     "We sent a confirmation code to your email.": "Enviámos um código de confirmação para o seu email.",
@@ -868,14 +904,44 @@ PT = {
     "A new code was sent to your new email address": "Foi enviado um novo código para o seu novo endereço de email",
     "A new code has been sent": "Foi enviado um novo código",
     "Resend code": "Reenviar código",
+    "Resend code ({seconds}s)": "Reenviar código ({seconds}s)",
+    "Wait {seconds}s to resend": "Aguarde {seconds}s para reenviar",
+    "Send code": "Enviar código",
+    "Not {username}? Sign out": "Não é {username}? Terminar sessão",
     "Confirm your email": "Confirme o seu email",
     "Confirm": "Confirmar",
     "Please confirm your email address": "Confirme o seu endereço de email",
     "Confirm now": "Confirmar agora",
-    "We sent a code to {email}.": "Enviámos um código para {email}.",
+    "We sent a code to {email}": "Enviámos um código para {email}",
+    "This code is no longer valid. Send a new one below.": ("Este código já não é válido. Envie um novo abaixo."),
+    "Request a new code below to confirm your email.": ("Solicite um novo código abaixo para confirmar o seu email."),
     "Wrong email? Edit": "Email errado? Editar",
     "Edit email address": "Editar endereço de email",
     "Enter an email address": "Introduza um endereço de email",
+    "Your account has been created and you can already log in — but you have {days} days to confirm "
+    "your email. After that you won't be able to log in until you confirm, and an unconfirmed account "
+    "is deleted after {cleanup_days} days.": (
+        "A tua conta já foi criada e já podes iniciar sessão, mas tens {days} dias para confirmar o teu "
+        "email. Depois disso não poderás iniciar sessão até confirmares, e uma conta não confirmada é "
+        "eliminada após {cleanup_days} dias."
+    ),
+    "You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed "
+    "accounts are deleted after {cleanup_days} days.": (
+        "Restam-te {days} dias para confirmares o teu email, ou não poderás iniciar sessão. As contas "
+        "não confirmadas são eliminadas após {cleanup_days} dias."
+    ),
+    "Your account exists, but the {days}-day grace period to confirm your email has passed, so you "
+    "can't log in until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days.": (
+        "A tua conta existe, mas o período de carência de {days} dias para confirmar o teu email já "
+        "passou, por isso não podes iniciar sessão até o confirmares. Contas não confirmadas são "
+        "eliminadas após {cleanup_days} dias."
+    ),
+    "Your email isn't required to be confirmed — you can verify it here anytime, but there's no obligation to.": (
+        "O teu email não precisa de confirmação — podes verificá-lo aqui quando quiseres, mas não há "
+        "qualquer obrigação de o fazeres."
+    ),
+    "Verify email": "Verificar email",
+    "Optional — no obligation to confirm": "Opcional — sem obrigação de confirmar",
     "Press back again to exit": "Prima novamente para sair",
     # statuses & feed verbs
     "Planned": "Planeado",
@@ -1670,6 +1736,7 @@ ES = {
     "Create account": "Crear cuenta",
     "Register": "Registrarse",
     "Back to login": "Volver al inicio de sesión",
+    "Back": "Atrás",
     "Please log in again to continue.": "Inicia sesión de nuevo para continuar.",
     "6-digit code": "Código de 6 dígitos",
     "We sent a confirmation code to your email.": "Te hemos enviado un código de confirmación a tu correo.",
@@ -1678,14 +1745,48 @@ ES = {
     "A new code was sent to your new email address": "Se ha enviado un nuevo código a tu nuevo correo electrónico",
     "A new code has been sent": "Se ha enviado un nuevo código",
     "Resend code": "Reenviar código",
+    "Resend code ({seconds}s)": "Reenviar código ({seconds}s)",
+    "Wait {seconds}s to resend": "Espera {seconds}s para reenviar",
+    "Send code": "Enviar código",
+    "Not {username}? Sign out": "¿No eres {username}? Cerrar sesión",
     "Confirm your email": "Confirma tu correo",
     "Confirm": "Confirmar",
     "Please confirm your email address": "Confirma tu dirección de correo electrónico",
     "Confirm now": "Confirmar ahora",
-    "We sent a code to {email}.": "Te hemos enviado un código a {email}.",
+    "We sent a code to {email}": "Te hemos enviado un código a {email}",
+    "This code is no longer valid. Send a new one below.": (
+        "Este código ya no es válido. Envía uno nuevo a continuación."
+    ),
+    "Request a new code below to confirm your email.": (
+        "Solicita un nuevo código a continuación para confirmar tu correo electrónico."
+    ),
     "Wrong email? Edit": "¿Correo incorrecto? Editar",
     "Edit email address": "Editar dirección de correo",
     "Enter an email address": "Introduce una dirección de correo",
+    "Your account has been created and you can already log in — but you have {days} days to confirm "
+    "your email. After that you won't be able to log in until you confirm, and an unconfirmed account "
+    "is deleted after {cleanup_days} days.": (
+        "Tu cuenta ya se ha creado y ya puedes iniciar sesión, pero tienes {days} días para confirmar "
+        "tu correo. Después de eso no podrás iniciar sesión hasta que lo confirmes, y una cuenta sin "
+        "confirmar se elimina pasados {cleanup_days} días."
+    ),
+    "You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed "
+    "accounts are deleted after {cleanup_days} days.": (
+        "Te quedan {days} días para confirmar tu correo, o no podrás iniciar sesión. Las cuentas sin "
+        "confirmar se eliminan pasados {cleanup_days} días."
+    ),
+    "Your account exists, but the {days}-day grace period to confirm your email has passed, so you "
+    "can't log in until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days.": (
+        "Tu cuenta existe, pero el período de gracia de {days} días para confirmar tu correo ya ha "
+        "pasado, así que no puedes iniciar sesión hasta que lo confirmes. Las cuentas sin confirmar se "
+        "eliminan pasados {cleanup_days} días."
+    ),
+    "Your email isn't required to be confirmed — you can verify it here anytime, but there's no obligation to.": (
+        "Tu correo no necesita confirmación — puedes verificarlo aquí cuando quieras, pero no hay "
+        "ninguna obligación de hacerlo."
+    ),
+    "Verify email": "Verificar correo",
+    "Optional — no obligation to confirm": "Opcional — sin obligación de confirmar",
     "Press back again to exit": "Pulsa atrás otra vez para salir",
     # statuses & feed verbs
     "Planned": "Pendiente",
@@ -2480,6 +2581,7 @@ EO = {
     "Create account": "Krei konton",
     "Register": "Registriĝi",
     "Back to login": "Reen al ensaluto",
+    "Back": "Reen",
     "Please log in again to continue.": "Bonvolu ensaluti denove por daŭrigi.",
     "6-digit code": "6-cifera kodo",
     "We sent a confirmation code to your email.": "Ni sendis konfirman kodon al via retpoŝto.",
@@ -2488,14 +2590,43 @@ EO = {
     "A new code was sent to your new email address": "Nova kodo estis sendita al via nova retpoŝtadreso",
     "A new code has been sent": "Nova kodo estis sendita",
     "Resend code": "Resendi kodon",
+    "Resend code ({seconds}s)": "Resendi kodon ({seconds}s)",
+    "Wait {seconds}s to resend": "Atendu {seconds}s por resendi",
+    "Send code": "Sendi kodon",
+    "Not {username}? Sign out": "Ne {username}? Elsaluti",
     "Confirm your email": "Konfirmu vian retpoŝton",
     "Confirm": "Konfirmi",
     "Please confirm your email address": "Bonvolu konfirmi vian retpoŝtadreson",
     "Confirm now": "Konfirmi nun",
-    "We sent a code to {email}.": "Ni sendis kodon al {email}.",
+    "We sent a code to {email}": "Ni sendis kodon al {email}",
+    "This code is no longer valid. Send a new one below.": ("Ĉi tiu kodo ne plu validas. Sendu novan malsupre."),
+    "Request a new code below to confirm your email.": ("Petu novan kodon malsupre por konfirmi vian retpoŝtadreson."),
     "Wrong email? Edit": "Malĝusta retpoŝto? Redakti",
     "Edit email address": "Redakti retpoŝtadreson",
     "Enter an email address": "Enigu retpoŝtadreson",
+    "Your account has been created and you can already log in — but you have {days} days to confirm "
+    "your email. After that you won't be able to log in until you confirm, and an unconfirmed account "
+    "is deleted after {cleanup_days} days.": (
+        "Via konto jam estas kreita kaj vi jam povas ensaluti, sed vi havas {days} tagojn por konfirmi "
+        "vian retpoŝton. Post tio vi ne povos ensaluti ĝis vi konfirmos ĝin, kaj nekonfirmita konto "
+        "estas forigita post {cleanup_days} tagoj."
+    ),
+    "You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed "
+    "accounts are deleted after {cleanup_days} days.": (
+        "Restas al vi {days} tagoj por konfirmi vian retpoŝton, alie vi ne povos ensaluti. Nekonfirmitaj "
+        "kontoj estas forigitaj post {cleanup_days} tagoj."
+    ),
+    "Your account exists, but the {days}-day grace period to confirm your email has passed, so you "
+    "can't log in until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days.": (
+        "Via konto ekzistas, sed la {days}-taga gracperiodo por konfirmi vian retpoŝton jam pasis, do "
+        "vi ne povas ensaluti ĝis vi konfirmos ĝin. Nekonfirmitaj kontoj estas forigitaj post "
+        "{cleanup_days} tagoj."
+    ),
+    "Your email isn't required to be confirmed — you can verify it here anytime, but there's no obligation to.": (
+        "Via retpoŝto ne bezonas konfirmon — vi povas kontroli ĝin ĉi tie iam ajn, sed estas neniu devigo fari tion."
+    ),
+    "Verify email": "Kontroli retpoŝton",
+    "Optional — no obligation to confirm": "Nedeviga — neniu devigo konfirmi",
     "Press back again to exit": "Premu reen denove por eliri",
     # statuses & feed verbs
     "Planned": "Planita",

@@ -18,7 +18,7 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient
+from api_client import ApiClient, log_api_failure
 from branding import avatar, username_controls
 from i18n import tr
 from views.ui import loading_row, open_user_profile, run_action
@@ -70,29 +70,61 @@ def build_comments(
     _ = tr(page)
     comments_column = ft.Column(spacing=0)
     comment_input = ft.TextField(hint_text=_("Write a comment…"), expand=True, border_radius=12, dense=True)
+    # the last fetched thread, kept around so a like/dislike/report toggle can
+    # repaint from it directly (see rerender_comments) instead of re-issuing
+    # `GET /comments` and rebuilding the whole tree just to flip one flag
+    latest_cms: list = []
 
     def comment_tile(cm: dict, depth: int = 0) -> ft.Container:
         def open_author(e, cm=cm):
             open_user_profile(page, cm["user_id"])
 
         def toggle_like(e, cm=cm):
+            # like/dislike are mutually exclusive server-side (one reaction
+            # row per user — see comments.py's _set_reaction) so the new
+            # state is fully predictable here; no need to refetch the thread
+            # just to learn what the tap itself already determined
+            def on_liked():
+                if cm["liked_by_me"]:
+                    cm["likes"] -= 1
+                    cm["liked_by_me"] = False
+                else:
+                    cm["likes"] += 1
+                    cm["liked_by_me"] = True
+                    if cm.get("disliked_by_me"):
+                        cm["dislikes"] -= 1
+                        cm["disliked_by_me"] = False
+                rerender_comments()
+
             run_action(
                 page,
                 api,
                 lambda: (api.unlike_comment if cm["liked_by_me"] else api.like_comment)(cm["id"]),
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
-                on_success=load_comments,
+                on_success=on_liked,
             )
 
         def toggle_dislike(e, cm=cm):
+            def on_disliked():
+                if cm["disliked_by_me"]:
+                    cm["dislikes"] -= 1
+                    cm["disliked_by_me"] = False
+                else:
+                    cm["dislikes"] += 1
+                    cm["disliked_by_me"] = True
+                    if cm.get("liked_by_me"):
+                        cm["likes"] -= 1
+                        cm["liked_by_me"] = False
+                rerender_comments()
+
             run_action(
                 page,
                 api,
                 lambda: (api.undislike_comment if cm["disliked_by_me"] else api.dislike_comment)(cm["id"]),
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
-                on_success=load_comments,
+                on_success=on_disliked,
             )
 
         def delete(e, cm=cm):
@@ -110,7 +142,8 @@ def build_comments(
 
             def on_done():
                 notify(_("Report removed") if reported else _("Comment reported"))
-                load_comments()
+                cm["reported_by_me"] = not reported
+                rerender_comments()
 
             run_action(
                 page,
@@ -288,27 +321,33 @@ def build_comments(
             border=ft.Border(left=ft.BorderSide(2, ft.Colors.with_opacity(0.18, ft.Colors.OUTLINE))),
         )
 
-    def load_comments():
-        try:
-            cms = api.comments(media_type, tmdb_id, title, season, episode)
-        except Exception:
-            _log.warning("could not load comments for tmdb_id=%r", tmdb_id, exc_info=True)
-            comments_column.controls = [ft.Text(_("Could not load comments"))]
-            page.update()
-            return
-        if not cms:
+    def rerender_comments():
+        """Rebuild the tree from the already-fetched `latest_cms` — no
+        network call, just repainting local data a toggle just changed."""
+        if not latest_cms:
             comments_column.controls = [
                 ft.Text(_("No comments yet — be the first!"), color=ft.Colors.ON_SURFACE_VARIANT)
             ]
         else:
             hairline = ft.Colors.with_opacity(0.08, ft.Colors.OUTLINE)
             controls = []
-            for i, cm in enumerate(cms):
+            for i, cm in enumerate(latest_cms):
                 if i:
                     controls.append(ft.Divider(height=1, thickness=1, color=hairline))
                 controls.append(comment_tile(cm))
             comments_column.controls = controls
         page.update()
+
+    def load_comments():
+        try:
+            cms = api.comments(media_type, tmdb_id, title, season, episode)
+        except Exception:
+            log_api_failure(_log, "could not load comments for tmdb_id=%r", tmdb_id)
+            comments_column.controls = [ft.Text(_("Could not load comments"))]
+            page.update()
+            return
+        latest_cms[:] = cms
+        rerender_comments()
 
     def send_comment():
         text = (comment_input.value or "").strip()

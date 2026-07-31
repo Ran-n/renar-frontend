@@ -17,7 +17,7 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import avatar, badge_icon, display_user, premium_icon, username_controls
 from i18n import tr
 from views.image_position_dialog import open_position_dialog
@@ -368,7 +368,7 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
         except Exception:
-            _log.warning("premium page load failed", exc_info=True)
+            log_api_failure(_log, "premium page load failed")
             content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
             page.update()
             return

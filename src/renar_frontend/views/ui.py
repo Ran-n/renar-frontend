@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/07/30 12:29:07.641275
+Revised: 2026/08/01 16:45:21.215929
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
 """
 
+import asyncio
 import logging
 from collections.abc import Callable
 from pathlib import Path
@@ -94,6 +95,7 @@ def handle_401(page: ft.Page, api: ApiClient, err: ApiError) -> bool:
     should simply return; any other ApiError is the caller's to render.
     """
     if err.status_code == 401:
+        clear_email_confirm_pending(page)
         api.logout()
         navigate_safe(page, "/login")
         return True
@@ -160,10 +162,10 @@ def home_button(page: ft.Page, tooltip: str | None = None, *, auto_draw: bool = 
 
 def make_notifier(page: ft.Page) -> Callable[..., None]:
     """Snackbar notifier. Colors come from surface_colors()/ft.Colors.ON_ERROR
-    rather than leaving bgcolor unset — like show_confirm_email_banner below,
-    an unset SnackBar bgcolor falls back to Flutter's own Material default
-    (a light neutral) instead of this app's ColorScheme, so on a dark theme
-    it renders as a pale box no matter how the rest of the screen looks."""
+    rather than leaving bgcolor unset — an unset SnackBar bgcolor falls back
+    to Flutter's own Material default (a light neutral) instead of this
+    app's ColorScheme, so on a dark theme it renders as a pale box no matter
+    how the rest of the screen looks."""
 
     def notify(msg: str, error: bool = False, duration_ms: int | None = None) -> None:
         from branding.themes import surface_colors
@@ -180,50 +182,281 @@ def make_notifier(page: ft.Page) -> Callable[..., None]:
     return notify
 
 
-def _build_confirm_email_banner(page: ft.Page, on_confirm: Callable) -> ft.SnackBar:
-    from branding.themes import accents, surface_colors
+def notice_row(icon: str, color: str, text: str, trailing: ft.Control | None = None) -> ft.Row:
+    """Icon in its own tinted badge, next to the message — the shared look
+    for every small inline notice in the app (paired with notice_card()
+    below for the tinted background + accent bar around it), so they all
+    read as one deliberate component rather than each screen inventing its
+    own warning box.
 
-    _ = tr(page)
-    bg, fg = surface_colors(page)
-    return ft.SnackBar(
-        ft.Text(_("Please confirm your email address"), color=fg),
-        bgcolor=bg,
-        action=ft.SnackBarAction(label=_("Confirm now"), text_color=accents(page)["yellow"], on_click=on_confirm),
-        duration=8000,
+    Without `trailing`, the text gets expand=True to fill the row (so long
+    messages — confirm_email_view's account-state notices, say — wrap
+    instead of overflowing). With `trailing`, that flips: the text sizes to
+    its own content instead, and `trailing` itself is what gets expand=True.
+    Reason: expand=True renders the text left-aligned *inside* its whole
+    claimed width, so anything placed after an expanded text sits past a
+    stretch of empty space rather than right next to the actual glyphs —
+    exactly wrong for confirm_email_notice() below, which wants its chevron
+    hugging the text. Handing the expansion to `trailing` instead means
+    whatever's built there controls its own internal spacing — see that
+    function's own spacer between its chevron and its dismiss button."""
+    icon_badge = ft.Container(
+        content=ft.Icon(icon, color=color, size=16),
+        width=28,
+        height=28,
+        border_radius=8,
+        bgcolor=ft.Colors.with_opacity(0.12, color),
+        alignment=ft.Alignment.CENTER,
+    )
+    if trailing is None:
+        return ft.Row(
+            [icon_badge, ft.Text(text, size=13, expand=True)],
+            spacing=10,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+    trailing.expand = True
+    return ft.Row(
+        [icon_badge, ft.Text(text, size=13), trailing],
+        spacing=10,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
 
-def show_confirm_email_banner(page: ft.Page, on_confirm: Callable) -> None:
-    """The soft "please confirm your email" nudge shown after login/session-
-    restore for an account still inside its grace period (see main.py and
-    auth_views.py's complete_login). Its colors come from surface_colors()
-    rather than an ft.Colors.* token — SnackBar doesn't pick up this app's
-    custom ColorScheme roles reactively — so if the user switches theme
-    while this is still on screen, apply_theme() calls
-    refresh_confirm_email_banner_theme() below to put up a freshly colored
-    one instead of leaving it stuck with the colors it was built with."""
-    page._confirm_email_on_confirm = on_confirm
-    banner = _build_confirm_email_banner(page, on_confirm)
-    page._confirm_email_banner = banner
-    page.show_dialog(banner)
+def notice_card(
+    icon: str,
+    color: str,
+    text: str,
+    *,
+    trailing: ft.Control | None = None,
+    on_click: Callable | None = None,
+    width: int | None = None,
+    margin: ft.Margin | None = None,
+) -> ft.Container:
+    """Tinted-fill card around notice_row(), with a left accent bar instead
+    of a full outline. `width=None` (the default) leaves sizing to the
+    parent: a Row's own default is to fill whatever width it's given, which
+    is what confirm_email_notice() below relies on to span a screen edge to
+    edge without needing the parent View's layout touched; pass a fixed
+    width for a card that should stay put at its own size regardless (e.g.
+    the centered auth-screen notices in confirm_email_view.py). Carries its
+    own animate_opacity/animate_size so any later in-place property mutation
+    (confirm_email_view's stale/account-state swaps, confirm_email_notice's
+    own dismiss below) eases in instead of popping — a freshly *constructed*
+    control still just appears in its initial state on first mount either
+    way, since there's no "before" state to animate from until it's already
+    on screen. clip_behavior keeps the collapse in animate_size clean
+    instead of letting content spill past the shrinking bounds mid-animation.
+
+    `on_click`, when given, is wired to this whole outer card — not to some
+    inner sub-region — so its ink ripple fills the entire visible bar edge
+    to edge on tap, matching what's actually clickable. Wiring it to just
+    the icon+text portion instead (an earlier version of this did) leaves
+    it sized to that short text via expand, so the ripple ends up covering
+    a big rectangle of empty space between the text and `trailing` with
+    nothing in it — reads as broken, not as a bigger tap target. A
+    `trailing` IconButton (e.g. confirm_email_notice's dismiss) still gets
+    to claim its own tap first — Flutter's gesture arena resolves to the
+    more specific descendant control, not this container, so nesting one
+    inside a clickable card is the normal, safe pattern here.
+
+    A full outline in the accent color was tried here for the clickable
+    case, to signal "tappable" without relying on the ink (which only
+    shows up once actually pressed). Looked wrong once actually rendered:
+    combined with the icon badge already using that color, it read as an
+    alert/error box, out of place next to the plain, borderless cards the
+    rest of the app uses for everything else. Left as the same plain
+    left-bar treatment as every other notice instead — the chevron badge
+    in `trailing` is what signals "tappable" now, not the card shape."""
+    return ft.Container(
+        content=notice_row(icon, color, text, trailing),
+        width=width,
+        margin=margin,
+        padding=ft.Padding(left=14, top=12, right=10 if trailing else 14, bottom=12),
+        border_radius=14,
+        # A neutral surface, the same one profile_view's own section cards
+        # use — not the accent color washed over the whole card at low
+        # opacity (an earlier version did that). Alpha-blending a
+        # saturated color at a few percent opacity onto a near-black dark
+        # theme doesn't read as "a hint of that color" the way it would on
+        # a lighter surface — it desaturates into a muddy, off-color tint
+        # (SECONDARY's orange came out looking brown). The accent stays
+        # confined to what's actually meant to draw the eye: the icon and
+        # the left bar below, not the card's own base color.
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+        border=ft.Border(left=ft.BorderSide(3, color)),
+        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+        on_click=on_click,
+        ink=on_click is not None,
+        animate_opacity=ft.Animation(180, ft.AnimationCurve.EASE_OUT),
+        animate_size=ft.Animation(180, ft.AnimationCurve.EASE_OUT),
+    )
 
 
-def refresh_confirm_email_banner_theme(page: ft.Page) -> None:
-    """Swap in a freshly colored confirm-email banner if one is currently
-    showing — see show_confirm_email_banner() for why this is needed at
-    all. Mutating the existing SnackBar's colors and calling update() looks
-    like it succeeds (no exception, banner.open stays True) but the client
-    silently ignores it once the widget has been on screen a while — Flet's
-    SnackBar isn't wired to repaint from further server-side property
-    changes the way ordinary page content is. Popping it and showing a
-    brand new one sidesteps that: a freshly mounted widget always renders
-    with whatever colors it's built with."""
-    on_confirm = getattr(page, "_confirm_email_on_confirm", None)
-    banner = getattr(page, "_confirm_email_banner", None)
-    if banner is None or on_confirm is None:
-        return
-    page.pop_dialog()
-    show_confirm_email_banner(page, on_confirm)
+def set_email_confirm_pending(page: ft.Page, on_confirm: Callable) -> None:
+    """Arm the persistent "please confirm your email" nudge for an account
+    still inside its grace period — called after login/session-restore (see
+    main.py and auth_views.py's complete_login). confirm_email_notice()
+    below reads this state to decide whether to render on qualifying
+    screens; see its docstring for why this is an in-layout control instead
+    of a SnackBar. Resets `_dismissed` so a fresh sign-in always gets a
+    chance to show it again, even if a previous session's notice was
+    dismissed without ever being confirmed."""
+    page._email_confirm_pending = True
+    page._email_confirm_dismissed = False
+    page._email_confirm_on_confirm = on_confirm
+
+
+def clear_email_confirm_pending(page: ft.Page) -> None:
+    """Confirmed, signed out, or 401'd — nothing left to nudge about. Must
+    run before a sign-out/401 redirect reaches /login, or a stale
+    on_confirm closure (still holding the previous account's username/
+    password) could fire for whoever logs in next."""
+    page._email_confirm_pending = False
+    page._email_confirm_dismissed = False
+    page._email_confirm_on_confirm = None
+
+
+def confirm_email_notice(page: ft.Page) -> ft.Control:
+    """The in-layout "please confirm your email" nudge, spliced into the
+    top of qualifying screens (see main.py's _EMAIL_NOTICE_ROUTES) instead
+    of shown as a SnackBar.
+
+    A SnackBar is Material's widget for something transient — auto-hiding
+    after a few seconds is the whole point — but this stays relevant for
+    days (confirm_email_view.py's _GRACE_DAYS), and as a floating overlay
+    it sits on top of whatever's scrolled to the bottom of the current
+    screen (e.g. profile_view's last tile), covering it for as long as
+    it's shown with no way to scroll clear of it — that content is already
+    at max scroll offset. Laid out in-flow instead, it just pushes the
+    rest of the screen's content down, so nothing is ever unreachable, and
+    it can stay up until confirmed or dismissed instead of racing an
+    arbitrary duration against whether the user noticed in time.
+
+    Always returns a control — a zero-height one when there's nothing to
+    show — so callers can splice it into their layout unconditionally.
+    """
+    if not getattr(page, "_email_confirm_pending", False) or getattr(page, "_email_confirm_dismissed", False):
+        return ft.Container(height=0)
+    _ = tr(page)
+    on_confirm = getattr(page, "_email_confirm_on_confirm", None)
+    # Populated right after `card` is built below — the dismiss handler
+    # needs a reference to this exact mounted control to animate it out in
+    # place; a plain closure over `card` isn't possible since `card` doesn't
+    # exist yet at the point `action` (which wires dismiss) is built.
+    card_ref: dict[str, ft.Container] = {}
+
+    def dismiss(e):
+        # Fades and collapses this exact control in place instead of a
+        # reload_views() rebuild — a freshly *rebuilt* replacement (a zero-
+        # height Container swapped in for a whole new View) has no "before"
+        # state to animate from, so it would just pop out of existence
+        # instantly. Mutating the mounted control's own properties lets its
+        # animate_opacity/animate_size (see notice_card) actually ease it
+        # away instead.
+        page._email_confirm_dismissed = True
+        card = card_ref["card"]
+        card.opacity = 0
+        card.update()
+
+        async def collapse():
+            await asyncio.sleep(0.18)  # let the fade (same 180ms) finish first
+            card.height = 0
+            card.padding = 0
+            card.margin = ft.Margin()
+            card.update()
+
+        page.run_task(collapse)
+
+    card = notice_card(
+        ft.Icons.MARK_EMAIL_UNREAD_OUTLINED,
+        # A ColorScheme role, not accents()["yellow"] or a literal like
+        # ft.Colors.AMBER — both of those are plain hex values computed
+        # once wherever they're read, so a screen already on-screen when
+        # the theme is switched keeps showing the old color until it
+        # happens to rebuild (profile_view's own theme picker only calls
+        # page.update(), not a rebuild). A ColorScheme role is resolved
+        # client-side against the page's current Theme, so it repaints on
+        # its own. SECONDARY specifically: Gruvbox maps it to that theme's
+        # orange (a real warm/attention tone, already used the same way by
+        # upcoming_view's own countdown badges), and every other theme
+        # gets its own harmonious secondary derived from that theme's seed
+        # color — TERTIARY looked right in principle but Gruvbox maps it
+        # to "aqua", which is actually green, an odd, unplaced color for a
+        # nudge like this.
+        ft.Colors.SECONDARY,
+        _("Confirm your email address"),
+        on_click=on_confirm,
+        # A small round badge echoing the leading icon's own badge (same
+        # size, same tint), not a bare chevron floating in space — reads as
+        # a matched bookend pair (info in, action out) instead of an
+        # afterthought glued on the end. Circular rather than the leading
+        # badge's rounded square is the one deliberate difference, so the
+        # two don't just look like the same element repeated: info is
+        # squared-off/static, action is round/directional. ARROW_FORWARD_
+        # IOS_ROUNDED instead of CHEVRON_RIGHT — visibly slimmer at this
+        # size, where a full chevron glyph reads as bulky and slightly
+        # crude.
+        #
+        # notice_row hands this control expand=True (see its docstring), so
+        # it — not the text — claims the row's leftover width. The spacer
+        # below sits *before* the chevron, not after it: pushes the chevron
+        # (and dismiss right after it) over toward the card's right edge,
+        # away from the text, rather than gluing the chevron to the text and
+        # stranding dismiss out on its own past a stretch of empty space.
+        # `spacing` still keeps a deliberate small gap between chevron and
+        # dismiss so the two stay two distinct, unambiguous tap targets.
+        trailing=ft.Row(
+            [
+                ft.Container(expand=True),
+                ft.Container(
+                    content=ft.Icon(ft.Icons.ARROW_FORWARD_IOS_ROUNDED, color=ft.Colors.SECONDARY, size=12),
+                    width=26,
+                    height=26,
+                    border_radius=13,
+                    bgcolor=ft.Colors.with_opacity(0.12, ft.Colors.SECONDARY),
+                    alignment=ft.Alignment.CENTER,
+                ),
+                ft.IconButton(
+                    ft.Icons.CLOSE,
+                    icon_size=16,
+                    icon_color=ft.Colors.ON_SURFACE_VARIANT,
+                    tooltip=_("Dismiss"),
+                    on_click=dismiss,
+                ),
+            ],
+            spacing=8,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        # top, not bottom: this sits last in the screen's content (see
+        # main.py's build_view), right above the navigation bar, which
+        # already reads as its own distinct bar — the margin that matters
+        # here is separating the notice from whatever content is above it.
+        # No left/right: the View's own padding (8-16, different per
+        # screen — see main.py's _EMAIL_NOTICE_ROUTES) already insets this
+        # like any other top-level child; adding more on top of that just
+        # left dead space down both sides instead of letting it read as a
+        # full-width bar.
+        margin=ft.Margin(top=10),
+    )
+    card_ref["card"] = card
+    # Mounts invisible, then fades in a beat later — a freshly built control
+    # just appears in whatever state it's constructed with on its first
+    # paint (there's no "before" to animate from yet), so setting opacity=1
+    # up front would make it pop in with the rest of the screen instead of
+    # easing in. page.run_task schedules this for the next event-loop turn,
+    # after route_change/reload_views (both plain sync functions) have
+    # already appended/mounted this view and called page.update() — only
+    # then is card.update() below acting on an already-mounted control,
+    # which is what lets notice_card's animate_opacity actually animate it.
+    card.opacity = 0
+
+    async def fade_in():
+        await asyncio.sleep(0.05)
+        card.opacity = 1
+        card.update()
+
+    page.run_task(fade_in)
+    return card
 
 
 def open_url(page: ft.Page, url: str) -> None:

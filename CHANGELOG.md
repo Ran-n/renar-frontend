@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/07/31 19:29:22.169785 )
+[//]: # (+ Revised: 	2026/08/03 08:26:06.973079 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,99 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+
+- Eight new built-in color themes: `solarized_dark`, `monokai`, `one_dark`,
+  `everforest`, `everforest_light`, `catppuccin_latte`, `ayu_dark`,
+  `ayu_light` — each with its own palette dict and generated icon asset
+  (`src/renar_frontend/assets/icon-theme-*.ico`, produced by
+  `branding-tools/gen_logo.py`). All use Flet/Material's seed-color scheme
+  derivation (`ft.Theme(color_scheme_seed=…)`) rather than a hand-built
+  `ft.ColorScheme`, following the same pattern as Nord and Dracula. The
+  `solarized_dark` variant reuses Solarized's existing accent hues (by
+  design — Solarized specifies its 16 accent values to be identical on
+  both bases) with only `bg` and `gray` adjusted for the dark surface.
+- Custom theme builder: `views/profile/custom_themes_view.py` (`/custom-
+  themes`) and `views/profile/custom_theme_builder_view.py` (`/custom-
+  theme-builder`), routed from `profile_view.py`'s new "Custom themes"
+  tile. Build a theme from a seed color plus optional accent and Material
+  role overrides; save, apply, share (base64 share code or `.json` file
+  export), import from a pasted code or file, and delete. All storage is
+  local (`SharedPreferences` via `branding.themes.CUSTOM_THEMES_LIST_KEY`/
+  `CUSTOM_THEME_KEY`/`save_custom_theme`/`list_custom_themes`/
+  `delete_custom_theme`/`apply_custom_theme`/`revert_to_last_theme`) with
+  no backend round trip — see `docs/design-decisions.md` ("Custom themes
+  are frontend-only"). Building new themes requires Premium; existing saved
+  themes remain usable after a downgrade. The builder offers three
+  coordinated input modes for the seed color (curated palette swatches,
+  fixed-stop rainbow strip, direct hex field) with a live scoped-`ft.Theme`
+  preview; the same modes are available per accent key and per Material role
+  override.
+- `views/ui.py` now exports `notice_row()` and `notice_card()` — a shared
+  inline notice component (icon badge, left accent bar, optional trailing
+  control, `animate_opacity`/`animate_size` 180ms ease for in-place
+  transitions) used by `confirm_email_notice()` and `confirm_email_view.py`
+  alike, replacing each screen's own hand-rolled notice box.
+
+### Changed
+
+- `gruvbox` (the default theme, key `"gruvbox"`) is now labeled "Gruvbox
+  soft" instead of "Gruvbox (default)". The separate premium `gruvbox_soft`
+  theme entry has been removed — it was backed by the same `GRUVBOX`
+  accent palette, only differing in its background ladder (GRUVBOX_SOFT vs.
+  GRUVBOX_MEDIUM); its "Gruvbox soft" label is now the default's own.
+  Translations updated accordingly (`"Gruvbox (default)"` key replaced by
+  `"Gruvbox soft"`). The old `icon-theme-gruvbox_soft.ico`/`.png` assets
+  (under `branding-tools/logo_out/` and `src/renar_frontend/assets/`) are
+  deleted.
+- The "please confirm your email" nudge was reworked from a SnackBar
+  (`show_confirm_email_banner`/`refresh_confirm_email_banner_theme` in
+  `views/ui.py`) to a persistent in-layout widget (`confirm_email_notice()`
+  in the same module). `main.py`'s new `build_view()` helper splices it
+  onto qualifying screens (`_EMAIL_NOTICE_ROUTES = {"/home", *TAB_ROUTES}`)
+  so it appears above the navigation bar rather than floating over content.
+  The widget fades in on mount and fades+collapses out on dismiss, mutating
+  the already-mounted control's own properties — a technique that works on
+  ordinary page content but not on SnackBar (see `docs/design-decisions.md`).
+  `apply_theme()` no longer needs a confirm-email refresh hook.
+  `set_email_confirm_pending(page, on_confirm)` replaces the old
+  `show_confirm_email_banner` call site in `auth_views.py`'s
+  `complete_login`; `clear_email_confirm_pending(page)` is called on sign-
+  out and on 401 (`handle_401`) to prevent a stale closure firing for the
+  next user.
+- `profile_view.py`'s theme picker dialog gained a segmented All/Light/Dark
+  filter bar (inline, above the list) so the theme list — now 15+ entries
+  — is browsable by mode without scrolling past the whole thing. Dialog
+  width bumped from 300 to 340 to give the wider label column room;
+  close button moved from `actions` into the title `Row` per the app-wide
+  dialog-close convention.
+- `upcoming_view.py`'s "Back to today" FAB moved from
+  `View.floating_action_button` into a `ft.Stack` inside the view body
+  (bottom/right-pinned). The Scaffold's FAB slot has no awareness of extra
+  content `build_view()` may splice below the screen, so it would land on
+  top of the confirm-email notice whenever it's showing; inside the Stack
+  it's bounded by the Stack's own edge, which already shrinks correctly
+  above the notice.
+- `confirm_email_view.py`'s session-mode detection now uses
+  `bool(api.token)` unconditionally instead of `bool(api.token) and not
+  password` — the post-login grace-period nudge path leaves the password
+  in the draft but already has a valid token, so it should use the
+  session-token endpoints (`/auth/confirm-email-session` / `/auth/resend-
+  confirmation-session`) rather than the credential-based ones.
+
+### Fixed
+
+- `profile_view.py`'s scroll restore and theme apply now catch `RuntimeError`
+  (session closed mid-restore) and `Exception` (theme apply failure)
+  respectively, instead of letting uncaught exceptions surface as silent
+  console noise or, for theme apply, leaving the old theme on screen with
+  no indication the switch failed. Theme-apply failures now also surface a
+  user-visible snackbar ("Could not apply this theme").
+- `profile_view.py`'s sign-out tile now calls `clear_email_confirm_pending()`
+  before `api.logout()` + navigate, preventing a stale `on_confirm`
+  closure (capturing the previous account's credentials) from surviving
+  into the next login session.
 
 ## [0.9.0] - 2026-07-31
 

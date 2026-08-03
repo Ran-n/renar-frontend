@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/07/30 12:33:40.914189 )
+[//]: # (+ Revised: 	2026/08/03 08:26:25.720341 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -733,6 +733,74 @@ This is account-settings sync only; see `docs/backlog.md` for the
 data-sync gaps ("Watch Next" staleness, Explore's stale "added" state,
 etc.), which are a separate problem.
 
+### Custom themes are frontend-only — no sync, no backend, by design
+
+Unlike the built-in `theme` picker (a `THEME_NAMES` enum value, synced via
+`/auth/profile` as described above), a user-built custom theme (seed color,
+accent overrides, `theme_colors` overrides) lives only in this device's
+`SharedPreferences` (`branding.themes.list_custom_themes`/
+`save_custom_theme`/`delete_custom_theme`, plus the already-existing
+`CUSTOM_THEME_KEY` for whichever one is currently applied). There is no
+backend counterpart at all — `renar-backend` has no `CustomTheme` model, no
+`/custom-themes` router, no `custom_theme_id` on `User`.
+
+**Why:** the feature never needed a server round trip — a custom theme
+only ever renders on its own device, so there's nothing to protect other
+users from (unlike `ring_color`/`name_color`, which render on other
+people's screens and do need server-side palette validation). Removing the
+backend entirely (2026-08-02) trades cross-device sync and "friend imports
+your exact theme via the backend" for a simpler, offline-first feature: no
+premium-gated `/custom-themes` endpoints to keep in sync with the client,
+no admin moderation surface for theme labels, no image-store rows to
+garbage-collect. Sharing (share code / `.json` export-import) is unchanged
+— it was always a client-side encode/decode of the theme spec, not a
+server feature.
+
+**Consequence:** a custom theme doesn't follow the account to a second
+device or a fresh install; each install builds and saves its own. This is
+an accepted trade-off, not an oversight.
+
+**How it works:** `branding.themes.build_theme_from_palette(seed_color,
+mode, accents, theme_colors)` is the core builder — it feeds the seed
+color into Flet/Material's own scheme derivation (`ft.Theme(
+color_scheme_seed=seed_color, brightness=…)`) and overlays any explicit
+`theme_colors` overrides on top, the same pipeline every non-Gruvbox
+built-in theme already uses (Nord, Dracula, Monokai all just seed the
+derivation instead of hand-building a full `ft.ColorScheme`). The 8
+accent keys (`blue`, `yellow`, `gray`, … see `ACCENT_KEYS`) are the
+app-specific status/stats colors, separate from Material's own scheme
+roles — a custom theme can override both independently.
+
+Two view files implement the UI: `views/profile/custom_themes_view.py`
+(`/custom-themes`) is a scrollable list of saved themes with apply/share/
+delete actions and an import dialog (AppBar action, not a permanent block),
+plus a New Theme FAB; `views/profile/custom_theme_builder_view.py`
+(`/custom-theme-builder`) is the builder, reached from the FAB or an
+Edit action. The builder offers three input modes for the seed color: a
+curated swatch from `GET /premium/palette` (same grid as
+`home_progress_style_view` / `library_status_colors_view`), a full-hue
+rainbow strip sampled at fixed stops, and a direct hex field — all three
+stay in sync with each other and with a live preview. A continuous hue
+slider was tried first but rejected: dragging floods `page.update()` with
+a full preview rebuild on every pixel and freezes the UI. Each of the 8
+accent keys gets the same palette-swatches-plus-hex-field treatment so
+every color in the theme (not just the seed) is user-controllable.
+
+**Share-code format:** `_encode_share_code` in `custom_themes_view.py`
+base64-urlsafe-encodes a compact JSON payload of `label/mode/seed_color/
+accents/theme_colors`. This is purely a client-to-client transfer — any
+recipient's instance decodes and saves it locally as a new theme, same as
+the builder path. No server round trip, no user-identity binding. A `.json`
+file export/import carries the same payload in a named file instead of a
+pasteable string; both paths share the same decode + local-save logic.
+
+**ID assignment:** themes saved to `CUSTOM_THEMES_LIST_KEY` get a
+client-local `id` (newest first, mirroring the ordering that a server-side
+`created_at DESC` list would have given). Since there's no shared namespace
+across devices, two installs can generate the same numeric id for different
+themes without conflict — the id is only used within one device's own list
+(e.g. as the `custom_theme_edit_ctx` key the builder reads on entry).
+
 ### Locale completeness is enforced by tests, not review
 
 `tests/test_translations.py` AST-scans every source file for `_("...")`
@@ -837,6 +905,74 @@ cached, so it's never stale — unlike the confirm-email banner, a
 notifier's `SnackBar` is short-lived enough (default 4s) that the
 mutate-in-place staleness problem above never has a chance to manifest,
 so no re-show-on-theme-change plumbing was needed here.
+
+### The confirm-email nudge is now an in-layout persistent widget, not a SnackBar
+
+The preceding entry describes the workaround that kept the SnackBar nudge
+working. That workaround is no longer needed because the nudge itself is no
+longer a SnackBar. As of 2026-08-01, `views/ui.py`'s
+`show_confirm_email_banner`/`refresh_confirm_email_banner_theme` are
+replaced by `confirm_email_notice()`, a regular in-layout `ft.Container`
+(built via the new shared `notice_card()` helper — see below) spliced onto
+qualifying screens in `main.py`'s `build_view()` via `_EMAIL_NOTICE_ROUTES
+= {"/home", *TAB_ROUTES}`. `set_email_confirm_pending(page, on_confirm)` /
+`clear_email_confirm_pending(page)` carry the pending state across route
+changes so every qualifying screen can splice in the same widget without
+each view needing its own copy of the pending-flag check.
+
+**Why a SnackBar was wrong for this:** Material's SnackBar is designed
+for transient confirmations (file saved, link copied — things that auto-
+hide after a few seconds are the whole point). This nudge needs to stay
+visible for up to `_GRACE_DAYS` days; showing an 8-second SnackBar and
+re-showing it on every route change just to keep it in front of the user
+is friction in both directions. More concretely: a SnackBar is a floating
+overlay, so it sits on top of whichever content happens to be at the
+bottom of the current screen at max scroll — that content is already at
+the maximum scroll offset, so there's no way to scroll past the banner to
+reach it. An in-layout widget laid out below everything else just pushes
+the rest of the screen's content up by its own height; nothing is ever
+obscured or unreachable.
+
+**Theme reactivity without rebuild:** the old SnackBar path needed
+`refresh_confirm_email_banner_theme()` on every `apply_theme()` call
+because `bgcolor` was a Python-computed hex value baked in at construction
+time (see the preceding entry for why `ft.Colors.*` tokens didn't work on
+SnackBar). `notice_card()` uses `ft.Colors.SURFACE_CONTAINER_HIGHEST` for
+its background (a ColorScheme role, resolved client-side from the page's
+live theme) and `ft.Colors.SECONDARY` for its accent bar and icon — both
+are token references, not Python-computed hex, so the card repaints itself
+correctly on a theme switch with no server-side push needed. `apply_theme()`
+no longer calls any confirm-email refresh helper at all.
+
+**Animate-out without rebuild:** dismissing the notice fades it out and
+collapses its height in place by mutating the already-mounted `ft.Container`'s
+`opacity`/`height`/`padding`/`margin` properties and calling
+`card.update()` — the technique that doesn't work on SnackBar (see
+preceding entry) works fine on ordinary page content, since plain controls
+*are* wired to repaint from server-side property changes. A full
+`reload_views()` rebuild would pop the notice out instantly with no
+animation, since a freshly constructed replacement has no "before" state
+to ease from.
+
+**`notice_row()` and `notice_card()` as a shared component:** the icon-
+badge-plus-left-bar visual language was invented inside
+`confirm_email_view.py` for its own account-state and stale-code notices
+(still there), then extracted into `views/ui.py` as `notice_row()`/
+`notice_card()` so `confirm_email_notice()` and any future inline notices
+share the same exact widget rather than each hand-rolling a slightly
+different version of the same box. `confirm_email_view.py` was refactored
+to import and use these helpers in the same pass.
+
+**`upcoming_view.py`'s FAB moved inside its own Stack:** `View.floating_
+action_button` is positioned by the Scaffold from the screen's overall
+geometry (appbar/navigation bar) with no awareness of any extra content
+`build_view()` may splice onto the bottom of the screen. The confirm-email
+notice is that extra content — the Scaffold's FAB slot would float at a
+fixed height regardless and land on top of the notice whenever it shows.
+Moving the FAB into a `ft.Stack` inside the view body (bottom/right-
+pinned via Positioned-style properties on `ft.FloatingActionButton`)
+bounds it to the Stack's own bottom edge, which correctly sits above the
+notice, so the FAB just follows along with no coordination needed.
 
 ### A sent confirmation code survives navigating away and an app restart
 

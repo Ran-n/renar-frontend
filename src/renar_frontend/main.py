@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/07/30 17:58:03.132024
+Revised: 2026/08/01 19:51:35.867453
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -67,7 +67,7 @@ from branding.themes import load_saved_theme
 from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
 from image_disk_cache import init as init_image_disk_cache
 from views.nav import ROUTES as TAB_ROUTES
-from views.ui import make_notifier, show_confirm_email_banner
+from views.ui import confirm_email_notice, make_notifier, set_email_confirm_pending
 
 
 def _view(module_path: str, attr: str):
@@ -112,6 +112,8 @@ premium_view = _view("premium.premium_view", "premium_view")
 home_progress_style_view = _view("home.home_progress_style_view", "home_progress_style_view")
 episode_label_style_view = _view("home.episode_label_style_view", "episode_label_style_view")
 library_status_colors_view = _view("library.library_status_colors_view", "library_status_colors_view")
+custom_themes_view = _view("profile.custom_themes_view", "custom_themes_view")
+custom_theme_builder_view = _view("profile.custom_theme_builder_view", "custom_theme_builder_view")
 import_view = _view("profile.import_view", "import_view")
 export_data_view = _view("profile.export_data_view", "export_data_view")
 about_view = _view("profile.about_view", "about_view")
@@ -256,10 +258,40 @@ async def main(page: ft.Page):
         "/home-progress-style": home_progress_style_view,
         "/episode-label-style": episode_label_style_view,
         "/library-status-colors": library_status_colors_view,
+        "/custom-themes": custom_themes_view,
+        "/custom-theme-builder": custom_theme_builder_view,
         "/import": import_view,
         "/export-data": export_data_view,
         "/about": about_view,
     }
+
+    # Screens the confirm-email nudge (views/ui.py's confirm_email_notice)
+    # gets spliced onto: the top-level tabs plus Home, which sits outside
+    # TAB_ROUTES since it has no nav-bar destination of its own (see
+    # views/nav.py). Deliberately not every route — a settings sub-screen
+    # reached via drill-down isn't where a user expects a persistent
+    # account-level nudge to reappear.
+    _EMAIL_NOTICE_ROUTES = {"/home", *TAB_ROUTES}
+
+    def build_view(route: str) -> ft.View:
+        """Build the View for `route`, splicing in the confirm-email nudge
+        for qualifying screens (see _EMAIL_NOTICE_ROUTES above) — the one
+        place both route_change and reload_views construct a view, so the
+        nudge (and any future screen-independent chrome like it) only needs
+        wiring in once instead of separately in every view module."""
+        view = routes.get(route, library_view)(page, api)
+        if route in _EMAIL_NOTICE_ROUTES:
+            # Appended, not prepended: Column/Flex sizing gives the
+            # flexible main content "available space minus this notice's
+            # height" regardless of which end of the list it's on, so this
+            # still shrinks the scrollable area instead of overlapping it —
+            # it just lands above the navigation bar instead of below the
+            # AppBar. /upcoming's own FAB is anchored inside its own body
+            # Stack rather than the Scaffold's floating_action_button slot
+            # specifically so it follows this same shrink — see
+            # views/home/upcoming_view.py's back_to_today_fab.
+            view.controls = [*view.controls, confirm_email_notice(page)]
+        return view
 
     def route_change(e: ft.RouteChangeEvent):
         route = page.route
@@ -278,8 +310,7 @@ async def main(page: ft.Page):
             page.update()
             return
 
-        builder = routes.get(route, library_view)
-        view = builder(page, api)
+        view = build_view(route)
         if page.views and page.views[-1].route == route:
             # replaying the same screen (e.g. after view_pop navigated here)
             page.views[-1] = view
@@ -334,7 +365,7 @@ async def main(page: ft.Page):
         if not page.views:
             return
         top = page.views[-1]
-        fresh = routes.get(top.route, library_view)(page, api)
+        fresh = build_view(top.route)
         top.controls = fresh.controls
         top.appbar = fresh.appbar
         top.navigation_bar = fresh.navigation_bar
@@ -500,7 +531,7 @@ async def main(page: ft.Page):
                     }
                     page.navigate("/confirm-email")
 
-                show_confirm_email_banner(page, _go_confirm)
+                set_email_confirm_pending(page, _go_confirm)
             if user.get("has_seen_welcome", False):
                 page.navigate("/home" if user.get("home_on_launch", True) else "/library")
             else:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/07/29 16:34:49.962808
+Revised: 2026/08/02 17:30:26.843630
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -19,6 +19,7 @@ from branding import display_user, premium_icon, profile_header_stack, tappable_
 from branding.themes import (
     DEFAULT_EPISODE_LABEL_STYLE,
     DEFAULT_PROGRESS_STYLE,
+    DEFAULT_THEME,
     PROGRESS_STYLES,
     THEMES,
     apply_theme,
@@ -28,7 +29,15 @@ from branding.themes import (
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
 from views.nav import build_navbar
 from views.stats.stats_shared import format_watch_time
-from views.ui import handle_401, home_button, loading_row, make_notifier, run_action, set_field_error
+from views.ui import (
+    clear_email_confirm_pending,
+    handle_401,
+    home_button,
+    loading_row,
+    make_notifier,
+    run_action,
+    set_field_error,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -60,11 +69,18 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
     content.on_scroll = lambda e: page.session.store.set("profile_scroll_offset", e.pixels)
 
     def restore_scroll():
-        offset = page.session.store.get("profile_scroll_offset") or 0
+        try:
+            offset = page.session.store.get("profile_scroll_offset") or 0
+        except RuntimeError:
+            _log.info("profile scroll restore skipped: session closed")
+            return
         if offset > 0:
 
             async def do_restore():
-                await content.scroll_to(offset=offset, duration=0)
+                try:
+                    await content.scroll_to(offset=offset, duration=0)
+                except RuntimeError:
+                    _log.info("profile scroll restore skipped: session closed mid-restore")
 
             page.run_task(do_restore)
 
@@ -126,6 +142,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
     def open_theme_dialog(e):
         current = get_theme(page)
         premium = state["premium"]
+        mode_filter = {"value": "all"}
 
         def choose(name: str):
             page.pop_dialog()
@@ -133,8 +150,16 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                 return
 
             async def apply_and_refresh():
-                await apply_theme(page, name)
-                page.update()
+                # page.run_task swallows exceptions from this coroutine
+                # (console-only, never shown to the user) — without this
+                # try/except, a failure here would leave the old theme on
+                # screen with no indication the switch silently failed.
+                try:
+                    await apply_theme(page, name)
+                    page.update()
+                except Exception:
+                    log_api_failure(_log, "failed to apply theme %s", name)
+                    notify(_("Could not apply this theme"), error=True)
 
             def on_synced():
                 page.run_task(apply_and_refresh)
@@ -155,44 +180,143 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         def theme_row(key: str, spec: dict) -> ft.Control:
             selected = key == current
             locked = spec.get("premium") and not premium
-            if locked:
-                trailing = premium_icon(size=18)
-            elif selected:
-                trailing = ft.Icon(ft.Icons.CHECK, size=18, color=ft.Colors.PRIMARY)
-            else:
-                trailing = ft.Container()
+            # Fixed-width wrapper so rows with/without the premium badge still
+            # line up their mode icons and default chips in the same column.
+            trailing = ft.Container(
+                content=premium_icon(size=14) if locked else None,
+                width=16,
+                alignment=ft.Alignment.CENTER,
+            )
+            default_badge = (
+                ft.Container(
+                    content=ft.Text(
+                        _("Default").upper(),
+                        size=9,
+                        weight=ft.FontWeight.W_600,
+                        color=ft.Colors.PRIMARY if selected else ft.Colors.ON_SURFACE_VARIANT,
+                    ),
+                    padding=ft.Padding(left=5, right=5, top=1, bottom=1),
+                    border_radius=5,
+                    border=ft.Border.all(1, ft.Colors.PRIMARY if selected else ft.Colors.OUTLINE_VARIANT),
+                    tooltip=_("Default theme"),
+                )
+                if key == DEFAULT_THEME
+                else None
+            )
+            is_light = spec["mode"] == ft.ThemeMode.LIGHT
+            mode_icon = ft.Icon(
+                ft.Icons.LIGHT_MODE if is_light else ft.Icons.DARK_MODE,
+                size=13,
+                color=ft.Colors.AMBER_600 if is_light else ft.Colors.INDIGO_300,
+                tooltip=_("Light theme") if is_light else _("Dark theme"),
+            )
             return ft.Container(
                 content=ft.Row(
                     [
+                        ft.Container(
+                            width=3, height=15, bgcolor=ft.Colors.PRIMARY if selected else None, border_radius=2
+                        ),
                         ft.Text(
                             _(spec["label"]),
-                            size=15,
+                            size=13,
                             weight=ft.FontWeight.W_600 if selected else None,
                             color=(
                                 ft.Colors.PRIMARY if selected else (ft.Colors.ON_SURFACE_VARIANT if locked else None)
                             ),
                             expand=True,
                         ),
+                        *([default_badge] if default_badge else []),
+                        mode_icon,
                         trailing,
                     ],
-                    spacing=14,
+                    spacing=8,
                 ),
                 on_click=unlock if locked else (lambda e, k=key: choose(k)),
                 ink=True,
-                border_radius=8,
-                padding=ft.Padding(left=8, right=8, top=10, bottom=10),
+                border_radius=7,
+                padding=ft.Padding(left=6, right=8, top=6, bottom=6),
+                bgcolor=ft.Colors.with_opacity(0.12, ft.Colors.PRIMARY) if selected else None,
                 tooltip=_("Requires Premium") if locked else None,
             )
 
-        dialog = ft.AlertDialog(
-            title=ft.Text(_("Theme")),
-            content=ft.Column(
-                [theme_row(k, v) for k, v in THEMES.items()],
-                tight=True,
-                width=300,
+        theme_list = ft.Column(
+            [theme_row(k, v) for k, v in THEMES.items()],
+            width=340,
+            height=460,
+            spacing=1,
+            scroll=ft.ScrollMode.AUTO,
+        )
+
+        def matches_filter(spec: dict) -> bool:
+            if mode_filter["value"] == "light":
+                return spec["mode"] == ft.ThemeMode.LIGHT
+            if mode_filter["value"] == "dark":
+                return spec["mode"] == ft.ThemeMode.DARK
+            return True
+
+        def set_filter(value: str):
+            mode_filter["value"] = value
+            theme_list.controls = [theme_row(k, v) for k, v in THEMES.items() if matches_filter(v)]
+            filter_bar.content = build_segmented()
+            filter_bar.update()
+            theme_list.update()
+
+        def segment(value: str, icon: str | None, label: str) -> ft.Control:
+            active = mode_filter["value"] == value
+            fg = ft.Colors.ON_PRIMARY if active else ft.Colors.ON_SURFACE_VARIANT
+            return ft.Container(
+                content=ft.Row(
+                    [*([ft.Icon(icon, size=11, color=fg)] if icon else []), ft.Text(label, size=11, color=fg)],
+                    spacing=3,
+                    tight=True,
+                    alignment=ft.MainAxisAlignment.CENTER,
+                ),
+                padding=ft.Padding(left=6, right=6, top=3, bottom=3),
+                border_radius=13,
+                bgcolor=ft.Colors.PRIMARY if active else None,
+                expand=True,
+                on_click=lambda e, v=value: set_filter(v),
+                ink=True,
+                animate=ft.Animation(150, ft.AnimationCurve.EASE_OUT),
+            )
+
+        def build_segmented() -> ft.Control:
+            return ft.Row(
+                [
+                    segment("all", None, _("All")),
+                    segment("light", ft.Icons.LIGHT_MODE, _("Light")),
+                    segment("dark", ft.Icons.DARK_MODE, _("Dark")),
+                ],
                 spacing=2,
+            )
+
+        filter_bar = ft.Container(
+            content=build_segmented(),
+            padding=2,
+            border_radius=15,
+            bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.ON_SURFACE),
+        )
+
+        dialog = ft.AlertDialog(
+            title=ft.Row(
+                [
+                    ft.Text(_("Theme"), expand=True),
+                    ft.IconButton(
+                        ft.Icons.CLOSE,
+                        tooltip=_("Close"),
+                        on_click=lambda e: page.pop_dialog(),
+                        icon_size=18,
+                        style=ft.ButtonStyle(padding=0),
+                    ),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
-            actions=[ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: page.pop_dialog())],
+            content=ft.Column(
+                [filter_bar, ft.Divider(height=1), theme_list],
+                width=340,
+                spacing=6,
+                tight=True,
+            ),
         )
         page.show_dialog(dialog)
 
@@ -440,6 +564,12 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                         subtitle=None if state["premium"] else _("Unlock more themes with Premium"),
                     ),
                     tile(
+                        ft.Icons.BRUSH_OUTLINED,
+                        _("Custom themes"),
+                        lambda e: page.navigate("/custom-themes"),
+                        subtitle=None if state["premium"] else _("Build your own theme with Premium"),
+                    ),
+                    tile(
                         ft.Icons.DONUT_LARGE_OUTLINED,
                         _("Home progress style"),
                         lambda e: page.navigate("/home-progress-style"),
@@ -490,7 +620,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                     tile(
                         ft.Icons.LOGOUT,
                         _("Sign out"),
-                        lambda e: (api.logout(), page.navigate("/login")),
+                        lambda e: (clear_email_confirm_pending(page), api.logout(), page.navigate("/login")),
                         trailing_chevron=False,
                     ),
                 ],

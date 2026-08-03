@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/07/30 09:58:20.037124
+Revised: 2026/08/03 00:18:12.019612
 
 App themes. Gruvbox dark is the default.
 """
 
+import json
 import logging
 import os
 
@@ -15,6 +16,15 @@ import flet as ft
 _log = logging.getLogger(__name__)
 
 THEME_KEY = "renar.theme"
+# JSON-encoded custom theme spec (label/mode/seed_color/accents/id), applied
+# instead of a THEME_KEY lookup when present — see apply_custom_theme.
+CUSTOM_THEME_KEY = "renar.custom_theme"
+# JSON-encoded list of every custom theme the user has saved (not just the
+# currently-applied one). Custom themes are frontend-only: there is no
+# backend counterpart, no cross-device sync, and no id collision risk across
+# devices to worry about — ids are assigned locally, newest first, mirroring
+# the ordering the old server-side list used (created_at desc).
+CUSTOM_THEMES_LIST_KEY = "renar.custom_themes_list"
 DEFAULT_THEME = "gruvbox"
 
 _ASSETS = os.path.join(os.path.dirname(__file__), "..", "assets")
@@ -43,6 +53,12 @@ GRUVBOX = {
 # Every theme must define all of these, tuned to its own brightness — a
 # pale Gruvbox yellow is unreadable on the light theme's white surfaces.
 ACCENT_KEYS = ("blue", "yellow", "gray", "green", "red", "orange", "purple", "aqua")
+
+# Material ColorScheme roles a custom theme may override directly (as
+# opposed to ACCENT_KEYS, which are app-specific status/stats badges, not
+# Material roles) — mirrors the backend's THEME_COLOR_KEYS in
+# users/premium.py.
+THEME_COLOR_KEYS = ("primary", "secondary", "tertiary", "error")
 
 NORD = {
     "bg0": "#2e3440",
@@ -84,6 +100,22 @@ SOLARIZED = {
     "green": "#859900",
 }
 
+# Solarized's defining trait: the same 16 accent hues are specified to work
+# unchanged on both the light and dark base — only the base/background tones
+# swap. So the dark variant reuses SOLARIZED's accent values as-is (only
+# "gray" swaps to a base tone with better contrast against the near-black bg).
+SOLARIZED_DARK = {
+    "bg": "#002b36",
+    "gray": "#586e75",
+    "blue": SOLARIZED["blue"],
+    "yellow": SOLARIZED["yellow"],
+    "orange": SOLARIZED["orange"],
+    "red": SOLARIZED["red"],
+    "purple": SOLARIZED["purple"],
+    "aqua": SOLARIZED["aqua"],
+    "green": SOLARIZED["green"],
+}
+
 CATPPUCCIN = {
     "bg": "#1e1e2e",
     "gray": "#a6adc8",
@@ -96,6 +128,90 @@ CATPPUCCIN = {
     "aqua": "#94e2d5",
 }
 
+MONOKAI = {
+    "bg": "#272822",
+    "gray": "#75715e",
+    "blue": "#66d9ef",
+    "yellow": "#e6db74",
+    "green": "#a6e22e",
+    "red": "#f92672",
+    "orange": "#fd971f",
+    "purple": "#ae81ff",
+    "aqua": "#a1efe4",
+}
+
+ONE_DARK = {
+    "bg": "#282c34",
+    "gray": "#5c6370",
+    "blue": "#61afef",
+    "yellow": "#e5c07b",
+    "green": "#98c379",
+    "red": "#e06c75",
+    "orange": "#d19a66",
+    "purple": "#c678dd",
+    "aqua": "#56b6c2",
+}
+
+EVERFOREST = {
+    "bg": "#2d353b",
+    "gray": "#7a8478",
+    "blue": "#7fbbb3",
+    "yellow": "#dbbc7f",
+    "green": "#a7c080",
+    "red": "#e67e80",
+    "orange": "#e69875",
+    "purple": "#d699b6",
+    "aqua": "#83c092",
+}
+
+EVERFOREST_LIGHT = {
+    "bg": "#f3ead3",
+    "gray": "#939f91",
+    "blue": "#3a94c5",
+    "yellow": "#dfa000",
+    "green": "#8da101",
+    "red": "#f85552",
+    "orange": "#f57d26",
+    "purple": "#df69ba",
+    "aqua": "#35a77c",
+}
+
+CATPPUCCIN_LATTE = {
+    "bg": "#eff1f5",
+    "gray": "#9ca0b0",
+    "blue": "#1e66f5",
+    "yellow": "#df8e1d",
+    "green": "#40a02b",
+    "red": "#d20f39",
+    "orange": "#fe640b",
+    "purple": "#8839ef",
+    "aqua": "#179299",
+}
+
+AYU_DARK = {
+    "bg": "#1f2430",
+    "gray": "#707a8c",
+    "blue": "#73d0ff",
+    "yellow": "#ffd173",
+    "green": "#87d96c",
+    "red": "#f27983",
+    "orange": "#ffa759",
+    "purple": "#d4bfff",
+    "aqua": "#95e6cb",
+}
+
+AYU_LIGHT = {
+    "bg": "#fafafa",
+    "gray": "#828c99",
+    "blue": "#399ee6",
+    "yellow": "#f2ae49",
+    "green": "#86b300",
+    "red": "#f51818",
+    "orange": "#fa8d3e",
+    "purple": "#a37acc",
+    "aqua": "#4cbf99",
+}
+
 # Official Gruvbox contrast variants only swap bg0, which reads as near-
 # identical in practice (only a few points of lightness apart). Instead we
 # spread the whole surface ladder (bg0/bg1/bg2/outline) per variant so cards,
@@ -105,12 +221,6 @@ GRUVBOX_HARD = {
     "bg1": "#282828",
     "bg2": "#3c3836",
     "outline": "#504945",
-}
-GRUVBOX_SOFT = {
-    "bg0": "#32302f",
-    "bg1": "#45403d",
-    "bg2": "#5a524d",
-    "outline": "#6f645d",
 }
 GRUVBOX_MEDIUM = {
     "bg0": GRUVBOX["bg0"],
@@ -164,7 +274,7 @@ GRUVBOX_LIGHT = {
 # backend for the equivalent gate on server-enforced premium features.
 THEMES: dict[str, dict] = {
     "gruvbox": {
-        "label": "Gruvbox (default)",
+        "label": "Gruvbox soft",
         "mode": ft.ThemeMode.DARK,
         "bgcolor": GRUVBOX_MEDIUM["bg0"],
         "premium": False,
@@ -178,14 +288,6 @@ THEMES: dict[str, dict] = {
         "premium": True,
         "accents": {k: GRUVBOX[k] for k in ACCENT_KEYS},
         "theme": _gruvbox_dark_theme(GRUVBOX_HARD),
-    },
-    "gruvbox_soft": {
-        "label": "Gruvbox soft",
-        "mode": ft.ThemeMode.DARK,
-        "bgcolor": GRUVBOX_SOFT["bg0"],
-        "premium": True,
-        "accents": {k: GRUVBOX[k] for k in ACCENT_KEYS},
-        "theme": _gruvbox_dark_theme(GRUVBOX_SOFT),
     },
     "gruvbox_light": {
         "label": "Gruvbox light",
@@ -270,6 +372,14 @@ THEMES: dict[str, dict] = {
         "theme": ft.Theme(color_scheme_seed=SOLARIZED["blue"]),
         "accents": {k: SOLARIZED[k] for k in ACCENT_KEYS},
     },
+    "solarized_dark": {
+        "label": "Solarized dark",
+        "mode": ft.ThemeMode.DARK,
+        "bgcolor": SOLARIZED_DARK["bg"],
+        "premium": True,
+        "theme": ft.Theme(color_scheme_seed=SOLARIZED_DARK["blue"]),
+        "accents": {k: SOLARIZED_DARK[k] for k in ACCENT_KEYS},
+    },
     "catppuccin": {
         "label": "Catppuccin mocha",
         "mode": ft.ThemeMode.DARK,
@@ -277,6 +387,62 @@ THEMES: dict[str, dict] = {
         "premium": True,
         "theme": ft.Theme(color_scheme_seed=CATPPUCCIN["purple"]),
         "accents": {k: CATPPUCCIN[k] for k in ACCENT_KEYS},
+    },
+    "monokai": {
+        "label": "Monokai",
+        "mode": ft.ThemeMode.DARK,
+        "bgcolor": MONOKAI["bg"],
+        "premium": True,
+        "theme": ft.Theme(color_scheme_seed=MONOKAI["green"]),
+        "accents": {k: MONOKAI[k] for k in ACCENT_KEYS},
+    },
+    "one_dark": {
+        "label": "One Dark",
+        "mode": ft.ThemeMode.DARK,
+        "bgcolor": ONE_DARK["bg"],
+        "premium": True,
+        "theme": ft.Theme(color_scheme_seed=ONE_DARK["blue"]),
+        "accents": {k: ONE_DARK[k] for k in ACCENT_KEYS},
+    },
+    "everforest": {
+        "label": "Everforest",
+        "mode": ft.ThemeMode.DARK,
+        "bgcolor": EVERFOREST["bg"],
+        "premium": True,
+        "theme": ft.Theme(color_scheme_seed=EVERFOREST["green"]),
+        "accents": {k: EVERFOREST[k] for k in ACCENT_KEYS},
+    },
+    "everforest_light": {
+        "label": "Everforest light",
+        "mode": ft.ThemeMode.LIGHT,
+        "bgcolor": EVERFOREST_LIGHT["bg"],
+        "premium": True,
+        "theme": ft.Theme(color_scheme_seed=EVERFOREST_LIGHT["green"]),
+        "accents": {k: EVERFOREST_LIGHT[k] for k in ACCENT_KEYS},
+    },
+    "catppuccin_latte": {
+        "label": "Catppuccin latte",
+        "mode": ft.ThemeMode.LIGHT,
+        "bgcolor": CATPPUCCIN_LATTE["bg"],
+        "premium": True,
+        "theme": ft.Theme(color_scheme_seed=CATPPUCCIN_LATTE["blue"]),
+        "accents": {k: CATPPUCCIN_LATTE[k] for k in ACCENT_KEYS},
+    },
+    "ayu_dark": {
+        "label": "Ayu dark",
+        "mode": ft.ThemeMode.DARK,
+        "bgcolor": AYU_DARK["bg"],
+        "premium": True,
+        "theme": ft.Theme(color_scheme_seed=AYU_DARK["blue"]),
+        "accents": {k: AYU_DARK[k] for k in ACCENT_KEYS},
+    },
+    "ayu_light": {
+        "label": "Ayu light",
+        "mode": ft.ThemeMode.LIGHT,
+        "bgcolor": AYU_LIGHT["bg"],
+        "premium": True,
+        "theme": ft.Theme(color_scheme_seed=AYU_LIGHT["blue"]),
+        "accents": {k: AYU_LIGHT[k] for k in ACCENT_KEYS},
     },
 }
 
@@ -333,12 +499,63 @@ def format_episode_label(style: str, season: int, episode: int, page: ft.Page) -
     return f"{season}×{episode:02d}"
 
 
+def _contrast_on(hex_color: str) -> str:
+    """Black or white, whichever reads better on `hex_color` — relative
+    luminance, not needs_halo()'s saturation check (that one's for swatch
+    borders, this is for actual text-on-background contrast)."""
+    r, g, b = (int(hex_color.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
+    luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+    return "#000000" if luminance > 0.55 else "#ffffff"
+
+
+def build_theme_from_palette(spec: dict) -> ft.Theme:
+    """Build an ft.Theme from a user-built custom theme spec ({"seed_color":
+    "#rrggbb", ...}) — the generalization of how every non-Gruvbox built-in
+    theme already constructs its own "theme" entry (Nord, Dracula, Monokai,
+    etc. all just seed Flet/Material's own scheme derivation instead of
+    hand-building an ft.ColorScheme).
+
+    theme_colors (Primary/Secondary/Tertiary/Error) work the same way
+    ft.Theme already lets the built-in themes work: color_scheme_seed
+    supplies every role Flet/Material derives on its own, and passing a
+    ColorScheme alongside it only overrides the roles actually set (see
+    _gruvbox_dark_theme above, which does exactly this and is this app's
+    shipped default theme) — unset roles keep coming from the seed. Each
+    overridden role also gets a matching on_<role>/​<role>_container/
+    on_<role>_container computed here (not left to the seed's originals),
+    since those need to contrast against the *override*, not the seed."""
+    colors = spec.get("theme_colors") or {}
+    if not colors:
+        return ft.Theme(color_scheme_seed=spec["seed_color"])
+    light = spec["mode"] == "light"
+    blend_toward = "#ffffff" if light else "#000000"
+    scheme_kwargs = {}
+    for role, value in colors.items():
+        container = _shift(value, blend_toward, 0.55)
+        scheme_kwargs[role] = value
+        scheme_kwargs[f"on_{role}"] = _contrast_on(value)
+        scheme_kwargs[f"{role}_container"] = container
+        scheme_kwargs[f"on_{role}_container"] = _contrast_on(container)
+    return ft.Theme(color_scheme_seed=spec["seed_color"], color_scheme=ft.ColorScheme(**scheme_kwargs))
+
+
 def get_theme(page: ft.Page) -> str:
     return getattr(page, "_renar_theme", DEFAULT_THEME)
 
 
+def get_custom_theme(page: ft.Page) -> dict | None:
+    """The active user-built custom theme's spec, if one is applied instead
+    of a built-in THEMES entry."""
+    return getattr(page, "_renar_custom_theme", None)
+
+
 def accents(page: ft.Page) -> dict[str, str]:
     """Accent palette of the theme currently applied to `page`."""
+    custom = get_custom_theme(page)
+    if custom is not None:
+        # unset accent keys fall back to the default theme's — a custom
+        # theme only overrides what its builder actually picked
+        return {**THEMES[DEFAULT_THEME]["accents"], **custom.get("accents", {})}
     spec = THEMES.get(get_theme(page)) or THEMES[DEFAULT_THEME]
     return spec["accents"]
 
@@ -361,6 +578,14 @@ def surface_colors(page: ft.Page) -> tuple[str, str]:
     passed in directly. Uses the primary_container role (not
     surface_container_highest) since a banner needs to visibly stand out
     from the page behind it, not blend into it."""
+    custom = get_custom_theme(page)
+    if custom is not None:
+        # a seed-only ft.Theme (same shape as Nord/Dracula/etc.) never
+        # populates .color_scheme itself — Flet derives it internally — so
+        # this always falls through to the computed-shift branch below
+        light = custom["mode"] == "light"
+        bg = _shift(custom["seed_color"], "#000000" if light else "#ffffff", 0.2)
+        return bg, ("#000000" if light else "#ffffff")
     spec = THEMES.get(get_theme(page)) or THEMES[DEFAULT_THEME]
     scheme = spec["theme"].color_scheme
     if scheme is not None and scheme.primary_container and scheme.on_primary_container:
@@ -375,6 +600,7 @@ async def apply_theme(page: ft.Page, name: str, save: bool = True) -> None:
     spec = THEMES.get(name) or THEMES[DEFAULT_THEME]
     resolved_name = name if name in THEMES else DEFAULT_THEME
     page._renar_theme = resolved_name
+    page._renar_custom_theme = None  # a built-in theme is mutually exclusive with a custom one
     page.theme = spec["theme"]
     page.theme_mode = spec["mode"]
     page.bgcolor = spec["bgcolor"]
@@ -397,25 +623,105 @@ async def apply_theme(page: ft.Page, name: str, save: bool = True) -> None:
     # goes out with the page's own first render regardless.
     if page.window.parent is not None:
         page.window.update()
-    # If the confirm-email nudge (see views/ui.py's show_confirm_email_banner)
-    # happens to still be on screen, recolor it in place — its colors are
-    # computed once at construction (SnackBar doesn't pick up this app's
-    # ColorScheme roles reactively), so a live theme switch would otherwise
-    # leave it showing stale colors until the next login.
-    from views.ui import refresh_confirm_email_banner_theme
-
-    refresh_confirm_email_banner_theme(page)
     if save:
         try:
-            await ft.SharedPreferences().set(THEME_KEY, name)
+            prefs = ft.SharedPreferences()
+            await prefs.set(THEME_KEY, name)
+            await prefs.remove(CUSTOM_THEME_KEY)  # mutually exclusive with a custom theme, see above
         except Exception:
             # theme still applies this session; it just won't persist
             _log.warning("could not save theme preference", exc_info=True)
 
 
+async def apply_custom_theme(page: ft.Page, spec: dict, save: bool = True) -> None:
+    """Apply a user-built custom theme (see build_theme_from_palette). Unlike
+    apply_theme, `spec` isn't looked up in THEMES — it's the full palette
+    dict (as returned by POST/GET /custom-themes), stored on the page so
+    accents()/surface_colors() can read it back."""
+    page._renar_theme = None
+    page._renar_custom_theme = spec
+    page.theme = build_theme_from_palette(spec)
+    page.theme_mode = ft.ThemeMode.LIGHT if spec["mode"] == "light" else ft.ThemeMode.DARK
+    page.bgcolor = None
+    from . import sync_logo_theme
+
+    sync_logo_theme(page)
+    fallback_icon = _ICON_LIGHT if spec["mode"] == "light" else _ICON_DARK
+    page.window.icon = fallback_icon  # custom themes have no dedicated taskbar icon
+    if page.window.parent is not None:
+        page.window.update()
+    if save:
+        try:
+            prefs = ft.SharedPreferences()
+            await prefs.set(CUSTOM_THEME_KEY, json.dumps(spec))
+        except Exception:
+            _log.warning("could not save custom theme preference", exc_info=True)
+
+
+async def revert_to_last_theme(page: ft.Page) -> None:
+    """Deselect the currently-applied custom theme and switch back to
+    whichever built-in theme was selected before it.
+
+    apply_custom_theme never touches THEME_KEY (only apply_theme writes it),
+    so it still holds the last built-in theme the user explicitly picked —
+    reading it back here is enough to "undo" a custom theme without having
+    to track a separate previous-theme value."""
+    try:
+        prefs = ft.SharedPreferences()
+        name = await prefs.get(THEME_KEY) or DEFAULT_THEME
+    except Exception:
+        _log.warning("could not read previous theme preference — using default", exc_info=True)
+        name = DEFAULT_THEME
+    await apply_theme(page, name)
+
+
+async def list_custom_themes() -> list[dict]:
+    """Every custom theme the user has built, newest first."""
+    try:
+        prefs = ft.SharedPreferences()
+        raw = await prefs.get(CUSTOM_THEMES_LIST_KEY)
+    except Exception:
+        _log.warning("could not read custom themes list", exc_info=True)
+        return []
+    return json.loads(raw) if raw else []
+
+
+async def _write_custom_themes_list(themes: list[dict]) -> None:
+    prefs = ft.SharedPreferences()
+    await prefs.set(CUSTOM_THEMES_LIST_KEY, json.dumps(themes))
+
+
+async def save_custom_theme(spec: dict) -> dict:
+    """Create or update a locally-saved custom theme. A `spec` with an "id"
+    replaces that entry in place (full replacement, not a per-field merge —
+    the caller always sends the complete spec); without one, it's a new
+    theme and gets the next free local id, inserted at the front to match
+    the old server ordering (newest first)."""
+    themes = await list_custom_themes()
+    if spec.get("id") is not None:
+        theme = dict(spec)
+        themes = [theme if t["id"] == theme["id"] else t for t in themes]
+    else:
+        theme = {**spec, "id": max((t["id"] for t in themes), default=0) + 1}
+        themes = [theme, *themes]
+    await _write_custom_themes_list(themes)
+    return theme
+
+
+async def delete_custom_theme(theme_id: int) -> None:
+    themes = [t for t in await list_custom_themes() if t["id"] != theme_id]
+    await _write_custom_themes_list(themes)
+
+
 async def load_saved_theme(page: ft.Page) -> str:
     try:
-        name = await ft.SharedPreferences().get(THEME_KEY) or DEFAULT_THEME
+        prefs = ft.SharedPreferences()
+        custom_raw = await prefs.get(CUSTOM_THEME_KEY)
+        if custom_raw:
+            spec = json.loads(custom_raw)
+            await apply_custom_theme(page, spec, save=False)
+            return DEFAULT_THEME
+        name = await prefs.get(THEME_KEY) or DEFAULT_THEME
     except Exception:
         _log.warning("could not read saved theme — using default", exc_info=True)
         name = DEFAULT_THEME

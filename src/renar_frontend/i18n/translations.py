@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/07/29 16:34:55.953756
+Revised: 2026/08/03 08:01:29.748499
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -102,6 +102,8 @@ GL = {
         "ningunha obriga de facelo."
     ),
     "Verify email": "Verificar correo",
+    "Confirm your email address": "Confirma o teu enderezo de correo",
+    "Dismiss": "Rexeitar",
     "Optional — no obligation to confirm": "Opcional — sen obriga de confirmar",
     "Press back again to exit": "Preme atrás outra vez para saír",
     # statuses & feed verbs
@@ -352,7 +354,11 @@ GL = {
     "Current password": "Contrasinal actual",
     "New password (min 8 chars)": "Novo contrasinal (mín. 8 caracteres)",
     "Password changed": "Contrasinal cambiado",
-    "Gruvbox (default)": "Gruvbox (por defecto)",
+    "Gruvbox soft": "Gruvbox suave",
+    "Default": "Predeterminado",
+    "Default theme": "Tema predeterminado",
+    "Light theme": "Tema claro",
+    "Dark theme": "Tema escuro",
     "Midnight violet": "Violeta medianoite",
     "Light": "Claro",
     # edit profile
@@ -854,6 +860,85 @@ GL = {
     "On light": "Sobre claro",
     "Loading more…": "Cargando máis…",
     "— End of the list —": "— Fin da lista —",
+    # custom themes
+    "Custom themes": "Temas personalizados",
+    "Build your own theme with Premium": "Crea o teu propio tema con Premium",
+    "New custom theme": "Novo tema personalizado",
+    "New theme": "Novo tema",
+    "No custom themes yet.": "Aínda non tes temas personalizados.",
+    "Building new custom themes is a Premium feature. Existing ones still apply.": (
+        "Crear novos temas personalizados é unha función Premium. Os xa creados séguense aplicando."
+    ),
+    "Apply": "Aplicar",
+    'Using "{label}"': 'Usando "{label}"',
+    "Switch back": "Volver ao anterior",
+    "Share": "Compartir",
+    'Share "{label}"': 'Compartir "{label}"',
+    "Anyone can import this code to get an identical theme.": (
+        "Calquera pode importar este código para obter un tema idéntico."
+    ),
+    "Copy code": "Copiar código",
+    "Copied to clipboard": "Copiado ao portapapeis",
+    "Download .json": "Descargar .json",
+    "Delete this theme?": "Eliminar este tema?",
+    "Could not delete this theme": "Non se puido eliminar este tema",
+    "Could not import this theme": "Non se puido importar este tema",
+    "Could not save this theme": "Non se puido gardar este tema",
+    "Could not switch back": "Non se puido volver ao tema anterior",
+    "Import a theme": "Importar un tema",
+    "Paste a theme code": "Pega un código de tema",
+    "Import code": "Importar código",
+    "Pick .json file": "Escoller ficheiro .json",
+    "or": "ou",
+    "Paste from clipboard": "Pegar do portapapeis",
+    "Paste a code someone shared with you, or pick an exported .json file.": (
+        "Pega un código que alguén che compartiu, ou escolle un ficheiro .json exportado."
+    ),
+    "Ready to import": "Listo para importar",
+    "Untitled theme": "Tema sen nome",
+    "That doesn't look like a valid theme code": "Iso non parece un código de tema válido",
+    "That doesn't look like a valid theme file": "Iso non parece un ficheiro de tema válido",
+    "Theme imported": "Tema importado",
+    "Theme saved": "Tema gardado",
+    "Could not apply this theme": "Non se puido aplicar este tema",
+    "Saved, but could not refresh the live theme": "Gardado, pero non se puido actualizar o tema en vivo",
+    "Name": "Nome",
+    "Mode": "Modo",
+    "Dark": "Escuro",
+    "Seed color": "Cor base",
+    "Seed color (#rrggbb)": "Cor base (#rrggbb)",
+    "Must be #rrggbb": "Debe ser #rrggbb",
+    "Fix the seed color first": "Corrixe primeiro a cor base",
+    "Accent colors (optional)": "Cores de acento (opcional)",
+    "Left unset, an accent falls back to the default theme's.": (
+        "Se non se define, un acento usa o do tema por defecto."
+    ),
+    "Primary": "Primaria",
+    "Secondary": "Secundaria",
+    "Tertiary": "Terciaria",
+    "Error": "Erro",
+    "Theme colors (optional)": "Cores do tema (opcional)",
+    "Left unset, these come from the base color automatically.": (
+        "Se non se definen, derívanse automaticamente da cor base."
+    ),
+    "Sample text on this theme.": "Texto de exemplo neste tema.",
+    "Save theme": "Gardar tema",
+    "Required": "Obrigatorio",
+    "My custom themes": "Os meus temas personalizados",
+    "Build or import a theme": "Crear ou importar un tema",
+    "Building custom themes is a Premium feature.": "Crear temas personalizados é unha función Premium.",
+    "Or enter a custom hex color": "Ou introduce unha cor hexadecimal personalizada",
+    "Edit theme": "Editar tema",
+    "Base color": "Cor base",
+    "Sets the whole look — every other color in the app is derived from this one.": (
+        "Define todo o aspecto — o resto das cores da app derívanse desta."
+    ),
+    "More colors": "Máis cores",
+    "Quick picks": "Escolla rápida",
+    "Fine-tune colors (optional)": "Axustar cores (opcional)",
+    "Medals & stats": "Medallas e estatísticas",
+    "Stats highlight": "Destaque de estatísticas",
+    "Library status colors": "Cores de estado da Biblioteca",
 }
 
 PT = {
@@ -941,6 +1026,8 @@ PT = {
         "qualquer obrigação de o fazeres."
     ),
     "Verify email": "Verificar email",
+    "Confirm your email address": "Confirme o seu endereço de email",
+    "Dismiss": "Dispensar",
     "Optional — no obligation to confirm": "Opcional — sem obrigação de confirmar",
     "Press back again to exit": "Prima novamente para sair",
     # statuses & feed verbs
@@ -1189,7 +1276,11 @@ PT = {
     "Current password": "Palavra-passe atual",
     "New password (min 8 chars)": "Nova palavra-passe (mín. 8 caracteres)",
     "Password changed": "Palavra-passe alterada",
-    "Gruvbox (default)": "Gruvbox (predefinido)",
+    "Gruvbox soft": "Gruvbox suave",
+    "Default": "Predefinido",
+    "Default theme": "Tema predefinido",
+    "Light theme": "Tema claro",
+    "Dark theme": "Tema escuro",
     "Midnight violet": "Violeta meia-noite",
     "Light": "Claro",
     # edit profile
@@ -1693,6 +1784,85 @@ PT = {
     "On light": "Sobre claro",
     "Loading more…": "Carregando mais…",
     "— End of the list —": "— Fim da lista —",
+    # custom themes
+    "Custom themes": "Temas personalizados",
+    "Build your own theme with Premium": "Crie o seu próprio tema com o Premium",
+    "New custom theme": "Novo tema personalizado",
+    "New theme": "Novo tema",
+    "No custom themes yet.": "Ainda não tem temas personalizados.",
+    "Building new custom themes is a Premium feature. Existing ones still apply.": (
+        "Criar novos temas personalizados é um recurso Premium. Os já criados continuam a aplicar-se."
+    ),
+    "Apply": "Aplicar",
+    'Using "{label}"': 'A usar "{label}"',
+    "Switch back": "Voltar ao anterior",
+    "Share": "Partilhar",
+    'Share "{label}"': 'Partilhar "{label}"',
+    "Anyone can import this code to get an identical theme.": (
+        "Qualquer pessoa pode importar este código para obter um tema idêntico."
+    ),
+    "Copy code": "Copiar código",
+    "Copied to clipboard": "Copiado para a área de transferência",
+    "Download .json": "Descarregar .json",
+    "Delete this theme?": "Eliminar este tema?",
+    "Could not delete this theme": "Não foi possível eliminar este tema",
+    "Could not import this theme": "Não foi possível importar este tema",
+    "Could not save this theme": "Não foi possível guardar este tema",
+    "Could not switch back": "Não foi possível voltar ao tema anterior",
+    "Import a theme": "Importar um tema",
+    "Paste a theme code": "Cole um código de tema",
+    "Import code": "Importar código",
+    "Pick .json file": "Escolher ficheiro .json",
+    "or": "ou",
+    "Paste from clipboard": "Colar da área de transferência",
+    "Paste a code someone shared with you, or pick an exported .json file.": (
+        "Cole um código que alguém compartilhou com você, ou escolha um ficheiro .json exportado."
+    ),
+    "Ready to import": "Pronto para importar",
+    "Untitled theme": "Tema sem nome",
+    "That doesn't look like a valid theme code": "Isso não parece um código de tema válido",
+    "That doesn't look like a valid theme file": "Isso não parece um ficheiro de tema válido",
+    "Theme imported": "Tema importado",
+    "Theme saved": "Tema guardado",
+    "Could not apply this theme": "Não foi possível aplicar este tema",
+    "Saved, but could not refresh the live theme": "Guardado, mas não foi possível atualizar o tema ativo",
+    "Name": "Nome",
+    "Mode": "Modo",
+    "Dark": "Escuro",
+    "Seed color": "Cor base",
+    "Seed color (#rrggbb)": "Cor base (#rrggbb)",
+    "Must be #rrggbb": "Deve ser #rrggbb",
+    "Fix the seed color first": "Corrija primeiro a cor base",
+    "Accent colors (optional)": "Cores de destaque (opcional)",
+    "Left unset, an accent falls back to the default theme's.": (
+        "Se não for definido, um destaque usa o do tema padrão."
+    ),
+    "Primary": "Primária",
+    "Secondary": "Secundária",
+    "Tertiary": "Terciária",
+    "Error": "Erro",
+    "Theme colors (optional)": "Cores do tema (opcional)",
+    "Left unset, these come from the base color automatically.": (
+        "Se não forem definidas, derivam automaticamente da cor base."
+    ),
+    "Sample text on this theme.": "Texto de exemplo neste tema.",
+    "Save theme": "Guardar tema",
+    "Required": "Obrigatório",
+    "My custom themes": "Os meus temas personalizados",
+    "Build or import a theme": "Criar ou importar um tema",
+    "Building custom themes is a Premium feature.": "Criar temas personalizados é um recurso Premium.",
+    "Or enter a custom hex color": "Ou insira uma cor hexadecimal personalizada",
+    "Edit theme": "Editar tema",
+    "Base color": "Cor base",
+    "Sets the whole look — every other color in the app is derived from this one.": (
+        "Define todo o visual — as demais cores do app derivam desta."
+    ),
+    "More colors": "Mais cores",
+    "Quick picks": "Escolha rápida",
+    "Fine-tune colors (optional)": "Ajustar cores (opcional)",
+    "Medals & stats": "Medalhas e estatísticas",
+    "Stats highlight": "Destaque de estatísticas",
+    "Library status colors": "Cores de estado da Biblioteca",
 }
 
 ES = {
@@ -1786,6 +1956,8 @@ ES = {
         "ninguna obligación de hacerlo."
     ),
     "Verify email": "Verificar correo",
+    "Confirm your email address": "Confirma tu dirección de correo",
+    "Dismiss": "Descartar",
     "Optional — no obligation to confirm": "Opcional — sin obligación de confirmar",
     "Press back again to exit": "Pulsa atrás otra vez para salir",
     # statuses & feed verbs
@@ -2034,7 +2206,11 @@ ES = {
     "Current password": "Contraseña actual",
     "New password (min 8 chars)": "Nueva contraseña (mín. 8 caracteres)",
     "Password changed": "Contraseña cambiada",
-    "Gruvbox (default)": "Gruvbox (por defecto)",
+    "Gruvbox soft": "Gruvbox suave",
+    "Default": "Predeterminado",
+    "Default theme": "Tema predeterminado",
+    "Light theme": "Tema claro",
+    "Dark theme": "Tema oscuro",
     "Midnight violet": "Violeta medianoche",
     "Light": "Claro",
     # edit profile
@@ -2542,6 +2718,85 @@ ES = {
     "On light": "Sobre claro",
     "Loading more…": "Cargando más…",
     "— End of the list —": "— Fin de la lista —",
+    # custom themes
+    "Custom themes": "Temas personalizados",
+    "Build your own theme with Premium": "Crea tu propio tema con Premium",
+    "New custom theme": "Nuevo tema personalizado",
+    "New theme": "Nuevo tema",
+    "No custom themes yet.": "Aún no tienes temas personalizados.",
+    "Building new custom themes is a Premium feature. Existing ones still apply.": (
+        "Crear nuevos temas personalizados es una función Premium. Los ya creados siguen aplicándose."
+    ),
+    "Apply": "Aplicar",
+    'Using "{label}"': 'Usando "{label}"',
+    "Switch back": "Volver al anterior",
+    "Share": "Compartir",
+    'Share "{label}"': 'Compartir "{label}"',
+    "Anyone can import this code to get an identical theme.": (
+        "Cualquiera puede importar este código para obtener un tema idéntico."
+    ),
+    "Copy code": "Copiar código",
+    "Copied to clipboard": "Copiado al portapapeles",
+    "Download .json": "Descargar .json",
+    "Delete this theme?": "¿Eliminar este tema?",
+    "Could not delete this theme": "No se pudo eliminar este tema",
+    "Could not import this theme": "No se pudo importar este tema",
+    "Could not save this theme": "No se pudo guardar este tema",
+    "Could not switch back": "No se pudo volver al tema anterior",
+    "Import a theme": "Importar un tema",
+    "Paste a theme code": "Pega un código de tema",
+    "Import code": "Importar código",
+    "Pick .json file": "Elegir archivo .json",
+    "or": "o",
+    "Paste from clipboard": "Pegar desde el portapapeles",
+    "Paste a code someone shared with you, or pick an exported .json file.": (
+        "Pega un código que alguien compartió contigo, o elige un archivo .json exportado."
+    ),
+    "Ready to import": "Listo para importar",
+    "Untitled theme": "Tema sin nombre",
+    "That doesn't look like a valid theme code": "Eso no parece un código de tema válido",
+    "That doesn't look like a valid theme file": "Eso no parece un archivo de tema válido",
+    "Theme imported": "Tema importado",
+    "Theme saved": "Tema guardado",
+    "Could not apply this theme": "No se pudo aplicar este tema",
+    "Saved, but could not refresh the live theme": "Guardado, pero no se pudo actualizar el tema activo",
+    "Name": "Nombre",
+    "Mode": "Modo",
+    "Dark": "Oscuro",
+    "Seed color": "Color base",
+    "Seed color (#rrggbb)": "Color base (#rrggbb)",
+    "Must be #rrggbb": "Debe ser #rrggbb",
+    "Fix the seed color first": "Corrige primero el color base",
+    "Accent colors (optional)": "Colores de acento (opcional)",
+    "Left unset, an accent falls back to the default theme's.": (
+        "Si no se define, un acento usa el del tema predeterminado."
+    ),
+    "Primary": "Primario",
+    "Secondary": "Secundario",
+    "Tertiary": "Terciario",
+    "Error": "Error",
+    "Theme colors (optional)": "Colores del tema (opcional)",
+    "Left unset, these come from the base color automatically.": (
+        "Si no se definen, se derivan automáticamente del color base."
+    ),
+    "Sample text on this theme.": "Texto de ejemplo en este tema.",
+    "Save theme": "Guardar tema",
+    "Required": "Obligatorio",
+    "My custom themes": "Mis temas personalizados",
+    "Build or import a theme": "Crear o importar un tema",
+    "Building custom themes is a Premium feature.": "Crear temas personalizados es una función Premium.",
+    "Or enter a custom hex color": "O introduce un color hexadecimal personalizado",
+    "Edit theme": "Editar tema",
+    "Base color": "Color base",
+    "Sets the whole look — every other color in the app is derived from this one.": (
+        "Define todo el aspecto — el resto de colores de la app derivan de este."
+    ),
+    "More colors": "Más colores",
+    "Quick picks": "Selección rápida",
+    "Fine-tune colors (optional)": "Ajustar colores (opcional)",
+    "Medals & stats": "Medallas y estadísticas",
+    "Stats highlight": "Destacado de estadísticas",
+    "Library status colors": "Colores de estado de la Biblioteca",
 }
 
 EO = {
@@ -2626,6 +2881,8 @@ EO = {
         "Via retpoŝto ne bezonas konfirmon — vi povas kontroli ĝin ĉi tie iam ajn, sed estas neniu devigo fari tion."
     ),
     "Verify email": "Kontroli retpoŝton",
+    "Confirm your email address": "Konfirmu vian retpoŝtadreson",
+    "Dismiss": "Forigi",
     "Optional — no obligation to confirm": "Nedeviga — neniu devigo konfirmi",
     "Press back again to exit": "Premu reen denove por eliri",
     # statuses & feed verbs
@@ -2874,7 +3131,11 @@ EO = {
     "Current password": "Nuna pasvorto",
     "New password (min 8 chars)": "Nova pasvorto (almenaŭ 8 signoj)",
     "Password changed": "Pasvorto ŝanĝita",
-    "Gruvbox (default)": "Gruvbox (defaŭlta)",
+    "Gruvbox soft": "Gruvbox milda",
+    "Default": "Defaŭlta",
+    "Default theme": "Defaŭlta etoso",
+    "Light theme": "Hela etoso",
+    "Dark theme": "Malhela etoso",
     "Midnight violet": "Noktomeza violo",
     "Light": "Hela",
     # edit profile
@@ -3372,6 +3633,85 @@ EO = {
     "On light": "Sur hela fono",
     "Loading more…": "Ŝargante pli…",
     "— End of the list —": "— Fino de la listo —",
+    # custom themes
+    "Custom themes": "Propraj etosoj",
+    "Build your own theme with Premium": "Kreu vian propran etoson per Premium",
+    "New custom theme": "Nova propra etoso",
+    "New theme": "Nova etoso",
+    "No custom themes yet.": "Ankoraŭ neniuj propraj etosoj.",
+    "Building new custom themes is a Premium feature. Existing ones still apply.": (
+        "Krei novajn proprajn etosojn estas Premium-eblo. La jamaj daŭre aplikeblas."
+    ),
+    "Apply": "Apliki",
+    'Using "{label}"': 'Uzante "{label}"',
+    "Switch back": "Reveni al la antaŭa",
+    "Share": "Kunhavigi",
+    'Share "{label}"': 'Kunhavigi "{label}"',
+    "Anyone can import this code to get an identical theme.": (
+        "Iu ajn povas importi ĉi tiun kodon por ricevi identan etoson."
+    ),
+    "Copy code": "Kopii kodon",
+    "Copied to clipboard": "Kopiite al tondujo",
+    "Download .json": "Elŝuti .json",
+    "Delete this theme?": "Ĉu forigi ĉi tiun etoson?",
+    "Could not delete this theme": "Ne eblis forigi ĉi tiun etoson",
+    "Could not import this theme": "Ne eblis importi ĉi tiun etoson",
+    "Could not save this theme": "Ne eblis konservi ĉi tiun etoson",
+    "Could not switch back": "Ne eblis reveni al la antaŭa etoso",
+    "Import a theme": "Importi etoson",
+    "Paste a theme code": "Algluu etoskodon",
+    "Import code": "Importi kodon",
+    "Pick .json file": "Elekti .json-dosieron",
+    "or": "aŭ",
+    "Paste from clipboard": "Alglui de tondujo",
+    "Paste a code someone shared with you, or pick an exported .json file.": (
+        "Algluu kodon, kiun iu kunhavigis kun vi, aŭ elektu eksportitan .json-dosieron."
+    ),
+    "Ready to import": "Preta por importo",
+    "Untitled theme": "Sennoma etoso",
+    "That doesn't look like a valid theme code": "Tio ne ŝajnas esti valida etoskodo",
+    "That doesn't look like a valid theme file": "Tio ne ŝajnas esti valida etosdosiero",
+    "Theme imported": "Etoso importita",
+    "Theme saved": "Etoso konservita",
+    "Could not apply this theme": "Ne eblis apliki ĉi tiun etoson",
+    "Saved, but could not refresh the live theme": "Konservita, sed ne eblis aktualigi la vivan etoson",
+    "Name": "Nomo",
+    "Mode": "Reĝimo",
+    "Dark": "Malluma",
+    "Seed color": "Baza koloro",
+    "Seed color (#rrggbb)": "Baza koloro (#rrggbb)",
+    "Must be #rrggbb": "Devas esti #rrggbb",
+    "Fix the seed color first": "Unue korektu la bazan koloron",
+    "Accent colors (optional)": "Emfazkoloroj (nedeviga)",
+    "Left unset, an accent falls back to the default theme's.": (
+        "Se ne agordita, emfazkoloro uzas tiun de la defaŭlta etoso."
+    ),
+    "Primary": "Ĉefa",
+    "Secondary": "Duaranga",
+    "Tertiary": "Triaranga",
+    "Error": "Eraro",
+    "Theme colors (optional)": "Etosaj koloroj (nedeviga)",
+    "Left unset, these come from the base color automatically.": (
+        "Se ne agorditaj, ili aŭtomate derivas de la baza koloro."
+    ),
+    "Sample text on this theme.": "Ekzempla teksto en ĉi tiu etoso.",
+    "Save theme": "Konservi etoson",
+    "Required": "Deviga",
+    "My custom themes": "Miaj propraj etosoj",
+    "Build or import a theme": "Krei aŭ importi etoson",
+    "Building custom themes is a Premium feature.": "Krei proprajn etosojn estas Premium-eblo.",
+    "Or enter a custom hex color": "Aŭ enigu propran deksesuman koloron",
+    "Edit theme": "Redakti etoson",
+    "Base color": "Baza koloro",
+    "Sets the whole look — every other color in the app is derived from this one.": (
+        "Difinas la tutan aspekton — ĉiuj aliaj koloroj de la app derivas de ĉi tiu."
+    ),
+    "More colors": "Pli da koloroj",
+    "Quick picks": "Rapidaj elektoj",
+    "Fine-tune colors (optional)": "Alĝustigi kolorojn (nedeviga)",
+    "Medals & stats": "Medaloj kaj statistikoj",
+    "Stats highlight": "Statistika emfazo",
+    "Library status colors": "Stataj koloroj de la Biblioteko",
 }
 
 # Identity table: every key already IS its own English text, by construction

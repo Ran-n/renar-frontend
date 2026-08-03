@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:41:13.887704
-Revised: 2026/07/21 09:51:25.364816
+Revised: 2026/08/01 19:46:58.833870
 
 Generates Renar spiral-mark PNG/ICO/SVG assets, reproducing the exact
 geometry from the approved artifact's drawSpiral() canvas routine.
@@ -272,14 +272,21 @@ print("wrote icon-monochrome.png @ 512x512")
 THEME_BACKGROUNDS = {
     "gruvbox": ("#282828", "dark"),
     "gruvbox_hard": ("#1d2021", "dark"),
-    "gruvbox_soft": ("#32302f", "dark"),
     "gruvbox_light": ("#fbf1c7", "light"),
     "midnight": ("#141218", "dark"),
     "light": ("#fffbfe", "light"),
     "nord": ("#2e3440", "dark"),
     "dracula": ("#282a36", "dark"),
     "solarized_light": ("#fdf6e3", "light"),
+    "solarized_dark": ("#002b36", "dark"),
     "catppuccin": ("#1e1e2e", "dark"),
+    "monokai": ("#272822", "dark"),
+    "one_dark": ("#282c34", "dark"),
+    "everforest": ("#2d353b", "dark"),
+    "everforest_light": ("#f3ead3", "light"),
+    "catppuccin_latte": ("#eff1f5", "light"),
+    "ayu_dark": ("#1f2430", "dark"),
+    "ayu_light": ("#fafafa", "light"),
 }
 
 for theme_name, (bg_hex, mode) in THEME_BACKGROUNDS.items():

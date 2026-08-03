@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.507483
-Revised: 2026/07/21 09:51:27.636815
+Revised: 2026/08/03 08:28:13.620943
 
 Upcoming view: countdowns to next episodes and film releases (TV Time
 style). Future items load up front; a generous window of aired episodes /
@@ -704,6 +704,21 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         page.run_task(go)
 
+    # Placed inside this Stack (bottom/right-pinned, like Flutter's own
+    # Positioned) instead of View.floating_action_button — the Scaffold's
+    # own FAB slot positions itself from the screen's overall geometry
+    # (appbar/navigation_bar), with no way to tell it about extra content
+    # main.py's build_view() may splice onto the bottom of this screen (the
+    # confirm-email nudge — see views/ui.py's confirm_email_notice), so it
+    # would float at a fixed height regardless and end up sitting on top of
+    # that nudge whenever it's showing. Anchored inside this Stack instead,
+    # it's bound by the Stack's own bottom edge, which already correctly
+    # shrinks to make room above the nudge — so it just follows along,
+    # nudge or no nudge, with no coordination needed between the two.
+    back_to_today_fab = ft.FloatingActionButton(
+        icon=ft.Icons.TODAY, tooltip=_("Back to today"), on_click=back_to_today, bottom=16, right=16
+    )
+
     view = ft.View(
         route="/upcoming",
         appbar=ft.AppBar(leading=home_button(page, tooltip=_("Home")), title=ft.Text(_("Upcoming"))),
@@ -711,11 +726,8 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         controls=[
             media_type_tabs,
             status_chips_holder,
-            ft.Stack([items_column, hide_overlay], expand=True, alignment=ft.Alignment.TOP_CENTER),
+            ft.Stack([items_column, hide_overlay, back_to_today_fab], expand=True, alignment=ft.Alignment.TOP_CENTER),
         ],
-        floating_action_button=ft.FloatingActionButton(
-            icon=ft.Icons.TODAY, tooltip=_("Back to today"), on_click=back_to_today
-        ),
         padding=8,
     )
 

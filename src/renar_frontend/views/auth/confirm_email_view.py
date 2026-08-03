@@ -28,7 +28,7 @@ from api_client import ApiClient, ApiError, log_api_failure
 from branding import animated_logo, drawing_logo, primary_button
 from i18n import tr
 from views.auth.auth_views import complete_login
-from views.ui import make_notifier, set_field_error
+from views.ui import clear_email_confirm_pending, make_notifier, notice_card, notice_row, set_field_error
 
 _log = logging.getLogger(__name__)
 
@@ -54,11 +54,15 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
     draft = getattr(page, "_auth_draft", {})
     username = (draft.get("username") or "").strip()
     password = draft.get("password") or ""
-    # A still-logged-in user (restored session, still inside the grace
-    # period) already proved identity via the token — no need to ask for
-    # the password again. See confirm_email_session's docstring on the
-    # backend for why this doesn't apply once the token/grace period is gone.
-    use_session = bool(api.token) and not password
+    # A still-logged-in user (restored session, or just logged in and still
+    # inside the grace period) already proved identity via the token — no
+    # need to ask for the password again, even if the draft still happens to
+    # carry one (complete_login's post-login nudge leaves it there). Only
+    # the credential-based paths (register, login_blocked) ever reach this
+    # view without a token to begin with — see confirm_email_session's
+    # docstring on the backend for why session mode doesn't apply once the
+    # token/grace period is gone.
+    use_session = bool(api.token)
 
     if not username and not use_session:
         # Lost state — e.g. the app was killed and relaunched mid-flow, or
@@ -104,37 +108,13 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
             controls.append(ft.Text(suffix, size=13))
         return controls
 
-    # Shared look for both boxed notices below: a small icon in its own tinted
-    # badge (rather than a bare glyph) plus a left accent bar instead of a
-    # full outline — reads as one deliberate component in two colors, not two
-    # slightly-different boxes that happen to look similar.
-    def _notice_content(icon: str, color: str, text: str) -> ft.Row:
-        return ft.Row(
-            [
-                ft.Container(
-                    content=ft.Icon(icon, color=color, size=16),
-                    width=28,
-                    height=28,
-                    border_radius=8,
-                    bgcolor=ft.Colors.with_opacity(0.16, color),
-                    alignment=ft.Alignment.CENTER,
-                ),
-                ft.Text(text, size=13, expand=True),
-            ],
-            spacing=10,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        )
-
+    # Shared look for both boxed notices below (see views.ui's notice_card,
+    # also used for the persistent confirm-email nudge on the main tab
+    # screens) — a small icon in its own tinted badge plus a left accent bar
+    # instead of a full outline, reads as one deliberate component in two
+    # colors, not two slightly-different boxes that happen to look similar.
     def _notice_card(icon: str, color: str, text: str) -> ft.Container:
-        return ft.Container(
-            content=_notice_content(icon, color, text),
-            width=340,
-            padding=ft.Padding(left=14, top=12, right=14, bottom=12),
-            border_radius=14,
-            bgcolor=ft.Colors.with_opacity(0.07, color),
-            border=ft.Border(left=ft.BorderSide(3, color)),
-            animate_opacity=ft.Animation(180, ft.AnimationCurve.EASE_OUT),
-        )
+        return notice_card(icon, color, text, width=340)
 
     # Wide letter-spacing + a monospace-leaning weight is the "one code, six
     # digits" look every OTP entry field uses; code_progress below (a thin
@@ -218,7 +198,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
         confirm_button.tooltip = _("Send code") if stale else _("Confirm")
         confirm_button.on_click = do_resend if stale else do_confirm
         if stale:
-            stale_notice.content = _notice_content(
+            stale_notice.content = notice_row(
                 icon, color, message or _("This code is no longer valid. Send a new one below.")
             )
             stale_notice.bgcolor = ft.Colors.with_opacity(0.07, color)
@@ -502,7 +482,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
     # sign out of them.
     identity_row = ft.TextButton(
         content=ft.Text(_("Not {username}? Sign out").format(username=username), size=12),
-        on_click=lambda e: (api.logout(), page.navigate("/login")),
+        on_click=lambda e: (clear_email_confirm_pending(page), api.logout(), page.navigate("/login")),
         # only show when we actually know who's signed in — an empty username
         # would produce "Not ? Sign out", which is confusing
         visible=use_session and bool(username),

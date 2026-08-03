@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/07/30 17:00:19.617987
+Revised: 2026/08/03 08:28:13.541522
 
 Login and registration views.
 """
@@ -18,7 +18,7 @@ from api_client import ApiClient, ApiError, log_api_failure
 from branding import animated_logo, drawing_logo, primary_button
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
 from views.auth.turnstile_field import TurnstileField
-from views.ui import make_notifier, set_field_error, show_confirm_email_banner
+from views.ui import make_notifier, set_email_confirm_pending, set_field_error
 
 _log = logging.getLogger(__name__)
 
@@ -214,7 +214,7 @@ async def complete_login(page: ft.Page, api: ApiClient) -> None:
             }
             page.navigate("/confirm-email")
 
-        show_confirm_email_banner(page, _go_confirm)
+        set_email_confirm_pending(page, _go_confirm)
     page._auth_draft = {}
     if user.get("has_seen_welcome", False):
         page.navigate("/home" if user.get("home_on_launch", True) else "/library")

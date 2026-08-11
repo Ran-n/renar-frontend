@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/08/03 08:26:25.720341 )
+[//]: # (+ Revised: 	2026/08/11 13:36:46.644234 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -282,6 +282,34 @@ code and couldn't talk to the new dev server). `flet run` is dev-mode
 only — testing an actual packaged build is a separate manual step — so
 clearing this build output before every dev run is always safe.
 
+### `launcher.py` kills orphaned dev-server processes before every dev run
+
+`_kill_stale_dev_processes()` runs at the start of `main()`, before
+`_clear_stale_build_output()`. On Windows, if no `flet.exe` window is
+currently open anywhere, it tasklist/wmic-scans for `python.exe` processes
+running the compiled `app.exe` entry point, excludes the current process's
+own ancestor chain (uv's trampoline re-execs itself once, so the very first
+call already sees two `python.exe`s with an identical command line — this
+process and its own parent), and `taskkill /T /F`s whatever's left.
+
+**Why:** `flet run`'s file-watcher supervisor never verifies its own child
+app process actually started, and never exits itself when the visible window
+is closed by anything other than Flet's own graceful shutdown — killing
+`flet.exe` alone leaves the underlying `python.exe` server running (see
+[[flet-snackbar-quirks]] / [[feedback_frontend_restart_required]]: this is
+why a "restart" can silently keep serving stale code). A supervisor whose
+child died on launch (e.g. the port already in use) or whose window got
+closed the blunt way is left orphaned indefinitely — still "watching" files,
+holding no port, doing nothing — and a later `uv run app` has no way to tell
+whether it's about to collide with one; the actual visible window can end up
+talking to whichever process happens to win the port race. Only sweeping
+when no `flet.exe` window exists anywhere means every matching `app.exe`
+process at that point is provably orphaned (a real running instance always
+has a visible window attached), so this can never kill something the user is
+actively looking at. Windows-only (`platform.system() != "Windows"` skips
+it) — no equivalent zombie-supervisor failure mode has been observed on
+macOS/Linux.
+
 ### `uv run build` wraps `flet build` to auto-clear a stale `build/flutter` template
 
 `build()` in `launcher.py` (added alongside `main()`/`web()`) stamps the
@@ -501,9 +529,28 @@ checked-out Flutter template) to flip `showAppBootScreen` and
 `showAppStartupScreen` to `true` and replace their generic placeholder strings
 with Renar-branded messages. `_patch_loading_page()` replaces the pub-cache
 copy of Flet's `loading_page.dart` with a branded variant: the Renar mark
-(base64-inlined `icon_small.png` / `icon_small_light.png`) centered on the
-Gruvbox light/dark splash backgrounds with a matching primary-color progress
-bar.
+(base64-inlined `icon_small.png` / `icon_small_light.png`) centered on a
+background/progress-bar pair resolved from the account's actual saved theme,
+not a hardcoded Gruvbox look.
+
+This screen runs as real Dart code after the Flutter engine and its plugin
+channels are up (unlike the native OS-level splash before it, which is a
+static image baked at build time and genuinely can't read anything at
+runtime), so it reads `renar.theme` / `renar.custom_theme` straight out of
+`SharedPreferences` itself — the same keys and same on-disk storage
+`branding/themes.py`'s `apply_theme()`/`apply_custom_theme()` write to — and
+picks the matching entry from a theme→(bg, accent) table generated at build
+time from `THEMES` (`_theme_splash_table()` in `launcher.py`), so a new or
+edited theme is picked up automatically instead of needing a hand-kept Dart
+duplicate. A theme with no explicit bg of its own (built-in seed-only themes,
+every custom theme) falls back to Material's own "no seed" default — the same
+literal value `main.py`'s own `splash_bg` falls back to for the same reason,
+so the two screens' fallback never drifts apart. The accent is each theme's
+own "yellow" role rather than the true Material-derived primary, since Dart
+has no way to reproduce Material's HCT algorithm from a seed color without
+running it itself; the couple of built-in themes whose accent is a named
+Material color instead of a literal hex (Midnight, Light) fall back to a
+neutral grey bar here, the one case this screen can't resolve.
 
 **Why these two separate patches:** `main.dart` lives inside `build/flutter`
 (the checked-out template, re-used across builds of the same flet version) and
@@ -512,6 +559,19 @@ cold-booting. `loading_page.dart` lives in Dart's global pub-cache (keyed by
 flet version, shared by every project on the machine) and covers the Dart
 pub-solve + Flutter framework initialisation phase inside that same gap.
 Neither file has a `flet build` flag or `pyproject.toml` key that reaches it.
+
+The layer before both of these — the native OS-level splash itself — *does*
+have a `pyproject.toml` key (`[tool.flet.splash]`, baked into the OS
+launch-screen resource at build time) and genuinely cannot read anything at
+runtime, so it uses a fixed, theme-neutral grey rather than trying to guess
+the saved theme. Its two literal colors are kept identical to
+`_LOADING_PAGE_BG_LIGHT`/`_LOADING_PAGE_BG_DARK` above (`#fffbfe`/`#141218`)
+on purpose: those are exactly what `loading_page.dart` falls back to for a
+theme with no explicit bg of its own, which is most themes (every built-in
+seed-only theme, every custom theme). Keeping the two values in sync means
+the one unavoidable flash — native placeholder to real theme — isn't
+doubled by a second flash between two different greys that both only ever
+mean "no theme resolved yet."
 
 Both patches are idempotent: `_patch_startup_screen` returns `False` when the
 constants are already patched (and the caller skips the second build);
@@ -778,7 +838,7 @@ plus a New Theme FAB; `views/profile/custom_theme_builder_view.py`
 (`/custom-theme-builder`) is the builder, reached from the FAB or an
 Edit action. The builder offers three input modes for the seed color: a
 curated swatch from `GET /premium/palette` (same grid as
-`home_progress_style_view` / `library_status_colors_view`), a full-hue
+`appearance_colors_view`'s two tabs), a full-hue
 rainbow strip sampled at fixed stops, and a direct hex field — all three
 stay in sync with each other and with a live preview. A continuous hue
 slider was tried first but rejected: dragging floods `page.update()` with
@@ -1095,6 +1155,121 @@ each page owning its own comment-list or rating-slider implementation.
 comments/ratings are the same UI and interaction pattern with a different
 scope, not two different features.
 
+### Rating scale is 1-100 (integer), not 1-10
+
+All user ratings (personal grades for shows, episodes) and community averages
+use a 1-100 integer scale. TMDB's `vote_average` is rescaled ×10 by the
+backend so it arrives at the same 0–100 range. The old 1-10 scale required
+half-step precision to express a "7.5", which is awkward on a slider; 1-100
+allows finer-grained expression while keeping values as whole integers.
+
+**Why:** finer granularity, integer-clean values, consistent range across all
+rating sources (Renar community, TMDB) so a single widget and display format
+covers all of them.
+
+### Rating input uses a draggable semicircle gauge, not a linear slider
+
+`views/title/rating_dialog.py` renders a 180° arc drawn with `flet.canvas`
+(background track + coloured progress arc + draggable handle dot). The value
+number sits low in the bowl of the arc; a small "Your rating" caption appears
+just below. Dragging the handle updates the value continuously; tapping
+anywhere on the gauge snaps to that angle.
+
+**Why:** a semicircle gauge encodes both value and direction spatially — you
+can see at a glance whether a 70 is "above centre" — and it avoids the visual
+weight of a full-width horizontal slider inside a dialog. The arc matches the
+same shape used in the read-only badges, creating a coherent rating motif.
+
+### The gauge's number doubles as the text input; no separate boxed field
+
+`views/title/rating_widget.py`'s `build_rating_gauge()` renders the big
+number in the bowl as a borderless `ft.TextField` styled to look like plain
+bold text, not a static `ft.Text`. Drag, tap, and typing a number directly
+all funnel through the same internal `_update()` path, so whichever input
+method was used last is always what's reflected. The dialog itself no longer
+carries a second, separately-boxed numeric field below the gauge.
+
+**Why:** having the indicator and the input be two different controls (arc
+gauge above, boxed `TextField` below) was redundant and visually
+disconnected — editing meant looking at one control while the number you
+were changing lived in another. Making the displayed number itself the
+input removes that gap.
+
+### Ratings can be removed from the rating dialog, not just changed
+
+`open_rating_dialog()`'s action row includes a "Remove rating" trash-icon
+button, shown only when a rating already exists (`current is not None`);
+clicking it calls `on_save(None)` and closes the dialog. Both the
+title-level (`PATCH /media/{id}` with `rating: null`) and episode-level
+(`PUT /media/{id}/episodes/{season}/{episode}` with `rating: null`) update
+paths already accepted `rating: None` as "clear" server-side (Pydantic's
+`exclude_unset=True` distinguishes an explicit `null` in the payload from
+the field being absent) — this was purely a missing frontend affordance.
+
+**Why:** rating something is a judgment call a user can change their mind
+about entirely, not just adjust; before this there was no way to undo a
+rating short of overwriting it with a different number.
+
+### Rating badges are source-keyed and extensible
+
+`views/title/rating_widget.py` exports `rating_badges_row(page, badges)` where
+`badges` is a list of `(source_key, value)` pairs. The current keys are
+`"overall"` (average of all sources), `"renar"` (community average), and
+`"tmdb"` (TMDB vote_average ×10). Adding a fourth source (Trakt, IMDb, etc.)
+is a one-line addition to the `badge_pairs` list in `title_view.py`.
+
+**Why:** hardcoding "left=Renar, right=TMDB" would require a layout change
+every time a source is added; the list approach lets any view compose whatever
+sources it has data for in a consistent order (Overall → Renar → TMDB → …).
+
+### Personal rating lives on the rating-dialog button, not in the badge row
+
+The arc button (in `grade_btn` / `rate_btn`) is the entry point for the
+user's own rating. The community/source badges row (`scores_row`) deliberately
+never shows the user's personal rating — only aggregate or third-party scores.
+
+**Why:** mixing "your grade" with "what everyone else thinks" in the same row
+creates ambiguity about whose opinion you're reading. Separating them makes
+the distinction obvious at a glance: arc button = personal, badge row =
+community/external.
+
+### Explore cards show Renar's own rating, falling back to TMDB, in a compact chip
+
+`views/home/explore_view.py`'s grid cards use `compact_rating_chip()` — a
+small colour-coded number pill — instead of `mini_arc_badge()` (the
+arc-gauge + source-icon stack used on the title/episode pages). Per card the
+badge picks the Renar community average when one exists (fetched in bulk via
+`POST /media/ratings/batch`, one request per media_type per page load
+instead of one `/media/ratings` call per card) and falls back to TMDB's
+`vote_average` only when nobody on Renar has rated that title yet.
+
+**Why:** `mini_arc_badge` is sized for a single hero rating row on the title
+page; a poster grid renders 20-40 of these per screen, so the same badge next
+to an add-to-library button read as visually bulky. Renar's own rating takes
+priority because it's the community this app is actually building for —
+TMDB's aggregate stays as a fallback so unrated titles still show a number
+rather than nothing. A future "weighted overall" (like the title page's
+`overall` badge) could replace the Renar-only value here without touching
+the chip/layout — the same one-more-source pattern as the badges-row above.
+
+### Rewatch history is a per-event list, undoable one at a time — not a single counter
+
+`views/title/rewatch_widget.py`'s `open_rewatch_history_dialog()` lists every
+individual rewatch (`GET /media/{id}/rewatch-events`, newest first) with its
+own delete button, backed by `DELETE /media/{id}/rewatch-events/{event_id}`.
+It's reached by long-pressing the rewatch icon (`rewatch_icon_button`, a
+canvas-drawn tally-mark glyph — two struck-through verticals — replacing the
+old plain "replay" icon); a plain tap still does the fast path of logging
+one more rewatch or undoing the latest, matching the same tap-vs-long-press
+split the watched checkmark already uses for its own rewatch shortcut.
+
+**Why:** the tally only ever tracked a count, so undoing meant always
+removing the *latest* rewatch — there was no way to correct a specific one
+(logged by mistake, wrong show) without also undoing every rewatch after
+it. A per-event list with per-event delete fixes that directly; long-press
+was chosen over a second button so it doesn't add a fourth toolbar icon
+next to status/grade/rewatch for something that's rarely needed.
+
 ### Comment replies render recursively inside the parent tile
 
 `comment_tile` calls itself for each entry in a comment's `replies` list
@@ -1161,6 +1336,156 @@ the UI states just mirror it.
 controls that fail on tap feel broken. Dimmed-but-visible is the standard
 upsell pattern, and treating the server as the only real gate means a
 modified client still can't write premium state.
+
+### Home progress style is its own page; status colors and the countdown pill color share a tabbed one
+
+`home_progress_style_view.py` (`/home-progress-style`) is a standalone
+Profile → Appearance entry: the rings/capsule/chips style picker plus its
+own season/series color pickers. It's a style *choice* with two colors
+attached to it, not a color picker alone, so it doesn't get folded into the
+color-only pickers below it.
+
+`views/profile/appearance_colors_view.py` (`/appearance-colors`) is a
+separate entry covering the two picker-only screens: per-status Library
+colors and the Upcoming screen's countdown-pill colors, as an `ft.Tabs` page
+("Status colors" / "Pill colors") sharing one `load()` (one `/auth/me` + one
+`/premium/palette` fetch feeds both tabs' content at once).
+`views/ui.py::countdown_pill()` renders the actual badge, shared between the
+live Upcoming row and this page's preview swatch so they can't drift apart.
+
+**Why:** status colors and the countdown pill are both swatch-picker
+screens with no other controls attached — bundling those two under tabs
+keeps them discoverable without either needing its own destination. Home
+progress style is different in kind (a style choice, previewed live, that
+happens to carry two of its own colors), so folding it into the same tabs
+buried the actual style picker behind a "Progress style" tab a user had to
+already know to click, and made the tab bar mix a style-selector screen
+with plain color-swatch screens.
+
+### Countdown pill: every tier is independently color-customizable
+
+The Upcoming countdown pill originally had one premium override
+(`upcoming_countdown_color`) applied uniformly to the two "urgent" tiers
+(today/tomorrow, this week); further-out and past tiers were permanently
+the theme's neutral color. This is now `users.countdown_colors`, a JSONB
+map keyed by `COUNTDOWN_TIERS` (`models.py`, backend): `"urgent"`
+(today/tomorrow), `"soon"` (this week), `"later"` (weeks/months out), and
+`"past"` — same shape and same per-key-patch/merge semantics as
+`status_colors`. `upcoming_view._countdown()` resolves a tier from `days`
+and looks up `colors.get(tier)` before falling back to the same
+`PRIMARY`/`SECONDARY`/`ON_SURFACE_VARIANT` defaults as before.
+`appearance_colors_view.py`'s "Pill colors" tab shows four independent
+pickers, one per tier, each PATCHing `countdown_colors={tier: color}`.
+
+**Why:** de-emphasizing far-future/past dates with a fixed neutral color was
+a reasonable default, but it's still just a default — there's no reason a
+premium user who wants a distinct "past" or "later" color shouldn't have
+one, and the per-tier JSONB shape is exactly how `status_colors` already
+solves "several independently-customizable slots" elsewhere in this file.
+
+### Premium color fields validate hex format, not palette membership
+
+Every premium color field on the backend (`ring_color`, `name_color`,
+`home_season_color`, `home_series_color`, `status_colors`,
+`countdown_colors`) used to require the submitted hex to be one of the
+fixed `premium.PALETTE` entries (`schemas.PremiumStyleUpdate._in_palette`).
+That's now a plain `^#[0-9a-fA-F]{6}$` format check — any well-formed hex is
+accepted. `GET /premium/palette` is unchanged and still returns the same
+curated list, but it's now purely a suggested-swatch list for the pickers,
+not an enforced allowlist. Every premium color picker in the frontend
+(status colors, pill colors, home progress colors, custom theme builder)
+keeps its palette swatch-circles but now also has a typed hex field
+(`views/ui.py::hex_color_field`/`color_picker_with_hex`) next to them.
+
+**Why:** requested directly — users want to type an exact hex, not hunt for
+the closest curated swatch. Server-side validation has to relax to match:
+an allowlist that only the frontend's swatches satisfy would 422 every hex
+a user typed that wasn't already in the palette.
+
+### Shared swatch+hex color-picker component in `views/ui.py`
+
+`color_swatch`, `color_swatch_row`, `hex_color_field`, and
+`color_picker_with_hex` in `views/ui.py` are the one implementation of
+"palette swatches + typed hex field, clearable" used by every premium color
+screen: `appearance_colors_view.py` (status colors, pill colors),
+`home_progress_style_view.py` (season/series colors), and
+`custom_theme_builder_view.py` (seed color, rainbow strip, 8 accents, 4
+theme-color roles). Each of those three files used to carry its own
+near-identical `swatch()`/hex-`TextField` implementation.
+
+**Why:** three copies of the same swatch-circle-plus-hex-validation logic
+had already started drifting (only `custom_theme_builder_view.py` had a hex
+field before this change) — a hard DRY rule in this codebase means that
+duplication gets collapsed into one component instead of copied a fourth
+time for the countdown-pill tiers.
+
+### Home progress style picker previews with the real card renderer, one style at a time
+
+`home_view.py` exposes `render_hero_card()` and `render_continuing_row()`
+as module-level functions (not `home_view()` closures) — the exact Stack/Row
+layout Home's real featured card and "also in progress" row use (corner
+poster, CONTINUE badge, favorite heart, title/meta, progress indicator,
+watch button), parameterized instead of closed over a live `item` dict and
+real click handlers. `home_view()`'s own `hero_card`/`continuing_row` are now
+thin wrappers that call these with real data; `home_progress_style_view.py`
+calls the same two functions with example data ("Breaking Bad" / "Better
+Call Saul") and no click handlers (a `None` handler renders identically to a
+wired one in Flet — no dimming — so the preview looks exactly like the live
+card, just inert). A hand-maintained mockup here could only ever
+approximate the real layout and would silently drift every time the real
+card changed; sharing the renderer makes that impossible.
+
+The picker itself shows one full-size preview at a time, not all three
+styles stacked: a 3-way icon+label selector (`style_chip()`) switches
+`preview_style` — local dict state, no request — and `render_hero_card`/
+`render_continuing_row` are called with whatever it currently holds, so
+tapping between rings/capsule/chips to compare them is instant and free,
+including a locked (Premium-only) style: previewing never requires owning
+it, only writing the account does.
+
+Browsing (tap the chip) and committing (tap the small radio dot in its
+top-right corner) are two different targets on purpose: `select_style()`
+behind the chip body only ever touches `preview_style`; `mark_default()`
+behind the radio is the one path that calls
+`update_profile(home_progress_style=…)`, and only fires at all if the
+tapped style isn't already the account default. A locked chip's radio shows
+the Premium badge instead and navigates to `/premium` on tap, leaving the
+chip body free for previewing that style anyway. The icon+label block and
+the radio badge are both `Stack` children positioned independently (Flet
+positions any `Stack` child via `top`/`right`, not just `Container`s) —
+padding lives on the icon+label's own wrapping `Container` rather than the
+outer chip, so it stays centered on the whole button regardless of where
+the radio sits, and the radio can sit close to the chip's actual corner
+instead of being pushed inward by that padding too.
+
+`sync_and_refill()` is what every writing action on this page (style,
+season color, series color) goes through instead of the
+`api.cache_invalidate("home") → load()` pattern used elsewhere in the app:
+`update_profile()`/`update_premium_style()` already return the full updated
+user in their PATCH response, and the palette these edits pick colors from
+never changes as a side effect of picking one — so re-rendering straight
+from that response (`fill(result["user"], palette)`) skips the follow-up
+`GET /auth/me` + `GET /premium/palette` the `load()` pattern would otherwise
+cost on every single change.
+
+**Why:** three consecutive full-size hero+row previews (each hero card
+alone is Home's real `_HERO_HEIGHT`, ~200px) pushed the color pickers off
+screen and made comparing styles mean scrolling up and down between them.
+A compact selector that's always fully visible plus one live preview at
+real size fixes both: every style is reachable without scrolling past the
+others, and the preview never misrepresents real size since it *is* the
+real size.
+
+Two earlier versions of the click behavior were tried and both had a real
+problem: applying on every tap meant browsing all three styles to compare
+them fired one PATCH per tap; debouncing that into a single delayed PATCH
+fixed the request count but meant *any* tap — including one made purely to
+look — could eventually write to the account with no visible boundary for
+when. Splitting "preview" (the chip) from "commit" (the radio) removes that
+ambiguity entirely: nothing is ever written just from looking around,
+there's no timer to reason about, and it's still one tap to actually set a
+style — just a different, deliberately distinct one from the tap that only
+previews.
 
 ### Image position picker computes a crop region without decoding pixels client-side
 
@@ -1270,7 +1595,7 @@ stay directly under `views/`.
 | subpackage | moved files | CCP rationale |
 |---|---|---|
 | `views/auth/` | `auth_views.py`, `welcome_view.py` | login/register and the first-launch tour change together with auth flow |
-| `views/home/` | `home_view.py`, `home_progress_style_view.py`, `explore_view.py`, `upcoming_view.py` | the "continue watching" hub and its discovery tabs; `home_progress_style_view` is tightly coupled to `home_view` (`progress_control` import) |
+| `views/home/` | `home_view.py`, `episode_label_style_view.py`, `explore_view.py`, `upcoming_view.py` | the "continue watching" hub and its discovery tabs; `episode_label_style_view` is tightly coupled to `home_view`'s premium style-picker shape |
 | `views/library/` | `library_view.py` | library browsing |
 | `views/title/` | `title_view.py`, `episode_view.py`, `image_pickers.py`, `backdrop_picker.py`, `episode_still_picker.py`, `poster_picker.py`, `comments_widget.py`, `people_row.py`, `rating_dialog.py` | all co-located because `comments_widget` and `people_row` are only ever imported by `title_view` and `episode_view`, and all three picker re-exports delegate directly to `image_pickers.py` |
 | `views/profile/` | `profile_view.py`, `edit_profile_view.py`, `user_profile_view.py` | own profile, edit, and public profile; all change with the user identity model |
@@ -1313,3 +1638,35 @@ service, `page.push_route()`).
 and `page.go(` first — those are the known breaking points; everything else
 migrated in the 0.28→0.85 jump should carry forward unless a future
 changelog says otherwise.
+
+---
+
+## Release scope (1.0)
+
+### 2026-08-11 full reassessment of every `[Blocking for 1.0]` backlog item
+
+Every item tagged `[Blocking for 1.0]` in `docs/backlog.md` (both repos) was
+walked one-by-one with the owner and explicitly re-confirmed or moved to
+`[Future]` — not a stale carry-forward from when each item was first filed.
+See `docs/backlog.md`'s git history around this date for the resulting tag
+changes; the reasoning for each individual call lives inline in its backlog
+entry, not duplicated here. Re-run this kind of pass periodically rather
+than treating the tag as permanent once set — priorities shift as scope
+(mobile-first, Android-before-iOS, admin-granted-premium-before-real-IAP)
+gets clearer.
+
+### Reviews restricted to a reviewer whitelist, not open to every user
+
+The planned Reviews feature (longer write-ups alongside the casual Comments
+thread) is scoped to a whitelisted set of reviewers, not a compose button
+every account sees.
+
+**Why:** unrestricted long-form reviews from any account risk becoming a
+lower-signal duplicate of Comments rather than the more considered,
+editorial content Reviews is meant to be.
+
+**How to apply:** the composer needs to be gated client-side (hidden/
+disabled for non-whitelisted users), not just rejected server-side with a
+403 after the fact — see `docs/backlog.md`'s Reviews entry for the concrete
+touch points once the backend's whitelist mechanism (flag vs. table, not
+yet decided — see renar-backend's `docs/backlog.md`) lands.

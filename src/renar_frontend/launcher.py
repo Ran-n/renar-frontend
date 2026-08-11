@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/07/24 11:07:20.480022
+Revised: 2026/08/10 15:56:56.434604
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -218,8 +218,49 @@ def _resolve_flet_package_dir() -> Path | None:
 
 
 _LOADING_PAGE_MARKER = "// renar: branded loading_page.dart — see launcher.py's _patch_loading_page()"
-_LOADING_PAGE_BG_LIGHT = "0xFFFBF1C7"  # matches pyproject.toml's [tool.flet.splash] color
-_LOADING_PAGE_BG_DARK = "0xFF282828"  # matches pyproject.toml's [tool.flet.splash] dark_color
+# Material's own "no seed" defaults — reused wherever a theme has no
+# explicit bgcolor of its own (built-in seed-only themes like Midnight/
+# Light, and every custom theme, which never sets an explicit page bg
+# either — see apply_custom_theme's page.bgcolor = None), so this pre-
+# Python screen's fallback and main.py's own (see its splash_bg) are the
+# same literal values, not independently invented ones.
+_LOADING_PAGE_BG_LIGHT = "#fffbfe"
+_LOADING_PAGE_BG_DARK = "#141218"
+
+
+def _dart_color(hex_color: str) -> str:
+    return f"0xFF{hex_color.lstrip('#').upper()}"
+
+
+def _theme_splash_table() -> list[tuple[str, bool, str, str | None]]:
+    """(name, is_light, bg_hex, accent_hex-or-None) for every built-in theme,
+    generated at build time from branding/themes.py's THEMES — the single
+    source of truth an account's saved theme name (renar.theme) indexes into
+    — so a new/edited theme there is picked up here automatically instead of
+    needing a hand-kept duplicate. accent_hex is each theme's own "yellow"
+    accent (accents()'s ACCENT_KEYS role used for the progress bar in
+    main.py's splash too — see its own comment — not the Material-derived
+    ColorScheme.primary Flutter would compute from a seed color, which Dart
+    has no way to reproduce without running Material's own HCT algorithm on
+    the seed) when it's a literal "#rrggbb" string; None for the couple of
+    built-in themes (midnight, light) whose accents are named Material
+    colors (ft.Colors.AMBER_800 and friends) instead — Flet resolves those
+    fine at Python runtime but Dart has no equivalent resolver, so those two
+    fall back to _patch_loading_page()'s neutral grey bar instead.
+    """
+    import flet as ft
+
+    from renar_frontend.branding.themes import THEMES
+
+    table = []
+    for name, spec in THEMES.items():
+        is_light = spec["mode"] == ft.ThemeMode.LIGHT
+        bg = spec.get("bgcolor") or (_LOADING_PAGE_BG_LIGHT if is_light else _LOADING_PAGE_BG_DARK)
+        accent = spec.get("accents", {}).get("yellow")
+        if not (isinstance(accent, str) and accent.startswith("#")):
+            accent = None
+        table.append((name, is_light, bg, accent))
+    return table
 
 
 def _branded_loading_page_dart() -> str:
@@ -230,25 +271,60 @@ def _branded_loading_page_dart() -> str:
     # this doesn't inline a ~150KB PNG into a patched Dart source file for a 56dp mark.
     dark_bg_logo = base64.b64encode((assets_dir / "icon_small.png").read_bytes()).decode()
     light_bg_logo = base64.b64encode((assets_dir / "icon_small_light.png").read_bytes()).decode()
+
+    from renar_frontend.branding.themes import CUSTOM_THEME_KEY, DEFAULT_THEME, THEME_KEY
+
+    theme_entries = "\n".join(
+        f"  '{name}': _ThemeSplash(isLight: {str(is_light).lower()}, bg: {_dart_color(bg)}, "
+        f"accent: {_dart_color(accent) if accent else 'null'}),"
+        for name, is_light, bg, accent in _theme_splash_table()
+    )
     return f'''{_LOADING_PAGE_MARKER}
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const String _kLogoDarkBg = "{dark_bg_logo}";
 const String _kLogoLightBg = "{light_bg_logo}";
 final Uint8List _kLogoDarkBgBytes = base64Decode(_kLogoDarkBg);
 final Uint8List _kLogoLightBgBytes = base64Decode(_kLogoLightBg);
-const Color _kBgLight = Color({_LOADING_PAGE_BG_LIGHT});
-const Color _kBgDark = Color({_LOADING_PAGE_BG_DARK});
-// branding.themes' default (gruvbox) theme's primary/on_surface tokens —
-// this widget renders before Python can tell Flutter the real page.theme,
-// same limitation the two colors above already have.
-const Color _kBarFillLight = Color(0xFFB57614);
-const Color _kBarFillDark = Color(0xFFFABD2F);
-const Color _kBarTrackLight = Color(0x247C6F64);
-const Color _kBarTrackDark = Color(0x24A89984);
+// Fallback for a theme with no explicit bg of its own — matches
+// launcher.py's _LOADING_PAGE_BG_LIGHT/DARK (Material's own "no seed"
+// defaults), which main.py's splash_bg falls back to too.
+const Color _kFallbackBgLight = Color({_dart_color(_LOADING_PAGE_BG_LIGHT)});
+const Color _kFallbackBgDark = Color({_dart_color(_LOADING_PAGE_BG_DARK)});
+// Neutral grey: used only when the saved theme's own accent can't be
+// resolved here (see _ThemeSplash.accent's docstring in launcher.py) or
+// before the async SharedPreferences read below resolves at all.
+const Color _kNeutralAccentLight = Color(0xFF757575);
+const Color _kNeutralAccentDark = Color(0xFFBDBDBD);
+
+// SharedPreferences keys — literally the same strings branding/themes.py's
+// apply_theme()/apply_custom_theme() write to (THEME_KEY/CUSTOM_THEME_KEY),
+// read directly off the same on-device storage those write to via Flet's
+// own SharedPreferencesService (see its shared_preferences.dart: plain
+// prefs.setString(key, value), no added prefix) — so this screen can settle
+// on the real saved theme itself instead of guessing, without waiting for
+// Python to even start.
+const String _kThemeKey = "{THEME_KEY}";
+const String _kCustomThemeKey = "{CUSTOM_THEME_KEY}";
+const String _kDefaultThemeName = "{DEFAULT_THEME}";
+
+class _ThemeSplash {{
+  final bool isLight;
+  final int bg;
+  final int? accent;
+  const _ThemeSplash({{required this.isLight, required this.bg, this.accent}});
+}}
+
+// Generated from THEMES in branding/themes.py — see _theme_splash_table()'s
+// docstring. Keep that the only place anyone edits; this is regenerated on
+// every build.
+const Map<String, _ThemeSplash> _kThemeSplash = {{
+{theme_entries}
+}};
 
 class LoadingPage extends StatefulWidget {{
   final bool isLoading;
@@ -264,6 +340,17 @@ class LoadingPage extends StatefulWidget {{
 class _LoadingPageState extends State<LoadingPage>
     with SingleTickerProviderStateMixin {{
   late final AnimationController _pulseController;
+  // Guess the default theme until the async prefs read below resolves —
+  // the common case (most installs are on the default theme, or freshly
+  // installed with nothing saved yet), and unlike the neutral grey this
+  // used to hold statically, it's already the *right* answer more often
+  // than not, so the one-frame gap before _loadSavedTheme's setState lands
+  // rarely reads as a color change at all.
+  bool _isLight = _kThemeSplash[_kDefaultThemeName]!.isLight;
+  Color _bg = Color(_kThemeSplash[_kDefaultThemeName]!.bg);
+  Color? _accent = _kThemeSplash[_kDefaultThemeName]!.accent == null
+      ? null
+      : Color(_kThemeSplash[_kDefaultThemeName]!.accent!);
 
   @override
   void initState() {{
@@ -275,6 +362,49 @@ class _LoadingPageState extends State<LoadingPage>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
+    _loadSavedTheme();
+  }}
+
+  Color _fromHex(String hex) {{
+    final v = hex.startsWith('#') ? hex.substring(1) : hex;
+    return Color(int.parse('FF$v', radix: 16));
+  }}
+
+  Future<void> _loadSavedTheme() async {{
+    try {{
+      final prefs = await SharedPreferences.getInstance();
+      final customRaw = prefs.getString(_kCustomThemeKey);
+      bool isLight;
+      Color bg;
+      Color? accent;
+      if (customRaw != null) {{
+        // Same shape apply_custom_theme()/build_theme_from_palette() read
+        // in themes.py: {{"mode": "light"|"dark", "seed_color": "#rrggbb",
+        // ...}}. page.bgcolor is always None for a custom theme (see
+        // apply_custom_theme), so this always uses the fallback bg, exactly
+        // like main.py's splash_bg does for the same reason.
+        final custom = jsonDecode(customRaw) as Map<String, dynamic>;
+        isLight = custom['mode'] == 'light';
+        bg = isLight ? _kFallbackBgLight : _kFallbackBgDark;
+        final seed = custom['seed_color'];
+        accent = (seed is String && seed.startsWith('#')) ? _fromHex(seed) : null;
+      }} else {{
+        final name = prefs.getString(_kThemeKey) ?? _kDefaultThemeName;
+        final entry = _kThemeSplash[name] ?? _kThemeSplash[_kDefaultThemeName]!;
+        isLight = entry.isLight;
+        bg = Color(entry.bg);
+        accent = entry.accent == null ? null : Color(entry.accent!);
+      }}
+      if (!mounted) return;
+      setState(() {{
+        _isLight = isLight;
+        _bg = bg;
+        _accent = accent;
+      }});
+    }} catch (_) {{
+      // Corrupt/unreadable prefs entry — keep the default-theme guess above
+      // rather than crash the loading screen over a cosmetic read.
+    }}
   }}
 
   @override
@@ -288,10 +418,11 @@ class _LoadingPageState extends State<LoadingPage>
     Widget? child;
 
     var theme = Theme.of(context);
-    var isDark = theme.brightness == Brightness.dark;
+    final accentColor = _accent ?? (_isLight ? _kNeutralAccentLight : _kNeutralAccentDark);
+    final trackColor = accentColor.withValues(alpha: 0.14);
 
     if (widget.isLoading) {{
-      final logoBytes = isDark ? _kLogoDarkBgBytes : _kLogoLightBgBytes;
+      final logoBytes = _isLight ? _kLogoLightBgBytes : _kLogoDarkBgBytes;
       // Mirrors main.py's own splash (branding.pulsing_logo(72) + a
       // ProgressBar parked at 0.55 + a blank status line) exactly — same
       // logo size, same bar position/value/colors, no message text (Python's
@@ -328,9 +459,8 @@ class _LoadingPageState extends State<LoadingPage>
               value: null,
               minHeight: 3,
               year2023: true,
-              backgroundColor: isDark ? _kBarTrackDark : _kBarTrackLight,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                  isDark ? _kBarFillDark : _kBarFillLight),
+              backgroundColor: trackColor,
+              valueColor: AlwaysStoppedAnimation<Color>(accentColor),
             ),
           ),
         ],
@@ -362,9 +492,7 @@ class _LoadingPageState extends State<LoadingPage>
       backgroundColor: Colors.transparent,
       body: Container(
           alignment: Alignment.center,
-          color: widget.isLoading
-              ? (isDark ? _kBgDark : _kBgLight)
-              : theme.colorScheme.surface,
+          color: widget.isLoading ? _bg : theme.colorScheme.surface,
           child: child),
     );
   }}
@@ -377,11 +505,15 @@ def _patch_loading_page() -> bool:
     but before main.py's first page.update() — a *different*, later gap than
     _patch_startup_screen's, which only covers the boot screen before that
     connection exists) ships as a stock Material spinner + plain text on
-    Flutter's own default theme colors, not ours — Flutter can't know
-    page.theme_mode until Python responds, same limitation pyproject.toml's
-    [tool.flet.splash] colors already documents for the native splash below
-    it. Swap it for our own pulsing logo + brand colors instead of leaving
-    it generic.
+    Flutter's own default theme colors, not ours. Unlike the native OS-level
+    splash below it (a static image baked at build time — genuinely can't
+    read anything at runtime, see pyproject.toml's [tool.flet.splash]
+    comment), this one runs as real Dart code after the Flutter engine and
+    its plugin channels are up, just before Python's own isolate starts —
+    so it reads the saved theme (renar.theme / renar.custom_theme) straight
+    out of SharedPreferences itself and renders in the real theme, not a
+    generic or neutral placeholder. See _theme_splash_table()'s and
+    _branded_loading_page_dart()'s docstrings for how.
 
     Patches the flet package's actual resolved copy in Dart's pub-cache
     (found via package_config.json — see _resolve_flet_package_dir), not a
@@ -390,7 +522,8 @@ def _patch_loading_page() -> bool:
     a single project's build/ directory, so once patched for a given flet
     version it stays patched — this only does real work again after a flet
     version bump repopulates the cache entry. Idempotent either way: a file
-    already carrying _LOADING_PAGE_MARKER is left untouched.
+    already carrying identical content (including the generated theme
+    table — see _theme_splash_table()) is left untouched.
     """
     package_dir = _resolve_flet_package_dir()
     if package_dir is None:
@@ -493,9 +626,93 @@ def _verify_android_dependencies_bundled(target_platform: str, requested_archs: 
                         )
 
 
+def _kill_stale_dev_processes() -> None:
+    """`flet run`'s file-watcher supervisor (flet_cli/commands/run.py) never
+    verifies its own child app process actually started, and never exits
+    itself when the visible window is closed by anything other than Flet's
+    own graceful shutdown (killing `flet.exe` alone leaves the underlying
+    `python.exe` server running — see docs/design-decisions.md). A supervisor
+    whose child died on launch (e.g. this port already in use) or whose
+    window got closed the blunt way is left orphaned indefinitely: still
+    "watching" files, holding no port, doing nothing. Confirmed the hard way
+    (2026-08-10): 4 such zombies accumulated from repeated dev launches, and
+    a later `uv run app` has no way to tell whether it's about to collide
+    with one — the actual visible window can end up talking to whichever
+    process happens to win the port race, silently serving whatever stale
+    code that zombie loaded at its own long-gone start time.
+
+    Only sweep when no `flet.exe` window exists anywhere: that means every
+    matching `app.exe` python.exe right now is provably orphaned (a real
+    running instance always has a visible window attached), so this can
+    never kill something the user is actively looking at.
+
+    Excludes the *current* process's own ancestor chain, not just its own
+    pid — confirmed the hard way (2026-08-10): uv's own trampoline (the
+    compiled `app.exe`) re-execs itself once to attach a console, so the
+    very first call to this function already sees two `python.exe`
+    processes both running `app.exe` with an identical command line — this
+    process and its own parent, not a stale zombie and an unrelated live
+    one. Killing that parent with `/T` (kill tree) took this process down
+    with it, so `uv run app`/`app.exe` exited silently before ever reaching
+    flet — every ancestor has to be excluded the same way `own_pid` already
+    was, or the very first launch in a session kills itself.
+    """
+    if platform.system() != "Windows":
+        return
+    try:
+        flet_windows = subprocess.run(
+            ["tasklist", "/FI", "IMAGENAME eq flet.exe", "/NH"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except OSError:
+        return
+    if "flet.exe" in flet_windows.stdout:
+        return  # a real window is open — nothing here is provably orphaned
+
+    own_pid = os.getpid()
+    app_marker = str(Path(sys.executable).resolve().parent / "app.exe").lower()
+    try:
+        procs = subprocess.run(
+            ["wmic", "process", "where", "name='python.exe'", "get", "ProcessId,ParentProcessId,CommandLine"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except OSError:
+        return
+    candidates: list[tuple[int, str]] = []
+    parent_of: dict[int, int] = {}
+    for line in procs.stdout.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.rsplit(None, 2)
+        if len(parts) != 3 or not parts[1].isdigit() or not parts[2].isdigit():
+            continue
+        command_line, ppid_str, pid_str = parts
+        pid, ppid = int(pid_str), int(ppid_str)
+        parent_of[pid] = ppid
+        if app_marker in command_line.lower():
+            candidates.append((pid, pid_str))
+
+    protected = {own_pid}
+    pid = own_pid
+    while pid in parent_of and parent_of[pid] not in protected:
+        pid = parent_of[pid]
+        protected.add(pid)
+
+    for pid, pid_str in candidates:
+        if pid in protected:
+            continue
+        subprocess.run(["taskkill", "/PID", pid_str, "/T", "/F"], capture_output=True)
+
+
 def main() -> None:
     load_dotenv(find_dotenv(usecwd=True))
     _clear_stale_build_output()
+    _kill_stale_dev_processes()
     args = sys.argv[1:]
     if "--port" not in args and "-p" not in args:
         args = ["--port", os.environ.get("RENAR_FRONTEND_PORT", DEFAULT_PORT), *args]

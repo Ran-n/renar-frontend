@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/08/01 16:45:21.215929
+Revised: 2026/08/11 17:56:39.243190
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -10,6 +10,7 @@ and poster images with an icon fallback.
 
 import asyncio
 import logging
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -180,6 +181,489 @@ def make_notifier(page: ft.Page) -> Callable[..., None]:
         )
 
     return notify
+
+
+def countdown_pill(label: str, color: str) -> ft.Container:
+    """Tinted pill for a countdown/label badge — shared by upcoming_view's
+    rows and appearance_colors_view's preview of the same premium color, so
+    the two never drift apart."""
+    return ft.Container(
+        content=ft.Text(label, size=12, weight=ft.FontWeight.BOLD, color=color),
+        padding=ft.Padding(10, 6, 10, 6),
+        border_radius=20,
+        bgcolor=ft.Colors.with_opacity(0.12, color),
+    )
+
+
+_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def is_valid_hex_color(value: str) -> bool:
+    """`#rrggbb` check shared by every color-entry field/validator in the
+    app, so "what counts as a valid hex color" can't drift between them."""
+    return bool(_HEX_COLOR_RE.fullmatch(value))
+
+
+def color_swatch(
+    color: str | None,
+    selected: bool,
+    on_pick: Callable[[str | None], None],
+    size: int = 32,
+    default_color: str | None = None,
+    key: str | None = None,
+) -> ft.Container:
+    """One tappable circle: a real color, or (color=None) the "clear/no
+    override" slot. Shared by every premium color picker (status colors,
+    pill colors, home progress colors, custom theme builder) so the swatch
+    look/behavior never drifts between them.
+
+    `default_color` is what that "no override" slot actually resolves to —
+    the theme's own value for whatever this picker is overriding. When it's
+    known, the slot fills with that color (dimmed, with a replay icon over
+    it) instead of a flat, contextless block icon, so the slot itself shows
+    what "no override" currently means rather than making the user recall
+    or go check. Left as the plain block icon (unfilled) when no resolved
+    default is available to show.
+
+    `key` — a stable Flutter widget key (see `color_swatch_row`'s
+    `key_prefix`). Without one, this circle and the neighboring hex field
+    have no explicit identity for the client to key reconciliation off of,
+    which is the suspected cause of a confirmed rendering bug (see
+    docs/backlog.md) where the hex field's displayed text flips to a
+    just-clicked preset's code even though no Python code path ever writes
+    to it."""
+    if color is None and default_color:
+        inner = ft.Icon(ft.Icons.REPLAY, size=size // 2, color=ft.Colors.ON_SURFACE_VARIANT)
+        bgcolor = default_color
+        opacity = 0.6
+    elif color is None:
+        inner = ft.Icon(ft.Icons.BLOCK, size=size // 2, color=ft.Colors.ON_SURFACE_VARIANT)
+        bgcolor = None
+        opacity = 1.0
+    else:
+        inner = None
+        bgcolor = color
+        opacity = 1.0
+    swatch = ft.Container(
+        content=inner,
+        width=size,
+        height=size,
+        border_radius=size / 2,
+        bgcolor=bgcolor,
+        border=ft.Border.all(3, ft.Colors.ON_SURFACE) if selected else ft.Border.all(1, ft.Colors.OUTLINE),
+        on_click=lambda e, c=color: on_pick(c),
+        opacity=opacity,
+        ink=True,
+        key=key,
+    )
+
+    def set_selected(is_selected: bool):
+        swatch.border = ft.Border.all(3, ft.Colors.ON_SURFACE) if is_selected else ft.Border.all(1, ft.Colors.OUTLINE)
+
+    swatch.data = {"set_selected": set_selected, "color": color}
+    return swatch
+
+
+def color_swatch_row(
+    current: str | None,
+    palette: list[str],
+    on_pick: Callable[[str | None], None],
+    allow_clear: bool = True,
+    size: int = 32,
+    trailing: list[ft.Control] | None = None,
+    default_color: str | None = None,
+    key_prefix: str | None = None,
+) -> ft.Row:
+    """A row of `color_swatch` circles for every palette color, plus an
+    optional leading "clear" swatch (color=None, see `color_swatch`'s
+    `default_color` for what it shows). `trailing` controls (the hex field)
+    get appended into this same Wrap — a Wrap always sizes itself to the
+    full width its parent gives it to decide where to break lines,
+    regardless of what's in it, so folding the field in here keeps every
+    full line of swatches at full width and only touches the last,
+    already-partial line — unlike putting the field in a side-by-side
+    `expand` column, which reserves its width out of every line instead of
+    just the last one.
+
+    Built once and meant to stay built: the returned Row carries `set_
+    current(color)` in `.data` (`row.data["set_current"]`) — callers should
+    build this row exactly once and, on every later pick, call `set_
+    current` instead of reassigning `.controls` from a fresh call to this
+    function. Swapping `.controls` for a wholesale-rebuilt list (even one
+    that reuses the same `trailing` control objects by reference) means the
+    client has to reconcile a batch of brand-new sibling controls in the
+    same update that touches nothing on the reused ones — for a `trailing`
+    hex field/dot that's supposed to stay untouched by a palette pick,
+    that's an unnecessary risk to take on every single pick. `set_current`
+    instead only ever flips each swatch's own `set_selected` in place, so a
+    palette pick never sends anything for `trailing` at all.
+
+    `key_prefix`, when given, seeds a stable, distinct Flutter `key` for
+    every swatch (`f"{key_prefix}:swatch:{color}"`) plus the row itself —
+    see `color_swatch`'s docstring for why: without explicit keys, this row
+    and `trailing`'s hex field share no identity the client can use to keep
+    reconciliation from conflating them, the suspected mechanism behind a
+    confirmed hex-field rendering bug (docs/backlog.md)."""
+
+    def _key(suffix: str) -> str | None:
+        return f"{key_prefix}:{suffix}" if key_prefix else None
+
+    clear = (
+        [color_swatch(None, current is None, on_pick, size, default_color, key=_key("swatch:clear"))]
+        if allow_clear
+        else []
+    )
+    swatches = clear + [color_swatch(c, c == current, on_pick, size, key=_key(f"swatch:{c}")) for c in palette]
+    by_color = {s.data["color"]: s for s in swatches}
+
+    def set_current(new_current: str | None):
+        for color, swatch in by_color.items():
+            swatch.data["set_selected"](color == new_current)
+
+    row = ft.Row(
+        swatches + (trailing or []),
+        wrap=True,
+        spacing=8,
+        run_spacing=8,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        key=_key("row"),
+    )
+    row.data = {"set_current": set_current}
+    return row
+
+
+def hex_color_field(
+    page: ft.Page, current: str | None, on_pick: Callable[[str], None], key: str | None = None
+) -> ft.TextField:
+    """Typed hex-code entry — how a color outside the curated palette gets
+    set: type the 6 hex digits and, once they parse, it's applied the same
+    as tapping a swatch (`on_pick` below), passed through as a full
+    `#rrggbb` string same as everywhere else in the app. The leading `#`
+    is a fixed `prefix` (plain text, not part of the editable value), so
+    `max_length=6` caps entry at exactly the digits a hex color actually
+    has — typing can't run past a valid code the way it could when the
+    `#` itself counted against a length of 7.
+
+    No color indicator built into the field itself — see
+    `hex_field_with_swatch()` below for that. Three separate attempts at
+    embedding one (`prefix`, `prefix_icon`, `suffix_icon` — the last with
+    its size constraints zeroed, the documented fix explore_view.py's
+    search field uses for its own icon) all rendered as an oval/rounded
+    rectangle instead of a true circle: Material's icon slot doesn't
+    reliably preserve a custom control's exact `border_radius`, no matter
+    how its constraints are tuned. A plain sibling control outside the
+    field's decoration entirely is the only way that's actually rendered
+    correctly.
+
+    The clear (×) button *is* a `suffix_icon`, unlike the color dot —
+    it's a built-in `IconButton`, not a custom-shaped control, so it
+    doesn't hit that same rendering bug (same as the `×` on explore_view.py's
+    search field, which uses the identical pattern).
+
+    At 124 with the original 10px left padding and the default IconButton
+    footprint, the dead space between the value and the × was wide enough
+    to look unintentional (screenshot-confirmed). Shrinking `width` to
+    close that gap instead of shrinking the padding turned out to clip the
+    6th digit — the field's content area (width minus prefix, padding, and
+    the suffix box) has to fit "rrggbb" in full, so `width` itself has to
+    stay put. The gap is closed from the other two ends instead:
+    `content_padding.left` shrunk from 10 to 6 (less dead air before `#`),
+    and the suffix `IconButton` given `padding=0` + zeroed `size_
+    constraints` of its own — `suffix_icon_size_constraints` only zeroes
+    the *slot* Material reserves for it, the button's own default padding
+    was still puffing the icon back out inside that slot."""
+    _ = tr(page)
+    digits = (current or "").removeprefix("#")
+
+    def clear_field(e):
+        field.value = ""
+        field.on_change(e)
+
+    field = ft.TextField(
+        value=digits,
+        hint_text="rrggbb",
+        dense=True,
+        width=108,
+        max_length=6,
+        counter="",
+        prefix="#",
+        content_padding=ft.Padding(left=6, right=0, top=0, bottom=0),
+        suffix_icon=ft.IconButton(
+            ft.Icons.CLOSE,
+            icon_size=16,
+            padding=0,
+            size_constraints=ft.BoxConstraints(min_width=0, min_height=0),
+            tooltip=_("Clear"),
+            on_click=clear_field,
+        ),
+        suffix_icon_size_constraints=ft.BoxConstraints(min_width=0, min_height=0),
+        text_style=ft.TextStyle(font_family="monospace", size=12),
+        key=key,
+    )
+
+    def on_change(e):
+        digits = field.value or ""
+        value = f"#{digits}"
+        if digits == "":
+            field.error_text = None
+        elif _HEX_COLOR_RE.fullmatch(value):
+            field.error_text = None
+            on_pick(value)
+        else:
+            field.error_text = _("Must be 6 hex digits")
+        # Always flushed, even on the valid-digits branch (previously only
+        # the empty/invalid branches called this) — `hex_field_with_swatch`
+        # wraps this `on_change` to also move its own dot's color/opacity
+        # on every keystroke, and relied on this function's own page.update()
+        # to push that. Without it those dot changes stayed dirty on the
+        # Python side, un-flushed, until some *later* unrelated pick finally
+        # called page.update() and swept them up together with that pick's
+        # own changes in a single batch — multiple sibling controls in the
+        # same swatch Wrap all patched in one update. That's the exact
+        # shape of update the confirmed hex-field rendering bug (see
+        # docs/backlog.md) was reproduced under; flushing on every keystroke
+        # keeps each pick's update batch to just that pick's own change.
+        page.update()
+
+    field.on_change = on_change
+    return field
+
+
+def hex_field_with_swatch(
+    page: ft.Page,
+    current: str | None,
+    on_pick: Callable[[str], None],
+    default_color: str | None = None,
+    key_prefix: str | None = None,
+) -> list[ft.Control]:
+    """`color_swatch()` and `hex_color_field()` — see `hex_color_field()`'s
+    docstring for why the swatch isn't embedded inside the field itself.
+    `size=32` matches `color_swatch_row`'s own default, so this reads as
+    one of the palette circles rather than a smaller stand-in.
+
+    Previously returned as a flat `[swatch, field]` pair so `color_swatch_
+    row`'s Wrap could break the line between them like it does between any
+    two swatches — but that made the swatch indistinguishable from just
+    another palette pick: it sat the same 8px away from the field as it did
+    from its other neighbors, so nothing signaled it was a *readout of the
+    field* rather than one more selectable color. Now wrapped in a single
+    tight sub-`Row` (spacing=4, tighter than the row's own 8px) so the pair
+    visually reads as one unit — trading back the rare case where the two
+    no longer split across a wrap line on their own, in favor of the dot's
+    ownership being unambiguous at a glance.
+
+    The dot itself still isn't enough once the current color happens to be
+    a muted/grey tone (a palette swatch and this readout then look like the
+    same neutral circle side by side, screenshot-confirmed). Built directly
+    rather than via `color_swatch()` so it can carry a 2px PRIMARY ring
+    (vs. every palette swatch's 1px OUTLINE) plus a small pencil badge in
+    the bottom-right corner — a shape/color cue that survives regardless of
+    what color is actually being previewed, unlike relying on the color
+    itself to stand out.
+
+    Wrapped again in an outer `Container` with `margin.left=8` on top of
+    the row's own `spacing=8` between items — the extra 8px reads as a
+    deliberate gap ahead of this group specifically, separating it from
+    the palette swatches, rather than just another evenly-spaced swatch
+    slot in the Wrap.
+
+    The returned Container carries a `set_active(bool)` callback in its
+    `.data` (`container.data["set_active"]`) — `color_picker_with_hex`
+    pulls it out to flip the dot's ring to the same 3px selected style a
+    palette swatch gets, for exactly one of "a palette swatch" or "this
+    field" at a time, without needing to rebuild the field itself (which
+    would wipe out whatever the user has typed into it).
+
+    Typing valid hex digits only moves the dot's own preview (color, icon,
+    opacity) — it does *not* call `on_pick`. `on_pick` fires only when the
+    dot itself is clicked, committing whatever's currently typed (or the
+    "no override" default if the field's empty). This keeps typing a color
+    from firing a PATCH on every keystroke that happens to parse, and keeps
+    the dot's role unambiguous: it's the one control that actually applies
+    the field's contents, distinct from a palette swatch (which applies
+    itself immediately on click, no separate commit step).
+
+    Fully one-directional the other way too: a palette pick landing never
+    touches this field or its dot, even though that pick just became the
+    new current color. The field is a *hex entry box*, not a readout of
+    whatever's currently selected — showing it stale after a palette pick
+    is the deliberate trade-off for it never getting silently overwritten
+    out from under someone mid-type."""
+    _ = tr(page)
+
+    def _key(suffix: str) -> str | None:
+        return f"{key_prefix}:{suffix}" if key_prefix else None
+
+    pending = {"value": current}
+    field = hex_color_field(page, current, lambda c: None, key=_key("field"))
+
+    def _swatch_content(hex_value: str | None) -> ft.Control | None:
+        if hex_value:
+            return None
+        icon = ft.Icons.REPLAY if default_color else ft.Icons.BLOCK
+        return ft.Icon(icon, size=16, color=ft.Colors.ON_SURFACE_VARIANT)
+
+    def commit(e):
+        on_pick(pending["value"])
+
+    dot = ft.Container(
+        content=_swatch_content(current),
+        width=32,
+        height=32,
+        border_radius=16,
+        bgcolor=current or default_color,
+        border=ft.Border.all(2, ft.Colors.PRIMARY),
+        opacity=1.0 if current else (0.6 if default_color else 1.0),
+        on_click=commit,
+        ink=True,
+        tooltip=_("Apply this hex color"),
+        key=_key("dot"),
+    )
+    badge = ft.Container(
+        content=ft.Icon(ft.Icons.EDIT, size=9, color=ft.Colors.ON_PRIMARY),
+        width=14,
+        height=14,
+        border_radius=7,
+        bgcolor=ft.Colors.PRIMARY,
+        border=ft.Border.all(1.5, ft.Colors.SURFACE),
+        alignment=ft.Alignment.CENTER,
+    )
+    preview = ft.Stack([dot, ft.Container(content=badge, right=-2, bottom=-2)], width=32, height=32)
+    field_on_change = field.on_change
+
+    def on_change(e):
+        digits = field.value or ""
+        if digits == "":
+            pending["value"] = None
+            dot.bgcolor = default_color
+            dot.opacity = 0.6 if default_color else 1.0
+            dot.content = _swatch_content(None)
+        elif _HEX_COLOR_RE.fullmatch(f"#{digits}"):
+            pending["value"] = f"#{digits}"
+            dot.bgcolor = f"#{digits}"
+            dot.opacity = 1.0
+            dot.content = _swatch_content(dot.bgcolor)
+        field_on_change(e)
+
+    field.on_change = on_change
+
+    def set_active(active: bool):
+        dot.border = ft.Border.all(3, ft.Colors.ON_SURFACE) if active else ft.Border.all(2, ft.Colors.PRIMARY)
+
+    wrapper = ft.Container(
+        content=ft.Row(
+            [preview, field],
+            spacing=4,
+            tight=True,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            key=_key("preview-row"),
+        ),
+        margin=ft.Margin(left=8, top=0, right=0, bottom=0),
+        key=_key("wrapper"),
+    )
+    wrapper.data = {"set_active": set_active}
+    return [wrapper]
+
+
+def trailing_hex_field(
+    page: ft.Page,
+    current: str | None,
+    on_pick: Callable[[str], None],
+    default_color: str | None = None,
+    key_prefix: str | None = None,
+) -> list[ft.Control]:
+    """`hex_field_with_swatch()` for appending as `color_swatch_row`'s
+    `trailing` — pass it unpacked (`trailing=trailing_hex_field(...)`, not
+    `trailing=[trailing_hex_field(...)]`): it's a one-item list wrapping the
+    swatch+field pair as a single grouped control."""
+    return hex_field_with_swatch(page, current, on_pick, default_color, key_prefix=key_prefix)
+
+
+def color_picker_with_hex(
+    page: ft.Page,
+    label: str,
+    palette: list[str],
+    current: str | None,
+    on_pick: Callable[[str | None], None],
+    allow_clear: bool = True,
+    default_color: str | None = None,
+    key_prefix: str | None = None,
+) -> ft.Column:
+    """Label + swatch row + hex field, stacked — the common shape for a
+    premium color picker that PATCHes immediately on every pick (status
+    colors, pill colors, home progress colors). `on_pick` is called with
+    `None` from the clear swatch, or from the hex field's dot if it's
+    clicked while the field is empty.
+
+    `default_color` — the theme's resolved value for whatever's being
+    overridden here — makes the "no override" swatch and the hex readout
+    dot show that color (dimmed) instead of a blank/block icon when nothing
+    is overridden yet. Pass it whenever the caller actually has a resolved
+    default to show; omit it and both fall back to the plain block icon.
+
+    Self-contained rather than a pure render of `current`: the swatch row
+    and the hex field's own "active" ring both need to move in response to
+    *either* input, but neither the hex field nor the swatch row itself is
+    ever rebuilt after the first call — only individual swatches' `set_
+    selected` and the hex dot's `set_active` get flipped in place (see
+    `color_swatch_row`'s docstring for why a wholesale `.controls` swap was
+    dropped: the hex field object being *reused* across a rebuilt sibling
+    list wasn't actually enough to keep it visually untouched by a palette
+    pick). So picking a palette swatch never overwrites whatever the user
+    has typed into the field — same one-directional model as custom_theme_
+    builder_view.py's accent pickers ("clicking a swatch never writes back
+    into this field"). Only actually typing in the field changes what's
+    written into it; only actually clicking a swatch moves the swatch ring.
+    Exactly one of "a palette swatch" or "the hex field" is ever marked
+    active at a time — whichever one the current color didn't come from
+    stays a plain, unmarked readout.
+
+    The returned Column carries `set_value(color)` in its `.data`
+    (`column.data["set_value"]`) — an escape hatch for callers doing
+    optimistic updates: if the PATCH triggered by a pick fails, the caller
+    can roll the picker's own swatch ring / hex-active marker back to the
+    pre-pick value without needing to rebuild (and thereby losing whatever
+    the user has since typed into the hex field).
+
+    `key_prefix` seeds a stable, distinct Flutter `key` for every swatch and
+    the hex field/dot (see `color_swatch`'s docstring) — defaults to
+    `label` (already distinct between sibling pickers on the same screen,
+    e.g. "Season progress color" vs "Series progress color") when not
+    given explicitly. Pass an explicit one instead when two pickers on the
+    same page could ever share a label."""
+    key_prefix = key_prefix or label
+    state = {"value": current}
+
+    def refresh():
+        set_hex_active(state["value"] is not None and state["value"] not in palette)
+        set_swatch_current(state["value"])
+
+    def handle_pick(color: str | None):
+        state["value"] = color
+        refresh()
+        on_pick(color)
+
+    def set_value(color: str | None):
+        state["value"] = color
+        refresh()
+
+    hex_items = trailing_hex_field(page, current, handle_pick, default_color, key_prefix=key_prefix)
+    set_hex_active = hex_items[0].data["set_active"]
+    swatch_row = color_swatch_row(
+        current,
+        palette,
+        handle_pick,
+        allow_clear,
+        trailing=hex_items,
+        default_color=default_color,
+        key_prefix=key_prefix,
+    )
+    set_swatch_current = swatch_row.data["set_current"]
+    set_hex_active(state["value"] is not None and state["value"] not in palette)
+
+    column = ft.Column([ft.Text(label, size=13, weight=ft.FontWeight.W_500), swatch_row], spacing=6)
+    column.data = {"set_value": set_value}
+    return column
 
 
 def notice_row(icon: str, color: str, text: str, trailing: ft.Control | None = None) -> ft.Row:

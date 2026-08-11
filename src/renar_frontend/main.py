@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/08/01 19:51:35.867453
+Revised: 2026/08/10 16:04:20.833917
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -63,7 +63,7 @@ except Exception:
 
 from api_client import ApiClient, ApiError, configured_base_url, log_api_failure
 from branding import pulsing_logo
-from branding.themes import load_saved_theme
+from branding.themes import accents, load_saved_theme
 from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
 from image_disk_cache import init as init_image_disk_cache
 from views.nav import ROUTES as TAB_ROUTES
@@ -111,7 +111,7 @@ edit_profile_view = _view("profile.edit_profile_view", "edit_profile_view")
 premium_view = _view("premium.premium_view", "premium_view")
 home_progress_style_view = _view("home.home_progress_style_view", "home_progress_style_view")
 episode_label_style_view = _view("home.episode_label_style_view", "episode_label_style_view")
-library_status_colors_view = _view("library.library_status_colors_view", "library_status_colors_view")
+appearance_colors_view = _view("profile.appearance_colors_view", "appearance_colors_view")
 custom_themes_view = _view("profile.custom_themes_view", "custom_themes_view")
 custom_theme_builder_view = _view("profile.custom_theme_builder_view", "custom_theme_builder_view")
 import_view = _view("profile.import_view", "import_view")
@@ -122,13 +122,15 @@ about_view = _view("profile.about_view", "about_view")
 async def main(page: ft.Page):
     page.title = "Renar"
 
-    # load_saved_theme -> apply_theme also sets page.window.icon to match
-    # the selected theme's light/dark mode. Loaded before the splash below
-    # paints, not guessed from page.platform_brightness, so the hand-off
-    # renders in whatever theme the user actually has saved (Nord, Dracula,
-    # Catppuccin, ...) instead of always falling back to Gruvbox — both
-    # reads are local SharedPreferences lookups, not network calls, so this
-    # doesn't meaningfully delay the first paint below.
+    # load_saved_theme -> apply_theme sets page.theme/page.theme_mode/
+    # page.bgcolor/page.window.icon for the real saved theme (Nord, Dracula,
+    # Catppuccin, ...), used by every view from here on — including the
+    # splash below, which reads them back immediately rather than falling
+    # back to a generic look. Loaded before that splash paints (not guessed
+    # from page.platform_brightness) so the hand-off renders in the actual
+    # saved theme from the very first frame Python controls. Both reads are
+    # local SharedPreferences lookups, not network calls, so this doesn't
+    # meaningfully delay the first paint below.
     await load_saved_theme(page)
     await load_saved_lang(page)
 
@@ -143,23 +145,39 @@ async def main(page: ft.Page):
     # screen (Flutter's own placeholder for the gap before this even runs —
     # see its docstring) without a visible seam, since from the user's
     # perspective it's one continuous wait, not two screens: same logo size,
-    # same bar position/colors, no status text (matches that screen having
-    # none), and indeterminate throughout rather than a fixed value — there
-    # is no real fraction-complete to report for either the interpreter
-    # cold-boot that screen covers or the saved-session network check this
-    # one covers, so a moving-but-not-quantified bar is the honest signal,
-    # not a fabricated percentage. year_2023=True opts out of Material 3's
-    # newer indicator, which grows its fill in from 0 on every fresh mount
-    # (the classic style paints value directly, no such animation) — without
-    # it, this bar visibly "restarts" right at the handoff even though
+    # same bar position, no status text (matches that screen having none),
+    # and indeterminate throughout rather than a fixed value — there is no
+    # real fraction-complete to report for either the interpreter cold-boot
+    # that screen covers or the saved-session network check this one covers,
+    # so a moving-but-not-quantified bar is the honest signal, not a
+    # fabricated percentage. year_2023=True opts out of Material 3's newer
+    # indicator, which grows its fill in from 0 on every fresh mount (the
+    # classic style paints value directly, no such animation) — without it,
+    # this bar visibly "restarts" right at the handoff even though
     # launcher.py's screen already had an identical-looking bar on screen.
+    #
+    # Both colors come from the real saved theme, matching what
+    # launcher.py's _patch_loading_page() screen already resolved to on its
+    # own (reading the same SharedPreferences entry directly — see
+    # _theme_splash_table()'s docstring): bg falls back to Material's own
+    # "no seed" default when the theme has none of its own (built-in seed-
+    # only themes, and every custom theme — see apply_custom_theme's
+    # page.bgcolor = None), same literal fallback launcher.py's
+    # _LOADING_PAGE_BG_LIGHT/DARK use. The bar's accent deliberately uses
+    # accents()'s "yellow" role rather than ft.Colors.PRIMARY — Dart can't
+    # reproduce Material's HCT-derived primary from a seed color without
+    # running that algorithm itself, but every theme's literal "yellow"
+    # hex is something both sides can render identically, so that's the
+    # color that stays exactly in sync across the hand-off instead of the
+    # (prettier, but Dart-unreproducible) true primary.
     splash_bg = page.bgcolor or ("#fffbfe" if page.theme_mode == ft.ThemeMode.LIGHT else "#141218")
+    splash_accent = accents(page).get("yellow") or ft.Colors.PRIMARY
     splash_bar = ft.ProgressBar(
         value=None,
         width=130,
         height=3,
-        color=ft.Colors.PRIMARY,
-        bgcolor=ft.Colors.with_opacity(0.14, ft.Colors.ON_SURFACE),
+        color=splash_accent,
+        bgcolor=ft.Colors.with_opacity(0.14, splash_accent),
         year_2023=True,
     )
     # route=None (not a real route) so route_change's "first authenticated
@@ -256,8 +274,8 @@ async def main(page: ft.Page):
         "/edit-profile": edit_profile_view,
         "/premium": premium_view,
         "/home-progress-style": home_progress_style_view,
+        "/appearance-colors": appearance_colors_view,
         "/episode-label-style": episode_label_style_view,
-        "/library-status-colors": library_status_colors_view,
         "/custom-themes": custom_themes_view,
         "/custom-theme-builder": custom_theme_builder_view,
         "/import": import_view,
@@ -423,6 +441,7 @@ async def main(page: ft.Page):
         "name_color",
         "home_season_color",
         "home_series_color",
+        "countdown_colors",
         "status_colors",
     )
 

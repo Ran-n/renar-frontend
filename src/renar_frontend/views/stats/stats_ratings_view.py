@@ -44,14 +44,27 @@ def stats_ratings_view(page: ft.Page, api: ApiClient) -> ft.View:
             return
 
         content.controls.append(ft.Text(_("Rating distribution"), size=16, weight=ft.FontWeight.W_600))
-        max_count = max(dist.values())
+        # Backend sends decile-range string keys: "1-10", "11-20", …, "91-100".
+        decile_keys = [
+            "1-10",
+            "11-20",
+            "21-30",
+            "31-40",
+            "41-50",
+            "51-60",
+            "61-70",
+            "71-80",
+            "81-90",
+            "91-100",
+        ]
+        max_count = max((dist.get(k, 0) for k in decile_keys), default=1)
         bars = []
-        for score in range(1, 11):
-            count = dist.get(str(score), 0)
+        for key in decile_keys:
+            count = dist.get(key, 0)
             bars.append(
                 ft.Row(
                     [
-                        ft.Text(f"{score:>2}", size=12, width=24),
+                        ft.Text(key, size=11, width=44),
                         ft.Container(
                             width=max(4, 260 * count / max_count) if count else 2,
                             height=10,

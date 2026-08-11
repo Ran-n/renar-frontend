@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/08/03 08:01:29.748499
+Revised: 2026/08/10 16:01:36.641954
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -129,6 +129,7 @@ GL = {
     # shared
     "Cancel": "Cancelar",
     "Save": "Gardar",
+    "Remove rating": "Retirar puntuación",
     "Close": "Pechar",
     "Cannot reach server": "Non se pode conectar co servidor",
     "Films": "Filmes",
@@ -220,11 +221,20 @@ GL = {
     "Top genres": "Xéneros principais",
     # title & episode pages
     "Details": "Detalles",
-    "Your grade {rating}/10": "A túa nota {rating}/10",
-    "Episodes {avg}/10 ({n} rated)": "Episodios {avg}/10 ({n} valorados)",
-    "Combined ★ {score}": "Combinada ★ {score}",
+    "Your grade {rating}/100": "A túa nota {rating}/100",
+    "Episodes {avg}/100 ({n} rated)": "Episodios {avg}/100 ({n} valorados)",
+    "Combined: {score}": "Combinada: {score}",
     "Rewatched {n}×": "Revisto {n}×",
     'Marked "{title}" as rewatched': 'Marcouse "{title}" como revisto',
+    "Tap to log a rewatch · long-press to see/remove past rewatches": (
+        "Toca para rexistrar unha repetición · manteño premido para ver/eliminar repeticións pasadas"
+    ),
+    "No rewatches yet": "Aínda sen repeticións",
+    "Could not load rewatches": "Non se puideron cargar as repeticións",
+    "Remove this rewatch": "Eliminar esta repetición",
+    "Could not remove that rewatch — please try again.": "Non se puido eliminar esa repetición — inténtao de novo.",
+    "Rewatch": "Repetir",
+    "{n}×": "{n}×",
     "Episodes": "Episodios",
     "Link this show to the catalog (Edit → search) to track episodes.": (
         "Liga esta serie ao catálogo (Editar → buscar) para seguir os episodios."
@@ -245,7 +255,8 @@ GL = {
     ),
     'Undid the last rewatch of "{title}"': 'Desfíxose a última repetición de "{title}"',
     "Rate": "Valorar",
-    "Your rating: {rating}/10": "A túa valoración: {rating}/10",
+    "Your rating": "A túa valoración",
+    "Your rating: {rating}/100": "A túa valoración: {rating}/100",
     "Rate {name}": "Valorar {name}",
     "Mark season watched": "Marcar a tempada como vista",
     "Unmark season as watched": "Desmarcar a tempada como vista",
@@ -278,7 +289,9 @@ GL = {
     "Could not load this title": "Non se puido cargar este título",
     "{pages} pages": "{pages} páxinas",
     "{seasons} seasons · {episodes} episodes": "{seasons} tempadas · {episodes} episodios",
-    "★ {avg}/10 Renar · {count} ratings": "★ {avg}/10 Renar · {count} valoracións",
+    "{count} ratings": "{count} valoracións",
+    "Renar · {count} ratings": "Renar · {count} valoracións",
+    "TMDB · {count} votes": "TMDB · {count} votos",
     "Episode": "Episodio",
     "Season {n}": "Tempada {n}",
     "Episode {n}": "Episodio {n}",
@@ -670,7 +683,11 @@ GL = {
     "Pick something up on your library to see it here.": "Colle algo na túa biblioteca para velo aquí.",
     "See full library →": "Ver toda a biblioteca →",
     # home progress style
-    "Home progress style": "Estilo de progreso en Inicio",
+    "Home progress style": "Estilo de progreso de Inicio",
+    "Colors & styles": "Cores e estilos",
+    "Progress style": "Estilo de progreso",
+    "Unlock custom colors & styles with Premium": "Desbloquea cores e estilos personalizados con Premium",
+    "Unlock custom colors with Premium": "Desbloquea cores personalizadas con Premium",
     "Choose how season and series progress show up on Home.": (
         "Escolle como se mostra o progreso de tempada e serie en Inicio."
     ),
@@ -681,6 +698,8 @@ GL = {
     "Unlock with Premium": "Desbloquear con Premium",
     "More Home progress styles & colors": "Máis estilos e cores de progreso en Inicio",
     "Unlock more styles with Premium": "Desbloquea máis estilos con Premium",
+    "Set as default": "Establecer como predeterminado",
+    "Apply this hex color": "Aplicar esta cor hex",
     # episode label style
     "Episode label": "Etiqueta de episodio",
     "Choose how season and episode numbers show up next to episode titles.": (
@@ -699,7 +718,18 @@ GL = {
         "Escolle un color de acento para cada estado. Aparece como a barra de insignia nas tarxetas da Biblioteca."
     ),
     "Custom status colors are a Premium feature.": "Os colores de estado personalizados son unha función premium.",
-    "Unlock custom colors with Premium": "Desbloquear cores personalizadas con Premium",
+    # appearance colors (pill colors tab)
+    "Pill colors": "Cores da píldora",
+    "Countdown pill": "Píldora da conta atrás",
+    "Choose a color for each countdown tier on Upcoming — today/tomorrow, this week, later, and past.": (
+        "Escolle unha cor para cada nivel da conta atrás en Próximos — hoxe/mañá, esta semana, máis adiante e pasado."
+    ),
+    "Today / tomorrow": "Hoxe / mañá",
+    "This week": "Esta semana",
+    "Later": "Máis adiante",
+    "Weeks out": "Semanas vindeiras",
+    "Past": "Pasado",
+    "A few days ago": "Hai uns días",
     # comments
     "Post": "Publicar",
     # welcome / onboarding
@@ -939,6 +969,8 @@ GL = {
     "Medals & stats": "Medallas e estatísticas",
     "Stats highlight": "Destaque de estatísticas",
     "Library status colors": "Cores de estado da Biblioteca",
+    "Clear": "Limpar",
+    "Must be 6 hex digits": "Deben ser 6 díxitos hexadecimais",
 }
 
 PT = {
@@ -1053,6 +1085,7 @@ PT = {
     # shared
     "Cancel": "Cancelar",
     "Save": "Guardar",
+    "Remove rating": "Remover avaliação",
     "Close": "Fechar",
     "Cannot reach server": "Não foi possível ligar ao servidor",
     "Films": "Filmes",
@@ -1144,11 +1177,20 @@ PT = {
     "Top genres": "Géneros principais",
     # title & episode pages
     "Details": "Detalhes",
-    "Your grade {rating}/10": "A sua nota {rating}/10",
-    "Episodes {avg}/10 ({n} rated)": "Episódios {avg}/10 ({n} classificados)",
-    "Combined ★ {score}": "Combinada ★ {score}",
+    "Your grade {rating}/100": "A sua nota {rating}/100",
+    "Episodes {avg}/100 ({n} rated)": "Episódios {avg}/100 ({n} classificados)",
+    "Combined: {score}": "Combinada: {score}",
     "Rewatched {n}×": "Revisto {n}×",
     'Marked "{title}" as rewatched': '"{title}" marcado como revisto',
+    "Tap to log a rewatch · long-press to see/remove past rewatches": (
+        "Toque para registar uma repetição · mantenha premido para ver/remover repetições passadas"
+    ),
+    "No rewatches yet": "Ainda sem repetições",
+    "Could not load rewatches": "Não foi possível carregar as repetições",
+    "Remove this rewatch": "Remover esta repetição",
+    "Could not remove that rewatch — please try again.": "Não foi possível remover essa repetição — tente novamente.",
+    "Rewatch": "Repetir",
+    "{n}×": "{n}×",
     "Episodes": "Episódios",
     "Link this show to the catalog (Edit → search) to track episodes.": (
         "Ligue esta série ao catálogo (Editar → pesquisar) para acompanhar os episódios."
@@ -1167,7 +1209,8 @@ PT = {
     ),
     'Undid the last rewatch of "{title}"': 'A última repetição de "{title}" foi desfeita',
     "Rate": "Classificar",
-    "Your rating: {rating}/10": "A sua classificação: {rating}/10",
+    "Your rating": "A sua classificação",
+    "Your rating: {rating}/100": "A sua classificação: {rating}/100",
     "Rate {name}": "Classificar {name}",
     "Mark season watched": "Marcar a temporada como vista",
     "Unmark season as watched": "Desmarcar a temporada como vista",
@@ -1200,7 +1243,9 @@ PT = {
     "Could not load this title": "Não foi possível carregar este título",
     "{pages} pages": "{pages} páginas",
     "{seasons} seasons · {episodes} episodes": "{seasons} temporadas · {episodes} episódios",
-    "★ {avg}/10 Renar · {count} ratings": "★ {avg}/10 Renar · {count} classificações",
+    "{count} ratings": "{count} classificações",
+    "Renar · {count} ratings": "Renar · {count} classificações",
+    "TMDB · {count} votes": "TMDB · {count} votos",
     "Episode": "Episódio",
     "Season {n}": "Temporada {n}",
     "Episode {n}": "Episódio {n}",
@@ -1593,7 +1638,11 @@ PT = {
     "Pick something up on your library to see it here.": "Escolha algo na sua biblioteca para ver aqui.",
     "See full library →": "Ver biblioteca completa →",
     # home progress style
-    "Home progress style": "Estilo de progresso em Início",
+    "Home progress style": "Estilo de progresso de Início",
+    "Colors & styles": "Cores e estilos",
+    "Progress style": "Estilo de progresso",
+    "Unlock custom colors & styles with Premium": "Desbloqueie cores e estilos personalizados com Premium",
+    "Unlock custom colors with Premium": "Desbloqueie cores personalizadas com Premium",
     "Choose how season and series progress show up on Home.": (
         "Escolha como o progresso de temporada e série aparece em Início."
     ),
@@ -1604,6 +1653,8 @@ PT = {
     "Unlock with Premium": "Desbloquear com Premium",
     "More Home progress styles & colors": "Mais estilos e cores de progresso em Início",
     "Unlock more styles with Premium": "Desbloqueie mais estilos com Premium",
+    "Set as default": "Definir como predefinido",
+    "Apply this hex color": "Aplicar esta cor hex",
     # episode label style
     "Episode label": "Etiqueta do episódio",
     "Choose how season and episode numbers show up next to episode titles.": (
@@ -1622,7 +1673,19 @@ PT = {
         "Escolha uma cor de destaque para cada estado. Aparece como a barra de etiqueta nos cartões da Biblioteca."
     ),
     "Custom status colors are a Premium feature.": "As cores de estado personalizadas são uma funcionalidade premium.",
-    "Unlock custom colors with Premium": "Desbloquear cores personalizadas com Premium",
+    # appearance colors (pill colors tab)
+    "Pill colors": "Cores da pílula",
+    "Countdown pill": "Pílula da contagem regressiva",
+    "Choose a color for each countdown tier on Upcoming — today/tomorrow, this week, later, and past.": (
+        "Escolha uma cor para cada nível da contagem regressiva em Próximos — hoje/amanhã, esta semana, mais "
+        "tarde e passado."
+    ),
+    "Today / tomorrow": "Hoje / amanhã",
+    "This week": "Esta semana",
+    "Later": "Mais tarde",
+    "Weeks out": "Semanas à frente",
+    "Past": "Passado",
+    "A few days ago": "Há alguns dias",
     # comments
     "Post": "Publicar",
     # welcome / onboarding
@@ -1863,6 +1926,8 @@ PT = {
     "Medals & stats": "Medalhas e estatísticas",
     "Stats highlight": "Destaque de estatísticas",
     "Library status colors": "Cores de estado da Biblioteca",
+    "Clear": "Limpar",
+    "Must be 6 hex digits": "Deve ter 6 dígitos hexadecimais",
 }
 
 ES = {
@@ -1983,6 +2048,7 @@ ES = {
     # shared
     "Cancel": "Cancelar",
     "Save": "Guardar",
+    "Remove rating": "Quitar puntuación",
     "Close": "Cerrar",
     "Cannot reach server": "No se puede conectar con el servidor",
     "Films": "Películas",
@@ -2074,11 +2140,20 @@ ES = {
     "Top genres": "Géneros principales",
     # title & episode pages
     "Details": "Detalles",
-    "Your grade {rating}/10": "Tu nota {rating}/10",
-    "Episodes {avg}/10 ({n} rated)": "Episodios {avg}/10 ({n} valorados)",
-    "Combined ★ {score}": "Combinada ★ {score}",
+    "Your grade {rating}/100": "Tu nota {rating}/100",
+    "Episodes {avg}/100 ({n} rated)": "Episodios {avg}/100 ({n} valorados)",
+    "Combined: {score}": "Combinada: {score}",
     "Rewatched {n}×": "Revisto {n}×",
     'Marked "{title}" as rewatched': '"{title}" marcado como revisto',
+    "Tap to log a rewatch · long-press to see/remove past rewatches": (
+        "Toca para registrar una repetición · mantén pulsado para ver/eliminar repeticiones pasadas"
+    ),
+    "No rewatches yet": "Aún sin repeticiones",
+    "Could not load rewatches": "No se pudieron cargar las repeticiones",
+    "Remove this rewatch": "Eliminar esta repetición",
+    "Could not remove that rewatch — please try again.": "No se pudo eliminar esa repetición — inténtalo de nuevo.",
+    "Rewatch": "Repetir",
+    "{n}×": "{n}×",
     "Episodes": "Episodios",
     "Link this show to the catalog (Edit → search) to track episodes.": (
         "Vincula esta serie al catálogo (Editar → buscar) para seguir los episodios."
@@ -2097,7 +2172,8 @@ ES = {
     ),
     'Undid the last rewatch of "{title}"': 'Se deshizo la última repetición de "{title}"',
     "Rate": "Valorar",
-    "Your rating: {rating}/10": "Tu valoración: {rating}/10",
+    "Your rating": "Tu valoración",
+    "Your rating: {rating}/100": "Tu valoración: {rating}/100",
     "Rate {name}": "Valorar {name}",
     "Mark season watched": "Marcar la temporada como vista",
     "Unmark season as watched": "Desmarcar la temporada como vista",
@@ -2130,7 +2206,9 @@ ES = {
     "Could not load this title": "No se pudo cargar este título",
     "{pages} pages": "{pages} páginas",
     "{seasons} seasons · {episodes} episodes": "{seasons} temporadas · {episodes} episodios",
-    "★ {avg}/10 Renar · {count} ratings": "★ {avg}/10 Renar · {count} valoraciones",
+    "{count} ratings": "{count} valoraciones",
+    "Renar · {count} ratings": "Renar · {count} valoraciones",
+    "TMDB · {count} votes": "TMDB · {count} votos",
     "Episode": "Episodio",
     "Season {n}": "Temporada {n}",
     "Episode {n}": "Episodio {n}",
@@ -2522,7 +2600,11 @@ ES = {
     "Pick something up on your library to see it here.": "Elige algo en tu biblioteca para verlo aquí.",
     "See full library →": "Ver biblioteca completa →",
     # home progress style
-    "Home progress style": "Estilo de progreso en Inicio",
+    "Home progress style": "Estilo de progreso de Inicio",
+    "Colors & styles": "Colores y estilos",
+    "Progress style": "Estilo de progreso",
+    "Unlock custom colors & styles with Premium": "Desbloquea colores y estilos personalizados con Premium",
+    "Unlock custom colors with Premium": "Desbloquea colores personalizados con Premium",
     "Choose how season and series progress show up on Home.": (
         "Elige cómo se muestra el progreso de temporada y serie en Inicio."
     ),
@@ -2533,6 +2615,8 @@ ES = {
     "Unlock with Premium": "Desbloquear con Premium",
     "More Home progress styles & colors": "Más estilos y colores de progreso en Inicio",
     "Unlock more styles with Premium": "Desbloquea más estilos con Premium",
+    "Set as default": "Establecer como predeterminado",
+    "Apply this hex color": "Aplicar este color hex",
     # episode label style
     "Episode label": "Etiqueta de episodio",
     "Choose how season and episode numbers show up next to episode titles.": (
@@ -2551,7 +2635,19 @@ ES = {
         "Elige un color de acento para cada estado. Aparece como la barra de etiqueta en las tarjetas de la Biblioteca."
     ),
     "Custom status colors are a Premium feature.": "Los colores de estado personalizados son una función premium.",
-    "Unlock custom colors with Premium": "Desbloquear colores personalizados con Premium",
+    # appearance colors (pill colors tab)
+    "Pill colors": "Colores de la píldora",
+    "Countdown pill": "Píldora de cuenta atrás",
+    "Choose a color for each countdown tier on Upcoming — today/tomorrow, this week, later, and past.": (
+        "Elige un color para cada nivel de la cuenta atrás en Próximos — hoy/mañana, esta semana, más adelante "
+        "y pasado."
+    ),
+    "Today / tomorrow": "Hoy / mañana",
+    "This week": "Esta semana",
+    "Later": "Más adelante",
+    "Weeks out": "Semanas más adelante",
+    "Past": "Pasado",
+    "A few days ago": "Hace unos días",
     # comments
     "Post": "Publicar",
     # welcome / onboarding
@@ -2797,6 +2893,8 @@ ES = {
     "Medals & stats": "Medallas y estadísticas",
     "Stats highlight": "Destacado de estadísticas",
     "Library status colors": "Colores de estado de la Biblioteca",
+    "Clear": "Borrar",
+    "Must be 6 hex digits": "Debe tener 6 dígitos hexadecimales",
 }
 
 EO = {
@@ -2908,6 +3006,7 @@ EO = {
     # shared
     "Cancel": "Nuligi",
     "Save": "Konservi",
+    "Remove rating": "Forigi takson",
     "Close": "Fermi",
     "Cannot reach server": "Ne eblas atingi la servilon",
     "Films": "Filmoj",
@@ -2999,11 +3098,20 @@ EO = {
     "Top genres": "Ĉefaj ĝenroj",
     # title & episode pages
     "Details": "Detaloj",
-    "Your grade {rating}/10": "Via noto {rating}/10",
-    "Episodes {avg}/10 ({n} rated)": "Epizodoj {avg}/10 ({n} taksitaj)",
-    "Combined ★ {score}": "Kombinita ★ {score}",
+    "Your grade {rating}/100": "Via noto {rating}/100",
+    "Episodes {avg}/100 ({n} rated)": "Epizodoj {avg}/100 ({n} taksitaj)",
+    "Combined: {score}": "Kombinita: {score}",
     "Rewatched {n}×": "Respektita {n}×",
     'Marked "{title}" as rewatched': '"{title}" markita kiel respektita',
+    "Tap to log a rewatch · long-press to see/remove past rewatches": (
+        "Tuŝu por registri rerigardon · premu longe por vidi/forigi pasintajn rerigardojn"
+    ),
+    "No rewatches yet": "Ankoraŭ neniuj rerigardoj",
+    "Could not load rewatches": "Ne eblis ŝarĝi la rerigardojn",
+    "Remove this rewatch": "Forigi ĉi tiun rerigardon",
+    "Could not remove that rewatch — please try again.": "Ne eblis forigi tiun rerigardon — bonvolu reprovi.",
+    "Rewatch": "Rerigardi",
+    "{n}×": "{n}×",
     "Episodes": "Epizodoj",
     "Link this show to the catalog (Edit → search) to track episodes.": (
         "Ligu ĉi tiun serion al la katalogo (Redakti → serĉi) por spuri epizodojn."
@@ -3022,7 +3130,8 @@ EO = {
     ),
     'Undid the last rewatch of "{title}"': 'La lasta rerigardo de "{title}" estis malfarita',
     "Rate": "Taksi",
-    "Your rating: {rating}/10": "Via takso: {rating}/10",
+    "Your rating": "Via takso",
+    "Your rating: {rating}/100": "Via takso: {rating}/100",
     "Rate {name}": "Taksi {name}",
     "Mark season watched": "Marki la sezonon kiel spektita",
     "Unmark season as watched": "Malmarki la sezonon kiel spektita",
@@ -3055,7 +3164,9 @@ EO = {
     "Could not load this title": "Ne eblis ŝargi ĉi tiun titolon",
     "{pages} pages": "{pages} paĝoj",
     "{seasons} seasons · {episodes} episodes": "{seasons} sezonoj · {episodes} epizodoj",
-    "★ {avg}/10 Renar · {count} ratings": "★ {avg}/10 Renar · {count} taksoj",
+    "{count} ratings": "{count} taksoj",
+    "Renar · {count} ratings": "Renar · {count} taksoj",
+    "TMDB · {count} votes": "TMDB · {count} voĉdonoj",
     "Episode": "Epizodo",
     "Season {n}": "Sezono {n}",
     "Episode {n}": "Epizodo {n}",
@@ -3442,7 +3553,11 @@ EO = {
     "Pick something up on your library to see it here.": "Elektu ion en via biblioteko por vidi ĝin ĉi tie.",
     "See full library →": "Vidi plenan bibliotekon →",
     # home progress style
-    "Home progress style": "Stilo de progreso en Hejmo",
+    "Home progress style": "Stilo de progreso de Hejmo",
+    "Colors & styles": "Koloroj kaj stiloj",
+    "Progress style": "Stilo de progreso",
+    "Unlock custom colors & styles with Premium": "Malŝlosu proprajn kolorojn kaj stilojn per Premio",
+    "Unlock custom colors with Premium": "Malŝlosu proprajn kolorojn per Premio",
     "Choose how season and series progress show up on Home.": (
         "Elektu kiel montriĝas la progreson de sezono kaj serio en Hejmo."
     ),
@@ -3453,6 +3568,8 @@ EO = {
     "Unlock with Premium": "Malŝlosi per Premio",
     "More Home progress styles & colors": "Pliaj stiloj kaj koloroj de progreso en Hejmo",
     "Unlock more styles with Premium": "Malŝlosu pliajn stilojn per Premio",
+    "Set as default": "Agordi kiel implicita",
+    "Apply this hex color": "Apliki ĉi tiun deksesuman koloron",
     # episode label style
     "Episode label": "Epizodetikedo",
     "Choose how season and episode numbers show up next to episode titles.": (
@@ -3471,7 +3588,18 @@ EO = {
         "Elektu akcentan koloron por ĉiu stato. Ĝi aperas kiel la insigniostrio sur Bibliotekkartoj."
     ),
     "Custom status colors are a Premium feature.": "Propraj stataj koloroj estas premia funkcio.",
-    "Unlock custom colors with Premium": "Malŝlosi proprajn kolorojn per Premio",
+    # appearance colors (pill colors tab)
+    "Pill colors": "Koloroj de la kapsuleto",
+    "Countdown pill": "Retrokalkula kapsuleto",
+    "Choose a color for each countdown tier on Upcoming — today/tomorrow, this week, later, and past.": (
+        "Elektu koloron por ĉiu retrokalkula nivelo en Venontaj — hodiaŭ/morgaŭ, ĉi tiu semajno, poste, kaj pasinteco."
+    ),
+    "Today / tomorrow": "Hodiaŭ / morgaŭ",
+    "This week": "Ĉi tiu semajno",
+    "Later": "Poste",
+    "Weeks out": "Pli malproksimaj semajnoj",
+    "Past": "Pasinteco",
+    "A few days ago": "Antaŭ kelkaj tagoj",
     # comments
     "Post": "Sendi",
     # welcome / onboarding
@@ -3712,6 +3840,8 @@ EO = {
     "Medals & stats": "Medaloj kaj statistikoj",
     "Stats highlight": "Statistika emfazo",
     "Library status colors": "Stataj koloroj de la Biblioteko",
+    "Clear": "Malplenigi",
+    "Must be 6 hex digits": "Devas esti 6 deksesumaj ciferoj",
 }
 
 # Identity table: every key already IS its own English text, by construction

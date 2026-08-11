@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/08/03 08:36:17.082192 )
+[//]: # (+ Revised: 	2026/08/11 18:02:22.477800 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,100 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.13.0] - 2026-08-11
+
+### Added
+
+- Rewatch history dialog: `views/title/rewatch_widget.py`'s
+  `open_rewatch_history_dialog()` lists every individual rewatch
+  (`GET /media/{id}/rewatch-events`, newest first) with its own delete
+  button (`DELETE /media/{id}/rewatch-events/{event_id}`), reached by
+  long-pressing the rewatch icon; a plain tap still logs/undoes the latest
+  rewatch. `rewatch_icon_button` is a new canvas-drawn tally-mark glyph
+  replacing the old plain "replay" icon. `ApiClient.list_rewatch_events()`,
+  `delete_rewatch_event()`.
+- Appearance colors screen: `views/profile/appearance_colors_view.py`
+  (`/appearance-colors`) replaces `library_status_colors_view.py`, adding a
+  second tab for the Upcoming screen's countdown-pill colors — four
+  independent tier pickers ("urgent"/"soon"/"later"/"past") alongside the
+  existing per-status Library colors, sharing one `/auth/me` +
+  `/premium/palette` fetch across both tabs. `ApiClient.update_premium_style()`
+  gained a `countdown_colors` param. `views/ui.py::countdown_pill()` renders
+  the badge, shared between the live Upcoming row and this page's preview.
+- Every premium color picker (status colors, pill colors, home progress
+  colors, custom theme builder) now has a typed hex field next to its
+  palette swatches (`views/ui.py::hex_color_field`/`color_picker_with_hex`,
+  a new shared component collapsing three near-identical copies), instead
+  of only being able to pick from the curated palette.
+- Rating gauge: `views/title/rating_widget.py`'s `build_rating_gauge()`
+  replaces the old boxed numeric field with a draggable 180° semicircle
+  gauge (`ft.canvas`), whose displayed number doubles as a borderless
+  typeable `TextField` — drag, tap, and typing all funnel through the same
+  path. The rating dialog gained a "Remove rating" button (`on_save(None)`)
+  to clear an existing rating instead of only being able to overwrite it.
+  `rating_badges_row(page, badges)` renders any list of `(source_key,
+  value)` pairs (currently `"overall"`/`"renar"`/`"tmdb"`).
+- Explore's result grid now shows a compact rating chip per card (Renar
+  community average, falling back to TMDB's when unrated), fetched in one
+  batched `POST /media/ratings/batch` request per page instead of one
+  `/media/ratings` call per card. `ApiClient.title_ratings_batch()`.
+- `launcher.py`'s `_kill_stale_dev_processes()`: Windows-only, runs at the
+  start of `main()` before `_clear_stale_build_output()` — sweeps orphaned
+  `python.exe` dev-server processes (the underlying server `flet run`'s
+  supervisor can leave running after its window is force-closed or its
+  child fails to start) whenever no `flet.exe` window is currently open
+  anywhere, so a later `uv run app` can't collide with a zombie holding the
+  port.
+- `launcher.py`'s Flutter loading page (`_patch_loading_page`) now resolves
+  its background/progress-bar colors from the account's actual saved theme
+  (read from `SharedPreferences` at runtime via a build-time
+  theme→(bg, accent) table, `_theme_splash_table()`) instead of a hardcoded
+  Gruvbox look.
+
+### Changed
+
+- **Rating scale: 1-10 → 1-100.** All personal ratings, community
+  averages, and TMDB's rescaled `vote_average` now use a 1-100 integer
+  range instead of 1-10 — see renar-backend's CHANGELOG for the server
+  side. Deciles bucket the `GET /stats` rating distribution chart.
+- Home progress style and appearance colors split across two screens:
+  `home_progress_style_view.py` stays the style picker (rings/capsule/
+  chips + its own season/series colors, with a live full-size preview and
+  a distinct radio-dot "set as default" mark per style, separate from
+  tapping a style to preview it); `appearance_colors_view.py` is the new
+  home for the two picker-only screens (status colors, pill colors) as a
+  tabbed page — see "Added" above. `library_status_colors_view.py` is
+  deleted; its content lives in `appearance_colors_view.py`'s "Status
+  colors" tab.
+- `home_view.py`'s `render_hero_card()`/`render_continuing_row()` are now
+  module-level functions (not closures) parameterized instead of closing
+  over live data, so `home_progress_style_view.py`'s preview calls the
+  exact same renderer real cards use rather than a hand-maintained mockup
+  that could drift from it.
+- `routers/upcoming.py`'s response (backend) now honors a premium user's
+  custom poster override on Upcoming rows, matching every other screen —
+  see renar-backend's CHANGELOG.
+- Premium color pickers accept a typed hex directly, not just a palette
+  swatch — the backend's `PALETTE` allowlist was relaxed to a hex-format
+  check to match; see renar-backend's CHANGELOG.
+- `[tool.flet.splash]` (`pyproject.toml`): the native OS-level splash
+  colors changed from the app's Gruvbox default theme (`#fbf1c7`/`#282828`)
+  to theme-neutral Material greys (`#fffbfe`/`#141218`) — this layer can't
+  read the saved theme at all (baked in at build time, shown before Python
+  or even the Flutter engine exists), so a Gruvbox-specific color read as a
+  jarring flash for any account on a different theme. Matches the same
+  fallback `_LOADING_PAGE_BG_LIGHT`/`_LOADING_PAGE_BG_DARK` already use, so
+  the one unavoidable native-splash-to-real-theme flash isn't doubled by a
+  second flash between two different greys.
+- `GET /tmdb/credits` (backend) now returns every cast member and a
+  department-tagged `crew` list instead of a capped 12 cast / 4 director
+  list — see renar-backend's CHANGELOG.
+
+### Removed
+
+- `views/library/library_status_colors_view.py` — replaced by
+  `views/profile/appearance_colors_view.py`'s "Status colors" tab.
 
 ## [0.12.0] - 2026-08-03
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/01 20:05:00.000000
-Revised: 2026/08/03 00:08:25.084099
+Revised: 2026/08/11 17:56:39.498720
 
 Build a custom theme: one seed color (fed to Flet/Material's own scheme
 derivation, same as Nord/Dracula/etc. — see branding.themes.
@@ -13,8 +13,8 @@ what applying the theme would look like.
 Base color has three tap-only ways in (no dragging — a hue slider was tried
 first, but a continuous drag floods page.update() with a full preview
 rebuild on every pixel and freezes the UI): a curated swatch from GET
-/premium/palette (same palette/swatch-grid idiom as home_progress_style_
-view.py / library_status_colors_view.py), a full-hue rainbow strip sampled
+/premium/palette (same palette/swatch-grid idiom as appearance_colors_
+view.py's two tabs), a full-hue rainbow strip sampled
 at fixed stops for picking outside the curated set without typing hex, or
 typing an exact hex directly — all three stay in sync with each other and
 with the live preview. Each of the 8 accent overrides gets the same
@@ -29,7 +29,6 @@ something worth naming.
 import asyncio
 import colorsys
 import logging
-import re
 
 import flet as ft
 
@@ -46,11 +45,19 @@ from branding.themes import (
     save_custom_theme,
 )
 from i18n import tr
-from views.ui import handle_401, loading_row, make_notifier, navigate_safe
+from views.ui import (
+    color_swatch_row,
+    handle_401,
+    hex_color_field,
+    is_valid_hex_color,
+    loading_row,
+    make_notifier,
+    navigate_safe,
+    trailing_hex_field,
+)
 
 _log = logging.getLogger(__name__)
 
-_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 _DEFAULT_SEED = "#7fbbb3"
 
 # icon + label (translated at use time) for each accent key, tied to where it
@@ -105,19 +112,6 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
         else {"mode": "dark", "seed_color": _DEFAULT_SEED, "accents": {}, "theme_colors": {}}
     )
 
-    def swatch(color: str | None, selected: bool, on_pick, size: int = 30) -> ft.Container:
-        inner = ft.Icon(ft.Icons.BLOCK, size=14, color=ft.Colors.ON_SURFACE_VARIANT) if color is None else None
-        return ft.Container(
-            content=inner,
-            width=size,
-            height=size,
-            border_radius=size / 2,
-            bgcolor=color,
-            border=ft.Border.all(3, ft.Colors.ON_SURFACE) if selected else ft.Border.all(1, ft.Colors.OUTLINE),
-            on_click=lambda e: on_pick(color),
-            ink=True,
-        )
-
     def build(user: dict, palette: list[str]):
         premium = bool(user.get("is_premium"))
         if not premium:
@@ -157,17 +151,8 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
             # already uses below to span the screen.
             width=float("inf"),
         )
-        seed_hex_field = ft.TextField(
-            label=_("Or enter a custom hex color"),
-            value=state["seed_color"],
-            max_length=7,
-            counter="",
-            dense=True,
-        )
         preview_holder = ft.Container()
         save_btn = ft.FilledButton(_("Save theme"), icon=ft.Icons.SAVE_OUTLINED, width=float("inf"))
-
-        accent_swatch_rows: dict[str, ft.Row] = {}
 
         def current_spec() -> dict:
             return {
@@ -180,8 +165,8 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         def status_mini_card(color: str, label: str) -> ft.Column:
             # same gradient + bottom accent bar as the real Library card
-            # (library_status_colors_view.py's mini_card) and Library's own
-            # media_tile, scaled down further — so "Fine-tune colors" edits
+            # (appearance_colors_view.py's status-colors tab mini_card) and
+            # Library's own media_tile, scaled down further — so "Fine-tune colors" edits
             # show up as something that actually looks like the app instead
             # of an abstract dot.
             poster = ft.Container(
@@ -370,10 +355,15 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
             border=ft.Border.all(1, ft.Colors.OUTLINE),
         )
 
+        seed_hex_field = hex_color_field(page, state["seed_color"], lambda c: pick_seed(c), key="seed:field")
+        seed_hex_field.label = _("Or enter a custom hex color")
+        seed_hex_field.hint_text = None
+        seed_hex_field.width = None
+
         def sync_seed_controls(color: str):
             state["seed_color"] = color
             big_swatch.bgcolor = color
-            seed_hex_field.value = color
+            seed_hex_field.value = color.removeprefix("#")
             seed_hex_field.error_text = None
             refresh_seed_swatches()
             refresh_rainbow_swatches()
@@ -385,21 +375,12 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             render_preview()
 
-        def on_seed_hex_change(e):
-            value = seed_hex_field.value or ""
-            if _HEX_RE.fullmatch(value):
-                sync_seed_controls(value)
-                render_preview()
-            else:
-                seed_hex_field.error_text = _("Must be #rrggbb")
-                page.update()
-
-        seed_hex_field.on_change = on_seed_hex_change
-
         seed_swatch_row = ft.Row(wrap=True, spacing=8, run_spacing=8)
 
         def refresh_seed_swatches():
-            seed_swatch_row.controls = [swatch(c, c == state["seed_color"], pick_seed) for c in palette]
+            seed_swatch_row.controls = color_swatch_row(
+                state["seed_color"], palette, pick_seed, allow_clear=False, key_prefix="seed"
+            ).controls
 
         refresh_seed_swatches()
 
@@ -410,64 +391,46 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
         rainbow_swatch_row = ft.Row(wrap=True, spacing=8, run_spacing=8)
 
         def refresh_rainbow_swatches():
-            rainbow_swatch_row.controls = [
-                swatch(c, c == state["seed_color"], pick_seed, size=24) for c in _rainbow_hues
-            ]
+            rainbow_swatch_row.controls = color_swatch_row(
+                state["seed_color"], _rainbow_hues, pick_seed, allow_clear=False, size=24, key_prefix="rainbow"
+            ).controls
 
         refresh_rainbow_swatches()
 
         def accent_swatch_row(key: str) -> ft.Column:
             icon, label_key = _ACCENT_META[key]
-            row = ft.Row(wrap=True, spacing=6, run_spacing=6)
+            # unset accents fall back to the default theme's — the same
+            # merge accents(page)/render_preview() do — so the "no override"
+            # swatch shows exactly what this accent renders as right now.
+            default_color = THEMES[DEFAULT_THEME]["accents"][key]
             # every accent gets the same hex escape hatch the seed color has —
             # the palette swatches below stay as quick picks, but "full
             # control" means any of the 8 accents can be any hex, not just
-            # whatever's in the curated palette.
-            hex_field = ft.TextField(
-                value=state["accents"].get(key, ""),
-                hint_text="#rrggbb",
-                dense=True,
-                width=110,
-                max_length=7,
-                counter="",
-                text_style=ft.TextStyle(font_family="monospace", size=12),
+            # whatever's in the curated palette. One-directional: typing a
+            # hex here sets the accent (on_pick below), but clicking a
+            # swatch never writes back into this field — it's a way to
+            # *enter* a color, not a readout of whichever one is active.
+            hex_items = trailing_hex_field(
+                page, state["accents"].get(key), lambda c: pick_accent(c), default_color, key_prefix=f"accent:{key}"
             )
-
-            def refresh_row():
-                row.controls = [swatch(None, key not in state["accents"], pick_accent, size=24)] + [
-                    swatch(c, state["accents"].get(key) == c, pick_accent, size=24) for c in palette
-                ]
+            row = color_swatch_row(
+                state["accents"].get(key),
+                palette,
+                lambda c: pick_accent(c),
+                size=24,
+                trailing=hex_items,
+                default_color=default_color,
+                key_prefix=f"accent:{key}",
+            )
 
             def pick_accent(color: str | None):
                 if color is None:
                     state["accents"].pop(key, None)
-                    hex_field.value = ""
                 else:
                     state["accents"][key] = color
-                    hex_field.value = color
-                hex_field.error_text = None
-                refresh_row()
+                row.data["set_current"](color)
                 render_preview()
 
-            def on_hex_change(e):
-                value = hex_field.value or ""
-                if value == "":
-                    state["accents"].pop(key, None)
-                    hex_field.error_text = None
-                    refresh_row()
-                    render_preview()
-                elif _HEX_RE.fullmatch(value):
-                    state["accents"][key] = value
-                    hex_field.error_text = None
-                    refresh_row()
-                    render_preview()
-                else:
-                    hex_field.error_text = _("Must be #rrggbb")
-                    page.update()
-
-            hex_field.on_change = on_hex_change
-            refresh_row()
-            accent_swatch_rows[key] = row
             return ft.Column(
                 [
                     ft.Row(
@@ -478,7 +441,6 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
                         spacing=6,
                     ),
                     row,
-                    hex_field,
                 ],
                 spacing=6,
             )
@@ -489,51 +451,26 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
             # (state["theme_colors"], validated against THEME_COLOR_KEYS
             # server-side) and that it's a Material role, not a status badge.
             icon, label_key = _THEME_COLOR_META[role]
-            row = ft.Row(wrap=True, spacing=6, run_spacing=6)
-            hex_field = ft.TextField(
-                value=state["theme_colors"].get(role, ""),
-                hint_text="#rrggbb",
-                dense=True,
-                width=110,
-                max_length=7,
-                counter="",
-                text_style=ft.TextStyle(font_family="monospace", size=12),
+            hex_items = trailing_hex_field(
+                page, state["theme_colors"].get(role), lambda c: pick_color(c), key_prefix=f"theme:{role}"
             )
-
-            def refresh_row():
-                row.controls = [swatch(None, role not in state["theme_colors"], pick_color, size=24)] + [
-                    swatch(c, state["theme_colors"].get(role) == c, pick_color, size=24) for c in palette
-                ]
+            row = color_swatch_row(
+                state["theme_colors"].get(role),
+                palette,
+                lambda c: pick_color(c),
+                size=24,
+                trailing=hex_items,
+                key_prefix=f"theme:{role}",
+            )
 
             def pick_color(color: str | None):
                 if color is None:
                     state["theme_colors"].pop(role, None)
-                    hex_field.value = ""
                 else:
                     state["theme_colors"][role] = color
-                    hex_field.value = color
-                hex_field.error_text = None
-                refresh_row()
+                row.data["set_current"](color)
                 render_preview()
 
-            def on_hex_change(e):
-                value = hex_field.value or ""
-                if value == "":
-                    state["theme_colors"].pop(role, None)
-                    hex_field.error_text = None
-                    refresh_row()
-                    render_preview()
-                elif _HEX_RE.fullmatch(value):
-                    state["theme_colors"][role] = value
-                    hex_field.error_text = None
-                    refresh_row()
-                    render_preview()
-                else:
-                    hex_field.error_text = _("Must be #rrggbb")
-                    page.update()
-
-            hex_field.on_change = on_hex_change
-            refresh_row()
             return ft.Column(
                 [
                     ft.Row(
@@ -544,7 +481,6 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
                         spacing=6,
                     ),
                     row,
-                    hex_field,
                 ],
                 spacing=6,
             )
@@ -555,7 +491,7 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
                 label_field.error_text = _("Required")
                 page.update()
                 return
-            if not _HEX_RE.fullmatch(spec["seed_color"]):
+            if not is_valid_hex_color(spec["seed_color"]):
                 notify(_("Fix the seed color first"), error=True)
                 return
             save_btn.disabled = True

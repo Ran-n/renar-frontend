@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/08/05 13:47:01.453992
+Revised: 2026/08/11 17:56:39.328967
+
 Home progress style: pick how the per-item progress indicator on Home looks
-(rings / capsule bar / percent chips), with a live preview of both the hero
-card and the compact row for every option. Premium also unlocks custom
-colors for the two values (season progress, series progress), picked here
-too instead of being split off onto a separate page.
+(rings / capsule bar / percent chips). A compact 3-way selector applies the
+style directly on tap, with a single full-size live preview below it — not
+three full hero+row previews stacked one after another, which pushed the
+color pickers off screen and made the styles hard to compare side by side.
+Premium also unlocks custom colors for the two values (season progress,
+series progress), picked here too instead of being split off onto a
+separate page.
 """
 
 import logging
@@ -15,8 +22,8 @@ from api_client import ApiClient, ApiError, log_api_failure
 from branding import premium_icon
 from branding.themes import DEFAULT_PROGRESS_STYLE, PROGRESS_STYLES, accents
 from i18n import tr
-from views.home.home_view import progress_control
-from views.ui import handle_401, loading_row, make_notifier, run_action
+from views.home.home_view import render_continuing_row, render_hero_card
+from views.ui import color_picker_with_hex, handle_401, loading_row, make_notifier, run_action
 
 _log = logging.getLogger(__name__)
 
@@ -25,10 +32,21 @@ _log = logging.getLogger(__name__)
 _PREVIEW_SEASON = 0.5
 _PREVIEW_SHOW = 0.32
 
+_STYLE_ICONS = {
+    "rings": ft.Icons.DONUT_LARGE_OUTLINED,
+    "capsule": ft.Icons.STACKED_BAR_CHART_OUTLINED,
+    "chips": ft.Icons.PERCENT_OUTLINED,
+}
+
 
 def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
-    content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=14)
+    content = ft.Column(
+        scroll=ft.ScrollMode.AUTO,
+        expand=True,
+        spacing=14,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+    )
     notify = make_notifier(page)
 
     def card(controls: list, title: str | None = None) -> ft.Container:
@@ -43,196 +61,242 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
             padding=14,
         )
 
-    def swatch(color: str | None, selected: bool, on_pick, enabled: bool) -> ft.Container:
-        inner = None if color else ft.Icon(ft.Icons.BLOCK, size=16, color=ft.Colors.ON_SURFACE_VARIANT)
-        return ft.Container(
-            content=inner,
-            width=32,
-            height=32,
-            border_radius=16,
-            bgcolor=color,
-            border=ft.Border.all(3, ft.Colors.ON_SURFACE) if selected else ft.Border.all(1, ft.Colors.OUTLINE),
-            on_click=(lambda e, c=color: on_pick(c)) if enabled else None,
-            opacity=1.0 if enabled else 0.4,
-            ink=enabled,
-        )
-
-    def color_picker(label: str, palette: list[str], current: str | None, on_pick) -> ft.Column:
-        return ft.Column(
-            [
-                ft.Text(label, size=13, weight=ft.FontWeight.W_500),
-                ft.Row(
-                    [swatch(None, current is None, on_pick, True)]
-                    + [swatch(c, c == current, on_pick, True) for c in palette],
-                    wrap=True,
-                    spacing=8,
-                    run_spacing=8,
-                ),
-            ],
-            spacing=6,
-        )
-
     def hero_preview(style: str, season_color: str, series_color: str) -> ft.Container:
-        ctrl = progress_control(style, _PREVIEW_SEASON, _PREVIEW_SHOW, season_color, series_color, context="hero")
-        badge = ctrl if style == "rings" else None
-        strip = ctrl if style != "rings" else None
-        return ft.Container(
-            height=96,
-            border_radius=12,
-            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-            content=ft.Stack(
-                [
-                    ft.Container(
-                        gradient=ft.LinearGradient(
-                            begin=ft.Alignment.TOP_LEFT,
-                            end=ft.Alignment.BOTTOM_RIGHT,
-                            colors=["#3a2f1f", "#7a4630"],
-                        ),
-                        top=0,
-                        left=0,
-                        right=0,
-                        bottom=0,
-                    ),
-                    ft.Container(content=badge, top=10, left=10) if badge is not None else ft.Container(),
-                    ft.Container(
-                        left=12,
-                        right=12,
-                        bottom=10,
-                        content=ft.Column(
-                            [
-                                ft.Text("Breaking Bad", size=13, weight=ft.FontWeight.W_800, color=ft.Colors.WHITE),
-                                ft.Text("3×05 · Say My Name", size=11, color=ft.Colors.WHITE_70),
-                                ft.Container(content=strip, padding=ft.Padding(top=4))
-                                if strip is not None
-                                else ft.Container(),
-                            ],
-                            spacing=2,
-                            tight=True,
-                        ),
-                    ),
-                ],
-                expand=True,
-            ),
+        # The exact same renderer Home's real featured card uses, just fed
+        # example data instead of a live item — a bespoke mockup here could
+        # only ever approximate the real layout and silently drift from it
+        # every time hero_card changes; this can't.
+        return render_hero_card(
+            api,
+            _,
+            title="Breaking Bad",
+            meta_bits=["3×05", "Say My Name"],
+            backdrop_url=None,
+            poster_url=None,
+            media_type="tv_show",
+            is_favorite=False,
+            style=style,
+            season_progress=_PREVIEW_SEASON,
+            show_progress=_PREVIEW_SHOW,
+            season_color=season_color,
+            series_color=series_color,
+            status_color=accents(page)["yellow"],
+            watch_label=_("Mark next episode watched"),
         )
 
     def row_preview(style: str, season_color: str, series_color: str) -> ft.Container:
-        ctrl = progress_control(style, _PREVIEW_SEASON, _PREVIEW_SHOW, season_color, series_color, context="row")
-        row_children: list[ft.Control] = [
-            ft.Container(width=32, height=42, border_radius=6, bgcolor=ft.Colors.OUTLINE_VARIANT)
-        ]
-        body: list[ft.Control] = [
-            ft.Text("Better Call Saul", size=12, weight=ft.FontWeight.W_600),
-            ft.Text("2×03 · Amarillo", size=10, color=ft.Colors.ON_SURFACE_VARIANT),
-        ]
-        if style == "rings":
-            if ctrl is not None:
-                row_children.append(ctrl)
-        elif ctrl is not None:
-            body.append(ft.Container(content=ctrl, padding=ft.Padding(top=4)))
-        row_children.append(ft.Column(body, spacing=1, expand=True))
-        return ft.Container(
-            content=ft.Row(row_children, spacing=8),
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-            border_radius=8,
-            padding=8,
+        # Same renderer as Home's real "also in progress" row — see hero_preview.
+        return render_continuing_row(
+            api,
+            title="Better Call Saul",
+            meta="2×03 · Amarillo",
+            poster_url=None,
+            media_type="tv_show",
+            is_favorite=False,
+            style=style,
+            season_progress=_PREVIEW_SEASON,
+            show_progress=_PREVIEW_SHOW,
+            season_color=season_color,
+            series_color=series_color,
+            watch_tooltip=_("Watched next episode"),
         )
 
     def fill(user: dict, palette: list[str]):
         premium = bool(user.get("is_premium"))
         current_style = user.get("home_progress_style", DEFAULT_PROGRESS_STYLE) if premium else DEFAULT_PROGRESS_STYLE
-        season_color = (user.get("home_season_color") if premium else None) or accents(page)["yellow"]
-        series_color = (user.get("home_series_color") if premium else None) or accents(page)["blue"]
+        # Live preview colors — always resolved (never None), unlike the raw
+        # `home_season_color`/`home_series_color` a color_picker_with_hex is
+        # handed below, which stays None until the account actually has an
+        # override. Kept mutable (not plain locals) so pick_season/pick_
+        # series can move them without a full fill() re-run — see those for
+        # why a full re-run isn't used here.
+        preview_colors = {
+            "season": (user.get("home_season_color") if premium else None) or accents(page)["yellow"],
+            "series": (user.get("home_series_color") if premium else None) or accents(page)["blue"],
+        }
+        # What the big preview shows right now. Starts on whatever's actually
+        # the account default, but tapping a chip's body only moves this —
+        # instantly, locally, no request — so browsing rings/capsule/chips
+        # back and forth to compare them costs nothing. Setting the account
+        # default is a separate, deliberate action (the radio dot on each
+        # chip, not the chip itself) precisely so it doesn't fire on every
+        # click made while just looking around.
+        preview_style = {"key": current_style}
 
-        def choose_style(key: str):
+        def sync_and_refill(action):
+            """Runs a PATCH `action` and re-renders straight from its
+            response instead of `load()`-ing afterwards — every PATCH here
+            (`/auth/profile`, `/premium/style`) already hands back the full
+            updated user, and the palette these edits pick from never
+            changes as a side effect of picking from it. A round-trip that
+            re-fetches both anyway (GET /auth/me + GET /premium/palette) for
+            information already sitting in the response is two requests
+            this page doesn't need to make."""
+            result = {}
+
+            def do_action():
+                result["user"] = action()
+
+            def on_synced():
+                api.cache_invalidate("home")
+                fill(result["user"], palette)
+
+            run_action(
+                page,
+                api,
+                do_action,
+                on_error=lambda msg: notify(msg, error=True),
+                unreachable_msg=_("Cannot reach server"),
+                on_success=on_synced,
+            )
+
+        def select_style(key: str):
+            """Browsing only — moves the big preview, never the account."""
+            preview_style["key"] = key
+            render()
+
+        def mark_default(key: str):
+            """The one action that actually writes: the radio dot's, not the
+            chip's. No-op if it's already the default so a stray extra tap
+            can't fire a pointless PATCH."""
             if key == current_style:
                 return
+            preview_style["key"] = key
+            sync_and_refill(lambda: api.update_profile(home_progress_style=key))
 
-            def on_synced():
-                api.cache_invalidate("home")
-                load()
+        def style_radio(key: str, is_default: bool, locked: bool) -> ft.Container:
+            if locked:
+                return ft.Container(
+                    content=premium_icon(size=15),
+                    on_click=lambda e: page.navigate("/premium"),
+                    tooltip=_("Requires Premium"),
+                )
+            return ft.Container(
+                content=ft.Icon(
+                    ft.Icons.RADIO_BUTTON_CHECKED if is_default else ft.Icons.RADIO_BUTTON_UNCHECKED,
+                    size=18,
+                    color=ft.Colors.PRIMARY if is_default else ft.Colors.ON_SURFACE_VARIANT,
+                ),
+                on_click=None if is_default else (lambda e, k=key: mark_default(k)),
+                tooltip=None if is_default else _("Set as default"),
+            )
 
+        def style_chip(key: str, spec: dict) -> ft.Container:
+            previewing = key == preview_style["key"]
+            locked = spec.get("premium") and not premium
+            icon_color = ft.Colors.PRIMARY if previewing else ft.Colors.ON_SURFACE_VARIANT
+            return ft.Container(
+                content=ft.Stack(
+                    [
+                        # Icon+label centered on the whole button — padding
+                        # lives on this inner Container (not the outer chip)
+                        # so it can't push the radio badge below inward too;
+                        # the badge sits flush in the chip's actual corner.
+                        ft.Container(
+                            content=ft.Column(
+                                [
+                                    ft.Icon(_STYLE_ICONS[key], size=22, color=icon_color),
+                                    ft.Text(_(spec["label"]), size=11, weight=ft.FontWeight.W_600),
+                                ],
+                                spacing=6,
+                                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                                tight=True,
+                            ),
+                            padding=ft.Padding(top=12, bottom=12, left=8, right=8),
+                            alignment=ft.Alignment.CENTER,
+                            expand=True,
+                        ),
+                        # The radio dot in the corner is the only thing that
+                        # sets the account default — tapping the rest of the
+                        # chip (below) only ever changes the preview, even
+                        # for a locked style, so comparing all 3 (including
+                        # ones you don't own yet) is always free to do.
+                        ft.Container(content=style_radio(key, key == current_style, locked), top=3, right=3),
+                    ],
+                ),
+                expand=True,
+                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                border_radius=12,
+                on_click=lambda e, k=key: select_style(k),
+                ink=True,
+            )
+
+        # Raw (nullable) stored values, mirroring what each picker was
+        # handed as `current` — separate from preview_colors, which is
+        # always resolved to a real color for the live preview. Only used
+        # to roll a picker's own swatch ring / hex-active marker back via
+        # its `set_value` if a PATCH fails.
+        raw_colors = {
+            "season": user.get("home_season_color") if premium else None,
+            "series": user.get("home_series_color") if premium else None,
+        }
+        colors_pickers: dict[str, ft.Column] = {}
+
+        def apply_color(key: str, api_field: str, default_key: str, color: str | None):
+            """Moves the live preview and fires the PATCH in the background,
+            instead of routing through sync_and_refill like mark_default
+            does — a color change doesn't need anything back from the
+            server (the palette it picks from never changes), so waiting on
+            a round-trip before the swatch ring and previews move would
+            only make picking a color feel slower than it has to. It would
+            also force a full fill() re-run, which recreates every
+            color_picker_with_hex from scratch — throwing away the very
+            state (which swatch/hex-field is "active") this optimistic
+            update exists to preserve across picks.
+
+            Calls `update_preview()` + `page.update()` directly rather than
+            `render()` — `render()` also reassigns `content.controls`,
+            which stands the Colors card up as a new sibling next to the
+            preview on every pick. See `colors_card`'s comment below for why
+            that reconstruction, not any Python-side write to the field, was
+            the actual cause of the hex field showing the wrong text."""
+            previous_raw = raw_colors[key]
+            previous_preview = preview_colors[key]
+            raw_colors[key] = color
+            preview_colors[key] = color or accents(page)[default_key]
+            update_preview()
+            page.update()
             run_action(
                 page,
                 api,
-                lambda: api.update_profile(home_progress_style=key),
-                on_error=lambda msg: notify(msg, error=True),
+                lambda: api.update_premium_style(**{api_field: color}),
+                on_error=lambda msg: revert_color(key, previous_raw, previous_preview, msg),
                 unreachable_msg=_("Cannot reach server"),
-                on_success=on_synced,
+                on_success=lambda: api.cache_invalidate("home"),
             )
 
-        def style_option(key: str, spec: dict) -> ft.Container:
-            selected = key == current_style
-            locked = spec.get("premium") and not premium
-            # locked previews use the free defaults, not colors the user can't apply
-            preview_season = season_color if not locked else accents(page)["yellow"]
-            preview_series = series_color if not locked else accents(page)["blue"]
-            if locked:
-                trailing = premium_icon(size=18)
-            elif selected:
-                trailing = ft.Icon(ft.Icons.CHECK_CIRCLE, size=20, color=ft.Colors.PRIMARY)
-            else:
-                trailing = ft.Icon(ft.Icons.RADIO_BUTTON_UNCHECKED, size=20, color=ft.Colors.ON_SURFACE_VARIANT)
-            return ft.Container(
-                content=ft.Column(
-                    [
-                        ft.Row(
-                            [
-                                ft.Text(_(spec["label"]), size=14, weight=ft.FontWeight.W_700, expand=True),
-                                trailing,
-                            ],
-                        ),
-                        hero_preview(key, preview_season, preview_series),
-                        row_preview(key, preview_season, preview_series),
-                    ],
-                    spacing=8,
-                ),
-                bgcolor=(
-                    ft.Colors.with_opacity(0.12, ft.Colors.PRIMARY) if selected else ft.Colors.SURFACE_CONTAINER_HIGHEST
-                ),
-                border=ft.Border.all(2, ft.Colors.PRIMARY) if selected else None,
-                border_radius=14,
-                padding=12,
-                on_click=(lambda e: page.navigate("/premium")) if locked else (lambda e, k=key: choose_style(k)),
-                ink=True,
-                opacity=1.0 if not locked else 0.75,
-                tooltip=_("Requires Premium") if locked else None,
-            )
-
-        options = [style_option(k, v) for k, v in PROGRESS_STYLES.items()]
+        def revert_color(key: str, previous_raw: str | None, previous_preview: str, msg: str):
+            raw_colors[key] = previous_raw
+            preview_colors[key] = previous_preview
+            colors_pickers[key].data["set_value"](previous_raw)
+            update_preview()
+            page.update()
+            notify(msg, error=True)
 
         def pick_season(color):
-            def on_synced():
-                api.cache_invalidate("home")
-                load()
-
-            run_action(
-                page,
-                api,
-                lambda: api.update_premium_style(home_season_color=color),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=on_synced,
-            )
+            apply_color("season", "home_season_color", "yellow", color)
 
         def pick_series(color):
-            def on_synced():
-                api.cache_invalidate("home")
-                load()
-
-            run_action(
-                page,
-                api,
-                lambda: api.update_premium_style(home_series_color=color),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=on_synced,
-            )
+            apply_color("series", "home_series_color", "blue", color)
 
         if premium:
-            colors_controls = [
-                color_picker(_("Season progress color"), palette, user.get("home_season_color"), pick_season),
-                color_picker(_("Series progress color"), palette, user.get("home_series_color"), pick_series),
-            ]
+            colors_pickers["season"] = color_picker_with_hex(
+                page,
+                _("Season progress color"),
+                palette,
+                user.get("home_season_color"),
+                pick_season,
+                default_color=accents(page)["yellow"],
+            )
+            colors_pickers["series"] = color_picker_with_hex(
+                page,
+                _("Series progress color"),
+                palette,
+                user.get("home_series_color"),
+                pick_series,
+                default_color=accents(page)["blue"],
+            )
+            colors_controls = [colors_pickers["season"], colors_pickers["series"]]
         else:
             colors_controls = [
                 ft.Row(
@@ -254,16 +318,47 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
                 ),
             ]
 
-        content.controls = [
-            ft.Text(
-                _("Choose how season and series progress show up on Home."),
-                size=12,
-                color=ft.Colors.ON_SURFACE_VARIANT,
-            ),
-            *options,
-            card(colors_controls, title=_("Colors")),
-        ]
-        page.update()
+        # Built once and never reconstructed: on a color-only pick,
+        # `apply_color` below only ever reassigns `preview_column.controls`
+        # in place and leaves this exact `ft.Container` sitting untouched at
+        # `content.controls[3]` for the rest of the page's life. Rebuilding
+        # it (a fresh `card(colors_controls, ...)` wrapper every render, as
+        # this used to do) reparented the *same* season/series picker
+        # objects into a brand-new sibling on every single swatch click —
+        # harmless on the Python side, but the live app still showed the
+        # hex field's text flip to whatever preset was just clicked
+        # (screenshot-confirmed, see docs/backlog.md), a Flutter-side
+        # reconciliation artifact triggered by that churn even though no
+        # Python code path ever wrote to the field. Never reconstructing
+        # this container removes the churn instead of chasing the artifact.
+        colors_card = card(colors_controls, title=_("Colors"))
+        preview_column = ft.Column(spacing=10)
+
+        def update_preview():
+            style = preview_style["key"]
+            preview_column.controls = [
+                hero_preview(style, preview_colors["season"], preview_colors["series"]),
+                row_preview(style, preview_colors["season"], preview_colors["series"]),
+            ]
+
+        def render():
+            update_preview()
+            content.controls = [
+                ft.Text(
+                    _("Choose how season and series progress show up on Home."),
+                    size=12,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                ),
+                ft.Row(
+                    [style_chip(k, v) for k, v in PROGRESS_STYLES.items()],
+                    spacing=10,
+                ),
+                preview_column,
+                colors_card,
+            ]
+            page.update()
+
+        render()
 
     def load():
         try:

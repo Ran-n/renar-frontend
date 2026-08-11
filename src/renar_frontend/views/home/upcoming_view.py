@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.507483
-Revised: 2026/08/03 08:28:13.620943
+Revised: 2026/08/05 21:48:04.626094
 
 Upcoming view: countdowns to next episodes and film releases (TV Time
 style). Future items load up front; a generous window of aired episodes /
@@ -34,7 +34,7 @@ from i18n import tr
 from views.lazy_list import fill_chunked
 from views.nav import build_navbar
 from views.status_chips import build_status_chip_bar
-from views.ui import handle_401, home_button, loading_row, poster_image
+from views.ui import countdown_pill, handle_401, home_button, loading_row, poster_image
 
 _log = logging.getLogger(__name__)
 
@@ -116,23 +116,33 @@ async def load_upcoming_filters(api: ApiClient) -> tuple[str | None, str | None]
     return media_type, status
 
 
-def _countdown(days: int, _) -> tuple[str, str]:
-    """(big label, color) for the countdown badge. Negative days = past."""
+def _countdown(days: int, _, colors: dict[str, str] | None = None) -> tuple[str, str]:
+    """(big label, color) for the countdown badge. Negative days = past.
+
+    `colors` (premium's countdown_colors) maps a countdown tier —
+    COUNTDOWN_TIERS in the backend: "urgent" (today/tomorrow), "soon" (this
+    week), "later" (further out, weeks or months), "past" — to a user-chosen
+    hex color, independently overriding the theme's default for that tier
+    alone. A tier with no override falls back to the same
+    PRIMARY/SECONDARY/ON_SURFACE_VARIANT defaults as before.
+    """
+    colors = colors or {}
     if days == 0:
-        return _("TODAY"), ft.Colors.PRIMARY
+        return _("TODAY"), colors.get("urgent") or ft.Colors.PRIMARY
     if days > 0:
         if days == 1:
-            return _("1 DAY"), ft.Colors.PRIMARY
+            return _("1 DAY"), colors.get("urgent") or ft.Colors.PRIMARY
         if days < 7:
-            return _("{n} DAYS").format(n=days), ft.Colors.SECONDARY
+            return _("{n} DAYS").format(n=days), colors.get("soon") or ft.Colors.SECONDARY
+        later = colors.get("later") or ft.Colors.ON_SURFACE_VARIANT
         if days < 30:
             weeks = round(days / 7)
-            return _("{n} WKS" if weeks > 1 else "{n} WK").format(n=weeks), ft.Colors.ON_SURFACE_VARIANT
+            return _("{n} WKS" if weeks > 1 else "{n} WK").format(n=weeks), later
         months = round(days / 30)
-        return _("{n} MO").format(n=months), ft.Colors.ON_SURFACE_VARIANT
+        return _("{n} MO").format(n=months), later
 
     ago = -days
-    color = ft.Colors.ON_SURFACE_VARIANT
+    color = colors.get("past") or ft.Colors.ON_SURFACE_VARIANT
     if ago == 1:
         return _("1 DAY AGO"), color
     if ago < 7:
@@ -154,7 +164,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
     # ALWAYS (not AUTO): AUTO only enables scroll physics once content already
     # overflows the viewport, so a short future-items list would give no way
     # to even start the up-scroll gesture that browses into history.
-    items_column = ft.Column(spacing=8, scroll=ft.ScrollMode.ALWAYS, expand=True)
+    items_column = ft.Column(spacing=12, scroll=ft.ScrollMode.ALWAYS, expand=True)
     # a small floating pill (not a full-screen cover) shown near the top
     # while history is inserted and the scroll corrected underneath — enough
     # to mask the brief jump-then-snap without blanking out the whole list,
@@ -182,6 +192,9 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
     # trusted from a cache, so a lapsed subscription can't keep a premium
     # format showing indefinitely for the life of the app process
     episode_style_state: dict = {"style": DEFAULT_EPISODE_LABEL_STYLE, "rendered": DEFAULT_EPISODE_LABEL_STYLE}
+    # same re-derive-every-load treatment as episode_style_state above, for
+    # the premium per-tier countdown-pill colors
+    countdown_colors_state: dict = {"colors": None, "rendered": None}
     history: dict = {
         "before": None,
         "loading": False,
@@ -233,7 +246,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
     # it only ever changes ITS OWN size — which on_size_change reports
     # precisely — instead of splicing loose tiles into items_column, where
     # the only way to learn how much that grew the list would be to guess
-    history_column = ft.Column(spacing=8, controls=[], size_change_interval=0, on_size_change=on_history_size_change)
+    history_column = ft.Column(spacing=12, controls=[], size_change_interval=0, on_size_change=on_history_size_change)
 
     async def _show_hide_overlay(show: bool) -> None:
         if show:
@@ -291,14 +304,17 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         # stable per-entry key — still useful as a Flutter widget identity
         # across rebuilds, even though scroll_key lookups aren't used anymore
         entry_key = f"upcoming-{entry['item_id']}-{entry['date']}-{entry.get('season')}-{entry.get('episode')}"
-        leading = poster_image(api, entry.get("poster_url"), ft.Icons.MOVIE)
+        # same 40x60 poster box as home's continuing_row, in a plain Row
+        # rather than a ListTile — matches the rest of the app's list style
+        # (full poster art, not cropped to an arbitrary tile-leading box).
+        leading = poster_image(api, entry.get("poster_url"), ft.Icons.MOVIE, width=40, height=60)
         if entry["media_type"] == "tv_show":
             what = format_episode_label(episode_style_state["style"], entry["season"], entry["episode"], page) + (
                 f" · {entry['episode_name']}" if entry.get("episode_name") else ""
             )
         else:
             what = _("Film release")
-        label, color = _countdown(entry["days_until"], _)
+        label, color = _countdown(entry["days_until"], _, countdown_colors_state["colors"])
 
         def open_title(e, item_id=entry["item_id"]):
             page.session.store.set("title_ctx", {"item_id": item_id, "back": "/upcoming"})
@@ -332,24 +348,43 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
             else:
                 open_title(e)
 
-        # nested Container gets its own tap target inside the ListTile, so
+        # nested Container gets its own tap target inside the row, so
         # tapping the poster stops there instead of bubbling out to the
-        # ListTile's own on_click below.
-        leading = ft.Container(content=leading, on_click=open_title, ink=True, border_radius=6)
+        # row's own on_click below.
+        leading = ft.Container(
+            content=leading, on_click=open_title, ink=True, border_radius=6, clip_behavior=ft.ClipBehavior.ANTI_ALIAS
+        )
 
-        return ft.Card(
+        # countdown as its own tinted pill instead of bare bold text jammed
+        # against the row's right edge
+        countdown_badge = countdown_pill(label, color)
+
+        return ft.Container(
             key=entry_key,
-            content=ft.ListTile(
-                leading=leading,
-                title=ft.Text(
-                    entry["title"], weight=ft.FontWeight.W_500, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS
-                ),
-                subtitle=ft.Text(f"{what}\n{entry['date']}", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                trailing=ft.Column(
-                    [ft.Text(label, size=14, weight=ft.FontWeight.BOLD, color=color)],
-                    alignment=ft.MainAxisAlignment.CENTER,
-                ),
-                on_click=open_row,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            border_radius=12,
+            padding=ft.Padding(12, 12, 12, 12),
+            on_click=open_row,
+            ink=True,
+            content=ft.Row(
+                [
+                    leading,
+                    ft.Column(
+                        [
+                            # no max_lines/ellipsis here on purpose — long
+                            # titles and episode names wrap instead of being
+                            # cut off.
+                            ft.Text(entry["title"], weight=ft.FontWeight.W_500),
+                            ft.Text(what, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                            ft.Text(entry["date"], size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                        ],
+                        spacing=4,
+                        expand=True,
+                    ),
+                    countdown_badge,
+                ],
+                spacing=14,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
         )
 
@@ -581,6 +616,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
                 if user.get("is_premium")
                 else DEFAULT_EPISODE_LABEL_STYLE
             )
+            countdown_colors_state["colors"] = user.get("countdown_colors") if user.get("is_premium") else None
         except Exception:
             log_api_failure(_log, "could not refresh episode label style — using free default")
         key = cache_key()
@@ -618,7 +654,9 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         # not just when cache_set_changed sees different entries
         style_changed = episode_style_state["style"] != episode_style_state["rendered"]
         episode_style_state["rendered"] = episode_style_state["style"]
-        changed = api.cache_set_changed(key, entries) or style_changed
+        colors_changed = countdown_colors_state["colors"] != countdown_colors_state["rendered"]
+        countdown_colors_state["rendered"] = countdown_colors_state["colors"]
+        changed = api.cache_set_changed(key, entries) or style_changed or colors_changed
         if latest["token"] is not token:
             return  # a newer click superseded this fetch — its own render wins
 

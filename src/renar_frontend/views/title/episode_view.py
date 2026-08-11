@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/07/28 13:09:48.905741
+Revised: 2026/08/11 09:36:15.735679
 
 Episode detail page: still image, synopsis, guest cast and comments.
 
@@ -23,6 +23,7 @@ from views.title.episode_still_picker import open_episode_still_picker
 from views.title.mark_earlier_dialog import open_mark_earlier_dialog, open_unmark_later_dialog
 from views.title.people_row import build_people_row
 from views.title.rating_dialog import open_rating_dialog
+from views.title.rating_widget import clamp_rating, rating_icon_button
 from views.ui import back_button, backdrop_banner, corner_edit_button, loading_row, make_notifier, run_action
 
 _log = logging.getLogger(__name__)
@@ -330,7 +331,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                 )
 
             def rate(e):
-                def save(value: int):
+                def save(value: int | None):
                     def on_rated():
                         state["watch"] = {
                             **(state["watch"] or {}),
@@ -350,7 +351,10 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                     )
 
                 open_rating_dialog(
-                    page, _("Rate {name}").format(name=ep["name"]), (state["watch"] or {}).get("rating"), save
+                    page,
+                    _("Rate {name}").format(name=ep["name"]),
+                    clamp_rating((state["watch"] or {}).get("rating")),
+                    save,
                 )
 
             def do_rewatch(e):
@@ -369,7 +373,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                     on_success=on_rewatched,
                 )
 
-            rating = (watch or {}).get("rating")
+            rating = clamp_rating((watch or {}).get("rating"))
             rewatch_count = (watch or {}).get("rewatch_count") or 0
             # Long-pressing the checkmark once watched logs a rewatch
             # (badge shows the count), same as the season-list rows — no
@@ -395,12 +399,9 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             actions_row = [check_btn]
             if watch is not None:
                 actions_row.append(
-                    ft.IconButton(
-                        icon=ft.Icons.STAR if rating else ft.Icons.STAR_BORDER,
-                        icon_color=ft.Colors.PRIMARY if rating else ft.Colors.ON_SURFACE_VARIANT,
-                        icon_size=26,
-                        badge=str(rating) if rating else None,
-                        tooltip=_("Your rating: {rating}/10").format(rating=rating) if rating else _("Rate"),
+                    rating_icon_button(
+                        rating,
+                        tooltip=_("Your rating: {rating}/100").format(rating=rating) if rating else _("Rate"),
                         on_click=rate,
                     )
                 )

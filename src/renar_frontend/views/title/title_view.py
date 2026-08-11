@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/07/28 12:30:46.034113
+Revised: 2026/08/11 09:36:15.650188
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -24,6 +24,8 @@ from views.title.mark_earlier_dialog import open_mark_earlier_dialog, open_unmar
 from views.title.people_row import build_people_row
 from views.title.poster_picker import open_poster_picker
 from views.title.rating_dialog import open_rating_dialog
+from views.title.rating_widget import clamp_rating, make_rating_arc_shapes, rating_badges_row, rating_icon_button
+from views.title.rewatch_widget import open_rewatch_history_dialog, rewatch_icon_button
 from views.ui import (
     back_button,
     backdrop_banner,
@@ -52,6 +54,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         "details": {},
         "credits": {},
         "ratings": {},
+        "rewatch_count": 0,
     }
 
     body = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=18)
@@ -102,15 +105,14 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
     # ---------- ratings summary ----------
 
     def apply_summary(s: dict):
+        # overall_rating and rewatch_count aren't repeated here anymore —
+        # they're shown as labels right under grade_btn/rewatch_show_btn.
+        state["rewatch_count"] = s.get("rewatch_count") or 0
         parts = []
-        if s.get("overall_rating"):
-            parts.append(_("Your grade {rating}/10").format(rating=s["overall_rating"]))
         if s.get("episode_avg"):
-            parts.append(_("Episodes {avg}/10 ({n} rated)").format(avg=s["episode_avg"], n=s["rated_episodes"]))
+            parts.append(_("Episodes {avg}/100 ({n} rated)").format(avg=s["episode_avg"], n=s["rated_episodes"]))
         if s.get("combined_score"):
-            parts.append(_("Combined ★ {score}").format(score=s["combined_score"]))
-        if s.get("rewatch_count"):
-            parts.append(_("Rewatched {n}×").format(n=s["rewatch_count"]))
+            parts.append(_("Combined: {score}").format(score=s["combined_score"]))
         summary_text.value = " · ".join(parts) if parts else ""
         summary_text.visible = bool(parts)
 
@@ -182,6 +184,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         def on_rewatched():
             apply_summary(holder["s"])
+            apply_item_status(holder["s"])
             notify(_('Marked "{title}" as rewatched').format(title=display_title()))
             page.update()
 
@@ -194,26 +197,16 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             on_success=on_rewatched,
         )
 
-    def undo_rewatch_show(e):
-        # Long-press counterpart to rewatch_show: undoes one rewatch at a
-        # time. No client-side count to gate on here — the backend 404s
-        # ("No rewatch to undo") when there's nothing to remove, same as
-        # any other error surfaced through notify().
-        holder: dict = {}
-
-        def on_undone():
-            apply_summary(holder["s"])
-            notify(_('Undid the last rewatch of "{title}"').format(title=display_title()))
+    def rewatch_history_show(e):
+        # Long-press counterpart to rewatch_show: opens the full history
+        # instead of blindly undoing the latest, so a specific rewatch can
+        # be removed rather than only ever the most recent one.
+        def on_changed(summary: dict):
+            apply_summary(summary)
+            apply_item_status(summary)
             page.update()
 
-        run_action(
-            page,
-            api,
-            lambda: holder.__setitem__("s", api.undo_rewatch(state["item"]["id"])),
-            on_error=lambda msg: notify(msg, error=True),
-            unreachable_msg=_("Cannot reach server"),
-            on_success=on_undone,
-        )
+        open_rewatch_history_dialog(page, api, state["item"]["id"], display_title(), None, None, on_changed)
 
     # ---------- episodes (TV shows — browsable even when not tracked) ----------
 
@@ -320,7 +313,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 # (badge shows the count) instead of a third icon button
                 # crowding the row — tap keeps its one job (toggle watched).
                 check_btn = ft.IconButton(icon_size=24, visible=bool(item), tooltip=_("Mark watched"))
-                rate_btn = ft.IconButton(icon_size=20, visible=bool(item), tooltip=_("Rate"))
+                rate_btn = rating_icon_button(None, visible=bool(item), tooltip=_("Rate"))
                 # Plain episode number, no "E" prefix — the badge itself
                 # already reads as "this is the episode index" from its
                 # shape/position, so the letter was redundant. Doubles (with
@@ -347,11 +340,9 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     else:
                         check_btn.tooltip = _("Tap to unmark · long-press to log a rewatch")
                     check_btn.badge = str(rw) if rw else None
-                    rating = (w or {}).get("rating")
-                    rate_btn.icon = ft.Icons.STAR if rating else ft.Icons.STAR_BORDER
-                    rate_btn.icon_color = ft.Colors.PRIMARY if rating else ft.Colors.ON_SURFACE_VARIANT
-                    rate_btn.badge = str(rating) if rating else None
-                    rate_btn.tooltip = _("Your rating: {rating}/10").format(rating=rating) if rating else _("Rate")
+                    rating = clamp_rating((w or {}).get("rating"))
+                    rate_btn.content.shapes = make_rating_arc_shapes(rating)
+                    rate_btn.tooltip = _("Your rating: {rating}/100").format(rating=rating) if rating else _("Rate")
                     rate_btn.disabled = w is None
                     number_badge.bgcolor = (
                         ft.Colors.with_opacity(0.16, ft.Colors.PRIMARY) if w else ft.Colors.SURFACE_CONTAINER_HIGHEST
@@ -544,7 +535,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     )
 
                 def rate(e):
-                    def save(value: int):
+                    def save(value: int | None):
                         holder: dict = {}
 
                         def on_rated():
@@ -574,7 +565,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     open_rating_dialog(
                         page,
                         _("Rate {name}").format(name=f"{ep['episode']}. {ep['name']}"),
-                        (row_state["w"] or {}).get("rating"),
+                        clamp_rating((row_state["w"] or {}).get("rating")),
                         save,
                     )
 
@@ -859,15 +850,21 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 )
                 for g in genres
             ],
-            wrap=True,
+            scroll=ft.ScrollMode.AUTO,
             spacing=6,
-            run_spacing=6,
+        )
+
+        # Runtime is shown on its own, right before the overview, rather than
+        # folded into facts_text with the rest — see body.controls below.
+        runtime = details.get("runtime_minutes") or source.get("runtime_minutes")
+        runtime_text = ft.Text(
+            f"{runtime} min" if media_type() == "film" else f"~{runtime} min/ep" if runtime else "",
+            size=13,
+            color=ft.Colors.ON_SURFACE_VARIANT,
+            visible=bool(runtime),
         )
 
         facts = []
-        runtime = details.get("runtime_minutes") or source.get("runtime_minutes")
-        if runtime:
-            facts.append(f"{runtime} min" if media_type() == "film" else f"~{runtime} min/ep")
         if details.get("total_seasons"):
             facts.append(
                 _("{seasons} seasons · {episodes} episodes").format(
@@ -886,20 +883,33 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         facts_text = ft.Text(" · ".join(facts), size=13, color=ft.Colors.ON_SURFACE_VARIANT, visible=bool(facts))
 
         vote = details.get("vote_average") or cat.get("vote_average")
+        vote_count = details.get("vote_count") or cat.get("vote_count") or 0
         ratings = state["ratings"]
-        score_chips = []
-        if ratings.get("average"):
-            score_chips.append(
-                ft.Text(
-                    _("★ {avg}/10 Renar · {count} ratings").format(avg=ratings["average"], count=ratings["count"]),
-                    size=13,
-                    weight=ft.FontWeight.W_600,
-                    color=ft.Colors.PRIMARY,
-                )
-            )
+        renar_avg = ratings.get("average")
+        renar_count = ratings.get("count") or 0
+        # Build (source, value) pairs in display order: Overall, Renar, TMDB.
+        # A future source is just another pair appended here — no other change.
+        badge_pairs: list[tuple[str | None, int | float | None, str | None]] = []
+        if renar_avg and vote:
+            # Weighted by how many votes actually back each source, so a
+            # score from 5000 TMDB voters isn't diluted 50/50 against
+            # Renar's average from a handful of users (or vice versa).
+            total_votes = renar_count + vote_count
+            if total_votes > 0:
+                overall = (float(renar_avg) * renar_count + float(vote) * vote_count) / total_votes
+            else:
+                overall = (float(renar_avg) + float(vote)) / 2
+            badge_pairs.append(("overall", round(overall), None))
+        if renar_avg:
+            # count is context for this specific badge, so it rides as a
+            # tooltip on it — a bare "N ratings" floating next to the row
+            # had no visible link to which badge it was about.
+            renar_tip = _("{count} ratings").format(count=renar_count) if renar_count else None
+            badge_pairs.append(("renar", renar_avg, renar_tip))
         if vote:
-            score_chips.append(ft.Text(f"TMDB {vote}", size=12, color=ft.Colors.ON_SURFACE_VARIANT))
-        scores_row = ft.Row(score_chips, spacing=14, visible=bool(score_chips))
+            badge_pairs.append(("tmdb", vote, None))
+        scores_row = rating_badges_row(page, badge_pairs)
+        scores_row.visible = bool(badge_pairs)
 
         # ---------- tracking: what the viewer has done with it ----------
         if item:
@@ -918,27 +928,38 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 open_rating_dialog(
                     page,
                     _("Rate {name}").format(name=display_title()),
-                    item.get("rating"),
+                    clamp_rating(item.get("rating")),
                     lambda v: patch_item({"rating": v}, needs_summary=True),
                 )
 
-            grade_btn = ft.IconButton(
-                icon=ft.Icons.STAR if item.get("rating") else ft.Icons.STAR_BORDER,
-                icon_color=ft.Colors.PRIMARY if item.get("rating") else None,
-                badge=str(item["rating"]) if item.get("rating") else None,
-                tooltip=(
-                    _("Your rating: {rating}/10").format(rating=item["rating"]) if item.get("rating") else _("Rate")
-                ),
+            rw_count = state.get("rewatch_count") or 0
+            item_rating = clamp_rating(item.get("rating"))
+            grade_btn = rating_icon_button(
+                item_rating,
+                tooltip=(_("Your rating: {rating}/100").format(rating=item_rating) if item_rating else _("Rate")),
                 on_click=rate_show,
+                label=str(item_rating) if item_rating else _("Rate"),
             )
-            rewatch_show_btn = ft.IconButton(
-                ft.Icons.REPLAY,
-                tooltip=_("Tap to log a rewatch · long-press to undo the last one"),
+            rewatch_show_btn = rewatch_icon_button(
+                rw_count,
+                tooltip=_("Tap to log a rewatch · long-press to see/remove past rewatches"),
                 on_click=rewatch_show,
-                on_long_press=undo_rewatch_show,
+                on_long_press=rewatch_history_show,
+                label=_("{n}×").format(n=rw_count) if rw_count else _("Rewatch"),
+            )
+            status_box = ft.Container(
+                content=status_dd,
+                bgcolor=ft.Colors.SURFACE,
+                border_radius=10,
+                padding=6,
             )
             action_controls = [
-                ft.Row([status_dd, grade_btn, rewatch_show_btn], alignment=ft.MainAxisAlignment.START, spacing=8)
+                ft.Row(
+                    [status_box, grade_btn, rewatch_show_btn],
+                    alignment=ft.MainAxisAlignment.START,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=12,
+                ),
             ]
 
             if item["media_type"] == "tv_show" and item.get("total_episodes"):
@@ -1028,21 +1049,17 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 )
             )
 
-        # Contained in its own card only once it's a real tracking dashboard
-        # (status/grade/rewatch/progress) — the plain "add to library" row
-        # for an untracked title doesn't need the visual weight of a card.
-        tracking_area = (
-            ft.Container(content=action_area, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, border_radius=12, padding=14)
-            if item
-            else action_area
-        )
+        # No outer card here: status/grade/rewatch each carry their own box
+        # now, so a second enclosing card behind all three just looked like
+        # a box unifying boxes — action_area is used as-is.
+        tracking_area = action_area
 
         info_column = [
             genre_chips,
             facts_text,
-            scores_row,
-            ft.Container(height=10, visible=bool(genre_chips.controls or facts_text.visible or scores_row.visible)),
             tracking_area,
+            ft.Container(height=10, visible=bool(genre_chips.controls or facts_text.visible or scores_row.visible)),
+            scores_row,
         ]
         if backdrop:
             # poster + title already live inside the banner above; this block
@@ -1064,6 +1081,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         cast = state["credits"].get("cast") or []
         directors = state["credits"].get("directors") or []
         body.controls = ([backdrop] if backdrop else []) + [header]
+        if runtime_text.visible:
+            body.controls += [runtime_text]
         if overview:
             body.controls += [section(_("Overview"))]
             if tagline:

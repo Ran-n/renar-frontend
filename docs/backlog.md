@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/08/02 20:35:00.200349 )
+[//]: # (+ Revised: 	2026/08/11 17:57:16.895425 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -17,7 +17,7 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
 
 ## Flagged during 2026-07-21 full sweep, not fixed (owner decision needed)
 
-- **[Blocking for 1.0] `image_disk_cache.py` uses SHA-256, not blake3, for local cache
+- **[Future] `image_disk_cache.py` uses SHA-256, not blake3, for local cache
   filenames.** See renar-backend's `docs/design-decisions.md` ("Frontend
   disk cache keys: SHA-256 of the URL, not the server's blake3 hash") for
   the full reasoning — left as SHA-256 because `blake3` has no published
@@ -93,6 +93,49 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
   whole_show`, `mark_earlier_gap`/`mark_later_gap`) still use the old
   `refresh_item_status()` full refetch, since no single API response covers
   a multi-episode change.
+
+- **[Future] Home progress indicator: persistent season/series tag, not just color.**
+  Currently the two progress values (season, series/show) are distinguished
+  only by color (`home_season_color`/`home_series_color`, picked in
+  `home_progress_style_view.py`) — nothing labels which fill is which if the
+  user can't recall the color mapping, picks two similar colors, or is
+  colorblind. Requested: an always-visible short tag ("S"/"Se" or
+  "Season"/"Series") on each of the three indicator styles
+  (`views/home/home_view.py`'s `progress_control()` dispatch, rings/capsule/
+  chips), independent of color.
+
+  Feasibility per style (all rendered via `_ring_badge`/`_capsule_bar`/
+  `_percent_chips` in `home_view.py:70-215`):
+  - **Chips** (`_percent_chips`/`_chip`, line 186): easiest fit. Each chip
+    is already a `dot + "NN%"` text pill with room to spare at 10px font; a
+    1-2 letter prefix ("S 50%"/"Se 32%") adds width but no structural
+    change — straightforward.
+  - **Capsule bar** (`_capsule_bar`, line 152): hardest fit. The two bands
+    are only 3-4px tall each (`height=8` hero/`6` row, split in half when
+    both values are present) — far too thin for inline text at either
+    band's own height, so "one label on top of the other, matching each
+    band's height" isn't legible at that scale. Workable alternative: a
+    single small 2-line label column ("S"/"Se") to the left of the whole
+    pill, sized to the pill's *full* height, not literally aligned to each
+    3-4px band.
+  - **Rings** (`_ring_badge`, line 70): concentric, 48px hero/34px row —
+    the row size in particular is very tight. The inner ring's hollow
+    center is currently empty and could hold one label (season, since it's
+    the inner ring); there's no equivalent empty spot for the outer/series
+    label without extending outside the badge's own bounding box. "Season
+    centered inside, series as a caption above the badge" is geometrically
+    plausible for the hero context (backdrop space above) but risks
+    colliding with the title/meta text in the row context, where vertical
+    space is already tight.
+
+  **Better alternative worth weighing**: tagging every single indicator
+  repeats the same two words across potentially dozens of Home cards —
+  noise, not information, once the mapping's been learned once. A one-time
+  legend (small "● Season  ● Series" swatch row using the user's actual
+  chosen colors) shown once per Home section, instead of tagging every
+  card, teaches the same mapping without the repetition. Worth deciding
+  between "tag every indicator" and "legend once per section" before
+  implementing either.
 
 ## Next iteration: new trackable media types
 
@@ -201,17 +244,57 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
   all render fine. Needs investigation: missing poster URL from the API, a
   failed image fetch, or no configured fallback image for that state.
 
-- **[Blocking for 1.0] Upcoming view's poster doesn't match the premium user's selected
-  poster.** `upcoming_view.py`'s `tile()` renders each row's leading image via
-  `poster_image(api, entry.get("poster_url"), ft.Icons.MOVIE)` — the default
-  poster from `/upcoming`'s response — with no apparent path for a premium
-  user's chosen alternate poster to override it, unlike wherever else in the
-  app that selection is honored. Not yet investigated: whether `/upcoming`
-  needs to start returning the user's selected poster (backend-side, see
-  `renar-backend/docs/backlog.md`) or the frontend has the data and simply
-  isn't using it here.
+- **[Blocking for 1.0] Search input's clear ("x") icon always shows, even when empty.**
+  It should only appear once there's text to clear.
+
+- **[Blocking for 1.0] Hex color field visually updates to a preset's hex code when that
+  preset is clicked, even though it shouldn't.** Not yet re-confirmed fixed
+  on-device (needs an APK test pass) — three rounds of fixes applied so
+  far, all in `views/ui.py`'s `color_picker_with_hex`/`hex_field_with_
+  swatch`/`color_swatch_row`/`color_swatch`/`hex_color_field`, shared by
+  `home_progress_style_view.py`, `appearance_colors_view.py`'s status/pill
+  tabs, and `custom_theme_builder_view.py`'s seed/rainbow/accent/theme-role
+  rows:
+  1. No Python code path ever wrote to the `TextField`'s value on a swatch
+     click (confirmed via file-based debug logging across two earlier
+     attempts, before this backlog entry existed) — ruled out as the cause.
+  2. The wrapping "Colors"/"Countdown pill" card container was being torn
+     down and rebuilt from scratch on every single color pick (a fresh
+     `ft.Container` reparenting the *same* picker objects), because the
+     pick handler called a full-page `render()` reassigning `content.
+     controls` wholesale. Fixed in `home_progress_style_view.py` and
+     `appearance_colors_view.py`'s pill tab: the card is now built once and
+     never reconstructed; picks only touch a separate live-preview subtree.
+  3. None of `color_swatch`/`color_swatch_row`/`hex_color_field`/`hex_
+     field_with_swatch` ever set an explicit Flutter `key` on any control,
+     leaving the client with no stable identity to reconcile against when
+     nearby siblings update — the standard cause of a Flutter client
+     conflating two different widgets' state. Fixed: every swatch, the hex
+     field, and its dot now get a stable `key` derived from what they
+     represent, threaded through a new `key_prefix` parameter from every
+     call site.
+  4. `hex_color_field`'s own `on_change` never called `page.update()` on
+     its valid-digits branch (only the empty/invalid branches did) — so
+     `hex_field_with_swatch`'s dot-preview changes made while typing sat
+     unflushed on the Python side until some *later*, unrelated pick
+     finally called `page.update()` and swept them up together with that
+     pick's own changes, batching multiple sibling-control patches within
+     the same swatch `Wrap` into one client update. Fixed: `page.update()`
+     now always fires at the end of `on_change`, so typing never leaves
+     dirty state for a later pick to batch alongside its own.
 
 ## Features
+
+- **[Blocking for 1.0] Allow rating a title again after each rewatch, and keep history.**
+  Currently only the latest grade is stored/shown. A rewatch can change your
+  opinion (e.g. "ok" first time, "wow" second time), so let users assign a
+  new rating per rewatch instead of only overwriting the single value. The
+  latest rating stays the one shown as the title's headline score (it's the
+  most relevant), but past ratings should remain visible as a history, and
+  each entry (including the current one) should stay editable like today.
+  Needs backend support (rating tied to a rewatch/watch-through, not just
+  the title) — check renar-backend's `docs/backlog.md` for the matching
+  entry or add one.
 
 - **[Future] Ranking view only has one metric to show; no badges yet.** UI half of
   the backend entry in renar-backend's `docs/backlog.md`.
@@ -244,7 +327,7 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
 
 ## Login / register screen (`views/auth/auth_views.py`)
 
-- **[Blocking for 1.0] Registration needs a phone number field and confirmation code step.**
+- **[Future] Registration needs a phone number field and confirmation code step.**
   UI half of the backend entry in renar-backend's `docs/backlog.md`:
   there's no phone number field in the register form at all today. Once
   the backend supports it, the frontend needs a phone input (with
@@ -264,7 +347,7 @@ side.
 
 ## Planned features
 
-- **[Blocking for 1.0] Diary view — chronological watch/activity log.** A Letterboxd-style
+- **[Future] Diary view — chronological watch/activity log.** A Letterboxd-style
   diary: reverse-chronological log of everything watched/completed, with the
   date marked. No equivalent today (`stats_activity_view.py` is a chart, not
   a log). Minimum shape: flat list of watch events (film/episode title,
@@ -272,7 +355,7 @@ side.
   new backend endpoint (e.g. `GET /diary`) and a new frontend view. See
   `renar-backend/docs/backlog.md`.
 
-- **[Blocking for 1.0] Chronological comments view.** The existing comments thread
+- **[Future] Chronological comments view.** The existing comments thread
   (`views/title/comments_widget.py`) renders in the order the server returns
   them. Add a sort toggle (oldest first / newest first). Backend needs
   `?sort=asc|desc` on `GET /media/{id}/comments`; frontend adds a toggle in
@@ -280,11 +363,15 @@ side.
 
 - **[Blocking for 1.0] Reviews.** A Reviews section alongside Comments on the title page:
   longer, more considered write-ups distinct from the casual comment thread.
-  Frontend: new section on the title page (review composer + reviews list),
-  optionally a structured rating alongside the text. See
-  `renar-backend/docs/backlog.md` for the backend side.
+  **Restricted feature (2026-08-11 reassessment): not open to all users** —
+  only a whitelisted set of reviewers can post one; needs the frontend to
+  gate the composer accordingly (hide/disable for non-whitelisted users, not
+  just a backend-side 403). Frontend: new section on the title page (review
+  composer + reviews list, whitelist-gated), optionally a structured rating
+  alongside the text. See `renar-backend/docs/backlog.md` for the backend
+  side.
 
-- **[Blocking for 1.0] Configurable library page size (premium).** `_PAGE_SIZE` is hardcoded
+- **[Future] Configurable library page size (premium).** `_PAGE_SIZE` is hardcoded
   to `60` in `library_view.py`. Allow premium users to change items per page
   in the Library (premium-gated, visually dimmed/locked for free users).
   Persisted locally or server-side. Passed as `limit` param to
@@ -304,14 +391,14 @@ side.
   New `GOOGLE_CLIENT_ID` / `APPLE_*` entries in `.env.example`. See
   `renar-backend/docs/backlog.md` for the matching backend-side work.
 
-- **[Blocking for 1.0] Recommendation feed.** Endless-scroll personalized feed (swipe through
+- **[Future] Recommendation feed.** Endless-scroll personalized feed (swipe through
   recommendations). Depends on backend taste-inferer/recommendation endpoint.
   New feed view with implicit signal capture (dwell time, skip) and explicit
   capture (like/save/dismiss) per card. See `renar-backend/docs/backlog.md`.
 
 ## Monetization (parked)
 
-- **[Blocking for 1.0] Payment processor decision: Paddle.** Premium-access
+- **[Future] Payment processor decision: Paddle.** Premium-access
   subscriptions will be sold via **Paddle**, not Stripe. Paddle is
   merchant-of-record, so it handles EU VAT/tax compliance automatically —
   avoids the tax-filing burden Stripe would leave on the project as a
@@ -369,13 +456,13 @@ Renar, subdomain is `renar.breren.com`.
   safely — losing it blocks future updates to the same listing. Google
   Play Console account ($25 one-time) not created yet.
 
-- **[Blocking for 1.0 if iOS ships alongside Android] iOS build has no verified path.** `flet build ipa` needs Xcode, i.e.
+- **[Future] iOS build has no verified path.** `flet build ipa` needs Xcode, i.e.
   macOS (or a macOS CI runner like Codemagic/GitHub Actions) — not
   confirmed available. Apple Developer Program account ($99/yr) not
   created yet. Worth confirming a build path exists before assuming an
   App Store release is scoped the same as the Android one.
 
-- **[Blocking for 1.0] Web build isn't hosted anywhere yet.** `flet-web` is already wired for
+- **[Future] Web build isn't hosted anywhere yet.** `flet-web` is already wired for
   local `flet run --web`/`serve_web.py` (see the dependency-group comment
   in `pyproject.toml:24-32`), but `flet build web` output has never been
   deployed. Needs a static host behind `renar.breren.com` pointed at the

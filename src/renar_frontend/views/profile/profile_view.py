@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/08/02 17:30:26.843630
+Revised: 2026/08/05 13:46:48.083935
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -580,6 +580,12 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                         ),
                     ),
                     tile(
+                        ft.Icons.TUNE_OUTLINED,
+                        _("Colors & styles"),
+                        lambda e: page.navigate("/appearance-colors"),
+                        subtitle=None if state["premium"] else _("Unlock custom colors with Premium"),
+                    ),
+                    tile(
                         ft.Icons.NUMBERS_OUTLINED,
                         _("Episode label"),
                         lambda e: page.navigate("/episode-label-style"),
@@ -589,12 +595,6 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                             else _("Unlock more styles with Premium")
                         ),
                     ),
-                    tile(
-                        ft.Icons.COLOR_LENS_OUTLINED,
-                        _("Status colors"),
-                        lambda e: page.navigate("/library-status-colors"),
-                        subtitle=None if state["premium"] else _("Unlock custom colors with Premium"),
-                    ),
                     switch_tile(
                         ft.Icons.PLAY_CIRCLE_OUTLINE,
                         _("Continue-watching hero"),
@@ -603,7 +603,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                         lambda v: (api.update_profile(home_hero_enabled=v), api.cache_invalidate("home")),
                     ),
                     switch_tile(
-                        ft.Icons.TRANSLATE,
+                        ft.Icons.SUBTITLES_OUTLINED,
                         _("Show original titles"),
                         _("Always show each title in its original language instead of yours."),
                         user.get("show_original_titles", False),

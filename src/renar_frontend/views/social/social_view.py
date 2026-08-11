@@ -17,6 +17,7 @@ from branding import avatar, badge_icon, username_controls
 from i18n import tr
 from media_labels import status_verb
 from views.lazy_list import fill_chunked
+from views.title.rating_widget import mini_arc_badge
 from views.ui import handle_401, loading_row, make_follow_button, make_notifier, open_user_profile, poster_image
 
 _log = logging.getLogger(__name__)
@@ -40,14 +41,24 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def feed_tile(entry: dict) -> ft.Card:
         verb = _(status_verb(entry))
-        detail_parts = []
+        text_parts = []
         if entry["media_type"] == "tv_show" and entry.get("episodes_watched"):
             total = f"/{entry['total_episodes']}" if entry.get("total_episodes") else ""
-            detail_parts.append(_("{eps}{total} eps").format(eps=entry["episodes_watched"], total=total))
-        if entry.get("rating"):
-            detail_parts.append(f"★ {entry['rating']}/10")
+            text_parts.append(_("{eps}{total} eps").format(eps=entry["episodes_watched"], total=total))
         leading = poster_image(api, entry.get("poster_url"), ft.Icons.MOVIE, width=40, height=60, border_radius=4)
         badge = badge_icon(entry, size=14, _=_)
+
+        # Build subtitle: text parts + optional arc rating badge + date fallback.
+        sub_controls: list[ft.Control] = []
+        if text_parts:
+            sub_controls.append(ft.Text(" · ".join(text_parts), size=12, color=ft.Colors.ON_SURFACE_VARIANT))
+        if entry.get("rating"):
+            if sub_controls:
+                sub_controls.append(ft.Text(" · ", size=12, color=ft.Colors.ON_SURFACE_VARIANT))
+            sub_controls.append(mini_arc_badge(page, entry["rating"]))
+        if not sub_controls:
+            sub_controls.append(ft.Text(entry["updated_at"][:10], size=12, color=ft.Colors.ON_SURFACE_VARIANT))
+        subtitle_widget = ft.Row(sub_controls, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER)
 
         return ft.Card(
             content=ft.ListTile(
@@ -68,7 +79,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
                         ft.Text(f" {verb} {entry['title']}", size=14, weight=ft.FontWeight.W_500, expand=True),
                     ],
                 ),
-                subtitle=ft.Text(" · ".join(detail_parts) or entry["updated_at"][:10]),
+                subtitle=subtitle_widget,
                 on_click=lambda e, uid=entry["user_id"]: open_user_profile(page, uid),
             )
         )

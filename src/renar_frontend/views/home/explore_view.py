@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/07/31 00:26:06.175690
+Revised: 2026/08/04 08:15:27.273522
 
 Explore view: trending/popular films & shows (TMDB), one-tap add.
 """
@@ -18,6 +18,7 @@ from branding import animated_logo
 from i18n import get_lang, tr
 from views.lazy_list import fill_chunked
 from views.nav import build_navbar
+from views.title.rating_widget import compact_rating_chip
 from views.ui import handle_401, home_button, make_notifier, poster_image
 
 _log = logging.getLogger(__name__)
@@ -79,6 +80,10 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         "feed": "trending",
         "library_keys": set(),
         "library_keys_loaded": False,
+        # {(media_type, tmdb_id): {"average": int, "count": int}} — Renar's
+        # own community rating per result, batched once per load() instead
+        # of one /media/ratings call per card.
+        "renar_ratings": {},
     }
     grid = ft.GridView(expand=True, max_extent=150, child_aspect_ratio=0.52, spacing=10, run_spacing=10)
     loading = animated_logo(24, page=page)
@@ -214,13 +219,19 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             icon_size=40,
             expand=True,
         )
-        rating_badge = (
-            ft.Text(f"★ {r['vote_average']}", size=11, color=ft.Colors.PRIMARY)
-            if r.get("vote_average")
-            else ft.Text("", size=11)
-        )
-
         media_type = r.get("media_type", state["media_type"])
+        renar_rating = state["renar_ratings"].get((media_type, r.get("tmdb_id")))
+        if renar_rating:
+            count = renar_rating.get("count") or 0
+            tip = _("Renar · {count} ratings").format(count=count) if count else None
+            rating_badge = compact_rating_chip(page, renar_rating["average"], tooltip=tip)
+        elif r.get("vote_average"):
+            vote_count = r.get("vote_count") or 0
+            tip = _("TMDB · {count} votes").format(count=vote_count) if vote_count else "TMDB"
+            rating_badge = compact_rating_chip(page, r["vote_average"], tooltip=tip)
+        else:
+            rating_badge = ft.Container()
+
         already_added = item_key(r, media_type) in state["library_keys"]
         add_button = ft.IconButton(
             ft.Icons.CHECK_CIRCLE if already_added else ft.Icons.ADD_CIRCLE_OUTLINE,
@@ -313,6 +324,26 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             results.extend(items)
         return results
 
+    def _load_renar_ratings(results: list[dict]) -> dict:
+        """{(media_type, tmdb_id): {"average", "count"}} for every result
+        that has a tmdb_id, one batched request per media_type present
+        instead of one /media/ratings call per card."""
+        by_type: dict[str, list[int]] = {}
+        for r in results:
+            tmdb_id = r.get("tmdb_id")
+            if tmdb_id:
+                by_type.setdefault(r.get("media_type", state["media_type"]), []).append(tmdb_id)
+        ratings: dict[tuple[str, int], dict] = {}
+        for media_type, tmdb_ids in by_type.items():
+            try:
+                batch = api.title_ratings_batch(media_type, tmdb_ids)
+            except Exception:
+                log_api_failure(_log, "could not load renar ratings for explore results")
+                continue
+            for tmdb_id_str, data in batch.items():
+                ratings[(media_type, int(tmdb_id_str))] = data
+        return ratings
+
     # newest load wins: rapid tab/feed clicks fire overlapping fetches, and
     # without this a slow stale response would repaint over a newer one
     latest = {"token": None}
@@ -386,8 +417,13 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             notify(_("Cannot reach server"), error=True)
             page.update()
             return
+        renar_ratings_thread = threading.Thread(
+            target=lambda: state.update(renar_ratings=_load_renar_ratings(results)), daemon=True
+        )
+        renar_ratings_thread.start()
         if key_load_thread is not None:
             key_load_thread.join()  # so result_card's "already added" check sees it
+        renar_ratings_thread.join()  # so result_card's badge picks the Renar rating over TMDB's
         changed = api.cache_set_changed(key, results)
         if latest["token"] is not token:
             return  # a newer click superseded this fetch — its own render wins

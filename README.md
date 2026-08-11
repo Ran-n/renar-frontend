@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/07 13:28:52.220753 )
-[//]: # (+ Revised: 	2026/07/18 19:41:56.268960 )
+[//]: # (+ Revised: 	2026/08/05 22:02:56.254928 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Renar Frontend
@@ -17,14 +17,19 @@ Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000
 - **Explore** — TMDB trending/popular feeds and search for films/shows, one-tap add
 - **Social** — activity feed, find & follow users, view their profiles/libraries,
   comments with likes on every title
-- **Ratings** — grade shows/films 1-10, rate individual episodes; shows get a
+- **Ratings** — grade shows/films 1-100, rate individual episodes; shows get a
   combined score (average of your overall grade and your episode average)
-- **Upcoming** — countdowns to next episodes and film premieres of tracked titles
+- **Upcoming** — countdowns to next episodes and film premieres of tracked
+  titles, with an independent premium-customizable accent color for each of
+  the four countdown-pill tiers (today/tomorrow, this week, later, past)
 - **Home** — "continue watching" screen: a featured hero card for the most
   recent in-progress title (backdrop art, two-ring progress badge for
   season + series progress) and a compact list of everything else in progress;
-  progress-style setting (rings / capsule bar / percent) and premium color
-  pickers live in a separate style-picker screen
+  progress-style setting (rings / capsule bar / percent chips) and its
+  season/series accent colors live on their own screen, with a live full-size
+  preview and a distinct radio-dot mark per style so browsing options never
+  writes anything by itself; Upcoming's per-tier countdown-pill colors and
+  Library's per-status colors live on a separate tabbed screen
 - **Stats** — TV Time-style watch time overview with drill-down detail pages:
   recent activity + streaks + weekday breakdown, full genre breakdown, full
   rating distribution, most-watched shows ranking, and a leaderboard (ranking
@@ -34,8 +39,10 @@ Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000
 - **Premium** — avatar ring color and username color pickers, verified-badge
   request flow, custom posters/backdrops (TMDB alternate or upload) and
   custom episode stills (TMDB alternate) on owned library entries; progress
-  ring accent colors for the Home screen; per-status library card accent
-  colors; episode label style picker (free `1×05`, premium `S01E05` /
+  ring accent colors for the Home screen; independent accent colors for each
+  Upcoming countdown-pill tier; per-status library card accent colors; every
+  color picker takes a palette swatch or a typed hex code; episode label
+  style picker (free `1×05`, premium `S01E05` /
   localized / verbose); free accounts see every control dimmed and locked with
   a link to the premium page, the backend is the actual enforcement
 - **Account** — persistent login across restarts (token stored in the OS

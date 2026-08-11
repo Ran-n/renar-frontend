@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/08/02 18:29:29.052760
+Revised: 2026/08/05 21:48:04.345173
 
 HTTP client for the Renar backend API.
 """
@@ -583,6 +583,17 @@ class ApiClient:
             json={"season": season, "episode": episode},
         )
 
+    def list_rewatch_events(self, item_id: int, season: int | None = None, episode: int | None = None) -> list[dict]:
+        params = {}
+        if season is not None:
+            params["season"] = season
+        if episode is not None:
+            params["episode"] = episode
+        return self._request("GET", f"/media/{item_id}/rewatch-events", params=params)
+
+    def delete_rewatch_event(self, item_id: int, event_id: int) -> dict:
+        return self._request("DELETE", f"/media/{item_id}/rewatch-events/{event_id}")
+
     def title_ratings(self, media_type: str, tmdb_id: int | None, title: str) -> dict:
         params = {"media_type": media_type}
         if tmdb_id:
@@ -590,6 +601,12 @@ class ApiClient:
         else:
             params["title"] = title
         return self._request("GET", "/media/ratings", params=params)
+
+    def title_ratings_batch(self, media_type: str, tmdb_ids: list[int]) -> dict:
+        """Renar average+count for many tmdb_ids at once, keyed by tmdb_id
+        as a string. Used by Explore's result grid so it doesn't fire one
+        /media/ratings request per card."""
+        return self._request("POST", "/media/ratings/batch", json={"media_type": media_type, "tmdb_ids": tmdb_ids})
 
     # ---------- social ----------
 
@@ -640,6 +657,7 @@ class ApiClient:
         name_color=_UNSET,
         home_season_color=_UNSET,
         home_series_color=_UNSET,
+        countdown_colors=_UNSET,
         status_colors=_UNSET,
     ) -> dict:
         payload = {}
@@ -651,6 +669,9 @@ class ApiClient:
             payload["home_season_color"] = home_season_color
         if home_series_color is not self._UNSET:
             payload["home_series_color"] = home_series_color
+        if countdown_colors is not self._UNSET:
+            # {"urgent": "#hex"} sets one tier, {"urgent": None} clears it
+            payload["countdown_colors"] = countdown_colors
         if status_colors is not self._UNSET:
             # {"watching": "#hex"} sets one status, {"watching": None} clears it
             payload["status_colors"] = status_colors

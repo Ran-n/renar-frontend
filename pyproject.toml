@@ -1,6 +1,6 @@
 [project]
 name = "renar-frontend"
-version = "0.12.0"
+version = "0.13.0"
 description = "Flet app (desktop, web and mobile) for Renar — your personal media tracker."
 readme = "README.md"
 authors = [{ name = "Ran#" }]
@@ -103,15 +103,30 @@ desaturate_tinted_to_grayscale_ios = true
 adaptive_icon_background = "#222222"
 adaptive_icon_monochrome = "../../src/renar_frontend/assets/icon-monochrome.png"
 
-# The OS-level launch splash (static image, can't animate — main.py's first
-# paint hands off to branding.pulsing_logo() the instant Flutter can render,
-# for the animated part). Colors are the app's own default theme's bg0
-# (Gruvbox light/dark from branding/themes.py — GRUVBOX_LIGHT/GRUVBOX, not
-# separately invented ones) since this has to be picked before Python (and
-# so the actual saved theme) is even running. main.py's own splash reads
-# the real saved theme instead, so an account on a non-default theme (Nord,
-# Dracula, ...) sees one visible color swap at that hand-off — inherent to
-# not being able to know the saved theme pre-Python, not a bug.
+# The OS-level launch splash (static image, can't animate, can't read
+# SharedPreferences or run any code at all — this is baked into the OS's
+# own launch-screen resource at build time, shown before the Flutter engine
+# and its plugin channels exist, let alone Python). Colors are deliberately
+# theme-neutral (plain Material light/dark greys), not any specific saved
+# theme's palette (was Gruvbox's bg0 — GRUVBOX_LIGHT/GRUVBOX from
+# branding/themes.py — until an account on a different theme found the
+# hand-off jarring: a distinctly-tinted screen swapping to a differently-
+# tinted one). This is the one loading layer that's a genuinely hard
+# constraint, not a choice — launcher.py's _patch_loading_page() (the very
+# next layer, running as real Dart code once the Flutter engine is up)
+# *can* read the saved theme via SharedPreferences and does, so it renders
+# in the real theme and main.py's own splash hands off to it without a
+# second visible re-skin. This neutral flash is real but brief: gone the
+# instant Flutter's engine spins up, well before that.
+#
+# Literally the same values as launcher.py's _LOADING_PAGE_BG_LIGHT/DARK
+# (Material's own "no seed" default) — not independently chosen greys. Any
+# theme with no explicit bgcolor of its own (every built-in seed-only theme,
+# every custom theme) has loading_page.dart fall back to that same constant,
+# so for that common case the one unavoidable flash above is the only
+# transition: without this match, that fallback screen would itself be a
+# second, subtly different grey, adding a redundant flash of its own on top
+# of the genuinely unavoidable one.
 #
 # This has to be the flat `tool.flet.splash.*` key `flet build`'s own
 # customize_splash_images() actually reads (mirrors --splash-color/
@@ -128,8 +143,8 @@ adaptive_icon_monochrome = "../../src/renar_frontend/assets/icon-monochrome.png"
 # splash_dark.* against `dark_color` (the dark background, icon.png's pale-
 # mark variant) — see find_platform_image() in flet_cli's build_base.py.
 [tool.flet.splash]
-color = "#fbf1c7"
-dark_color = "#282828"
+color = "#fffbfe"
+dark_color = "#141218"
 
 [build-system]
 requires = ["hatchling"]

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:30:14.250068
-Revised: 2026/07/21 09:51:29.177951
+Revised: 2026/08/05 13:46:47.714832
 
 Episode label style: pick how season/episode numbers are shown next to
 episode titles (Upcoming, Title, Episode) — e.g. "1×05" vs "S01E05" vs

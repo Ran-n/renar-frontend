@@ -17,6 +17,7 @@ from i18n import tr
 from media_labels import TYPE_ICONS, status_label
 from views.lazy_list import fill_chunked
 from views.stats.stats_shared import format_watch_time
+from views.title.rating_widget import mini_arc_badge
 from views.ui import back_button, handle_401, loading_row, make_follow_button, make_notifier, poster_image
 
 _log = logging.getLogger(__name__)
@@ -30,14 +31,18 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
     notify = make_notifier(page)
 
     def item_card(item: dict) -> ft.Card:
-        subtitle = [_(status_label(item["media_type"], item["status"], item.get("show_status")))]
+        text_parts = [_(status_label(item["media_type"], item["status"], item.get("show_status")))]
         if item.get("year"):
-            subtitle.append(str(item["year"]))
+            text_parts.append(str(item["year"]))
         if item["media_type"] == "tv_show" and item.get("episodes_watched"):
             total = f"/{item['total_episodes']}" if item.get("total_episodes") else ""
-            subtitle.append(_("{eps}{total} eps").format(eps=item["episodes_watched"], total=total))
+            text_parts.append(_("{eps}{total} eps").format(eps=item["episodes_watched"], total=total))
+        sub_controls: list[ft.Control] = [ft.Text(" · ".join(text_parts), size=12, color=ft.Colors.ON_SURFACE_VARIANT)]
         if item.get("rating"):
-            subtitle.append(f"★ {item['rating']}/10")
+            sub_controls += [
+                ft.Text(" · ", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                mini_arc_badge(page, item["rating"]),
+            ]
         leading = poster_image(
             api,
             item.get("poster_url"),
@@ -50,7 +55,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             content=ft.ListTile(
                 leading=leading,
                 title=ft.Text(item["title"], weight=ft.FontWeight.W_500),
-                subtitle=ft.Text(" · ".join(subtitle)),
+                subtitle=ft.Row(sub_controls, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER),
             )
         )
 

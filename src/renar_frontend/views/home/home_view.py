@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/07/28 13:35:28.496804
+Revised: 2026/08/05 14:07:30.545384
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -34,7 +34,7 @@ _log = logging.getLogger(__name__)
 _APPBAR_HEIGHT = 56
 _BOTTOM_BAR_HEIGHT = 80
 _BODY_VERTICAL_MARGIN = 6 + 12  # Container top padding + bottom safety cushion
-_HERO_HEIGHT = 190
+_HERO_HEIGHT = 216
 _LABEL_HEIGHT = 24  # "ALSO IN PROGRESS" container
 _ROW_HEIGHT = 76  # continuing_row: 60 poster + 8+8 padding
 _FOOTER_HEIGHT = 40  # "See full library" button
@@ -136,6 +136,7 @@ def _ring_badge(season_progress, show_progress, season_color, series_color, size
         width=size,
         height=size,
         border_radius=size / 2,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         bgcolor=ft.Colors.with_opacity(0.55, ft.Colors.BLACK) if backed else None,
         blur=6 if backed else None,
         border=(
@@ -235,6 +236,253 @@ def progress_control(style: str, season_progress, show_progress, season_color: s
     )
 
 
+def render_hero_card(
+    api: ApiClient,
+    _,
+    *,
+    title: str,
+    meta_bits: list[str],
+    backdrop_url: str | None,
+    poster_url: str | None,
+    media_type: str,
+    is_favorite: bool,
+    style: str,
+    season_progress: float | None,
+    show_progress: float | None,
+    season_color: str,
+    series_color: str,
+    status_color: str,
+    watch_label: str,
+    on_click=None,
+    on_poster_click=None,
+    on_watch_click=None,
+) -> ft.Container:
+    """The featured "continue watching" card: backdrop art, corner poster,
+    CONTINUE badge, title/meta, progress indicator, watch-next button.
+
+    Module-level (not a `home_view()` closure) so `home_progress_style_view`
+    can render its own style-picker preview with this exact function instead
+    of a separate lookalike mockup — the two can't visually drift apart if
+    there's only one implementation. Callbacks default to None for that
+    preview use: a `None` handler still renders identically to a wired one
+    (Flet controls don't dim/grey out for a missing `on_click`), just
+    without the click/ink response, which is correct for a non-interactive
+    preview card."""
+    art = poster_image(
+        api,
+        backdrop_url or poster_url,
+        TYPE_ICONS.get(media_type, ft.Icons.APPS),
+        width=None,
+        height=None,
+        border_radius=0,
+        size="w780",
+        icon_size=40,
+        expand=True,
+    )
+    corner_poster = poster_image(api, poster_url, TYPE_ICONS.get(media_type, ft.Icons.APPS), width=44, height=66)
+    progress_ctrl = progress_control(style, season_progress, show_progress, season_color, series_color, context="hero")
+    # "rings" is a compact badge that sits over the empty backdrop space
+    # beside the corner poster; capsule/chips are full-width strips that
+    # belong in the bottom text column instead (see below).
+    ring_badge = progress_ctrl if style == "rings" else None
+    strip_ctrl = progress_ctrl if style != "rings" else None
+
+    return ft.Container(
+        height=_HERO_HEIGHT,
+        border_radius=16,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        on_click=on_click,
+        ink=on_click is not None,
+        content=ft.Stack(
+            [
+                ft.Container(content=art, top=0, left=0, right=0, bottom=0),
+                ft.Container(
+                    gradient=ft.LinearGradient(
+                        begin=ft.Alignment.TOP_CENTER,
+                        end=ft.Alignment.BOTTOM_CENTER,
+                        colors=[
+                            ft.Colors.with_opacity(0, ft.Colors.BLACK),
+                            ft.Colors.with_opacity(0.9, ft.Colors.BLACK),
+                        ],
+                        stops=[0.3, 1.0],
+                    ),
+                    top=0,
+                    left=0,
+                    right=0,
+                    bottom=0,
+                ),
+                ft.Container(
+                    content=corner_poster,
+                    top=12,
+                    left=12,
+                    border_radius=10,
+                    clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                    on_click=on_poster_click,
+                    ink=on_poster_click is not None,
+                ),
+                ft.Container(content=ring_badge, top=21, left=68) if ring_badge is not None else ft.Container(),
+                ft.Container(
+                    content=ft.Row(
+                        [
+                            ft.Icon(ft.Icons.FAVORITE, size=16, color=ft.Colors.ERROR)
+                            if is_favorite
+                            else ft.Container(),
+                            ft.Container(
+                                content=ft.Text(
+                                    _("CONTINUE"),
+                                    size=10,
+                                    weight=ft.FontWeight.W_800,
+                                    color=ft.Colors.BLACK,
+                                ),
+                                bgcolor=status_color,
+                                border_radius=999,
+                                padding=ft.Padding(left=9, right=9, top=4, bottom=4),
+                            ),
+                        ],
+                        spacing=6,
+                    ),
+                    top=12,
+                    right=12,
+                ),
+                ft.Container(
+                    left=14,
+                    right=14,
+                    bottom=14,
+                    content=ft.Column(
+                        [
+                            ft.Text(
+                                title,
+                                size=17,
+                                weight=ft.FontWeight.W_800,
+                                color=ft.Colors.WHITE,
+                                max_lines=1,
+                                overflow=ft.TextOverflow.ELLIPSIS,
+                            ),
+                            ft.Text(
+                                " · ".join(meta_bits),
+                                size=12,
+                                color=ft.Colors.WHITE_70,
+                                max_lines=1,
+                                overflow=ft.TextOverflow.ELLIPSIS,
+                            )
+                            if meta_bits
+                            else ft.Container(),
+                            ft.Container(content=strip_ctrl, padding=ft.Padding(top=4, bottom=8))
+                            if strip_ctrl is not None
+                            else ft.Container(height=6),
+                            ft.Row(
+                                [
+                                    ft.Container(
+                                        content=ft.Row(
+                                            [
+                                                ft.Icon(ft.Icons.CHECK, size=14, color=ft.Colors.BLACK),
+                                                ft.Text(
+                                                    watch_label,
+                                                    size=12,
+                                                    weight=ft.FontWeight.W_800,
+                                                    color=ft.Colors.BLACK,
+                                                ),
+                                            ],
+                                            spacing=6,
+                                            tight=True,
+                                        ),
+                                        bgcolor=status_color,
+                                        border_radius=999,
+                                        padding=ft.Padding(left=14, right=14, top=8, bottom=8),
+                                        on_click=on_watch_click,
+                                        ink=on_watch_click is not None,
+                                    ),
+                                ],
+                                alignment=ft.MainAxisAlignment.END,
+                            ),
+                        ],
+                        spacing=2,
+                        tight=True,
+                    ),
+                ),
+            ],
+            expand=True,
+        ),
+    )
+
+
+def render_continuing_row(
+    api: ApiClient,
+    *,
+    title: str,
+    meta: str,
+    poster_url: str | None,
+    media_type: str,
+    is_favorite: bool,
+    style: str,
+    season_progress: float | None,
+    show_progress: float | None,
+    season_color: str,
+    series_color: str,
+    watch_tooltip: str,
+    on_click=None,
+    on_poster_click=None,
+    on_watch_click=None,
+) -> ft.Container:
+    """The compact "also in progress" row. See `render_hero_card` for why
+    this is module-level and how the `on_*` defaults double as the
+    non-interactive preview mode."""
+    art = ft.Container(
+        content=poster_image(api, poster_url, TYPE_ICONS.get(media_type, ft.Icons.APPS), width=40, height=60),
+        border_radius=6,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        on_click=on_poster_click,
+        ink=on_poster_click is not None,
+    )
+    progress_ctrl = progress_control(style, season_progress, show_progress, season_color, series_color, context="row")
+    title_row: list[ft.Control] = [
+        ft.Text(
+            title,
+            size=13,
+            weight=ft.FontWeight.W_600,
+            max_lines=1,
+            overflow=ft.TextOverflow.ELLIPSIS,
+            expand=True,
+        ),
+    ]
+    if is_favorite:
+        title_row.append(ft.Icon(ft.Icons.FAVORITE, size=13, color=ft.Colors.ERROR))
+    content_column: list[ft.Control] = [
+        ft.Row(title_row, spacing=4),
+        ft.Text(
+            meta,
+            size=11,
+            color=ft.Colors.ON_SURFACE_VARIANT,
+            max_lines=1,
+            overflow=ft.TextOverflow.ELLIPSIS,
+        ),
+    ]
+    row_children = [art]
+    if style == "rings":
+        # rings render as a badge next to the poster, not inside the text column
+        if progress_ctrl is not None:
+            row_children.append(progress_ctrl)
+    elif progress_ctrl is not None:
+        content_column.append(ft.Container(content=progress_ctrl, padding=ft.Padding(top=5)))
+    row_children.append(ft.Column(content_column, spacing=2, expand=True))
+    row_children.append(
+        ft.IconButton(
+            ft.Icons.CHECK_CIRCLE_OUTLINE,
+            icon_color=ft.Colors.PRIMARY,
+            tooltip=watch_tooltip,
+            on_click=on_watch_click,
+        )
+    )
+    return ft.Container(
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+        border_radius=10,
+        padding=8,
+        on_click=on_click,
+        ink=on_click is not None,
+        content=ft.Row(row_children, spacing=10),
+    )
+
+
 def home_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     notify = make_notifier(page)
@@ -287,23 +535,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
 
     def hero_card(item: dict, on_watched) -> ft.Container:
-        art = poster_image(
-            api,
-            item.get("backdrop_url") or item.get("poster_url"),
-            TYPE_ICONS.get(item["media_type"], ft.Icons.APPS),
-            width=None,
-            height=None,
-            border_radius=0,
-            size="w780",
-            icon_size=40,
-            expand=True,
-        )
-        corner_poster = poster_image(
-            api, item.get("poster_url"), TYPE_ICONS.get(item["media_type"], ft.Icons.APPS), width=44, height=66
-        )
         se = next_episode_label(item, prefs["episode_style"], page)
-        meta_bits = [b for b in (se, item.get("next_episode_name")) if b]
-        status_color = accents(page)["yellow"]
         show_progress = (
             min(1.0, (item.get("episodes_watched") or 0) / item["total_episodes"])
             if item.get("total_episodes")
@@ -314,144 +546,29 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
             if item.get("next_season_total_episodes")
             else None
         )
-        season_color = prefs["season_color"] or accents(page)["yellow"]
-        series_color = prefs["series_color"] or accents(page)["blue"]
-        progress_ctrl = progress_control(
-            prefs["style"], season_progress, show_progress, season_color, series_color, context="hero"
-        )
-        # "rings" is a compact badge that sits over the empty backdrop space
-        # beside the corner poster; capsule/chips are full-width strips that
-        # belong in the bottom text column instead (see below).
-        ring_badge = progress_ctrl if prefs["style"] == "rings" else None
-        strip_ctrl = progress_ctrl if prefs["style"] != "rings" else None
-
-        return ft.Container(
-            height=190,
-            border_radius=16,
-            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        return render_hero_card(
+            api,
+            _,
+            title=item["title"],
+            meta_bits=[b for b in (se, item.get("next_episode_name")) if b],
+            backdrop_url=item.get("backdrop_url"),
+            poster_url=item.get("poster_url"),
+            media_type=item["media_type"],
+            is_favorite=bool(item.get("is_favorite")),
+            style=prefs["style"],
+            season_progress=season_progress,
+            show_progress=show_progress,
+            season_color=prefs["season_color"] or accents(page)["yellow"],
+            series_color=prefs["series_color"] or accents(page)["blue"],
+            status_color=accents(page)["yellow"],
+            watch_label=_("Mark as watched") if item["media_type"] == "film" else _("Mark next episode watched"),
             on_click=lambda e: open_item(item),
-            ink=True,
-            content=ft.Stack(
-                [
-                    ft.Container(content=art, top=0, left=0, right=0, bottom=0),
-                    ft.Container(
-                        gradient=ft.LinearGradient(
-                            begin=ft.Alignment.TOP_CENTER,
-                            end=ft.Alignment.BOTTOM_CENTER,
-                            colors=[
-                                ft.Colors.with_opacity(0, ft.Colors.BLACK),
-                                ft.Colors.with_opacity(0.9, ft.Colors.BLACK),
-                            ],
-                            stops=[0.3, 1.0],
-                        ),
-                        top=0,
-                        left=0,
-                        right=0,
-                        bottom=0,
-                    ),
-                    ft.Container(
-                        content=corner_poster,
-                        top=12,
-                        left=12,
-                        border_radius=10,
-                        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-                        on_click=lambda e: open_detail(item["id"]),
-                        ink=True,
-                    ),
-                    ft.Container(content=ring_badge, top=21, left=68) if ring_badge is not None else ft.Container(),
-                    ft.Container(
-                        content=ft.Row(
-                            [
-                                ft.Icon(ft.Icons.FAVORITE, size=16, color=ft.Colors.ERROR)
-                                if item.get("is_favorite")
-                                else ft.Container(),
-                                ft.Container(
-                                    content=ft.Text(
-                                        _("CONTINUE"),
-                                        size=10,
-                                        weight=ft.FontWeight.W_800,
-                                        color=ft.Colors.BLACK,
-                                    ),
-                                    bgcolor=status_color,
-                                    border_radius=999,
-                                    padding=ft.Padding(left=9, right=9, top=4, bottom=4),
-                                ),
-                            ],
-                            spacing=6,
-                        ),
-                        top=12,
-                        right=12,
-                    ),
-                    ft.Container(
-                        left=14,
-                        right=14,
-                        bottom=14,
-                        content=ft.Column(
-                            [
-                                ft.Text(
-                                    item["title"],
-                                    size=17,
-                                    weight=ft.FontWeight.W_800,
-                                    color=ft.Colors.WHITE,
-                                    max_lines=1,
-                                    overflow=ft.TextOverflow.ELLIPSIS,
-                                ),
-                                ft.Text(" · ".join(meta_bits), size=12, color=ft.Colors.WHITE_70)
-                                if meta_bits
-                                else ft.Container(),
-                                ft.Container(content=strip_ctrl, padding=ft.Padding(top=4, bottom=8))
-                                if strip_ctrl is not None
-                                else ft.Container(height=6),
-                                ft.Row(
-                                    [
-                                        ft.Container(
-                                            content=ft.Row(
-                                                [
-                                                    ft.Icon(ft.Icons.CHECK, size=14, color=ft.Colors.BLACK),
-                                                    ft.Text(
-                                                        _("Mark as watched")
-                                                        if item["media_type"] == "film"
-                                                        else _("Mark next episode watched"),
-                                                        size=12,
-                                                        weight=ft.FontWeight.W_800,
-                                                        color=ft.Colors.BLACK,
-                                                    ),
-                                                ],
-                                                spacing=6,
-                                                tight=True,
-                                            ),
-                                            bgcolor=status_color,
-                                            border_radius=999,
-                                            padding=ft.Padding(left=14, right=14, top=8, bottom=8),
-                                            on_click=lambda e: watch_next_episode(item, on_watched),
-                                            ink=True,
-                                        ),
-                                    ],
-                                    alignment=ft.MainAxisAlignment.END,
-                                ),
-                            ],
-                            spacing=2,
-                            tight=True,
-                        ),
-                    ),
-                ],
-                expand=True,
-            ),
+            on_poster_click=lambda e: open_detail(item["id"]),
+            on_watch_click=lambda e: watch_next_episode(item, on_watched),
         )
 
     def continuing_row(item: dict, on_watched) -> ft.Container:
         se = next_episode_label(item, prefs["episode_style"], page)
-        ep_name = item.get("next_episode_name")
-        meta = " · ".join(b for b in (se, ep_name) if b)
-        art = ft.Container(
-            content=poster_image(
-                api, item.get("poster_url"), TYPE_ICONS.get(item["media_type"], ft.Icons.APPS), width=40, height=60
-            ),
-            border_radius=6,
-            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-            on_click=lambda e: open_detail(item["id"]),
-            ink=True,
-        )
         show_progress = (
             min(1.0, (item.get("episodes_watched") or 0) / item["total_episodes"])
             if item.get("total_episodes")
@@ -462,56 +579,22 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
             if item.get("next_season_total_episodes")
             else None
         )
-        title_row: list[ft.Control] = [
-            ft.Text(
-                item["title"],
-                size=13,
-                weight=ft.FontWeight.W_600,
-                max_lines=1,
-                overflow=ft.TextOverflow.ELLIPSIS,
-                expand=True,
-            ),
-        ]
-        if item.get("is_favorite"):
-            title_row.append(ft.Icon(ft.Icons.FAVORITE, size=13, color=ft.Colors.ERROR))
-        content_column: list[ft.Control] = [
-            ft.Row(title_row, spacing=4),
-            ft.Text(
-                meta,
-                size=11,
-                color=ft.Colors.ON_SURFACE_VARIANT,
-                max_lines=1,
-                overflow=ft.TextOverflow.ELLIPSIS,
-            ),
-        ]
-        season_color = prefs["season_color"] or accents(page)["yellow"]
-        series_color = prefs["series_color"] or accents(page)["blue"]
-        progress_ctrl = progress_control(
-            prefs["style"], season_progress, show_progress, season_color, series_color, context="row"
-        )
-        row_children = [art]
-        if prefs["style"] == "rings":
-            # rings render as a badge next to the poster, not inside the text column
-            if progress_ctrl is not None:
-                row_children.append(progress_ctrl)
-        elif progress_ctrl is not None:
-            content_column.append(ft.Container(content=progress_ctrl, padding=ft.Padding(top=5)))
-        row_children.append(ft.Column(content_column, spacing=2, expand=True))
-        row_children.append(
-            ft.IconButton(
-                ft.Icons.CHECK_CIRCLE_OUTLINE,
-                icon_color=ft.Colors.PRIMARY,
-                tooltip=_("Mark as watched") if item["media_type"] == "film" else _("Watched next episode"),
-                on_click=lambda e: watch_next_episode(item, on_watched),
-            )
-        )
-        return ft.Container(
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-            border_radius=10,
-            padding=8,
+        return render_continuing_row(
+            api,
+            title=item["title"],
+            meta=" · ".join(b for b in (se, item.get("next_episode_name")) if b),
+            poster_url=item.get("poster_url"),
+            media_type=item["media_type"],
+            is_favorite=bool(item.get("is_favorite")),
+            style=prefs["style"],
+            season_progress=season_progress,
+            show_progress=show_progress,
+            season_color=prefs["season_color"] or accents(page)["yellow"],
+            series_color=prefs["series_color"] or accents(page)["blue"],
+            watch_tooltip=_("Mark as watched") if item["media_type"] == "film" else _("Watched next episode"),
             on_click=lambda e: open_item(item),
-            ink=True,
-            content=ft.Row(row_children, spacing=10),
+            on_poster_click=lambda e: open_detail(item["id"]),
+            on_watch_click=lambda e: watch_next_episode(item, on_watched),
         )
 
     # "Continue-watching hero" preference (Profile → Home) — off falls back

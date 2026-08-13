@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/10 18:25:42.810938
-Revised: 2026/07/21 09:51:28.025271
+Revised: 2026/08/13 13:50:36.761499
 
 Premium settings: subscription status, live style preview, the ring/name
 color pickers (palette comes from the server) and the verified-badge
@@ -21,7 +21,7 @@ from api_client import ApiClient, ApiError, log_api_failure
 from branding import avatar, badge_icon, display_user, premium_icon, username_controls
 from i18n import tr
 from views.image_position_dialog import open_position_dialog
-from views.ui import handle_401, image_file_picker, loading_row, make_notifier, run_action
+from views.ui import handle_401, image_file_picker, loading_row, make_notifier, run_action, sync_own_settings
 
 BACKGROUND_ASPECT = 1280 / 480  # matches BACKGROUND_MAX in the backend's auth router
 
@@ -372,6 +372,15 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
             content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
             page.update()
             return
+        # Every mutating action on this page (`pick_ring`/`pick_name`/
+        # `apply_background`/remove background) routes back through this
+        # same `load()` on success rather than applying its own response
+        # locally — so syncing here once, right after the fetch that's
+        # about to render, covers all of them: the `settings_changed` echo
+        # that PATCH triggers (see `sync_own_settings`'s docstring) would
+        # otherwise land as a second, redundant `reload_views()` shortly
+        # after this page has already re-rendered with the same data.
+        sync_own_settings(page, user)
         fill(user, palette)
 
     view = ft.View(

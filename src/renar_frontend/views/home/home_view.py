@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/08/05 14:07:30.545384
+Revised: 2026/08/13 13:50:36.622427
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -283,11 +283,29 @@ def render_hero_card(
     progress_ctrl = progress_control(style, season_progress, show_progress, season_color, series_color, context="hero")
     # "rings" is a compact badge that sits over the empty backdrop space
     # beside the corner poster; capsule/chips are full-width strips that
-    # belong in the bottom text column instead (see below).
-    ring_badge = progress_ctrl if style == "rings" else None
-    strip_ctrl = progress_ctrl if style != "rings" else None
+    # belong in the bottom text column instead (see below). Both slots are
+    # always-present `ft.Container`s (not a ternary swapping the whole
+    # container in/out) so `set_progress_colors` below has a stable object
+    # to reassign `.content` on regardless of style — recoloring never has
+    # to touch (and thereby flash/rebuild) the rest of this card, which is
+    # otherwise identical between two colors.
+    ring_slot = ft.Container(content=progress_ctrl if style == "rings" else None, top=21, left=68)
+    strip_slot = (
+        ft.Container(content=progress_ctrl, padding=ft.Padding(top=4, bottom=8))
+        if style != "rings"
+        else ft.Container(height=6)
+    )
 
-    return ft.Container(
+    def set_progress_colors(new_season_color: str, new_series_color: str) -> None:
+        new_ctrl = progress_control(
+            style, season_progress, show_progress, new_season_color, new_series_color, context="hero"
+        )
+        if style == "rings":
+            ring_slot.content = new_ctrl
+        else:
+            strip_slot.content = new_ctrl
+
+    card = ft.Container(
         height=_HERO_HEIGHT,
         border_radius=16,
         clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
@@ -320,7 +338,7 @@ def render_hero_card(
                     on_click=on_poster_click,
                     ink=on_poster_click is not None,
                 ),
-                ft.Container(content=ring_badge, top=21, left=68) if ring_badge is not None else ft.Container(),
+                ring_slot,
                 ft.Container(
                     content=ft.Row(
                         [
@@ -367,9 +385,7 @@ def render_hero_card(
                             )
                             if meta_bits
                             else ft.Container(),
-                            ft.Container(content=strip_ctrl, padding=ft.Padding(top=4, bottom=8))
-                            if strip_ctrl is not None
-                            else ft.Container(height=6),
+                            strip_slot,
                             ft.Row(
                                 [
                                     ft.Container(
@@ -404,6 +420,8 @@ def render_hero_card(
             expand=True,
         ),
     )
+    card.data = {"set_progress_colors": set_progress_colors}
+    return card
 
 
 def render_continuing_row(
@@ -435,6 +453,23 @@ def render_continuing_row(
         ink=on_poster_click is not None,
     )
     progress_ctrl = progress_control(style, season_progress, show_progress, season_color, series_color, context="row")
+    # Stable slots (see `render_hero_card`'s matching comment) so
+    # `set_progress_colors` below can recolor without touching the poster,
+    # title, or meta text — only relevant when `progress_ctrl` is even
+    # present; a plain, no-progress item never gets a slot at all, same as
+    # before this wrapped the raw control.
+    ring_slot = ft.Container(content=progress_ctrl)
+    strip_slot = ft.Container(content=progress_ctrl, padding=ft.Padding(top=5))
+
+    def set_progress_colors(new_season_color: str, new_series_color: str) -> None:
+        new_ctrl = progress_control(
+            style, season_progress, show_progress, new_season_color, new_series_color, context="row"
+        )
+        if style == "rings":
+            ring_slot.content = new_ctrl
+        else:
+            strip_slot.content = new_ctrl
+
     title_row: list[ft.Control] = [
         ft.Text(
             title,
@@ -461,9 +496,9 @@ def render_continuing_row(
     if style == "rings":
         # rings render as a badge next to the poster, not inside the text column
         if progress_ctrl is not None:
-            row_children.append(progress_ctrl)
+            row_children.append(ring_slot)
     elif progress_ctrl is not None:
-        content_column.append(ft.Container(content=progress_ctrl, padding=ft.Padding(top=5)))
+        content_column.append(strip_slot)
     row_children.append(ft.Column(content_column, spacing=2, expand=True))
     row_children.append(
         ft.IconButton(
@@ -473,7 +508,7 @@ def render_continuing_row(
             on_click=on_watch_click,
         )
     )
-    return ft.Container(
+    row = ft.Container(
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
         border_radius=10,
         padding=8,
@@ -481,6 +516,8 @@ def render_continuing_row(
         ink=on_click is not None,
         content=ft.Row(row_children, spacing=10),
     )
+    row.data = {"set_progress_colors": set_progress_colors}
+    return row
 
 
 def home_view(page: ft.Page, api: ApiClient) -> ft.View:

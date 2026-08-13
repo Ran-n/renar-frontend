@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:47:01.453992
-Revised: 2026/08/11 17:56:39.328967
+Revised: 2026/08/13 13:50:36.485007
 
 Home progress style: pick how the per-item progress indicator on Home looks
 (rings / capsule bar / percent chips). A compact 3-way selector applies the
@@ -23,7 +23,7 @@ from branding import premium_icon
 from branding.themes import DEFAULT_PROGRESS_STYLE, PROGRESS_STYLES, accents
 from i18n import tr
 from views.home.home_view import render_continuing_row, render_hero_card
-from views.ui import color_picker_with_hex, handle_401, loading_row, make_notifier, run_action
+from views.ui import color_picker_with_hex, handle_401, loading_row, make_notifier, run_action, sync_own_settings
 
 _log = logging.getLogger(__name__)
 
@@ -139,6 +139,7 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
 
             def on_synced():
                 api.cache_invalidate("home")
+                sync_own_settings(page, result["user"])
                 fill(result["user"], palette)
 
             run_action(
@@ -244,33 +245,39 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
             state (which swatch/hex-field is "active") this optimistic
             update exists to preserve across picks.
 
-            Calls `update_preview()` + `page.update()` directly rather than
-            `render()` — `render()` also reassigns `content.controls`,
-            which stands the Colors card up as a new sibling next to the
-            preview on every pick. See `colors_card`'s comment below for why
-            that reconstruction, not any Python-side write to the field, was
-            the actual cause of the hex field showing the wrong text."""
+            Calls `recolor_preview()` rather than `update_preview()`/
+            `render()` — both of those rebuild the preview cards (or the
+            whole page) from scratch on every pick; see `preview_cards`'s
+            comment above for why a color-only change only ever needs to
+            move the existing cards' own progress-indicator colors."""
             previous_raw = raw_colors[key]
             previous_preview = preview_colors[key]
             raw_colors[key] = color
             preview_colors[key] = color or accents(page)[default_key]
-            update_preview()
-            page.update()
+            recolor_preview()
+            result = {}
+
+            def do_action():
+                result["user"] = api.update_premium_style(**{api_field: color})
+
+            def on_synced():
+                api.cache_invalidate("home")
+                sync_own_settings(page, result["user"])
+
             run_action(
                 page,
                 api,
-                lambda: api.update_premium_style(**{api_field: color}),
+                do_action,
                 on_error=lambda msg: revert_color(key, previous_raw, previous_preview, msg),
                 unreachable_msg=_("Cannot reach server"),
-                on_success=lambda: api.cache_invalidate("home"),
+                on_success=on_synced,
             )
 
         def revert_color(key: str, previous_raw: str | None, previous_preview: str, msg: str):
             raw_colors[key] = previous_raw
             preview_colors[key] = previous_preview
             colors_pickers[key].data["set_value"](previous_raw)
-            update_preview()
-            page.update()
+            recolor_preview()
             notify(msg, error=True)
 
         def pick_season(color):
@@ -333,13 +340,33 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
         # this container removes the churn instead of chasing the artifact.
         colors_card = card(colors_controls, title=_("Colors"))
         preview_column = ft.Column(spacing=10)
+        # The two cards currently sitting in `preview_column`, kept around so
+        # `recolor_preview()` can reach each one's `set_progress_colors()`
+        # hook (see `render_hero_card`/`render_continuing_row` in
+        # home_view.py) instead of asking `update_preview()` to rebuild the
+        # whole card — poster art, gradient, title/meta text and all — for
+        # what's only ever a color change. A full rebuild here was the other
+        # half of the same problem `colors_card` above already fixed:
+        # tearing down and remounting a big chunk of the page on every
+        # single swatch/hex-dot click, which both felt like the screen was
+        # reloading and was itself plausibly still enough churn to trip the
+        # Flutter-side artifact the hex field was showing (docs/backlog.md).
+        preview_cards: dict[str, ft.Container] = {}
 
         def update_preview():
+            """Full (re)build — style actually changed, or this is the
+            first render, so there's no existing card to just recolor."""
             style = preview_style["key"]
-            preview_column.controls = [
-                hero_preview(style, preview_colors["season"], preview_colors["series"]),
-                row_preview(style, preview_colors["season"], preview_colors["series"]),
-            ]
+            preview_cards["hero"] = hero_preview(style, preview_colors["season"], preview_colors["series"])
+            preview_cards["row"] = row_preview(style, preview_colors["season"], preview_colors["series"])
+            preview_column.controls = [preview_cards["hero"], preview_cards["row"]]
+
+        def recolor_preview():
+            """Color-only change — same style, same cards, just the
+            progress indicator's own colors move in place."""
+            for c in preview_cards.values():
+                c.data["set_progress_colors"](preview_colors["season"], preview_colors["series"])
+            page.update()
 
         def render():
             update_preview()

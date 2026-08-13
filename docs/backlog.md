@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/08/11 17:57:16.895425 )
+[//]: # (+ Revised: 	2026/08/13 13:50:35.579827 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -174,31 +174,18 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
 
 ## Startup / loading screen
 
-- **[Blocking for 1.0] Loading screen's breathing animation blinks/flickers at the top/bottom of
-  each cycle.** `branding.pulsing_logo()` (`branding/__init__.py:402`, per
-  the custom-spinner-only convention — no `ft.ProgressRing`) drives the
-  breathe via a self-timed `_loop()`: every `_PULSE_HALF_MS` (900ms) it
-  flips `scale`/`opacity` between rest (`1.0`/`_PULSE_REST_OPACITY`) and
-  grown (`_PULSE_SCALE`/`1.0`) and calls `self.update()`, relying on
-  `animate_scale`/`animate_opacity` (both `ft.Animation(_PULSE_HALF_MS,
-  EASE_IN_OUT)`) to ease between them client-side. Reported as a visible
-  blink right where one half-cycle ends and the next begins — i.e. exactly
-  at the rest/grown turning points, not a random stutter mid-ease. Not yet
-  investigated; candidates: `asyncio.sleep(_PULSE_HALF_MS / 1000)` drifting
-  out of sync with the client-side animation's own duration so the next
-  `update()` lands before the previous ease finishes (cutting it off rather
-  than reversing smoothly), or the loading screen remounting
-  `_PulsingLogo` (re-running `did_mount`) partway through a breath, which
-  would snap `scale`/`opacity` back to their initial values without easing.
-
-- **[Blocking for 1.0] Implemented splash doesn't match the designed artifact.** The
-  black-screen fix (native splash hand-off to `branding.pulsing_logo()` +
-  progress bar in `main.py`) was implemented from the artifact mockup at
-  https://claude.ai/code/artifact/d9abc1de-dd23-4681-9738-b2275cbf6853, but
-  the shipped result diverges from what was designed there — owner flagged
-  it doesn't look like the artifact. Needs a side-by-side review of the
-  artifact vs. the running app to pin down what's actually off (layout,
-  spacing, bar behavior, logo sizing, timing) before deciding on a fix.
+- **[Future] Loading screen briefly blanks before the first real screen
+  appears.** When `main.py` finally navigates, `page.views` stops being empty,
+  Flet drops the loading screen immediately, and the destination view takes a
+  moment to actually render — leaving one short blank. Measured at **215ms**
+  on a Redmi Note 8 Pro, which is unobtrusive, but **3.6s** on the API-34
+  emulator (software GPU), so it is proportional to how slow the device is and
+  would be visible on weak hardware. This is the only gap left in the startup
+  sequence; the screen no longer reloads or duplicates itself. Fixing it needs
+  the loading screen to stay up until the destination's *first frame* is on
+  screen, which Flet has no hook for today — `loading_page.dart` is only
+  rendered while `page.views` is empty, and by the time the view exists Python
+  has already handed off.
 
 ## Bugs
 
@@ -246,42 +233,6 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
 
 - **[Blocking for 1.0] Search input's clear ("x") icon always shows, even when empty.**
   It should only appear once there's text to clear.
-
-- **[Blocking for 1.0] Hex color field visually updates to a preset's hex code when that
-  preset is clicked, even though it shouldn't.** Not yet re-confirmed fixed
-  on-device (needs an APK test pass) — three rounds of fixes applied so
-  far, all in `views/ui.py`'s `color_picker_with_hex`/`hex_field_with_
-  swatch`/`color_swatch_row`/`color_swatch`/`hex_color_field`, shared by
-  `home_progress_style_view.py`, `appearance_colors_view.py`'s status/pill
-  tabs, and `custom_theme_builder_view.py`'s seed/rainbow/accent/theme-role
-  rows:
-  1. No Python code path ever wrote to the `TextField`'s value on a swatch
-     click (confirmed via file-based debug logging across two earlier
-     attempts, before this backlog entry existed) — ruled out as the cause.
-  2. The wrapping "Colors"/"Countdown pill" card container was being torn
-     down and rebuilt from scratch on every single color pick (a fresh
-     `ft.Container` reparenting the *same* picker objects), because the
-     pick handler called a full-page `render()` reassigning `content.
-     controls` wholesale. Fixed in `home_progress_style_view.py` and
-     `appearance_colors_view.py`'s pill tab: the card is now built once and
-     never reconstructed; picks only touch a separate live-preview subtree.
-  3. None of `color_swatch`/`color_swatch_row`/`hex_color_field`/`hex_
-     field_with_swatch` ever set an explicit Flutter `key` on any control,
-     leaving the client with no stable identity to reconcile against when
-     nearby siblings update — the standard cause of a Flutter client
-     conflating two different widgets' state. Fixed: every swatch, the hex
-     field, and its dot now get a stable `key` derived from what they
-     represent, threaded through a new `key_prefix` parameter from every
-     call site.
-  4. `hex_color_field`'s own `on_change` never called `page.update()` on
-     its valid-digits branch (only the empty/invalid branches did) — so
-     `hex_field_with_swatch`'s dot-preview changes made while typing sat
-     unflushed on the Python side until some *later*, unrelated pick
-     finally called `page.update()` and swept them up together with that
-     pick's own changes, batching multiple sibling-control patches within
-     the same swatch `Wrap` into one client update. Fixed: `page.update()`
-     now always fires at the end of `on_change`, so typing never leaves
-     dirty state for a later pick to batch alongside its own.
 
 ## Features
 

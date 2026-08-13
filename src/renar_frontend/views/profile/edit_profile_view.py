@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.097455
-Revised: 2026/07/19 03:24:53.817281
+Revised: 2026/08/13 13:50:36.988210
 
 Edit profile page: avatar with camera badge, name and email fields.
 """
@@ -24,6 +24,7 @@ from views.ui import (
     navigate_safe,
     run_action,
     set_field_error,
+    sync_own_settings,
 )
 
 _log = logging.getLogger(__name__)
@@ -93,6 +94,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         def on_applied():
             set_status(_("Photo updated ✓"))
+            sync_own_settings(page, state["user"])
             build()
 
         run_action(

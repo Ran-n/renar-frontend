@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/08/11 18:02:22.477800 )
+[//]: # (+ Revised: 	2026/08/13 13:51:29.288513 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,44 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.14.0] - 2026-08-13
+
+### Fixed
+
+- Loading screen no longer appears to reload itself partway through a cold
+  start. There were two pixel-identical loading screens — a Dart one covering
+  Python's cold boot and a Python one in `main.py` covering session restore —
+  and the hand-off between them was visible: Flet clears its `isLoading` flag
+  when the client registers (long before Python has painted anything, leaving
+  the screen blank) and then fades a newly-added `View` in over ~300ms.
+  Measured on-device as 190ms of blank followed by a 730ms fade-in of an
+  identical screen. `loading_page.dart` now renders the brand whenever there
+  is no error to show rather than only while `isLoading` is set, and `main.py`
+  paints no splash of its own on Android/iOS, leaving `page.views` empty until
+  the real destination is known — one screen, one transition. Verified by
+  frame-stepping a recorded cold start: 18.2s uninterrupted, single 215ms
+  transition into the app.
+- Desktop/web splash paints before `main()` awaits anything, and takes its
+  colors from a small on-disk cache (`branding/themes.py`'s
+  `cache_splash_colors`/`cached_splash_colors`) written on every theme apply.
+  Reading the saved theme is a client round-trip, so awaiting it first left an
+  empty screen; painting a fallback first instead made MaterialApp animate the
+  correction as a full-screen cross-fade.
+- `pulsing_logo()` and the Dart loading screen derive the breathing mark's
+  phase from the wall clock (same 1800ms cycle, same 24 steps, same cosine
+  curve) instead of from mount time, so the mark no longer restarts its breath
+  when it is remounted.
+
+### Changed
+
+- Android 12+ splash icon (`assets/splash_android.png`/
+  `splash_dark_android.png`) verified on an API-34 emulator — the physical
+  test device is Android 11 and never exercises that code path.
+- `README.md` documents `--tg`, corrects the built APK's filename, and warns
+  against building with a bare `flet build`; `docs/design-decisions.md` gains
+  the on-device verification recipe for startup changes and the list of traps
+  this area has produced.
 
 ## [0.13.0] - 2026-08-11
 

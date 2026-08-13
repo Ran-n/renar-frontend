@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:30:14.250068
-Revised: 2026/08/05 13:46:47.714832
+Revised: 2026/08/13 13:50:36.373904
 
 Episode label style: pick how season/episode numbers are shown next to
 episode titles (Upcoming, Title, Episode) — e.g. "1×05" vs "S01E05" vs
@@ -18,7 +18,7 @@ from api_client import ApiClient, ApiError, log_api_failure
 from branding import premium_icon
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, EPISODE_LABEL_STYLES, format_episode_label
 from i18n import tr
-from views.ui import handle_401, loading_row, make_notifier, run_action
+from views.ui import handle_401, loading_row, make_notifier, run_action, sync_own_settings
 
 _log = logging.getLogger(__name__)
 
@@ -139,6 +139,12 @@ def episode_label_style_view(page: ft.Page, api: ApiClient) -> ft.View:
             content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
             page.update()
             return
+        # Every style pick routes back through this same `load()` on
+        # success (see `choose_style`'s `on_synced`) — syncing here once,
+        # right after the fetch that's about to render, keeps the
+        # `settings_changed` echo that PATCH triggers from landing as a
+        # second, redundant `reload_views()` (see `sync_own_settings`).
+        sync_own_settings(page, user)
         fill(user)
 
     view = ft.View(

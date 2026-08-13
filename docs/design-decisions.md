@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/08/11 13:36:46.644234 )
+[//]: # (+ Revised: 	2026/08/13 13:50:35.719642 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -552,6 +552,104 @@ running it itself; the couple of built-in themes whose accent is a named
 Material color instead of a literal hex (Midnight, Light) fall back to a
 neutral grey bar here, the one case this screen can't resolve.
 
+**Android 12+ needs its own, more padded splash icon.** `assets/splash.png`
+/`splash_dark.png` fill ~85% of their canvas, which is right for a full-bleed
+centrepiece but wrong for API 31+: `windowSplashScreenAnimatedIcon` renders
+into a much smaller, masked area that expects adaptive-icon-style padding, so
+the unpadded mark reads as barely-there. `branding-tools/
+gen_logo_splash_android12.py` generates `assets/splash_android.png`
+/`splash_dark_android.png` with the content at ~60% of canvas, and Flet's
+`customize_splash_images()` picks those up by filename convention
+(`splash_android.*`) and wires them to `flutter_native_splash.android_12.image`
+/`image_dark` automatically.
+
+**Verified** on an API-34 emulator: the native splash draws the padded mark
+centred and clearly legible. Worth recording because it was long-suspected
+broken and is easy to mis-test — the physical test device is Android 11
+(SDK 30), one level below the SplashScreen API, so it takes the
+pre-Android-12 `launch_background.xml` path and exercises none of this. Any
+future check of this needs API 31+ hardware or an emulator.
+
+**The shipped loading screen is the design; this spec is the reference.**
+It was originally built from a mockup hosted as a Claude artifact, and that
+link is dead — the artifact no longer exists, so for a while the backlog
+carried a "doesn't match the design" item measured against something nobody
+could open. Owner confirmed (2026-08-13) the current look is what's wanted, so
+the spec lives here instead of behind a URL that can rot:
+
+- Background: the saved theme's own `bgcolor`, falling back to Material's "no
+  seed" default (`#fffbfe` light / `#141218` dark) for the many themes that
+  carry none.
+- Mark: 72px, centred, breathing (scale 1.0→1.08, cosine, 1800ms cycle, 24
+  baked frames), no opacity ramp.
+- Bar: 130×3px, indeterminate, `year2023` style, in the theme's own "yellow"
+  accent over a 14%-opacity track of the same color.
+- Layout: single centred column, mark above bar, 12px gap, no status text, no
+  percentage, no app name or version.
+
+The bar is deliberately indeterminate and textless: nothing here can honestly
+measure how far along an interpreter cold boot is, so a moving-but-unquantified
+bar is the truthful signal and a percentage would be invented.
+
+**On mobile there is exactly one loading screen, and it is the Dart one.**
+`loading_page.dart` renders the brand whenever there is no *error* to show —
+not only while Flet's `isLoading` is set — and `main.py` paints no splash of
+its own on Android/iOS, leaving `page.views` empty until the real destination
+is known. So the branded screen simply stays up for the whole wait and there
+is exactly one transition, into the app itself.
+
+**Why:** there used to be two — the Dart one covering Python's cold boot,
+then a pixel-identical Python one covering session restore — and the hand-off
+between them was visible. Flet clears `isLoading` the moment the client
+registers, which is long before Python has painted anything, and with no
+views yet Flet renders the loading widget empty; then it fades a
+newly-added `View` in over ~300ms. Measured on-device (Redmi Note 8 Pro,
+Android 11, screen capture stepped frame by frame): **~190ms of blank screen
+followed by a ~730ms fade-in of a screen identical to the one it replaced.**
+That is the "it reloads the loading screen near the end" report. Keying the
+brand off "no error" and dropping the second screen removes both: the same
+capture after the change shows 18.2s of uninterrupted loading screen and a
+single 215ms transition into the app.
+
+**Two traps in that Dart condition.** `message` is not an error channel: while
+`isLoading` is set Flet passes `appStartupScreenMessage` ("Starting Renar…")
+through it, so keying purely off `message == ""` renders that perfectly normal
+status text in the red error box — which is exactly what the first attempt
+shipped to the device did. The condition has to be `isLoading || message ==
+""`. And the widget must keep rendering *after* `isLoading` clears, which is
+the entire point: that window is where the blank used to be.
+
+**Desktop and web still paint their own splash.** `flet run` and the web build
+use a prebuilt client whose `loading_page.dart` is Flet's own, so the patch
+never reaches them and skipping the splash there would leave a genuinely blank
+screen. That splash paints before `main()` awaits anything, for the same
+reason as above, and takes its colors from the cache below.
+
+**The breathing mark is phase-locked to the wall clock on both sides.**
+Neither side derives the breath's phase from how long it has been on screen:
+the Dart side reads `DateTime.now()` and Python's `pulsing_logo()` reads
+`time.time()`, both reducing it modulo the same 1800ms cycle and quantising to
+the same 24 steps `gen_logo_pulse_frames.py` bakes the frame set at, with the
+same cosine curve. Pinned to one absolute clock rather than to their own start
+times, both draw the mark at the same size at any given instant, so the mark
+survives a remount — including the desktop splash's own re-skin — without
+restarting its breath.
+
+**Why:** the Dart side originally ran its own `AnimationController`
+(`repeat(reverse: true)`, a linear ramp) while Python restarted its frame
+playback from frame 0 on mount. This was found while chasing the hand-off
+artifact above and is no longer load-bearing for it — mobile no longer has a
+hand-off at all — but it is kept because the two implementations should draw
+the same animation, and because anything that remounts the mark would
+otherwise visibly restart it. The Dart side also animated opacity (0.88→1.0),
+which the baked frames deliberately don't carry (see `pulsing_logo()`'s
+docstring), so the logo jumped in brightness; that ramp is gone rather than
+reproduced. The Dart side is quantised to the frame set's 24 steps rather than
+drawn continuously for the same reason: drawn smoothly it would sit up to half
+a frame ahead of whatever frame Python was about to show, which is a visible
+twitch at a swap even
+though it looks better in isolation.
+
 **Why these two separate patches:** `main.dart` lives inside `build/flutter`
 (the checked-out template, re-used across builds of the same flet version) and
 covers the gap after the native OS splash is dismissed until Python finishes
@@ -579,6 +677,69 @@ constants are already patched (and the caller skips the second build);
 patch is applied for the first time (fresh checkout or flet version bump),
 `build()` runs a second `_run_flet_build()` — the first build compiled from
 the unpatched files so its output doesn't reflect the changes yet.
+
+### Startup-screen changes are verified by measuring a real cold start
+
+Any change to the startup sequence is checked by recording a cold start on a
+real device and stepping through the frames, not by reasoning about the code.
+This is written down because doing it the other way cost four failed attempts
+on one bug: the loading screen visibly "reloaded itself" near the end of every
+cold start, three fixes were shipped from source-reading alone, and none of
+them touched the real cause. Connecting a phone and measuring found it in one
+pass. The recipe:
+
+```bash
+adb install -r build/apk/renar-frontend-arm64-v8a.apk
+adb shell am force-stop com.breren.renar_frontend      # cold start, NOT pm clear
+adb shell monkey -p com.breren.renar_frontend -c android.intent.category.LAUNCHER 1
+adb shell screenrecord --time-limit 30 /sdcard/cold.mp4
+adb pull /sdcard/cold.mp4                              # then ffmpeg -i cold.mp4 f_%04d.png
+```
+
+Classify each frame by its median background color and its "ink" (share of
+pixels differing from that background): a blank screen is ~0% ink, the loading
+screen ~0.5%, a real screen >20%. That turns "it flickers" into numbers — the
+bug above measured as **190ms blank + a 730ms fade-in of an identical screen**,
+and the fix as **18.2s uninterrupted + one 215ms transition**. Run it twice:
+the first launch after an install extracts `app.zip` and writes caches, so only
+the second is a representative cold start.
+
+**Traps this sequence has produced before, all of which cost a build cycle:**
+
+- **Never test startup with a bare `flet build apk`.** Flet's template ships
+  `showAppStartupScreen`/`showAppBootScreen` as `"False"` and it is
+  `launcher.py`'s `build()` that flips them on and brands the screens, *after*
+  `flet build` returns. A bare `flet build apk` produces an APK whose entire
+  pre-Python phase is blank — which looks exactly like a broken splash. Always
+  `uv run build apk`.
+- **`message` is not an error channel.** While `isLoading` is set, Flet passes
+  `appStartupScreenMessage` ("Starting Renar…") through the same field a real
+  error arrives in, so a condition like `message == ""` renders normal status
+  text in the red error box.
+- **`await` before the first `page.update()` is time on an empty screen.**
+  Flet clears `isLoading` when the client registers, before `main()` runs, and
+  every `await` in `main()` is a client round-trip — including ones that look
+  local, like a `SharedPreferences` read.
+- **Repainting in a different theme is not free.** MaterialApp *animates* a
+  theme change, so "paint a fallback, correct it later" plays as a ~300ms
+  cross-fade of the whole screen.
+- **Deleting `build/flutter` by hand corrupts the build.** `build/.hash/
+  template-*` still claims the template is current, so `flet build` skips
+  "Creating app shell" and then fails with `NotADirectoryError: [WinError
+  267]`. Delete it together with `build/.hash`, which is what
+  `_clear_stale_flutter_template()` already does.
+- **`flet build --arch arm64` is broken for Android.** It writes the literal
+  `"arm64"` into Gradle's `ndk.abiFilters`, which the NDK rejects with
+  `[CXX1201] ABIs  are not supported for platform`. Use
+  `uv run build apk --split`.
+- **A leftover Gradle daemon holds locks under `build/flutter`,** making a
+  later delete silently incomplete and the next build fail in
+  `lintVitalAnalyzeRelease`. Kill the stray `java.exe` first.
+- **Check the API level before trusting a splash test.** The Android 12+
+  `windowSplashScreenAnimatedIcon` path only runs on API 31+; the physical
+  test device is Android 11, so it silently exercises the old
+  `launch_background.xml` path instead. Use an emulator for that layer (an
+  API-34 AVD is what verified it).
 
 ### `launcher.py` stages Flutter extensions before the first pub solve
 
@@ -639,6 +800,29 @@ frame sets — ~150 PNG frames combined — were decoded and base64-encoded on
 every cold boot, including logged-out sessions that never reach the About page
 or the drawing reveal. Moving to lazy loading means only the screens that
 actually need a given frame set pay that cost.
+
+### `pulsing_logo()` plays pre-rendered frames instead of a live scale/opacity transform
+
+`pulsing_logo()` originally drove the splash's breathing logo via a live
+client-side `animate_scale`/`animate_opacity` transform on an `ft.Container`,
+toggled from a self-timed server loop. It now plays back `PULSE_LOGO_FRAMES`
+frame-by-frame instead — the same mechanism `animated_logo()`'s spin and
+`drawing_logo()`'s reveal already use.
+
+**Why:** the live transform produced a visible snap/jump at every rest/grown
+turning point. First suspected as a timing race (the server's toggle
+interval landing before the client's ease had settled), so the server-side
+sleep was padded beyond the ease's own duration — that made no difference,
+still snapping. Combined with `animated_logo()`'s own docstring already
+noting `on_animation_end` doesn't reliably fire for this app's implicit
+animations (found while building the spin indicator's `ft.Rotate`
+attempt), the snap looks like the client-side retargeting itself isn't
+trustworthy here, not a Python-side timing bug. Frame swapping sidesteps
+implicit animation entirely — each tick just sets `img.src` to a
+pre-rendered PNG — the same operation the spin/draw indicators already use
+without this artifact. Trade-off: the frame set only varies scale, not
+opacity, so the live version's dim-to-bright fade is gone, not just
+re-encoded (see gen_logo_pulse_frames.py).
 
 ### `title_view.py` preserves scroll position across episode-toggle rebuilds
 
@@ -792,6 +976,63 @@ additions, comments, notifications — none of that goes through `/events`.
 This is account-settings sync only; see `docs/backlog.md` for the
 data-sync gaps ("Watch Next" staleness, Explore's stale "added" state,
 etc.), which are a separate problem.
+
+**Same-session echo suppression:** `publish_event` fans a `settings_changed`
+event out to *every* open session on the account, including the one whose
+own PATCH triggered it — there's no session-affinity exclusion on the
+backend side, by design (it's simpler, and the sync is meant to be
+symmetric across devices anyway). Left unhandled, a page that makes its
+own optimistic, no-reload edit to a rendering field (e.g.
+`home_progress_style_view.py`'s color/style pickers) would still get
+`reload_views()`'d out from under itself moments later once its own PATCH
+echoes back over SSE — reliably on mobile, since `RESUME` firing on nearly
+every touch interaction forces the same check independently of the SSE
+round-trip; rare on desktop, where window managers don't fire `RESUME`
+that readily (see above), which is why this symptom was mistaken for
+already-fixed Flutter-reconciliation churn until reproduced on-device (see
+git history for the full round-by-round diagnosis). `main.py` exposes
+`page.note_own_settings_change(user)` for exactly this: called with a
+PATCH's own fresh response, it updates `check_remote_settings`'s
+last-seen snapshot immediately, so the self-echo that follows compares
+equal and no-ops instead of reloading. Call sites making an optimistic
+edit to a rendering field should call it; call sites that already do a
+full `reload_views()`/re-render of their own accord (the language dialog
+above) don't need to.
+
+`views/ui.py`'s `sync_own_settings(page, user)` wraps the call (no-ops if
+`user` is `None`, i.e. a failed PATCH, or if `page.note_own_settings_
+change` isn't set) so every call site doesn't repeat the same `getattr`
+guard. Wired into every PATCH that touches a `_RENDERING_FIELDS` field:
+`home_progress_style_view.py` (color/style picks),
+`episode_label_style_view.py` and `premium_view.py` (both call it once
+inside their own `load()`, since every mutating action on those pages
+already routes back through a full re-fetch on success — no need to
+thread the PATCH response through separately), `appearance_colors_view.
+py`'s status/countdown color pickers, `profile_view.py`'s theme picker
+and the `home_hero_enabled`/`show_original_titles` switches (via `switch_
+tile`'s `on_toggle` contract: return the fresh `user`, or `None` if the
+field isn't a rendering one — `home_on_launch`'s toggle does the latter,
+since the backend never publishes for that field), and `edit_profile_
+view.py`'s avatar upload. Deliberately not wired into `custom_theme_
+builder_view.py`'s accent pickers — that page never PATCHes the backend
+at all (see below), so there's no echo to suppress.
+
+**A duplicate almost undid this fix on first pass:** `appearance_colors_
+view.py`'s per-status color row (`status_row`) had hand-copied the same
+swatch-row+hex-field state/sync logic `color_picker_with_hex` uses,
+instead of calling it — needed to, since it wants its own mini-card
+preview above the row instead of a plain label, which `color_picker_
+with_hex` didn't support. That copy carried forward the *pre-fix* version
+of the hex-field-seeding logic, so once `color_picker_with_hex` got fixed
+(seed the hex field from `current` only when it isn't a palette color —
+same self-inflicted bug shape as the echo above, just triggered by a
+fresh mount instead of an SSE round-trip), this row kept reproducing it
+regardless, being a different copy of the code. Fixed by extracting the
+shared part into `synced_color_swatch_row(page, palette, current, on_pick,
+..., on_change=None)` — everything `color_picker_with_hex` used to do
+itself except the label — which `status_row` now calls too, passing its
+own `on_change` to move the mini-card preview in lockstep. Any future fix
+to the swatch/hex-field sync logic now only has one place to land.
 
 ### Custom themes are frontend-only — no sync, no backend, by design
 

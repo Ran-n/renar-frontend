@@ -1,6 +1,6 @@
 [project]
 name = "renar-frontend"
-version = "0.13.0"
+version = "0.14.0"
 description = "Flet app (desktop, web and mobile) for Renar — your personal media tracker."
 readme = "README.md"
 authors = [{ name = "Ran#" }]
@@ -46,6 +46,10 @@ dev = [
     # test-only, not part of the shipped app, so it lives here rather than
     # in [project.dependencies].
     "httpx2",
+    # Windows Credential Manager access for `uv run build apk --tg` — keeps
+    # the Telegram bot token out of any file in the repo/working tree.
+    # Build-tooling only, never bundled into the shipped app.
+    "keyring>=25",
 ]
 
 [tool.flet]

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:21:18.423341
-Revised: 2026/08/11 17:56:39.412907
+Revised: 2026/08/13 13:50:36.880156
 
 Appearance colors: Library's per-status accent colors and the Upcoming
 screen's countdown pill color, switched between via an in-page tab bar.
@@ -24,13 +24,13 @@ from views.home.upcoming_view import _countdown
 from views.library.library_view import STATUS_ACCENTS
 from views.ui import (
     color_picker_with_hex,
-    color_swatch_row,
     countdown_pill,
     handle_401,
     loading_row,
     make_notifier,
     run_action,
-    trailing_hex_field,
+    sync_own_settings,
+    synced_color_swatch_row,
 )
 
 _log = logging.getLogger(__name__)
@@ -121,11 +121,12 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
         on_pick,
         locked: bool = False,
     ) -> ft.Container:
-        """Self-contained like color_picker_with_hex (see its docstring):
-        a preset click never overwrites what's typed into the hex field,
-        and the mini-card preview / swatch ring / hex-field active marker
-        all move in place on either kind of pick, without needing the
-        caller to rebuild this row."""
+        """Built on `synced_color_swatch_row` (see its docstring): a preset
+        click never overwrites what's typed into the hex field, and the
+        mini-card preview / swatch ring / hex-field active marker all move
+        in place on either kind of pick, without needing the caller to
+        rebuild this row. Only the mini-card preview is specific to this
+        row — everything else is the shared picker."""
         if locked:
             header = [
                 mini_card(default_color),
@@ -142,36 +143,21 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
                 ink=True,
             )
 
-        state = {"value": current}
         preview = ft.Container(content=mini_card(current or default_color))
 
-        def refresh():
-            preview.content = mini_card(state["value"] or default_color)
-            set_hex_active(state["value"] is not None and state["value"] not in palette)
-            set_swatch_current(state["value"])
+        def move_preview(color: str | None):
+            preview.content = mini_card(color or default_color)
 
-        def handle_pick(color: str | None):
-            state["value"] = color
-            refresh()
-            on_pick(color)
-
-        def set_value(color: str | None):
-            state["value"] = color
-            refresh()
-
-        hex_items = trailing_hex_field(page, current, handle_pick, default_color, key_prefix=f"status:{status}")
-        set_hex_active = hex_items[0].data["set_active"]
-        swatch_row = color_swatch_row(
-            current,
+        swatch_row = synced_color_swatch_row(
+            page,
             palette,
-            handle_pick,
+            current,
+            on_pick,
             size=30,
-            trailing=hex_items,
             default_color=default_color,
             key_prefix=f"status:{status}",
+            on_change=move_preview,
         )
-        set_swatch_current = swatch_row.data["set_current"]
-        set_hex_active(state["value"] is not None and state["value"] not in palette)
 
         header = [
             preview,
@@ -186,7 +172,7 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
             border_radius=12,
             padding=14,
         )
-        row.data = {"set_value": set_value}
+        row.data = {"set_value": swatch_row.data["set_value"]}
         return row
 
     def fill_status(user: dict, palette: list[str]):
@@ -208,12 +194,18 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
             else:
                 stored[status] = color
             page.update()
+            result = {}
+
+            def do_pick():
+                result["user"] = api.update_premium_style(status_colors={status: color})
+
             run_action(
                 page,
                 api,
-                lambda: api.update_premium_style(status_colors={status: color}),
+                do_pick,
                 on_error=lambda msg: revert(status, previous, msg),
                 unreachable_msg=_("Cannot reach server"),
+                on_success=lambda: sync_own_settings(page, result["user"]),
             )
 
         def revert(status: str, previous: str | None, msg: str):
@@ -332,12 +324,18 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
                 countdown_colors[tier] = color
             update_examples()
             page.update()
+            result = {}
+
+            def do_pick():
+                result["user"] = api.update_premium_style(countdown_colors={tier: color})
+
             run_action(
                 page,
                 api,
-                lambda: api.update_premium_style(countdown_colors={tier: color}),
+                do_pick,
                 on_error=lambda msg: revert_tier(tier, previous, msg),
                 unreachable_msg=_("Cannot reach server"),
+                on_success=lambda: sync_own_settings(page, result["user"]),
             )
 
         def revert_tier(tier: str, previous: str | None, msg: str):

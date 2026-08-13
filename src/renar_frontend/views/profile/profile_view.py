@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/08/05 13:46:48.083935
+Revised: 2026/08/13 13:50:37.106746
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -37,6 +37,7 @@ from views.ui import (
     make_notifier,
     run_action,
     set_field_error,
+    sync_own_settings,
 )
 
 _log = logging.getLogger(__name__)
@@ -95,10 +96,20 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
 
     def switch_tile(icon, title, subtitle, value: bool, on_toggle) -> ft.ListTile:
+        """`on_toggle(new_value)` should return the fresh `user` dict from
+        its own PATCH (or `None` if it doesn't touch a rendering field) —
+        threaded into `sync_own_settings` on success so a toggle that does
+        change a rendering field (`home_hero_enabled`, `show_original_
+        titles`) doesn't get its own `settings_changed` echo read as a
+        remote change and reload this screen out from under itself."""
         sw = ft.Switch(value=value)
 
         def on_change(e):
             new_value = sw.value
+            result = {}
+
+            def do_toggle():
+                result["user"] = on_toggle(new_value)
 
             def revert(msg: str):
                 sw.value = not new_value
@@ -108,9 +119,10 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             run_action(
                 page,
                 api,
-                lambda: on_toggle(new_value),
+                do_toggle,
                 on_error=revert,
                 unreachable_msg=_("Cannot reach server"),
+                on_success=lambda: sync_own_settings(page, result["user"]),
             )
 
         sw.on_change = on_change
@@ -161,13 +173,19 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                     log_api_failure(_log, "failed to apply theme %s", name)
                     notify(_("Could not apply this theme"), error=True)
 
+            result = {}
+
+            def do_choose():
+                result["user"] = api.update_profile(theme=name)
+
             def on_synced():
+                sync_own_settings(page, result["user"])
                 page.run_task(apply_and_refresh)
 
             run_action(
                 page,
                 api,
-                lambda: api.update_profile(theme=name),
+                do_choose,
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
                 on_success=on_synced,
@@ -530,6 +548,18 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             ),
         ]
 
+        def toggle_hero(v: bool) -> dict:
+            fresh = api.update_profile(home_hero_enabled=v)
+            api.cache_invalidate("home")
+            return fresh
+
+        def toggle_original_titles(v: bool) -> dict:
+            fresh = api.update_profile(show_original_titles=v)
+            # picked at render time by library_view.shown_title() — the
+            # next Library visit reflects it, no cache to bust
+            set_show_original_titles(page, v)
+            return fresh
+
         content.controls.extend([
             section(_("Account"), account_tiles),
             section(
@@ -600,16 +630,14 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                         _("Continue-watching hero"),
                         _("Show a large featured card for your most recent watch at the top of Home."),
                         user.get("home_hero_enabled", True),
-                        lambda v: (api.update_profile(home_hero_enabled=v), api.cache_invalidate("home")),
+                        toggle_hero,
                     ),
                     switch_tile(
                         ft.Icons.SUBTITLES_OUTLINED,
                         _("Show original titles"),
                         _("Always show each title in its original language instead of yours."),
                         user.get("show_original_titles", False),
-                        # picked at render time by library_view.shown_title() —
-                        # the next Library visit reflects it, no cache to bust
-                        lambda v: (api.update_profile(show_original_titles=v), set_show_original_titles(page, v)),
+                        toggle_original_titles,
                     ),
                     language_tile,
                 ],

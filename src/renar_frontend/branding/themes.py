@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/08/03 00:18:12.019612
+Revised: 2026/08/13 13:50:35.996553
 
 App themes. Gruvbox dark is the default.
 """
@@ -560,6 +560,85 @@ def accents(page: ft.Page) -> dict[str, str]:
     return spec["accents"]
 
 
+# What the splash falls back to for a theme carrying no background of its
+# own (every seed-only built-in, every custom theme — see apply_custom_theme's
+# page.bgcolor = None). Material's own "no seed" defaults, kept identical to
+# launcher.py's _LOADING_PAGE_BG_LIGHT/DARK and pyproject.toml's
+# [tool.flet.splash] so all three loading layers agree on that common case.
+SPLASH_BG_LIGHT = "#fffbfe"
+SPLASH_BG_DARK = "#141218"
+
+_SPLASH_CACHE_NAME = ".splash_colors.json"
+
+
+def splash_colors(page: ft.Page) -> tuple[str, str]:
+    """(background, accent) the splash should paint for `page`'s current
+    theme. The accent is deliberately the palette's own "yellow" rather than
+    ft.Colors.PRIMARY: Dart can't reproduce Material's HCT-derived primary
+    from a seed without running that algorithm itself, but a literal hex is
+    something launcher.py's Dart loading screen renders identically."""
+    bg = page.bgcolor or (SPLASH_BG_LIGHT if page.theme_mode == ft.ThemeMode.LIGHT else SPLASH_BG_DARK)
+    return bg, accents(page).get("yellow") or ft.Colors.PRIMARY
+
+
+def _splash_cache_path() -> str:
+    """Where the resolved splash colors are cached for the *next* cold start.
+
+    This exists because the colors have to be readable *synchronously*.
+    main.py must paint before it awaits anything (Flet drops its own loading
+    screen the moment the client registers, so any await before the first
+    paint is an empty screen — see main()'s comment), but the theme itself
+    lives in SharedPreferences, reachable only through an awaited round-trip
+    to that client. Painting the fallback theme and correcting it afterwards
+    isn't a way out: Flutter's MaterialApp *animates* a theme change, so the
+    correction becomes a ~300ms cross-fade of the whole screen, which is
+    precisely the "it reloads the loading screen" artifact this avoids.
+
+    `flet run` exports FLET_APP_STORAGE_DATA; packaged mobile builds export
+    nothing, so those fall back to the unpacked app directory, which is
+    app-private, writable, and survives restarts.
+    """
+    base = os.environ.get("FLET_APP_STORAGE_DATA") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, _SPLASH_CACHE_NAME)
+
+
+def cache_splash_colors(page: ft.Page) -> None:
+    """Record what the splash should paint on the next cold start. Called on
+    every theme apply, so the cache tracks the theme rather than going stale
+    the first time the user changes it."""
+    bg, accent = splash_colors(page)
+    if not isinstance(bg, str) or not isinstance(accent, str):
+        # ft.Colors.PRIMARY (an unresolvable-here token, not a hex) — leave
+        # whatever is cached rather than writing something the next boot
+        # can't paint.
+        return
+    payload = {"bg": bg, "accent": accent, "light": page.theme_mode == ft.ThemeMode.LIGHT}
+    try:
+        with open(_splash_cache_path(), "w", encoding="utf-8") as f:
+            json.dump(payload, f)
+    except OSError:
+        # Non-fatal: the next cold start just falls back to the generic
+        # look, exactly as it did before this cache existed.
+        _log.warning("could not cache splash colors — next cold start falls back to defaults", exc_info=True)
+
+
+def cached_splash_colors() -> dict | None:
+    """The previous run's splash colors, or None on a first-ever launch (or
+    anything unreadable). Callers fall back to the OS brightness."""
+    try:
+        with open(_splash_cache_path(), encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        _log.warning("could not read cached splash colors — falling back to defaults", exc_info=True)
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("bg"), str) or not isinstance(data.get("accent"), str):
+        _log.warning("cached splash colors are malformed — falling back to defaults")
+        return None
+    return data
+
+
 def _shift(hex_color: str, toward: str, amount: float) -> str:
     """Blend `hex_color` toward `toward` by `amount` (0-1)."""
     a = hex_color.lstrip("#")
@@ -623,6 +702,12 @@ async def apply_theme(page: ft.Page, name: str, save: bool = True) -> None:
     # goes out with the page's own first render regardless.
     if page.window.parent is not None:
         page.window.update()
+    # Unconditional, not gated on `save`: this cache is what the *next* cold
+    # start paints its splash with before it can await anything, so it has to
+    # track the theme actually on screen — including the save=False apply
+    # load_saved_theme() does at startup, which is the only one a user who
+    # never changes theme again would ever get.
+    cache_splash_colors(page)
     if save:
         try:
             prefs = ft.SharedPreferences()
@@ -650,6 +735,7 @@ async def apply_custom_theme(page: ft.Page, spec: dict, save: bool = True) -> No
     page.window.icon = fallback_icon  # custom themes have no dedicated taskbar icon
     if page.window.parent is not None:
         page.window.update()
+    cache_splash_colors(page)  # see the same call in apply_theme
     if save:
         try:
             prefs = ft.SharedPreferences()

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/07/27 13:01:26.536186
+Revised: 2026/08/13 13:50:35.855591
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -85,19 +85,21 @@ _VERIFIED_BADGE_B64 = _asset_b64("badge_verified.svg")
 # _load_frames' docstring for why. Spinning mark (loading indicator): only
 # the mark + dot rotate about the rings' shared center, so it reads as a
 # needle spinning inside a fixed halo rather than the whole logo tumbling —
-# see gen_logo_spin_frames.py. Pulsating mark (PULSE_*): NOT what
-# pulsing_logo() actually plays (that's a live scale/opacity transform — see
-# its docstring) — kept loaded, unused, as a ready-made fallback in case
-# that live transform ever proves as unreliable here as the plain
-# `ft.Rotate` loop did. See gen_logo_pulse_frames.py.
+# see gen_logo_spin_frames.py. Pulsating mark (PULSE_*): what pulsing_logo()
+# plays for the splash's breathing logo — originally a live client-side
+# scale/opacity transform instead, replaced with this frame-by-frame
+# playback once that transform turned out to snap/jump at each turning
+# point regardless of server-side timing (see pulsing_logo()'s docstring).
+# See gen_logo_pulse_frames.py.
 #
 # All six are `__getattr__`-lazy (PEP 562) rather than loaded at import
-# time: `branding` itself is imported unconditionally at app startup (for
-# the splash's pulsing_logo()), but these frame sets are only ever needed
-# by specific screens (about_view, home_button's drawing reveal, ...) —
-# decoding and base64-encoding ~150 PNG frames combined on every single
-# cold boot, including logged-out ones that never reach those screens, was
-# pure waste sitting in the unbrandable gap before Python's first paint.
+# time: `branding` itself is imported unconditionally at app startup, and
+# PULSE_LOGO_FRAMES specifically is needed immediately for the splash, but
+# the other five are only ever needed by specific screens reached later
+# (about_view, home_button's drawing reveal, ...) — decoding and
+# base64-encoding ~150 PNG frames combined on every single cold boot,
+# including logged-out ones that never reach those screens, was pure waste
+# sitting in the unbrandable gap before Python's first paint.
 _FRAME_ASSETS = {
     "DRAW_LOGO_FRAMES": "logo_draw_frames_dark.bin",
     "DRAW_LOGO_FRAMES_LIGHT": "logo_draw_frames_light.bin",
@@ -390,49 +392,79 @@ def animated_logo(size: int, page=None) -> object:
     return _SpinningLogo(content=img, width=size, height=size, alignment=ft.Alignment.CENTER)
 
 
-# Peak growth and dim-to-bright range at the mid-breath, matching the CSS
-# splash mockup's `scale(1.08)` / opacity 0.88->1. Half-cycle duration, not
-# full: the loop below toggles grown<->rest every _PULSE_HALF_MS, so a full
-# breath (rest -> grown -> rest) takes twice this.
-_PULSE_SCALE = 1.08
-_PULSE_REST_OPACITY = 0.88
-_PULSE_HALF_MS = 900
-
-
 def pulsing_logo(size: int, page=None) -> object:
-    """Pulsing variant of `logo()` — the mark breathes (scale + opacity) in
+    """Pulsing variant of `logo()` — the mark breathes (grows and shrinks) in
     place, on loop, for as long as this control stays mounted. For a one-off
     branded moment (splash hand-off, loading state), not for static UI where
     `logo()` is the right call.
 
-    Unlike `animated_logo()`/`drawing_logo()`, this does NOT swap through
-    pre-rendered PNG frames — it drives a live client-side `scale`/`opacity`
-    transform instead, so Flutter interpolates the breathing locally rather
-    than us pushing ~13 image swaps/sec over the socket. Lighter on both CPU
-    (no per-frame PNG decode) and bandwidth than a frame-based pulse would
-    be, and there's a real frame-based one in reserve if this ever needs it
-    (`PULSE_LOGO_FRAMES`, built by gen_logo_pulse_frames.py the same way as
-    the spin/draw indicators).
+    Frame-by-frame playback via `PULSE_LOGO_FRAMES` (see `_load_frames`'s
+    docstring for why frame-by-frame beats an embedded animated GIF/WebP),
+    the same proven mechanism `animated_logo()`'s spin uses — not a live
+    client-side `scale`/`opacity` transform as this function tried first.
+    That approach kept producing a visible snap/jump at each rest/grown
+    turning point no matter how much slack was added to the server-side
+    toggle interval, on top of `on_animation_end` already being unreliable
+    here (see `animated_logo()`'s docstring on the same finding for
+    `ft.Rotate`) — evidence the underlying implicit-animation retargeting
+    itself isn't trustworthy for this control, not just a timing race
+    fixable from the Python side. Frame swapping sidesteps that class of
+    bug entirely: each tick just sets `img.src` to a pre-rendered PNG, the
+    exact operation `animated_logo()`/`drawing_logo()` already rely on
+    without reports of this artifact.
 
-    The loop times its own toggle off `asyncio.sleep` rather than waiting on
-    `on_animation_end` — `animated_logo()`'s docstring found that callback
-    doesn't reliably fire on every cycle here, so nothing about this loop's
-    continuation depends on it firing at all.
+    One trade-off from the switch: the frames only vary scale, not opacity
+    (see gen_logo_pulse_frames.py) — the live version's dim-to-bright fade
+    is dropped, not just re-encoded, since baking a second dimension into
+    the frame set would double the PNG count for a subtler effect than the
+    scale breathe alone already reads fine on its own.
+
+    Which frame plays is a function of the wall clock, not of when this
+    control mounted, because this splash takes over mid-breath from
+    launcher.py's `_patch_loading_page()` screen — which draws the identical
+    curve off the same clock. Starting at frames[0] on mount instead made
+    the mark snap back to its smallest size and restart the breath at that
+    hand-off, which read as the loading screen reloading itself partway
+    through. Both sides being pinned to one absolute clock is what makes
+    the swap invisible; see that function's docstring for the other half.
     """
     import asyncio
+    import bisect
+    import time
 
     import flet as ft
 
     on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
-    b64 = (LOGO_LIGHT_B64 if on_light else LOGO_B64) or LOGO_B64
-    if not b64:
+    frames = (_frames("PULSE_LOGO_FRAMES_LIGHT") if on_light else _frames("PULSE_LOGO_FRAMES")) or _frames(
+        "PULSE_LOGO_FRAMES"
+    )
+    if not frames:
         return logo(size, page=page)
 
-    img = ft.Image(src=b64, width=size, height=size, fit=ft.BoxFit.CONTAIN)
+    # Where each frame starts within one breath, so the frame to show can be
+    # derived from the wall clock instead of from "however long this control
+    # has been mounted". launcher.py's _branded_loading_page_dart() draws the
+    # same curve off the same clock, so when Flutter swaps that screen for
+    # this one the mark carries on at the size it already had; starting at
+    # frames[0] instead made the breath restart at the hand-off, which read
+    # as the loading screen reloading itself partway through.
+    frame_starts: list[int] = []
+    cycle_ms = 0
+    for _, duration_ms in frames:
+        frame_starts.append(cycle_ms)
+        cycle_ms += duration_ms
+
+    def frame_now() -> int:
+        """Index of the frame this instant falls in, phase-locked to the
+        wall clock. Recomputed every tick rather than advanced by one, so
+        playback self-corrects instead of drifting as `update()` latency
+        accumulates over a wait long enough to matter."""
+        return bisect.bisect_right(frame_starts, int(time.time() * 1000) % cycle_ms) - 1
+
+    img = ft.Image(src=frames[frame_now()][0], width=size, height=size, fit=ft.BoxFit.CONTAIN, gapless_playback=True)
 
     class _PulsingLogo(ft.Container):
         _generation = 0
-        _grown = False
 
         def did_mount(self):
             self._generation += 1
@@ -445,29 +477,19 @@ def pulsing_logo(size: int, page=None) -> object:
 
         async def _loop(self, generation: int):
             while generation == self._generation:
-                self._grown = not self._grown
-                self.scale = _PULSE_SCALE if self._grown else 1.0
-                self.opacity = 1.0 if self._grown else _PULSE_REST_OPACITY
+                index = frame_now()
+                img.src = frames[index][0]
                 try:
-                    self.update()
+                    img.update()
                 except RuntimeError:
-                    # Session was torn down (client disconnect) in the window
-                    # between the generation check above and this update —
-                    # will_unmount hasn't run yet to bump _generation, so the
-                    # check alone can't catch it.
+                    # Session was torn down (client disconnect) in the
+                    # window between the generation check above and this
+                    # update — will_unmount hasn't run yet to bump
+                    # _generation, so the check alone can't catch it.
                     return
-                await asyncio.sleep(_PULSE_HALF_MS / 1000)
+                await asyncio.sleep(frames[index][1] / 1000)
 
-    return _PulsingLogo(
-        content=img,
-        width=size,
-        height=size,
-        alignment=ft.Alignment.CENTER,
-        scale=1.0,
-        opacity=_PULSE_REST_OPACITY,
-        animate_scale=ft.Animation(_PULSE_HALF_MS, ft.AnimationCurve.EASE_IN_OUT),
-        animate_opacity=ft.Animation(_PULSE_HALF_MS, ft.AnimationCurve.EASE_IN_OUT),
-    )
+    return _PulsingLogo(content=img, width=size, height=size, alignment=ft.Alignment.CENTER)
 
 
 def primary_button(icon, tooltip: str, on_click=None, width: int = 320) -> object:

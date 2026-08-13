@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/08/10 15:56:56.434604
+Revised: 2026/08/13 13:50:36.124826
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -281,6 +281,7 @@ def _branded_loading_page_dart() -> str:
     )
     return f'''{_LOADING_PAGE_MARKER}
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -355,13 +356,14 @@ class _LoadingPageState extends State<LoadingPage>
   @override
   void initState() {{
     super.initState();
-    // Half-cycle 900ms, scale 1.0->1.08, opacity 0.88->1.0 — matches
-    // branding.pulsing_logo()'s Python-side splash, so the logo doesn't
-    // visibly change rhythm at the hand-off from this screen to that one.
+    // Ticker only — the breath's phase comes from the wall clock in build()
+    // below, not from this controller's value, so its duration just sets the
+    // repaint cadence. One full breath (1800ms) keeps that cadence aligned
+    // with the cycle being drawn.
     _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
+      duration: const Duration(milliseconds: 1800),
+    )..repeat();
     _loadSavedTheme();
   }}
 
@@ -421,27 +423,58 @@ class _LoadingPageState extends State<LoadingPage>
     final accentColor = _accent ?? (_isLight ? _kNeutralAccentLight : _kNeutralAccentDark);
     final trackColor = accentColor.withValues(alpha: 0.14);
 
-    if (widget.isLoading) {{
+    // Show the brand whenever there is no *error* to show — which is both
+    // while Flet is loading and, crucially, after it clears isLoading. That
+    // flag drops the instant the client registers, well before Python has
+    // painted anything, and with no views yet Flet renders this widget with
+    // nothing in it: a blank screen. Staying up through that window is what
+    // lets this one screen cover the whole wait (see main.py, which paints
+    // no splash of its own on the platforms that get this patched file).
+    //
+    // `message` is not an error channel on its own: while isLoading is set,
+    // Flet passes appStartupScreenMessage ("Starting Renar…") through it, so
+    // keying purely off `message == ""` renders that perfectly normal status
+    // text in the red error box below — which is exactly what it did on the
+    // first attempt at this.
+    final showBrand = widget.isLoading || widget.message == "";
+    if (showBrand) {{
       final logoBytes = _isLight ? _kLogoLightBgBytes : _kLogoDarkBgBytes;
-      // Mirrors main.py's own splash (branding.pulsing_logo(72) + a
-      // ProgressBar parked at 0.55 + a blank status line) exactly — same
-      // logo size, same bar position/value/colors, no message text (Python's
-      // own splash starts blank too) — so this screen and Python's first
-      // paint read as one continuous screen instead of two back-to-back
-      // loading screens. See _patch_loading_page()'s docstring.
+      // On mobile this is the *only* loading screen: it stays up for the
+      // whole wait and main.py deliberately paints no splash of its own
+      // there, so there is nothing to hand off to and no seam to hide. The
+      // layout still mirrors main.py's splash (branding.pulsing_logo(72) + a
+      // 130x3 indeterminate bar, no status text) because desktop and web —
+      // which run a prebuilt client this patch never reaches — do show that
+      // one, and the two shouldn't drift into looking like different apps.
+      // See _patch_loading_page()'s docstring.
       child = Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           AnimatedBuilder(
             animation: _pulseController,
             builder: (context, _) {{
-              final t = _pulseController.value;
-              return Opacity(
-                opacity: 0.88 + (0.12 * t),
-                child: Transform.scale(
-                  scale: 1.0 + (0.08 * t),
-                  child: Image.memory(logoBytes, width: 72, height: 72),
-                ),
+              // Phase comes from the wall clock rather than from how long
+              // this screen has been up, and the curve is the same cosine
+              // gen_logo_pulse_frames.py bakes into the frames
+              // branding.pulsing_logo() plays. Python's splash derives its
+              // frame from that same clock, so when Flutter swaps this
+              // screen for that one the mark is already the size the next
+              // screen is about to draw it — without this it snapped back
+              // to the start of the breath at the hand-off, which read as
+              // the loading screen reloading itself partway through.
+              // Scale only: those frames carry no opacity ramp, so fading
+              // here would make the logo jump in brightness at that swap.
+              // Quantized to the same 24 steps the frame set is baked at
+              // (gen_logo_pulse_frames.py's FRAMES) rather than drawn
+              // continuously, so the two screens render the *same* size at
+              // any given instant — drawn smoothly here, this side would sit
+              // up to half a frame ahead of the frame Python is showing and
+              // the mark would still twitch as they traded places.
+              final t = (DateTime.now().millisecondsSinceEpoch % 1800) / 1800.0;
+              final step = (t * 24).floor() / 24.0;
+              return Transform.scale(
+                scale: 1.0 + 0.08 * (1 - math.cos(2 * math.pi * step)) / 2,
+                child: Image.memory(logoBytes, width: 72, height: 72),
               );
             }},
           ),
@@ -449,12 +482,13 @@ class _LoadingPageState extends State<LoadingPage>
           SizedBox(
             width: 130,
             height: 3,
-            // value: null (indeterminate) + year2023: true matches main.py's
-            // own splash_bar exactly — no fabricated percentage for a wait
-            // neither screen can actually measure, and the classic (pre-M3)
-            // indicator style so this doesn't animate its fill in from 0 the
-            // instant Python's own fresh ProgressBar widget replaces this
-            // one, which the newer style does on every mount.
+            // value: null (indeterminate) — there is no real
+            // fraction-complete to report for an interpreter cold boot, so a
+            // moving-but-unquantified bar is the honest signal rather than a
+            // fabricated percentage. year2023: true opts out of Material 3's
+            // newer indicator, which animates its fill in from 0 on every
+            // fresh mount; the classic style paints straight away, which
+            // matters wherever this widget gets rebuilt mid-wait.
             child: LinearProgressIndicator(
               value: null,
               minHeight: 3,
@@ -465,7 +499,7 @@ class _LoadingPageState extends State<LoadingPage>
           ),
         ],
       );
-    }} else if (widget.message != "") {{
+    }} else {{
       child = Container(
         margin: const EdgeInsets.all(20),
         padding: const EdgeInsets.all(10),
@@ -492,7 +526,7 @@ class _LoadingPageState extends State<LoadingPage>
       backgroundColor: Colors.transparent,
       body: Container(
           alignment: Alignment.center,
-          color: widget.isLoading ? _bg : theme.colorScheme.surface,
+          color: showBrand ? _bg : theme.colorScheme.surface,
           child: child),
     );
   }}
@@ -741,6 +775,65 @@ def web() -> None:
     run()
 
 
+_TELEGRAM_MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # Bot API sendDocument hard limit
+_TELEGRAM_KEYRING_SERVICE = "renar-frontend-telegram"
+
+
+def _project_version(pyproject_path: Path) -> str:
+    try:
+        with pyproject_path.open("rb") as f:
+            return tomllib.load(f)["project"]["version"]
+    except (OSError, KeyError):
+        return "unknown"
+
+
+def _send_apk_to_telegram(message: str | None) -> None:
+    # arm64-v8a is the only ABI worth pushing to a phone over Telegram: it's
+    # what every real Android device in use here runs, and --split-per-abi's
+    # armeabi-v7a/x86_64 outputs would just be redundant bandwidth.
+    import httpx
+    import keyring
+
+    # Stored in the OS credential manager (Windows Credential Manager here)
+    # instead of any file in the working tree, so the bot token can never end
+    # up in a commit or a stray backup/sync of the repo. Set once with:
+    #   uv run python -c "import keyring; keyring.set_password('renar-frontend-telegram', 'bot_token', '<token>')"
+    #   uv run python -c "import keyring; keyring.set_password('renar-frontend-telegram', 'chat_id', '<chat_id>')"
+    token = keyring.get_password(_TELEGRAM_KEYRING_SERVICE, "bot_token")
+    chat_id = keyring.get_password(_TELEGRAM_KEYRING_SERVICE, "chat_id")
+    if not token or not chat_id:
+        raise SystemExit(
+            f"--tg requires 'bot_token' and 'chat_id' stored under the "
+            f"'{_TELEGRAM_KEYRING_SERVICE}' keyring service — see the comment "
+            "above _send_apk_to_telegram() for the setup command."
+        )
+    apk_dir = Path("build") / "apk"
+    apk_path = next(
+        (p for p in sorted(apk_dir.glob("*.apk")) if "arm64-v8a" in p.stem),
+        next(iter(sorted(apk_dir.glob("*.apk"))), None),
+    )
+    if apk_path is None:
+        raise SystemExit(f"--tg: no .apk found under {apk_dir}")
+    size = apk_path.stat().st_size
+    if size > _TELEGRAM_MAX_UPLOAD_BYTES:
+        raise SystemExit(f"--tg: {apk_path} is {size / 1024 / 1024:.1f} MB, over Telegram's 50 MB sendDocument limit")
+    frontend_version = _project_version(Path("pyproject.toml"))
+    backend_version = _project_version(Path(__file__).resolve().parents[3] / "renar-backend" / "pyproject.toml")
+    caption = f"📦 <b>Renar</b>\n<b>Frontend:</b> v{frontend_version}\n<b>Backend:</b> v{backend_version}"
+    if message:
+        caption = f"{caption}\n\n{message}"
+    with apk_path.open("rb") as f:
+        response = httpx.post(
+            f"https://api.telegram.org/bot{token}/sendDocument",
+            data={"chat_id": chat_id, "caption": caption, "parse_mode": "HTML"},
+            files={"document": (apk_path.name, f, "application/vnd.android.package-archive")},
+            timeout=120,
+        )
+    if response.status_code != 200:
+        raise SystemExit(f"--tg: Telegram API returned {response.status_code}: {response.text}")
+    print(f"Sent {apk_path} to Telegram.")
+
+
 def build() -> None:
     if platform.system() == "Windows" and os.environ.get("PYTHONUTF8") != "1":
         # flet build's console output includes Unicode status glyphs that crash on
@@ -761,7 +854,23 @@ def build() -> None:
     _clear_stale_flutter_template()
     _clear_package_hash()
     _stage_flutter_extensions()
-    args = ["--split-per-abi" if a == "--split" else a for a in sys.argv[1:]]
+    raw_args = sys.argv[1:]
+    send_to_telegram = "--tg" in raw_args
+    tg_message = None
+    skip_indices: set[int] = set()
+    if send_to_telegram:
+        tg_index = raw_args.index("--tg")
+        skip_indices.add(tg_index)
+        # Everything after --tg up to the next flag is a free-text message to
+        # send alongside the APK, e.g. `uv run build apk --tg fixed the crash`.
+        message_tokens = []
+        i = tg_index + 1
+        while i < len(raw_args) and not raw_args[i].startswith("-"):
+            message_tokens.append(raw_args[i])
+            skip_indices.add(i)
+            i += 1
+        tg_message = " ".join(message_tokens) or None
+    args = ["--split-per-abi" if a == "--split" else a for idx, a in enumerate(raw_args) if idx not in skip_indices]
     if "--android-adaptive-icon-background" not in args:
         # assets/icon.png is transparent (it's also the in-app logo control's
         # source), so without an explicit fill Android's adaptive icon
@@ -796,3 +905,7 @@ def build() -> None:
         # branch is skipped.
         _run_flet_build()
     _verify_android_dependencies_bundled(target_platform, requested_archs)
+    if send_to_telegram:
+        if target_platform != "apk":
+            raise SystemExit("--tg is only supported for `uv run build apk`")
+        _send_apk_to_telegram(tg_message)

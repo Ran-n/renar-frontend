@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/08/10 16:04:20.833917
+Revised: 2026/08/13 13:50:36.240822
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -63,7 +63,7 @@ except Exception:
 
 from api_client import ApiClient, ApiError, configured_base_url, log_api_failure
 from branding import pulsing_logo
-from branding.themes import accents, load_saved_theme
+from branding.themes import cached_splash_colors, load_saved_theme, splash_colors
 from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
 from image_disk_cache import init as init_image_disk_cache
 from views.nav import ROUTES as TAB_ROUTES
@@ -122,24 +122,53 @@ about_view = _view("profile.about_view", "about_view")
 async def main(page: ft.Page):
     page.title = "Renar"
 
-    # load_saved_theme -> apply_theme sets page.theme/page.theme_mode/
-    # page.bgcolor/page.window.icon for the real saved theme (Nord, Dracula,
-    # Catppuccin, ...), used by every view from here on — including the
-    # splash below, which reads them back immediately rather than falling
-    # back to a generic look. Loaded before that splash paints (not guessed
-    # from page.platform_brightness) so the hand-off renders in the actual
-    # saved theme from the very first frame Python controls. Both reads are
-    # local SharedPreferences lookups, not network calls, so this doesn't
-    # meaningfully delay the first paint below.
-    await load_saved_theme(page)
-    await load_saved_lang(page)
+    # Packaged mobile builds run the Flutter client built from the pub-cache
+    # copy launcher.py's _patch_loading_page() patches, and that patched
+    # screen now stays up for the whole wait rather than only while Flet's
+    # isLoading flag is set. There is nothing for a splash here to add: it
+    # would be a second, pixel-identical screen replacing the first one
+    # mid-wait, and Flet fades a newly-added View in over ~300ms, so the
+    # swap plays as the loading screen dissolving and reassembling itself.
+    # That is the "it reloads the loading screen at the end" report, measured
+    # on-device: ~190ms of empty screen followed by a ~730ms fade-in of a
+    # screen identical to the one it replaced. Leaving page.views empty until
+    # the real destination is known means the branded screen simply persists
+    # and there is exactly one transition, into the app itself.
+    #
+    # Desktop and web don't get that patch — `flet run` and the web build use
+    # a prebuilt client whose loading_page.dart is Flet's own — so there the
+    # splash below is still what covers the wait, and skipping it would leave
+    # a genuinely blank screen.
+    paints_own_splash = page.platform not in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS)
+    #
+    # Nothing may be awaited before that splash paints. Flet drops its own
+    # loading screen the moment the client registers, which happens before
+    # this coroutine runs at all — and every `await` here is a round-trip to
+    # that same client, not the local call it reads as. So each one awaited
+    # *before* the first page.update() is time spent on an empty page. This
+    # used to await load_saved_theme/load_saved_lang first, on the assumption
+    # that two "local SharedPreferences lookups" couldn't meaningfully delay
+    # the paint; they're client round-trips, so they can.
+    #
+    # Painting first would normally mean painting before the theme is known,
+    # and correcting it afterwards is *not* a free fallback: Flutter's
+    # MaterialApp animates a theme change, so the correction plays as a
+    # ~300ms cross-fade of the whole screen — which looks exactly like the
+    # loading screen re-loading itself, the artifact this is here to avoid.
+    # (Measured on-device before this cache existed: the Dart screen's
+    # Gruvbox #282828 cut to Material's default dark, then faded back up to
+    # #282828 over ~330ms.) So the colors come from a small local file the
+    # previous run left behind — readable synchronously, unlike the theme
+    # itself — and the screen is painted right the first time. Only a
+    # first-ever launch has no cache and falls back to the OS brightness.
+    _cached_splash = cached_splash_colors()
+    if _cached_splash is not None:
+        page.theme_mode = ft.ThemeMode.LIGHT if _cached_splash["light"] else ft.ThemeMode.DARK
+    else:
+        page.theme_mode = ft.ThemeMode.LIGHT if page.platform_brightness == ft.Brightness.LIGHT else ft.ThemeMode.DARK
 
-    # Paint something the instant those two fast, local reads finish —
-    # otherwise Flutter has nothing to show past its own native splash (a
-    # static image; see flutter_native_splash's color/color_dark in
-    # pyproject.toml) until session-restore finishes below. Gets replaced
-    # outright by page.navigate() once the real destination is known, so
-    # it's never a real View of its own.
+    # Gets replaced outright by page.navigate() once the real destination is
+    # known, so it's never a real View of its own.
     #
     # This has to visually continue launcher.py's _patch_loading_page()
     # screen (Flutter's own placeholder for the gap before this even runs —
@@ -156,56 +185,75 @@ async def main(page: ft.Page):
     # this bar visibly "restarts" right at the handoff even though
     # launcher.py's screen already had an identical-looking bar on screen.
     #
-    # Both colors come from the real saved theme, matching what
-    # launcher.py's _patch_loading_page() screen already resolved to on its
-    # own (reading the same SharedPreferences entry directly — see
-    # _theme_splash_table()'s docstring): bg falls back to Material's own
-    # "no seed" default when the theme has none of its own (built-in seed-
-    # only themes, and every custom theme — see apply_custom_theme's
-    # page.bgcolor = None), same literal fallback launcher.py's
-    # _LOADING_PAGE_BG_LIGHT/DARK use. The bar's accent deliberately uses
-    # accents()'s "yellow" role rather than ft.Colors.PRIMARY — Dart can't
-    # reproduce Material's HCT-derived primary from a seed color without
-    # running that algorithm itself, but every theme's literal "yellow"
-    # hex is something both sides can render identically, so that's the
-    # color that stays exactly in sync across the hand-off instead of the
-    # (prettier, but Dart-unreproducible) true primary.
-    splash_bg = page.bgcolor or ("#fffbfe" if page.theme_mode == ft.ThemeMode.LIGHT else "#141218")
-    splash_accent = accents(page).get("yellow") or ft.Colors.PRIMARY
-    splash_bar = ft.ProgressBar(
-        value=None,
-        width=130,
-        height=3,
-        color=splash_accent,
-        bgcolor=ft.Colors.with_opacity(0.14, splash_accent),
-        year_2023=True,
-    )
-    # route=None (not a real route) so route_change's "first authenticated
-    # screen after login" branch below recognizes this as a view safe to
-    # clear away outright, whichever destination turns out to be first —
-    # otherwise a route like "/home" that isn't in TAB_ROUTES would append
-    # past this instead of replacing it, leaving it reachable via back.
-    page.views.clear()
-    page.views.append(
-        ft.View(
+    # Both colors track the saved theme, matching what launcher.py's
+    # _patch_loading_page() screen already resolved to on its own (reading
+    # the same SharedPreferences entry directly — see _theme_splash_table()'s
+    # docstring). splash_colors() is themes.py's, shared with the cache
+    # writer, so the color this paints and the color that gets cached for the
+    # next boot can't drift apart.
+    splash_view = splash_bar = splash_column = None
+    if paints_own_splash:
+        if _cached_splash is not None:
+            splash_bg, splash_accent = _cached_splash["bg"], _cached_splash["accent"]
+        else:
+            splash_bg, splash_accent = splash_colors(page)
+        splash_bar = ft.ProgressBar(
+            value=None,
+            width=130,
+            height=3,
+            color=splash_accent,
+            bgcolor=ft.Colors.with_opacity(0.14, splash_accent),
+            year_2023=True,
+        )
+        splash_column = ft.Column(
+            [pulsing_logo(72, page=page), splash_bar],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=12,
+            tight=True,
+        )
+        # route=None (not a real route) so route_change's "first authenticated
+        # screen after login" branch below recognizes this as a view safe to
+        # clear away outright, whichever destination turns out to be first —
+        # otherwise a route like "/home" that isn't in TAB_ROUTES would append
+        # past this instead of replacing it, leaving it reachable via back.
+        splash_view = ft.View(
             route=None,
-            controls=[
-                ft.Container(
-                    content=ft.Column(
-                        [pulsing_logo(72, page=page), splash_bar],
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=12,
-                        tight=True,
-                    ),
-                    alignment=ft.Alignment.CENTER,
-                    expand=True,
-                )
-            ],
+            controls=[ft.Container(content=splash_column, alignment=ft.Alignment.CENTER, expand=True)],
             bgcolor=splash_bg,
             padding=0,
         )
-    )
-    page.update()
+        page.views.clear()
+        page.views.append(splash_view)
+        page.update()
+
+    # Only now — with something on screen (or, on mobile, with the patched
+    # loading screen still up) — read the saved theme and language.
+    # apply_theme() sets page.theme/theme_mode/bgcolor/window.icon for the
+    # real saved theme (Nord, Dracula, Catppuccin, ...) used by every view
+    # from here on.
+    splash_was_light = page.theme_mode == ft.ThemeMode.LIGHT
+    await load_saved_theme(page)
+    await load_saved_lang(page)
+
+    # Correct the splash if the cache was stale or absent — normally a no-op,
+    # since the cache was written by the same apply_theme() that just ran on
+    # the previous launch. Done in place rather than by rebuilding the View,
+    # which would remount the bar and restart its indeterminate sweep: the
+    # same "did that just reload?" tell this whole ordering exists to avoid.
+    # The mark is only rebuilt when the resolved theme disagrees with what
+    # was painted, since that's the one case where the baked-in light/dark
+    # variant is now the wrong one — and thanks to pulsing_logo() being
+    # phase-locked to the wall clock (see its docstring), even that swap
+    # continues the breath instead of restarting it.
+    if paints_own_splash:
+        real_bg, real_accent = splash_colors(page)
+        if (real_bg, real_accent) != (splash_bg, splash_accent):
+            splash_view.bgcolor = real_bg
+            splash_bar.color = real_accent
+            splash_bar.bgcolor = ft.Colors.with_opacity(0.14, real_accent)
+        if (page.theme_mode == ft.ThemeMode.LIGHT) != splash_was_light:
+            splash_column.controls[0] = pulsing_logo(72, page=page)
+        page.update()
 
     page.window.width = 480
     page.window.height = 850
@@ -469,6 +517,24 @@ async def main(page: ft.Page):
         # yet — the just-built startup view already reflects this snapshot)
         if previous is not None and snapshot != previous:
             reload_views()
+
+    def note_own_settings_change(user: dict) -> None:
+        """A settings PATCH this session made itself also gets echoed back
+        over the SSE stream above (`publish_event` in the backend fans out
+        to every open session on the account, this one included — see
+        routers/events.py) and picked up here as `settings_changed`. Without
+        this, that echo lands in `check_remote_settings` as an apparent
+        remote change and `reload_views()`s the current screen out from
+        under whatever it's doing — visible as a jarring full reload for
+        e.g. home_progress_style_view's optimistic, no-reload color/style
+        picks (reliable on mobile since RESUME fires there far more often
+        than on desktop, funnelling into the same forced check).
+        Call sites that PATCH a `_RENDERING_FIELDS` field and get the fresh
+        user back should call this with it, so the snapshot this session
+        already knows about is updated before that echo arrives."""
+        _lang_check["seen"] = tuple(user.get(f) for f in _RENDERING_FIELDS)
+
+    page.note_own_settings_change = note_own_settings_change
 
     # Primary sync mechanism: a long-lived SSE connection to the backend's
     # `GET /events` (see renar-backend's routers/events.py). Any other

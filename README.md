@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/07 13:28:52.220753 )
-[//]: # (+ Revised: 	2026/08/05 22:02:56.254928 )
+[//]: # (+ Revised: 	2026/08/13 13:50:35.467107 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Renar Frontend
@@ -105,10 +105,22 @@ dependencies are bundled in the output APK, and on Windows re-execs with
 ```powershell
 uv run build apk --split   # Android, one APK per ABI (arm64-v8a is the one to
                             # ship — the unsplit "universal" APK is much bigger)
+uv run build apk --split --tg   # ...and push the arm64 APK to Telegram
 uv run build ipa           # iOS (requires macOS)
 ```
 
-Grab the built APK from `build/apk/app-arm64-v8a-release.apk`.
+Grab the built APK from `build/apk/renar-frontend-arm64-v8a.apk`.
+
+Always build through `uv run build`, never `flet build` directly. Flet's
+template ships its boot and startup screens disabled, and it is `uv run
+build` that turns them on and brands them — *after* `flet build` returns,
+rebuilding once more so the change lands. An APK built with a bare `flet
+build apk` shows a blank screen for the whole pre-Python phase, which is
+easy to misread as a broken splash. `--arch arm64` is also broken upstream
+for Android (it writes an ABI name the NDK rejects); `--split` is the
+supported way to get a per-ABI APK. See `docs/design-decisions.md`
+("Startup-screen changes are verified by measuring a real cold start") for
+the rest of the traps in this area and how to verify a change on-device.
 
 When testing on a phone, set `RENAR_API_URL` to your PC's LAN IP and add that
 origin to the backend's `CORS_ORIGINS`.

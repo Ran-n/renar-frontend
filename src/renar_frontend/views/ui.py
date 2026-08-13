@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/08/11 17:56:39.243190
+Revised: 2026/08/13 13:50:37.227549
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -579,27 +579,36 @@ def trailing_hex_field(
     return hex_field_with_swatch(page, current, on_pick, default_color, key_prefix=key_prefix)
 
 
-def color_picker_with_hex(
+def synced_color_swatch_row(
     page: ft.Page,
-    label: str,
     palette: list[str],
     current: str | None,
     on_pick: Callable[[str | None], None],
     allow_clear: bool = True,
+    size: int = 32,
     default_color: str | None = None,
     key_prefix: str | None = None,
-) -> ft.Column:
-    """Label + swatch row + hex field, stacked — the common shape for a
-    premium color picker that PATCHes immediately on every pick (status
-    colors, pill colors, home progress colors). `on_pick` is called with
-    `None` from the clear swatch, or from the hex field's dot if it's
-    clicked while the field is empty.
+    on_change: Callable[[str | None], None] | None = None,
+) -> ft.Row:
+    """Swatch row + trailing hex field, kept in sync with each other (which
+    swatch is ringed, whether the hex dot reads as "active", what the hex
+    field itself is allowed to show) without the caller ever needing to
+    rebuild anything on a pick. The state-tracking/sync core of
+    `color_picker_with_hex` below, pulled out so `appearance_colors_view.
+    py`'s per-status row — which wants the same swatch-row-with-hex-field
+    but under its own custom mini-card preview instead of a plain label —
+    can reuse it instead of re-deriving the same logic. That row used to do
+    exactly that (hand-copied, not shared), which is how it kept the exact
+    bug this function's `hex_current` filtering below fixes, after the fix
+    had already landed here — see docs/design-decisions.md's "Same-session
+    echo suppression" note and git history for the full story.
 
-    `default_color` — the theme's resolved value for whatever's being
-    overridden here — makes the "no override" swatch and the hex readout
-    dot show that color (dimmed) instead of a blank/block icon when nothing
-    is overridden yet. Pass it whenever the caller actually has a resolved
-    default to show; omit it and both fall back to the plain block icon.
+    `on_pick` is called with `None` from the clear swatch, or from the hex
+    field's dot if it's clicked while the field is empty. `on_change`, if
+    given, fires on *every* pick alongside the built-in sync (before
+    `on_pick`) — for a caller with its own preview to move in lockstep,
+    e.g. status_row's mini_card; omit it if the caller has nothing else to
+    move.
 
     Self-contained rather than a pure render of `current`: the swatch row
     and the hex field's own "active" ring both need to move in response to
@@ -618,20 +627,15 @@ def color_picker_with_hex(
     active at a time — whichever one the current color didn't come from
     stays a plain, unmarked readout.
 
-    The returned Column carries `set_value(color)` in its `.data`
-    (`column.data["set_value"]`) — an escape hatch for callers doing
-    optimistic updates: if the PATCH triggered by a pick fails, the caller
-    can roll the picker's own swatch ring / hex-active marker back to the
-    pre-pick value without needing to rebuild (and thereby losing whatever
-    the user has since typed into the hex field).
+    The returned Row carries `set_value(color)` in its `.data` (`row.data
+    ["set_value"]`) — an escape hatch for callers doing optimistic updates:
+    if the PATCH triggered by a pick fails, the caller can roll the
+    picker's own swatch ring / hex-active marker back to the pre-pick value
+    without needing to rebuild (and thereby losing whatever the user has
+    since typed into the hex field).
 
     `key_prefix` seeds a stable, distinct Flutter `key` for every swatch and
-    the hex field/dot (see `color_swatch`'s docstring) — defaults to
-    `label` (already distinct between sibling pickers on the same screen,
-    e.g. "Season progress color" vs "Series progress color") when not
-    given explicitly. Pass an explicit one instead when two pickers on the
-    same page could ever share a label."""
-    key_prefix = key_prefix or label
+    the hex field/dot (see `color_swatch`'s docstring)."""
     state = {"value": current}
 
     def refresh():
@@ -641,19 +645,33 @@ def color_picker_with_hex(
     def handle_pick(color: str | None):
         state["value"] = color
         refresh()
+        if on_change:
+            on_change(color)
         on_pick(color)
 
     def set_value(color: str | None):
         state["value"] = color
         refresh()
+        if on_change:
+            on_change(color)
 
-    hex_items = trailing_hex_field(page, current, handle_pick, default_color, key_prefix=key_prefix)
+    # Only seed the hex field/dot with `current` when it's actually a custom
+    # value (not one of `palette`'s own swatches) — otherwise a color picked
+    # via a palette swatch shows up pre-filled in the hex field on the next
+    # mount (e.g. navigating away and back), even though the field was never
+    # the one that set it. `state["value"]`/`refresh()` above already track
+    # the *real* current value for the swatch ring and the hex-active
+    # marker; this narrower `hex_current` only affects what the field itself
+    # is allowed to claim as its own on a fresh build.
+    hex_current = current if current not in palette else None
+    hex_items = trailing_hex_field(page, hex_current, handle_pick, default_color, key_prefix=key_prefix)
     set_hex_active = hex_items[0].data["set_active"]
     swatch_row = color_swatch_row(
         current,
         palette,
         handle_pick,
         allow_clear,
+        size,
         trailing=hex_items,
         default_color=default_color,
         key_prefix=key_prefix,
@@ -661,8 +679,41 @@ def color_picker_with_hex(
     set_swatch_current = swatch_row.data["set_current"]
     set_hex_active(state["value"] is not None and state["value"] not in palette)
 
+    swatch_row.data["set_value"] = set_value
+    return swatch_row
+
+
+def color_picker_with_hex(
+    page: ft.Page,
+    label: str,
+    palette: list[str],
+    current: str | None,
+    on_pick: Callable[[str | None], None],
+    allow_clear: bool = True,
+    default_color: str | None = None,
+    key_prefix: str | None = None,
+) -> ft.Column:
+    """Label + swatch row + hex field, stacked — the common shape for a
+    premium color picker that PATCHes immediately on every pick (status
+    colors, pill colors, home progress colors). See `synced_color_swatch_
+    row` above for the actual pick/sync logic this wraps.
+
+    `default_color` — the theme's resolved value for whatever's being
+    overridden here — makes the "no override" swatch and the hex readout
+    dot show that color (dimmed) instead of a blank/block icon when nothing
+    is overridden yet. Pass it whenever the caller actually has a resolved
+    default to show; omit it and both fall back to the plain block icon.
+
+    `key_prefix` defaults to `label` (already distinct between sibling
+    pickers on the same screen, e.g. "Season progress color" vs "Series
+    progress color") — pass an explicit one instead when two pickers on the
+    same page could ever share a label."""
+    key_prefix = key_prefix or label
+    swatch_row = synced_color_swatch_row(
+        page, palette, current, on_pick, allow_clear, default_color=default_color, key_prefix=key_prefix
+    )
     column = ft.Column([ft.Text(label, size=13, weight=ft.FontWeight.W_500), swatch_row], spacing=6)
-    column.data = {"set_value": set_value}
+    column.data = {"set_value": swatch_row.data["set_value"]}
     return column
 
 
@@ -952,6 +1003,32 @@ def open_url(page: ft.Page, url: str) -> None:
         await ft.UrlLauncher().launch_url(url)
 
     page.run_task(_launch)
+
+
+def sync_own_settings(page: ft.Page, user: dict | None) -> None:
+    """Call with the fresh `user` a settings-changing PATCH (`/auth/profile`,
+    `/premium/style`) hands back, whenever that call touches one of
+    `main.py`'s `_RENDERING_FIELDS` (theme, avatar, background, ring/name
+    color, home progress style/colors, status/countdown colors, ...).
+
+    That PATCH also makes the backend push a `settings_changed` SSE event to
+    every open session on the account — including this one (see
+    renar-backend's `routers/events.py`: no session-affinity exclusion, by
+    design, since the sync is meant to be symmetric across devices). Left
+    unhandled, `main.py`'s `check_remote_settings` reads that self-echo as
+    an apparent remote change and `reload_views()`s the current screen out
+    from under whatever it's doing — see docs/backlog.md's former "hex
+    color field" entry for how that showed up on `home_progress_style_
+    view.py`. This updates `check_remote_settings`'s own last-seen snapshot
+    immediately from the PATCH's response, so the echo that follows compares
+    equal and no-ops instead. No-op itself if `user` is `None` (a failed
+    PATCH) or if `page.note_own_settings_change` isn't set (a bare `ft.Page`
+    in a test, not a real running app)."""
+    if user is None:
+        return
+    note = getattr(page, "note_own_settings_change", None)
+    if note:
+        note(user)
 
 
 def run_action(

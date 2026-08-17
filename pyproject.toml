@@ -1,6 +1,6 @@
 [project]
 name = "renar-frontend"
-version = "0.14.0"
+version = "0.15.0"
 description = "Flet app (desktop, web and mobile) for Renar — your personal media tracker."
 readme = "README.md"
 authors = [{ name = "Ran#" }]
@@ -18,6 +18,10 @@ dependencies = [
     # it, crashing at startup with ModuleNotFoundError). Pinning it directly
     # forces it into the bundle regardless.
     "certifi>=2025.6.15",
+    "pillow>=11.1",  # 12.3.0 is what's actually installed for desktop dev, but
+    # flet build's own mobile wheel index lags behind PyPI proper and only
+    # had up to 12.2.0 at the time this was pinned — no upper/exact pin here
+    # so each platform's build can resolve whatever it actually has.
 ]
 
 [project.scripts]
@@ -169,7 +173,7 @@ ignore = []
 
 # flet is not packaged with an app prefix: these top-level modules are ours
 [tool.ruff.lint.isort]
-known-first-party = ["_version", "anti_abuse", "api_client", "branding", "gen_logo", "gen_logo_draw", "i18n", "image_disk_cache", "image_meta", "launcher", "logo_video", "media_labels", "serve_web", "views"]
+known-first-party = ["_version", "anti_abuse", "api_client", "branding", "gen_logo", "gen_logo_draw", "i18n", "image_disk_cache", "image_meta", "launcher", "logo_video", "media_labels", "serve_web", "share", "share_image", "views"]
 
 # main.py must configure logging/env/warnings and brand flet_web assets
 # before flet and the views are imported

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/07/26 20:46:35.603107
+Revised: 2026/08/15 17:37:23.644448
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -17,6 +17,7 @@ from contextlib import suppress
 
 import flet as ft
 
+from branding import animated_logo
 from i18n import tr
 
 _log = logging.getLogger(__name__)
@@ -60,7 +61,7 @@ def _default_loading_tile(page: ft.Page) -> ft.Control:
     return ft.Container(
         ft.Row(
             [
-                ft.ProgressRing(width=16, height=16, stroke_width=2),
+                animated_logo(20, page=page),
                 ft.Text(_("Loading more…"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             ],
             alignment=ft.MainAxisAlignment.CENTER,

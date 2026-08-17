@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.507483
-Revised: 2026/08/05 21:48:04.626094
+Revised: 2026/08/15 17:37:23.964421
 
 Upcoming view: countdowns to next episodes and film releases (TV Time
 style). Future items load up front; a generous window of aired episodes /
@@ -339,6 +339,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
                         "tmdb_id": entry["tmdb_id"],
                         "item_id": entry["item_id"],
                         "show_title": entry.get("title", "?"),
+                        "show_poster_url": entry.get("poster_url"),
                         "season": entry["season"],
                         "episode": entry["episode"],
                         "back": "/upcoming",
@@ -430,7 +431,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         if history["loading"]:
             load_older_row.content = ft.Row(
                 [
-                    ft.ProgressRing(width=16, height=16, stroke_width=2),
+                    animated_logo(20, page=page),
                     ft.Text(_("Loading…"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                 ],
                 alignment=ft.MainAxisAlignment.CENTER,

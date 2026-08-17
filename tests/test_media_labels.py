@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:58.101951
-Revised: 2026/07/18 19:41:56.204670
+Revised: 2026/08/17 17:06:22.032431
 
 media_labels: status labels, per-type feed verbs and show production status.
 """
@@ -11,11 +11,21 @@ from i18n.translations import TRANSLATIONS
 from media_labels import (
     SHOW_ENDED_STATUSES,
     STATUS_VALUES,
+    episode_air_status_fact,
+    season_run_fact,
+    show_facts,
+    show_status_fact,
     show_status_label,
+    show_years_fact,
     status_label,
     status_options,
     status_verb,
 )
+
+
+def _id(s):
+    """Identity translator — returns the English source string unchanged."""
+    return s
 
 
 def test_status_label_known_values():
@@ -54,6 +64,149 @@ def test_show_status_label():
     assert show_status_label("Some New TMDB State") == "Some New TMDB State"
     for ended in SHOW_ENDED_STATUSES:
         assert show_status_label(ended) == ended
+
+
+def test_show_status_fact_no_status():
+    facts, ended = show_status_fact({}, _id)
+    assert facts is None
+    assert ended is None
+
+
+def test_show_status_fact_airing():
+    facts, ended = show_status_fact({"show_status": "Returning Series"}, _id)
+    assert facts == "Airing"
+    assert ended is False
+
+
+def test_show_status_fact_ended_with_year():
+    facts, ended = show_status_fact({"show_status": "Ended", "last_air_year": 2019}, _id)
+    assert facts == "Ended (2019)"
+    assert ended is True
+
+
+def test_show_status_fact_ended_without_year():
+    facts, ended = show_status_fact({"show_status": "Canceled"}, _id)
+    assert facts == "Canceled"
+    assert ended is True
+
+
+def test_show_years_fact_no_year():
+    assert show_years_fact({}, _id) is None
+
+
+def test_show_years_fact_no_status():
+    assert show_years_fact({"year": 2015}, _id) == "2015"
+
+
+def test_show_years_fact_returning():
+    result = show_years_fact({"year": 2015, "show_status": "Returning Series"}, _id)
+    # uses the "{start}–present" key — identity translator returns the format string
+    assert "2015" in result
+    assert "present" in result
+
+
+def test_show_years_fact_ended_with_range():
+    assert show_years_fact({"year": 2010, "show_status": "Ended", "last_air_year": 2018}, _id) == "2010–2018"
+
+
+def test_show_years_fact_ended_same_year():
+    # start == end: show just the single year
+    assert show_years_fact({"year": 2020, "show_status": "Ended", "last_air_year": 2020}, _id) == "2020"
+
+
+def test_show_facts_film_no_seasons():
+    facts, status_ended = show_facts({}, _id)
+    assert facts == []
+    assert status_ended is None
+
+
+def test_show_facts_seasons_and_episodes():
+    data = {"total_seasons": 3, "total_episodes": 30, "show_status": "Returning Series"}
+    facts, status_ended = show_facts(data, _id)
+    assert any("3" in f and "30" in f for f in facts)
+    assert status_ended is False
+    # status fact appended last
+    assert facts[-1] == "Airing"
+
+
+def test_show_facts_seasons_only_no_episodes():
+    # total_episodes not set (nullable per docstring)
+    data = {"total_seasons": 2, "show_status": "Ended", "last_air_year": 2021}
+    facts, status_ended = show_facts(data, _id)
+    assert any("2" in f for f in facts)
+    assert status_ended is True
+
+
+def test_show_facts_status_ended_is_last():
+    data = {"total_seasons": 5, "total_episodes": 60, "show_status": "Canceled"}
+    facts, status_ended = show_facts(data, _id)
+    assert len(facts) == 2
+    assert facts[-1] == "Canceled"
+    assert status_ended is True
+
+
+def test_season_run_fact_no_dated_episodes():
+    date_range, status_text, kind = season_run_fact([{"air_date": None}, {}], _id)
+    assert date_range is None
+    assert status_text is None
+    assert kind is None
+
+
+def test_season_run_fact_single_dated_episode():
+    date_range, status_text, ended = season_run_fact([{"air_date": "2010-01-05"}], _id)
+    assert date_range == "05 Jan 2010"
+    assert "-" not in date_range
+
+
+def test_season_run_fact_range_spans_first_to_last():
+    episodes = [
+        {"air_date": "2010-03-19"},
+        {"air_date": "2010-01-05"},
+        {"air_date": None},
+        {"air_date": "2010-02-12"},
+    ]
+    date_range, _status, _ended = season_run_fact(episodes, _id)
+    assert date_range == "05 Jan 2010 – 19 Mar 2010"
+    # the range separator must be unambiguous against each date's own
+    # internal separators — no "-" left in either date after reformatting
+    assert "-" not in date_range
+
+
+def test_season_run_fact_aired_once_last_episode_out():
+    date_range, status_text, kind = season_run_fact([{"air_date": "2010-01-05"}], _id)
+    assert kind == "aired"
+    assert status_text == "Aired"
+
+
+def test_season_run_fact_unaired_while_first_episode_still_future():
+    date_range, status_text, kind = season_run_fact([{"air_date": "2999-01-05"}], _id)
+    assert kind == "unaired"
+    assert status_text == "Unaired"
+
+
+def test_season_run_fact_airing_mid_run():
+    episodes = [{"air_date": "2010-01-05"}, {"air_date": "2999-01-05"}]
+    date_range, status_text, kind = season_run_fact(episodes, _id)
+    assert kind == "airing"
+    assert status_text == "Airing"
+
+
+def test_episode_air_status_fact_no_air_date():
+    status_text, kind = episode_air_status_fact(None, _id)
+    assert status_text is None
+    assert kind is None
+
+
+def test_episode_air_status_fact_aired():
+    status_text, kind = episode_air_status_fact("2010-01-05", _id)
+    assert kind == "aired"
+    assert status_text == "Aired"
+
+
+def test_episode_air_status_fact_unaired():
+    status_text, kind = episode_air_status_fact("2999-01-05", _id)
+    assert kind == "unaired"
+    assert status_text == "Unaired"
 
 
 def test_labels_and_verbs_are_translated_everywhere():

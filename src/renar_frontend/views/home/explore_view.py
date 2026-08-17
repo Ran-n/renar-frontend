@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/08/04 08:15:27.273522
+Revised: 2026/08/17 17:06:21.634319
 
 Explore view: trending/popular films & shows (TMDB), one-tap add.
 """

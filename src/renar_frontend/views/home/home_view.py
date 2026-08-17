@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/08/13 13:50:36.622427
+Revised: 2026/08/17 12:47:03.876154
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -95,6 +95,11 @@ def _ring_badge(season_progress, show_progress, season_color, series_color, size
     theme's own foreground — same fix as the username halo — so the ring's
     silhouette stays legible no matter which color was chosen."""
     inner_size = round(size * 0.62)
+    stroke_width = max(4, round(size * 0.12))
+    # Row badges are small enough that the outer (series) ring reads as
+    # thin/washed-out next to the inner (season) one; the hero badge is
+    # already large enough that the two read as a matched pair.
+    outer_stroke_width = stroke_width if backed else stroke_width + 1
     neutral = (series_color and needs_halo(series_color)) or (season_color and needs_halo(season_color))
     rings: list[ft.Control] = []
     if show_progress is not None:
@@ -104,7 +109,7 @@ def _ring_badge(season_progress, show_progress, season_color, series_color, size
                     value=show_progress,
                     width=size,
                     height=size,
-                    stroke_width=3,
+                    stroke_width=outer_stroke_width,
                     color=series_color,
                     bgcolor=track_color,
                 ),
@@ -120,7 +125,7 @@ def _ring_badge(season_progress, show_progress, season_color, series_color, size
                     value=season_progress,
                     width=inner_size,
                     height=inner_size,
-                    stroke_width=3,
+                    stroke_width=stroke_width,
                     color=season_color,
                     bgcolor=track_color,
                 ),
@@ -226,7 +231,7 @@ def progress_control(style: str, season_progress, show_progress, season_color: s
         return _capsule_bar(season_progress, show_progress, season_color, series_color, height, track)
     if style == "chips":
         return _percent_chips(season_progress, show_progress, season_color, series_color)
-    size = 48 if context == "hero" else 34
+    size = 64 if context == "hero" else 34
     # hero: white trough against the dark backing circle. row: a trough tied
     # to the theme's own foreground, since the row's flat surface can be
     # light or dark depending on theme.
@@ -279,7 +284,7 @@ def render_hero_card(
         icon_size=40,
         expand=True,
     )
-    corner_poster = poster_image(api, poster_url, TYPE_ICONS.get(media_type, ft.Icons.APPS), width=44, height=66)
+    corner_poster = poster_image(api, poster_url, TYPE_ICONS.get(media_type, ft.Icons.APPS), width=64, height=96)
     progress_ctrl = progress_control(style, season_progress, show_progress, season_color, series_color, context="hero")
     # "rings" is a compact badge that sits over the empty backdrop space
     # beside the corner poster; capsule/chips are full-width strips that
@@ -289,7 +294,7 @@ def render_hero_card(
     # to reassign `.content` on regardless of style — recoloring never has
     # to touch (and thereby flash/rebuild) the rest of this card, which is
     # otherwise identical between two colors.
-    ring_slot = ft.Container(content=progress_ctrl if style == "rings" else None, top=21, left=68)
+    ring_slot = ft.Container(content=progress_ctrl if style == "rings" else None, top=30, left=88)
     strip_slot = (
         ft.Container(content=progress_ctrl, padding=ft.Padding(top=4, bottom=8))
         if style != "rings"
@@ -540,6 +545,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
                     "tmdb_id": item["tmdb_id"],
                     "item_id": item["id"],
                     "show_title": item.get("title", "?"),
+                    "show_poster_url": item.get("poster_url"),
                     "season": season,
                     "episode": episode,
                     "back": "/home",

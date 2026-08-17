@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/08/11 09:36:15.735679
+Revised: 2026/08/17 15:42:06.606593
 
 Episode detail page: still image, synopsis, guest cast and comments.
 
@@ -18,12 +18,14 @@ import flet as ft
 from api_client import ApiClient, log_api_failure
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label
 from i18n import get_lang, tr
+from media_labels import episode_air_status_fact
+from share import share_title_card
 from views.title.comments_widget import build_comments
 from views.title.episode_still_picker import open_episode_still_picker
 from views.title.mark_earlier_dialog import open_mark_earlier_dialog, open_unmark_later_dialog
 from views.title.people_row import build_people_row
 from views.title.rating_dialog import open_rating_dialog
-from views.title.rating_widget import clamp_rating, rating_icon_button
+from views.title.rating_widget import clamp_rating, rating_badges_row, rating_icon_button
 from views.ui import back_button, backdrop_banner, corner_edit_button, loading_row, make_notifier, run_action
 
 _log = logging.getLogger(__name__)
@@ -35,6 +37,8 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
     tmdb_id: int = ctx.get("tmdb_id")
     item_id: int | None = ctx.get("item_id")
     show_title: str = ctx.get("show_title", "?")
+    show_poster_url: str | None = ctx.get("show_poster_url")
+    show_status: tuple[str, bool] | None = ctx.get("show_status")
     season: int = ctx.get("season")
     episode: int = ctx.get("episode")
     back_route: str = ctx.get("back", "/title")
@@ -47,6 +51,8 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         "custom_still_url": None,
         "custom_still_source_url": None,
         "episode_style": DEFAULT_EPISODE_LABEL_STYLE,
+        "ep_ratings": {"average": None, "count": 0},
+        "busy": False,
     }
     body = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=18)
     title_text = ft.Text(_("Episode"))
@@ -68,6 +74,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         border_radius=6,
         padding=ft.Padding.symmetric(horizontal=4),
     )
+    share_button = ft.IconButton(ft.Icons.SHARE_OUTLINED, tooltip=_("Share"))
 
     # Reused across build() calls within the same episode: rebuilding the
     # comments widget would refetch the thread and discard a half-typed
@@ -124,8 +131,18 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             still_url,
             overlay_content=ft.Column(
                 [
-                    ft.Text(ep["name"], size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE, max_lines=2),
-                    ft.Text(ep.get("air_date") or "", size=13, color=ft.Colors.WHITE_70),
+                    ft.Text(
+                        ep["name"],
+                        size=20,
+                        weight=ft.FontWeight.BOLD,
+                        color=ft.Colors.WHITE if still_url else None,
+                        max_lines=2,
+                    ),
+                    ft.Text(
+                        ep.get("air_date") or "",
+                        size=13,
+                        color=ft.Colors.WHITE_70 if still_url else ft.Colors.ON_SURFACE_VARIANT,
+                    ),
                 ],
                 spacing=2,
             ),
@@ -135,12 +152,74 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
 
         watch = state["watch"]
+        # Same overall/Renar/TMDB badge trio as title_view's show/film page,
+        # just at episode granularity: TMDB's own per-episode vote_average,
+        # Renar's per-episode community average (every user's own
+        # EpisodeWatch.rating for this exact episode, via /media/episode-
+        # ratings), and a votes-weighted blend of the two when both exist.
+        tmdb_vote = ep.get("vote_average")
+        tmdb_vote_count = ep.get("vote_count") or 0
+        ep_ratings = state["ep_ratings"]
+        renar_avg = ep_ratings.get("average")
+        renar_count = ep_ratings.get("count") or 0
+        badge_pairs: list[tuple[str | None, int | float | None, str | None]] = []
+        if renar_avg and tmdb_vote:
+            total_votes = renar_count + tmdb_vote_count
+            if total_votes > 0:
+                overall = (float(renar_avg) * renar_count + float(tmdb_vote) * tmdb_vote_count) / total_votes
+            else:
+                overall = (float(renar_avg) + float(tmdb_vote)) / 2
+            badge_pairs.append(("overall", round(overall), None))
+        if renar_avg:
+            renar_tip = _("{count} ratings").format(count=renar_count) if renar_count else None
+            badge_pairs.append(("renar", renar_avg, renar_tip))
+        if tmdb_vote:
+            badge_pairs.append(("tmdb", tmdb_vote, None))
+        scores_row = rating_badges_row(page, badge_pairs)
+        scores_row.visible = bool(badge_pairs)
+
+        overall_rating = (
+            badge_pairs[0][1] if badge_pairs and badge_pairs[0][0] == "overall" else (renar_avg or tmdb_vote)
+        )
+        overall_source = (
+            "overall" if (renar_avg and tmdb_vote) else ("renar" if renar_avg else ("tmdb" if tmdb_vote else None))
+        )
+        episode_status_text, episode_status_kind = episode_air_status_fact(ep.get("air_date"), _)
+        share_button.on_click = lambda e: share_title_card(
+            page,
+            api,
+            title=ep["name"],
+            poster_url=show_poster_url,
+            backdrop_url=still_url,
+            air_date=ep.get("air_date") or None,
+            rating=overall_rating,
+            rating_source=overall_source,
+            # "TV Show · Episode" — episodes only ever belong to a TV show
+            # (never a film), so the eyebrow leads with that same media-type
+            # word the title/film card's own eyebrow uses, then the more
+            # specific "Episode" after it — not just "Episode" alone, which
+            # read as a category label floating with no media type attached.
+            # Composed from the two existing translation keys rather than a
+            # new combined phrase, so no locale needs a fresh string for it.
+            kind=f"{_('TV Show')} · {_('Episode')}",
+            show_name=show_title,
+            show_status=show_status,
+            episode_label=format_episode_label(state["episode_style"], season, episode, page),
+            # the episode's own aired/unaired fact — separate from show_status
+            # above (the show's overall production status): a still-airing
+            # show can have plenty of already-aired episodes, and a soon-
+            # ending show can still have an unaired episode queued up
+            extra_meta=[episode_status_text] if episode_status_text else None,
+            episode_status_kind=episode_status_kind,
+        )
         controls = [c for c in [still] if c is not None]
-        if not still_url:
+        if still is None:
             controls += [
                 ft.Text(ep["name"], size=20, weight=ft.FontWeight.BOLD),
                 ft.Text(ep.get("air_date") or "", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
             ]
+        if scores_row.visible:
+            controls.append(scores_row)
 
         if item_id:
 
@@ -287,16 +366,23 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                 if w is not None and rw > 0:
                     # Already rewatched at least once — step down one
                     # rewatch instead of jumping straight to fully
-                    # unwatched, same as the season-list rows.
+                    # unwatched, same as the season-list rows. The backend
+                    # also clears any rating on this same tap (see
+                    # undo_rewatch's docstring) so the rating never survives
+                    # an "unmark" the user thought was complete.
+                    holder: dict = {}
+
                     def on_undone():
-                        state["watch"] = {**w, "rewatch_count": rw - 1}
+                        state["watch"] = {**w, "rewatch_count": rw - 1, "rating": None}
                         state["watched_all"][(season, episode)] = state["watch"]
                         build()
+                        if holder["s"].get("rating_cleared"):
+                            notify(_("Rating removed"))
 
                     run_action(
                         page,
                         api,
-                        lambda: api.undo_rewatch(item_id, season, episode),
+                        lambda: holder.__setitem__("s", api.undo_rewatch(item_id, season, episode)),
                         on_error=lambda msg: notify(msg, error=True),
                         unreachable_msg=_("Cannot reach server"),
                         on_success=on_undone,
@@ -339,6 +425,9 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                             "episode": episode,
                             "rating": value,
                         }
+                        refresh_ep_ratings()
+                        if cached["comments"] is not None:
+                            cached["comments"].refresh_my_rating(value)
                         build()
 
                     run_action(
@@ -417,12 +506,41 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         if cached["comments"] is None:
             cached["comments"] = build_comments(
-                page, api, notify, "tv_show", tmdb_id, ep["name"], season=season, episode=episode, scroll_container=body
+                page,
+                api,
+                notify,
+                "tv_show",
+                tmdb_id,
+                ep["name"],
+                season=season,
+                episode=episode,
+                scroll_container=body,
+                # the show's own poster, not `still_url` — a 16:9 still forced
+                # into the card's 2:3 poster tile read soft/smeared; every
+                # other card (`_hero_card` included) leads with a real poster
+                poster_url=show_poster_url,
+                kind=f"{_('TV Show')} · {_('Episode')}",
+                show_title=show_title,
+                episode_label=format_episode_label(state["episode_style"], season, episode, page),
             )
         controls += [section(_("Comments")), cached["comments"]]
 
         body.controls = controls
         page.update()
+
+    def refresh_ep_ratings():
+        # state["ep_ratings"] (this episode's Renar community average) is
+        # only ever fetched in load() — grading/clearing this episode's own
+        # rating shifts that average, so without this the scores_row badge
+        # kept showing the pre-grade number until the next visit even
+        # though the personal rating_icon_button updated immediately via
+        # build(). Same fix as title_view.py's refresh_ratings(), and just
+        # as cheap: episode_ratings is a single indexed AVG/COUNT query, not
+        # a per-rating row fetch.
+        try:
+            state["ep_ratings"] = api.episode_ratings(tmdb_id, season, episode)
+        except Exception:
+            log_api_failure(_log, "could not refresh episode ratings for %d×%02d", season, episode)
 
     def load():
         # comments/guest cast are cached per-episode below; a fresh load()
@@ -430,23 +548,26 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         cached["comments"] = None
         cached["guest_row"] = None
 
-        # the season, the user's watch history and their (premium-gated)
-        # episode label style are all independent — fetch together so the
-        # spinner shows for one round-trip, not three. The style is
-        # re-derived from a fresh /auth/me on every load() rather than
-        # trusted from a cache, so a lapsed subscription can't keep a
-        # premium format showing indefinitely for the life of the app
-        # process (same reasoning as home_view.py's equivalent fetch).
-        with ThreadPoolExecutor(max_workers=3) as pool:
+        # the season, the user's watch history, their (premium-gated)
+        # episode label style, and the episode's Renar community rating are
+        # all independent — fetch together so the spinner shows for one
+        # round-trip, not four. The style is re-derived from a fresh
+        # /auth/me on every load() rather than trusted from a cache, so a
+        # lapsed subscription can't keep a premium format showing
+        # indefinitely for the life of the app process (same reasoning as
+        # home_view.py's equivalent fetch).
+        with ThreadPoolExecutor(max_workers=4) as pool:
             eps_future = pool.submit(api.tmdb_season, tmdb_id, season, get_lang(page))
             watched_future = pool.submit(api.list_episodes, item_id) if item_id else None
             me_future = pool.submit(api.me)
+            ratings_future = pool.submit(api.episode_ratings, tmdb_id, season, episode)
             try:
                 eps = eps_future.result()
             except Exception:
                 log_api_failure(_log, "could not load episode %d×%02d for tmdb_id=%r", season, episode, tmdb_id)
                 body.controls = [ft.Text(_("Could not load this episode"), color=ft.Colors.ERROR)]
                 page.update()
+                state["busy"] = False
                 return
             state["eps"] = eps
             state["ep"] = next((e for e in eps if e["episode"] == episode), None)
@@ -485,7 +606,14 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                 log_api_failure(_log, "could not refresh episode label style — using free default")
                 state["episode_style"] = DEFAULT_EPISODE_LABEL_STYLE
 
+            try:
+                state["ep_ratings"] = ratings_future.result()
+            except Exception:
+                log_api_failure(_log, "could not load Renar episode ratings for %d×%02d", season, episode)
+                state["ep_ratings"] = {"average": None, "count": 0}
+
         build()
+        state["busy"] = False
 
     def go_to(direction: int):
         """direction is -1 (previous episode) or +1 (next episode). Steps
@@ -503,6 +631,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         target_season = season + direction
         if target_season < 1:
             notify(_("No more episodes"))
+            state["busy"] = False
             return
         try:
             adj_eps = api.tmdb_season(tmdb_id, target_season, language=get_lang(page))
@@ -511,6 +640,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             adj_eps = None
         if not adj_eps:
             notify(_("No more episodes"))
+            state["busy"] = False
             return
         season = target_season
         episode = adj_eps[0]["episode"] if direction > 0 else adj_eps[-1]["episode"]
@@ -518,6 +648,17 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def nav_click(direction: int):
         def handler(e):
+            # A drag gesture can fire its end callback more than once (or a
+            # second swipe can land while the first is still in flight,
+            # since load() is a multi-request round trip on a background
+            # thread). Without this guard the two go_to() calls race: they
+            # both read/mutate the nonlocal season/episode before either
+            # finishes, so the episode visibly jumps and then snaps back to
+            # whichever response lands last. Dropped once busy, cleared by
+            # load() (or go_to()'s own early-outs) when the trip settles.
+            if state["busy"]:
+                return
+            state["busy"] = True
             body.controls = [loading_row(page)]
             page.update()
             page.run_thread(lambda: go_to(direction))
@@ -543,10 +684,12 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         appbar=ft.AppBar(
             leading=back_button(page, back_route),
             title=title_button,
+            actions=[share_button],
         ),
         controls=[swipe_area],
         padding=16,
     )
     body.controls = [loading_row(page)]
+    state["busy"] = True
     page.run_thread(load)
     return view

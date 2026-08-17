@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/08/03 08:28:13.541522
+Revised: 2026/08/15 17:37:24.635031
 
 Login and registration views.
 """
@@ -146,14 +146,25 @@ def _language_selector(page: ft.Page) -> ft.Control:
 
     def open_dialog(e):
         dialog = ft.AlertDialog(
-            title=ft.Text(_("Language")),
+            title=ft.Row(
+                [
+                    ft.Text(_("Language"), expand=True),
+                    ft.IconButton(
+                        ft.Icons.CLOSE,
+                        tooltip=_("Close"),
+                        on_click=lambda e: page.pop_dialog(),
+                        icon_size=18,
+                        style=ft.ButtonStyle(padding=0),
+                    ),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
             content=ft.Column(
                 [lang_row(code, name) for code, name in LANGUAGES.items()],
                 tight=True,
                 width=300,
                 spacing=2,
             ),
-            actions=[ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: page.pop_dialog())],
         )
         page.show_dialog(dialog)
 

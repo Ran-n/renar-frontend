@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/08/13 13:50:35.579827 )
+[//]: # (+ Revised: 	2026/08/17 17:06:20.519194 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -118,7 +118,7 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
     single small 2-line label column ("S"/"Se") to the left of the whole
     pill, sized to the pill's *full* height, not literally aligned to each
     3-4px band.
-  - **Rings** (`_ring_badge`, line 70): concentric, 48px hero/34px row —
+  - **Rings** (`_ring_badge`, line 70): concentric, 64px hero/34px row —
     the row size in particular is very tight. The inner ring's hollow
     center is currently empty and could hold one label (season, since it's
     the inner ring); there's no equivalent empty spot for the outer/series
@@ -234,6 +234,13 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
 - **[Blocking for 1.0] Search input's clear ("x") icon always shows, even when empty.**
   It should only appear once there's text to clear.
 
+- **[Future] Own-comment "more" menu (`comments_widget.py:200-212`) only ever has
+  one item, Delete.** Since the menu can't grow (own comments don't get a
+  Report option, unlike others'), showing a `PopupMenuButton` just to reveal
+  a single `Delete` entry is an extra tap for no benefit — replace it with a
+  direct delete icon button in that branch, same as the icon-button pattern
+  already used elsewhere for single actions.
+
 ## Features
 
 - **[Blocking for 1.0] Allow rating a title again after each rewatch, and keep history.**
@@ -328,11 +335,84 @@ side.
   Persisted locally or server-side. Passed as `limit` param to
   `api.list_media()`. See `renar-backend/docs/backlog.md` if persisted server-side.
 
-- **[Blocking for 1.0] Share — film, show, episode, comment.** Copy a shareable deep link to
-  clipboard (minimum); native share sheet on mobile (enhanced). Needs a URL
-  scheme / redirect endpoint for title pages and comments; backend needs
-  shareable URL generation. Touch points: share buttons on title cards, title
-  pages, and comment tiles. See `renar-backend/docs/backlog.md`.
+- **[Blocking for 1.0] Share — image cards ship, no deep link yet.** Share
+  buttons on the title page, season row, library cards, episode page, and
+  comment tiles (`share.py`, `share_image.py`) build a branded PNG and hand
+  it to the native share sheet (`ft.Share.share_files`), falling back to a
+  clipboard image copy where the share sheet isn't available
+  (`ft.Clipboard.set_image`; desktop gets neither today). Title/episode/
+  season cards are a full-bleed backdrop (or episode still) with a bottom
+  scrim, an elevated poster tile, and a grade badge — Renar's community
+  average, falling back to TMDB, never the viewer's personal rating (see
+  the entry below); season cards have no grade badge at all (see the
+  per-season-grading entry). Comment cards lead with the show/film poster
+  next to a `kind` eyebrow and title, the same eyebrow/subtitle/title
+  language as the title/episode/season cards, then the author (avatar
+  ring + name + premium/verified badge, post date, a "seen" glyph and a
+  personal-grade pill when the commenter watched/rated it — see
+  `renar-backend`'s `_build_watch_info`), the quote, and a like/dislike
+  row. Deliberately **not** on
+  Explore's result grid — tried and reverted (2026-08-14): those cells are
+  only ~150px wide and already carry a rating badge + add button, and a
+  third tap target read as crowded even dense-sized. No shareable URL
+  exists: there's no public web frontend hosted yet to link to, so the
+  shared image doesn't take the recipient anywhere in the app — see
+  `renar-backend/docs/backlog.md`'s Share entry for the still-open
+  redirect-endpoint half, once there's a real destination to point it at.
+
+- **[Future] Share image: whole-show episode grade grid, not just the
+  headline rating.** Show/episode share cards (`share_image.py`) currently
+  render only the single aggregate rating badge. Add a new share-card
+  variant — a full grid of every episode in the show, each cell colored by
+  its grade tier (reusing `_score_color`/`_SCORE_BANDS` from
+  `rating_widget.py`, including the 99 Tyrian-purple tier and the 100
+  rainbow-gradient special case). Distinct from `stats_ratings_view.py`'s
+  rating-distribution graph, which aggregates grades across the whole
+  library, not per-episode within a single show.
+  - **Layout:** grid with one column per season, one cell per episode going
+    down the column (not row-per-season, not a single flat strip).
+  - **Cell content:** each cell shows its color *and* the grade number on
+    it (like `compact_rating_chip`), not just a colored dot.
+  - **Grade source:** user-selectable at share time, not fixed — a toggle
+    between (a) the viewer's own grade (`episode_watches.rating`) vs. the
+    aggregate, and (b) within aggregate, Renar's community average vs.
+    TMDB — same source options `rating_source` already distinguishes
+    elsewhere, just exposed as a choice here rather than the current
+    fixed "Renar, falling back to TMDB" order.
+  - **Ungraded/unwatched episodes:** rendered as a grey filled cell, same
+    size/shape as a graded cell, just colorless — not omitted, not an
+    outline.
+
+- **[Future] Per-season grading (once a season is fully watched).** No
+  season-level rating exists today — checked the schema directly while
+  building the share-card mockups: `media_items.rating` is per title,
+  `episode_watches.rating` is per episode, nothing is per season, and
+  nothing rolls episode ratings up into one either. This is why the
+  Season share card (`build_season_card` in `share_image.py`, wired up from
+  the season row's share button in `title_view.py`) ships with no grade
+  badge at all — not a fallback state, a real gap. Wanted: let a season be
+  rated once every aired episode in it is checked off, same "only after
+  actually watching it" gate the title-level rating already implies. The
+  season rate control should *not* default/pre-fill to the last episode's
+  grade — that would bias the score toward whatever the finale happened to
+  be rather than the season as a whole; prompt with an empty/neutral
+  control instead. Needs backend support (new rating fact per (user,
+  title, season), most likely its own table — see renar-backend's
+  `docs/backlog.md` for the matching entry) before any frontend UI (a rate
+  control on the season header, and the Season share card's grade gauge
+  would start reading from it) can land. Not blocking.
+
+- **[Future] Share image: option to grade with the viewer's own rating,
+  not just the app's aggregate.** The share card's grade badge defaults to
+  Renar's community average, falling back to TMDB's when Renar has none
+  yet (see title_view.py's `renar_avg`/`vote` precedence, resolved by the
+  caller and passed as `rating`/`rating_source`) — same as the headline
+  score shown on the title page itself. There's no way to instead put
+  *your own* personal rating on the shared image, the way the card
+  briefly did before this rework. `share_title_card`/`build_title_card`
+  already take an explicit `rating`/`rating_source` pair, so this is now
+  just a call-site toggle (or a second share-card variant) away, not a
+  signature change.
 
 - **[Future] Social login: Continue with Google / Continue with Apple.** Not
   committed — revisit once signup-funnel data shows password-registration

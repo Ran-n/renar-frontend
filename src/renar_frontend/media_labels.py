@@ -2,11 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.671344
-Revised: 2026/07/22 16:09:28.111447
+Revised: 2026/08/17 12:07:20.543676
 
 Status wording. Labels are type-neutral ("Planned", "In progress") so the
 same word works for films and shows alike.
 """
+
+from datetime import date
 
 import flet as ft
 
@@ -84,3 +86,136 @@ def show_status_label(show_status: str | None) -> str | None:
     if not show_status:
         return None
     return _SHOW_STATUS_LABELS.get(show_status, show_status)
+
+
+def show_status_fact(data: dict, _) -> tuple[str | None, bool | None]:
+    """Just the ongoing/ended fact ("Airing", "Ended (2019)", ...) + whether
+    it's ended — split out of `show_facts()` so a caller that already has
+    its own season/episode-count fact (the season share card, which shows
+    the season's own episode count rather than the show-wide total) can
+    still get the same status wording/coloring without a duplicate
+    season-count line. `show_facts()` is built on top of this.
+
+    Returns `(status_text, status_ended)`, both None when there's no
+    recognized show_status (a film, or an unset/unmapped value)."""
+    show_status = data.get("show_status")
+    status_text = show_status_label(show_status)
+    if not status_text:
+        return None, None
+    status_ended = show_status in SHOW_ENDED_STATUSES
+    translated = _(status_text)
+    if status_ended and data.get("last_air_year"):
+        return f"{translated} ({data['last_air_year']})", status_ended
+    return translated, status_ended
+
+
+def season_run_fact(episodes: list[dict], _) -> tuple[str | None, str | None, str | None]:
+    """A season's own run — from its first episode's air date to its last
+    one's — plus where it stands relative to today, judged by its *own*
+    first/last episode dates. Not the same question as the show's overall
+    `show_status`: a show can still be "Returning Series" between seasons
+    while every episode of the one being shared already aired months ago,
+    and a mid-run season card showing the show's full multi-year span
+    (`show_years_fact`) or the show's own ongoing status was simply wrong
+    for what the card is actually about.
+
+    A season isn't "Ended"/"Finished" the way a show or a user's own
+    watch-status can be — TMDB never marks a season itself as cancelled, it
+    just has episodes that have or haven't aired yet — so the three
+    possible states are `"unaired"` (not started), `"airing"` (some
+    episodes out, some still to come) and `"aired"` (fully out), not the
+    show-status "Airing"/"Ended" pairing.
+
+    `episodes` is `api.tmdb_season()`'s episode list (each carrying its own
+    `air_date`, a TMDB "YYYY-MM-DD" string or None for an unannounced one).
+
+    Returns `(date_range, status_text, kind)` — `date_range` is the single
+    date when the season only has one dated episode so far, or a "first –
+    last" span; each date is reformatted to "05 Jan 2010" rather than left
+    as TMDB's raw "2010-01-05", since the ISO string's own internal "-"
+    would otherwise sit right next to the "–" joining the two dates and
+    read as one continuous run of dashes instead of two dates and a
+    separator. `status_text` is the translated "Unaired"/"Airing"/"Aired"
+    label; `kind` is the same value untranslated, for callers that want to
+    branch on it (e.g. coloring). All three are None when no episode has a
+    known air date yet (a season TMDB hasn't scheduled)."""
+    dates = sorted(e["air_date"] for e in episodes if e.get("air_date"))
+    if not dates:
+        return None, None, None
+    start, end = dates[0], dates[-1]
+    display_start = date.fromisoformat(start).strftime("%d %b %Y")
+    display_end = date.fromisoformat(end).strftime("%d %b %Y")
+    date_range = display_start if start == end else f"{display_start} – {display_end}"
+    today = date.today().isoformat()
+    if start > today:
+        kind = "unaired"
+    elif end <= today:
+        kind = "aired"
+    else:
+        kind = "airing"
+    status_text = {"unaired": _("Unaired"), "airing": _("Airing"), "aired": _("Aired")}[kind]
+    return date_range, status_text, kind
+
+
+def episode_air_status_fact(air_date: str | None, _) -> tuple[str | None, str | None]:
+    """An episode's own status is simpler than a season's — a single date,
+    so just `"aired"` (has it happened yet) or `"unaired"` (not yet), never
+    the season's own mid-run `"airing"` state. Returns `(status_text, kind)`,
+    both None when there's no air date to judge yet."""
+    if not air_date:
+        return None, None
+    kind = "aired" if air_date <= date.today().isoformat() else "unaired"
+    status_text = _("Aired") if kind == "aired" else _("Unaired")
+    return status_text, kind
+
+
+def show_years_fact(data: dict, _) -> str | None:
+    """ "2013–2019" / "2013–present" / "2013" — the span of years a show
+    ran, for contexts (the title share card) that want this on its own
+    line rather than folded into `show_status_fact`'s wording. `data` needs
+    `year` (the show's first-air year) and, once it has a recognized
+    show_status, `last_air_year` to know whether to show a range or
+    "present". Returns None when there's no year to anchor on at all."""
+    start = data.get("year")
+    if not start:
+        return None
+    show_status = data.get("show_status")
+    if not show_status:
+        return str(start)
+    if show_status in SHOW_ENDED_STATUSES:
+        end = data.get("last_air_year")
+        return f"{start}–{end}" if end and end != start else str(start)
+    return _("{start}–present").format(start=start)
+
+
+def show_facts(data: dict, _) -> tuple[list[str], bool | None]:
+    """Season/episode count + ongoing/ended status (+ end year, once
+    ended) — the compact "what kind of thing is this, is it still going"
+    facts line shown on the title page, reused verbatim by share cards so
+    the two never drift apart. `data` is any dict carrying
+    total_seasons/total_episodes/show_status/last_air_year (a TMDB details
+    blob or a LibraryEntryOut) — fields it doesn't have are treated as
+    unknown rather than raising.
+
+    Returns `(facts, status_ended)`. `status_ended` is None when no status
+    fact was appended at all (a film, or an unrecognized/missing
+    show_status) — distinct from False (an ongoing/upcoming show), so a
+    caller coloring the status line (e.g. a share card) never mistakes the
+    season/episode fact for the status fact just because it happens to be
+    last when there's no status to show."""
+    facts = []
+    if data.get("total_seasons") and data.get("total_episodes"):
+        facts.append(
+            _("{seasons} seasons · {episodes} episodes").format(
+                seasons=data["total_seasons"], episodes=data["total_episodes"]
+            )
+        )
+    elif data.get("total_seasons"):
+        # total_episodes is independently nullable (tmdb_store.py) — TMDB
+        # occasionally has a season count without an episode count yet.
+        # Never format episodes=None into a literal "None episodes".
+        facts.append(_("{seasons} seasons").format(seasons=data["total_seasons"]))
+    status_text, status_ended = show_status_fact(data, _)
+    if status_text:
+        facts.append(status_text)
+    return facts, status_ended

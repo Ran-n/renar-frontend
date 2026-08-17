@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/08/13 13:50:36.240822
+Revised: 2026/08/13 15:47:53.223240
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -66,6 +66,7 @@ from branding import pulsing_logo
 from branding.themes import cached_splash_colors, load_saved_theme, splash_colors
 from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
 from image_disk_cache import init as init_image_disk_cache
+from share_image import init as init_share_cards
 from views.nav import ROUTES as TAB_ROUTES
 from views.ui import confirm_email_notice, make_notifier, set_email_confirm_pending
 
@@ -264,6 +265,7 @@ async def main(page: ft.Page):
         try:
             cache_dir = await ft.StoragePaths().get_application_cache_directory()
             init_image_disk_cache(cache_dir)
+            init_share_cards(cache_dir)
         except Exception:
             _log.warning(
                 "could not resolve image disk cache directory — posters won't survive a restart", exc_info=True

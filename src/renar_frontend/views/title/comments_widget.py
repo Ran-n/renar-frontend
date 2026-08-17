@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.941965
-Revised: 2026/07/19 03:24:54.308182
+Revised: 2026/08/17 15:39:32.963512
 
 Shared comment thread, used by both the title page and the episode page.
 
@@ -21,6 +21,7 @@ import flet as ft
 from api_client import ApiClient, log_api_failure
 from branding import avatar, username_controls
 from i18n import tr
+from share import share_comment_card
 from views.ui import loading_row, open_user_profile, run_action
 
 _log = logging.getLogger(__name__)
@@ -66,6 +67,10 @@ def build_comments(
     season: int | None = None,
     episode: int | None = None,
     scroll_container: ft.Column | None = None,
+    poster_url: str | None = None,
+    kind: str | None = None,
+    show_title: str | None = None,
+    episode_label: str | None = None,
 ) -> ft.Column:
     _ = tr(page)
     comments_column = ft.Column(spacing=0)
@@ -152,6 +157,28 @@ def build_comments(
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
                 on_success=on_done,
+            )
+
+        def share(e, cm=cm):
+            share_comment_card(
+                page,
+                api,
+                title=title,
+                poster_url=poster_url,
+                comment_text=cm["text"],
+                author_name=cm.get("username") or "?",
+                author_avatar=cm.get("avatar"),
+                author_ring_color=cm.get("ring_color"),
+                author_name_color=cm.get("name_color"),
+                author_badge=cm.get("badge"),
+                author_seen=cm.get("seen_by_author") or False,
+                author_rating=cm.get("author_rating"),
+                created_at=cm["created_at"][:10],
+                likes=cm.get("likes") or 0,
+                dislikes=cm.get("dislikes") or 0,
+                kind=kind,
+                show_title=show_title,
+                episode_label=episode_label,
             )
 
         reply_holder = ft.Column(spacing=6)
@@ -243,6 +270,7 @@ def build_comments(
                     on_click=toggle_reply,
                 ),
                 ft.Container(expand=True),
+                _action_button(icon=ft.Icons.SHARE_OUTLINED, tooltip=_("Share"), on_click=share),
                 more_menu,
             ],
             spacing=2,
@@ -349,6 +377,27 @@ def build_comments(
         latest_cms[:] = cms
         rerender_comments()
 
+    def refresh_my_rating(value: int | None):
+        """Patch `author_rating` on the viewer's own comment(s) in the
+        already-fetched thread. Rating happens through a completely
+        separate widget (rating_widget.py) with no server push back to
+        this one, so without this the share-card export and the comment
+        tile itself would show a stale grade until the thread happens to
+        reload (e.g. navigating away and back)."""
+
+        def walk(cms: list) -> bool:
+            changed = False
+            for cm in cms:
+                if cm.get("mine"):
+                    cm["author_rating"] = value
+                    changed = True
+                if cm.get("replies") and walk(cm["replies"]):
+                    changed = True
+            return changed
+
+        if walk(latest_cms):
+            rerender_comments()
+
     def send_comment():
         text = (comment_input.value or "").strip()
         if not text:
@@ -390,4 +439,5 @@ def build_comments(
     # wait a network round-trip for comments before it can paint at all
     comments_column.controls = [loading_row(page)]
     page.run_thread(load_comments)
+    section.refresh_my_rating = refresh_my_rating
     return section

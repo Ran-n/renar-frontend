@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/08/13 13:51:29.288513 )
+[//]: # (+ Revised: 	2026/08/17 17:29:52.984058 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,156 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.15.0] - 2026-08-17
+
+### Added
+
+- Season share cards: the season row now has its own Share button, building
+  a card from the show's backdrop and season/show poster (season title +
+  episode count, no grade badge — Renar has no season-level rating).
+
+### Changed
+
+- Home's hero "continue watching" card: corner poster grown 44×66 → 64×96
+  and the rings-style progress badge grown 48px → 64px diameter, so both
+  fill more of the backdrop's empty top-left corner instead of reading as
+  small against it. Ring stroke width now scales with badge size instead
+  of a fixed 3px (hero: 8px, row badges: 4px), and within a badge the
+  outer (series) ring is drawn 1px thicker than the inner (season) ring
+  in the small row context, where the two used to read as mismatched
+  thickness at that size.
+- Reworked title/episode share cards to match `home_view.py`'s hero card:
+  a short wide backdrop banner (or episode still), rendered at 2160×1200
+  (2x a 1080×600 canvas, for a crisper export), with a bigger top-left
+  poster tile, a solid accent corner pill for the type label, and
+  title/meta over the bottom scrim — instead of a full-bleed poster behind
+  a separate opaque sheet. The grade badge is now Renar's community
+  average (falling back to TMDB), never the viewer's personal rating,
+  floats over the open backdrop below the corner pill (clear of the
+  bigger poster), and always shows — filled or in an explicit empty
+  state — instead of disappearing when there's no score. TV show cards
+  gain the same season/episode count and ongoing/ended (+ end year) facts
+  the title page's own info section shows (`media_labels.show_facts()`,
+  now shared by both), each on its own line rather than run together with
+  the release date/episode tag. Episode cards also gained the viewer's own
+  episode-label tag and the full air date in place of a bare year. The
+  grade badge's source mark is now the actual Renar logo / TMDB favicon
+  replica (matching `rating_widget.py`'s own badge), not the word "RENAR"/
+  "TMDB". The branding mark (bottom-right) now leads with a bigger Renar
+  logo, with the "RENAR" wordmark stacked below it instead of beside it,
+  and dropped its rounded-panel background — a soft shadow/halo instead.
+  Poster tile grown again (340×510 → 400×600). `media_labels.show_facts()`
+  now guards against a null `total_episodes` (TMDB can carry a season
+  count without an episode count yet) instead of formatting a literal
+  "None episodes", and reports whether it actually appended an ongoing/
+  ended fact (`(facts, status_ended)`) so a share card can color that one
+  line green/red (Gruvbox's own accent green/red) without ever mistaking
+  the season/episode fact for the status fact when there's no status to
+  show.
+- Reworked comment share cards to lead with the author (avatar ring, name
+  color, premium/verified badge) instead of a bare initial letter below
+  the quote, and added a like/dislike row. The header was then reworked
+  again to match `_hero_card`'s own visual language instead of reading as
+  a plain list row: it leads with the show/film poster (never an episode
+  still — a 16:9 still forced into the 2:3 poster tile read soft/smeared),
+  next to a tracked accent-colored `kind` eyebrow ("Film"/"TV Show"/"TV
+  Show · Episode"), the show name as a subtitle for an episode comment,
+  and a big title line (`"3×01 · Episode Name"` for an episode) — the same
+  eyebrow/subtitle/title stack the title/episode/season cards use, in
+  place of the earlier plain "COMMENTED ON" caption. The premium/verified
+  badge now sits with more space after the username so it doesn't read as
+  part of the name. The author row also gained the comment's own post
+  date, a green "seen" checkmark when the commenter actually watched the
+  title/episode (`Comment.seen_by_author`, new backend field — see below),
+  and a small score-banded pill showing the commenter's own personal
+  rating if they graded it (never TMDB's or the community average) — a
+  thin divider tick separates that watch-stats cluster from the date so
+  the checkmark doesn't read as dating the watch to the comment's own day.
+  The like/dislike row no longer sits inside a separate tinted chip; the
+  triangle and count are drawn as one mark, centered on a shared line. The
+  footer now reuses `_branding_mark` (the same bottom-right logo-over-
+  wordmark the title/episode/season cards end on, just smaller) instead of
+  a comment-card-only inline logo+text footer.
+- Backend: `GET/POST /comments` now returns `seen_by_author` and
+  `author_rating` per comment — each commenter's own watch state and 1-100
+  grade for the thread's title/episode, resolved from their own library
+  entry/episode-watch row (`comments.py`'s `_build_watch_info`, batched
+  once per request rather than per comment) and never another user's or
+  TMDB's rating. Powers the comment share card's new seen glyph/grade pill.
+- Title/episode/season share cards: the `kind`/show-name label no longer
+  renders as a solid accent pill parked top-right (read as a UI chip glued
+  onto the photo) — it's now a tracked eyebrow line sitting directly above
+  the title, and for the season card specifically above "Season N", so a
+  shared season card always identifies which show it's from. The grade
+  badge now owns the whole top-right corner outright (bigger, r=72→108)
+  and colors its progress arc by score band (`_score_color`, mirroring
+  `compact_rating_chip`'s own bands, with a full rainbow sweep for a
+  perfect 100) instead of a flat accent, with the number sitting closer to
+  the arc's own center instead of low near the bottom edge. The season
+  card also gained the show's own run-years ("2013–2019"/"2013–present")
+  and ongoing/ended status, colored the same green/red as the title card
+  (`media_labels.show_status_fact`/`show_years_fact`, split out of
+  `show_facts()` so the season card can get the same status wording
+  without a duplicate season-count line).
+- Episode share cards now carry the show's own airing/ended status next to
+  the show name (same subtitle treatment the season card already had),
+  plus the episode's own aired/unaired fact — separate facts, since a
+  still-airing show can have plenty of already-aired episodes and a
+  soon-ending show can still have one unaired episode queued up
+  (`media_labels.episode_air_status_fact`). Season share cards no longer
+  reuse the show-level "Airing"/"Ended" wording for a season's own status
+  (a season is never itself "ended" the way a cancelled show is) — now
+  three states, "Unaired"/"Airing"/"Aired" (`media_labels.season_run_fact`,
+  judged off the season's own first/last episode dates). All aired/airing/
+  unaired facts get their own distinct color rather than sharing the
+  show's red/green pairing: green for "airing"/an aired episode, a new
+  muted blue for "unaired" (scheduled, not bad news), and a separate aqua
+  for a fully-"aired" season so it can't be mistaken for a still-"airing"
+  one by color alone.
+
+### Fixed
+
+- A comment's share card (and the comment tile itself) could show a stale
+  personal rating right after rating a title/episode: `comments_widget.py`
+  fetches the thread once and holds it in memory (`latest_cms`), while
+  rating happens through the unrelated `rating_widget.py`/`open_rating_dialog`
+  flow with no path back to refresh it — so the grade only updated once the
+  thread happened to reload (leaving and re-entering the page). Added
+  `refresh_my_rating()` to `build_comments`, which patches `author_rating`
+  on the viewer's own comment(s) already in memory (walking replies too)
+  and repaints locally with no extra network call; wired into both
+  `episode_view.py`'s episode-rating flow and `title_view.py`'s
+  `patch_item`/`rate_show` flow.
+- Title and episode pages with no backdrop/still image collapsed straight
+  back to the plain poster+title row, which also removed the "change
+  backdrop"/"change episode still" edit button — an owned title or episode
+  with no TMDB art (e.g. a brand-new in-production show) had no way to add
+  a custom one. `backdrop_banner()` now renders a themed placeholder banner
+  (no image, no zoom tap) whenever an edit button is available, so the
+  affordance to add art stays reachable and the layout doesn't visibly
+  shrink just because TMDB hasn't populated art yet.
+- Swiping between episodes could jump to the wrong episode and then snap
+  back, or appear to do nothing, on a quick or double-firing drag gesture.
+  `load()` is a multi-request round trip run on a background thread, and a
+  second swipe landing before the first one settled raced it: both calls
+  read/mutated the same `season`/`episode` closure variables concurrently,
+  so whichever response finished last silently overwrote the other.
+  `episode_view.py` now tracks a `state["busy"]` flag set for the duration
+  of a navigation (or the initial load) and drops any swipe that lands
+  while one is already in flight.
+- Comment share cards: the profile picture's circular mask, colored rim,
+  and every other small hand-drawn shape on a share card (poster/thumbnail
+  corners, the rounded quote panel, the premium crown/verified seal badge,
+  the "seen" checkmark, the TMDB source glyph, the like/dislike triangles)
+  rendered with a visibly jagged stair-step edge — Pillow's `ellipse()`/
+  `polygon()`/`rounded_rectangle()` have no anti-aliasing, and only the
+  grade badge already worked around it (drawing at 4x and downsampling
+  with LANCZOS). Every other shape in `share_image.py` now draws the same
+  way, each on its own small supersampled tile so a call site that used to
+  draw straight onto the card's shared canvas (`_draw_badge_glyph`,
+  `_draw_seen_glyph`, `_reaction_pill`'s triangle) now builds a local
+  layer and composites it in instead.
 
 ## [0.14.0] - 2026-08-13
 

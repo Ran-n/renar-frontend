@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/08/05 21:48:04.345173
+Revised: 2026/08/15 18:57:31.513627
 
 HTTP client for the Renar backend API.
 """
@@ -607,6 +607,12 @@ class ApiClient:
         as a string. Used by Explore's result grid so it doesn't fire one
         /media/ratings request per card."""
         return self._request("POST", "/media/ratings/batch", json={"media_type": media_type, "tmdb_ids": tmdb_ids})
+
+    def episode_ratings(self, tmdb_id: int, season: int, episode: int) -> dict:
+        """Renar average+count for one episode — the per-episode counterpart
+        to title_ratings."""
+        params = {"tmdb_id": tmdb_id, "season": season, "episode": episode}
+        return self._request("GET", "/media/episode-ratings", params=params)
 
     # ---------- social ----------
 

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/08/13 13:50:35.719642 )
+[//]: # (+ Revised: 	2026/08/17 17:06:20.892599 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -119,6 +119,27 @@ two competing fills.
 on a background thread; the title/episode page never waits on the comments
 round-trip before painting the header, details and episode list it already
 has.
+
+### Rating changes patch the comment thread's cache in place, not a refetch
+
+`build_comments` exposes `refresh_my_rating(value)`, which walks the
+already-fetched `latest_cms` (including replies), sets `author_rating` on
+whichever comment(s) have `mine: True`, and repaints — no `GET /comments`
+round trip. `episode_view.py` and `title_view.py` call it from their
+rating-save callbacks whenever `cached["comments"]` has already been built.
+
+**Why:** rating happens through a separate widget
+(`rating_widget.py`/`open_rating_dialog`) with no path back into the
+comments thread's own state, so without this the viewer's own comment (and
+any share card generated from it) would show a stale grade until the
+thread happened to reload on its own (see "Comment threads load after the
+embedding page paints" above) — e.g. navigating away and back. A full
+refetch would also work but costs a round trip to re-fetch data the
+frontend already has: the new rating value is already known at the
+callback site, and the only reader of a *different* user's rating on the
+same title is a different comment entirely (`mine` scopes the patch
+correctly since the backend keys `author_rating` per-commenter, not
+per-viewer).
 
 ### Genres arrive as `list[str]`, never a comma-joined string
 
@@ -907,6 +928,21 @@ closing the app immediately; a second press within that window exits.
 **Why:** matches the platform convention most Android apps follow, and
 prevents an accidental single back-press (common when navigating a deep
 stack) from exiting the whole app instead of just going up one screen.
+
+### Episode swipe navigation is guarded by a `busy` flag, not debounced by time
+
+`episode_view.py`'s prev/next swipe handler drops any new swipe while a
+navigation is already in flight (`state["busy"]`), cleared only once
+`load()`/`go_to()` fully settles — not a fixed-duration debounce.
+
+**Why:** `load()` is a multi-request round trip run on a background
+thread; a drag-end gesture can fire more than once, or a second swipe can
+land before the first finishes, and both calls read/mutate the same
+`season`/`episode` closure variables. A time-based debounce would still
+let a swipe through mid-request and reintroduce the race (episode jumps
+then snaps back). Gating on "is a navigation still in flight" instead of a
+clock closes the actual race regardless of how long any given `load()`
+takes.
 
 ## Localization
 
@@ -1911,3 +1947,379 @@ disabled for non-whitelisted users), not just rejected server-side with a
 403 after the fact — see `docs/backlog.md`'s Reviews entry for the concrete
 touch points once the backend's whitelist mechanism (flag vs. table, not
 yet decided — see renar-backend's `docs/backlog.md`) lands.
+
+### Share ships as an image card, not a link
+
+Share (title cards, title page, comment tiles) generates a branded PNG —
+Pillow, composed client-side in `share_image.py` from the poster/still
+already fetchable through `api.poster_src()` plus title/rating or comment
+text — and hands it to `ft.Share.share_files()` (native share sheet),
+falling back to `ft.Clipboard.set_image()` where the sheet isn't available.
+No shareable URL is generated or embedded anywhere in the card.
+
+**Why:** there's no public web frontend hosted yet (`renar.breren.com` isn't
+deployed — see `docs/backlog.md`'s Publishing section), so a link in a
+shared image would have nowhere real to send the recipient. An image
+travels and reads fine on its own (this is how Letterboxd/TV Time-style
+rating shares work too) without waiting on that infrastructure. Flet has no
+canvas or screenshot API to compose a card from live widgets, hence Pillow
+rather than rendering an off-screen control.
+
+Card colors are a fixed Gruvbox-dark palette (`share_image.py`'s `_BG`/
+`_FG`/`_ACCENT`), independent of the viewer's own active theme — a shared
+image is seen by people who never opened the app, so it should look the
+same regardless of what theme happened to be active when it was generated,
+not vary session to session.
+
+**How to apply:** once a real public destination exists to redirect to
+(`renar-backend/docs/backlog.md`'s Share entry), share cards should start
+carrying a link — either baked into the image or passed alongside it via
+`share_files(..., text=...)`/`share_text()`. Until then, don't add one:
+a dead link is worse than no link.
+
+### Share cards bundle Poppins rather than using Pillow's default font
+
+The first version of the share cards used Pillow's own bundled default
+font (`ImageFont.load_default(size=...)`) — a real, scalable font since
+Pillow 10.1, but a single weight. Every piece of text (eyebrow label,
+title, meta line) ended up the same visual weight at different sizes,
+which reads as flat/generic rather than as a designed hierarchy. Reworked
+(2026-08-14) to bundle **Poppins** (OFL-licensed, `assets/fonts/`:
+Regular/Medium/SemiBold/ExtraBold — ~470KB total), not text stamped
+straight onto the photo with no weight variation. Same reasoning as the
+scrim-legibility fix above — a flat guessed layout doesn't hold up once
+real (non-flat-color) photos are involved, verified again here against
+several real photos before considering it done. (Title/episode/season
+cards' own layout — backdrop + elevated poster tile, not poster-as-
+background inside a rounded sheet — was reworked again the same day; see
+"Share cards: backdrop + poster, not poster-as-background" below.)
+
+**Why:** real weight variation (SemiBold eyebrow, ExtraBold title/rating,
+Regular meta) is most of what makes the card read as "designed" instead
+of "text on a photo" — a constraint Pillow's own font can't satisfy since
+it has no bold/black variant. Poppins was picked over Pillow's font (not
+over other options in depth) for being a common, license-clear, geometric
+sans with a full static-weight set already published at a stable path in
+google/fonts' repo.
+
+**How to apply:** `share_image.py`'s `_font(weight, size)` is the only
+place that touches the bundled files — any new card element should go
+through it rather than reaching for `ImageFont` directly, so a future
+font swap stays a one-function change. Keep `assets/fonts/OFL.txt`
+alongside the `.ttf` files; it's the license, not incidental clutter.
+
+### Share cards: match home_view.py's hero card, not a new lookalike layout
+
+Title/episode/season cards (`share_image.py`, `_hero_card`) were reworked
+(2026-08-14) six times in the same day. The first pass moved from a
+full-bleed poster stretched to fill the whole card, with title/rating in a
+separate opaque rounded sheet on top, to a bottom-aligned poster next to
+the title over a scrimmed backdrop (1080×960). The second pass went
+further: rather than invent its own "backdrop + poster" arrangement, it
+copies `home_view.py`'s `render_hero_card` outright — a full-bleed
+backdrop with a **top-left** poster tile, a solid accent capsule top-right
+(the `kind`/show-name label, in the "CONTINUE" badge's exact spot), and
+title/meta bottom-left over the scrim — and shrank the canvas again to
+1080×600, a short wide banner matching the hero card's own proportions
+instead of a tall portrait shape. The third pass, on user feedback against
+the second pass's actual render: grew the poster tile again (124×186 →
+340×510) and doubled the whole canvas to 2160×1200 for a crisper export
+(shared images get recompressed by whatever platform they land on —
+Telegram, WhatsApp — so the source render deliberately carries more
+resolution than the canvas needs to draw); moved the grade badge off the
+poster's right edge (it started colliding once the poster grew) to below
+the corner pill instead, still floating over the open backdrop, not
+touching the poster; and replaced the bottom-right branding pill (logo +
+"RENAR" side by side) with `_branding_mark` — a bigger logo leading, with
+the wordmark stacked as a caption underneath instead of next to it. The
+fourth pass, again on feedback against the third pass's render: dropped
+that branding mark's rounded-panel background entirely — it read as a
+heavy UI chip sitting on the photo — for a soft drop shadow under the logo
+and `_draw_tracked_halo` (a dark stroke per glyph, no fill box) under the
+wordmark, the same "stroke behind the shape" legibility trick already used
+everywhere else on the card; changed the grade badge's source mark from
+literal "RENAR"/"TMDB" text to the actual glyphs `rating_widget.py`'s own
+`mini_arc_badge` shows (the Renar app icon, or a hand-drawn TMDB favicon
+replica — navy rounded square, green-to-blue gradient pill), via the new
+`_source_glyph()`; and split what had been one "·"-joined meta line into
+one line per fact (release date/episode tag on its own line, each
+`show_facts()` item on its own line below) once TV show cards started
+carrying three or four facts at once and running them together stopped
+being scannable. The fifth pass: grew the poster tile again (340×510 →
+400×600, still 2:3 — canvas headroom easily absorbs it, poster/badge/pill
+all live in the open top area and text is bottom-anchored independently);
+colored the ongoing/ended fact line green (still going) or red (ended/
+canceled) — Gruvbox's own `_GREEN`/`_RED`, the same accent-key vocabulary
+`branding/themes.py`'s status dots draw from elsewhere in the app — instead
+of the same dim color as every other fact; and fixed a real bug in
+`media_labels.show_facts()`: `total_episodes` is independently nullable
+from `total_seasons` in the schema (`tmdb_store.py`), so a show with a
+season count but no episode count yet was rendering a literal "None
+episodes". The sixth pass, again on feedback against the fifth pass's
+render: dropped the top-right accent-pill `kind`/show-name label entirely
+— on a real render it read as a UI chip glued onto the photo, and for the
+season card specifically the user asked for the show's name to sit
+directly above "Season N" rather than floating in the opposite corner —
+so `_hero_card`'s `corner_label` became `eyebrow`: a tracked halo label
+(`_draw_tracked_halo`, same legibility trick as `_branding_mark`'s
+wordmark) sitting right above the title, no pill/panel behind it. That
+freed the whole top-right corner for the grade badge alone, which grew
+again (r=72→108) and switched its progress-arc fill from a flat `_ACCENT`
+orange to `_score_color()` — the same score-band cutoffs/colors as
+`rating_widget.py`'s `compact_rating_chip` (garnet→red→orange→yellow→
+green→blue→purple→tyrian, redrawn as RGB since Pillow can't resolve Flet
+color names), with a full rainbow sweep for a perfect 100 mirroring that
+same chip's own 100 special-case — so how good a score actually is reads
+at a glance instead of every score looking the same shade of orange. The
+number also moved from low in the bowl (`ccy + r*0.52`) to close to the
+arc's own center (`ccy + r*0.18`), matching how `mini_arc_badge` nests its
+own number near the arc's center rather than hanging it near the bottom
+edge. The season card gained the show's run-years
+(`media_labels.show_years_fact` — "2013–2019"/"2013–present"/"2013") and
+its own ongoing/ended fact, colored the same green/red as the title card;
+`show_status_fact()` was split out of `show_facts()` so the season card
+(which already shows its own episode count, not the show-wide total)
+could get the same status wording/coloring without a duplicate
+season-count line. Comment cards were **not** touched by any of the six
+passes — a quote still reads better inside a real floating sheet over a
+blurred backdrop, so they keep that older shape (their *header*, though,
+was later brought into the same eyebrow/subtitle/title language — see
+"Comment card header matches the hero card too" below); the hero card has no
+quote-card equivalent to copy.
+
+**Why:** the app already has a polished "art + poster + status + title"
+component that ships on the home screen every day — reusing its exact
+proportions and slot placement (not just the general idea) means a shared
+image reads as "the same app," and any future hero-card polish (new
+gradient stops, new pill styling) is one glance away from knowing whether
+the share cards should follow. A tall portrait card also left a large dead
+gap between the top row (poster/badge/pill) and the bottom text block once
+badge+poster moved off the bottom edge; matching the hero card's short,
+wide aspect removes that gap by removing the excess height, not by
+padding the middle with more content.
+
+Grade badge (title/episode cards only — season cards have none, see
+`docs/backlog.md`'s per-season-grading entry) is a semicircle "bowl" arc,
+same geometry as `rating_widget.py`'s `mini_arc_badge`/`_arc_shapes`
+(track 180°→360°, progress arc filled to value/100), redrawn flat in
+Pillow. No backing plate: legibility comes from a dark halo stroke drawn
+under the arc and the number instead (`_grade_badge`'s halo passes), the
+same "stroke behind the shape" trick used for all overlay text now that
+there's no opaque panel guaranteeing contrast. The progress arc is colored
+by score band (`_score_color`, mirroring `compact_rating_chip`'s own
+bands, rainbow sweep at 100) rather than a flat accent — see the
+sixth-pass note above. It floats over the open backdrop top-right — the
+second pass put it just past the poster (`render_hero_card`'s own
+progress-ring slot), the poster grew into that space in the third pass so
+it moved below the corner pill instead, and the sixth pass removed that
+pill entirely, so the badge now owns the whole corner outright rather than
+sharing it. Source precedence is
+Renar's community average, falling back to TMDB, **never** the viewer's
+own personal rating — see `docs/backlog.md`'s "grade with the viewer's own
+rating" entry for why that's deliberately deferred rather than folded in
+here. The badge always renders (filled or an explicit empty state — dashed
+track, em dash, no source mark) rather than disappearing when there's no
+score, so the row doesn't visibly lose an element.
+
+TV show cards also carry the same season/episode count and ongoing/ended
+(+ end year once ended) facts the title page's own info section shows.
+`media_labels.show_facts(data, _)` is the one implementation both read —
+`title_view.py`'s `facts_text` and the title share card's `extra_meta`
+build from the identical call, so the two can't drift the way two
+hand-written copies of "seasons · episodes, Ended (year)" eventually
+would. `data` takes any dict carrying `total_seasons`/`total_episodes`/
+`show_status`/`last_air_year` (a TMDB details blob or a `LibraryEntryOut`
+row), missing fields treated as unknown rather than raising — the library
+share button passes the row's own fields straight through and simply gets
+a shorter facts line (no `last_air_year` on that lightweight schema, so an
+ended show's line has no year suffix).
+
+No-backdrop empty state (unreleased titles routinely have a poster but no
+backdrop yet — checked against TMDB directly) went through two designs.
+The first centered a large, low-opacity Renar logo mark in the empty
+space and looked weak in practice — small and insubstantial against a
+big flat dark field. The shipped version instead treats the mark as a
+background *texture*: it bleeds off the top-right corner at ~10% opacity
+behind a warm off-center accent glow, rather than sitting alone,
+centered, at low intensity. `_empty_backdrop(w, h)` is sized off whatever
+canvas calls it, so it didn't need touching when the card shrank.
+
+**How to apply:** any further title/episode/season card layout change
+should stay in sync with `render_hero_card` rather than drift into its own
+lookalike design — if the hero card's gradient stops, pill style, or
+poster placement change, `_hero_card` should follow. `_bottom_scrim`'s
+default `top_frac`/`max_alpha` are deliberately the same numbers as the
+hero card's `LinearGradient` stops/opacity; don't retune one without the
+other. `_grade_badge`'s arc math should stay in step with
+`rating_widget.py`'s `_arc_shapes` if that ever changes (same 180°→360°
+convention, same value/100 fill fraction) even though the two aren't
+literally shared code — one is Flet canvas shapes, the other is Pillow.
+
+### Ring badge stroke width scales with size instead of a fixed 3px
+
+`_ring_badge()`'s `stroke_width` is now `max(4, round(size * 0.12))`
+instead of a hardcoded `3` shared by every badge size. Within a badge, the
+outer (series) ring gets `stroke_width + 1` when `backed` is `False` (the
+small row context only) — the hero badge's two rings already read as a
+matched pair at its larger size, so only the row badge needed the outer
+ring nudged to stop reading as thin next to the inner one.
+
+**Why:** requested directly, twice — first to thicken the hero ring
+specifically, then to extend the same treatment to the row-context
+badges so the two don't look like different stroke qualities depending on
+where they're rendered.
+
+### Episode/season air-status facts get their own color scheme, separate from the show's red/green
+
+The episode share card now carries two independent status facts: the
+show's own airing/ended status (`show_status_fact`, next to the show-name
+subtitle — already existed on the season card, extended to the episode
+card) and the episode's own aired/unaired fact
+(`episode_air_status_fact`, a fact line below the title). They're kept
+separate rather than merged, since a still-airing show can have plenty of
+already-aired episodes and a soon-ending show can still have one unaired
+episode queued up — collapsing them into one fact would misreport either
+case.
+
+A season was previously reusing the show-level "Airing"/"Ended" wording
+for its own status (`season_run_fact`), which was simply wrong — a season
+is never itself "ended" the way a cancelled show is; TMDB never marks a
+season cancelled, it just has episodes that have or haven't aired yet.
+`season_run_fact` now reports three states judged off the season's own
+first/last episode dates: `"unaired"` (not started), `"airing"` (mid-run),
+`"aired"` (fully out). `episode_air_status_fact` is the simpler two-state
+version for a single episode (no mid-run state possible for one date).
+
+Color scheme (`share_image.py`'s `_GREEN`/`_BLUE`/`_AQUA`): the show's own
+ended/ongoing fact keeps its existing red/green pairing (`_RED` really
+does mean bad news — a cancelled show). Episode/season aired/airing/
+unaired facts are never red — none of those three states is bad news, just
+different degrees of "is there anything to watch." Green marks "there's
+something to watch right now" (an aired episode, a mid-run/"airing"
+season). A new muted blue (`_BLUE`, Gruvbox's own blue accent) marks
+"unaired" — scheduled, not here yet, but explicitly not framed as bad
+news the way red would. The season's own "aired" state (fully out, no
+episodes left coming) needed a *third* color distinct from "airing"'s
+green — reusing green there would make a finished season indistinguishable
+from a still-airing one by color alone — so it gets a separate aqua
+(`_AQUA`, Gruvbox's own aqua accent) instead of falling back to plain dim
+gray.
+
+**Why:** requested directly — first to put the show's status on the
+episode card, then to fix the season's borrowed "Ended" wording, then
+through several rounds of "needs to be colored too" / "what about
+airing" / "I want colors for all" until every one of the three season
+states (and both episode states) had its own visually distinct color
+rather than two of them sharing one.
+
+**How to apply:** any new aired/airing/unaired-shaped status fact should
+follow the same rule — every distinct state gets its own color, not a
+shared "highlight vs. dim" binary, and red stays reserved for something
+that's genuinely bad news (a cancelled/ended show), never for "hasn't
+happened yet."
+
+### Every small shape on a share card is drawn supersampled
+
+`share_image.py`'s `_grade_badge`/`_mini_grade_pill` always drew their
+pill onto its own 4x-oversized layer, then resized down with LANCZOS —
+the only way to get an anti-aliased edge out of Pillow, which has no
+native anti-aliasing on `ellipse()`/`polygon()`/`rounded_rectangle()`.
+Every other small hand-drawn shape on a card had been left at native
+resolution and read visibly jagged once actually inspected at real size:
+the comment card's avatar circle and colored ring (`_draw_avatar`), the
+poster/thumbnail's rounded corners (`_poster_tile`), the quote panel's
+own corners (`_rounded_panel`), the premium crown/verified seal badge
+artwork (`_draw_badge_glyph`), the "seen" checkmark (`_draw_seen_glyph`),
+the TMDB source glyph (`_source_glyph`), and the like/dislike triangles
+(`_reaction_pill`). All of these now follow the grade badge's own
+pattern (2026-08-17).
+
+Three of them (`_draw_badge_glyph`, `_draw_seen_glyph`, the triangle half
+of `_reaction_pill`) used to draw straight onto the card's shared
+`ImageDraw` — supersampling those meant changing their signature to take
+the `canvas` instead, build a small local `RGBA` tile in its own
+coordinate space, and `alpha_composite` the downsampled result in at the
+right offset, rather than drawing in the canvas's own coordinate space
+at 1x. `_rounded_panel` uses 2x rather than 4x — it spans nearly the
+whole card, and a full 4x canvas at that size wastes memory for a corner
+radius that's already large enough in absolute pixels to look reasonably
+smooth even before the fix; every other shape here is small enough
+(≈10-70px) that 4x was worth the cost. `_poster_tile`/`_draw_avatar`
+supersample only the mask/ring, not the underlying photo — the photo is
+already at its own correct resolution via `_fetch_cover`'s own LANCZOS
+resize, so re-supersampling it too would just blur it against no benefit.
+
+**Why:** flagged directly ("the profile picture and colored rim is not
+quality enough"), then generalized to "make all elements have high
+definition" once the avatar fix made the gap against the still-jagged
+badge/panel/glyph shapes obvious by comparison.
+
+**How to apply:** any new hand-drawn (non-text, non-photo) shape added to
+a share card should draw on its own supersampled tile and downsample with
+LANCZOS before compositing, the same pattern every shape in this file now
+follows — plain-resolution `ellipse`/`polygon`/`rounded_rectangle` calls
+are the wrong default here. Text doesn't need this: Pillow's own text
+rendering is already anti-aliased.
+
+### Comment card header matches the hero card too, and the author row gained watch stats
+
+The comment card's own header (what it was commented on) started as a
+small "COMMENTED ON" tracked label over a plain poster/still thumbnail and
+a show-title/meta text block — a plain list row, not styled like anything
+else on the card. Reworked (2026-08-17) to drop that caption entirely and
+use `_hero_card`'s own eyebrow/subtitle/title stack instead: a tracked
+accent-colored `kind` eyebrow ("Film"/"TV Show"/"TV Show · Episode"), the
+show name as a subtitle for an episode comment, and a big title line
+(`"3×01 · Episode Name"` for an episode, just the title otherwise) next to
+the poster. The poster itself was also wrong for episode comments —
+`comments_widget.py`'s episode-page call was passing the episode's own
+16:9 still into the card's 2:3 poster tile, which read soft/smeared once
+actually compared side by side against the show poster every other card
+uses; it now always passes the show's own poster, matching `_hero_card`.
+
+The author row also gained: the comment's own post date; a green "seen"
+checkmark (`_draw_seen_glyph` — a plain filled circle, deliberately not
+`_draw_badge_glyph`'s scalloped verified-seal shape, so it can't be
+mistaken for the account's own verified badge) when the commenter has
+actually watched the title/episode; and a small score-banded pill
+(`_mini_grade_pill`) showing the commenter's own personal rating if they
+graded it. Both come from a new backend field pair
+(`seen_by_author`/`author_rating` — see renar-backend's CHANGELOG,
+`comments.py`'s `_build_watch_info`), resolved from the commenter's own
+library entry/episode-watch row, never another user's or TMDB's rating.
+A first version placed the seen glyph immediately next to the date with
+only a plain gap, which on a real render looked like the checkmark was
+dating the watch to the comment's own posting day — fixed with a thin
+vertical divider tick plus a wider gap on both sides, separating "when
+this comment was posted" from "the commenter's own watch stats for this
+title" as two visually distinct clusters. Deliberately does **not** show
+the actual watched-at timestamp (`EpisodeWatch.watched_at`/
+`LibraryEntry.last_watched_at` — both exist and are queryable) in place of
+the checkmark: asked directly, and the answer was that the card should
+only show whether the commenter saw it and what they graded it, not when
+they watched it.
+
+The premium/verified badge also moved further from the username (16px gap
+→ 26px) — it used to sit close enough to read as part of the name itself.
+The like/dislike row (`_reaction_pill`) no longer composites a translucent
+tinted chip as a separate layer under an independently-drawn count; the
+triangle and the count are now both drawn directly against one shared
+vertical center, reading as one mark instead of an icon floating over its
+own background panel. The footer now calls `_branding_mark(..., scale=
+0.55)` — the same bottom-right logo-over-wordmark mark the title/episode/
+season cards end on — instead of the comment card's own separate inline
+logo+text footer style, which `_branding_mark` gained a `scale` parameter
+specifically to support.
+
+**Why:** requested directly, comparing the comment card's header against
+the already-reworked title/episode/season cards side by side — "those
+look good, [comment] doesn't." The date/seen ambiguity and badge spacing
+were both flagged the same way, against an actual render.
+
+**How to apply:** any further comment-card change should keep checking it
+against `_hero_card`'s own layout the same way the six-pass rework above
+did for title/episode/season cards — the two are meant to read as the
+same design system, not converge by coincidence. If `_branding_mark` or
+`_mini_grade_pill`/`_grade_badge`'s shared logic changes, the comment
+card inherits it automatically since it calls the same functions rather
+than keeping its own copies.

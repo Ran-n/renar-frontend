@@ -5,6 +5,7 @@ src/renar_frontend/_api_url.py
 .venv/
 venv/
 build/
+buildpk/
 uploads/
 .env
 log.txt

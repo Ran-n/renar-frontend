@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/08/13 13:50:37.106746
+Revised: 2026/08/15 17:37:24.956791
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -385,14 +385,25 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             )
 
         dialog = ft.AlertDialog(
-            title=ft.Text(_("Language")),
+            title=ft.Row(
+                [
+                    ft.Text(_("Language"), expand=True),
+                    ft.IconButton(
+                        ft.Icons.CLOSE,
+                        tooltip=_("Close"),
+                        on_click=lambda e: page.pop_dialog(),
+                        icon_size=18,
+                        style=ft.ButtonStyle(padding=0),
+                    ),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
             content=ft.Column(
                 [lang_row(code, name) for code, name in LANGUAGES.items()],
                 tight=True,
                 width=300,
                 spacing=2,
             ),
-            actions=[ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: page.pop_dialog())],
         )
         page.show_dialog(dialog)
 

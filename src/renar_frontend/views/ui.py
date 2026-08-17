@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/08/13 13:50:37.227549
+Revised: 2026/08/15 17:37:24.295987
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -1200,58 +1200,88 @@ def backdrop_banner(
     `size`/`zoom_size` must match the TMDB buckets the image kind actually
     supports (see `_tmdb_resize`'s docstring in api_client.py) — episode
     stills only go up to w300/original, unlike backdrops (w780/w1280).
+
+    With no `backdrop_url` the banner still renders as a themed placeholder
+    (no image, no zoom tap) as long as `edit_button` is given — an owned
+    item with no backdrop yet still needs a banner-shaped slot to add one
+    from, instead of the layout collapsing back to the plain poster+title
+    row and losing the "add a backdrop" affordance entirely.
     """
-    if not backdrop_url:
+    if not backdrop_url and edit_button is None:
         return None
 
-    stack_controls = [
-        ft.Container(
-            content=poster_image(
-                api, backdrop_url, ft.Icons.MOVIE, width=None, height=None, size=size, border_radius=0, expand=True
+    if backdrop_url:
+        stack_controls = [
+            ft.Container(
+                content=poster_image(
+                    api,
+                    backdrop_url,
+                    ft.Icons.MOVIE,
+                    width=None,
+                    height=None,
+                    size=size,
+                    border_radius=0,
+                    expand=True,
+                ),
+                top=0,
+                left=0,
+                right=0,
+                bottom=0,
             ),
-            top=0,
-            left=0,
-            right=0,
-            bottom=0,
-        ),
-        # darkens toward the bottom so overlay content sitting on top of the
-        # art stays legible over any backdrop
-        ft.Container(
-            gradient=ft.LinearGradient(
-                begin=ft.Alignment.TOP_CENTER,
-                end=ft.Alignment.BOTTOM_CENTER,
-                colors=[
-                    ft.Colors.with_opacity(0, ft.Colors.BLACK),
-                    ft.Colors.with_opacity(0.85, ft.Colors.BLACK),
-                ],
-                stops=[0.35, 1.0],
+            # darkens toward the bottom so overlay content sitting on top of
+            # the art stays legible over any backdrop
+            ft.Container(
+                gradient=ft.LinearGradient(
+                    begin=ft.Alignment.TOP_CENTER,
+                    end=ft.Alignment.BOTTOM_CENTER,
+                    colors=[
+                        ft.Colors.with_opacity(0, ft.Colors.BLACK),
+                        ft.Colors.with_opacity(0.85, ft.Colors.BLACK),
+                    ],
+                    stops=[0.35, 1.0],
+                ),
+                top=0,
+                left=0,
+                right=0,
+                bottom=0,
             ),
-            top=0,
-            left=0,
-            right=0,
-            bottom=0,
-        ),
-    ]
+        ]
+    else:
+        stack_controls = [
+            ft.Container(
+                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                alignment=ft.Alignment.CENTER,
+                content=ft.Icon(ft.Icons.MOVIE_OUTLINED, size=40, color=ft.Colors.ON_SURFACE_VARIANT),
+                top=0,
+                left=0,
+                right=0,
+                bottom=0,
+            ),
+        ]
     if overlay_content is not None:
         stack_controls.append(ft.Container(left=14, right=14, bottom=14, content=overlay_content))
     if edit_button is not None:
         stack_controls.append(edit_button)
 
-    return ft.Container(
-        height=height,
-        border_radius=16,
-        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+    banner_content = ft.Stack(stack_controls)
+    if backdrop_url:
         # a single GestureDetector wraps the whole banner so every pixel is
         # tappable (a plain Container with a decoration, like the darkening
         # gradient, otherwise claims hit-testing over its full rect and
         # blocks taps from reaching anything beneath it); nested
         # GestureDetector/on_click controls (poster, edit badge) still win
         # over this general zoom tap within their own bounds
-        content=ft.GestureDetector(
-            content=ft.Stack(stack_controls),
+        banner_content = ft.GestureDetector(
+            content=banner_content,
             on_tap=lambda e: open_zoom_dialog(page, api, backdrop_url, zoom_width, size=zoom_size),
             mouse_cursor=ft.MouseCursor.CLICK,
-        ),
+        )
+
+    return ft.Container(
+        height=height,
+        border_radius=16,
+        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        content=banner_content,
     )
 
 
@@ -1363,10 +1393,21 @@ def open_alternate_image_picker(
         from branding import premium_icon
 
         dialog = ft.AlertDialog(
-            title=ft.Text(locked_title),
+            title=ft.Row(
+                [
+                    ft.Text(locked_title, expand=True),
+                    ft.IconButton(
+                        ft.Icons.CLOSE,
+                        tooltip=_("Close"),
+                        on_click=lambda e: page.pop_dialog(),
+                        icon_size=18,
+                        style=ft.ButtonStyle(padding=0),
+                    ),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
             content=ft.Text(locked_text),
             actions=[
-                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: page.pop_dialog()),
                 ft.TextButton(
                     _("About premium"),
                     icon=premium_icon(size=18),
@@ -1392,7 +1433,13 @@ def open_alternate_image_picker(
             bgcolor=ft.Colors.with_opacity(0.6, ft.Colors.SURFACE),
             visible=False,
         )
-        close_button = ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: page.pop_dialog())
+        close_button = ft.IconButton(
+            ft.Icons.CLOSE,
+            tooltip=_("Close"),
+            on_click=lambda e: page.pop_dialog(),
+            icon_size=18,
+            style=ft.ButtonStyle(padding=0),
+        )
 
         def set_status(msg: str, error: bool = False):
             status_text.value = msg
@@ -1544,7 +1591,10 @@ def open_alternate_image_picker(
             page.run_thread(load_alternates)
 
         dialog = ft.AlertDialog(
-            title=ft.Text(dialog_title),
+            title=ft.Row(
+                [ft.Text(dialog_title, expand=True), close_button],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
             content=ft.Stack(
                 [
                     ft.Column(content, tight=True, width=420, scroll=ft.ScrollMode.AUTO, height=460),
@@ -1553,7 +1603,6 @@ def open_alternate_image_picker(
                 width=420,
                 height=460,
             ),
-            actions=[close_button],
         )
         page.show_dialog(dialog)
 

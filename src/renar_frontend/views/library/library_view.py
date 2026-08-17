@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/07/31 00:26:16.244247
+Revised: 2026/08/14 21:05:48.081639
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -17,7 +17,8 @@ from api_client import ApiClient, ApiError, log_api_failure
 from branding import animated_logo, needs_halo
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, accents, format_episode_label
 from i18n import get_lang, get_show_original_titles, tr
-from media_labels import SHOW_ENDED_STATUSES, STATUS_TRANSITIONS, TYPE_ICONS, status_label
+from media_labels import SHOW_ENDED_STATUSES, STATUS_TRANSITIONS, TYPE_ICONS, show_facts, status_label
+from share import share_title_card
 from views.lazy_list import fill_chunked
 from views.nav import build_navbar
 from views.status_chips import build_status_chip_bar
@@ -549,6 +550,33 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                     on_click=lambda e, u=item["url"]: open_url(page, u),
                 )
             )
+
+        def share_item(e, it=item):
+            # No aggregate (Renar-average / TMDB) score is available on
+            # this lightweight library row — only it["rating"], the
+            # viewer's own personal rating, which the grade badge
+            # deliberately excludes (see share_image.py's build_title_card
+            # docstring) — so the badge renders its empty state here.
+            facts, status_ended = show_facts(it, _)
+            share_title_card(
+                page,
+                api,
+                title=shown_title(page, it),
+                poster_url=it.get("poster_url"),
+                backdrop_url=it.get("backdrop_url"),
+                year=it.get("year"),
+                kind=_("Film") if it["media_type"] == "film" else _("TV Show"),
+                extra_meta=facts,
+                status_ended=status_ended,
+            )
+
+        menu_items.append(
+            ft.PopupMenuItem(
+                icon=ft.Icons.SHARE_OUTLINED,
+                content=_("Share"),
+                on_click=share_item,
+            )
+        )
         menu_items.append(
             ft.PopupMenuItem(
                 icon=ft.Icons.DELETE_OUTLINE, content=_("Remove"), on_click=lambda e, it=item: confirm_remove(it)

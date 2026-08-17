@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/08/10 16:01:36.641954
+Revised: 2026/08/17 17:06:21.262421
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -126,6 +126,9 @@ GL = {
     "Ended": "Rematada",
     "Canceled": "Cancelada",
     "In production": "En produción",
+    # season/episode air status
+    "Unaired": "Sen emitir",
+    "Aired": "Emitida",
     # shared
     "Cancel": "Cancelar",
     "Save": "Gardar",
@@ -241,6 +244,7 @@ GL = {
     ),
     "Season": "Tempada",
     "{name} · {n} eps": "{name} · {n} ep.",
+    "{n} episodes": "{n} episodios",
     "Could not load episodes": "Non se puideron cargar os episodios",
     "Mark watched": "Marcar como visto",
     "Mark unwatched": "Marcar como non visto",
@@ -255,6 +259,7 @@ GL = {
     ),
     'Undid the last rewatch of "{title}"': 'Desfíxose a última repetición de "{title}"',
     "Rate": "Valorar",
+    "Rating removed": "Valoración eliminada",
     "Your rating": "A túa valoración",
     "Your rating: {rating}/100": "A túa valoración: {rating}/100",
     "Rate {name}": "Valorar {name}",
@@ -289,6 +294,8 @@ GL = {
     "Could not load this title": "Non se puido cargar este título",
     "{pages} pages": "{pages} páxinas",
     "{seasons} seasons · {episodes} episodes": "{seasons} tempadas · {episodes} episodios",
+    "{seasons} seasons": "{seasons} tempadas",
+    "{start}–present": "{start}–presente",
     "{count} ratings": "{count} valoracións",
     "Renar · {count} ratings": "Renar · {count} valoracións",
     "TMDB · {count} votes": "TMDB · {count} votos",
@@ -903,6 +910,7 @@ GL = {
     'Using "{label}"': 'Usando "{label}"',
     "Switch back": "Volver ao anterior",
     "Share": "Compartir",
+    "Share season": "Compartir tempada",
     'Share "{label}"': 'Compartir "{label}"',
     "Anyone can import this code to get an identical theme.": (
         "Calquera pode importar este código para obter un tema idéntico."
@@ -971,6 +979,12 @@ GL = {
     "Library status colors": "Cores de estado da Biblioteca",
     "Clear": "Limpar",
     "Must be 6 hex digits": "Deben ser 6 díxitos hexadecimais",
+    # share
+    "Could not create share image ({error})": "Non se puido crear a imaxe para compartir ({error})",
+    "Copied share image to clipboard": "Imaxe para compartir copiada",
+    "Sharing images isn't supported on this device": "Compartir imaxes non está dispoñible neste dispositivo",
+    "Film": "Película",
+    "TV Show": "Serie",
 }
 
 PT = {
@@ -1082,6 +1096,9 @@ PT = {
     "Ended": "Terminada",
     "Canceled": "Cancelada",
     "In production": "Em produção",
+    # season/episode air status
+    "Unaired": "Por exibir",
+    "Aired": "Exibida",
     # shared
     "Cancel": "Cancelar",
     "Save": "Guardar",
@@ -1197,6 +1214,7 @@ PT = {
     ),
     "Season": "Temporada",
     "{name} · {n} eps": "{name} · {n} ep.",
+    "{n} episodes": "{n} episódios",
     "Could not load episodes": "Não foi possível carregar os episódios",
     "Mark watched": "Marcar como visto",
     "Mark unwatched": "Marcar como não visto",
@@ -1209,6 +1227,7 @@ PT = {
     ),
     'Undid the last rewatch of "{title}"': 'A última repetição de "{title}" foi desfeita',
     "Rate": "Classificar",
+    "Rating removed": "Classificação removida",
     "Your rating": "A sua classificação",
     "Your rating: {rating}/100": "A sua classificação: {rating}/100",
     "Rate {name}": "Classificar {name}",
@@ -1243,6 +1262,8 @@ PT = {
     "Could not load this title": "Não foi possível carregar este título",
     "{pages} pages": "{pages} páginas",
     "{seasons} seasons · {episodes} episodes": "{seasons} temporadas · {episodes} episódios",
+    "{seasons} seasons": "{seasons} temporadas",
+    "{start}–present": "{start}–presente",
     "{count} ratings": "{count} classificações",
     "Renar · {count} ratings": "Renar · {count} classificações",
     "TMDB · {count} votes": "TMDB · {count} votos",
@@ -1860,6 +1881,7 @@ PT = {
     'Using "{label}"': 'A usar "{label}"',
     "Switch back": "Voltar ao anterior",
     "Share": "Partilhar",
+    "Share season": "Partilhar temporada",
     'Share "{label}"': 'Partilhar "{label}"',
     "Anyone can import this code to get an identical theme.": (
         "Qualquer pessoa pode importar este código para obter um tema idêntico."
@@ -1928,6 +1950,12 @@ PT = {
     "Library status colors": "Cores de estado da Biblioteca",
     "Clear": "Limpar",
     "Must be 6 hex digits": "Deve ter 6 dígitos hexadecimais",
+    # share
+    "Could not create share image ({error})": "Não foi possível criar a imagem para compartilhar ({error})",
+    "Copied share image to clipboard": "Imagem para compartilhar copiada",
+    "Sharing images isn't supported on this device": "Compartilhar imagens não está disponível neste dispositivo",
+    "Film": "Filme",
+    "TV Show": "Série",
 }
 
 ES = {
@@ -2045,6 +2073,9 @@ ES = {
     "Ended": "Finalizada",
     "Canceled": "Cancelada",
     "In production": "En producción",
+    # season/episode air status
+    "Unaired": "Sin emitir",
+    "Aired": "Emitida",
     # shared
     "Cancel": "Cancelar",
     "Save": "Guardar",
@@ -2160,6 +2191,7 @@ ES = {
     ),
     "Season": "Temporada",
     "{name} · {n} eps": "{name} · {n} ep.",
+    "{n} episodes": "{n} episodios",
     "Could not load episodes": "No se pudieron cargar los episodios",
     "Mark watched": "Marcar como visto",
     "Mark unwatched": "Marcar como no visto",
@@ -2172,6 +2204,7 @@ ES = {
     ),
     'Undid the last rewatch of "{title}"': 'Se deshizo la última repetición de "{title}"',
     "Rate": "Valorar",
+    "Rating removed": "Valoración eliminada",
     "Your rating": "Tu valoración",
     "Your rating: {rating}/100": "Tu valoración: {rating}/100",
     "Rate {name}": "Valorar {name}",
@@ -2206,6 +2239,8 @@ ES = {
     "Could not load this title": "No se pudo cargar este título",
     "{pages} pages": "{pages} páginas",
     "{seasons} seasons · {episodes} episodes": "{seasons} temporadas · {episodes} episodios",
+    "{seasons} seasons": "{seasons} temporadas",
+    "{start}–present": "{start}–presente",
     "{count} ratings": "{count} valoraciones",
     "Renar · {count} ratings": "Renar · {count} valoraciones",
     "TMDB · {count} votes": "TMDB · {count} votos",
@@ -2827,6 +2862,7 @@ ES = {
     'Using "{label}"': 'Usando "{label}"',
     "Switch back": "Volver al anterior",
     "Share": "Compartir",
+    "Share season": "Compartir temporada",
     'Share "{label}"': 'Compartir "{label}"',
     "Anyone can import this code to get an identical theme.": (
         "Cualquiera puede importar este código para obtener un tema idéntico."
@@ -2895,6 +2931,12 @@ ES = {
     "Library status colors": "Colores de estado de la Biblioteca",
     "Clear": "Borrar",
     "Must be 6 hex digits": "Debe tener 6 dígitos hexadecimales",
+    # share
+    "Could not create share image ({error})": "No se pudo crear la imagen para compartir ({error})",
+    "Copied share image to clipboard": "Imagen para compartir copiada",
+    "Sharing images isn't supported on this device": "Compartir imágenes no está disponible en este dispositivo",
+    "Film": "Película",
+    "TV Show": "Serie",
 }
 
 EO = {
@@ -3003,6 +3045,9 @@ EO = {
     "Ended": "Finiĝinta",
     "Canceled": "Nuligita",
     "In production": "En produktado",
+    # season/episode air status
+    "Unaired": "Neelsendita",
+    "Aired": "Elsendita",
     # shared
     "Cancel": "Nuligi",
     "Save": "Konservi",
@@ -3118,6 +3163,7 @@ EO = {
     ),
     "Season": "Sezono",
     "{name} · {n} eps": "{name} · {n} ep.",
+    "{n} episodes": "{n} epizodoj",
     "Could not load episodes": "Ne eblis ŝargi la epizodojn",
     "Mark watched": "Marki kiel spektita",
     "Mark unwatched": "Marki kiel nespektita",
@@ -3130,6 +3176,7 @@ EO = {
     ),
     'Undid the last rewatch of "{title}"': 'La lasta rerigardo de "{title}" estis malfarita',
     "Rate": "Taksi",
+    "Rating removed": "Takso forigita",
     "Your rating": "Via takso",
     "Your rating: {rating}/100": "Via takso: {rating}/100",
     "Rate {name}": "Taksi {name}",
@@ -3164,6 +3211,8 @@ EO = {
     "Could not load this title": "Ne eblis ŝargi ĉi tiun titolon",
     "{pages} pages": "{pages} paĝoj",
     "{seasons} seasons · {episodes} episodes": "{seasons} sezonoj · {episodes} epizodoj",
+    "{seasons} seasons": "{seasons} sezonoj",
+    "{start}–present": "{start}–nun",
     "{count} ratings": "{count} taksoj",
     "Renar · {count} ratings": "Renar · {count} taksoj",
     "TMDB · {count} votes": "TMDB · {count} voĉdonoj",
@@ -3774,6 +3823,7 @@ EO = {
     'Using "{label}"': 'Uzante "{label}"',
     "Switch back": "Reveni al la antaŭa",
     "Share": "Kunhavigi",
+    "Share season": "Kunhavigi sezonon",
     'Share "{label}"': 'Kunhavigi "{label}"',
     "Anyone can import this code to get an identical theme.": (
         "Iu ajn povas importi ĉi tiun kodon por ricevi identan etoson."
@@ -3842,6 +3892,12 @@ EO = {
     "Library status colors": "Stataj koloroj de la Biblioteko",
     "Clear": "Malplenigi",
     "Must be 6 hex digits": "Devas esti 6 deksesumaj ciferoj",
+    # share
+    "Could not create share image ({error})": "Ne eblis krei la kunhavigan bildon ({error})",
+    "Copied share image to clipboard": "Kunhaviga bildo kopiita",
+    "Sharing images isn't supported on this device": "Kunhavigi bildojn ne funkcias sur ĉi tiu aparato",
+    "Film": "Filmo",
+    "TV Show": "Televidserio",
 }
 
 # Identity table: every key already IS its own English text, by construction

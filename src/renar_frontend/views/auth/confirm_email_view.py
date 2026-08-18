@@ -35,7 +35,9 @@ _log = logging.getLogger(__name__)
 # Mirrors users/email_confirmation.py's EMAIL_CONFIRMATION_GRACE_DAYS /
 # CLEANUP_AFTER_DAYS / CODE_TTL_MINUTES on the backend. Not exposed via any
 # API response, so kept in sync by hand — update both places together if
-# either changes.
+# either changes. _GRACE_DAYS specifically is only the "register"/
+# "login_blocked" framing's fallback now — "login_reminder" uses the real
+# per-account count from /auth/me's grace_days_remaining instead (see below).
 _GRACE_DAYS = 7
 _CLEANUP_DAYS = 14
 _CODE_TTL_MINUTES = 15
@@ -316,10 +318,17 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
             "is deleted after {cleanup_days} days."
         ).format(days=_GRACE_DAYS, cleanup_days=_CLEANUP_DAYS)
     elif confirm_reason == "login_reminder":
+        # The real remaining count, from /auth/me's grace_days_remaining —
+        # falls back to the full period only if an older cached session
+        # somehow reached here without it (e.g. a draft built before this
+        # field existed survived a hot-reload); every live call site sets it.
+        days_left = draft.get("grace_days_remaining")
+        if days_left is None:
+            days_left = _GRACE_DAYS
         account_state_text = _(
             "You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed "
             "accounts are deleted after {cleanup_days} days."
-        ).format(days=_GRACE_DAYS, cleanup_days=_CLEANUP_DAYS)
+        ).format(days=days_left, cleanup_days=_CLEANUP_DAYS)
     elif confirm_reason == "login_blocked":
         account_state_text = _(
             "Your account exists, but the {days}-day grace period to confirm your email has passed, so you "

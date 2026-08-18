@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/08/17 17:29:52.984058 )
+[//]: # (+ Revised: 	2026/08/18 12:15:06.234259 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,48 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.16.0] - 2026-08-18
+
+### Fixed
+
+- `mark_whole_show`: a season failing to bulk-mark no longer silently
+  desyncs the show's progress — failed seasons are now collected and
+  reported to the user instead of assumed to have succeeded.
+- Season/episode check buttons could crash on construction under certain
+  layouts; now built defensively so a missing icon state can't blow up
+  the row.
+- Unaired episodes can no longer be checked off (individually, via
+  "mark earlier gap", or via "mark all") — the check button is disabled
+  and greyed out until the episode's air date passes.
+- Comment like/dislike reactions now show a busy state on the specific
+  pill being toggled instead of leaving no feedback while the request
+  is in flight.
+- Explore: a failed background refresh no longer leaves stale
+  in-library/rated badges on screen — the last good cached render is
+  reapplied so badges stay correct even when the live fetch errors out.
+- Explore and Library search fields: the clear ("x") icon now only shows
+  once there's text to clear, instead of always being visible.
+- Home hero card and continuing-row text now stretch to their column's
+  full width, so long titles ellipsize instead of hard-clipping.
+- Poster disk cache writes are now atomic (write-to-temp then rename)
+  so a crash or restart mid-download can no longer leave a corrupt,
+  half-written poster file behind.
+- Library's grid view (fixed column count) now pads its trailing row
+  with the "end of list" tile like Explore's grid already did — it was
+  previously being dropped because column-count detection only handled
+  the `max_extent`-based grid, not the fixed-`runs_count` one. The
+  end-of-list tile is also now centered within its own row instead of
+  appended flush to the last item, on both of `lazy_list.py`'s
+  end-of-list code paths (chunked scroll completion and the short-list
+  tail case).
+
+### Added
+
+- Confirm-email screen now reflects the account's actual remaining
+  grace period (from `/auth/me`'s new `grace_days_remaining`) instead
+  of always showing the static default, when that value is available
+  from a fresh session restore or login.
 
 ## [0.15.0] - 2026-08-17
 

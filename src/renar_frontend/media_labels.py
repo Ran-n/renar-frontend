@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.671344
-Revised: 2026/08/17 12:07:20.543676
+Revised: 2026/08/18 10:36:53.459875
 
 Status wording. Labels are type-neutral ("Planned", "In progress") so the
 same word works for films and shows alike.
@@ -167,6 +167,22 @@ def episode_air_status_fact(air_date: str | None, _) -> tuple[str | None, str | 
     kind = "aired" if air_date <= date.today().isoformat() else "unaired"
     status_text = _("Aired") if kind == "aired" else _("Unaired")
     return status_text, kind
+
+
+def is_future_episode(air_date: str | None) -> bool:
+    """True when `air_date` (a TMDB "YYYY-MM-DD" string) names a day that
+    hasn't happened yet — the guard against marking an unaired episode
+    watched. None/empty (unannounced, no date TMDB has committed to yet) is
+    not treated as "future": there's nothing to compare against, so those
+    stay ungated rather than blocked on a date that doesn't exist."""
+    return bool(air_date) and air_date > date.today().isoformat()
+
+
+def format_air_date(air_date: str) -> str:
+    """ "05 Jan 2010" — the same human-readable format used elsewhere in this
+    module (`season_run_fact`), reused for the "Airs on <date>" tooltip on a
+    disabled future-episode checkmark."""
+    return date.fromisoformat(air_date).strftime("%d %b %Y")
 
 
 def show_years_fact(data: dict, _) -> str | None:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.941965
-Revised: 2026/08/17 15:39:32.963512
+Revised: 2026/08/18 10:36:53.971628
 
 Shared comment thread, used by both the title page and the episode page.
 
@@ -81,6 +81,14 @@ def build_comments(
     latest_cms: list = []
 
     def comment_tile(cm: dict, depth: int = 0) -> ft.Container:
+        # Reaction pills disable themselves for the duration of their own
+        # request (via run_action's busy_control) so a rapid double-tap can't
+        # fire a second like/dislike call before the first one's callback has
+        # applied its local count/flag update — the second tap used to race
+        # ahead and flip the locally-tracked state back before the first
+        # response landed, desyncing the display from the server.
+        reaction_pills: dict[str, ft.Container] = {}
+
         def open_author(e, cm=cm):
             open_user_profile(page, cm["user_id"])
 
@@ -108,6 +116,7 @@ def build_comments(
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
                 on_success=on_liked,
+                busy_control=reaction_pills.get("like"),
             )
 
         def toggle_dislike(e, cm=cm):
@@ -130,6 +139,7 @@ def build_comments(
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
                 on_success=on_disliked,
+                busy_control=reaction_pills.get("dislike"),
             )
 
         def delete(e, cm=cm):
@@ -239,26 +249,28 @@ def build_comments(
                     )
                 ],
             )
+        reaction_pills["like"] = _reaction_pill(
+            active_icon=ft.Icons.THUMB_UP,
+            inactive_icon=ft.Icons.THUMB_UP_OUTLINED,
+            active=cm["liked_by_me"],
+            count=cm["likes"],
+            color=ft.Colors.PRIMARY,
+            tooltip=_("Unlike") if cm["liked_by_me"] else _("Like"),
+            on_click=toggle_like,
+        )
+        reaction_pills["dislike"] = _reaction_pill(
+            active_icon=ft.Icons.THUMB_DOWN,
+            inactive_icon=ft.Icons.THUMB_DOWN_OUTLINED,
+            active=cm["disliked_by_me"],
+            count=cm["dislikes"],
+            color=ft.Colors.ERROR,
+            tooltip=_("Remove dislike") if cm["disliked_by_me"] else _("Dislike"),
+            on_click=toggle_dislike,
+        )
         actions = ft.Row(
             [
-                _reaction_pill(
-                    active_icon=ft.Icons.THUMB_UP,
-                    inactive_icon=ft.Icons.THUMB_UP_OUTLINED,
-                    active=cm["liked_by_me"],
-                    count=cm["likes"],
-                    color=ft.Colors.PRIMARY,
-                    tooltip=_("Unlike") if cm["liked_by_me"] else _("Like"),
-                    on_click=toggle_like,
-                ),
-                _reaction_pill(
-                    active_icon=ft.Icons.THUMB_DOWN,
-                    inactive_icon=ft.Icons.THUMB_DOWN_OUTLINED,
-                    active=cm["disliked_by_me"],
-                    count=cm["dislikes"],
-                    color=ft.Colors.ERROR,
-                    tooltip=_("Remove dislike") if cm["disliked_by_me"] else _("Dislike"),
-                    on_click=toggle_dislike,
-                ),
+                reaction_pills["like"],
+                reaction_pills["dislike"],
                 ft.TextButton(
                     content=ft.Text(_("Reply"), size=12),
                     icon=ft.Icons.REPLY_OUTLINED,

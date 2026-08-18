@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/18 21:00:00.000000
-Revised: 2026/07/18 23:15:52.902250
+Revised: 2026/08/18 10:36:53.330037
 
 Persistent on-device cache for poster/avatar images.
 
@@ -18,7 +18,9 @@ going over the network again, even though the server would answer fast.
 
 import hashlib
 import logging
+import os
 import threading
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -88,7 +90,20 @@ def warm(src: str) -> None:
         try:
             resp = _client.get(src)
             if resp.status_code == 200:
-                (_cache_dir / _key(src)).write_bytes(resp.content)
+                # Write to a sibling temp file, then atomically rename it into
+                # place. `Path.write_bytes` alone creates/truncates the target
+                # at open() time, before the bytes land — a concurrent reader
+                # (e.g. the same poster shown on a second card, or another
+                # `warm()` call racing this one) that calls `cached_path()` in
+                # that window sees a real, `is_file()`-true but incomplete
+                # file, and Image decoding fails on it as a broken image. The
+                # rename is atomic on both POSIX and Windows, so any reader
+                # only ever sees the old (missing) path or the fully-written
+                # new one, never a partial file.
+                final_path = _cache_dir / _key(src)
+                tmp_path = _cache_dir / f".{final_path.name}.{uuid.uuid4().hex}.tmp"
+                tmp_path.write_bytes(resp.content)
+                os.replace(tmp_path, final_path)
         except Exception:
             _log.warning("could not warm image disk cache for %s", src, exc_info=True)
         finally:

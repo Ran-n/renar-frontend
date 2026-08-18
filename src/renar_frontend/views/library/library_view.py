@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/08/14 21:05:48.081639
+Revised: 2026/08/18 10:36:53.843112
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -129,7 +129,13 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     search_debounce = {"timer": None}
 
     def on_search_change(e):
-        page.session.store.set(_SEARCH_SESSION_KEY, e.control.value or "")
+        value = e.control.value or ""
+        page.session.store.set(_SEARCH_SESSION_KEY, value)
+        # Only worth offering a clear tap once there's something to clear —
+        # previously this button was always visible, even against an empty
+        # field with just the hint text showing.
+        clear_button.visible = bool(value)
+        page.update()
         if search_debounce["timer"] is not None:
             search_debounce["timer"].cancel()
         timer = threading.Timer(0.4, lambda: page.run_thread(refresh))
@@ -140,18 +146,27 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         if search_debounce["timer"] is not None:
             search_debounce["timer"].cancel()
         search_field.value = ""
+        clear_button.visible = False
         page.session.store.set(_SEARCH_SESSION_KEY, "")
         page.update()
         page.run_thread(refresh)
 
+    _initial_search_value = page.session.store.get(_SEARCH_SESSION_KEY) or ""
+    clear_button = ft.IconButton(
+        ft.Icons.CLOSE,
+        icon_size=18,
+        tooltip=_("Clear search"),
+        on_click=clear_search,
+        visible=bool(_initial_search_value),
+    )
     search_field = ft.TextField(
         hint_text=_("Search your library…"),
-        value=page.session.store.get(_SEARCH_SESSION_KEY) or "",
+        value=_initial_search_value,
         prefix_icon=ft.Icons.SEARCH,
         # icon size constraints + suffix_icon (not suffix) — see
         # explore_view.py's search_field for why.
         prefix_icon_size_constraints=ft.BoxConstraints(min_width=0, min_height=0),
-        suffix_icon=ft.IconButton(ft.Icons.CLOSE, icon_size=18, tooltip=_("Clear search"), on_click=clear_search),
+        suffix_icon=clear_button,
         suffix_icon_size_constraints=ft.BoxConstraints(min_width=0, min_height=0),
         expand=True,
         border_radius=24,

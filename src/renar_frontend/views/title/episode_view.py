@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/08/17 15:42:06.606593
+Revised: 2026/08/18 10:36:54.096079
 
 Episode detail page: still image, synopsis, guest cast and comments.
 
@@ -18,7 +18,7 @@ import flet as ft
 from api_client import ApiClient, log_api_failure
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label
 from i18n import get_lang, tr
-from media_labels import episode_air_status_fact
+from media_labels import episode_air_status_fact, format_air_date, is_future_episode
 from share import share_title_card
 from views.title.comments_widget import build_comments
 from views.title.episode_still_picker import open_episode_still_picker
@@ -234,7 +234,9 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                 current_gap = [
                     prev
                     for prev in eps
-                    if prev["episode"] < episode and (season, prev["episode"]) not in state["watched_all"]
+                    if prev["episode"] < episode
+                    and (season, prev["episode"]) not in state["watched_all"]
+                    and not is_future_episode(prev.get("air_date"))
                 ]
 
                 earlier_gap: dict[int, list[int]] = {}
@@ -255,7 +257,10 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 )
                                 continue
                             missing = [
-                                e["episode"] for e in season_eps if (s, e["episode"]) not in state["watched_all"]
+                                e["episode"]
+                                for e in season_eps
+                                if (s, e["episode"]) not in state["watched_all"]
+                                and not is_future_episode(e.get("air_date"))
                             ]
                             if missing:
                                 earlier_gap[s] = missing
@@ -390,6 +395,11 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                     return
 
                 now_watched = w is None
+                if now_watched and is_future_episode(ep.get("air_date")):
+                    # Belt-and-braces: check_btn is already disabled for an
+                    # unaired episode, but toggle() guards independently too
+                    # in case it's ever reachable another way.
+                    return
 
                 def on_toggled():
                     state["watch"] = (
@@ -470,7 +480,10 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             # rewatched episode down by one instead of fully unwatching it
             # (see toggle()); only once rewatch_count is back to 0 does a
             # tap actually unmark the episode.
-            if watch is None:
+            unaired = watch is None and is_future_episode(ep.get("air_date"))
+            if unaired:
+                check_tooltip = _("Airs on {date}").format(date=format_air_date(ep["air_date"]))
+            elif watch is None:
                 check_tooltip = _("Mark watched")
             elif rewatch_count > 0:
                 check_tooltip = _("Tap to undo last rewatch · long-press to log another")
@@ -478,10 +491,23 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                 check_tooltip = _("Tap to unmark · long-press to log a rewatch")
             check_btn = ft.IconButton(
                 icon=ft.Icons.CHECK_CIRCLE if watch is not None else ft.Icons.RADIO_BUTTON_UNCHECKED,
-                icon_color=ft.Colors.PRIMARY if watch is not None else ft.Colors.ON_SURFACE_VARIANT,
                 icon_size=28,
                 badge=str(rewatch_count) if rewatch_count else None,
                 tooltip=check_tooltip,
+                disabled=unaired,
+                # A flat icon_color renders unchanged in the DISABLED state
+                # too (same gotcha branding.py's primary_button documents) —
+                # per-state style instead, so an unaired episode's checkmark
+                # actually looks disabled instead of pixel-identical to a
+                # normal unwatched one.
+                style=ft.ButtonStyle(
+                    color={
+                        ft.ControlState.DISABLED: ft.Colors.with_opacity(0.38, ft.Colors.ON_SURFACE),
+                        ft.ControlState.DEFAULT: ft.Colors.PRIMARY
+                        if watch is not None
+                        else ft.Colors.ON_SURFACE_VARIANT,
+                    }
+                ),
                 on_click=toggle,
                 on_long_press=(lambda e: do_rewatch(e)) if watch is not None else None,
             )

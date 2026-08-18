@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/08/17 12:47:03.876154
+Revised: 2026/08/18 10:36:53.718863
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -419,6 +419,16 @@ def render_hero_card(
                         ],
                         spacing=2,
                         tight=True,
+                        # Without this the Column shrink-wraps the title/meta
+                        # Text children to their own intrinsic width instead of
+                        # the width this Container's left=14/right=14 actually
+                        # bounds it to (same gotcha documented in explore_view.
+                        # py's result_card) — max_lines=1/overflow=ELLIPSIS on
+                        # those Texts never had a real width to truncate
+                        # against, so long titles ran past the card edge and
+                        # got hard-clipped by the card's own ANTI_ALIAS clip
+                        # instead of ellipsizing.
+                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                     ),
                 ),
             ],
@@ -504,7 +514,19 @@ def render_continuing_row(
             row_children.append(ring_slot)
     elif progress_ctrl is not None:
         content_column.append(strip_slot)
-    row_children.append(ft.Column(content_column, spacing=2, expand=True))
+    row_children.append(
+        ft.Column(
+            content_column,
+            spacing=2,
+            expand=True,
+            # Same shrink-wrap gotcha as render_hero_card's text column:
+            # expand=True gives this Column a definite width from its parent
+            # Row, but without STRETCH its own children (the title/meta Text)
+            # still size to their own intrinsic width and hard-clip past the
+            # row's edge instead of ellipsizing.
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+    )
     row_children.append(
         ft.IconButton(
             ft.Icons.CHECK_CIRCLE_OUTLINE,

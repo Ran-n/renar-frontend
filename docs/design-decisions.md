@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/08/17 17:06:20.892599 )
+[//]: # (+ Revised: 	2026/08/18 12:16:23.985837 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -47,6 +47,19 @@ left, and no further calls are made. `suffix` controls append once,
 after the real items are fully exhausted — used instead of tacking a
 trailing control onto `items` itself, since `load_more` results get
 appended to the end of `items` and would land past a control placed there.
+
+**Grid column count must check `runs_count` before `max_extent`:** a
+`GridView` can size its columns either from a fixed `runs_count` (Library)
+or by fitting as many `max_extent`-wide tiles as fit (Explore). The
+end-of-list row-padding logic (`_gridview_columns`/`_end_tile_row`) needs
+the real column count to know how many filler tiles to pad a short last
+row with and to center the end-of-list tile within its own row; checking
+only `max_extent` silently returned 0 columns for a `runs_count`-based
+grid, so Library's trailing row padding never applied. Both of
+`lazy_list.py`'s end-of-list append sites (the chunked scroll-completion
+path and the short-list-that-never-overflows tail path) must call the
+same `_end_tile_row()` helper — the two were once out of sync because a
+find/replace only matched one call site's exact indentation.
 
 ### Home view fetches a ceiling, but renders a height-derived count
 
@@ -183,6 +196,14 @@ base64-encoding it would reproduce the exact bottleneck the URL-based image
 approach was introduced to remove (see the "Posters and avatars load by URL"
 section above). The local file path is a valid `src` for `ft.Image` on
 desktop/mobile; Flutter's `FileImage` backend handles it natively.
+
+**Why writes go through a temp file + `os.replace`:** `Path.write_bytes()`
+truncates the destination at `open()` time, before any bytes land — a
+process killed mid-write (or a concurrent `cached_path()` read) could see
+or later load a zero-byte/partial poster file. Writing to a
+`.<name>.<uuid>.tmp` sibling and renaming into place is atomic on both
+POSIX and Windows, so a reader only ever sees the old file or the
+complete new one, never a partial one.
 
 ### Logo animations use frame-by-frame PNG playback, not embedded animated GIF/WebP
 

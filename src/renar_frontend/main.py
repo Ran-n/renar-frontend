@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/08/13 15:47:53.223240
+Revised: 2026/08/18 12:15:46.351326
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -615,6 +615,7 @@ async def main(page: ft.Page):
                         "username": user.get("username", ""),
                         "email": user.get("email", ""),
                         "confirm_reason": "login_reminder",
+                        "grace_days_remaining": user.get("grace_days_remaining"),
                     }
                     page.navigate("/confirm-email")
 

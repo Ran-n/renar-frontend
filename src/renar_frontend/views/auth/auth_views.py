@@ -222,6 +222,7 @@ async def complete_login(page: ft.Page, api: ApiClient) -> None:
                 "email": email_for_confirm,
                 "confirm_reason": "login_reminder",
                 "code_sent_at": code_sent_at_for_confirm,
+                "grace_days_remaining": user.get("grace_days_remaining"),
             }
             page.navigate("/confirm-email")
 

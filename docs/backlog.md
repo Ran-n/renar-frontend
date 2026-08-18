@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/08/17 17:06:20.519194 )
+[//]: # (+ Revised: 	2026/08/18 11:19:40.412674 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -24,32 +24,6 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
   PyPI wheels for the Android/iOS targets this app ships to, and the
   algorithm choice has no correctness/performance impact either way (this
   is a cache-key derivation, not a security-sensitive hash).
-
-## Flagged during 2026-07-30 full sweep, not fixed (owner decision needed)
-
-- **[Blocking for 1.0] `title_view.py`'s `mark_whole_show` has no per-season failure
-  accounting.** `do_mark()` calls `api.bulk_episodes()` once per season with
-  no per-season try/except; if one season's call raises, the remaining
-  seasons are never processed, and `run_action`'s error surface doesn't
-  say which seasons made it and which didn't. Fixing it needs restructuring
-  the loop into a per-season result accumulator, the same shape
-  `mark_earlier_gap`/`mark_later_gap` already use.
-
-- **[Blocking for 1.0] Rapid double-tap on a comment's like/dislike can desync the local
-  count from the server.** If both taps dispatch before either `on_liked`
-  callback fires, both requests go out; the server itself is idempotent,
-  but the second local callback flips the displayed count back, so the
-  UI can end up showing "not liked" while the server has it recorded as
-  liked. Bounded (no crash, corrects on next reload), but not actually
-  fixed.
-
-- **[Blocking for 1.0] `confirm_email_view.py`'s `login_reminder`/`login_blocked` "days left"
-  copy always shows the full grace period, never the actual remaining
-  days.** `_GRACE_DAYS` is a frontend constant; `/auth/me` doesn't return
-  how many of the grace period's days are actually left for a given
-  account, so the message reads "you have 7 days left" even on day 6.
-  Needs a `grace_days_remaining`-style field added to the backend's `/me`
-  response before the frontend can show the real number.
 
 ## Performance / responsiveness
 
@@ -188,51 +162,6 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
   has already handed off.
 
 ## Bugs
-
-- **[Blocking for 1.0] Users can mark future (unaired) episodes as watched.** No guard exists
-  for episodes whose `air_date` is in the future. Touch points:
-  `title_view.py` — `episode_row()` checkmark and `toggle()` (disable/skip
-  when `air_date > today`); `mark_all()` and `mark_whole_show()` must skip
-  future-dated episodes; `episode_view.py` — `toggle()`, `check_btn`, and
-  `mark_earlier_gap()` / `mark_later_gap()` must not include them. Disabled
-  state must be visually distinct (greyed) with an explanatory tooltip
-  ("Airs on DD/MM/YYYY"). Backend enforces this independently — see
-  `renar-backend/docs/backlog.md`.
-
-- **[Blocking for 1.0] A show fully caught up with aired episodes still appears in "Watch
-  Next".** If all aired episodes are checked, the show should leave the
-  "Continue Watching" list and only re-enter once a new episode actually
-  airs (even if future episodes are scheduled). Fix is primarily backend-
-  side (`list_media` query exclusion); no frontend logic change beyond
-  consuming the corrected response. See `renar-backend/docs/backlog.md`.
-
-- **[Blocking for 1.0] New aired episodes should rank #2 in "Watch Next"** (immediately below
-  the most recently actively-watched title). Depends on the fully-caught-up
-  bug above being fixed first; ordering is controlled by the backend's
-  `list_media` query — no frontend ordering change needed. See
-  `renar-backend/docs/backlog.md`.
-
-- **[Blocking for 1.0] Explore/Trending items already in the library can show the unadded
-  "+" state on a fresh load.** Possibly a race between card render and the
-  async `api.list_media_keys()` fetch, or a key-format mismatch with
-  `result_card()`'s lookup. Not yet investigated.
-
-- **[Blocking for 1.0] Card titles get cut off / truncated.** Home screen hero/continuing cards:
-  title text runs past the card's right edge and gets hard-clipped mid-word
-  instead of wrapping or ellipsizing. Decide fix: multi-line wrap, font-size
-  reduction, wider card, or ellipsis truncation. Not yet scoped.
-
-- **[Blocking for 1.0] Same truncation on Explore search results.** Explore result cards
-  already ellipsize ("In the Tall Grass Countr…") rather than hard-clip,
-  but the fix should be consistent across both card styles.
-
-- **[Blocking for 1.0] Some items show no poster at all.** In Explore search results, some
-  entries render a broken-image placeholder even though title/rating/"+"
-  all render fine. Needs investigation: missing poster URL from the API, a
-  failed image fetch, or no configured fallback image for that state.
-
-- **[Blocking for 1.0] Search input's clear ("x") icon always shows, even when empty.**
-  It should only appear once there's text to clear.
 
 - **[Future] Own-comment "more" menu (`comments_widget.py:200-212`) only ever has
   one item, Delete.** Since the menu can't grow (own comments don't get a

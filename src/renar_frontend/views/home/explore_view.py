@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/08/17 17:06:21.634319
+Revised: 2026/08/18 10:36:53.595206
 
 Explore view: trending/popular films & shows (TMDB), one-tap add.
 """
@@ -100,7 +100,13 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
     search_debounce = {"timer": None}
 
     def on_search_change(e):
-        page.session.store.set(_SEARCH_SESSION_KEY, e.control.value or "")
+        value = e.control.value or ""
+        page.session.store.set(_SEARCH_SESSION_KEY, value)
+        # Only worth offering a clear tap once there's something to clear —
+        # previously this button was always visible, even against an empty
+        # field with just the hint text showing.
+        clear_button.visible = bool(value)
+        page.update()
         if search_debounce["timer"] is not None:
             search_debounce["timer"].cancel()
         timer = threading.Timer(0.4, lambda: page.run_thread(load))
@@ -111,13 +117,22 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         if search_debounce["timer"] is not None:
             search_debounce["timer"].cancel()
         search_field.value = ""
+        clear_button.visible = False
         page.session.store.set(_SEARCH_SESSION_KEY, "")
         page.update()
         page.run_thread(load)
 
+    _initial_search_value = explore_ctx.get("query") or page.session.store.get(_SEARCH_SESSION_KEY) or ""
+    clear_button = ft.IconButton(
+        ft.Icons.CLOSE,
+        icon_size=18,
+        tooltip=_("Clear search"),
+        on_click=clear_search,
+        visible=bool(_initial_search_value),
+    )
     search_field = ft.TextField(
         hint_text=_("Search films & shows…"),
-        value=explore_ctx.get("query") or page.session.store.get(_SEARCH_SESSION_KEY) or "",
+        value=_initial_search_value,
         prefix_icon=ft.Icons.SEARCH,
         # prefix/suffix icon slots default to Material's 48dp minimum
         # tap-target box, which is taller than this dense field's actual
@@ -133,7 +148,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         # IconButton has no intrinsic baseline of its own, so Flutter falls
         # back to aligning the box's bottom edge to the baseline, pushing
         # the icon glyph visibly above the hint/typed text.
-        suffix_icon=ft.IconButton(ft.Icons.CLOSE, icon_size=18, tooltip=_("Clear search"), on_click=clear_search),
+        suffix_icon=clear_button,
         suffix_icon_size_constraints=ft.BoxConstraints(min_width=0, min_height=0),
         expand=True,
         border_radius=24,
@@ -403,19 +418,34 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
+            # The catalog fetch itself failed, but the instant-paint above may
+            # still be showing wrong "already added" badges from an empty/
+            # stale library_keys — wait for the key fetch and repaint the
+            # already-cached results with the corrected keys before giving up,
+            # instead of leaving those badges wrong for the rest of this visit.
+            if key_load_thread is not None:
+                key_load_thread.join()
             if latest["token"] is not token:
                 return  # a newer click superseded this fetch
             loading.visible = False
             notify(err.detail, error=True)
-            page.update()
+            if keys_stale_at_instant_paint and cached is not None:
+                render(cached)
+            else:
+                page.update()
             return
         except Exception:
             log_api_failure(_log, "explore fetch failed for media_type=%r feed=%r", state["media_type"], state["feed"])
+            if key_load_thread is not None:
+                key_load_thread.join()
             if latest["token"] is not token:
                 return
             loading.visible = False
             notify(_("Cannot reach server"), error=True)
-            page.update()
+            if keys_stale_at_instant_paint and cached is not None:
+                render(cached)
+            else:
+                page.update()
             return
         renar_ratings_thread = threading.Thread(
             target=lambda: state.update(renar_ratings=_load_renar_ratings(results)), daemon=True

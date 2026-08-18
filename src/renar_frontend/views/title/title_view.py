@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/08/17 15:42:06.703514
+Revised: 2026/08/18 10:36:54.230380
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -18,7 +18,14 @@ import flet as ft
 from api_client import ApiClient, ApiError, log_api_failure
 from branding.themes import accents
 from i18n import get_lang, tr
-from media_labels import season_run_fact, show_facts, show_status_fact, status_options
+from media_labels import (
+    format_air_date,
+    is_future_episode,
+    season_run_fact,
+    show_facts,
+    show_status_fact,
+    status_options,
+)
 from share import share_season_card, share_title_card
 from views.title.backdrop_picker import open_backdrop_picker
 from views.title.comments_widget import build_comments
@@ -338,8 +345,16 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             on_select=lambda e: load_season(int(e.control.value)),
         )
         episode_list = ft.Column(spacing=0)
-        mark_all_btn = ft.IconButton()
-        mark_show_btn = ft.IconButton()
+        # Both need a real `icon` from construction, not just from
+        # render_mark_all()/render_mark_show() below: render_mark_show()
+        # returns early (before ever setting `.icon`) whenever the item has
+        # no total_episodes yet (e.g. a just-added show TMDB hasn't finished
+        # syncing), and an invisible IconButton still has to satisfy
+        # Flutter's "must have either icon or content" invariant even while
+        # hidden — an icon-less one crashed the whole title page with a red
+        # error banner the first time this was hit live.
+        mark_all_btn = ft.IconButton(ft.Icons.CHECK_CIRCLE_OUTLINE, visible=False)
+        mark_show_btn = ft.IconButton(ft.Icons.DONE_ALL, visible=False)
 
         season_share_btn = ft.IconButton(ft.Icons.SHARE_OUTLINED, tooltip=_("Share season"))
 
@@ -450,9 +465,25 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 def render():
                     w = row_state["w"]
                     rw = (w or {}).get("rewatch_count") or 0
+                    unaired = w is None and is_future_episode(ep.get("air_date"))
                     check_btn.icon = ft.Icons.CHECK_CIRCLE if w else ft.Icons.RADIO_BUTTON_UNCHECKED
-                    check_btn.icon_color = ft.Colors.PRIMARY if w else ft.Colors.ON_SURFACE_VARIANT
-                    if w is None:
+                    # A flat icon_color renders unchanged in the DISABLED
+                    # state too (same gotcha branding.py's primary_button
+                    # documents) — without the per-state style below, an
+                    # unaired episode's greyed-out checkmark looked pixel-
+                    # identical to a normal unwatched one, defeating the
+                    # point of disabling it.
+                    check_btn.icon_color = None
+                    check_btn.style = ft.ButtonStyle(
+                        color={
+                            ft.ControlState.DISABLED: ft.Colors.with_opacity(0.38, ft.Colors.ON_SURFACE),
+                            ft.ControlState.DEFAULT: ft.Colors.PRIMARY if w else ft.Colors.ON_SURFACE_VARIANT,
+                        }
+                    )
+                    check_btn.disabled = unaired
+                    if unaired:
+                        check_btn.tooltip = _("Airs on {date}").format(date=format_air_date(ep["air_date"]))
+                    elif w is None:
                         check_btn.tooltip = _("Mark watched")
                     elif rw > 0:
                         check_btn.tooltip = _("Tap to undo last rewatch · long-press to log another")
@@ -478,7 +509,9 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     current_gap = [
                         prev
                         for prev in eps
-                        if prev["episode"] < ep["episode"] and (ep["season"], prev["episode"]) not in watched
+                        if prev["episode"] < ep["episode"]
+                        and (ep["season"], prev["episode"]) not in watched
+                        and not is_future_episode(prev.get("air_date"))
                     ]
 
                     earlier_gap: dict[int, list[int]] = {}
@@ -494,7 +527,11 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 except Exception:
                                     log_api_failure(_log, "could not load season %d while checking earlier gaps", s)
                                     continue
-                                missing = [e["episode"] for e in season_eps if (s, e["episode"]) not in watched]
+                                missing = [
+                                    e["episode"]
+                                    for e in season_eps
+                                    if (s, e["episode"]) not in watched and not is_future_episode(e.get("air_date"))
+                                ]
                                 if missing:
                                     earlier_gap[s] = missing
 
@@ -624,6 +661,12 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         return
 
                     now_watched = w is None
+                    if now_watched and is_future_episode(ep.get("air_date")):
+                        # Belt-and-braces: check_btn is already disabled for
+                        # an unaired episode, but toggle() guards
+                        # independently too in case it's ever reachable
+                        # another way.
+                        return
                     holder: dict = {}
 
                     def on_toggled():
@@ -756,6 +799,15 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
             def mark_all(watched_value: bool):
                 holder: dict = {}
+                # Marking watched skips unaired episodes (never markable);
+                # unmarking has no such restriction — an episode that was
+                # somehow marked watched before its air date still needs to
+                # be unmarkable.
+                episode_numbers = [
+                    ep["episode"] for ep in eps if not watched_value or not is_future_episode(ep.get("air_date"))
+                ]
+                if not episode_numbers:
+                    return
 
                 def on_marked():
                     apply_summary(holder["s"])
@@ -771,7 +823,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     api,
                     lambda: holder.__setitem__(
                         "s",
-                        api.bulk_episodes(item["id"], season_num, [ep["episode"] for ep in eps], watched=watched_value),
+                        api.bulk_episodes(item["id"], season_num, episode_numbers, watched=watched_value),
                     ),
                     on_error=on_mark_error,
                     unreachable_msg=_("Cannot reach server"),
@@ -796,12 +848,18 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
             def mark_whole_show(watched_value: bool):
                 seasons_now = state["details"].get("seasons") or []
+                failed_seasons: list[int] = []
 
                 def do_mark():
                     # One tmdb_season fetch + one bulk_episodes call per season,
                     # in parallel — the seasons aren't cached anywhere except
                     # the one currently on screen, so every other season's
                     # episode list has to be fetched fresh to know what to mark.
+                    # Each season's bulk_episodes call is independently
+                    # try/excepted so one season failing doesn't stop the rest
+                    # from being attempted (previously an unguarded exception
+                    # here aborted the whole loop, silently skipping every
+                    # season still pending in iteration order).
                     with ThreadPoolExecutor(max_workers=4) as pool:
                         futures = {
                             s["season"]: pool.submit(api.tmdb_season, tmdb_id(), s["season"], get_lang(page))
@@ -812,12 +870,24 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 season_eps = fut.result()
                             except Exception:
                                 log_api_failure(_log, "could not load season %d while marking whole show", season_num_)
+                                failed_seasons.append(season_num_)
                                 continue
                             if not season_eps:
                                 continue
-                            api.bulk_episodes(
-                                item["id"], season_num_, [e["episode"] for e in season_eps], watched=watched_value
-                            )
+                            # Marking watched skips unaired episodes; unmarking
+                            # (watched_value False) has no such restriction.
+                            episode_numbers = [
+                                e["episode"]
+                                for e in season_eps
+                                if not watched_value or not is_future_episode(e.get("air_date"))
+                            ]
+                            if not episode_numbers:
+                                continue
+                            try:
+                                api.bulk_episodes(item["id"], season_num_, episode_numbers, watched=watched_value)
+                            except Exception:
+                                log_api_failure(_log, "could not bulk-mark season %d for whole show", season_num_)
+                                failed_seasons.append(season_num_)
 
                 def on_marked():
                     refresh_summary()
@@ -828,6 +898,12 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     # stale until the next season switch.
                     refresh_item_status()
                     load_season(int(season_dd.value))
+                    if failed_seasons:
+                        seasons_str = ", ".join(str(s) for s in sorted(failed_seasons))
+                        notify(
+                            _("Could not mark season(s) {seasons} — please try again").format(seasons=seasons_str),
+                            error=True,
+                        )
 
                 def on_mark_error(msg: str):
                     notify(msg, error=True)

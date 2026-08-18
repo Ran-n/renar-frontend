@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/08/17 17:06:21.262421
+Revised: 2026/08/18 10:36:53.203656
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -129,6 +129,7 @@ GL = {
     # season/episode air status
     "Unaired": "Sen emitir",
     "Aired": "Emitida",
+    "Airs on {date}": "Emítese o {date}",
     # shared
     "Cancel": "Cancelar",
     "Save": "Gardar",
@@ -283,6 +284,9 @@ GL = {
     "Unmark them too": "Desmarcalos tamén",
     "Could not unmark all later episodes — please try again": (
         "Non se puideron desmarcar todos os episodios posteriores — téntao de novo"
+    ),
+    "Could not mark season(s) {seasons} — please try again": (
+        "Non se puideron marcar as tempadas {seasons} — téntao de novo"
     ),
     "Cast & crew": "Reparto e equipo",
     "Director": "Director",
@@ -1099,6 +1103,7 @@ PT = {
     # season/episode air status
     "Unaired": "Por exibir",
     "Aired": "Exibida",
+    "Airs on {date}": "Estreia em {date}",
     # shared
     "Cancel": "Cancelar",
     "Save": "Guardar",
@@ -1251,6 +1256,9 @@ PT = {
     "Unmark them too": "Desmarcá-los também",
     "Could not unmark all later episodes — please try again": (
         "Não foi possível desmarcar todos os episódios posteriores — tente novamente"
+    ),
+    "Could not mark season(s) {seasons} — please try again": (
+        "Não foi possível marcar a(s) temporada(s) {seasons} — tente novamente"
     ),
     "Cast & crew": "Elenco e equipa",
     "Director": "Diretor",
@@ -2076,6 +2084,7 @@ ES = {
     # season/episode air status
     "Unaired": "Sin emitir",
     "Aired": "Emitida",
+    "Airs on {date}": "Se emite el {date}",
     # shared
     "Cancel": "Cancelar",
     "Save": "Guardar",
@@ -2228,6 +2237,9 @@ ES = {
     "Unmark them too": "Desmarcarlos también",
     "Could not unmark all later episodes — please try again": (
         "No se pudieron desmarcar todos los episodios posteriores — inténtalo de nuevo"
+    ),
+    "Could not mark season(s) {seasons} — please try again": (
+        "No se pudieron marcar la(s) temporada(s) {seasons} — inténtalo de nuevo"
     ),
     "Cast & crew": "Reparto y equipo",
     "Director": "Director",
@@ -3048,6 +3060,7 @@ EO = {
     # season/episode air status
     "Unaired": "Neelsendita",
     "Aired": "Elsendita",
+    "Airs on {date}": "Elsendiĝos la {date}",
     # shared
     "Cancel": "Nuligi",
     "Save": "Konservi",
@@ -3200,6 +3213,9 @@ EO = {
     "Unmark them too": "Malmarki ilin ankaŭ",
     "Could not unmark all later episodes — please try again": (
         "Ne eblis malmarki ĉiujn postajn epizodojn — bonvolu reprovi"
+    ),
+    "Could not mark season(s) {seasons} — please try again": (
+        "Ne eblis marki la sezono(j)n {seasons} — bonvolu reprovi"
     ),
     "Cast & crew": "Aktoraro kaj skipo",
     "Director": "Reĝisoro",

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/08/15 17:37:23.644448
+Revised: 2026/08/18 11:42:09.987161
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -87,14 +87,26 @@ def _default_end_tile(page: ft.Page, *, grid: bool = False) -> ft.Control:
 
 
 def _gridview_columns(column: ft.Column | ft.GridView, page: ft.Page) -> int:
-    """Estimate how many columns a `max_extent`-based GridView is currently
-    rendering, replicating Flutter's SliverGridDelegateWithMaxCrossAxisExtent
-    sizing so a trailing tile can be padded onto its own row (see
-    `_row_filler`). Returns 0 when `column` isn't such a grid — i.e. padding
-    doesn't apply.
+    """How many columns this GridView is currently rendering, so a trailing
+    tile can be padded onto its own row (see `_row_filler`). Returns 0 when
+    `column` isn't a GridView — i.e. padding doesn't apply.
+
+    Two GridView sizing modes exist in this app and need different math:
+    `runs_count` (library_view.py's poster grid) is a fixed column count set
+    directly, no estimation needed. `max_extent`-based grids (explore_view.py)
+    size columns from available width instead, so the count has to replicate
+    Flutter's SliverGridDelegateWithMaxCrossAxisExtent sizing. Previously only
+    the `max_extent` case was handled, so a `runs_count` grid always got 0
+    here — its end-of-list tile then landed in whatever cell slot came right
+    after the last item instead of a fresh, centered row underneath it.
     """
+    if not isinstance(column, ft.GridView):
+        return 0
+    runs_count = getattr(column, "runs_count", None)
+    if runs_count:
+        return int(runs_count)
     max_extent = getattr(column, "max_extent", None)
-    if not isinstance(column, ft.GridView) or not max_extent:
+    if not max_extent:
         return 0
     spacing = column.spacing or 0
     # the grid is a direct child of the View, whose default padding is 10 on
@@ -118,6 +130,24 @@ def _row_filler(next_index: int, columns: int) -> list[ft.Control]:
     if remainder == 0:
         return []
     return [ft.Container(opacity=0) for _ in range(columns - remainder)]
+
+
+def _end_tile_row(page: ft.Page, columns: int) -> list[ft.Control]:
+    """The end-of-list tile plus invisible cells flanking it, so it lands
+    horizontally centered across the grid's full width instead of stuck in
+    the leftmost cell of its own row (the row `_row_filler` above already
+    guarantees it a fresh one). Symmetric padding centers it exactly for an
+    odd `columns` count and as close as a whole-cell grid allows otherwise.
+    """
+    if columns <= 1:
+        return [_default_end_tile(page, grid=columns > 0)]
+    leading = (columns - 1) // 2
+    trailing = columns - 1 - leading
+    return [
+        *(ft.Container(opacity=0) for _ in range(leading)),
+        _default_end_tile(page, grid=True),
+        *(ft.Container(opacity=0) for _ in range(trailing)),
+    ]
 
 
 def fill_chunked(
@@ -262,7 +292,7 @@ def fill_chunked(
                     column.controls.extend(suffix)
                 if add_end_tile:
                     column.controls.extend(_row_filler(next_index[0], grid_columns))
-                    column.controls.append(_default_end_tile(page, grid=grid_columns > 0))
+                    column.controls.extend(_end_tile_row(page, grid_columns))
                 page.update()
 
             _commit(page, _apply)
@@ -324,7 +354,7 @@ def fill_chunked(
                 column.controls.extend(suffix)
             if add_end_tile:
                 column.controls.extend(_row_filler(next_index[0], grid_columns))
-                column.controls.append(_default_end_tile(page, grid=grid_columns > 0))
+                column.controls.extend(_end_tile_row(page, grid_columns))
             page.update()
 
         _commit(page, _apply_tail)

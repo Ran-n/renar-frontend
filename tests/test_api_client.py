@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:07:52.624156
-Revised: 2026/07/18 17:21:02.625126
+Revised: 2026/08/19 12:15:43.263645
 
 Tests for ApiClient's non-network logic: the per-view result cache with
 change detection, poster/image URL building, and TMDB URL resizing. No
@@ -12,8 +12,11 @@ backend needed.
 import logging
 
 import httpx
+import pytest
 
 from api_client import ApiClient, _tmdb_resize, log_api_failure
+
+pytestmark = pytest.mark.regression
 
 
 def make_client() -> ApiClient:

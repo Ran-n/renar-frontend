@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/08/18 10:36:53.203656
+Revised: 2026/08/19 12:15:43.835421
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -240,9 +240,13 @@ GL = {
     "Rewatch": "Repetir",
     "{n}×": "{n}×",
     "Episodes": "Episodios",
-    "Link this show to the catalog (Edit → search) to track episodes.": (
-        "Liga esta serie ao catálogo (Editar → buscar) para seguir os episodios."
+    "This show isn't linked to the catalog, so episodes and poster are unavailable.": (
+        "Esta serie non está ligada ao catálogo, así que os episodios e o póster non están dispoñibles."
     ),
+    "Link to catalog": "Ligar ao catálogo",
+    "Search": "Buscar",
+    "No matches found": "Non se atoparon resultados",
+    'Linked to "{title}"': "Ligado a «{title}»",
     "Season": "Tempada",
     "{name} · {n} eps": "{name} · {n} ep.",
     "{n} episodes": "{n} episodios",
@@ -1214,9 +1218,13 @@ PT = {
     "Rewatch": "Repetir",
     "{n}×": "{n}×",
     "Episodes": "Episódios",
-    "Link this show to the catalog (Edit → search) to track episodes.": (
-        "Ligue esta série ao catálogo (Editar → pesquisar) para acompanhar os episódios."
+    "This show isn't linked to the catalog, so episodes and poster are unavailable.": (
+        "Esta série não está ligada ao catálogo, por isso os episódios e o pôster não estão disponíveis."
     ),
+    "Link to catalog": "Ligar ao catálogo",
+    "Search": "Pesquisar",
+    "No matches found": "Nenhum resultado encontrado",
+    'Linked to "{title}"': 'Ligado a "{title}"',
     "Season": "Temporada",
     "{name} · {n} eps": "{name} · {n} ep.",
     "{n} episodes": "{n} episódios",
@@ -2195,9 +2203,13 @@ ES = {
     "Rewatch": "Repetir",
     "{n}×": "{n}×",
     "Episodes": "Episodios",
-    "Link this show to the catalog (Edit → search) to track episodes.": (
-        "Vincula esta serie al catálogo (Editar → buscar) para seguir los episodios."
+    "This show isn't linked to the catalog, so episodes and poster are unavailable.": (
+        "Esta serie no está vinculada al catálogo, así que los episodios y el póster no están disponibles."
     ),
+    "Link to catalog": "Vincular al catálogo",
+    "Search": "Buscar",
+    "No matches found": "No se encontraron resultados",
+    'Linked to "{title}"': "Vinculado a «{title}»",
     "Season": "Temporada",
     "{name} · {n} eps": "{name} · {n} ep.",
     "{n} episodes": "{n} episodios",
@@ -3171,9 +3183,13 @@ EO = {
     "Rewatch": "Rerigardi",
     "{n}×": "{n}×",
     "Episodes": "Epizodoj",
-    "Link this show to the catalog (Edit → search) to track episodes.": (
-        "Ligu ĉi tiun serion al la katalogo (Redakti → serĉi) por spuri epizodojn."
+    "This show isn't linked to the catalog, so episodes and poster are unavailable.": (
+        "Ĉi tiu serio ne estas ligita al la katalogo, do epizodoj kaj afiŝo ne disponeblas."
     ),
+    "Link to catalog": "Ligi al katalogo",
+    "Search": "Serĉi",
+    "No matches found": "Neniuj rezultoj troviĝis",
+    'Linked to "{title}"': 'Ligita al "{title}"',
     "Season": "Sezono",
     "{name} · {n} eps": "{name} · {n} ep.",
     "{n} episodes": "{n} epizodoj",

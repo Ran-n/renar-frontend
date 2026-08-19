@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/08/18 11:19:40.412674 )
+[//]: # (+ Revised: 	2026/08/19 12:15:43.928072 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -14,6 +14,63 @@ opening `- **`. "1.0" means the next major version bump (first stable/public
 release), not the next minor/patch. Resolved entries are deleted outright,
 not marked done/fixed — the historical record lives in git history,
 CHANGELOG.md, and `docs/design-decisions.md` instead.
+
+## Testing
+
+- **[Blocking for 1.0] Full test coverage across every test type, not just
+  the modules that happen to have tests today.** The suite now has every
+  commonly-recognized *category* of test set up (unit, integration, ui,
+  smoke, regression, contract, property, snapshot, visual, security), but
+  having the category doesn't mean coverage is complete within it:
+  - **E2E journeys**: exactly one exists
+  (`test_e2e_journey.py`: register → log in → search Explore → add a title
+  → rate it → sign out → log back in), plus a boot-only smoke check
+  (`test_ui_e2e.py`). Every other feature has zero real-browser,
+  click-through-the-UI coverage: episode-level tracking/rewatch, comments
+  (post/like/report/reply), social (follow/unfollow/feed), notifications,
+  Upcoming's countdown tiers, every Stats drill-down page, every Premium
+  feature (colors, custom posters/backdrops/episode stills, verification
+  request), Import (TV Time + Renar export), Export (GDPR data download),
+  profile editing, password change, account deletion, language switching,
+  admin panel. Each one needs the same pixel-coordinate discovery work
+  `test_e2e_journey.py` took to build (see `docs/design-decisions.md`'s
+  entry on it) — there's no shortcut, the canvas has no DOM to select
+  against.
+  - **Contract**: `test_contract.py` only checks that every `ApiClient`
+    call site's `(METHOD, path)` exists in the backend's OpenAPI schema.
+    It says nothing about request body shape, response body shape, query
+    parameters, or status codes — a renamed response field or a changed
+    enum value sails through untouched. Not 100%; closer to a routing
+    smoke check. See renar-backend's `docs/backlog.md` for the matching
+    entry (schema validation is a backend-side fix — `app.openapi()`'s
+    response models — that this repo's contract test would then check
+    against).
+  - **Property**: only two pure functions covered
+    (`media_labels.is_future_episode`, `api_client._tmdb_resize`). Every
+    other pure/validation-ish function in the codebase (i18n placeholder
+    handling, `media_labels`'s other fact-builders, `image_meta`,
+    `share_image`) has no property coverage.
+  - **Unit/integration**: coverage exists per-module (`tests/test_*.py`)
+    but has never been measured — no `coverage.py`/branch-coverage number
+    exists to point at. "Every letter of code must be tested" needs that
+    measurement first (`pytest --cov`) to know what's actually missing,
+    not an assumption from file-per-module existence. Views in particular
+    are largely untested beyond what integration/E2E incidentally
+    exercises — see `../manual-checks.md` for what's currently only
+    checked by hand.
+  - **Visual**: one baseline (`test_visual.py`'s boot screen). No visual
+    regression coverage for Library/Explore/Title/Profile/Stats layouts,
+    dark/light theme variants, or any premium color customization.
+
+  Getting to "full coverage, all test types, 100%" means, in rough order:
+  run `pytest --cov` to get a real branch-coverage baseline; write the
+  missing unit tests for view logic that isn't already covered
+  incidentally; script one E2E journey per major feature, reusing
+  `test_e2e_journey.py`'s pixel-coordinate/API-assertion pattern; add a
+  visual baseline per major screen (not just boot); extend property tests
+  to the rest of `media_labels.py` and `i18n`. Coordinate the contract-test
+  fix with renar-backend (real schema validation needs backend-side
+  response-model checking this repo's test then calls into).
 
 ## Flagged during 2026-07-21 full sweep, not fixed (owner decision needed)
 
@@ -160,6 +217,28 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
   screen, which Flet has no hook for today — `loading_page.dart` is only
   rendered while `page.views` is empty, and by the time the view exists Python
   has already handed off.
+
+## Not-yet-released content
+
+- **[Blocking for 1.0] Unreleased titles/seasons/episodes need a clear
+  "not yet launched" indicator, plus a release date, everywhere they can be
+  seen.** Today only the episode row has a quiet guard (`is_future_episode()`
+  in `media_labels.py`, used in `title_view.py` to grey out and disable the
+  watched-checkmark for an unaired episode) — there's no visible label or
+  date, just a disabled control, and nothing equivalent exists for movies,
+  whole series, or seasons that haven't premiered yet (e.g. an upcoming
+  movie like *The Social Reckoning* added to the library ahead of release).
+  Needs, for each of movie/series/season/episode:
+  - A visible "Not yet released" / "Upcoming" badge or label wherever the
+    item is shown as not-yet-aired (title page header, season header, episode
+    row), not just a disabled-looking control.
+  - The release date shown alongside that label (movie release date, season
+    premiere date, episode air date — series as a whole would show its next/
+    first air date).
+  - The same treatment on the info page, not just the title page.
+  Blocked on renar-backend exposing `MediaItem.release_date` (already a
+  column in `models.py`, not yet in any response schema) — see matching
+  entry in renar-backend's `docs/backlog.md`.
 
 ## Bugs
 

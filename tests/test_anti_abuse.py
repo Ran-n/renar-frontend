@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.841369
-Revised: 2026/07/18 00:26:58.528340
+Revised: 2026/08/19 12:15:43.173356
 
 AbuseGuardMiddleware for the frontend's web server: a scaled-down mirror of
 renar-backend's guard (honeypots + flood/soft-limit throttling), plus
@@ -19,6 +19,8 @@ from starlette.testclient import TestClient
 
 import anti_abuse
 from anti_abuse import AbuseGuardMiddleware
+
+pytestmark = pytest.mark.regression
 
 
 def make_client(client_addr: tuple[str, int] = ("1.2.3.4", 12345)) -> TestClient:

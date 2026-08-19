@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/07 13:28:52.220753 )
-[//]: # (+ Revised: 	2026/08/13 13:50:35.467107 )
+[//]: # (+ Revised: 	2026/08/19 12:20:20.369195 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Renar Frontend
@@ -131,12 +131,33 @@ origin to the backend's `CORS_ORIGINS`.
 uv run pytest
 ```
 
-Covers the pure modules: locale-table completeness (every `_()` string in
-every language, placeholder integrity), the status label/verb mappings,
-`ApiClient`'s result-cache and URL-building helpers, the web server's
-anti-abuse guard, and the navigation helpers (`open_user_profile`,
-`back_button`). Views are otherwise exercised manually — see
-`../manual-checks.md`.
+Covers the pure modules: locale-table completeness, the status-label and
+verb mappings, `ApiClient`'s result-cache, URL-building and request/response
+wiring (cross-module with `httpx.MockTransport`), the web server's anti-abuse
+guard, home-view layout math, lazy-list grid padding, library-view filter
+helpers, rating-arc geometry and score banding, rewatch tally shapes, stats
+formatting, `ui.py` hex-color and email-confirm state helpers,
+welcome-view spotlight alignment, and navigation helpers. Views are otherwise
+exercised manually — see `../manual-checks.md`. That default run also includes
+the `property` (hypothesis-driven `is_future_episode` / `_tmdb_resize`
+invariants) and `snapshot` (locale table sizes and `ApiClient` method surface)
+marker suites; everything that spins up a real process (a sibling
+`renar-backend` checkout, a headless browser) or hits the network is gated
+behind its own marker:
+
+```powershell
+uv run pytest -m integration        # ApiClient against a live renar-backend
+uv run pytest -m ui                 # Playwright driving the real Flet web canvas
+                                     # (includes the full register/search/add/rate/sign-out
+                                     # journey, tests/integration/test_e2e_journey.py — the
+                                     # one test that hits real TMDB, and skips if the sibling
+                                     # renar-backend's .env has no TMDB_API_KEY)
+uv run pytest -m smoke              # fastest post-boot sanity check
+uv run pytest -m regression         # curated critical-path subset
+uv run pytest -m contract           # ApiClient vs. the backend's OpenAPI schema
+uv run pytest -m visual             # screenshot diff against a checked-in baseline
+uv run pytest -m security           # bandit (SAST) + pip-audit (needs network)
+```
 
 ## Docs
 

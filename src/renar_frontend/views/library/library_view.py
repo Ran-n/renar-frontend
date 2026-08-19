@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/08/18 10:36:53.843112
+Revised: 2026/08/19 12:15:43.648413
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -380,13 +380,13 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 try:
                     more = fetch_page(state["offset"])
                 except ApiError as err:
-                    handle_401(page, api, err)  # bounces to /login on an expired session; nothing else to do here
-                    state["has_more"] = False
-                    return []
+                    if handle_401(page, api, err):  # bounces to /login on an expired session
+                        return []
+                    log_api_failure(_log, "library fetch_more failed")
+                    raise  # transient (server error, etc) — let a later scroll retry, don't end pagination
                 except Exception:
                     log_api_failure(_log, "library fetch_more failed")
-                    state["has_more"] = False
-                    return []
+                    raise  # transient (network, timeout) — let a later scroll retry, don't end pagination
                 if latest["token"] is not token:
                     return []
                 state["offset"] += len(more)

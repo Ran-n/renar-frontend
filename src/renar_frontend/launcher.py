@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/08/13 13:50:36.124826
+Revised: 2026/08/19 12:18:20.023948
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -16,6 +16,7 @@ through, e.g.: uv run app --web
 import base64
 import io
 import json
+import logging
 import os
 import platform
 import shutil
@@ -28,6 +29,8 @@ from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 from dotenv import find_dotenv, load_dotenv
+
+_log = logging.getLogger(__name__)
 
 DEFAULT_PORT = "8550"
 
@@ -831,7 +834,7 @@ def _send_apk_to_telegram(message: str | None) -> None:
         )
     if response.status_code != 200:
         raise SystemExit(f"--tg: Telegram API returned {response.status_code}: {response.text}")
-    print(f"Sent {apk_path} to Telegram.")
+    _log.info("Sent %s to Telegram.", apk_path)
 
 
 def build() -> None:

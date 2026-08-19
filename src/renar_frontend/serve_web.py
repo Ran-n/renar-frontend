@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.653291
-Revised: 2026/07/21 14:45:40.888574
+Revised: 2026/08/19 12:15:43.446419
 
 Runs the frontend as a FastAPI/uvicorn web server directly, instead of
 `flet run --web` shelling out to the Flet CLI's own web-server subprocess.
@@ -20,6 +20,7 @@ from pathlib import Path
 import flet as ft
 import uvicorn
 from dotenv import find_dotenv, load_dotenv
+from starlette.middleware.base import BaseHTTPMiddleware
 
 # Must run before importing anti_abuse below: that module reads
 # RENAR_INTERNAL_SECRET (and other RENAR_* settings) from os.environ at
@@ -38,6 +39,24 @@ from launcher import DEFAULT_PORT  # noqa: E402
 _log = logging.getLogger(__name__)
 
 
+class CrossOriginIsolationMiddleware(BaseHTTPMiddleware):
+    """Flutter's skwasm (multithreaded CanvasKit, WebRenderer.AUTO's default
+    pick) needs SharedArrayBuffer, which browsers only expose to a
+    cross-origin-isolated page. Without these headers the engine just never
+    finishes booting — no console error, the loading spinner spins forever
+    (caught driving this headlessly with Playwright for
+    tests/integration/test_ui_e2e.py; the same silent hang would hit any
+    real browser tab). `credentialless` (not `require-corp`) so TMDB poster
+    images and the `/tmdb/image` proxy — third-party, no CORP header, no
+    credentials — keep loading unaffected."""
+
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        response.headers["Cross-Origin-Embedder-Policy"] = "credentialless"
+        return response
+
+
 def run() -> None:
     from main import main as flet_main  # deferred: main.py sets up logging/env/branding on import
 
@@ -51,6 +70,7 @@ def run() -> None:
         export_asgi_app=True,
     )
     app.add_middleware(AbuseGuardMiddleware)
+    app.add_middleware(CrossOriginIsolationMiddleware)
 
     _log.info("Starting guarded Flet web server on %s:%s", host, port)
     # Flet keeps a persistent websocket open per connected browser tab.

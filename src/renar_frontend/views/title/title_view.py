@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/08/18 10:36:54.230380
+Revised: 2026/08/19 12:15:43.740049
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -34,6 +34,7 @@ from views.title.people_row import build_people_row
 from views.title.poster_picker import open_poster_picker
 from views.title.rating_dialog import open_rating_dialog
 from views.title.rating_widget import clamp_rating, make_rating_arc_shapes, rating_badges_row, rating_icon_button
+from views.title.relink_dialog import open_relink_dialog
 from views.title.rewatch_widget import open_rewatch_history_dialog, rewatch_icon_button
 from views.ui import (
     back_button,
@@ -181,6 +182,10 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             state["item"] = api.get_media(state["item"]["id"])
         except Exception:
             log_api_failure(_log, "could not refresh item status")
+        # a watch happened, which can move this item's last_watched_at —
+        # without this, Home's "watch next" row keeps showing its last
+        # cached order until some other screen happens to invalidate it.
+        api.cache_invalidate("home")
         build()
 
     def apply_item_status(summary: dict):
@@ -196,6 +201,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             "current_season": summary.get("item_current_season", state["item"].get("current_season")),
             "current_episode": summary.get("item_current_episode", state["item"].get("current_episode")),
         }
+        # see refresh_item_status()'s matching comment — same reorder gap.
+        api.cache_invalidate("home")
         build()
 
     def patch_item(payload: dict, needs_summary: bool = False):
@@ -212,6 +219,12 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 refresh_ratings()
             if "rating" in payload and cached["comments"] is not None:
                 cached["comments"].refresh_my_rating(payload["rating"])
+            # mirrors the backend's own last_watched_at condition
+            # (routers/media.py's update_media) — a status flip to watching/
+            # completed stamps it there too, so Home's order needs the same
+            # invalidate the episode/rewatch paths already get.
+            if payload.get("status") in ("watching", "completed"):
+                api.cache_invalidate("home")
             build()
 
         run_action(
@@ -299,13 +312,29 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         if media_type() != "tv_show":
             return
         if not tmdb_id():
-            episodes_section.controls = [
+            controls = [
                 section(_("Episodes")),
                 ft.Text(
-                    _("Link this show to the catalog (Edit → search) to track episodes."),
+                    _("This show isn't linked to the catalog, so episodes and poster are unavailable."),
                     color=ft.Colors.ON_SURFACE_VARIANT,
                 ),
             ]
+            if state["item"]:
+
+                def relink(e):
+                    open_relink_dialog(
+                        page,
+                        api,
+                        item_id=state["item"]["id"],
+                        media_type=media_type(),
+                        initial_query=canonical_title(),
+                        on_relinked=lambda: page.run_thread(load),
+                    )
+
+                controls.append(
+                    ft.OutlinedButton(_("Link to catalog"), icon=ft.Icons.LINK, on_click=relink),
+                )
+            episodes_section.controls = controls
             return
         seasons = state["details"].get("seasons") or []
         if not seasons:
@@ -1269,6 +1298,11 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
                 def on_added():
                     notify(_('Added "{title}" to your library').format(title=display_title()))
+                    # mirrors create_media's own last_watched_at condition —
+                    # adding straight in as watching/completed can put it on
+                    # Home's watch-next row immediately.
+                    if payload.get("status") in ("watching", "completed"):
+                        api.cache_invalidate("home")
                     refresh_summary()
                     build_episodes()
                     build()

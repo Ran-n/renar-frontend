@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/08/18 12:16:23.985837 )
+[//]: # (+ Revised: 	2026/08/19 12:17:32.194670 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -281,6 +281,27 @@ is the one place `flet.run()` hands the app back before serving it, so
 that's the only way in short of reimplementing Flet's own mounting logic.
 `--port`/`-p` are now parsed directly in `launcher.web()` (previously the
 CLI did this), since there's no more CLI in the loop to do it.
+
+### `serve_web.py` adds Cross-Origin-Opener-Policy / Cross-Origin-Embedder-Policy headers
+
+`CrossOriginIsolationMiddleware` in `serve_web.py` sets
+`Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: credentialless` on every response.
+
+**Why:** Flutter's skwasm renderer (the multithreaded CanvasKit variant that
+`WebRenderer.AUTO` picks by default on supported browsers) requires
+`SharedArrayBuffer`, which browsers gate on cross-origin isolation. Without
+both headers the engine never finishes booting — the loading spinner spins
+forever, with no console error, no crash, just silence. First caught while
+driving the web renderer headlessly with Playwright for
+`tests/integration/test_ui_e2e.py`.
+
+**Why `credentialless` instead of `require-corp`:** the backend's
+`/tmdb/image` proxy and TMDB's own CDN are third-party origins that serve
+no `Cross-Origin-Resource-Policy` header, and the images carry no
+credentials. `require-corp` would block them; `credentialless` allows
+no-credentials cross-origin resources while still enabling isolation (and
+therefore `SharedArrayBuffer`) for first-party content.
 
 ### The frontend's web server runs its own scaled-down anti-abuse guard
 
@@ -1936,6 +1957,117 @@ service, `page.push_route()`).
 and `page.go(` first — those are the known breaking points; everything else
 migrated in the 0.28→0.85 jump should carry forward unless a future
 changelog says otherwise.
+
+---
+
+## Testing
+
+### Beyond unit + integration + ui: smoke, regression, contract, property, snapshot, visual, security
+
+The suite grew from unit tests (`tests/*.py`), a live-process integration
+layer, and Playwright-driven `ui` tests (`tests/integration/`) to cover
+every commonly-recognized test category, each gated behind its own pytest
+marker (see `pyproject.toml`'s `markers`) so the default `pytest` run stays
+fast:
+
+- **smoke** (`tests/integration/test_smoke.py`) — the smallest possible
+  "did the backend + web server pair actually come up" check.
+- **regression** — not a separate file: an existing critical-path test
+  module (`test_api_client.py`, `test_anti_abuse.py`,
+  `tests/integration/test_cross_module.py`) gets
+  `pytestmark = pytest.mark.regression` added so `pytest -m regression`
+  re-runs just the core without hand-maintaining a duplicate list.
+- **contract** (`tests/integration/test_contract.py`) — statically parses
+  `ApiClient`'s `self._request(...)` call sites via `ast` (no network, no
+  running the client), then checks each `(METHOD, path)` against the live
+  backend's OpenAPI schema. Needs `ENABLE_DOCS=true` on the *test* server
+  only (`tests/integration/conftest.py`'s `live_backend` fixture sets it) —
+  renar-backend's production config still defaults `enable_docs` to
+  `False`.
+- **property** (`tests/test_property.py`) — hypothesis-driven invariants on
+  pure functions: `is_future_episode` (media_labels.py) agrees with a
+  direct date comparison across a wide generated date range, and
+  `_tmdb_resize` (api_client.py) always rewrites the size bucket for any
+  TMDB URL and is a no-op for anything else. See renar-backend's
+  design-decisions.md for its own property/fuzz suites and the real bug
+  fuzzing caught there.
+- **snapshot** (`tests/test_snapshot.py`) — per-locale key counts
+  (`TRANSLATIONS`) and `ApiClient`'s public method surface, diffed against
+  a checked-in baseline in `tests/snapshots/`. Deliberately coarser than
+  `test_translations.py`'s per-key completeness checks — this catches an
+  entire language shrinking/disappearing or a client method being
+  renamed/removed, which a per-key diff wouldn't call out as clearly.
+  `UPDATE_SNAPSHOTS=1` accepts an intentional change.
+- **visual** (`tests/integration/test_visual.py`) — screenshots the boot
+  screen and diffs it pixel-by-pixel against a checked-in baseline PNG
+  (`tests/integration/visual_baselines/`), since the Flet canvas is a
+  Flutter surface rendered to `<canvas>`/WebGL, not real DOM — no
+  DOM-based assertion could see a broken layout or wrong theme color the
+  way `ui`-marked tests' pixel-coordinate clicks already have to work
+  around (see `renar-frontend-ui-verification-workflow.md`). Deliberately
+  loose (2% differing-pixel budget): font hinting/anti-aliasing isn't
+  bit-identical across machines/GPUs. `UPDATE_SNAPSHOTS=1` accepts an
+  intentional visual change.
+- **security** (`tests/test_security_scan.py`) — bandit (SAST) + pip-audit
+  (dependency vulnerabilities) run as real pytest tests. False positives
+  (i18n translation strings tripping the hardcoded-password heuristic, the
+  intentional LAN-facing `serve_web.py` bind, `launcher.py`'s
+  fixed-argument process-management subprocess calls) are suppressed
+  project-wide via `[tool.bandit]` in `pyproject.toml`, not inline — see
+  that section's comment for the full per-category rationale.
+
+No `load` or `mutation` marker here: load testing targets the backend's
+API surface directly (renar-backend's `tests/load/locustfile.py`) rather
+than duplicating it through this repo's thin `ApiClient` wrapper, and
+mutation testing needs the same WSL/Linux-only tooling discussed in
+renar-backend's design-decisions.md — not set up here either, for the same
+reason (unverified without WSL on this machine).
+
+### Full E2E journey test gets its own real-TMDB backend instance, kept off the shared fixtures
+
+`tests/integration/test_e2e_journey.py` drives register → log in →
+search Explore → add a title → rate it → sign out → log back in entirely
+through real pixel-coordinate Playwright clicks against the live Flet web
+canvas — including the add-to-library step, via Explore's actual
+search-and-add UI, not a seeded API call.
+
+**Why a separate fixture pair:** every other integration test spawns its
+backend through the plain `live_backend`/`live_web` fixtures, which force
+`TMDB_API_KEY=""` (`renar_backend._test_server`'s `setdefault`) — no real
+outbound network call, no dependency on TMDB being reachable or rate
+limits, from the bulk of the suite. This one test needs Explore to return
+real search results, so it uses `live_backend_with_tmdb`/
+`live_web_with_tmdb` instead: a *separate* backend instance (own port, own
+Postgres schema) spawned with the real key read straight out of the
+sibling renar-backend's `.env` (`conftest.py`'s `_read_tmdb_key`, via
+`python-dotenv`). `_test_server.py`'s env setup uses `setdefault`, not a
+hard overwrite, specifically so a caller can pass a real key through like
+this without needing a second code path in the test server itself. If no
+key is configured there, the fixture skips the test outright rather than
+failing — this is the one test in the whole suite allowed to depend on
+live network access.
+
+**Why not seed through the API instead:** that was the first version of
+this test (before finding the real key was available), and it works, but
+it isn't testing the thing "add a title" is actually supposed to test —
+Explore's search UI, the add button's TMDB round trip, and the toast/
+checkmark feedback wiring `explore_view.py` handles. `LibraryEntryCreate`
+still only requires `media_type` + `title` if a future test genuinely
+needs a TMDB-independent seed (`tmdb_id` is fully optional — renar-
+backend's `schemas.py`), but for the one test whose whole point is the
+user journey, driving the real flow end-to-end was worth the added
+network dependency, confined to this one test via its own fixtures.
+
+**How to apply:** where a step still has no reliable on-screen signal
+(Flutter canvas, no real DOM — `flt-semantics-placeholder` locators don't
+resolve, see `renar-frontend-ui-verification-workflow.md`), assert through
+the backend API against the same account instead of trying to read the
+result back off pixels — e.g. "the rating dialog's Save button actually
+persisted a rating" is a `GET /media/{id}` call, not a screenshot compare.
+The one place pixels *are* asserted on (confirming sign-out landed back on
+the login screen) samples a single known-color pixel (the button fill),
+not a full image diff — cheaper and less fragile than `test_visual.py`'s
+approach for a case where "which screen is this" is all that's needed.
 
 ---
 

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/08/18 12:15:06.234259 )
+[//]: # (+ Revised: 	2026/08/19 12:17:32.101323 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+
+- "Link to catalog" button and dialog (`views/title/relink_dialog.py`) for
+  TV shows imported without a TMDB match — lets users search TMDB by name
+  and pick the right entry, after which poster and episode tracking become
+  available without re-adding the show from scratch.
+- `CrossOriginIsolationMiddleware` in `serve_web.py` adds the
+  `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Embedder-Policy: credentialless` headers required for
+  Flutter's skwasm (multithreaded CanvasKit) renderer to boot. Without
+  these, `SharedArrayBuffer` is unavailable and the loading spinner hangs
+  forever with no console error — caught while driving the web renderer
+  headlessly with Playwright.
+- Integration test suite (`tests/integration/`): live backend + ApiClient
+  contract tests, cross-module mock-transport wiring tests, Playwright
+  end-to-end canvas tests (boot + full register/add/rate journey), visual
+  regression baselines, and smoke tests.
+- Property-based tests (`tests/test_property.py`, hypothesis): `is_future_episode`
+  and `_tmdb_resize` invariants exercised across a wide generated input space.
+- Snapshot tests (`tests/test_snapshot.py`): locale table sizes and
+  `ApiClient`'s public method surface captured as baselines; intentional
+  changes accepted by re-running with `UPDATE_SNAPSHOTS=1`.
+- Pure-function unit tests for `home_view._visible_row_count`/`next_episode_label`,
+  `lazy_list` grid padding math, `library_view` filter-key scoping and
+  title helpers, `rating_widget` arc geometry and score banding,
+  `rewatch_widget` tally shapes and timestamp formatting, `stats_shared`
+  watch-time formatting and standing phrases, `ui.py` hex-color validation
+  and email-confirm state helpers, and `welcome_view._spot_alignment`.
+
+### Fixed
+
+- `tests/integration/test_cross_module.py` was incorrectly marked
+  `pytest.mark.integration`, which excluded these fast mock-transport
+  wiring tests from the default `pytest` run even though they require no
+  live backend or subprocess. Mark removed; 11 tests now run by default.
 
 ## [0.16.0] - 2026-08-18
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/08/18 11:42:09.987161
+Revised: 2026/08/19 12:15:43.537716
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -37,7 +37,8 @@ _MIN_ROW_PX = 60
 
 def _commit(page: ft.Page, mutate) -> None:
     """Apply `mutate` (a plain callable touching the live control tree) on
-    the page's own event loop instead of the calling thread.
+    the page's own event loop instead of the calling thread, and block the
+    caller until it's actually applied.
 
     `append_next` runs off the UI thread (see `fill_chunked`'s docstring) so
     it can block on `load_more()`. `page.update()` and `column.controls`
@@ -47,13 +48,22 @@ def _commit(page: ft.Page, mutate) -> None:
     scroll callback silently does nothing), exactly like the "no running
     event loop" hazard `views/ui.py`'s `navigate_safe` works around for
     `page.navigate()`. `page.run_task` schedules the coroutine onto the
-    page's loop from any thread via `asyncio.run_coroutine_threadsafe`.
+    page's loop from any thread via `asyncio.run_coroutine_threadsafe` and
+    returns a `Future` immediately, without waiting for it to run — calling
+    `.result()` blocks this (background) thread until the mutation has
+    actually landed. Without that wait, `append_next`'s lock was observed to
+    release right after *scheduling* the mutation rather than after it ran:
+    a second call could then acquire the lock, see the still-showing
+    "Loading more…" tile's stale reference, and overwrite `loading_tile[0]`
+    with its own tile before the first one was ever removed from
+    `column.controls` — orphaning it on screen permanently, alongside
+    whatever tile/end-of-list state a later cycle correctly settled into.
     """
 
     async def _run():
         mutate()
 
-    page.run_task(_run)
+    page.run_task(_run).result()
 
 
 def _default_loading_tile(page: ft.Page) -> ft.Control:
@@ -237,14 +247,29 @@ def fill_chunked(
 
                 _commit(page, _show_loading)
 
-                fetched = load_more()  # blocking network call — safe, we're off the UI thread
+                failed = False
+                try:
+                    fetched = load_more()  # blocking network call — safe, we're off the UI thread
+                except Exception:
+                    _log.warning("load_more failed — will retry on a later scroll", exc_info=True)
+                    fetched = None
+                    failed = True
+                if fetched:
+                    # extend the shared `items` list before checking generation: a
+                    # newer fill (e.g. a favorite/status edit re-rendering while this
+                    # page was in flight) reuses the same list object by reference, so
+                    # the fetched page must land there even if this generation is
+                    # about to bail — otherwise it's silently dropped even though
+                    # fetch_more() already advanced its server-side offset past it.
+                    items.extend(fetched)
                 if column._lazy_generation != generation:
                     return  # a newer fill replaced the list while we waited
                 if fetched:
-                    items.extend(fetched)
                     batch = items[next_index[0] : next_index[0] + CHUNK_SIZE]
-                else:
+                elif not failed:
                     exhausted[0] = True
+                # else: a transient failure, not genuine exhaustion — leave
+                # exhausted[0] alone so a later scroll past the threshold retries
 
             rows = []
             if batch:
@@ -299,15 +324,6 @@ def fill_chunked(
         finally:
             lock.release()
 
-    def on_scroll(e: ft.OnScrollEvent):
-        if next_index[0] >= len(items) and exhausted[0] and (not suffix or suffix_added[0]):
-            return
-        if lock.locked():
-            return  # a chunk is already being built — this event has nothing to add
-        if e.pixels >= e.max_scroll_extent - _PRELOAD_PX:
-            page.run_thread(append_next)
-
-    column.on_scroll = on_scroll
     # Load chunks until the list must overflow the viewport (estimated with a
     # conservative row height), so scrolling — the only trigger for further
     # chunks — is guaranteed to be possible on tall windows. A GridView packs
@@ -321,11 +337,39 @@ def fill_chunked(
     def _estimated_height(loaded_count: int) -> float:
         return -(-loaded_count // runs_count) * _MIN_ROW_PX  # ceil division
 
-    while (next_index[0] < len(items) or not exhausted[0]) and _estimated_height(next_index[0]) < overflow_px:
-        before = next_index[0]
-        append_next()
-        if next_index[0] == before:
-            break  # stale generation or a failed/empty batch — don't spin
+    def _fill_until_overflow(min_chunks: int = 0):
+        # `min_chunks` forces at least that many chunks regardless of the
+        # estimated-height heuristic below — used by on_scroll (see there)
+        # so a genuine scroll-near-bottom event always fetches at least once,
+        # even if the heuristic thinks the viewport is already full.
+        n = 0
+        while (next_index[0] < len(items) or not exhausted[0]) and (
+            n < min_chunks or _estimated_height(next_index[0]) < overflow_px
+        ):
+            before = next_index[0]
+            append_next()
+            n += 1
+            if next_index[0] == before:
+                break  # stale generation or a failed/empty batch — don't spin
+
+    def on_scroll(e: ft.OnScrollEvent):
+        if next_index[0] >= len(items) and exhausted[0] and (not suffix or suffix_added[0]):
+            return
+        if lock.locked():
+            return  # a chunk is already being built — this event has nothing to add
+        if e.pixels >= e.max_scroll_extent - _PRELOAD_PX:
+            # Fetch at least the one chunk this scroll event asked for, then
+            # keep going (min_chunks=1) if the estimated content still falls
+            # short of the viewport: a single appended chunk doesn't always
+            # push past it (e.g. a short batch near the server's page
+            # boundary), and on_scroll only fires on a genuine user scroll
+            # gesture — without the follow-up, a chunk that lands short of
+            # the preload margin just sits there until the user happens to
+            # scroll again, which reads as pagination silently stalling.
+            page.run_thread(_fill_until_overflow, 1)
+
+    column.on_scroll = on_scroll
+    _fill_until_overflow()
 
     # a short list that never overflows the viewport still needs its
     # trailing suffix/end-of-list tile — the loop above only kept fetching

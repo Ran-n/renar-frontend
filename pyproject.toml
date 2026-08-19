@@ -44,6 +44,9 @@ desktop = ["flet[all]==0.85.*"]
 # project.dependencies) never sees it.
 dev = [
     "pytest>=8",
+    "hypothesis>=6.100",
+    "bandit>=1.7",
+    "pip-audit>=2.7",
     "flet-web==0.85.*",
     # starlette.testclient (used by tests/test_anti_abuse.py) deprecated
     # taking plain httpx and now prefers this Pydantic-maintained fork —
@@ -54,6 +57,12 @@ dev = [
     # the Telegram bot token out of any file in the repo/working tree.
     # Build-tooling only, never bundled into the shipped app.
     "keyring>=25",
+    # tests/integration/test_ui_e2e.py drives the Flet web renderer headlessly.
+    # Pinned: 1.62's bundled Chromium never finishes booting the Flutter/skwasm
+    # canvas (silent hang on the loading spinner, no console error) — 1.61's
+    # build boots fine. Bump only after confirming a newer Chromium build
+    # doesn't reintroduce that hang.
+    "playwright==1.61.*",
 ]
 
 [tool.flet]
@@ -160,6 +169,44 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/renar_frontend"]
+
+[tool.pytest.ini_options]
+markers = [
+    "integration: needs a live renar-backend instance + local Postgres (tests/integration/)",
+    "ui: drives the Flet web renderer with Playwright (tests/integration/)",
+    "smoke: fast post-boot sanity check against a live backend/web server (tests/integration/)",
+    "regression: curated critical-path subset, re-run after any change",
+    "contract: validates ApiClient against the backend's OpenAPI schema",
+    "property: hypothesis-driven property-based test",
+    "visual: Playwright screenshot-diff visual regression (tests/integration/)",
+    "snapshot: compares a derived value against a checked-in baseline (tests/snapshots/); re-run with UPDATE_SNAPSHOTS=1 to accept an intentional change",
+    "security: SAST (bandit) + dependency vulnerability (pip-audit) scan — hits the network, kept out of the default run",
+]
+# All non-unit marker kinds spin up real processes (backend server,
+# sometimes a browser) and take seconds instead of milliseconds — kept out
+# of the default `pytest` run so the fast unit suite stays fast. security
+# also needs network access (pip-audit queries a vulnerability database).
+# Select them explicitly: `pytest -m integration`, `pytest -m ui`, or
+# `pytest -m "integration or ui or visual" tests/integration`.
+addopts = "-m \"not integration and not ui and not visual and not security\""
+
+[tool.bandit]
+# Project-wide false-positive categories, not per-line suppressions —
+# tests/test_security_scan.py re-scans and asserts nothing outside these
+# IDs turns up, so a genuinely new issue in any of these categories still
+# fails the suite.
+#   B105 (hardcoded_password_string): fires on the literal word "password"
+#     inside i18n translation strings (e.g. "Password" -> "Contrasinal")
+#     and on TOKEN_KEY = "renar.token" (a storage key name, not a secret).
+#   B104 (hardcoded_bind_all_interfaces): serve_web.py's default host is
+#     intentionally 0.0.0.0 — the web server must be reachable from other
+#     devices on the LAN (phone testing against a desktop-hosted instance).
+#   B404/B603/B607 (subprocess usage/partial-path/untrusted-input):
+#     launcher.py's process-management helpers (tasklist/wmic/taskkill,
+#     re-invoking sys.executable) — fixed argument lists, no shell=True,
+#     no attacker-influenced input; this is developer-invoked build/launch
+#     tooling, not request-handling code.
+skips = ["B105", "B104", "B404", "B603", "B607"]
 
 [tool.ruff]
 src = ["src"]

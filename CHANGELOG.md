@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/08/19 12:17:32.101323 )
+[//]: # (+ Revised: 	2026/08/19 12:28:37.390545 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -47,6 +47,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `pytest.mark.integration`, which excluded these fast mock-transport
   wiring tests from the default `pytest` run even though they require no
   live backend or subprocess. Mark removed; 11 tests now run by default.
+- `launcher.py`: replaced the only remaining `print()` call (Telegram APK
+  delivery confirmation) with `_log.info()` — `print()` in production code
+  is treated as a defect; the structured logger was already used everywhere
+  else in that file.
+- `tests/test_anti_abuse.py`: added two unit tests for
+  `CrossOriginIsolationMiddleware` (headers present on all responses,
+  response body/status not affected) — the middleware was previously
+  exercised only by the full Playwright integration suite.
 
 ## [0.16.0] - 2026-08-18
 

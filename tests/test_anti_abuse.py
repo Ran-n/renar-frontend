@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.841369
-Revised: 2026/08/19 12:15:43.173356
+Revised: 2026/08/19 12:27:37.831890
 
 AbuseGuardMiddleware for the frontend's web server: a scaled-down mirror of
 renar-backend's guard (honeypots + flood/soft-limit throttling), plus
@@ -296,3 +296,38 @@ def test_periodic_sync_failure_leaves_existing_state_untouched(monkeypatch):
     asyncio.run(middleware._sync_once())
 
     assert middleware.permabanned == {"203.0.113.33"}
+
+
+# ---------- CrossOriginIsolationMiddleware ----------
+
+
+def test_cross_origin_isolation_middleware_sets_coop_and_coep_headers():
+    from serve_web import CrossOriginIsolationMiddleware
+
+    app = FastAPI()
+    app.add_middleware(CrossOriginIsolationMiddleware)
+
+    @app.get("/")
+    def home():
+        return {"ok": True}
+
+    client = TestClient(app)
+    r = client.get("/")
+    assert r.headers["cross-origin-opener-policy"] == "same-origin"
+    assert r.headers["cross-origin-embedder-policy"] == "credentialless"
+
+
+def test_cross_origin_isolation_middleware_does_not_block_any_response():
+    from serve_web import CrossOriginIsolationMiddleware
+
+    app = FastAPI()
+    app.add_middleware(CrossOriginIsolationMiddleware)
+
+    @app.get("/resource")
+    def resource():
+        return {"data": "hello"}
+
+    client = TestClient(app)
+    r = client.get("/resource")
+    assert r.status_code == 200
+    assert r.json() == {"data": "hello"}

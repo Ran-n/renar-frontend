@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/08/20 10:36:40.191336 )
+[//]: # (+ Revised: 	2026/08/20 17:17:27.695636 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -236,9 +236,12 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
     premiere date, episode air date — series as a whole would show its next/
     first air date).
   - The same treatment on the info page, not just the title page.
-  Blocked on renar-backend exposing `MediaItem.release_date` (already a
-  column in `models.py`, not yet in any response schema) — see matching
-  entry in renar-backend's `docs/backlog.md`.
+  No longer blocked: renar-backend now exposes `Title.release_date` on both
+  `TitleOut` and `LibraryEntryOut` (`schemas.py`), reachable via
+  `LibraryEntry.release_date` passthrough (`models.py`). Per-episode
+  `air_date` was already available for display through the TMDB proxy
+  endpoints (`routers/tmdb.py`'s season/episode payloads, passed through
+  raw from TMDB) — only the movie/series-level date was missing.
 
 ## Bugs
 
@@ -357,11 +360,11 @@ side.
   Persisted locally or server-side. Passed as `limit` param to
   `api.list_media()`. See `renar-backend/docs/backlog.md` if persisted server-side.
 
-- **[Blocking for 1.0] Share — image cards ship, no deep link yet.** Share
-  buttons on the title page, season row, library cards, episode page, and
-  comment tiles (`share.py`, `share_image.py`) build a branded PNG and hand
-  it to the native share sheet (`ft.Share.share_files`), falling back to a
-  clipboard image copy where the share sheet isn't available
+- **[Future] Share — add a deep link to the image cards already shipped.**
+  Share buttons on the title page, season row, library cards, episode page,
+  and comment tiles (`share.py`, `share_image.py`) build a branded PNG and
+  hand it to the native share sheet (`ft.Share.share_files`), falling back
+  to a clipboard image copy where the share sheet isn't available
   (`ft.Clipboard.set_image`; desktop gets neither today). Title/episode/
   season cards are a full-bleed backdrop (or episode still) with a bottom
   scrim, an elevated poster tile, and a grade badge — Renar's community
@@ -376,9 +379,10 @@ side.
   row. Deliberately **not** on
   Explore's result grid — tried and reverted (2026-08-14): those cells are
   only ~150px wide and already carry a rating badge + add button, and a
-  third tap target read as crowded even dense-sized. No shareable URL
-  exists: there's no public web frontend hosted yet to link to, so the
-  shared image doesn't take the recipient anywhere in the app — see
+  third tap target read as crowded even dense-sized. This ships and works
+  standalone today; the only thing missing is a shareable URL, since
+  there's no public web frontend hosted yet to link to, so the shared
+  image doesn't take the recipient anywhere in the app — see
   `renar-backend/docs/backlog.md`'s Share entry for the still-open
   redirect-endpoint half, once there's a real destination to point it at.
 

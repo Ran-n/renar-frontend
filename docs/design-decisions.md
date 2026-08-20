@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/08/20 10:36:40.098896 )
+[//]: # (+ Revised: 	2026/08/20 13:32:16.706379 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -1023,6 +1023,31 @@ policy) don't overlap. Splitting also means TMDB's required attribution
 sentence — left untranslated, in the exact English wording their API
 terms specify — doesn't sit awkwardly amid otherwise-fully-localized
 prose.
+
+### TMDB logo on the Legal screen: solid fill on the path, not a CSS class
+
+`assets/tmdb_logo.svg` (the official square mark from
+themoviedb.org/about/logos-attribution, embedded base64 into `legal_view.py`
+next to the required attribution sentence, same pattern as
+`assets/badge_premium.svg`/`badge_verified.svg`) ships with `fill="#01b4e4"`
+set directly on the `<path>` element, not via a `<defs><style>.cls-1{fill:…}`
+class selector the way TMDB's downloaded SVG defines it.
+
+**Why:** the class-selector version rendered solid black in Flet's web
+canvas — no error, no warning, just the wrong (default) fill — because
+Flet's SVG renderer doesn't resolve `<style>`-block class selectors, only
+presentation attributes/inline styles on the element itself. TMDB's SVG
+also ships the mark as a gradient (`fill:url(#linear-gradient)`) between
+three brand colors; that gradient reference has the same problem, so the
+fix collapses it to a single solid blue rather than trying to get a
+gradient `<defs>` reference working too.
+
+**How to apply:** any future SVG asset dropped into `assets/` — if it
+comes from a class-selector or `<defs>`-referenced fill (common in
+Illustrator/exported brand SVGs), flatten it to a `fill="#hex"` attribute
+directly on each shape before trusting it renders correctly here; verify
+with an actual screenshot; a black silhouette where a colored mark was
+expected is the tell.
 
 ## Localization
 

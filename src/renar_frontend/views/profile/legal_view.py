@@ -2,18 +2,37 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/20 00:00:00.000000
-Revised: 2026/08/20 08:17:36.895740
+Revised: 2026/08/20 13:17:31.819591
 
 Legal view: third-party data attribution and links to our policies —
 split out of about_view.py so the brand story isn't sharing a screen
 with compliance boilerplate.
 """
 
+import base64
+import logging
+from pathlib import Path
+
 import flet as ft
 
 from api_client import ApiClient
 from i18n import tr
 from views.ui import back_button
+
+_log = logging.getLogger(__name__)
+
+_ASSETS = Path(__file__).resolve().parent.parent.parent / "assets"
+
+
+def _tmdb_logo_b64() -> str | None:
+    try:
+        return base64.b64encode((_ASSETS / "tmdb_logo.svg").read_bytes()).decode()
+    except OSError:
+        _log.warning("tmdb_logo.svg missing from assets", exc_info=True)
+        return None
+
+
+_TMDB_LOGO_B64 = _tmdb_logo_b64()
 
 
 def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -64,9 +83,27 @@ def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
                 _("Content data"),
                 _("Where Renar's film & TV metadata comes from."),
                 body(_("Renar uses The Movie Database (TMDB) to fetch posters, titles, and episode data.")),
-                # Required verbatim per TMDB's API Terms of Use — kept in English,
-                # untranslated, in the exact wording their terms specify.
-                body("This product uses the TMDB API but is not endorsed or certified by TMDB."),
+                ft.Row(
+                    [
+                        *(
+                            [ft.Image(src=_TMDB_LOGO_B64, width=28, height=28, fit=ft.BoxFit.CONTAIN)]
+                            if _TMDB_LOGO_B64
+                            else []
+                        ),
+                        # Required verbatim per TMDB's API Terms of Use — kept in
+                        # English, untranslated, in the exact wording their terms
+                        # specify.
+                        ft.Text(
+                            "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+                            size=14,
+                            color=ft.Colors.ON_SURFACE,
+                            style=ft.TextStyle(height=1.45),
+                            expand=True,
+                        ),
+                    ],
+                    spacing=10,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
                 body(_("TheTVDB is used as a fallback when TMDB has no match for a title.")),
             ),
             card(

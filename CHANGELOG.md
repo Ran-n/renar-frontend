@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/08/20 11:54:15.704177 )
+[//]: # (+ Revised: 	2026/08/20 13:36:42.318898 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.17.5] - 2026-08-20
+
+### Added
+
+- Legal screen (`views/profile/legal_view.py`): TMDB's official logo now
+  renders next to the required attribution sentence, per their attribution
+  guidelines (previously text-only). New `assets/tmdb_logo.svg`, embedded
+  base64 same as `badge_premium.svg`/`badge_verified.svg`.
+
+### Fixed
+
+- The downloaded TMDB SVG's gradient/class-selector fill rendered solid
+  black in Flet's web canvas (class-based `<style>` selectors aren't
+  resolved by its SVG renderer); flattened to a `fill="#01b4e4"` attribute
+  directly on the path instead. See `docs/design-decisions.md`.
 
 ## [0.17.4] - 2026-08-20
 

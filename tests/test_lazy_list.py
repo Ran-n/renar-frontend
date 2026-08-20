@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:04:39.895120
-Revised: 2026/08/19 12:15:34.567997
+Revised: 2026/08/20 10:49:54.444452
 
 Tests for views/lazy_list.py's row/grid padding math: how many filler
 cells a partial row needs, how many columns a GridView is currently
@@ -66,6 +66,15 @@ class TestGridviewColumns:
     def test_neither_runs_count_nor_max_extent_set_returns_zero(self):
         grid = ft.GridView(runs_count=None)
         assert _gridview_columns(grid, fake_page()) == 0
+
+    def test_max_extent_grid_with_default_runs_count_still_estimates_columns(self):
+        # explore_view.py builds its grid with only max_extent set, leaving
+        # runs_count at flet's own default of 1 (not None) — the earlier
+        # tests above sidestepped this by passing runs_count=None explicitly,
+        # which let a bug ship where a truthy default runs_count of 1
+        # short-circuited before max_extent was ever checked.
+        grid = ft.GridView(max_extent=150, spacing=10)
+        assert _gridview_columns(grid, fake_page(width=980)) == 7
 
 
 class TestEndTileRow:

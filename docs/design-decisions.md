@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/08/19 12:17:32.194670 )
+[//]: # (+ Revised: 	2026/08/20 10:36:40.098896 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -75,6 +75,27 @@ screen or forces a scroll to reach "See full library" on a short one. Flet
 gives no pre-layout measurement, so the row/hero/footer heights are
 estimates rather than exact — `body`'s own scroll stays as the safety net
 for a screen shorter, or a row taller, than assumed.
+
+### Home's first load: auto-retry on failure, plus a defensive re-paint kick
+
+Two mitigations in `home_view.py`, both added without a reproduced
+stack trace (a black-screen-on-first-load report with no Python-side
+exception anywhere in the console) — safety nets against the observed
+*symptom*, not confirmed fixes for a root cause that's still unknown:
+
+- If the very first fetch fails (backend mid-restart, a dropped
+  connection right as the app starts) and nothing has ever rendered,
+  `refresh()` retries automatically with backoff (2s/5s/10s) instead of
+  leaving the loading spinner up forever. Previously the only way out was
+  the user noticing and manually navigating away and back, which happens
+  to force a fresh `build_view()` call and thus a fresh fetch.
+- The first successful `render()` schedules one extra `page.update()`
+  ~400ms later. Guards against a possible client-side (Flet/Flutter
+  canvas) first-paint race that Python has no visibility into — the
+  fetch succeeded and `render()`/`page.update()` ran normally by every
+  Python-side signal, so if this class of bug recurs despite the kick,
+  the next step is reproducing it live (Playwright against the web
+  renderer) rather than another blind mitigation.
 
 ### Per-view result cache: stale-while-revalidate, and no rebuild when fresh data is identical
 
@@ -985,6 +1006,23 @@ let a swipe through mid-request and reintroduce the race (episode jumps
 then snaps back). Gating on "is a navigation still in flight" instead of a
 clock closes the actual race regardless of how long any given `load()`
 takes.
+
+### "About Renar" and "Legal" are separate screens
+
+`views/profile/about_view.py` (brand story: name, mark, palette) and
+`views/profile/legal_view.py` (TMDB/TheTVDB attribution, Privacy Policy /
+Terms of Service links) used to be one screen — the legal content was a
+card at the bottom of About. They're now two Profile tiles under the
+"About" section, each with its own route (`/about`, `/legal`).
+
+**Why:** the brand story is written to be read start-to-finish and ends
+on a deliberate emotional beat (the palette/mark section); compliance
+boilerplate sitting right after it undercut that, and the two audiences
+(someone curious about the name vs. someone looking for the privacy
+policy) don't overlap. Splitting also means TMDB's required attribution
+sentence — left untranslated, in the exact English wording their API
+terms specify — doesn't sit awkwardly amid otherwise-fully-localized
+prose.
 
 ## Localization
 

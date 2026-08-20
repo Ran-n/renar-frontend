@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/08/18 12:15:46.351326
+Revised: 2026/08/20 08:17:37.062764
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -118,6 +118,7 @@ custom_theme_builder_view = _view("profile.custom_theme_builder_view", "custom_t
 import_view = _view("profile.import_view", "import_view")
 export_data_view = _view("profile.export_data_view", "export_data_view")
 about_view = _view("profile.about_view", "about_view")
+legal_view = _view("profile.legal_view", "legal_view")
 
 
 async def main(page: ft.Page):
@@ -331,6 +332,7 @@ async def main(page: ft.Page):
         "/import": import_view,
         "/export-data": export_data_view,
         "/about": about_view,
+        "/legal": legal_view,
     }
 
     # Screens the confirm-email nudge (views/ui.py's confirm_email_notice)

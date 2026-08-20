@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/08/19 12:15:43.928072 )
+[//]: # (+ Revised: 	2026/08/20 10:36:40.191336 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -241,6 +241,20 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
   entry in renar-backend's `docs/backlog.md`.
 
 ## Bugs
+
+- **[Future] Home black screen on first load, root cause unconfirmed.**
+  Observed once after a backend restart: Home rendered as a totally black
+  screen on its first load, only recovering after navigating to Library
+  and back. No Python-side exception appeared anywhere in the frontend
+  console at the time, which rules out a fetch/logic bug (`refresh()`
+  would have logged via `log_api_failure` or shown a notification) —
+  points to a client-side (Flet/Flutter canvas) first-paint race instead.
+  `home_view.py` now has two defensive mitigations (auto-retry on a
+  failed first load, a follow-up `page.update()` kick after the first
+  render — see `docs/design-decisions.md`), but neither is a confirmed
+  fix since the actual trigger was never reproduced. If it recurs despite
+  these, next step is reproducing it live with Playwright against the web
+  renderer to get a real repro instead of another blind mitigation.
 
 - **[Future] Own-comment "more" menu (`comments_widget.py:200-212`) only ever has
   one item, Delete.** Since the menu can't grow (own comments don't get a

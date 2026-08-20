@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/08/19 12:15:43.835421
+Revised: 2026/08/20 08:17:37.147993
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -791,6 +791,21 @@ GL = {
     "The name": "O nome",
     'Where "Renar" comes from, and how it\'s said.': 'De onde vén "Renar", e como se pronuncia.',
     "The mark & the palette": "A marca e a paleta",
+    "Legal": "Legal",
+    "Data sources, privacy policy and terms": "Fontes de datos, política de privacidade e termos",
+    "Content data": "Datos de contido",
+    "Where Renar's film & TV metadata comes from.": "De onde veñen os metadatos de filmes e series de Renar.",
+    "Renar uses The Movie Database (TMDB) to fetch posters, titles, and episode data.": (
+        "Renar usa The Movie Database (TMDB) para obter cárteis, títulos e datos de episodios."
+    ),
+    "TheTVDB is used as a fallback when TMDB has no match for a title.": (
+        "TheTVDB úsase como alternativa cando TMDB non atopa coincidencia para un título."
+    ),
+    "Policies": "Políticas",
+    "Where to find our legal documents.": "Onde atopar os nosos documentos legais.",
+    "Privacy Policy": "Política de privacidade",
+    "Terms of Service": "Termos do servizo",
+    "— coming soon": "— proximamente",
     "Etymology": "Etimoloxía",
     "The spiral's meaning, and the colors it's drawn in.": "O significado da espiral, e as cores en que está debuxada.",
     (
@@ -1768,6 +1783,21 @@ PT = {
     "The name": "O nome",
     'Where "Renar" comes from, and how it\'s said.': 'De onde vem "Renar", e como se pronuncia.',
     "The mark & the palette": "A marca e a paleta",
+    "Legal": "Legal",
+    "Data sources, privacy policy and terms": "Fontes de dados, política de privacidade e termos",
+    "Content data": "Dados de conteúdo",
+    "Where Renar's film & TV metadata comes from.": "De onde vêm os metadados de filmes e séries do Renar.",
+    "Renar uses The Movie Database (TMDB) to fetch posters, titles, and episode data.": (
+        "O Renar usa The Movie Database (TMDB) para obter cartazes, títulos e dados de episódios."
+    ),
+    "TheTVDB is used as a fallback when TMDB has no match for a title.": (
+        "O TheTVDB é usado como alternativa quando o TMDB não encontra correspondência para um título."
+    ),
+    "Policies": "Políticas",
+    "Where to find our legal documents.": "Onde encontrar os nossos documentos legais.",
+    "Privacy Policy": "Política de Privacidade",
+    "Terms of Service": "Termos de Serviço",
+    "— coming soon": "— brevemente",
     "Etymology": "Etimologia",
     "The spiral's meaning, and the colors it's drawn in.": (
         "O significado da espiral, e as cores em que está desenhada."
@@ -2753,6 +2783,21 @@ ES = {
     "The name": "El nombre",
     'Where "Renar" comes from, and how it\'s said.': 'De dónde viene "Renar", y cómo se pronuncia.',
     "The mark & the palette": "La marca y la paleta",
+    "Legal": "Legal",
+    "Data sources, privacy policy and terms": "Fuentes de datos, política de privacidad y términos",
+    "Content data": "Datos de contenido",
+    "Where Renar's film & TV metadata comes from.": "De dónde vienen los metadatos de películas y series de Renar.",
+    "Renar uses The Movie Database (TMDB) to fetch posters, titles, and episode data.": (
+        "Renar usa The Movie Database (TMDB) para obtener carteles, títulos y datos de episodios."
+    ),
+    "TheTVDB is used as a fallback when TMDB has no match for a title.": (
+        "TheTVDB se usa como alternativa cuando TMDB no encuentra coincidencia para un título."
+    ),
+    "Policies": "Políticas",
+    "Where to find our legal documents.": "Dónde encontrar nuestros documentos legales.",
+    "Privacy Policy": "Política de privacidad",
+    "Terms of Service": "Términos del servicio",
+    "— coming soon": "— próximamente",
     "Etymology": "Etimología",
     "The spiral's meaning, and the colors it's drawn in.": (
         "El significado de la espiral, y los colores en que está dibujada."
@@ -3726,6 +3771,21 @@ EO = {
     "The name": "La nomo",
     'Where "Renar" comes from, and how it\'s said.': 'De kie venas "Renar", kaj kiel oni ĝin prononcas.',
     "The mark & the palette": "La emblemo kaj la paletro",
+    "Legal": "Jura",
+    "Data sources, privacy policy and terms": "Datumfontoj, privateca politiko kaj kondiĉoj",
+    "Content data": "Enhavaj datumoj",
+    "Where Renar's film & TV metadata comes from.": "De kie venas la film- kaj serialaj datumoj de Renar.",
+    "Renar uses The Movie Database (TMDB) to fetch posters, titles, and episode data.": (
+        "Renar uzas The Movie Database (TMDB) por akiri afiŝojn, titolojn kaj epizodajn datumojn."
+    ),
+    "TheTVDB is used as a fallback when TMDB has no match for a title.": (
+        "TheTVDB estas uzata kiel alternativo kiam TMDB ne trovas kongruon por titolo."
+    ),
+    "Policies": "Politikoj",
+    "Where to find our legal documents.": "Kie trovi niajn jurajn dokumentojn.",
+    "Privacy Policy": "Privateca Politiko",
+    "Terms of Service": "Servaj Kondiĉoj",
+    "— coming soon": "— baldaŭ",
     "Etymology": "Etimologio",
     "The spiral's meaning, and the colors it's drawn in.": (
         "La signifo de la spiralo, kaj la koloroj en kiuj ĝi estas desegnita."

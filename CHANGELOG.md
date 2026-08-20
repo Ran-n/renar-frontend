@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/08/19 12:31:03.279166 )
+[//]: # (+ Revised: 	2026/08/20 11:54:15.704177 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.17.4] - 2026-08-20
+
+### Fixed
+
+- Explore (`views/lazy_list.py`): the "— End of the list —" tile on
+  `max_extent`-based GridViews (Explore's results grid) was landing inline
+  in whatever cell followed the last item instead of centered on its own
+  row, because flet's `GridView.runs_count` field defaults to `1` (not
+  `None`) and was being checked before `max_extent` — a grid that only
+  sets `max_extent` still reported a truthy 1-column `runs_count`, so the
+  row-padding/centering logic never ran. `max_extent` is now checked
+  first.
+
+- Home (`views/home/home_view.py`): the "in progress" list was mostly
+  showing stale/incomplete data — see renar-backend's `[Unreleased]` fix to
+  `list_media`'s Watch Next ordering for the root cause. Two related
+  symptoms observed while chasing it are now mitigated defensively (no
+  Python-side exception was ever found for either, so these are safety
+  nets, not confirmed root-cause fixes): a failed first load (backend
+  mid-restart, a dropped connection right at app start) now retries
+  automatically with backoff instead of leaving the loading spinner
+  stranded until the user manually navigates away and back; and the first
+  successful render now schedules one extra `page.update()` shortly after,
+  guarding against an occasional blank-first-paint client rendering glitch.
+
+### Added
+
+- New "Legal" screen (`views/profile/legal_view.py`, Profile → About →
+  Legal): TMDB/TheTVDB data-source attribution (including TMDB's required
+  verbatim API-terms sentence, left untranslated) and Privacy Policy /
+  Terms of Service links — the latter greyed out with a "coming soon"
+  label until those pages have a hosted URL (see renar-backend's
+  `docs/backlog.md`).
+
+### Changed
+
+- `views/profile/about_view.py`'s "Legal & acknowledgements" card was
+  split out into the new Legal screen above, so About Renar stays focused
+  on the brand story (name, mark, palette) instead of sharing space with
+  compliance boilerplate.
 
 ## [0.17.1] - 2026-08-19
 

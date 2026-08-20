@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/08/18 10:36:53.718863
+Revised: 2026/08/20 10:31:35.556671
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -12,6 +12,7 @@ Home has no search, type tabs, or status chips on purpose.
 """
 
 import logging
+import threading
 
 import flet as ft
 
@@ -676,6 +677,20 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     last_items: list[dict] = []
     loaded = [False]
+    # One-shot defensive nudge for the very first paint: Flet's web/desktop
+    # client has occasionally shown a blank frame on this screen's first
+    # render (no Python-side exception, so it isn't a fetch/logic bug — a
+    # client-side canvas race), only resolved by a second full re-render
+    # from navigating away and back. A cheap follow-up page.update() shortly
+    # after the first real render does the same thing automatically instead
+    # of leaving the user stuck until they notice and navigate manually.
+    _first_paint_kicked = [False]
+
+    def _kick_first_paint() -> None:
+        if _first_paint_kicked[0]:
+            return
+        _first_paint_kicked[0] = True
+        threading.Timer(0.4, lambda: page.run_thread(page.update)).start()
 
     def render(items: list[dict]) -> None:
         last_items[:] = items
@@ -708,6 +723,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
                 )
             ]
             page.update()
+            _kick_first_paint()
             return
 
         refresh_ref = {"fn": lambda: None}
@@ -740,6 +756,26 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         body.controls = controls
         page.update()
+        _kick_first_paint()
+
+    # If the very first load fails (backend mid-restart, a dropped
+    # connection right as the app starts) and nothing has ever painted,
+    # refresh() below used to just give up — the spinner stays up forever
+    # until the user notices and manually navigates away and back. Retried
+    # a few times with backoff instead, same shape as listen_for_events'
+    # own reconnect loop; a no-op once something has rendered (`loaded[0]`)
+    # or the user has left this screen.
+    _RETRY_BACKOFFS_S = (2.0, 5.0, 10.0)
+    _retry = {"attempt": 0}
+
+    def _retry_if_stuck() -> None:
+        if loaded[0] or api.token is None or page.route != "/home":
+            return
+        attempt = _retry["attempt"]
+        if attempt >= len(_RETRY_BACKOFFS_S):
+            return
+        _retry["attempt"] = attempt + 1
+        threading.Timer(_RETRY_BACKOFFS_S[attempt], lambda: page.run_thread(refresh)).start()
 
     def refresh():
         cached = api.cache_get("home")
@@ -777,14 +813,17 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
+            _retry_if_stuck()
             if cached is None:
                 notify(err.detail, error=True)
             return
         except Exception:
             log_api_failure(_log, "could not load home")
+            _retry_if_stuck()
             if cached is None:
                 notify(_("Cannot reach server"), error=True)
             return
+        _retry["attempt"] = 0
         if api.cache_set_changed("home", (fresh_hero, fresh_prefs, items)):
             hero_enabled[0] = fresh_hero
             prefs.update(fresh_prefs)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/08/19 12:15:43.537716
+Revised: 2026/08/20 10:40:43.569772
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -105,19 +105,23 @@ def _gridview_columns(column: ft.Column | ft.GridView, page: ft.Page) -> int:
     `runs_count` (library_view.py's poster grid) is a fixed column count set
     directly, no estimation needed. `max_extent`-based grids (explore_view.py)
     size columns from available width instead, so the count has to replicate
-    Flutter's SliverGridDelegateWithMaxCrossAxisExtent sizing. Previously only
-    the `max_extent` case was handled, so a `runs_count` grid always got 0
-    here — its end-of-list tile then landed in whatever cell slot came right
-    after the last item instead of a fresh, centered row underneath it.
+    Flutter's SliverGridDelegateWithMaxCrossAxisExtent sizing. `max_extent`
+    must be checked first: flet's `GridView.runs_count` field defaults to `1`
+    (not `None`/`0`), so a `max_extent`-only grid like explore_view.py's still
+    has a truthy `runs_count` of 1 — checking it first always short-circuited
+    to a bogus 1-column grid, and its end-of-list tile then landed in
+    whatever cell slot came right after the last item instead of a fresh,
+    centered row underneath it.
     """
     if not isinstance(column, ft.GridView):
         return 0
-    runs_count = getattr(column, "runs_count", None)
-    if runs_count:
-        return int(runs_count)
     max_extent = getattr(column, "max_extent", None)
     if not max_extent:
-        return 0
+        # runs_count defaults to 1 even when unset, so a bare truthiness
+        # check would treat every max_extent-only grid as single-column too —
+        # only trust it once it's above that default
+        runs_count = getattr(column, "runs_count", None)
+        return int(runs_count) if runs_count and runs_count > 1 else 0
     spacing = column.spacing or 0
     # the grid is a direct child of the View, whose default padding is 10 on
     # each side (see flet's View.padding) — there's no other inset between

@@ -1188,7 +1188,7 @@ wheels = [
 
 [[package]]
 name = "renar-frontend"
-version = "0.17.1"
+version = "0.17.4"
 source = { editable = "." }
 dependencies = [
     { name = "certifi" },

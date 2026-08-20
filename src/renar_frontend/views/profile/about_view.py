@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/18 00:00:00.000000
-Revised: 2026/07/21 09:51:28.152991
+Revised: 2026/08/20 08:17:36.811569
 
 About view: the story behind the name, the mark, and the palette.
 """

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/08/18 10:36:54.096079
+Revised: 2026/08/20 21:19:06.443863
 
 Episode detail page: still image, synopsis, guest cast and comments.
 
@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 import flet as ft
 
 from api_client import ApiClient, log_api_failure
-from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label
+from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, accents, format_episode_label
 from i18n import get_lang, tr
 from media_labels import episode_air_status_fact, format_air_date, is_future_episode
 from share import share_title_card
@@ -125,6 +125,19 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                 right=10,
             )
 
+        # visible "Unaired" callout instead of a plain air date — the
+        # disabled watched-checkmark below is a quiet guard, not a label a
+        # viewer would notice at a glance (see docs/backlog.md's
+        # "Not-yet-released content" item).
+        unaired_ep = is_future_episode(ep.get("air_date"))
+        muted_color = ft.Colors.WHITE_70 if still_url else ft.Colors.ON_SURFACE_VARIANT
+        air_date_banner_text = ft.Text(
+            f"{_('Unaired')} · {format_air_date(ep['air_date'])}" if unaired_ep else (ep.get("air_date") or ""),
+            size=13,
+            color=accents(page)["yellow"] if unaired_ep else muted_color,
+            weight=ft.FontWeight.W_600 if unaired_ep else None,
+        )
+
         still = backdrop_banner(
             page,
             api,
@@ -138,11 +151,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                         color=ft.Colors.WHITE if still_url else None,
                         max_lines=2,
                     ),
-                    ft.Text(
-                        ep.get("air_date") or "",
-                        size=13,
-                        color=ft.Colors.WHITE_70 if still_url else ft.Colors.ON_SURFACE_VARIANT,
-                    ),
+                    air_date_banner_text,
                 ],
                 spacing=2,
             ),
@@ -216,7 +225,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         if still is None:
             controls += [
                 ft.Text(ep["name"], size=20, weight=ft.FontWeight.BOLD),
-                ft.Text(ep.get("air_date") or "", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                air_date_banner_text,
             ]
         if scores_row.visible:
             controls.append(scores_row)

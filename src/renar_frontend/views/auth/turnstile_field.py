@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/19 00:00:00.000000
-Revised: 2026/07/21 09:51:29.043878
+Revised: 2026/08/21 13:07:20.924430
 
 Cloudflare Turnstile widget for register_view(). Styled as one more outlined
 field (same border/radius as the TextFields around it) wrapping a WebView
@@ -19,23 +19,32 @@ on_url_change/load_html are documented iOS/Android/macOS-only, so an
 event-based bridge can't work identically on Web; a plain HTTP poll works
 the same way everywhere and needs nothing WebView-specific.
 
-Windows/Linux desktop builds skip the widget entirely: flet_webview has no
-WebView support there at all (flet-dev/flet-webview#17).
+Windows/Linux desktop builds have no WebView at all (flet_webview has no
+desktop support — flet-dev/flet-webview#17), so they can't embed the widget
+inline like mobile/web do. They get the same widget page opened in the
+system's default browser instead (webbrowser.open) — the token poll below
+doesn't care where the page is displayed, so this reuses the exact same
+polling loop, just with a "open in browser" control in place of the WebView.
 """
 
 import asyncio
 import logging
+import webbrowser
 
 import flet as ft
-from flet_webview import WebView
+from flet_webview import JavaScriptMode, WebView
 
 from api_client import log_api_failure
 
 _log = logging.getLogger(__name__)
 
-_POLL_INTERVAL_SECONDS = 0.7
+# 1.6s: still feels responsive for a human clicking a checkbox, but roughly
+# halves request volume vs. the original 0.7s — each poll is now a real DB
+# round-trip (turnstile_widget_sessions), not an in-memory dict lookup, so
+# the interval matters more than it used to over a full 5-minute wait.
+_POLL_INTERVAL_SECONDS = 1.6
 _POLL_TIMEOUT_SECONDS = 5 * 60
-_SUPPORTED_PLATFORMS = (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS, ft.PagePlatform.MACOS)
+_INLINE_WEBVIEW_PLATFORMS = (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS, ft.PagePlatform.MACOS)
 
 
 class TurnstileField:
@@ -55,7 +64,15 @@ class TurnstileField:
         self.on_resolve = None  # optional callback(bool)
 
         self._status_text = ft.Text(size=11, color=ft.Colors.ON_SURFACE_VARIANT)
-        self._slot = ft.Container(height=68, alignment=ft.Alignment.CENTER)
+        # A Row with MainAxisAlignment.CENTER, not a Container with
+        # alignment=CENTER: a Container centers its child via intrinsic-size
+        # + alignment box math, which nested inside Column/Container layers
+        # like this one is, has been visibly unreliable here. A Row's
+        # centering is pure flex math (this control simply *is* a flex
+        # container whose one "child slot" is centered within it) — far
+        # fewer places for a renderer-specific layout quirk to hide.
+        # width=304: self.control's 320 minus its 8px left/right padding.
+        self._slot = ft.Row(width=304, height=68, alignment=ft.MainAxisAlignment.CENTER)
         self.control = ft.Container(
             content=ft.Column(
                 [self._slot, self._status_text],
@@ -73,10 +90,7 @@ class TurnstileField:
 
     async def configure(self) -> None:
         _ = self._
-        if self.page.platform not in _SUPPORTED_PLATFORMS and not self.page.web:
-            # Windows/Linux desktop — see module docstring.
-            _log.info("Turnstile widget skipped: no WebView support on this platform")
-            return
+        inline = self.page.platform in _INLINE_WEBVIEW_PLATFORMS or self.page.web
 
         try:
             session = await asyncio.to_thread(self.api.create_turnstile_session)
@@ -85,15 +99,54 @@ class TurnstileField:
             return  # stays resolved=True — a signup blocked on a down endpoint is worse than an unchecked one
 
         theme = "light" if self.page.theme_mode == ft.ThemeMode.LIGHT else "dark"
-        url = self.api.turnstile_widget_url(session["session_id"], theme)
-        webview = WebView(url=url, height=68, width=300, bgcolor=ft.Colors.TRANSPARENT)
-        self._slot.content = webview
+        webview: WebView | None = None
+        self._status_text.visible = True  # undo a prior _mark_resolved() hiding it, in case this is a retry
+
+        if inline:
+            # Fixed height: WebView needs an explicit pixel size to lay out
+            # its iframe correctly, unlike the button/success-row controls
+            # below which should hug their own (much shorter) content.
+            self._slot.height = 68
+            url = self.api.turnstile_widget_url(session["session_id"], theme)
+            webview = WebView(url=url, height=68, width=300, bgcolor=ft.Colors.TRANSPARENT)
+            self._slot.controls = [webview]
+            self._status_text.value = _("Verifying you're human…")
+        else:
+            # Desktop — see module docstring. No inline WebView, so the
+            # widget page opens in the system browser instead; the token
+            # poll below is identical either way. standalone=True tells the
+            # page to try window.close() on success — best-effort, since
+            # it's a real tab now, not an inline embed the user never has to
+            # think about closing.
+            self._slot.height = 56  # a bit shorter than the WebView's 68px, not fully hugged-tight either
+            url = self.api.turnstile_widget_url(session["session_id"], theme, standalone=True)
+            self._slot.controls = [
+                ft.OutlinedButton(
+                    _("Open verification"),
+                    icon=ft.Icons.OPEN_IN_NEW,
+                    on_click=lambda e: webbrowser.open(url),
+                )
+            ]
+            self._status_text.value = _("Complete verification in the browser tab that just opened")
+            webbrowser.open(url)
 
         self.resolved = False
         self.token = None
-        self._status_text.value = _("Verifying you're human…")
         self.control.visible = True
         self.page.update()
+
+        if webview is not None and self.page.platform in _INLINE_WEBVIEW_PLATFORMS:
+            # webview_flutter's Android/iOS/macOS backend leaves JavaScript
+            # disabled unless told otherwise (flutter's own default) —
+            # flet_webview never sets it, so without this the Turnstile
+            # widget page loads (plain GET, no JS needed for that) but its
+            # <script src=".../api.js"> never runs: the checkbox never
+            # renders and the "Verifying..." placeholder text is all that's
+            # ever seen, silently, forever. The web build's WebView maps to
+            # a real browser iframe (webview_web.dart) which doesn't even
+            # implement this method — JS is already on there, so this call
+            # is Android/iOS/macOS-only, matching the `if` guard above.
+            await webview.set_javascript_mode(JavaScriptMode.UNRESTRICTED)
 
         self._poll_generation += 1
         self.page.run_task(self._poll_for_token, session["session_id"], self._poll_generation)
@@ -118,7 +171,57 @@ class TurnstileField:
         _ = self._
         self.token = token
         self.resolved = True
-        self._status_text.value = _("Verified — you're human")
+        if self._slot.controls and isinstance(self._slot.controls[0], WebView):
+            self._status_text.value = _("Verified — you're human")
+        else:
+            # Desktop: the widget lived in a separate browser tab we no
+            # longer control (closed or not) — show our own success state,
+            # a solid-badge checkmark echoing Cloudflare's own success icon,
+            # in place of the now-stale "Open verification" button instead
+            # of leaving it sitting there after the fact. These become
+            # _slot's own children directly (it's a Row now — see __init__)
+            # instead of one more nested Row, so MainAxisAlignment.CENTER
+            # centers them without an extra layer of alignment math.
+            _icon_size = 20
+            self._slot.controls = [
+                # top padding=2: the badge and "Success!" land on the same
+                # mathematical vertical center by default, but tuned by eye
+                # against the actual native-Windows render (not derived from
+                # font metrics, and not just my own web-renderer
+                # reproduction — the two don't match pixel-for-pixel).
+                # Previously 6, which read as sitting too low against the
+                # text's own middle.
+                ft.Container(
+                    content=ft.Container(
+                        content=ft.Icon(ft.Icons.CHECK, color="#ffffff", size=13),
+                        width=_icon_size,
+                        height=_icon_size,
+                        bgcolor="#22c55e",
+                        border_radius=_icon_size / 2,
+                        alignment=ft.Alignment.CENTER,
+                    ),
+                    padding=ft.Padding(top=2, bottom=0, left=0, right=0),
+                ),
+                ft.Text(_("Success!"), size=14, weight=ft.FontWeight.W_600),
+                # Invisible spacer matching the badge's own width exactly —
+                # not a group-centered Row (which centers icon+text *as a
+                # unit*, so the text itself lands off-center by half the
+                # badge's width). Balancing the badge with an equal-width gap
+                # on the other side makes the *text* the true middle
+                # element, landing it dead-center regardless of its own
+                # length — robust across every locale's translation of
+                # "Success!", not just the English string measured by eye.
+                ft.Container(width=_icon_size),
+            ]
+            self._slot.spacing = 10
+            self._status_text.value = ""
+            # visible=False, not just an empty string: an empty ft.Text
+            # still reserves its own line height below _slot (Column isn't
+            # told to collapse it), leaving dead space under the success
+            # row that reads as the checkmark+text sitting "too high" in
+            # the overall box even though _slot itself centers them fine
+            # within its own 56px.
+            self._status_text.visible = False
         if self.on_resolve:
             self.on_resolve(True)
         try:

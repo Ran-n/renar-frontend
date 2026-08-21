@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.671344
-Revised: 2026/08/18 10:36:53.459875
+Revised: 2026/08/20 21:19:06.557000
 
 Status wording. Labels are type-neutral ("Planned", "In progress") so the
 same word works for films and shows alike.
@@ -183,6 +183,19 @@ def format_air_date(air_date: str) -> str:
     module (`season_run_fact`), reused for the "Airs on <date>" tooltip on a
     disabled future-episode checkmark."""
     return date.fromisoformat(air_date).strftime("%d %b %Y")
+
+
+def upcoming_fact(release_date: str | None, _) -> tuple[str | None, str | None]:
+    """(label, formatted_date) — the "Upcoming" badge text and its display-
+    formatted date, for a movie/series/season that hasn't been released yet
+    (`release_date` a TMDB "YYYY-MM-DD" string: a film's release date, a
+    show's first-air date, or a season's own premiere date). Both None when
+    there's no date, or it's already past — an already-released title needs
+    no badge at all, same reasoning as `is_future_episode`'s None/empty
+    handling above."""
+    if not release_date or release_date <= date.today().isoformat():
+        return None, None
+    return _("Upcoming"), format_air_date(release_date)
 
 
 def show_years_fact(data: dict, _) -> str | None:

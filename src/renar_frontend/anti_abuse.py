@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.478655
-Revised: 2026/07/29 11:51:13.964425
+Revised: 2026/08/21 14:16:36.135469
 
 Scaled-down copy of renar-backend's AbuseGuardMiddleware for this web
 server (a raw Flet/FastAPI app on its own port, scanned independently of

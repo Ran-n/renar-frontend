@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/08/20 13:32:16.706379 )
+[//]: # (+ Revised: 	2026/08/21 14:16:36.596176 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -433,14 +433,17 @@ pip resolve/install of the project's small pure-Python dependency set
 on every build, which is cheap — unlike the Flutter template rewipe
 above, there's no expensive re-fetch being guarded here.
 
-### Android APK manifest is hand-patched for `usesCleartextTraffic="true"`
+### Android APK manifest gets `usesCleartextTraffic="true"` patched in automatically
 
-`build/flutter/android/app/src/main/AndroidManifest.xml` has
-`android:usesCleartextTraffic="true"` added to the `<application>` tag,
-by directly editing the file after `flet build apk` generates it —
+`build/flutter/android/app/src/main/AndroidManifest.xml` needs
+`android:usesCleartextTraffic="true"` added to the `<application>` tag —
 `flet_cli`'s build command has no option for this attribute (checked: no
 `--android-*` flag or `tool.flet.android.*` pyproject key touches it,
-only permissions/features/meta-data/providers).
+only permissions/features/meta-data/providers). `launcher.py`'s
+`_patch_android_manifest()` does this automatically now, in the same
+build-then-patch-then-rebuild-if-changed pass as `_patch_startup_screen()`/
+`_patch_loading_page()` — idempotent, so a no-op on every build after the
+first one that needed it.
 
 **Why:** the register screen's Cloudflare Turnstile widget (`turnstile_field.py`)
 loads its page in a `flet_webview.WebView`, and Android blocks cleartext
@@ -457,33 +460,86 @@ arbitrary self-hosted `http://` servers a first-class, documented use
 case, so cleartext support needs to stay on regardless of whether the
 "real" deployment eventually moves to HTTPS.
 
-**Durability caveat:** this is a manual edit to a *generated* file, not a
-pyproject.toml setting, so it isn't reliably source-controlled. It
-survives ordinary repeated `uv run build apk` runs because
+**History:** this used to be a manual edit to a *generated* file, not a
+pyproject.toml setting, so it wasn't reliably source-controlled. It
+survived ordinary repeated `uv run build apk` runs because
 `create_flutter_project()`'s cookiecutter re-render is hash-gated on
 template inputs (product/org/permissions/etc.) and skips re-rendering
 when nothing relevant changed (see the `build/flutter` template-cache
-entry above) — but it will silently disappear the next time `build/flutter`
-gets wiped: a `flet` version bump, `--clear-cache`, or a fresh checkout.
-**If the widget ever shows "Webpage not available" again after a rebuild,
-re-check this attribute first** before re-diagnosing from scratch. A
-proper fix would be a custom Flutter template (`tool.flet.template.dir`)
-carrying this permanently, or a `launcher.py` post-build patch step that
-detects and repairs it automatically — neither exists yet; this note is
-the interim safeguard.
+entry above) — but silently disappeared the next time `build/flutter` got
+wiped (a `flet` version bump, `--clear-cache`, a fresh checkout), and did
+so for real on 2026-08-20: several builds in quick succession while
+iterating on the Turnstile domain migration wiped it, and the widget
+started failing on-device with "Webpage not available" with nothing in a
+normal build log pointing at why. `_patch_android_manifest()` closes that
+gap for good — it re-detects and repairs the attribute on every build,
+not just the one where someone happened to remember to check.
 
-**Superseded by:** serving the widget (and everything else) over real
-HTTPS instead of `http://`, which sidesteps Android's cleartext policy
-entirely and needs no manifest attribute at all. Parked for now: the
-deployment host's port 80 is already owned by an unrelated existing
-service (a Kestrel app, `Server: Kestrel` header, redirects to `web/`),
-so Let's Encrypt's usual HTTP-01 challenge can't run there without
-disturbing it; a DNS-01 challenge (this domain's DNS is on Cloudflare —
-`certbot-dns-cloudflare` would work) or simply enabling Cloudflare's
-proxy (orange cloud) for the `api` record — free automatic TLS at
-Cloudflare's edge, no cert management on this host at all — were both
-raised as options and left for a deliberate follow-up rather than decided
-under time pressure.
+**Not actually superseded by HTTPS landing:** the backend now serves real
+HTTPS (Let's Encrypt via `certbot-dns-cloudflare`'s DNS-01 challenge — see
+renar-backend's `docs/design-decisions.md`), which does sidestep Android's
+cleartext policy for the default deployment. But this manifest patch stays
+regardless: the register screen's own Server field hint text (`e.g.
+http://192.168.0.50:8000 from your phone`) makes typing in an arbitrary
+self-hosted `http://` server a first-class, documented use case — a user
+running their own instance on a LAN box with no cert still needs the
+WebView to load it. Cleartext support isn't a stopgap here, it's a real
+supported path independent of what the default `api.renar.app` deployment
+does.
+
+### Desktop Turnstile opens the system browser instead of an inline WebView
+
+`turnstile_field.py`'s `configure()` embeds the Cloudflare Turnstile widget
+page in a `flet_webview.WebView` on Android/iOS/macOS/Web, but Windows/Linux
+desktop builds have no WebView at all (`flet_webview` has never supported
+desktop — flet-dev/flet-webview#17, open since the package's early days).
+On those platforms, `configure()` instead calls `webbrowser.open()` on the
+same widget URL the WebView would have loaded, and shows an "Open
+verification" button as a manual fallback in case the OS didn't focus a
+browser window. The token poll (`_poll_for_token`) is unchanged either way —
+it was already a plain HTTP poll against `/auth/turnstile-token/{session_id}`
+with no WebView event handlers involved, so it doesn't care whether the
+widget page is rendered inline or in a separate browser tab.
+
+**Why:** the previous behavior silently skipped the widget on desktop
+(`_log.info(...); return`), so toggling `site_settings.turnstile_enabled`
+on had no visible effect there, and registration would 400 with no
+client-facing explanation if `TURNSTILE_SECRET_KEY` was set server-side.
+Reusing the existing poll loop instead of skipping means desktop can
+actually complete registration — at the cost of a context switch out to
+the browser and back, since there's no way to embed the page inline
+without upstream WebView support (see the Superseded-by note below).
+
+**Superseded by:** `flet_webview` gaining real Windows/Linux support, which
+would let desktop drop the browser-tab fallback and render inline like
+every other platform. Tracked upstream, not in this repo's control.
+
+### Inline WebView explicitly enables JavaScript after mount
+
+`configure()` calls `await webview.set_javascript_mode(JavaScriptMode.UNRESTRICTED)`
+right after `page.update()` mounts the WebView, guarded to Android/iOS/macOS
+only (`self.page.platform in _INLINE_WEBVIEW_PLATFORMS`).
+
+**Why:** `webview_flutter`'s Android/iOS/macOS backend leaves JavaScript
+disabled unless the app explicitly turns it on — Flutter's own default,
+never set by `flet_webview` (checked its Dart source directly:
+`webview_mobile_and_mac.dart`'s `initState()` never calls
+`controller.setJavaScriptMode`). The Turnstile widget page still loaded
+fine (a plain HTTP GET doesn't need JS — confirmed 200s in the backend
+access log matching real device sessions), but Cloudflare's
+`<script src=".../api.js">` never executed, so the checkbox never
+rendered — just the "Verifying you're human…" placeholder text, forever,
+with zero errors anywhere (no JS ran at all, so nothing logged). This
+looked identical to a domain/cert/CSP misconfiguration and cost a full
+debugging pass chasing those (Turnstile widget recreation, dashboard
+domain edits, SAN cert expansion) before `adb logcat` showing zero
+JS/console activity after a confirmed page load pointed at JavaScript
+being off rather than anything server-side.
+
+Not applied on Web: `webview_web.dart` maps the control to a real
+browser `<iframe>`, which already has JS on and doesn't even implement
+`set_javascript_mode` — calling it there would hit an unimplemented
+Dart method for no reason.
 
 ### `uv run build` stamps the app version into `_version.py`
 
@@ -2173,7 +2229,7 @@ text — and hands it to `ft.Share.share_files()` (native share sheet),
 falling back to `ft.Clipboard.set_image()` where the sheet isn't available.
 No shareable URL is generated or embedded anywhere in the card.
 
-**Why:** there's no public web frontend hosted yet (`renar.breren.com` isn't
+**Why:** there's no public web frontend hosted yet (`renar.app` isn't
 deployed — see `docs/backlog.md`'s Publishing section), so a link in a
 shared image would have nowhere real to send the recipient. An image
 travels and reads fine on its own (this is how Letterboxd/TV Time-style
@@ -2433,6 +2489,51 @@ follow the same rule — every distinct state gets its own color, not a
 shared "highlight vs. dim" binary, and red stays reserved for something
 that's genuinely bad news (a cancelled/ended show), never for "hasn't
 happened yet."
+
+### Not-yet-released badges only appear for the unreleased state, never for "already out"
+
+Movies/shows/seasons/episodes that haven't been released yet now carry a
+visible badge everywhere they can be seen — the title page header
+(`upcoming_fact()` in `media_labels.py`, rendered as a `countdown_pill`
+next to the poster/title), the season header (`season_status_text`, built
+from the existing `season_run_fact`), the season's episode-list rows, and
+the episode detail page (both reuse `is_future_episode()`/
+`format_air_date()`, already used to disable the watched-checkmark, to
+also print a colored "Unaired · <date>" label in place of the plain air
+date). Previously only the disabled checkmark hinted at this — no visible
+label or date anywhere, and movies/whole series had no treatment at all.
+
+Deliberately asymmetric: none of the four levels shows a badge once the
+item *has* released — only the movie/season/episode-row/episode-page
+badge is conditional on `upcoming_fact()`/`season_run_fact()`'s "unaired"
+kind returning non-None. An already-aired season's "Aired" state
+(`season_run_fact`'s other two kinds) stays as a share-card-only fact, not
+promoted to an on-page label — a badge on every already-released season
+would be noise; the useful signal is specifically "this isn't out yet."
+
+Reuses the existing "Upcoming"/"Unaired" translation keys (already
+present in every locale, from the Upcoming nav tab and the season share
+card's status wording) rather than adding new i18n strings.
+
+Needed a backend addition: `routers/tmdb.py`'s `/tmdb/details` payload
+now passes through the raw TMDB `release_date`/`first_air_date` (whichever
+applies) as `"release_date"`, alongside the existing derived `"year"` —
+the year alone can't distinguish an already-released title from one
+premiering later the same year. `LibraryEntryOut`/`TitleOut`'s own
+`release_date` field is film-only (`Title.release_date`'s docstring in
+`models.py` — TV timing lives in `next_episode_air_date` instead), so the
+title page prefers the TMDB detail payload's date when available and
+falls back to that film-only field otherwise.
+
+**Why:** backlog item — the watched-checkmark's disabled state was a
+"quiet guard," easy to miss, with no date shown anywhere; a user adding an
+unreleased title (or browsing to one) had no clear signal it hadn't come
+out yet.
+
+**How to apply:** any future not-yet-released surface (e.g. a grid tile)
+should reuse `upcoming_fact()`/`is_future_episode()` rather than
+re-deriving the date comparison, and stay badge-only-when-unreleased
+rather than also badging the released state.
 
 ### Every small shape on a share card is drawn supersampled
 

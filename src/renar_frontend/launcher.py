@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/08/19 12:18:20.023948
+Revised: 2026/08/21 14:16:36.315150
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -199,6 +199,45 @@ def _patch_startup_screen() -> bool:
     if patched == text:
         return False
     main_dart.write_text(patched, encoding="utf-8")
+    return True
+
+
+def _patch_android_manifest() -> bool:
+    """Add `android:usesCleartextTraffic="true"` to the generated Android
+    manifest's `<application>` tag. Returns whether anything changed — same
+    idempotent-rebuild-trigger contract as _patch_startup_screen() above.
+
+    Why this needs to be automated, not a one-off manual edit: the register
+    screen's Cloudflare Turnstile widget loads its page in a WebView, and
+    Android blocks cleartext (`http://`) traffic for the system WebView
+    component by default since API 28 — independently of the app's own
+    httpx-based API calls, which use Python's own socket stack and are
+    unaffected. The backend has no TLS in front of it yet (see
+    renar-backend's docs/backlog.md HTTPS item), so this is required for the
+    widget to load at all, not just a nice-to-have. A manual edit to this
+    *generated* file doesn't reliably survive: build/flutter is reused in
+    place across ordinary builds (see _clear_stale_flutter_template's
+    docstring) so a hand-patch technically persists build-to-build — right up
+    until anything invalidates the template (a flet version bump,
+    `--clear-cache`, a fresh checkout, or `_clear_stale_flutter_template`
+    itself deciding to re-render for an unrelated reason), which silently
+    regenerates this file from the unpatched upstream template and drops the
+    edit with no error anywhere in the build output. That's exactly what
+    happened before this function existed: the widget started failing with
+    "Webpage not available" days after the manual patch was originally
+    applied, with nothing in a normal build log pointing at why.
+    """
+    manifest = Path("build") / "flutter" / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
+    try:
+        text = manifest.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if "usesCleartextTraffic" in text:
+        return False
+    patched = text.replace("<application\n", '<application\n        android:usesCleartextTraffic="true"\n', 1)
+    if patched == text:
+        return False
+    manifest.write_text(patched, encoding="utf-8")
     return True
 
 
@@ -897,14 +936,17 @@ def build() -> None:
     _run_flet_build()
     startup_screen_patched = _patch_startup_screen()
     loading_page_patched = _patch_loading_page()
-    if startup_screen_patched or loading_page_patched:
-        # main.dart/loading_page.dart only just got patched by the calls
-        # above (first build ever, or whatever last invalidated them — a
-        # flet-version bump for main.dart, a flet-version bump repopulating
-        # the pub-cache entry for loading_page.dart) — that first build
-        # already compiled from the unpatched files, so rebuild once more
-        # now that the patch is in place. A no-op on every later build: both
-        # patches are idempotent and find nothing left to change, so this
+    manifest_patched = _patch_android_manifest()
+    if startup_screen_patched or loading_page_patched or manifest_patched:
+        # main.dart/loading_page.dart/AndroidManifest.xml only just got
+        # patched by the calls above (first build ever, or whatever last
+        # invalidated them — a flet-version bump for main.dart, a
+        # flet-version bump repopulating the pub-cache entry for
+        # loading_page.dart, build/flutter getting wiped for the manifest)
+        # — that first build already compiled from the unpatched files, so
+        # rebuild once more now that the patch is in place. A no-op on every
+        # later build: all three patches are idempotent and find nothing
+        # left to change, so this
         # branch is skipped.
         _run_flet_build()
     _verify_android_dependencies_bundled(target_platform, requested_archs)

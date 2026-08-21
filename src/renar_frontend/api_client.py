@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/08/15 18:57:31.513627
+Revised: 2026/08/21 14:16:36.045328
 
 HTTP client for the Renar backend API.
 """
@@ -234,14 +234,17 @@ class ApiClient:
         the user submits anything."""
         return self._request("GET", "/auth/registration-status")
 
-    def turnstile_widget_url(self, session_id: str, theme: str) -> str:
+    def turnstile_widget_url(self, session_id: str, theme: str, *, standalone: bool = False) -> str:
         """Absolute URL for the Turnstile widget page a WebView loads directly
         (see views/auth/turnstile_field.py) — the page itself, and its
         callback, live on the backend (see users/turnstile.py's docstring:
         the widget needs a real, Cloudflare-registered hostname a WebView can
         navigate to, which the frontend doesn't reliably have on every
-        platform/build)."""
-        return self._full_url(f"/auth/turnstile-widget/{session_id}?theme={theme}")
+        platform/build). `standalone=True` (desktop's system-browser tab, not
+        an inline WebView) tells the page to show a "you can close this tab"
+        message and attempt to self-close once verified."""
+        flag = "&standalone=1" if standalone else ""
+        return self._full_url(f"/auth/turnstile-widget/{session_id}?theme={theme}{flag}")
 
     def create_turnstile_session(self) -> dict:
         """{"session_id", "site_key"}. 404s if Turnstile isn't configured —

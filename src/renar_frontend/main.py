@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/08/20 08:17:37.062764
+Revised: 2026/08/21 14:16:36.224526
 
 Renar frontend — Flet app (desktop, web and mobile).
 """

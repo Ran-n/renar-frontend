@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/08/19 12:15:43.740049
+Revised: 2026/08/20 21:19:06.283802
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -25,6 +25,7 @@ from media_labels import (
     show_facts,
     show_status_fact,
     status_options,
+    upcoming_fact,
 )
 from share import share_season_card, share_title_card
 from views.title.backdrop_picker import open_backdrop_picker
@@ -40,6 +41,7 @@ from views.ui import (
     back_button,
     backdrop_banner,
     corner_edit_button,
+    countdown_pill,
     handle_401,
     loading_row,
     make_notifier,
@@ -373,6 +375,12 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             ],
             on_select=lambda e: load_season(int(e.control.value)),
         )
+        # not-yet-released badge for the season currently selected — visible
+        # only while the season hasn't started airing yet (kind == "unaired"
+        # in season_run_fact); an already-aired/airing season needs no
+        # callout here, same "only badge the unreleased state" rule as the
+        # title header's upcoming_badge above.
+        season_status_text = ft.Text(size=12, visible=False)
         episode_list = ft.Column(spacing=0)
         # Both need a real `icon` from construction, not just from
         # render_mark_all()/render_mark_show() below: render_mark_show()
@@ -458,6 +466,13 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 episode_list.controls = [ft.Text(_("Could not load episodes"))]
                 page.update()
                 return
+            date_range, _season_status_label, season_status_kind = season_run_fact(eps, _)
+            if season_status_kind == "unaired":
+                season_status_text.value = f"{_('Unaired')} · {date_range}" if date_range else _("Unaired")
+                season_status_text.color = accents(page)["yellow"]
+                season_status_text.visible = True
+            else:
+                season_status_text.visible = False
             watched = {}
             if item:
                 try:
@@ -794,6 +809,20 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 check_btn.on_long_press = on_check_long_press
                 rate_btn.on_click = rate
                 render()
+                # visible "Unaired" callout in place of the plain date — the
+                # disabled check_btn above is a quiet guard, not a label a
+                # user would notice at a glance (see docs/backlog.md's
+                # "Not-yet-released content" item).
+                air_date_text = (
+                    ft.Text(
+                        f"{_('Unaired')} · {format_air_date(ep['air_date'])}",
+                        size=11,
+                        color=accents(page)["yellow"],
+                        weight=ft.FontWeight.W_600,
+                    )
+                    if is_future_episode(ep.get("air_date"))
+                    else ft.Text(ep.get("air_date") or "", size=11, color=ft.Colors.ON_SURFACE_VARIANT)
+                )
                 row_container.content = ft.Row(
                     [
                         check_btn,
@@ -806,7 +835,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                                         max_lines=1,
                                         overflow=ft.TextOverflow.ELLIPSIS,
                                     ),
-                                    ft.Text(ep.get("air_date") or "", size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+                                    air_date_text,
                                 ],
                                 spacing=0,
                             ),
@@ -958,6 +987,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         episodes_section.controls = [
             section(_("Episodes")),
             ft.Row([season_dd, mark_all_btn, mark_show_btn, season_share_btn]),
+            season_status_text,
             episode_list,
         ]
 
@@ -1046,6 +1076,19 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             )
 
         year = source.get("year") or details.get("year")
+
+        # not-yet-released badge: details.get("release_date") is TMDB's raw
+        # release/first-air date (film or show alike — see tmdb.py's
+        # _map_details), preferred over source's own release_date since it's
+        # only ever populated for linked films (Title.release_date is
+        # "film-only" per models.py, tv release timing lives in
+        # next_episode_air_date instead).
+        theme_accents = accents(page)
+        release_date_raw = details.get("release_date") or source.get("release_date")
+        upcoming_label, upcoming_date = upcoming_fact(release_date_raw, _)
+        upcoming_badge = (
+            countdown_pill(f"{upcoming_label} · {upcoming_date}", theme_accents["yellow"]) if upcoming_label else None
+        )
 
         show_status = details.get("show_status") or source.get("show_status")
         # Same facts a TV show's own info section shows (season/episode
@@ -1153,7 +1196,6 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         # cards already do, rather than blending into the same dim color as
         # the season/episode-count facts around it.
         if status_ended is not None and facts:
-            theme_accents = accents(page)
             status_color = theme_accents["red"] if status_ended else theme_accents["green"]
             lead = " · ".join(facts[:-1])
             spans = []
@@ -1341,7 +1383,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         # a box unifying boxes — action_area is used as-is.
         tracking_area = action_area
 
-        info_column = [
+        info_column = ([upcoming_badge] if upcoming_badge else []) + [
             genre_chips,
             facts_text,
             tracking_area,

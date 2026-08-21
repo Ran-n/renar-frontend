@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/08/20 13:36:42.318898 )
+[//]: # (+ Revised: 	2026/08/21 18:20:59.043302 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.18.0] - 2026-08-21
+
+### Added
+
+- Desktop (Windows/Linux) registration: the Turnstile widget now opens in
+  the system's default browser (`webbrowser.open`) instead of being
+  silently skipped — `flet_webview` has no desktop `WebView` support at
+  all, but the token-poll loop backing the widget doesn't care where the
+  page is displayed. Shows a "Success!" badge once resolved, since the tab
+  is no longer under the app's control to inline-update.
+- Not-yet-released badges: `media_labels.upcoming_fact()` for a movie/show/
+  season that hasn't premiered yet, and a matching "Unaired" callout on
+  episode rows (`title_view.py`, `episode_view.py`), using
+  renar-backend's newly-exposed `release_date`/`air_date` fields — replaces
+  the previous silent disabled-checkmark-only treatment.
+- `launcher.py`'s `_patch_android_manifest()`: adds
+  `android:usesCleartextTraffic="true"` to the generated Android manifest
+  on every build automatically, so the Turnstile widget's `http://` page
+  keeps loading even after a template regen silently drops a hand-edit.
+
+### Changed
+
+- Turnstile widget poll interval `0.7s` → `1.6s` — each poll is now a real
+  DB round-trip (backend's `turnstile_widget_sessions` table) instead of an
+  in-memory lookup, so the interval matters more over a full 5-minute wait.
+- Android/iOS/macOS Turnstile WebView explicitly enables JavaScript
+  (`set_javascript_mode`) after mount — `webview_flutter` leaves it
+  disabled by default, which silently prevented the widget's checkbox from
+  ever rendering.
+- Domain references (`README.md`, `docs/backlog.md`,
+  `views/profile/legal_view.py`) updated from `renar.breren.com` to the
+  now-registered `renar.app`.
 
 ## [0.17.5] - 2026-08-20
 

@@ -43,6 +43,11 @@ GL = {
     "Fill in all fields": "Enche todos os campos",
     "Verifying you're human…": "Verificando que non es un robot…",
     "Verified — you're human": "Verificado — non es un robot",
+    "Open verification": "Abrir verificación",
+    "Complete verification in the browser tab that just opened": (
+        "Completa a verificación na pestana do navegador que se acaba de abrir"
+    ),
+    "Success!": "Feito!",
     "Verification not complete — try again": "Verificación incompleta — téntao de novo",
     "Cannot reach server — is the backend running?": "Non se pode conectar co servidor — está a funcionar o backend?",
     "Too many attempts — please wait a moment and try again": (
@@ -1040,6 +1045,11 @@ PT = {
     "Fill in all fields": "Preencha todos os campos",
     "Verifying you're human…": "A verificar que não é um robô…",
     "Verified — you're human": "Verificado — não é um robô",
+    "Open verification": "Abrir verificação",
+    "Complete verification in the browser tab that just opened": (
+        "Conclua a verificação no separador do navegador que acabou de abrir"
+    ),
+    "Success!": "Concluído!",
     "Verification not complete — try again": "Verificação incompleta — tente novamente",
     "Cannot reach server — is the backend running?": ("Não foi possível ligar ao servidor — o backend está a correr?"),
     "Too many attempts — please wait a moment and try again": (
@@ -2034,6 +2044,11 @@ ES = {
     "Fill in all fields": "Rellena todos los campos",
     "Verifying you're human…": "Verificando que no eres un robot…",
     "Verified — you're human": "Verificado — no eres un robot",
+    "Open verification": "Abrir verificación",
+    "Complete verification in the browser tab that just opened": (
+        "Completa la verificación en la pestaña del navegador que se acaba de abrir"
+    ),
+    "Success!": "¡Listo!",
     "Verification not complete — try again": "Verificación incompleta — inténtalo de nuevo",
     "Cannot reach server — is the backend running?": (
         "No se puede conectar con el servidor — ¿está funcionando el backend?"
@@ -3036,6 +3051,11 @@ EO = {
     "Fill in all fields": "Plenigu ĉiujn kampojn",
     "Verifying you're human…": "Kontrolante ke vi ne estas roboto…",
     "Verified — you're human": "Konfirmite — vi ne estas roboto",
+    "Open verification": "Malfermi konfirmon",
+    "Complete verification in the browser tab that just opened": (
+        "Kompletigu la konfirmon en la retumila langeto kiu ĵus malfermiĝis"
+    ),
+    "Success!": "Sukcesis!",
     "Verification not complete — try again": "Nekompleta konfirmo — provu denove",
     "Cannot reach server — is the backend running?": "Ne eblas atingi la servilon — ĉu la servilo funkcias?",
     "Too many attempts — please wait a moment and try again": (

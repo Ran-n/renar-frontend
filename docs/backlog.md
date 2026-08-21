@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/08/20 17:17:27.695636 )
+[//]: # (+ Revised: 	2026/08/20 21:25:10.745902 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -217,31 +217,6 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
   screen, which Flet has no hook for today — `loading_page.dart` is only
   rendered while `page.views` is empty, and by the time the view exists Python
   has already handed off.
-
-## Not-yet-released content
-
-- **[Blocking for 1.0] Unreleased titles/seasons/episodes need a clear
-  "not yet launched" indicator, plus a release date, everywhere they can be
-  seen.** Today only the episode row has a quiet guard (`is_future_episode()`
-  in `media_labels.py`, used in `title_view.py` to grey out and disable the
-  watched-checkmark for an unaired episode) — there's no visible label or
-  date, just a disabled control, and nothing equivalent exists for movies,
-  whole series, or seasons that haven't premiered yet (e.g. an upcoming
-  movie like *The Social Reckoning* added to the library ahead of release).
-  Needs, for each of movie/series/season/episode:
-  - A visible "Not yet released" / "Upcoming" badge or label wherever the
-    item is shown as not-yet-aired (title page header, season header, episode
-    row), not just a disabled-looking control.
-  - The release date shown alongside that label (movie release date, season
-    premiere date, episode air date — series as a whole would show its next/
-    first air date).
-  - The same treatment on the info page, not just the title page.
-  No longer blocked: renar-backend now exposes `Title.release_date` on both
-  `TitleOut` and `LibraryEntryOut` (`schemas.py`), reachable via
-  `LibraryEntry.release_date` passthrough (`models.py`). Per-episode
-  `air_date` was already available for display through the TMDB proxy
-  endpoints (`routers/tmdb.py`'s season/episode payloads, passed through
-  raw from TMDB) — only the movie/series-level date was missing.
 
 ## Bugs
 
@@ -503,8 +478,7 @@ side.
 
 Not yet scheduled. General launch prep (HTTPS, privacy policy, payments,
 hosting) is tracked in renar-backend's `docs/backlog.md`; this is the
-store-packaging half. Domain (`breren.com`) is registered; app renamed to
-Renar, subdomain is `renar.breren.com`.
+store-packaging half. Domain (`renar.app`) is registered.
 
 - **[Blocking for 1.0] Android release build/signing not set up.** Google Play wants an
   `.aab`, not the `.apk` used for ad-hoc distribution today (see the
@@ -522,7 +496,7 @@ Renar, subdomain is `renar.breren.com`.
 - **[Future] Web build isn't hosted anywhere yet.** `flet-web` is already wired for
   local `flet run --web`/`serve_web.py` (see the dependency-group comment
   in `pyproject.toml:24-32`), but `flet build web` output has never been
-  deployed. Needs a static host behind `renar.breren.com` pointed at the
+  deployed. Needs a static host behind `renar.app` pointed at the
   production backend, not localhost — blocked on the HTTPS item in the
   backend backlog.
 

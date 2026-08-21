@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.941965
-Revised: 2026/08/18 10:36:53.971628
+Revised: 2026/08/21 20:01:25.733770
 
 Shared comment thread, used by both the title page and the episode page.
 
@@ -223,17 +223,11 @@ def build_comments(
             page.update()
 
         if cm["mine"]:
-            more_menu = ft.PopupMenuButton(
-                icon=ft.Icons.MORE_VERT,
-                icon_color=ft.Colors.ON_SURFACE_VARIANT,
-                icon_size=18,
-                items=[
-                    ft.PopupMenuItem(
-                        content=ft.Text(_("Delete"), color=ft.Colors.ERROR),
-                        icon=ft.Icons.DELETE_OUTLINE,
-                        on_click=delete,
-                    )
-                ],
+            more_menu = _action_button(
+                icon=ft.Icons.DELETE_OUTLINE,
+                icon_color=ft.Colors.ERROR,
+                tooltip=_("Delete"),
+                on_click=delete,
             )
         else:
             reported = cm.get("reported_by_me", False)

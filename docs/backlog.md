@@ -234,13 +234,6 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
   these, next step is reproducing it live with Playwright against the web
   renderer to get a real repro instead of another blind mitigation.
 
-- **[Future] Own-comment "more" menu (`comments_widget.py:200-212`) only ever has
-  one item, Delete.** Since the menu can't grow (own comments don't get a
-  Report option, unlike others'), showing a `PopupMenuButton` just to reveal
-  a single `Delete` entry is an extra tap for no benefit — replace it with a
-  direct delete icon button in that branch, same as the icon-button pattern
-  already used elsewhere for single actions.
-
 ## Features
 
 - **[Blocking for 1.0] Allow rating a title again after each rewatch, and keep history.**

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/08/21 18:20:59.043302 )
+[//]: # (+ Revised: 	2026/08/21 20:26:34.726416 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Own-comment "more" menu (`views/title/comments_widget.py`): a
+  `PopupMenuButton` that only ever revealed a single "Delete" entry
+  replaced with a direct delete icon button, same pattern already used
+  elsewhere for single actions — one fewer tap, and matches how every
+  other single-action row already works.
+
+### Added
+
+- E2E test (`tests/integration/test_e2e_comments.py`): posts a comment
+  through the real UI, verifies it via the backend API, deletes it through
+  the new delete icon button, and confirms it's gone — Playwright against
+  the live Flet web renderer, no TMDB dependency (media seeded directly).
+- Unit tests (`tests/test_comments_widget.py`): builds the real comment
+  widget tree with a fake `Page` and a `MagicMock(spec=ApiClient)` to cover
+  the own-comment/report menu structure and the delete action's success
+  and error paths.
 
 ## [0.18.0] - 2026-08-21
 

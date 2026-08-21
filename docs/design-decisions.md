@@ -2188,6 +2188,39 @@ the login screen) samples a single known-color pixel (the button fill),
 not a full image diff — cheaper and less fragile than `test_visual.py`'s
 approach for a case where "which screen is this" is all that's needed.
 
+### Flet widget trees are unit-testable with a fake `Page` + `MagicMock(spec=ApiClient)`
+
+Reversal of an earlier assumption: view-building functions like
+`comments_widget.build_comments()` don't need a real Playwright/Flutter
+canvas to test — build the real control tree in-process with a stand-in
+`Page` (a `SimpleNamespace` whose `run_thread` executes the callback inline
+instead of on a real background thread, `update`/`navigate` as no-ops, plus
+whatever else the code under test touches) and `MagicMock(spec=ApiClient)`
+(spec'd against the real class so a renamed/removed method fails the test
+loudly instead of silently returning a fresh `Mock`), then walk the
+returned tree by index to assert on specific controls. First used for
+`comments_widget.py`'s own-comment "more" menu rework (see CHANGELOG's
+`[Unreleased]`/next release) — `tests/test_comments_widget.py` covers the
+own-comment vs. other-user menu structure and the delete action's success
+and error paths in under two seconds, no server or browser involved.
+
+**Why:** these functions are pure Python once you look past `ft.Page` —
+they build a control tree and wire closures to `on_click`, none of which
+needs a live Flutter renderer to construct or invoke. The unit layer catches
+wiring/logic bugs (wrong control type, wrong id passed to a delete call, a
+missed error path) far faster and more cheaply than the equivalent E2E
+test, without replacing it — `tests/integration/test_e2e_comments.py`
+still covers the same flow through the real UI, since only that layer
+proves the pixels a user actually clicks are wired to the right handler at
+all.
+
+**How to apply:** for view-building functions with real logic behind
+`ft.Page`-shaped parameters, prefer this pattern over skipping unit
+coverage just because "it's a Flet widget." Keep testing pure/extracted
+helpers directly where they already exist (rating_widget.py, home_view.py,
+etc.) — this pattern is for the cases where the logic lives inline in a
+closure with no standalone entry point to call instead.
+
 ---
 
 ## Release scope (1.0)

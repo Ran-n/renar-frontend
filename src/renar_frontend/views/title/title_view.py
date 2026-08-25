@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/08/20 21:19:06.283802
+Revised: 2026/08/24 14:54:49.925178
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -28,15 +28,18 @@ from media_labels import (
     upcoming_fact,
 )
 from share import share_season_card, share_title_card
+from views.library.lists_view import open_add_to_list_dialog
 from views.title.backdrop_picker import open_backdrop_picker
 from views.title.comments_widget import build_comments
 from views.title.mark_earlier_dialog import open_mark_earlier_dialog, open_unmark_later_dialog
 from views.title.people_row import build_people_row
 from views.title.poster_picker import open_poster_picker
 from views.title.rating_dialog import open_rating_dialog
+from views.title.rating_history_dialog import open_rating_history_dialog
 from views.title.rating_widget import clamp_rating, make_rating_arc_shapes, rating_badges_row, rating_icon_button
 from views.title.relink_dialog import open_relink_dialog
-from views.title.rewatch_widget import open_rewatch_history_dialog, rewatch_icon_button
+from views.title.reviews_widget import build_reviews
+from views.title.rewatch_widget import make_rewatch_arc_shapes, open_rewatch_history_dialog, rewatch_icon_button
 from views.ui import (
     back_button,
     backdrop_banner,
@@ -101,6 +104,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
     episodes_section = ft.Column(spacing=6)
     fav_button = ft.IconButton(ft.Icons.FAVORITE_BORDER, tooltip=_("Favorite"), visible=False)
     share_button = ft.IconButton(ft.Icons.SHARE_OUTLINED, tooltip=_("Share"))
+    add_to_list_button = ft.IconButton(ft.Icons.PLAYLIST_ADD, tooltip=_("Add to list"))
     title_text = ft.Text(_("Details"))
 
     notify = make_notifier(page)
@@ -132,7 +136,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
     # Built once and reused across build() calls: rebuilding the comments
     # widget would refetch the thread and discard a half-typed draft; the
     # cast row never changes after load.
-    cached: dict = {"comments": None, "cast_row": None}
+    cached: dict = {"comments": None, "cast_row": None, "reviews": None, "activity_tabs": None}
 
     # ---------- ratings summary ----------
 
@@ -266,6 +270,30 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
 
         open_rewatch_history_dialog(page, api, state["item"]["id"], display_title(), None, None, on_changed)
+
+    def rating_history_show(e):
+        # Long-press on the personal rating arc button: opens the per-rewatch
+        # rating history so the user can rate or re-rate individual
+        # watch-throughs rather than only the most recent one.
+        def on_changed(summary: dict):
+            apply_summary(summary)
+            apply_item_status(summary)
+            # editing the latest watch-through's rating in the history dialog
+            # changes the headline score, which grade_btn's own on_click path
+            # (patch_item) picks up from a fresh api.update_media() response —
+            # this path needs the same, since apply_summary/apply_item_status
+            # deliberately don't touch item["rating"] (see apply_summary's
+            # comment). overall_rating is _ratings_summary's mirror of the
+            # cache column grade_btn reads, so it's already the right value —
+            # just needs a full build() (not page.update()) to actually
+            # re-render grade_btn with it.
+            if state["item"] is not None:
+                state["item"]["rating"] = summary.get("overall_rating")
+            refresh_summary()
+            refresh_ratings()
+            build()
+
+        open_rating_history_dialog(page, api, state["item"]["id"], display_title(), None, None, on_changed)
 
     # ---------- episodes (TV shows — browsable even when not tracked) ----------
 
@@ -487,11 +515,13 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 key = (ep["season"], ep["episode"])
                 row_state = {"w": watched.get(key)}
 
-                # Long-pressing the checkmark once watched logs a rewatch
-                # (badge shows the count) instead of a third icon button
-                # crowding the row — tap keeps its one job (toggle watched).
+                # Long-pressing the checkmark once watched also logs a
+                # rewatch (badge shows the count) — a leftover shortcut kept
+                # for muscle memory; rewatch_btn below is the discoverable
+                # entry point, mirroring the title page's own rewatch button.
                 check_btn = ft.IconButton(icon_size=24, visible=bool(item), tooltip=_("Mark watched"))
                 rate_btn = rating_icon_button(None, visible=bool(item), tooltip=_("Rate"))
+                rewatch_btn = rewatch_icon_button(0, visible=bool(item), tooltip=_("Rewatch"))
                 # Plain episode number, no "E" prefix — the badge itself
                 # already reads as "this is the episode index" from its
                 # shape/position, so the letter was redundant. Doubles (with
@@ -538,6 +568,27 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     rate_btn.content.shapes = make_rating_arc_shapes(rating)
                     rate_btn.tooltip = _("Your rating: {rating}/100").format(rating=rating) if rating else _("Rate")
                     rate_btn.disabled = w is None
+                    # Enable per-rewatch rating history on long-press once the
+                    # episode has been rewatched (at least 2 watch-throughs).
+                    # open_ep_rating_history is defined later in episode_row but
+                    # resolved at call time via closure, so the forward reference
+                    # is safe as long as render() is called after that definition.
+                    rate_btn.on_long_press = open_ep_rating_history if rw > 0 else None
+                    # A rewatch is by definition a repeat watch — can't log
+                    # one before the episode has ever been marked watched
+                    # (the backend rejects this too, see routers/media.py's
+                    # rewatch()). open_ep_rewatch_history is defined later in
+                    # episode_row, same forward-reference note as above.
+                    rewatch_btn.content.shapes = make_rewatch_arc_shapes(rw)
+                    rewatch_btn.tooltip = (
+                        _("Tap to log a rewatch · long-press to see/remove past rewatches")
+                        if w
+                        else _("Watch this episode before rewatching it")
+                    )
+                    rewatch_btn.on_click = do_rewatch if w else None
+                    rewatch_btn.on_long_press = open_ep_rewatch_history if w else None
+                    rewatch_btn.disabled = w is None
+                    rewatch_btn.opacity = 1.0 if w else 0.4
                     number_badge.bgcolor = (
                         ft.Colors.with_opacity(0.16, ft.Colors.PRIMARY) if w else ft.Colors.SURFACE_CONTAINER_HIGHEST
                     )
@@ -805,6 +856,74 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     if row_state["w"] is not None:
                         do_rewatch(e)
 
+                def open_ep_rating_history(e):
+                    # Long-press on the episode arc button: per-rewatch rating
+                    # history for this specific episode.
+                    def on_changed(summary: dict):
+                        apply_summary(summary)
+                        apply_item_status(summary)
+                        # unlike the title-level rating, an episode's headline
+                        # grade isn't in _ratings_summary (it's title-scoped,
+                        # not per-episode) — refetch this episode's own row so
+                        # rate_btn picks up whichever watch-through is now
+                        # latest, the same EpisodeWatch.rating cache column
+                        # the backend just mirrored the edit onto.
+                        try:
+                            episodes_data = api.list_episodes(item["id"])
+                            row_state["w"] = next(
+                                (
+                                    w
+                                    for w in episodes_data.get("watched", [])
+                                    if w["season"] == ep["season"] and w["episode"] == ep["episode"]
+                                ),
+                                None,
+                            )
+                        except Exception:
+                            log_api_failure(_log, "could not refresh episode rating after history edit")
+                        render()
+                        page.update()
+
+                    open_rating_history_dialog(
+                        page,
+                        api,
+                        item["id"],
+                        f"{ep['episode']}. {ep['name']}",
+                        ep["season"],
+                        ep["episode"],
+                        on_changed,
+                    )
+
+                def open_ep_rewatch_history(e):
+                    # Long-press on the episode rewatch button: mirrors
+                    # rewatch_history_show at the title level.
+                    def on_changed(summary: dict):
+                        apply_summary(summary)
+                        apply_item_status(summary)
+                        try:
+                            episodes_data = api.list_episodes(item["id"])
+                            row_state["w"] = next(
+                                (
+                                    w
+                                    for w in episodes_data.get("watched", [])
+                                    if w["season"] == ep["season"] and w["episode"] == ep["episode"]
+                                ),
+                                None,
+                            )
+                        except Exception:
+                            log_api_failure(_log, "could not refresh episode after rewatch history change")
+                        render()
+                        page.update()
+
+                    open_rewatch_history_dialog(
+                        page,
+                        api,
+                        item["id"],
+                        f"{ep['episode']}. {ep['name']}",
+                        ep["season"],
+                        ep["episode"],
+                        on_changed,
+                    )
+
                 check_btn.on_click = toggle
                 check_btn.on_long_press = on_check_long_press
                 rate_btn.on_click = rate
@@ -844,6 +963,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                             mouse_cursor=ft.MouseCursor.CLICK,
                         ),
                         rate_btn,
+                        rewatch_btn,
                     ],
                     spacing=8,
                 )
@@ -1125,6 +1245,9 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             extra_meta=facts,
             status_ended=status_ended,
         )
+        add_to_list_button.on_click = lambda e: open_add_to_list_dialog(
+            page, api, notify, media_type(), tmdb_id(), canonical_title()
+        )
         title_line = ft.Text(
             display_title() + (f" ({year})" if year else ""),
             size=20,
@@ -1262,15 +1385,32 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 item_rating,
                 tooltip=(_("Your rating: {rating}/100").format(rating=item_rating) if item_rating else _("Rate")),
                 on_click=rate_show,
+                # Long-press opens per-rewatch rating history once there is more
+                # than one watch-through to compare — mirrors rewatch_show_btn's
+                # tap/long-press split so both toolbar buttons use the same idiom.
+                on_long_press=rating_history_show if rw_count > 0 else None,
                 label=str(item_rating) if item_rating else _("Rate"),
             )
+            # A rewatch is by definition a repeat watch — logging one before
+            # the title has ever been finished would claim a watch-through
+            # that never happened (the backend rejects this too, see
+            # routers/media.py's rewatch()). Long-press still opens the
+            # history unconditionally — harmless with zero rewatches, shows
+            # "No rewatches yet".
+            title_finished = item.get("status") == "completed"
             rewatch_show_btn = rewatch_icon_button(
                 rw_count,
-                tooltip=_("Tap to log a rewatch · long-press to see/remove past rewatches"),
-                on_click=rewatch_show,
+                tooltip=(
+                    _("Tap to log a rewatch · long-press to see/remove past rewatches")
+                    if title_finished
+                    else _("Mark this as finished before rewatching it")
+                ),
+                on_click=rewatch_show if title_finished else None,
                 on_long_press=rewatch_history_show,
                 label=_("{n}×").format(n=rw_count) if rw_count else _("Rewatch"),
             )
+            rewatch_show_btn.disabled = not title_finished
+            rewatch_show_btn.opacity = 1.0 if title_finished else 0.4
             status_box = ft.Container(
                 content=status_dd,
                 bgcolor=ft.Colors.SURFACE,
@@ -1439,7 +1579,40 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 poster_url=source.get("poster_url") or details.get("poster_url"),
                 kind=_("Film") if media_type() == "film" else _("TV Show"),
             )
-        body.controls += [section(_("Comments")), cached["comments"]]
+        if cached["reviews"] is None:
+            cached["reviews"] = build_reviews(
+                page,
+                api,
+                notify,
+                media_type(),
+                tmdb_id(),
+                canonical_title(),
+                can_review=bool(state.get("can_review")),
+            )
+        if cached["activity_tabs"] is None:
+            # Comments and Reviews used to stack one under the other — two
+            # long lists competing for the same scroll. A tab switch instead
+            # of a second header: the reader picks one at a time, same idiom
+            # as social_view's Feed/Find/Following tabs.
+            activity_content = ft.Container(content=cached["comments"])
+
+            def on_activity_tab_change(e: ft.ControlEvent):
+                activity_content.content = cached["comments"] if e.control.selected_index == 0 else cached["reviews"]
+                page.update()
+
+            activity_tabs = ft.Tabs(
+                length=2,
+                selected_index=0,
+                on_change=on_activity_tab_change,
+                content=ft.TabBar(
+                    tabs=[
+                        ft.Tab(label=_("Comments"), icon=ft.Icons.CHAT_BUBBLE_OUTLINE),
+                        ft.Tab(label=_("Reviews"), icon=ft.Icons.RATE_REVIEW_OUTLINED),
+                    ]
+                ),
+            )
+            cached["activity_tabs"] = ft.Column([activity_tabs, activity_content], spacing=10)
+        body.controls += [cached["activity_tabs"]]
         page.update()
 
         if scroll_state["pixels"] > 0:
@@ -1473,7 +1646,10 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         # the spinner shows for one round-trip, not three. A manually-entered
         # item with no tmdb_id has neither and falls back to the catalog/item
         # fields already in `source` (see build()).
-        fetches = {"ratings": lambda: api.title_ratings(media_type(), tmdb_id(), canonical_title())}
+        fetches = {
+            "ratings": lambda: api.title_ratings(media_type(), tmdb_id(), canonical_title()),
+            "can_review": lambda: api.me().get("can_review", False),
+        }
         if media_type() in ("film", "tv_show") and tmdb_id():
             fetches["details"] = lambda: api.tmdb_details(media_type(), tmdb_id(), language=get_lang(page))
             fetches["credits"] = lambda: api.tmdb_credits(media_type(), tmdb_id())
@@ -1502,7 +1678,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         appbar=ft.AppBar(
             leading=back_button(page, back_route),
             title=title_text,
-            actions=[share_button, fav_button],
+            actions=[add_to_list_button, share_button, fav_button],
         ),
         controls=[body],
         padding=16,

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/08/21 20:28:47.364076 )
+[//]: # (+ Revised: 	2026/08/25 14:43:33.017509 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,56 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.19.0] - 2026-08-25
+
+### Added
+
+- Per-rewatch rating history (`views/title/rating_history_dialog.py`, new):
+  long-press the rating arc (title/episode) to see every past watch-through's
+  own rating and edit or clear any of them, backed by renar-backend's new
+  `WatchEvent.rating`/`PATCH .../rewatch-events/{id}`. The rewatch history
+  dialog (`rewatch_widget.py`) now excludes the first watch-through from its
+  list (it isn't a rewatch) so its delete button can't be used to erase the
+  record of the very first watch.
+- Rewatching an episode/title that was never marked watched now surfaces the
+  backend's rejection as a real error message ("Mark this as finished/Watch
+  this episode before rewatching it") instead of the old silent
+  create-the-first-watch fallback.
+- Account deletion is now a 30-day (server-configurable) grace period, not
+  instant: `edit_profile_view.py`'s delete flow calls the renamed
+  `request_account_deletion` and routes back to Profile (not Login) — the
+  session stays valid. Profile now shows a dismissible-by-cancel "Account
+  deletion pending" banner with the days remaining, backed by the new
+  `cancel_account_deletion`.
+- Custom lists (`views/library/lists_view.py`, new): a "My Lists" tile on
+  Profile, create/rename/delete a list, browse a list with remove and
+  up/down reorder, and a shared "Add to list…" picker wired into both the
+  Library grid's per-item menu and the title page's action row.
+- Reviews (`views/title/reviews_widget.py`, new): a Reviews section on the
+  title page, sibling to Comments — a composer (rating gauge + text, reused
+  from `rating_widget.py`'s `build_rating_gauge`) shown only to whitelisted
+  reviewers (`api.me()`'s new `can_review` flag), edit/delete on your own
+  review, read-only for everyone else with no explanatory message for the
+  hidden composer.
+- Android release signing: `launcher.py`'s `_patch_android_signing_config()`
+  wires `flet build appbundle` to sign with a release upload key read from
+  four new `RENAR_ANDROID_*` env vars (see `.env.example`) — a no-op,
+  debug-signed build when they're unset. Generating the actual keystore and
+  creating the Play Console account are still separate, one-time manual
+  steps.
+
+### Changed
+
+- Comments and Reviews on the title page (`title_view.py`) now share one
+  `ft.Tabs` strip instead of stacking as two back-to-back sections —
+  Comments selected by default, same content-swap shape as `social_view.py`'s
+  Feed/Find/Following tabs. See `docs/design-decisions.md`.
+- Reviewer badge (`branding.py`'s `reviewer_badge_icon()`, shown next to
+  whitelisted reviewers' usernames): now renders before the premium/
+  verified badge instead of after, and uses a plain `ft.Icons.STAR` instead
+  of the original `HISTORY_EDU` — a custom clay-tablet mark was explored
+  and shelved (see `docs/backlog.md`).
 
 ## [0.18.2] - 2026-08-21
 

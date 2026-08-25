@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/08/20 08:17:36.979945
+Revised: 2026/08/24 12:39:32.340596
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -474,8 +474,56 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=4,
         )
+
+        def build_deletion_pending_banner() -> ft.Container:
+            days_left = user.get("deletion_grace_days_remaining")
+            subtitle = (
+                _("This account will be permanently deleted in {days} days.").format(days=days_left)
+                if days_left is not None
+                else _("This account is scheduled for permanent deletion.")
+            )
+            cancel_btn = ft.TextButton(_("Cancel"))
+
+            def do_cancel(e):
+                run_action(
+                    page,
+                    api,
+                    api.cancel_account_deletion,
+                    on_error=lambda msg: notify(msg, error=True),
+                    unreachable_msg=_("Cannot reach server"),
+                    on_success=load,
+                    busy_control=cancel_btn,
+                )
+
+            cancel_btn.on_click = do_cancel
+            return ft.Container(
+                content=ft.Row(
+                    [
+                        ft.Icon(ft.Icons.WARNING_AMBER_ROUNDED, color=ft.Colors.ERROR),
+                        ft.Column(
+                            [
+                                ft.Text(_("Account deletion pending"), weight=ft.FontWeight.BOLD, size=13),
+                                ft.Text(subtitle, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                            ],
+                            spacing=2,
+                            expand=True,
+                        ),
+                        cancel_btn,
+                    ],
+                    alignment=ft.MainAxisAlignment.START,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+                bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ERROR),
+                border=ft.border.all(1, ft.Colors.with_opacity(0.35, ft.Colors.ERROR)),
+                border_radius=12,
+                padding=12,
+            )
+
         header = profile_header_stack(shown, api, foreground)
         content.controls.append(header)
+
+        if user.get("deletion_requested_at"):
+            content.controls.append(build_deletion_pending_banner())
 
         numbers = []
         if s is not None:
@@ -527,6 +575,12 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                 subtitle=_("Name, email and photo"),
             ),
             tile(ft.Icons.LOCK_OUTLINE, _("Change password"), open_change_password),
+            tile(
+                ft.Icons.PLAYLIST_PLAY,
+                _("My Lists"),
+                lambda e: page.navigate("/lists"),
+                subtitle=_("Your custom collections of titles"),
+            ),
         ]
         if user.get("email_confirmation_bypassed"):
             account_tiles.append(

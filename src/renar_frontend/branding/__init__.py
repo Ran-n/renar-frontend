@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/08/13 13:50:35.855591
+Revised: 2026/08/25 13:55:39.477896
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -564,6 +564,7 @@ def avatar(user: dict, radius: int, api=None) -> object:
 # font icons only appear if the SVG assets are missing.
 _PREMIUM_BADGE_COLOR = "#FFB224"
 _VERIFIED_BADGE_COLOR = "#0090FF"
+_REVIEWER_BADGE_COLOR = "#46A758"
 
 
 def _badge_image(b64: str | None, fallback_icon, fallback_color: str, size: int, tooltip: str | None) -> object:
@@ -627,6 +628,24 @@ def badge_icon(user: dict, size: int = 14, _=None) -> object | None:
     # Rows center the badge on the text's full line box, which reads as
     # floating above lowercase-heavy names; nudge it down to the glyphs'
     # optical center (offset is a fraction of the control's own height).
+    img.offset = ft.Offset(0, 0.08)
+    return img
+
+
+def reviewer_badge_icon(user: dict, size: int = 14, _=None) -> object | None:
+    """Whitelisted-reviewer badge — orthogonal to (and rendered alongside,
+    never instead of) badge_icon's premium/verified badge, since a user can
+    be both. No embedded SVG for this one (unlike premium/verified — see
+    _PREMIUM_BADGE_B64/_VERIFIED_BADGE_B64): _badge_image's fallback icon is
+    the only rendering, not a stand-in for a missing asset. A custom
+    clay-tablet mark is backlogged (see docs/backlog.md) rather than
+    finished here — several hand-drawn attempts didn't hold up at this
+    badge's actual 14-20px render size."""
+    import flet as ft
+
+    if not user.get("is_reviewer"):
+        return None
+    img = _badge_image(None, ft.Icons.STAR, _REVIEWER_BADGE_COLOR, size, _("Reviewer") if _ else None)
     img.offset = ft.Offset(0, 0.08)
     return img
 
@@ -794,7 +813,7 @@ def username_controls(
     user: dict, size: int = 13, weight=None, badge_size: int = 14, _=None, expand: bool = False
 ) -> list:
     """Username text (in the user's premium name color, when set) followed by
-    their badge icon — splice into any Row next to other content.
+    their badge icon(s) — splice into any Row next to other content.
 
     Pass expand=True when the row also has other content after the username
     (a badge, a date, ...) so a long username gets bounded width and ellipsis
@@ -814,6 +833,9 @@ def username_controls(
             expand=expand,
         )
     ]
+    reviewer_badge = reviewer_badge_icon(user, size=badge_size, _=_)
+    if reviewer_badge is not None:
+        controls.append(reviewer_badge)
     badge = badge_icon(user, size=badge_size, _=_)
     if badge is not None:
         controls.append(badge)

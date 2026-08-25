@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/08/21 14:16:36.596176 )
+[//]: # (+ Revised: 	2026/08/25 13:58:11.248491 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -486,6 +486,38 @@ running their own instance on a LAN box with no cert still needs the
 WebView to load it. Cleartext support isn't a stopgap here, it's a real
 supported path independent of what the default `api.renar.app` deployment
 does.
+
+### Android release signing reads the upload keystore from env vars, never a checked-in file
+
+Google Play requires a signed `.aab` (`flet build appbundle`), not the
+debug-signed `.apk` used for ad-hoc/Telegram distribution — flet's own
+generated `build/flutter/android/app/build.gradle.kts` ships with
+`// flet: android_signing` / `// flet: end of android_signing` marker
+comments around a `buildTypes.release { signingConfig = signingConfigs.
+getByName("debug") }` block specifically as an extension point for a build
+step like this to hook. `launcher.py`'s `_patch_android_signing_config()`
+does that hooking, in the same build-then-patch-then-rebuild-if-changed
+pass as `_patch_startup_screen()`/`_patch_loading_page()`/
+`_patch_android_manifest()` — idempotent, so a no-op on every build after
+the first one that needed it, and a no-op *entirely* (build stays
+debug-signed) when the four `RENAR_ANDROID_*` env vars below aren't all set.
+
+**Why env vars, not a `key.properties` file:** the upload keystore is a
+real, irreplaceable credential — losing it blocks all future updates to the
+same Play listing, so it must never land in the repo or under
+`build/flutter` (wiped/regenerated freely, see the template-cache entry
+above). The generated `signingConfigs { create("release") { ... } }` block
+reads `RENAR_ANDROID_KEYSTORE_PATH`/`RENAR_ANDROID_KEYSTORE_PASSWORD`/
+`RENAR_ANDROID_KEY_ALIAS`/`RENAR_ANDROID_KEY_PASSWORD` straight from the
+environment via Kotlin's `System.getenv()`, so no secret ever touches disk
+anywhere in the working tree — same "empty = disabled" convention as
+`brevo_api_key`/OneSignal's REST key.
+
+**Not yet done:** generating the actual upload keystore and creating the
+Google Play Console account ($25 one-time) are both real, user-facing steps
+outside this patch's scope — `keytool -genkeypair` produces a credential
+that must be backed up somewhere durable outside this repo before the first
+Play upload, since there's no recovery path if it's lost.
 
 ### Desktop Turnstile opens the system browser instead of an inline WebView
 
@@ -1708,6 +1740,25 @@ it. A per-event list with per-event delete fixes that directly; long-press
 was chosen over a second button so it doesn't add a fourth toolbar icon
 next to status/grade/rewatch for something that's rarely needed.
 
+### Per-rewatch rating history reuses the same long-press split, on the rating arc instead of the rewatch icon
+
+`views/title/rating_history_dialog.py`'s dialog is reached the same way
+`open_rewatch_history_dialog` is — long-press the rating arc
+(`rating_icon_button`'s new `on_long_press`) while a plain tap still opens
+the fast-path single-value rate dialog. It lists every `WatchEvent` for the
+item/episode (`GET .../rewatch-events`, which now also returns
+`rating`/`is_initial`), each independently editable via the new `PATCH
+.../rewatch-events/{id}`, and deliberately excludes the first watch-through
+(`is_initial`) from the list — it isn't a rewatch, and showing it here would
+let its own delete button (borrowed visual language from the rewatch list)
+erase the record of the very first watch instead of just a correction.
+
+**Why the same interaction pattern:** the rewatch dialog already established
+tap-for-fast-path/long-press-for-history as this page's convention for a
+toolbar icon with both a common single action and a rarer "manage the full
+history" one — reusing it for ratings keeps the two symmetric instead of
+inventing a second gesture for the same shape of problem.
+
 ### Comment replies render recursively inside the parent tile
 
 `comment_tile` calls itself for each entry in a comment's `replies` list
@@ -2673,3 +2724,90 @@ same design system, not converge by coincidence. If `_branding_mark` or
 `_mini_grade_pill`/`_grade_badge`'s shared logic changes, the comment
 card inherits it automatically since it calls the same functions rather
 than keeping its own copies.
+
+### Custom Lists reorder is up/down `IconButton`s, not drag-and-drop
+
+`views/library/lists_view.py`'s list-detail screen reorders items via a
+pair of up/down arrow buttons per row (calling `api.reorder_list_items`
+with the whole swapped id order), not `ft.ReorderableListView` or a custom
+drag gesture.
+
+**Why:** no drag-reorder pattern exists anywhere else in this codebase to
+extend consistently, and introducing one for a single, usually-short list
+screen isn't worth the extra interaction paradigm — up/down buttons are
+immediately discoverable with no gesture to learn, at the cost of more taps
+for a large reorder.
+
+**How to apply:** if a future screen needs the same "manually order a small
+curated list" shape, reuse this up/down pattern rather than introducing
+drag-and-drop piecemeal; revisit only if a genuinely large, frequently
+reordered list makes taps-per-move painful.
+
+### Reviews composer hides silently for non-whitelisted users, no explanatory message
+
+`views/title/reviews_widget.py`'s `build_reviews()` shows the "Write a
+review" composer only when `api.me()`'s `can_review` flag is true — a
+non-whitelisted user sees the Reviews section (read-only) with no composer
+and no "you're not eligible" text anywhere.
+
+**Why:** no existing gated feature in this app explains *why* something is
+hidden — the pattern throughout (premium features, admin-only actions) is
+silent absence, not a locked/disabled control with an explanation. Reviews
+follows the same convention rather than introducing a new one for a single
+feature.
+
+**How to apply:** if this changes to an actively-solicited whitelist users
+can request (rather than purely admin-granted), that's a product decision
+that would also need an explanatory affordance — not just flipping this
+one composer's visibility logic.
+
+### Comments and Reviews share one tab strip on the title page, not two stacked sections
+
+`title_view.py`'s `build()` used to render Comments and Reviews as two
+back-to-back sections, each with its own list. They now share a
+`ft.Tabs`/`ft.TabBar` strip (Comments selected by default) with a single
+content `Container` swapped between the two already-built widgets on tab
+change — same content-swap shape as `social_view.py`'s Feed/Find/Following
+tabs (a `Tabs`+`TabBar` driving a plain `Container`, not a `TabBarView`,
+since both live inside `title_view`'s own outer scrolling `body` Column and
+don't need their own bounded-height swipe view).
+
+**Why:** two long, independently-scrolling lists competing for the same
+page read as a wall of content rather than two distinct things a reader
+picks between — comments are the casual reaction thread, reviews are the
+considered write-ups, and a tab makes that distinction the primary way of
+navigating between them instead of just a section header.
+
+**How to apply:** both `build_comments()`/`build_reviews()` stay built
+lazily exactly once per page load (`cached["comments"]`/`cached["reviews"]`)
+same as before — only the surrounding tab chrome (`cached["activity_tabs"]`)
+is new, also cached so switching tabs across a `build()` rebuild (e.g. after
+a status/rating change) doesn't lose the selected tab's widget identity.
+
+### Reviewer badge next to the username, alongside (not instead of) the premium/verified badge
+
+Comments, reviews and profiles now show a small badge (green star,
+`branding.reviewer_badge_icon`) next to a whitelisted reviewer's username,
+appended *before* `badge_icon`'s existing premium/verified badge in
+`username_controls()` rather than replacing it.
+
+**Why:** reviewer-whitelist membership is orthogonal to premium/verified
+status — a free account can be a reviewer, a premium account might not be
+— so it can't reuse `badge_icon`'s single-badge slot (verified-replaces-
+premium) without losing information for a user who is both.
+
+**How to apply:** the icon is `ft.Icons.STAR` — a deliberate choice after
+several custom clay-tablet/cuneiform SVG marks were prototyped and shelved
+(see `docs/backlog.md`) because they didn't hold up at the badge's actual
+14-20px render size. Known tension: `ft.Icons.STAR` is also used
+elsewhere for unrelated affordances (`stats_view.py`'s average-rating
+stat, `stats_ratings_view.py`'s rating tile), which cuts against the
+app-wide "no icon reuse across different affordances" rule — accepted
+knowingly for legibility at this size rather than revisited case-by-case.
+No embedded SVG asset exists for this badge (unlike the premium/verified
+badges); `_badge_image`'s plain-`ft.Icon` fallback is the only rendering,
+which is fine since that fallback path is already exercised for missing
+assets elsewhere. The backend renders this as `is_reviewer` in every
+payload that already carries `flair()` output (comments, reviews, profile,
+feed) plus on `UserOut` for the owner's own view — see renar-backend's
+design-decisions.md for the batching rationale.

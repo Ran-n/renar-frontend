@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/08/20 21:25:10.745902 )
+[//]: # (+ Revised: 	2026/08/25 13:58:11.036437 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -9,11 +9,15 @@
 Known gaps and follow-ups, not yet scheduled. Some entries are the frontend
 half of a gap tracked in renar-backend's `docs/backlog.md`.
 
-Every entry is tagged `[Blocking for 1.0]` or `[Future]` right after the
-opening `- **`. "1.0" means the next major version bump (first stable/public
-release), not the next minor/patch. Resolved entries are deleted outright,
-not marked done/fixed — the historical record lives in git history,
-CHANGELOG.md, and `docs/design-decisions.md` instead.
+Every entry is tagged `[Blocking for 1.0]`, `[Future]`, or `[Pending manual
+review]` right after the opening `- **`. "1.0" means the next major version
+bump (first stable/public release), not the next minor/patch. `[Pending
+manual review]` marks an item whose code side is fully implemented and
+tested — what's left is a real-world, one-time action only a human can take
+(buying an account, generating and safeguarding a credential, etc.), not
+further engineering work. Resolved entries are deleted outright, not marked
+done/fixed — the historical record lives in git history, CHANGELOG.md, and
+`docs/design-decisions.md` instead.
 
 ## Testing
 
@@ -234,18 +238,21 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
   these, next step is reproducing it live with Playwright against the web
   renderer to get a real repro instead of another blind mitigation.
 
-## Features
+## Visual design
 
-- **[Blocking for 1.0] Allow rating a title again after each rewatch, and keep history.**
-  Currently only the latest grade is stored/shown. A rewatch can change your
-  opinion (e.g. "ok" first time, "wow" second time), so let users assign a
-  new rating per rewatch instead of only overwriting the single value. The
-  latest rating stays the one shown as the title's headline score (it's the
-  most relevant), but past ratings should remain visible as a history, and
-  each entry (including the current one) should stay editable like today.
-  Needs backend support (rating tied to a rewatch/watch-through, not just
-  the title) — check renar-backend's `docs/backlog.md` for the matching
-  entry or add one.
+- **[Future] Username text readability redesign.** `branding.py`'s
+  `username_controls()` renders the username in the user's chosen
+  `name_color` with a halo style (`_name_halo()`) applied only when
+  `needs_halo(name_color)` decides the color is too close to the
+  background to read on its own. Current look isn't liked — wanted:
+  a redesign of how the colored username renders so it stays legible
+  against every background (dark/light theme, avatar backgrounds,
+  card backgrounds) it appears next to, not just a contrast-triggered
+  halo patch. Used everywhere a username is shown (comments, reviews,
+  profile, social lists) since `username_controls()` is the shared
+  entry point.
+
+## Features
 
 - **[Future] Ranking view only has one metric to show; no badges yet.** UI half of
   the backend entry in renar-backend's `docs/backlog.md`.
@@ -258,6 +265,20 @@ CHANGELOG.md, and `docs/design-decisions.md` instead.
   surface — distinct from the existing single premium/verified badge
   rendered via `branding.py`'s `badge_icon()`/`premium_icon()` — blocked
   on the backend's `Achievement`/unlock data model landing first.
+
+- **[Future] Reviewer badge: consider a custom mark instead of the plain star.**
+  `branding.py`'s `reviewer_badge_icon()` uses `ft.Icons.STAR` (no embedded
+  SVG, unlike the premium/verified badges) — settled on after a custom
+  clay-tablet/cuneiform mark was explored and shelved. Several hand-drawn
+  SVG attempts (organic tablet silhouette, ruled rows, wedge/bone glyphs, a
+  single Winkelhaken pair) didn't hold up once actually rendered at the
+  badge's real 14-20px size (`username_controls`' `badge_size` default is
+  14, up to 20 on profile pages) — they either collapsed into an
+  unreadable blob or looked like a stray smudge. The stock star is a
+  deliberate, working choice, not a placeholder — only revisit this if a
+  custom mark is wanted later, built size-first (one bold shape, tested at
+  14px before refining detail) rather than scaled down from a larger
+  illustration. Nice-to-have, not blocking.
 
 ## Admin / operations
 
@@ -306,21 +327,21 @@ side.
   new backend endpoint (e.g. `GET /diary`) and a new frontend view. See
   `renar-backend/docs/backlog.md`.
 
+- **[Future] Reviews: like/dislike and share buttons.** `views/title/reviews_widget.py`
+  ships review composing/editing/deleting but no engagement actions — unlike
+  the Comments thread (`comments_widget.py`), which already has like/
+  dislike toggles and per-comment share cards (see the Share entry below).
+  Add the same like/dislike row and a share button (reusing `share.py`/
+  `share_image.py`'s card-building pattern) to each review tile. Needs
+  backend support first — reviews have no like/dislike endpoint or table
+  today, unlike comments (`comment_likes`) — see renar-backend's
+  `docs/backlog.md`.
+
 - **[Future] Chronological comments view.** The existing comments thread
   (`views/title/comments_widget.py`) renders in the order the server returns
   them. Add a sort toggle (oldest first / newest first). Backend needs
   `?sort=asc|desc` on `GET /media/{id}/comments`; frontend adds a toggle in
   the comments header. See `renar-backend/docs/backlog.md`.
-
-- **[Blocking for 1.0] Reviews.** A Reviews section alongside Comments on the title page:
-  longer, more considered write-ups distinct from the casual comment thread.
-  **Restricted feature (2026-08-11 reassessment): not open to all users** —
-  only a whitelisted set of reviewers can post one; needs the frontend to
-  gate the composer accordingly (hide/disable for non-whitelisted users, not
-  just a backend-side 403). Frontend: new section on the title page (review
-  composer + reviews list, whitelist-gated), optionally a structured rating
-  alongside the text. See `renar-backend/docs/backlog.md` for the backend
-  side.
 
 - **[Future] Configurable library page size (premium).** `_PAGE_SIZE` is hardcoded
   to `60` in `library_view.py`. Allow premium users to change items per page
@@ -473,12 +494,18 @@ Not yet scheduled. General launch prep (HTTPS, privacy policy, payments,
 hosting) is tracked in renar-backend's `docs/backlog.md`; this is the
 store-packaging half. Domain (`renar.app`) is registered.
 
-- **[Blocking for 1.0] Android release build/signing not set up.** Google Play wants an
-  `.aab`, not the `.apk` used for ad-hoc distribution today (see the
-  Flet-split-APK staleness note in project memory). Needs `flet build
-  appbundle` wired with a real upload keystore, generated once and stored
-  safely — losing it blocks future updates to the same listing. Google
-  Play Console account ($25 one-time) not created yet.
+- **[Pending manual review] Android release signing needs a real keystore + Play Console account.**
+  The code side is done: `launcher.py`'s `_patch_android_signing_config()`
+  wires `flet build appbundle` to sign with a release upload key read from
+  `RENAR_ANDROID_KEYSTORE_PATH`/`_KEYSTORE_PASSWORD`/`_KEY_ALIAS`/
+  `_KEY_PASSWORD` (see `.env.example` and `docs/design-decisions.md`'s
+  "Android release signing reads the upload keystore from env vars" entry)
+  — a no-op, debug-signed build when those aren't set, same as today.
+  What's left is two real, one-time, user-facing steps this can't do
+  unattended: generating the actual upload keystore (`keytool -genkeypair`)
+  and backing it up somewhere durable outside the repo — losing it blocks
+  all future updates to the same Play listing — and creating the Google
+  Play Console account ($25 one-time), not done yet.
 
 - **[Future] iOS build has no verified path.** `flet build ipa` needs Xcode, i.e.
   macOS (or a macOS CI runner like Codemagic/GitHub Actions) — not

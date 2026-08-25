@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/08/20 08:17:37.147993
+Revised: 2026/08/25 14:04:26.838050
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -16,6 +16,35 @@ the other tables' keys — see EN's definition).
 """
 
 GL = {
+    # reviews
+    "Could not load reviews": "Non se puideron cargar as recensións",
+    "Edit review": "Editar recensión",
+    "No reviews yet": "Aínda non hai recensións",
+    "Reviews": "Recensións",
+    "Write a review": "Escribir unha recensión",
+    "Write your review…": "Escribe a túa recensión…",
+    # custom lists
+    "1 title": "1 título",
+    "Add to list": "Engadir á lista",
+    "Add to list…": "Engadir á lista…",
+    'Added to "{name}"': 'Engadido a "{name}"',
+    "Could not load list": "Non se puido cargar a lista",
+    "Could not load lists": "Non se puideron cargar as listas",
+    "Delete list?": "Eliminar lista?",
+    "List": "Lista",
+    "My Lists": "As miñas listas",
+    "Name is required": "O nome é obrigatorio",
+    "New list": "Nova lista",
+    "New list…": "Nova lista…",
+    "No lists yet": "Aínda non hai listas",
+    "Rename": "Renomear",
+    "Rename list": "Renomear lista",
+    "This list is empty": "Esta lista está baleira",
+    'This removes "{name}" — the titles in it stay in your library.': (
+        'Isto elimina "{name}" — os títulos que contén permanecen na túa biblioteca.'
+    ),
+    "Your custom collections of titles": "As túas coleccións personalizadas de títulos",
+    "{n} titles": "{n} títulos",
     # navigation
     "Library": "Biblioteca",
     "Explore": "Explorar",
@@ -107,9 +136,17 @@ GL = {
         "ningunha obriga de facelo."
     ),
     "Verify email": "Verificar correo",
+    "Account deletion pending": "Eliminación de conta pendente",
+    "Account scheduled for deletion — you can cancel any time before then": (
+        "Conta programada para eliminación — podes cancelalo en calquera momento antes diso"
+    ),
     "Confirm your email address": "Confirma o teu enderezo de correo",
     "Dismiss": "Rexeitar",
     "Optional — no obligation to confirm": "Opcional — sen obriga de confirmar",
+    "This account is scheduled for permanent deletion.": "Esta conta está programada para eliminación permanente.",
+    "This account will be permanently deleted in {days} days.": (
+        "Esta conta eliminarase permanentemente en {days} días."
+    ),
     "Press back again to exit": "Preme atrás outra vez para saír",
     # statuses & feed verbs
     "Planned": "Pendente",
@@ -238,6 +275,8 @@ GL = {
     "Tap to log a rewatch · long-press to see/remove past rewatches": (
         "Toca para rexistrar unha repetición · manteño premido para ver/eliminar repeticións pasadas"
     ),
+    "Mark this as finished before rewatching it": "Marca isto como rematado antes de repetilo",
+    "Watch this episode before rewatching it": "Mira este episodio antes de repetilo",
     "No rewatches yet": "Aínda sen repeticións",
     "Could not load rewatches": "Non se puideron cargar as repeticións",
     "Remove this rewatch": "Eliminar esta repetición",
@@ -572,6 +611,7 @@ GL = {
     # premium
     "Premium": "Premium",
     "Verified": "Verificado",
+    "Reviewer": "Revisor",
     "Active until {date}": "Activo ata {date}",
     "Not active": "Non activo",
     "Premium unlocks a badge next to your name, profile colors and custom posters.": (
@@ -1013,9 +1053,43 @@ GL = {
     "Sharing images isn't supported on this device": "Compartir imaxes non está dispoñible neste dispositivo",
     "Film": "Película",
     "TV Show": "Serie",
+    # per-rewatch rating history dialog
+    "Rating history": "Historial de valoracións",
+    "Unrated": "Sen valorar",
+    "Could not load rating history": "Non se puido cargar o historial de valoracións",
+    "Could not save rating — please try again.": "Non se puido gardar a valoración — inténtao de novo.",
 }
 
 PT = {
+    # reviews
+    "Could not load reviews": "Não foi possível carregar as críticas",
+    "Edit review": "Editar crítica",
+    "No reviews yet": "Ainda não há críticas",
+    "Reviews": "Críticas",
+    "Write a review": "Escrever uma crítica",
+    "Write your review…": "Escreva a sua crítica…",
+    # custom lists
+    "1 title": "1 título",
+    "Add to list": "Adicionar à lista",
+    "Add to list…": "Adicionar à lista…",
+    'Added to "{name}"': 'Adicionado a "{name}"',
+    "Could not load list": "Não foi possível carregar a lista",
+    "Could not load lists": "Não foi possível carregar as listas",
+    "Delete list?": "Eliminar lista?",
+    "List": "Lista",
+    "My Lists": "As minhas listas",
+    "Name is required": "O nome é obrigatório",
+    "New list": "Nova lista",
+    "New list…": "Nova lista…",
+    "No lists yet": "Ainda não há listas",
+    "Rename": "Renomear",
+    "Rename list": "Renomear lista",
+    "This list is empty": "Esta lista está vazia",
+    'This removes "{name}" — the titles in it stay in your library.': (
+        'Isto remove "{name}" — os títulos nela continuam na sua biblioteca.'
+    ),
+    "Your custom collections of titles": "As suas coleções personalizadas de títulos",
+    "{n} titles": "{n} títulos",
     # navigation
     "Library": "Biblioteca",
     "Explore": "Explorar",
@@ -1105,9 +1179,17 @@ PT = {
         "qualquer obrigação de o fazeres."
     ),
     "Verify email": "Verificar email",
+    "Account deletion pending": "Exclusão de conta pendente",
+    "Account scheduled for deletion — you can cancel any time before then": (
+        "Conta agendada para exclusão — você pode cancelar a qualquer momento antes disso"
+    ),
     "Confirm your email address": "Confirme o seu endereço de email",
     "Dismiss": "Dispensar",
     "Optional — no obligation to confirm": "Opcional — sem obrigação de confirmar",
+    "This account is scheduled for permanent deletion.": "Esta conta está agendada para exclusão permanente.",
+    "This account will be permanently deleted in {days} days.": (
+        "Esta conta será excluída permanentemente em {days} dias."
+    ),
     "Press back again to exit": "Prima novamente para sair",
     # statuses & feed verbs
     "Planned": "Planeado",
@@ -1236,6 +1318,8 @@ PT = {
     "Tap to log a rewatch · long-press to see/remove past rewatches": (
         "Toque para registar uma repetição · mantenha premido para ver/remover repetições passadas"
     ),
+    "Mark this as finished before rewatching it": "Marque isto como concluído antes de o repetir",
+    "Watch this episode before rewatching it": "Assista a este episódio antes de o repetir",
     "No rewatches yet": "Ainda sem repetições",
     "Could not load rewatches": "Não foi possível carregar as repetições",
     "Remove this rewatch": "Remover esta repetição",
@@ -1569,6 +1653,7 @@ PT = {
     # premium
     "Premium": "Premium",
     "Verified": "Verificado",
+    "Reviewer": "Revisor",
     "Active until {date}": "Ativo até {date}",
     "Not active": "Não ativo",
     "Premium unlocks a badge next to your name, profile colors and custom posters.": (
@@ -2012,9 +2097,43 @@ PT = {
     "Sharing images isn't supported on this device": "Compartilhar imagens não está disponível neste dispositivo",
     "Film": "Filme",
     "TV Show": "Série",
+    # per-rewatch rating history dialog
+    "Rating history": "Histórico de classificações",
+    "Unrated": "Sem classificação",
+    "Could not load rating history": "Não foi possível carregar o histórico de classificações",
+    "Could not save rating — please try again.": "Não foi possível guardar a classificação — tente novamente.",
 }
 
 ES = {
+    # reviews
+    "Could not load reviews": "No se pudieron cargar las reseñas",
+    "Edit review": "Editar reseña",
+    "No reviews yet": "Aún no hay reseñas",
+    "Reviews": "Reseñas",
+    "Write a review": "Escribir una reseña",
+    "Write your review…": "Escribe tu reseña…",
+    # custom lists
+    "1 title": "1 título",
+    "Add to list": "Añadir a la lista",
+    "Add to list…": "Añadir a la lista…",
+    'Added to "{name}"': 'Añadido a "{name}"',
+    "Could not load list": "No se pudo cargar la lista",
+    "Could not load lists": "No se pudieron cargar las listas",
+    "Delete list?": "¿Eliminar lista?",
+    "List": "Lista",
+    "My Lists": "Mis listas",
+    "Name is required": "El nombre es obligatorio",
+    "New list": "Nueva lista",
+    "New list…": "Nueva lista…",
+    "No lists yet": "Aún no hay listas",
+    "Rename": "Renombrar",
+    "Rename list": "Renombrar lista",
+    "This list is empty": "Esta lista está vacía",
+    'This removes "{name}" — the titles in it stay in your library.': (
+        'Esto elimina "{name}" — los títulos que contiene permanecen en tu biblioteca.'
+    ),
+    "Your custom collections of titles": "Tus colecciones personalizadas de títulos",
+    "{n} titles": "{n} títulos",
     # navigation
     "Library": "Biblioteca",
     "Explore": "Explorar",
@@ -2110,9 +2229,17 @@ ES = {
         "ninguna obligación de hacerlo."
     ),
     "Verify email": "Verificar correo",
+    "Account deletion pending": "Eliminación de cuenta pendiente",
+    "Account scheduled for deletion — you can cancel any time before then": (
+        "Cuenta programada para eliminación — puedes cancelarlo en cualquier momento antes de eso"
+    ),
     "Confirm your email address": "Confirma tu dirección de correo",
     "Dismiss": "Descartar",
     "Optional — no obligation to confirm": "Opcional — sin obligación de confirmar",
+    "This account is scheduled for permanent deletion.": "Esta cuenta está programada para eliminación permanente.",
+    "This account will be permanently deleted in {days} days.": (
+        "Esta cuenta se eliminará permanentemente en {days} días."
+    ),
     "Press back again to exit": "Pulsa atrás otra vez para salir",
     # statuses & feed verbs
     "Planned": "Pendiente",
@@ -2241,6 +2368,8 @@ ES = {
     "Tap to log a rewatch · long-press to see/remove past rewatches": (
         "Toca para registrar una repetición · mantén pulsado para ver/eliminar repeticiones pasadas"
     ),
+    "Mark this as finished before rewatching it": "Marca esto como terminado antes de repetirlo",
+    "Watch this episode before rewatching it": "Mira este episodio antes de repetirlo",
     "No rewatches yet": "Aún sin repeticiones",
     "Could not load rewatches": "No se pudieron cargar las repeticiones",
     "Remove this rewatch": "Eliminar esta repetición",
@@ -2573,6 +2702,7 @@ ES = {
     # premium
     "Premium": "Premium",
     "Verified": "Verificado",
+    "Reviewer": "Revisor",
     "Active until {date}": "Activo hasta {date}",
     "Not active": "No activo",
     "Premium unlocks a badge next to your name, profile colors and custom posters.": (
@@ -3021,9 +3151,43 @@ ES = {
     "Sharing images isn't supported on this device": "Compartir imágenes no está disponible en este dispositivo",
     "Film": "Película",
     "TV Show": "Serie",
+    # per-rewatch rating history dialog
+    "Rating history": "Historial de valoraciones",
+    "Unrated": "Sin valorar",
+    "Could not load rating history": "No se pudo cargar el historial de valoraciones",
+    "Could not save rating — please try again.": "No se pudo guardar la valoración — inténtalo de nuevo.",
 }
 
 EO = {
+    # reviews
+    "Could not load reviews": "Ne eblis ŝargi la recenzojn",
+    "Edit review": "Redakti recenzon",
+    "No reviews yet": "Ankoraŭ neniuj recenzoj",
+    "Reviews": "Recenzoj",
+    "Write a review": "Skribi recenzon",
+    "Write your review…": "Skribu vian recenzon…",
+    # custom lists
+    "1 title": "1 titolo",
+    "Add to list": "Aldoni al listo",
+    "Add to list…": "Aldoni al listo…",
+    'Added to "{name}"': 'Aldonita al "{name}"',
+    "Could not load list": "Ne eblis ŝargi la liston",
+    "Could not load lists": "Ne eblis ŝargi la listojn",
+    "Delete list?": "Forigi liston?",
+    "List": "Listo",
+    "My Lists": "Miaj listoj",
+    "Name is required": "Nomo estas deviga",
+    "New list": "Nova listo",
+    "New list…": "Nova listo…",
+    "No lists yet": "Ankoraŭ neniuj listoj",
+    "Rename": "Alinomi",
+    "Rename list": "Alinomi liston",
+    "This list is empty": "Ĉi tiu listo estas malplena",
+    'This removes "{name}" — the titles in it stay in your library.': (
+        'Ĉi tio forigas "{name}" — la titoloj en ĝi restas en via biblioteko.'
+    ),
+    "Your custom collections of titles": "Viaj propraj kolektoj de titoloj",
+    "{n} titles": "{n} titoloj",
     # navigation
     "Library": "Biblioteko",
     "Explore": "Esplori",
@@ -3110,9 +3274,17 @@ EO = {
         "Via retpoŝto ne bezonas konfirmon — vi povas kontroli ĝin ĉi tie iam ajn, sed estas neniu devigo fari tion."
     ),
     "Verify email": "Kontroli retpoŝton",
+    "Account deletion pending": "Forigo de konto pritraktata",
+    "Account scheduled for deletion — you can cancel any time before then": (
+        "Konto planita por forigo — vi povas nuligi ĝin iam ajn antaŭ tio"
+    ),
     "Confirm your email address": "Konfirmu vian retpoŝtadreson",
     "Dismiss": "Forigi",
     "Optional — no obligation to confirm": "Nedeviga — neniu devigo konfirmi",
+    "This account is scheduled for permanent deletion.": "Ĉi tiu konto estas planita por porĉiama forigo.",
+    "This account will be permanently deleted in {days} days.": (
+        "Ĉi tiu konto estos porĉiame forigita post {days} tagoj."
+    ),
     "Press back again to exit": "Premu reen denove por eliri",
     # statuses & feed verbs
     "Planned": "Planita",
@@ -3241,6 +3413,8 @@ EO = {
     "Tap to log a rewatch · long-press to see/remove past rewatches": (
         "Tuŝu por registri rerigardon · premu longe por vidi/forigi pasintajn rerigardojn"
     ),
+    "Mark this as finished before rewatching it": "Marku ĉi tion kiel finitan antaŭ ol rerigardi ĝin",
+    "Watch this episode before rewatching it": "Spektu ĉi tiun epizodon antaŭ ol rerigardi ĝin",
     "No rewatches yet": "Ankoraŭ neniuj rerigardoj",
     "Could not load rewatches": "Ne eblis ŝarĝi la rerigardojn",
     "Remove this rewatch": "Forigi ĉi tiun rerigardon",
@@ -3570,6 +3744,7 @@ EO = {
     # premium
     "Premium": "Altkvalita",
     "Verified": "Kontrolita",
+    "Reviewer": "Recenzanto",
     "Active until {date}": "Aktiva ĝis {date}",
     "Not active": "Ne aktiva",
     "Premium unlocks a badge next to your name, profile colors and custom posters.": (
@@ -4010,6 +4185,11 @@ EO = {
     "Sharing images isn't supported on this device": "Kunhavigi bildojn ne funkcias sur ĉi tiu aparato",
     "Film": "Filmo",
     "TV Show": "Televidserio",
+    # per-rewatch rating history dialog
+    "Rating history": "Taksohistorio",
+    "Unrated": "Netaksita",
+    "Could not load rating history": "Ne eblis ŝargi la taksohistorion",
+    "Could not save rating — please try again.": "Ne eblis konservi la takson — bonvolu provi denove.",
 }
 
 # Identity table: every key already IS its own English text, by construction

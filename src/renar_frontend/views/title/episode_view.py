@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/08/20 21:19:06.443863
+Revised: 2026/08/24 09:23:45.752919
 
 Episode detail page: still image, synopsis, guest cast and comments.
 
@@ -25,7 +25,9 @@ from views.title.episode_still_picker import open_episode_still_picker
 from views.title.mark_earlier_dialog import open_mark_earlier_dialog, open_unmark_later_dialog
 from views.title.people_row import build_people_row
 from views.title.rating_dialog import open_rating_dialog
+from views.title.rating_history_dialog import open_rating_history_dialog
 from views.title.rating_widget import clamp_rating, rating_badges_row, rating_icon_button
+from views.title.rewatch_widget import open_rewatch_history_dialog, rewatch_icon_button
 from views.ui import back_button, backdrop_banner, corner_edit_button, loading_row, make_notifier, run_action
 
 _log = logging.getLogger(__name__)
@@ -481,14 +483,48 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                     on_success=on_rewatched,
                 )
 
+            def _refresh_watch_after_history_change():
+                # _ratings_summary (the dict rate_watch_event/delete_rewatch_event
+                # return) is title-scoped, not per-episode — refetch this
+                # episode's own row so rate_btn/check_btn badge pick up whichever
+                # watch-through is now latest, same as title_view.py's analog.
+                try:
+                    episodes_data = api.list_episodes(item_id)
+                    state["watch"] = next(
+                        (
+                            w
+                            for w in episodes_data.get("watched", [])
+                            if w["season"] == season and w["episode"] == episode
+                        ),
+                        None,
+                    )
+                except Exception:
+                    log_api_failure(_log, "could not refresh episode after history change")
+
+            def open_ep_rating_history(e):
+                def on_changed(summary: dict):
+                    _refresh_watch_after_history_change()
+                    refresh_ep_ratings()
+                    if cached["comments"] is not None:
+                        cached["comments"].refresh_my_rating((state["watch"] or {}).get("rating"))
+                    build()
+
+                open_rating_history_dialog(page, api, item_id, ep["name"], season, episode, on_changed)
+
+            def open_ep_rewatch_history(e):
+                def on_changed(summary: dict):
+                    _refresh_watch_after_history_change()
+                    refresh_ep_ratings()
+                    build()
+
+                open_rewatch_history_dialog(page, api, item_id, ep["name"], season, episode, on_changed)
+
             rating = clamp_rating((watch or {}).get("rating"))
             rewatch_count = (watch or {}).get("rewatch_count") or 0
-            # Long-pressing the checkmark once watched logs a rewatch
-            # (badge shows the count), same as the season-list rows — no
-            # separate rewatch icon needed. Tapping it again steps a
-            # rewatched episode down by one instead of fully unwatching it
-            # (see toggle()); only once rewatch_count is back to 0 does a
-            # tap actually unmark the episode.
+            # Long-pressing the checkmark still logs a rewatch too (muscle
+            # memory from before rewatch_btn existed), but rewatch_btn below
+            # is now the discoverable entry point, mirroring the season-list
+            # rows and the title page's own rewatch button.
             unaired = watch is None and is_future_episode(ep.get("air_date"))
             if unaired:
                 check_tooltip = _("Airs on {date}").format(date=format_air_date(ep["air_date"]))
@@ -522,14 +558,36 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             )
             actions_row = [check_btn]
             if watch is not None:
+                # Labeled boxes, same as the film/title-level toolbar buttons
+                # (grade_btn/rewatch_show_btn in title_view.py) — this is a
+                # full page, not a tight list row, so there's no reason to
+                # fall back to the row's bare-icon-no-caption style.
                 actions_row.append(
                     rating_icon_button(
                         rating,
                         tooltip=_("Your rating: {rating}/100").format(rating=rating) if rating else _("Rate"),
                         on_click=rate,
+                        on_long_press=open_ep_rating_history if rewatch_count > 0 else None,
+                        label=str(rating) if rating else _("Rate"),
                     )
                 )
-            controls.append(ft.Row(actions_row, alignment=ft.MainAxisAlignment.START, spacing=0))
+                actions_row.append(
+                    rewatch_icon_button(
+                        rewatch_count,
+                        tooltip=_("Tap to log a rewatch · long-press to see/remove past rewatches"),
+                        on_click=do_rewatch,
+                        on_long_press=open_ep_rewatch_history,
+                        label=_("{n}×").format(n=rewatch_count) if rewatch_count else _("Rewatch"),
+                    )
+                )
+            controls.append(
+                ft.Row(
+                    actions_row,
+                    alignment=ft.MainAxisAlignment.START,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=12,
+                )
+            )
 
         if ep.get("overview"):
             controls += [section(_("Overview")), ft.Text(ep["overview"], size=14)]

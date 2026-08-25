@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.097455
-Revised: 2026/08/13 13:50:36.988210
+Revised: 2026/08/24 12:39:32.215609
 
 Edit profile page: avatar with camera badge, name and email fields.
 """
@@ -124,7 +124,12 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         def on_deleted():
             page.pop_dialog()
-            navigate_safe(page, "/login")
+            # Deletion is deferred (a grace period, not immediate) — the
+            # session stays logged in, so route back to Profile instead of
+            # Login; it reloads fresh from /auth/me and shows the
+            # cancel-deletion banner (see profile_view.py).
+            notify(_("Account scheduled for deletion — you can cancel any time before then"))
+            navigate_safe(page, "/profile")
 
         def do_delete(e):
             if (confirm_tf.value or "").strip() != username:
@@ -133,7 +138,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             run_action(
                 page,
                 api,
-                api.delete_account,
+                api.request_account_deletion,
                 on_error=lambda msg: set_field_error(page, err_text, msg),
                 unreachable_msg=_("Cannot reach server"),
                 on_success=on_deleted,

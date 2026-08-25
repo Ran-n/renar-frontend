@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/03 00:00:00.000000
-Revised: 2026/08/11 09:36:15.568333
+Revised: 2026/08/21 21:43:59.012403
 
 Shared rating gauge controls: draggable semicircle gauge (input) and compact
 read-only arc badges (display).
@@ -647,6 +647,7 @@ def toolbar_icon_button(
 def rating_icon_button(
     user_rating: int | None,
     on_click=None,
+    on_long_press=None,
     tooltip: str | None = None,
     visible: bool = True,
     label: str | None = None,
@@ -660,6 +661,12 @@ def rating_icon_button(
     in-place refresh (`container.content.shapes = make_rating_arc_shapes(v)`);
     when a label is given, the button is rebuilt fresh instead of refreshed
     in place, so no such reference is kept.
+
+    on_long_press: optional handler wired to the underlying toolbar_icon_button
+    — used by the title page to open the per-rewatch rating history dialog on
+    a long-press of the same arc button that rates on a short tap.
     """
     canvas = rating_arc_icon(user_rating)
-    return toolbar_icon_button(canvas, _BTN_W, _BTN_H, label, on_click=on_click, tooltip=tooltip, visible=visible)
+    return toolbar_icon_button(
+        canvas, _BTN_W, _BTN_H, label, on_click=on_click, on_long_press=on_long_press, tooltip=tooltip, visible=visible
+    )

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/08/21 14:16:36.224526
+Revised: 2026/08/24 12:39:31.960438
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -94,6 +94,8 @@ confirm_email_view = _view("auth.confirm_email_view", "confirm_email_view")
 welcome_view = _view("auth.welcome_view", "welcome_view")
 home_view = _view("home.home_view", "home_view")
 library_view = _view("library.library_view", "library_view")
+lists_view = _view("library.lists_view", "lists_view")
+list_detail_view = _view("library.lists_view", "list_detail_view")
 explore_view = _view("home.explore_view", "explore_view")
 upcoming_view = _view("home.upcoming_view", "upcoming_view")
 social_view = _view("social.social_view", "social_view")
@@ -306,6 +308,8 @@ async def main(page: ft.Page):
         "/welcome": welcome_view,
         "/home": home_view,
         "/library": library_view,
+        "/lists": lists_view,
+        "/list-detail": list_detail_view,
         "/explore": explore_view,
         "/upcoming": upcoming_view,
         "/social": social_view,

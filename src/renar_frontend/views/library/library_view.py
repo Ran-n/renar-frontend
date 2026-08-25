@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/08/19 12:15:43.648413
+Revised: 2026/08/24 12:39:32.090068
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -20,6 +20,7 @@ from i18n import get_lang, get_show_original_titles, tr
 from media_labels import SHOW_ENDED_STATUSES, STATUS_TRANSITIONS, TYPE_ICONS, show_facts, status_label
 from share import share_title_card
 from views.lazy_list import fill_chunked
+from views.library.lists_view import open_add_to_list_dialog
 from views.nav import build_navbar
 from views.status_chips import build_status_chip_bar
 from views.ui import handle_401, home_button, make_notifier, open_url, poster_image, run_action
@@ -585,6 +586,15 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 status_ended=status_ended,
             )
 
+        menu_items.append(
+            ft.PopupMenuItem(
+                icon=ft.Icons.PLAYLIST_ADD,
+                content=_("Add to list…"),
+                on_click=lambda e, it=item: open_add_to_list_dialog(
+                    page, api, notify, it["media_type"], it.get("tmdb_id"), shown_title(page, it)
+                ),
+            )
+        )
         menu_items.append(
             ft.PopupMenuItem(
                 icon=ft.Icons.SHARE_OUTLINED,

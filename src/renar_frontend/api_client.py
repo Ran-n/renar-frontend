@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/08/21 14:16:36.045328
+Revised: 2026/08/24 12:39:31.574058
 
 HTTP client for the Renar backend API.
 """
@@ -386,9 +386,15 @@ class ApiClient:
         )
         self.token = data["access_token"]
 
-    def delete_account(self) -> None:
+    def request_account_deletion(self) -> None:
+        """Starts the backend's 30-day-default grace period — does NOT log
+        the session out. The account stays fully usable until the user
+        cancels (cancel_account_deletion) or logs back in later (the backend
+        auto-cancels on login), or the grace period elapses server-side."""
         self._request("DELETE", "/auth/me")
-        self.logout()
+
+    def cancel_account_deletion(self) -> dict:
+        return self._request("POST", "/auth/me/cancel-deletion")
 
     # ---------- media ----------
 
@@ -597,6 +603,16 @@ class ApiClient:
     def delete_rewatch_event(self, item_id: int, event_id: int) -> dict:
         return self._request("DELETE", f"/media/{item_id}/rewatch-events/{event_id}")
 
+    def rate_watch_event(self, item_id: int, event_id: int, rating: int | None) -> dict:
+        """PATCH /media/{item_id}/rewatch-events/{event_id} — set or clear the
+        per-watch-through rating for one rewatch event.  Returns the same
+        _ratings_summary dict shape as rewatch()/undo_rewatch()."""
+        return self._request(
+            "PATCH",
+            f"/media/{item_id}/rewatch-events/{event_id}",
+            json={"rating": rating},
+        )
+
     def title_ratings(self, media_type: str, tmdb_id: int | None, title: str) -> dict:
         params = {"media_type": media_type}
         if tmdb_id:
@@ -790,6 +806,59 @@ class ApiClient:
 
     def unreport_comment(self, comment_id: int) -> None:
         self._request("DELETE", f"/comments/{comment_id}/report")
+
+    # ---------- lists ----------
+
+    def lists(self) -> list[dict]:
+        return self._request("GET", "/lists")
+
+    def create_list(self, name: str) -> dict:
+        return self._request("POST", "/lists", json={"name": name})
+
+    def get_list(self, list_id: int) -> dict:
+        return self._request("GET", f"/lists/{list_id}")
+
+    def rename_list(self, list_id: int, name: str) -> dict:
+        return self._request("PATCH", f"/lists/{list_id}", json={"name": name})
+
+    def delete_list(self, list_id: int) -> None:
+        self._request("DELETE", f"/lists/{list_id}")
+
+    def add_list_item(self, list_id: int, media_type: str, tmdb_id: int | None, title: str) -> dict:
+        payload = {"media_type": media_type, "title": title}
+        if tmdb_id:
+            payload["tmdb_id"] = tmdb_id
+        return self._request("POST", f"/lists/{list_id}/items", json=payload)
+
+    def remove_list_item(self, list_id: int, item_id: int) -> None:
+        self._request("DELETE", f"/lists/{list_id}/items/{item_id}")
+
+    def reorder_list_items(self, list_id: int, item_ids: list[int]) -> dict:
+        return self._request("PUT", f"/lists/{list_id}/items/reorder", json={"item_ids": item_ids})
+
+    # ---------- reviews ----------
+
+    def reviews(self, media_type: str, tmdb_id: int | None, title: str) -> list[dict]:
+        params = {"media_type": media_type}
+        if tmdb_id:
+            params["tmdb_id"] = tmdb_id
+        else:
+            params["title"] = title
+        return self._request("GET", "/media/reviews", params=params)
+
+    def create_review(self, media_type: str, tmdb_id: int | None, title: str, text: str, rating: int) -> dict:
+        params = {"media_type": media_type}
+        if tmdb_id:
+            params["tmdb_id"] = tmdb_id
+        else:
+            params["title"] = title
+        return self._request("POST", "/media/reviews", params=params, json={"text": text, "rating": rating})
+
+    def update_review(self, review_id: int, text: str, rating: int) -> dict:
+        return self._request("PATCH", f"/media/reviews/{review_id}", json={"text": text, "rating": rating})
+
+    def delete_review(self, review_id: int) -> None:
+        self._request("DELETE", f"/media/reviews/{review_id}")
 
     # ---------- notifications ----------
 

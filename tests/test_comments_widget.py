@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 20:30:00.000000
-Revised: 2026/08/21 20:20:39.659561
+Revised: 2026/08/25 14:04:52.077751
 
 Unit tests for the own-comment "more" menu in views/title/comments_widget.py
 — covers the rework from a single-item PopupMenuButton into a direct delete
@@ -48,6 +48,7 @@ def make_comment(**overrides) -> dict:
         "ring_color": None,
         "name_color": None,
         "background": None,
+        "is_reviewer": False,
         "text": "hello",
         "created_at": "2026-08-21T00:00:00",
         "likes": 0,
@@ -89,6 +90,32 @@ def more_menu_of(section: ft.Column):
     body_column = row.controls[1]
     actions_row = body_column.controls[2]
     return actions_row.controls[-1]
+
+
+def author_controls_of(section: ft.Column) -> list:
+    """The username_controls() list (username text + any badge icons) for
+    the first comment tile — same navigation as more_menu_of but stopping
+    at the first header_row control instead of the last."""
+    comments_column = section.controls[1].content
+    tile = comments_column.controls[0]
+    row = tile.content
+    body_column = row.controls[1]
+    header_row = body_column.controls[0]
+    author_container = header_row.controls[0]
+    return author_container.content.controls
+
+
+class TestReviewerBadge:
+    def test_reviewer_gets_badge_icon_next_to_username(self):
+        section, _api, _notify = build(make_comment(is_reviewer=True))
+        controls = author_controls_of(section)
+        assert len(controls) == 2
+        assert controls[1].tooltip == "Reviewer"
+
+    def test_non_reviewer_gets_no_badge_icon(self):
+        section, _api, _notify = build(make_comment(is_reviewer=False))
+        controls = author_controls_of(section)
+        assert len(controls) == 1
 
 
 class TestOwnCommentMenu:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/08/21 14:16:36.315150
+Revised: 2026/08/24 12:39:31.829032
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -238,6 +238,84 @@ def _patch_android_manifest() -> bool:
     if patched == text:
         return False
     manifest.write_text(patched, encoding="utf-8")
+    return True
+
+
+# Google Play wants a signed .aab (`flet build appbundle`), not the debug-
+# signed .apk used for ad-hoc/Telegram distribution — see docs/backlog.md's
+# former "Android release build/signing not set up" entry. Read from the
+# environment rather than a checked-in file: the upload keystore is a real,
+# irreplaceable credential (losing it blocks all future updates to the same
+# Play listing), so it must never land in the repo or in build/flutter
+# (regenerated freely, see _clear_stale_flutter_template's docstring).
+_ANDROID_KEYSTORE_PATH_ENV = "RENAR_ANDROID_KEYSTORE_PATH"
+_ANDROID_KEYSTORE_PASSWORD_ENV = "RENAR_ANDROID_KEYSTORE_PASSWORD"
+_ANDROID_KEY_ALIAS_ENV = "RENAR_ANDROID_KEY_ALIAS"
+_ANDROID_KEY_PASSWORD_ENV = "RENAR_ANDROID_KEY_PASSWORD"
+
+
+def _patch_android_signing_config() -> bool:
+    """Wire a release upload-key signing config into the generated Gradle
+    build script, read from the four RENAR_ANDROID_* env vars above — same
+    "empty = disabled" convention as brevo_api_key/ONESIGNAL_*. A no-op
+    (returns False, build stays debug-signed like every ad-hoc .apk today)
+    when any of the four is unset, so a checkout with no keystore configured
+    keeps building exactly as before.
+
+    Same idempotent-rebuild-trigger contract as _patch_android_manifest()
+    above, and the same reason this can't be a one-off manual edit: `flet
+    build` regenerates build/flutter's Gradle files from its own template on
+    a flet-version bump, `--clear-cache`, or a fresh checkout, silently
+    dropping any hand-patch. Flet's own template ships `// flet: android_
+    signing` / `// flet: end of android_signing` marker comments in
+    build.gradle.kts specifically for a build step like this one to hook —
+    not scraped/guessed formatting, an intentional extension point.
+
+    Deliberately does not write a key.properties file: the four values are
+    read straight from the environment via Kotlin's System.getenv() in the
+    generated signingConfigs block, so no secret ever touches disk under
+    build/flutter (wiped/regenerated freely) or anywhere else in the repo.
+    """
+    if not all(
+        os.environ.get(name)
+        for name in (
+            _ANDROID_KEYSTORE_PATH_ENV,
+            _ANDROID_KEYSTORE_PASSWORD_ENV,
+            _ANDROID_KEY_ALIAS_ENV,
+            _ANDROID_KEY_PASSWORD_ENV,
+        )
+    ):
+        return False
+    gradle_file = Path("build") / "flutter" / "android" / "app" / "build.gradle.kts"
+    try:
+        text = gradle_file.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if 'signingConfigs.getByName("release")' in text:
+        return False  # already patched
+
+    signing_configs_block = (
+        "\n    signingConfigs {\n"
+        '        create("release") {\n'
+        f'            storeFile = System.getenv("{_ANDROID_KEYSTORE_PATH_ENV}")?.let {{ file(it) }}\n'
+        f'            storePassword = System.getenv("{_ANDROID_KEYSTORE_PASSWORD_ENV}")\n'
+        f'            keyAlias = System.getenv("{_ANDROID_KEY_ALIAS_ENV}")\n'
+        f'            keyPassword = System.getenv("{_ANDROID_KEY_PASSWORD_ENV}")\n'
+        "        }\n"
+        "    }\n"
+    )
+    patched = text.replace(
+        "// flet: android_signing \n",
+        f"// flet: android_signing {signing_configs_block}",
+        1,
+    )
+    patched = patched.replace(
+        'signingConfig = signingConfigs.getByName("debug")',
+        'signingConfig = signingConfigs.getByName("release")',
+    )
+    if patched == text:
+        return False
+    gradle_file.write_text(patched, encoding="utf-8")
     return True
 
 
@@ -937,16 +1015,17 @@ def build() -> None:
     startup_screen_patched = _patch_startup_screen()
     loading_page_patched = _patch_loading_page()
     manifest_patched = _patch_android_manifest()
-    if startup_screen_patched or loading_page_patched or manifest_patched:
-        # main.dart/loading_page.dart/AndroidManifest.xml only just got
-        # patched by the calls above (first build ever, or whatever last
-        # invalidated them — a flet-version bump for main.dart, a
-        # flet-version bump repopulating the pub-cache entry for
-        # loading_page.dart, build/flutter getting wiped for the manifest)
-        # — that first build already compiled from the unpatched files, so
-        # rebuild once more now that the patch is in place. A no-op on every
-        # later build: all three patches are idempotent and find nothing
-        # left to change, so this
+    signing_patched = _patch_android_signing_config()
+    if startup_screen_patched or loading_page_patched or manifest_patched or signing_patched:
+        # main.dart/loading_page.dart/AndroidManifest.xml/build.gradle.kts
+        # only just got patched by the calls above (first build ever, or
+        # whatever last invalidated them — a flet-version bump for main.dart,
+        # a flet-version bump repopulating the pub-cache entry for
+        # loading_page.dart, build/flutter getting wiped for the manifest and
+        # Gradle files) — that first build already compiled from the
+        # unpatched files, so rebuild once more now that the patch is in
+        # place. A no-op on every later build: all four patches are
+        # idempotent and find nothing left to change, so this
         # branch is skipped.
         _run_flet_build()
     _verify_android_dependencies_bundled(target_platform, requested_archs)

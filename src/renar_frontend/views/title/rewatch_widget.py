@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/03 00:00:00.000000
-Revised: 2026/08/10 16:01:00.165779
+Revised: 2026/08/24 11:07:30.654215
 
 Rewatch icon button and history dialog — a canvas-drawn tally-mark glyph
 ("bold & chunky" variant: two thick verticals struck through) instead of the
@@ -104,6 +104,14 @@ def open_rewatch_history_dialog(
             list_column.controls = [ft.Text(_("Could not load rewatches"), size=13, color=ft.Colors.ON_SURFACE_VARIANT)]
             page.update()
             return
+        # The first watch-through isn't a rewatch — list_rewatch_events
+        # returns it too (rating_history_dialog needs it, to let the first
+        # watch be rated), but showing it here with a "Remove this rewatch"
+        # delete button let a user delete the record of their very first
+        # watch while the episode/title stayed marked watched. This dialog
+        # is specifically about rewatches, so only show real ones — same
+        # is_initial exclusion _ratings_summary's rewatch_count already uses.
+        events = [ev for ev in events if not ev.get("is_initial")]
         if not events:
             list_column.controls = [ft.Text(_("No rewatches yet"), size=13, color=ft.Colors.ON_SURFACE_VARIANT)]
         else:

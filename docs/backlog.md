@@ -494,18 +494,25 @@ Not yet scheduled. General launch prep (HTTPS, privacy policy, payments,
 hosting) is tracked in renar-backend's `docs/backlog.md`; this is the
 store-packaging half. Domain (`renar.app`) is registered.
 
-- **[Pending manual review] Android release signing needs a real keystore + Play Console account.**
-  The code side is done: `launcher.py`'s `_patch_android_signing_config()`
-  wires `flet build appbundle` to sign with a release upload key read from
-  `RENAR_ANDROID_KEYSTORE_PATH`/`_KEYSTORE_PASSWORD`/`_KEY_ALIAS`/
-  `_KEY_PASSWORD` (see `.env.example` and `docs/design-decisions.md`'s
-  "Android release signing reads the upload keystore from env vars" entry)
-  — a no-op, debug-signed build when those aren't set, same as today.
-  What's left is two real, one-time, user-facing steps this can't do
-  unattended: generating the actual upload keystore (`keytool -genkeypair`)
-  and backing it up somewhere durable outside the repo — losing it blocks
-  all future updates to the same Play listing — and creating the Google
-  Play Console account ($25 one-time), not done yet.
+- **[Blocking for 1.0] Play Console listing not built out yet.** Upload
+  keystore is generated (`keytool -genkeypair`, kept at
+  `renar/secrets/renar-upload.jks`, outside both repos) and `uv run build
+  aab` produces a correctly release-signed `.aab` — verified via `jarsigner
+  -verify -certs` showing the real cert, not the Android Debug one. Play
+  Console developer account is created ($25 paid) but under a personal
+  Google account rather than a `breren.com` one; decided to keep it as-is
+  since the login account is never public — only fixing the account's
+  **Developer name** field to `Breren` matters, and that's a once-per-12-months
+  change so it needs doing before anything else. Still needed: set that
+  Developer name, create the app entry (name Renar), upload the `.aab` to
+  an Internal testing track, and complete the mandatory store-listing
+  pieces — description, screenshots, icon, feature graphic, content rating
+  questionnaire, target audience, data safety form, and a live (non-draft)
+  privacy policy URL on `renar.app`. Also still open: back up
+  `renar-upload.jks` somewhere durable *outside* this machine (password
+  manager attachment, encrypted cloud drive) — the local copy in
+  `renar/secrets/` is a single point of failure, and losing it blocks all
+  future updates to the Play listing permanently.
 
 - **[Future] iOS build has no verified path.** `flet build ipa` needs Xcode, i.e.
   macOS (or a macOS CI runner like Codemagic/GitHub Actions) — not

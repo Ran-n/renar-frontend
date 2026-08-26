@@ -513,11 +513,17 @@ environment via Kotlin's `System.getenv()`, so no secret ever touches disk
 anywhere in the working tree — same "empty = disabled" convention as
 `brevo_api_key`/OneSignal's REST key.
 
-**Not yet done:** generating the actual upload keystore and creating the
-Google Play Console account ($25 one-time) are both real, user-facing steps
-outside this patch's scope — `keytool -genkeypair` produces a credential
-that must be backed up somewhere durable outside this repo before the first
-Play upload, since there's no recovery path if it's lost.
+**Done, outside this patch's scope:** the upload keystore is generated
+(`keytool -genkeypair`, stored at `renar/secrets/renar-upload.jks`, a
+sibling directory to both repos, never inside either working tree) and
+`uv run build aab` — not the raw `flet build aab`, which skips
+`_patch_android_signing_config()` entirely and silently produces a
+debug-signed bundle — has been confirmed to produce a correctly
+release-signed `.aab` via `jarsigner -verify -certs`. The Play Console
+developer account is also created ($25 paid). **Still open:** the local
+`.jks` copy has no durable backup outside this one machine yet — losing it
+before that backup exists would permanently block future updates to the
+Play listing.
 
 ### Desktop Turnstile opens the system browser instead of an inline WebView
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/08/25 13:55:39.477896
+Revised: 2026/08/27 10:00:02.333160
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -535,6 +535,18 @@ def avatar(user: dict, radius: int, api=None) -> object:
 
     src = api.image_src(user.get("avatar")) if api else None
     if src:
+        # Same disk-cache-first pattern as views/ui.py's poster_image() —
+        # avatars are hash-named (`/images/<hash>`, immutable per hash, same
+        # as a poster URL) but rendered everywhere a username shows
+        # (comments, reviews, profile, social lists), so an uncached avatar
+        # was re-fetched over the network far more often than a poster is.
+        from image_disk_cache import cached_path, warm
+
+        local = cached_path(src)
+        if local is not None:
+            src = str(local)
+        else:
+            warm(src)
         d = radius * 2
         pic = ft.Container(
             content=ft.Image(src=src, width=d, height=d, fit=ft.BoxFit.COVER),
@@ -731,6 +743,15 @@ def profile_header_stack(user: dict, api, foreground, padding=None) -> object:
             padding=padding,
             alignment=ft.Alignment.CENTER,
         )
+
+    # Same disk-cache-first pattern as avatar()/views/ui.py's poster_image().
+    from image_disk_cache import cached_path, warm
+
+    local = cached_path(src)
+    if local is not None:
+        src = str(local)
+    else:
+        warm(src)
 
     # The scrim is always dark, so force theme-role colours used by the
     # foreground to light, scrim-safe values instead of whatever the app's

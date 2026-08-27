@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.356981
-Revised: 2026/07/18 17:21:02.310831
+Revised: 2026/08/27 10:00:02.245769
 
 Horizontally scrolling row of person cards (photo + name + role).
 
@@ -13,6 +13,7 @@ star section, so the layout only exists in one place.
 import flet as ft
 
 from api_client import ApiClient
+from image_disk_cache import cached_path, warm
 
 CARD_HEIGHT = 132
 
@@ -21,6 +22,17 @@ def build_people_row(people: list[dict], api: ApiClient) -> ft.Container:
     cards = []
     for p in people:
         src = api.poster_src(p.get("profile_url"))
+        if src:
+            # Same disk-cache-first pattern as views/ui.py's poster_image() —
+            # a cast/crew row re-renders every time its title/episode page is
+            # opened, so an uncached photo re-fetched over the network on
+            # every visit was the one poster-like image in the app that
+            # never got the persistent-cache treatment.
+            local = cached_path(src)
+            if local is not None:
+                src = str(local)
+            else:
+                warm(src)
         photo = (
             ft.Container(
                 content=ft.Image(src=src, width=64, height=64, fit=ft.BoxFit.COVER),

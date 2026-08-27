@@ -13,3 +13,4 @@ storage/
 
 # synchronous splash color cache written at runtime (see themes.py)
 .splash_colors.json
+.coverage

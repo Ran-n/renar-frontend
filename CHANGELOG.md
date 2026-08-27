@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/08/25 14:43:33.017509 )
+[//]: # (+ Revised: 	2026/08/27 10:39:16.534278 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.20.0] - 2026-08-27
+
+### Added
+
+- Multi-session data sync: `main.py`'s SSE listener now dispatches
+  `library_changed`/`comment_changed`/`notification_changed` events (in
+  addition to the existing `settings_changed`) to `page.reload_views()`,
+  gated to whichever route actually shows that data
+  (`/library`+`/home`, `/notifications`, `/title`) — see renar-backend's
+  matching new `events.publish` call sites.
+
+### Fixed
+
+- Image caching gap closed: avatars/profile backgrounds
+  (`branding.avatar`/`background`) and cast/crew photos
+  (`views/title/people_row.py`) now go through the same disk-cache-first
+  path (`image_disk_cache.cached_path`/`warm`) `views/ui.py`'s
+  `poster_image()` already used, instead of hitting the network on every
+  render.
+
+### Testing
+
+- `pytest-cov` wired in for the first time (`[tool.coverage]` in
+  `pyproject.toml`) — first real branch-coverage baseline: 16%.
+- New property tests for `media_labels.format_air_date`,
+  `episode_air_status_fact`, `upcoming_fact`, `show_years_fact`
+  (`tests/test_property.py`).
 
 ## [0.19.0] - 2026-08-25
 

@@ -1,6 +1,6 @@
 [project]
 name = "renar-frontend"
-version = "0.19.0"
+version = "0.20.0"
 description = "Flet app (desktop, web and mobile) for Renar — your personal media tracker."
 readme = "README.md"
 authors = [{ name = "Ran#" }]
@@ -44,6 +44,7 @@ desktop = ["flet[all]==0.85.*"]
 # project.dependencies) never sees it.
 dev = [
     "pytest>=8",
+    "pytest-cov>=5",
     "hypothesis>=6.100",
     "bandit>=1.7",
     "pip-audit>=2.7",
@@ -189,6 +190,16 @@ markers = [
 # Select them explicitly: `pytest -m integration`, `pytest -m ui`, or
 # `pytest -m "integration or ui or visual" tests/integration`.
 addopts = "-m \"not integration and not ui and not visual and not security\""
+
+[tool.coverage.run]
+source = ["src/renar_frontend"]
+branch = true
+
+[tool.coverage.report]
+# Baseline measurement per docs/backlog.md's Testing entry — no threshold
+# enforced yet. Run: `pytest --cov --cov-report=term-missing`.
+show_missing = true
+skip_empty = true
 
 [tool.bandit]
 # Project-wide false-positive categories, not per-line suppressions —

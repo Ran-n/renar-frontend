@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/08/25 13:58:11.036437 )
+[//]: # (+ Revised: 	2026/08/27 10:12:34.316161 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -49,27 +49,27 @@ done/fixed — the historical record lives in git history, CHANGELOG.md, and
     entry (schema validation is a backend-side fix — `app.openapi()`'s
     response models — that this repo's contract test would then check
     against).
-  - **Property**: only two pure functions covered
-    (`media_labels.is_future_episode`, `api_client._tmdb_resize`). Every
+  - **Property**: covers `media_labels.is_future_episode`,
+    `api_client._tmdb_resize`, `media_labels.format_air_date`,
+    `episode_air_status_fact`, `upcoming_fact`, and `show_years_fact`. Every
     other pure/validation-ish function in the codebase (i18n placeholder
-    handling, `media_labels`'s other fact-builders, `image_meta`,
-    `share_image`) has no property coverage.
-  - **Unit/integration**: coverage exists per-module (`tests/test_*.py`)
-    but has never been measured — no `coverage.py`/branch-coverage number
-    exists to point at. "Every letter of code must be tested" needs that
-    measurement first (`pytest --cov`) to know what's actually missing,
-    not an assumption from file-per-module existence. Views in particular
-    are largely untested beyond what integration/E2E incidentally
-    exercises — see `../manual-checks.md` for what's currently only
-    checked by hand.
+    handling, `media_labels`'s remaining fact-builders — `show_status_fact`,
+    `season_run_fact`, `show_facts` — `image_meta`, `share_image`) still has
+    no property coverage.
+  - **Unit/integration**: coverage exists per-module (`tests/test_*.py`).
+    First real baseline now measured (`pytest --cov`, default marker set):
+    **16% branch coverage** — confirms the suspicion that file-per-module
+    existence doesn't mean real coverage; views in particular are largely
+    untested beyond what integration/E2E incidentally exercises (`title_view.py`,
+    `episode_view.py`, most of `stats/`, and several dialogs sit at 0%) —
+    see `../manual-checks.md` for what's currently only checked by hand.
   - **Visual**: one baseline (`test_visual.py`'s boot screen). No visual
     regression coverage for Library/Explore/Title/Profile/Stats layouts,
     dark/light theme variants, or any premium color customization.
 
   Getting to "full coverage, all test types, 100%" means, in rough order:
-  run `pytest --cov` to get a real branch-coverage baseline; write the
-  missing unit tests for view logic that isn't already covered
-  incidentally; script one E2E journey per major feature, reusing
+  write the missing unit tests for view logic that isn't already covered
+  incidentally (16% → meaningfully higher); script one E2E journey per major feature, reusing
   `test_e2e_journey.py`'s pixel-coordinate/API-assertion pattern; add a
   visual baseline per major screen (not just boot); extend property tests
   to the rest of `media_labels.py` and `i18n`. Coordinate the contract-test
@@ -112,9 +112,18 @@ done/fixed — the historical record lives in git history, CHANGELOG.md, and
     letting the default hand back everything.
 
   `library_view.py` already paginated (`_PAGE_SIZE = 60`, matches the
-  backend's new default) and needed no change. The rest of this item —
-  skeleton/cached-first rendering, request batching, image caching — is
-  still open.
+  backend's new default) and needed no change.
+
+  **Also done:** image caching's remaining gap is closed — `poster_image()`
+  (`views/ui.py`) was already disk-cache-first, but avatars/profile
+  backgrounds (`branding.avatar`/`background`) and cast/crew photos
+  (`views/title/people_row.py`) went straight to the network on every
+  render since they didn't call `image_disk_cache`. All three now check
+  `cached_path()` first and `warm()` on a miss, same as posters.
+
+  Still open: skeleton/cached-first rendering for view loads that block
+  synchronously on an API round trip before showing anything, and request
+  batching for any remaining per-item network calls.
 
   **Also done:** several per-item actions that used to trigger a second
   full list refetch now repaint locally from the mutating call's own

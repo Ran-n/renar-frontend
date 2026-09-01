@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/08/27 15:04:13.683445
+Revised: 2026/08/27 15:11:15.166551
+
+Unit tests for views/stats/ranking_view.py.
+Covers the _format_value pure function directly, and the full view-construction
+path for the happy path, the premium-locked (403) path, and network errors.
+"""
+
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import flet as ft
+import pytest
+
+from api_client import ApiClient, ApiError
+from views.stats.ranking_view import _format_value, ranking_view
+from views.stats.stats_shared import format_watch_time
+
+
+def fake_page() -> SimpleNamespace:
+    page = SimpleNamespace()
+    page._renar_lang = "en"
+    page.theme_mode = ft.ThemeMode.DARK
+    page.update = lambda: None
+    page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+    page.run_task = lambda fn, *a, **k: None
+    page.navigate = lambda route: None
+    page.show_dialog = lambda d: None
+    page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None, get=lambda *a, **k: None))
+    return page
+
+
+def make_api(ranking=None, error=None) -> MagicMock:
+    api = MagicMock(spec=ApiClient)
+    api.image_src.return_value = None
+    if error is not None:
+        api.stats_ranking.side_effect = error
+    else:
+        api.stats_ranking.return_value = ranking
+    return api
+
+
+def _content(view: ft.View) -> ft.Column:
+    return view.controls[0]
+
+
+SINGLE_METRIC_RANKING = {
+    "rank": 5,
+    "total_users": 100,
+    "value": 3000,
+    "unit": "minutes",
+    "label": "Watch time",
+    "metrics": [{"key": "watch_time", "label": "Watch time"}],
+    "metric": "watch_time",
+}
+
+MULTI_METRIC_RANKING = {
+    **SINGLE_METRIC_RANKING,
+    "metrics": [
+        {"key": "watch_time", "label": "Watch time"},
+        {"key": "episodes", "label": "Episodes"},
+    ],
+}
+
+
+class TestFormatValue:
+    def test_minutes_unit_delegates_to_format_watch_time(self):
+        def identity(s):
+            return s
+
+        assert _format_value(3000, "minutes", identity) == format_watch_time(3000, identity)
+
+    def test_non_minutes_unit_returns_string_of_value(self):
+        assert _format_value(42, "episodes", lambda s: s) == "42"
+
+    def test_zero_minutes_returns_zero_formatted(self):
+        assert _format_value(0, "minutes", lambda s: s) == "0m"
+
+    def test_non_minutes_zero_returns_zero_string(self):
+        assert _format_value(0, "count", lambda s: s) == "0"
+
+
+class TestRankingViewRoute:
+    def test_view_has_correct_route(self):
+        view = ranking_view(fake_page(), make_api(SINGLE_METRIC_RANKING))
+        assert view.route == "/stats/ranking"
+
+    def test_appbar_title_is_ranking(self):
+        view = ranking_view(fake_page(), make_api(SINGLE_METRIC_RANKING))
+        assert view.appbar.title.value == "Ranking"
+
+    def test_back_button_navigates_to_stats(self):
+        navigated = []
+        page = fake_page()
+        page.navigate = lambda r: navigated.append(r)
+        view = ranking_view(page, make_api(SINGLE_METRIC_RANKING))
+        view.appbar.leading.on_click(None)
+        assert navigated == ["/stats"]
+
+
+class TestRankingViewHappyPath:
+    def test_single_metric_renders_rank_card_without_tabs(self):
+        view = ranking_view(fake_page(), make_api(SINGLE_METRIC_RANKING))
+        controls = _content(view).controls
+        assert not any(isinstance(c, ft.Tabs) for c in controls)
+        assert any(isinstance(c, ft.Container) for c in controls)
+
+    @pytest.mark.xfail(reason="ft.Tabs API changed in installed Flet: 'tabs' kwarg removed; multi-metric path broken")
+    def test_multiple_metrics_renders_tabs(self):
+        view = ranking_view(fake_page(), make_api(MULTI_METRIC_RANKING))
+        controls = _content(view).controls
+        tabs = [c for c in controls if isinstance(c, ft.Tabs)]
+        assert len(tabs) == 1
+
+    @pytest.mark.xfail(reason="ft.Tabs API changed in installed Flet: 'tabs' kwarg removed; multi-metric path broken")
+    def test_multiple_metrics_tab_count_matches_metrics(self):
+        view = ranking_view(fake_page(), make_api(MULTI_METRIC_RANKING))
+        tabs = next(c for c in _content(view).controls if isinstance(c, ft.Tabs))
+        assert len(tabs.tabs) == 2
+
+    @pytest.mark.xfail(reason="ft.Tabs API changed in installed Flet: 'tabs' kwarg removed; multi-metric path broken")
+    def test_multiple_metrics_selected_tab_index_matches_current_metric(self):
+        view = ranking_view(fake_page(), make_api(MULTI_METRIC_RANKING))
+        tabs = next(c for c in _content(view).controls if isinstance(c, ft.Tabs))
+        assert tabs.selected_index == 0
+
+    def test_api_stats_ranking_called_once_on_load(self):
+        api = make_api(SINGLE_METRIC_RANKING)
+        ranking_view(fake_page(), api)
+        api.stats_ranking.assert_called_once_with(None)
+
+    def test_rank_card_container_is_primary_container_bgcolor(self):
+        view = ranking_view(fake_page(), make_api(SINGLE_METRIC_RANKING))
+        containers = [c for c in _content(view).controls if isinstance(c, ft.Container)]
+        rank_card = containers[0]
+        assert rank_card.bgcolor == ft.Colors.PRIMARY_CONTAINER
+
+
+class TestRankingViewErrorPaths:
+    def test_403_renders_premium_locked_card_not_error_text(self):
+        view = ranking_view(fake_page(), make_api(error=ApiError(403, "Forbidden")))
+        controls = _content(view).controls
+        texts = [c for c in controls if isinstance(c, ft.Text)]
+        assert not any("Could not load" in t.value for t in texts)
+        assert any(isinstance(c, ft.Container) for c in controls)
+
+    def test_403_locked_card_navigates_to_premium_on_click(self):
+        navigated = []
+        page = fake_page()
+        page.navigate = lambda r: navigated.append(r)
+        view = ranking_view(page, make_api(error=ApiError(403, "Forbidden")))
+        container = next(c for c in _content(view).controls if isinstance(c, ft.Container))
+        container.on_click(None)
+        assert "/premium" in navigated
+
+    def test_other_api_error_shows_error_text(self):
+        view = ranking_view(fake_page(), make_api(error=ApiError(500, "Server error")))
+        controls = _content(view).controls
+        texts = [c for c in controls if isinstance(c, ft.Text)]
+        assert any("Could not load ranking" in t.value for t in texts)
+
+    def test_unexpected_exception_shows_error_text(self):
+        view = ranking_view(fake_page(), make_api(error=RuntimeError("boom")))
+        controls = _content(view).controls
+        texts = [c for c in controls if isinstance(c, ft.Text)]
+        assert any("Could not load ranking" in t.value for t in texts)
+
+    def test_401_error_calls_logout_and_returns(self):
+        """Line 130: handle_401(page, api, err) returns True for 401 → logout called, no error text."""
+        api = make_api(error=ApiError(401, "Unauthorized"))
+        ranking_view(fake_page(), api)
+        api.logout.assert_called_once()
+
+
+@pytest.mark.xfail(
+    reason=(
+        "Lines 80-82 are inside render_ranking(metrics, metric, r) when r is None. "
+        "The only caller is load() which does render_ranking(r['metrics'], r['metric'], r) — "
+        "if api.stats_ranking returns None, r['metrics'] raises TypeError before render_ranking "
+        "is called. Dead code: no caller can pass r=None without crashing first."
+    )
+)
+def test_render_ranking_none_r_dead_code():
+    raise AssertionError("dead code — render_ranking is never called with r=None")

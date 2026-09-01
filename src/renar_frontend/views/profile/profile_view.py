@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/08/24 12:39:32.340596
+Revised: 2026/08/27 15:11:57.906004
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -514,7 +514,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
                 bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ERROR),
-                border=ft.border.all(1, ft.Colors.with_opacity(0.35, ft.Colors.ERROR)),
+                border=ft.Border.all(1, ft.Colors.with_opacity(0.35, ft.Colors.ERROR)),
                 border_radius=12,
                 padding=12,
             )

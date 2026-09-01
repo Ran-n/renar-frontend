@@ -160,3 +160,72 @@ class TestEmptyAndErrorStates:
         notify = MagicMock()
         section = build_reviews(page, api, notify, "film", 949, "Heat", can_review=False)
         assert "Could not load reviews" in str(reviews_column(section).controls)
+
+    def test_multiple_reviews_have_dividers_between_them(self):
+        section, *_ = build([make_review(id=1), make_review(id=2)], can_review=False)
+        col = reviews_column(section)
+        dividers = [c for c in col.controls if isinstance(c, ft.Divider)]
+        assert len(dividers) == 1
+
+
+class TestComposerOpenNew:
+    def test_write_a_review_button_opens_composer_dialog(self):
+        section, api, notify, page = build([], can_review=True)
+        btn = composer_row(section).controls[0]
+        btn.on_click(None)
+        assert len(page._dialogs) == 1
+        assert isinstance(page._dialogs[0], ft.AlertDialog)
+
+
+class TestOwnReviewComposerActions:
+    def _open_composer_for_existing(self):
+        rv = make_review(mine=True, id=5, rating=80, text="A great film")
+        section, api, notify, page = build([rv], can_review=True)
+        menu = tile_menu(section)
+        edit_btn = menu.controls[0]
+        edit_btn.on_click(None)
+        dialog = page._dialogs[-1]
+        return page, dialog, api
+
+    def test_edit_opens_dialog_with_write_a_review_in_title(self):
+        page, dialog, api = self._open_composer_for_existing()
+        assert isinstance(dialog, ft.AlertDialog)
+
+    def test_save_calls_update_review_and_reloads(self):
+        page, dialog, api = self._open_composer_for_existing()
+        save_btn = dialog.actions[0]
+        text_field = dialog.content.controls[1]
+        text_field.value = "Updated review text"
+        save_btn.on_click(None)
+        api.update_review.assert_called_once()
+
+    def test_save_with_empty_text_does_not_call_api(self):
+        page, dialog, api = self._open_composer_for_existing()
+        save_btn = dialog.actions[0]
+        text_field = dialog.content.controls[1]
+        text_field.value = "   "
+        save_btn.on_click(None)
+        api.update_review.assert_not_called()
+
+    def test_composer_close_button_pops_dialog(self):
+        page, dialog, api = self._open_composer_for_existing()
+        title_row = dialog.title
+        close_btn = next(c for c in title_row.controls if isinstance(c, ft.IconButton))
+        close_btn.on_click(None)
+        assert len(page._dialogs) == 0
+
+
+class TestOpenAuthor:
+    def test_clicking_author_name_opens_user_profile(self):
+        from unittest.mock import patch as _patch
+
+        rv = make_review(mine=False, user_id=77)
+        section, api, notify, page = build([rv])
+        container = reviews_column(section).controls[0]
+        row = container.content
+        body_column = row.controls[1]
+        header_row = body_column.controls[0]
+        author_container = header_row.controls[0]
+        with _patch("views.title.reviews_widget.open_user_profile") as mock_open:
+            author_container.on_click(None)
+            mock_open.assert_called_once_with(page, 77)

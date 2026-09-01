@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 00:00:00.000000
-Revised: 2026/07/17 10:14:41.960454
+Revised: 2026/08/29 17:18:36.948003
 
 Tests for pure arithmetic helpers in image_position_dialog:
   _clamp, _compute_display, _compute_crop.
@@ -12,10 +12,13 @@ crop-rect math that runs on the image's pixel dimensions.
 """
 
 import math
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
+import flet as ft
 import pytest
 
-from views.image_position_dialog import FRAME_WIDTH, _clamp, _compute_crop, _compute_display
+from views.image_position_dialog import FRAME_WIDTH, _clamp, _compute_crop, _compute_display, open_position_dialog
 
 # ---------------------------------------------------------------------------
 # _clamp
@@ -213,3 +216,139 @@ def test_compute_crop_backdrop_aspect():
     assert 0 < crop["w"] <= 1.0
     assert 0 < crop["h"] <= 1.0
     assert math.isclose(crop["x"] + crop["w"], 1.0 - crop["x"], abs_tol=1e-6) or crop["x"] + crop["w"] <= 1.0 + 1e-9
+
+
+# ---------------------------------------------------------------------------
+# open_position_dialog — early returns and dialog construction
+# ---------------------------------------------------------------------------
+
+
+def _fake_page():
+    dialogs = []
+    p = SimpleNamespace()
+    p._renar_lang = "en"
+    p._dialogs = dialogs
+    p.show_dialog = lambda d: dialogs.append(d)
+    p.pop_dialog = lambda: dialogs.pop() if dialogs else None
+    return p
+
+
+def _open(img_w=1920, img_h=1080, aspect=1.0, circular=False, avatar_overlay=False):
+    page = _fake_page()
+    raw = b"fake_image_bytes"
+    on_confirm = MagicMock()
+    with patch("views.image_position_dialog.image_size", return_value=(img_w, img_h)):
+        open_position_dialog(
+            page, raw, aspect, on_confirm, lambda s: s, circular=circular, avatar_overlay=avatar_overlay
+        )
+    return page, raw, on_confirm
+
+
+class TestOpenPositionDialogEarlyReturns:
+    def test_image_size_none_calls_confirm_with_none_crop(self):
+        page = _fake_page()
+        raw = b"bad"
+        on_confirm = MagicMock()
+        with patch("views.image_position_dialog.image_size", return_value=None):
+            open_position_dialog(page, raw, 1.0, on_confirm, lambda s: s)
+        on_confirm.assert_called_once_with(raw, None)
+        assert len(page._dialogs) == 0
+
+    def test_zero_width_calls_confirm_with_none_crop(self):
+        page = _fake_page()
+        raw = b"bad"
+        on_confirm = MagicMock()
+        with patch("views.image_position_dialog.image_size", return_value=(0, 100)):
+            open_position_dialog(page, raw, 1.0, on_confirm, lambda s: s)
+        on_confirm.assert_called_once_with(raw, None)
+
+    def test_zero_height_calls_confirm_with_none_crop(self):
+        page = _fake_page()
+        raw = b"bad"
+        on_confirm = MagicMock()
+        with patch("views.image_position_dialog.image_size", return_value=(100, 0)):
+            open_position_dialog(page, raw, 1.0, on_confirm, lambda s: s)
+        on_confirm.assert_called_once_with(raw, None)
+
+    def test_exact_aspect_match_skips_dialog(self):
+        # 280x280 into 1.0 aspect → max_off_x and max_off_y both < 1 → no pan
+        page = _fake_page()
+        raw = b"ok"
+        on_confirm = MagicMock()
+        with patch("views.image_position_dialog.image_size", return_value=(280, 280)):
+            open_position_dialog(page, raw, 1.0, on_confirm, lambda s: s)
+        on_confirm.assert_called_once_with(raw, None)
+        assert len(page._dialogs) == 0
+
+
+class TestOpenPositionDialogConstruction:
+    def test_pannable_image_shows_alert_dialog(self):
+        page, _, on_confirm = _open()
+        assert len(page._dialogs) == 1
+        assert isinstance(page._dialogs[0], ft.AlertDialog)
+        on_confirm.assert_not_called()
+
+    def test_dialog_has_two_actions(self):
+        page, _, _ = _open()
+        dialog = page._dialogs[0]
+        assert len(dialog.actions) == 2
+
+    def test_plain_frame_stack_has_one_child(self):
+        page, _, _ = _open()
+        dialog = page._dialogs[0]
+        frame = dialog.content.controls[1]
+        stack = frame.content.content
+        assert len(stack.controls) == 1
+
+    def test_circular_overlay_adds_mask_child(self):
+        page, _, _ = _open(circular=True)
+        dialog = page._dialogs[0]
+        frame = dialog.content.controls[1]
+        stack = frame.content.content
+        assert len(stack.controls) == 2
+
+    def test_avatar_overlay_adds_person_marker_child(self):
+        page, _, _ = _open(avatar_overlay=True)
+        dialog = page._dialogs[0]
+        frame = dialog.content.controls[1]
+        stack = frame.content.content
+        assert len(stack.controls) == 2
+
+    def test_cancel_pops_dialog_without_calling_confirm(self):
+        page, raw, on_confirm = _open()
+        dialog = page._dialogs[0]
+        cancel_btn = dialog.actions[0]
+        assert cancel_btn.icon == ft.Icons.CLOSE
+        cancel_btn.on_click(None)
+        assert len(page._dialogs) == 0
+        on_confirm.assert_not_called()
+
+    def test_save_calls_confirm_with_crop_and_pops_dialog(self):
+        page, raw, on_confirm = _open()
+        dialog = page._dialogs[0]
+        save_btn = dialog.actions[1]
+        assert save_btn.icon == ft.Icons.CHECK
+        save_btn.on_click(None)
+        on_confirm.assert_called_once()
+        args = on_confirm.call_args[0]
+        assert args[0] is raw
+        crop = args[1]
+        assert set(crop.keys()) == {"x", "y", "w", "h"}
+        assert len(page._dialogs) == 0
+
+    def test_pan_update_with_delta_adjusts_offset(self):
+        page, _, _ = _open()
+        dialog = page._dialogs[0]
+        frame = dialog.content.controls[1]
+        gesture = frame.content
+        event = SimpleNamespace(local_delta=SimpleNamespace(x=10.0, y=5.0))
+        with patch.object(ft.Control, "update", lambda self, *a, **k: None):
+            gesture.on_pan_update(event)
+
+    def test_pan_update_with_none_delta_is_noop(self):
+        page, _, _ = _open()
+        dialog = page._dialogs[0]
+        frame = dialog.content.controls[1]
+        gesture = frame.content
+        event = SimpleNamespace(local_delta=None)
+        gesture.on_pan_update(event)

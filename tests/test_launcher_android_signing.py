@@ -116,3 +116,18 @@ def test_noop_when_gradle_file_does_not_exist(gradle_path, monkeypatch):
     # file itself was never written — matches a fresh checkout before the
     # first-ever `flet build` has generated anything under build/flutter.
     assert _patch_android_signing_config() is False
+
+
+def test_noop_when_signing_marker_not_found(gradle_path, monkeypatch):
+    # Defensive path: all env vars set, file exists, not already patched, but
+    # neither the "// flet: android_signing \n" block marker nor the
+    # getByName("debug") marker is present (e.g. a future flet template that
+    # dropped those extension points). Both replace() calls are no-ops so
+    # patched == text and False is returned without writing.
+    for name, value in _ENV_VARS.items():
+        monkeypatch.setenv(name, value)
+    gradle_path.write_text(
+        "android {\n    buildTypes { release { /* no signing here */ } }\n}\n",
+        encoding="utf-8",
+    )
+    assert _patch_android_signing_config() is False

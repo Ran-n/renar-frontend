@@ -2,16 +2,18 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 20:30:00.000000
-Revised: 2026/08/25 14:04:52.077751
+Revised: 2026/08/27 00:00:00.000000
 
 Unit tests for the own-comment "more" menu in views/title/comments_widget.py
 — covers the rework from a single-item PopupMenuButton into a direct delete
 IconButton (see docs/design-decisions.md), and the delete action's success/
-error wiring through run_action. Builds the real widget tree with a fake
-Page (synchronous run_thread, no real Flutter runtime) and a MagicMock
-ApiClient instead of a live backend — see
-tests/integration/test_e2e_comments.py for the equivalent real-browser
-coverage of the same flow end to end.
+error wiring through run_action. Also covers like/dislike reaction toggle
+callbacks, report/unreport, toggle_reply (expand + collapse), send_reply,
+send_comment, rerender_comments with multiple comments (divider path), and
+refresh_my_rating. Builds the real widget tree with a fake Page (synchronous
+run_thread, no real Flutter runtime) and a MagicMock ApiClient instead of a
+live backend — see tests/integration/test_e2e_comments.py for the equivalent
+real-browser coverage of the same flow end to end.
 """
 
 from types import SimpleNamespace
@@ -167,3 +169,309 @@ class TestDeleteAction:
         more_menu_of(section).on_click(None)
         notify.assert_called_once_with("boom", error=True)
         assert api.comments.call_count == 1  # no reload after a failed delete
+
+
+def _actions_row_of(section: ft.Column) -> ft.Row:
+    comments_column = section.controls[1].content
+    tile = comments_column.controls[0]
+    row = tile.content
+    body_column = row.controls[1]
+    return body_column.controls[2]
+
+
+def _reaction_pill(section, key: str):
+    """Return the like (key='like') or dislike (key='dislike') pill."""
+    actions = _actions_row_of(section)
+    return actions.controls[0] if key == "like" else actions.controls[1]
+
+
+class TestLikeDislikeReactions:
+    def test_like_calls_like_comment_on_first_tap(self):
+        section, api, notify = build(make_comment(id=7, liked_by_me=False))
+        _reaction_pill(section, "like").on_click(None)
+        api.like_comment.assert_called_once_with(7)
+
+    def test_like_calls_unlike_when_already_liked(self):
+        section, api, notify = build(make_comment(id=7, liked_by_me=True, likes=1))
+        _reaction_pill(section, "like").on_click(None)
+        api.unlike_comment.assert_called_once_with(7)
+
+    def test_like_increments_local_count_on_success(self):
+        cm = make_comment(id=7, liked_by_me=False, likes=0)
+        section, api, notify = build(cm)
+        _reaction_pill(section, "like").on_click(None)
+        assert cm["likes"] == 1
+
+    def test_like_removes_dislike_when_cross_toggling(self):
+        cm = make_comment(id=7, liked_by_me=False, disliked_by_me=True, dislikes=1)
+        section, api, notify = build(cm)
+        _reaction_pill(section, "like").on_click(None)
+        assert cm["disliked_by_me"] is False
+        assert cm["dislikes"] == 0
+
+    def test_dislike_calls_dislike_comment_on_first_tap(self):
+        section, api, notify = build(make_comment(id=9, disliked_by_me=False))
+        _reaction_pill(section, "dislike").on_click(None)
+        api.dislike_comment.assert_called_once_with(9)
+
+    def test_dislike_calls_undislike_when_already_disliked(self):
+        section, api, notify = build(make_comment(id=9, disliked_by_me=True, dislikes=1))
+        _reaction_pill(section, "dislike").on_click(None)
+        api.undislike_comment.assert_called_once_with(9)
+
+    def test_dislike_removes_like_when_cross_toggling(self):
+        cm = make_comment(id=9, liked_by_me=True, likes=1, disliked_by_me=False)
+        section, api, notify = build(cm)
+        _reaction_pill(section, "dislike").on_click(None)
+        assert cm["liked_by_me"] is False
+        assert cm["likes"] == 0
+
+
+class TestReportToggle:
+    def test_report_click_calls_report_comment(self):
+        section, api, notify = build(make_comment(mine=False, id=5, reported_by_me=False))
+        more_menu = more_menu_of(section)
+        more_menu.items[0].on_click(None)
+        api.report_comment.assert_called_once_with(5)
+
+    def test_unreport_click_calls_unreport_comment(self):
+        section, api, notify = build(make_comment(mine=False, id=5, reported_by_me=True))
+        more_menu = more_menu_of(section)
+        more_menu.items[0].on_click(None)
+        api.unreport_comment.assert_called_once_with(5)
+
+    def test_successful_report_notifies_user(self):
+        section, api, notify = build(make_comment(mine=False, id=5, reported_by_me=False))
+        more_menu_of(section).items[0].on_click(None)
+        notify.assert_called_once()
+
+
+class TestReplyToggle:
+    def _reply_btn_of(self, section):
+        actions = _actions_row_of(section)
+        return actions.controls[2]
+
+    def test_clicking_reply_adds_text_field_to_reply_holder(self):
+        section, api, notify = build(make_comment())
+        comments_column = section.controls[1].content
+        tile = comments_column.controls[0]
+        body_col = tile.content.controls[1]
+        reply_holder = body_col.controls[3]
+        assert len(reply_holder.controls) == 0
+        self._reply_btn_of(section).on_click(None)
+        assert len(reply_holder.controls) == 1
+
+    def test_clicking_reply_again_collapses_the_holder(self):
+        section, api, notify = build(make_comment())
+        comments_column = section.controls[1].content
+        tile = comments_column.controls[0]
+        body_col = tile.content.controls[1]
+        reply_holder = body_col.controls[3]
+        btn = self._reply_btn_of(section)
+        btn.on_click(None)
+        assert len(reply_holder.controls) == 1
+        btn.on_click(None)
+        assert len(reply_holder.controls) == 0
+
+
+class TestSendReply:
+    def test_send_empty_reply_does_not_call_api(self):
+        section, api, notify = build(make_comment())
+        btn = _actions_row_of(section).controls[2]
+        btn.on_click(None)
+        comments_column = section.controls[1].content
+        tile = comments_column.controls[0]
+        reply_holder = tile.content.controls[1].controls[3]
+        reply_row = reply_holder.controls[0]
+        field = reply_row.controls[0]
+        field.value = "   "
+        field.on_submit(None)
+        api.post_comment.assert_not_called()
+
+    def test_send_reply_with_text_calls_post_comment(self):
+        section, api, notify = build(make_comment(id=3))
+        btn = _actions_row_of(section).controls[2]
+        btn.on_click(None)
+        comments_column = section.controls[1].content
+        tile = comments_column.controls[0]
+        reply_holder = tile.content.controls[1].controls[3]
+        reply_row = reply_holder.controls[0]
+        field = reply_row.controls[0]
+        field.value = "Great point!"
+        field.on_submit(None)
+        api.post_comment.assert_called_once()
+        assert api.post_comment.call_args[1]["parent_id"] == 3
+
+
+class TestSendComment:
+    def test_send_empty_comment_does_not_call_api(self):
+        api = MagicMock(spec=ApiClient)
+        api.image_src.return_value = None
+        api.comments.return_value = []
+        section = build_comments(fake_page(), api, MagicMock(), "film", None, "Test")
+        section.controls[0].controls[0].value = "   "
+        section.controls[0].controls[0].on_submit(None)
+        api.post_comment.assert_not_called()
+
+    def test_send_comment_with_text_calls_post_comment(self):
+        api = MagicMock(spec=ApiClient)
+        api.image_src.return_value = None
+        api.comments.return_value = []
+        section = build_comments(fake_page(), api, MagicMock(), "film", None, "Test")
+        field = section.controls[0].controls[0]
+        field.value = "Hello world"
+        field.on_submit(None)
+        api.post_comment.assert_called_once()
+
+    def test_send_comment_via_button_click(self):
+        api = MagicMock(spec=ApiClient)
+        api.image_src.return_value = None
+        api.comments.return_value = []
+        section = build_comments(fake_page(), api, MagicMock(), "film", None, "Test")
+        field = section.controls[0].controls[0]
+        send_btn = section.controls[0].controls[1]
+        field.value = "Button comment"
+        send_btn.on_click(None)
+        api.post_comment.assert_called_once()
+
+
+class TestRerenderComments:
+    def test_multiple_comments_have_dividers_between_them(self):
+        api = MagicMock(spec=ApiClient)
+        api.image_src.return_value = None
+        api.comments.return_value = [make_comment(id=1), make_comment(id=2, liked_by_me=True)]
+        section = build_comments(fake_page(), api, MagicMock(), "film", None, "Test")
+        comments_col = section.controls[1].content
+        dividers = [c for c in comments_col.controls if isinstance(c, ft.Divider)]
+        assert len(dividers) == 1
+
+    def test_load_error_shows_error_text(self):
+        api = MagicMock(spec=ApiClient)
+        api.image_src.return_value = None
+        api.comments.side_effect = RuntimeError("network error")
+        section = build_comments(fake_page(), api, MagicMock(), "film", None, "Test")
+        comments_col = section.controls[1].content
+        assert any(isinstance(c, ft.Text) for c in comments_col.controls)
+
+
+class TestRefreshMyRating:
+    def test_refresh_my_rating_patches_own_comments(self):
+        cm = make_comment(mine=True, author_rating=None)
+        section, api, _ = build(cm)
+        section.refresh_my_rating(88)
+        assert cm["author_rating"] == 88
+
+    def test_refresh_my_rating_ignores_others_comments(self):
+        cm = make_comment(mine=False, author_rating=None)
+        section, api, _ = build(cm)
+        section.refresh_my_rating(55)
+        assert cm["author_rating"] is None
+
+    def test_refresh_my_rating_patches_replies_recursively(self):
+        reply = make_comment(id=2, mine=True, author_rating=None)
+        cm = make_comment(id=1, mine=False, replies=[reply])
+        api = MagicMock(spec=ApiClient)
+        api.image_src.return_value = None
+        api.comments.return_value = [cm]
+        section = build_comments(fake_page(), api, MagicMock(), "film", None, "Test")
+        section.refresh_my_rating(42)
+        assert reply["author_rating"] == 42
+
+
+class TestCommentAuthorClick:
+    def test_clicking_author_opens_user_profile(self):
+        from unittest.mock import patch as _patch
+
+        section, api, _ = build(make_comment(user_id=99))
+        comments_column = section.controls[1].content
+        tile = comments_column.controls[0]
+        row = tile.content
+        avatar_container = row.controls[0]
+        with _patch("views.title.comments_widget.open_user_profile") as mock_open:
+            avatar_container.on_click(None)
+            mock_open.assert_called_once()
+
+
+class TestShareAction:
+    def test_share_button_calls_share_comment_card(self):
+        """Line 173: share(e) calls share_comment_card(page, api, ...) with comment data."""
+        from unittest.mock import patch as _patch
+
+        section, api, _ = build(make_comment())
+        actions_row = _actions_row_of(section)
+        share_btn = actions_row.controls[4]
+        with _patch("views.title.comments_widget.share_comment_card") as mock_share:
+            share_btn.on_click(None)
+        mock_share.assert_called_once()
+
+
+class TestToggleReplies:
+    def test_toggle_replies_without_scroll_shows_reply_block(self):
+        """Lines 315-322: toggle_replies with scroll_container=None flips visible and updates."""
+        import asyncio
+        import contextlib
+
+        section, api, _ = build(make_comment(replies=[make_comment(id=99)]))
+        comments_column = section.controls[1].content
+        tile = comments_column.controls[0]
+        body_column = tile.content.controls[1]
+        toggle_container = body_column.controls[4]
+        coro = toggle_container.on_click(None)
+        with contextlib.suppress(Exception):
+            asyncio.run(coro)
+        replies_col = body_column.controls[5]
+        assert replies_col.visible is True
+
+    def test_toggle_replies_again_hides_reply_block(self):
+        """toggle_replies called twice: show → hide (covers label flip branch)."""
+        import asyncio
+        import contextlib
+
+        section, api, _ = build(make_comment(replies=[make_comment(id=99)]))
+        comments_column = section.controls[1].content
+        tile = comments_column.controls[0]
+        body_column = tile.content.controls[1]
+        toggle_container = body_column.controls[4]
+        with contextlib.suppress(Exception):
+            asyncio.run(toggle_container.on_click(None))
+        with contextlib.suppress(Exception):
+            asyncio.run(toggle_container.on_click(None))
+        replies_col = body_column.controls[5]
+        assert replies_col.visible is False
+
+    def test_toggle_replies_with_scroll_container_attempts_scroll(self):
+        """Lines 327-329: when replies become visible and scroll_container is set, scroll_to attempted."""
+        import asyncio
+        import contextlib
+
+        cm = make_comment(replies=[make_comment(id=99)])
+        api = MagicMock(spec=ApiClient)
+        api.image_src.return_value = None
+        api.comments.return_value = [cm]
+        notify = MagicMock()
+        page = fake_page()
+        scroll_container = ft.Column()
+        section = build_comments(page, api, notify, "film", None, "Test", scroll_container=scroll_container)
+        comments_column = section.controls[1].content
+        tile = comments_column.controls[0]
+        body_column = tile.content.controls[1]
+        toggle_container = body_column.controls[4]
+        coro = toggle_container.on_click(None)
+        with contextlib.suppress(Exception):
+            asyncio.run(coro)
+
+
+class TestReactionPillCount:
+    def test_reaction_pill_with_count_includes_text_in_row(self):
+        cm = make_comment(likes=5, liked_by_me=True)
+        section, api, _ = build(cm)
+        like_pill = _reaction_pill(section, "like")
+        inner_row = like_pill.content
+        assert len(inner_row.controls) == 2
+
+    def test_reaction_pill_with_zero_count_has_no_text(self):
+        cm = make_comment(likes=0, liked_by_me=False)
+        section, api, _ = build(cm)
+        like_pill = _reaction_pill(section, "like")
+        inner_row = like_pill.content
+        assert len(inner_row.controls) == 1

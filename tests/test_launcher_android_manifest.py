@@ -65,3 +65,15 @@ def test_noop_when_manifest_does_not_exist(manifest_path):
     # file itself was never written — matches a fresh checkout before the
     # first-ever `flet build` has generated anything under build/flutter.
     assert _patch_android_manifest() is False
+
+
+def test_noop_when_application_tag_lacks_trailing_newline(manifest_path):
+    # Defensive path: file exists, no usesCleartextTraffic yet, but the
+    # literal "<application\n" pattern is absent (e.g. a single-line tag
+    # "<application android:label=...>"). The replace call leaves `patched`
+    # equal to `text`, so False is returned without writing.
+    manifest_path.write_text(
+        '<manifest><application android:label="Renar"></application></manifest>',
+        encoding="utf-8",
+    )
+    assert _patch_android_manifest() is False

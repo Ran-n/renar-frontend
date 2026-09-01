@@ -2,12 +2,18 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:59:17.259435
-Revised: 2026/08/19 12:15:35.224066
+Revised: 2026/08/29 17:17:05.738088
 
 Tests for the pure formatting helpers in views/stats/stats_shared.py.
 """
 
-from views.stats.stats_shared import format_watch_time, standing_phrase
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+import flet as ft
+
+from api_client import ApiClient, ApiError
+from views.stats.stats_shared import format_watch_time, load_stats, standing_phrase
 
 
 class TestFormatWatchTime:
@@ -59,3 +65,91 @@ class TestStandingPhrase:
 
     def test_custom_translator_is_used(self):
         assert standing_phrase(1, 100, lambda s: s.replace("top", "arriba")) == "arriba 1.0%"
+
+
+def _fake_page():
+    return SimpleNamespace(_renar_lang="en", update=lambda: None)
+
+
+class TestLoadStats:
+    def test_no_cache_fresh_data_renders_once(self):
+        page = _fake_page()
+        api = MagicMock(spec=ApiClient)
+        api.cache_get.return_value = None
+        api.stats.return_value = {"count": 5}
+        api.cache_set_changed.return_value = True
+        content = ft.Column()
+        calls = []
+        load_stats(page, api, content, calls.append)
+        assert calls == [{"count": 5}]
+
+    def test_cache_hit_renders_stale_then_fresh(self):
+        page = _fake_page()
+        api = MagicMock(spec=ApiClient)
+        api.cache_get.return_value = {"count": 3}
+        api.stats.return_value = {"count": 7}
+        api.cache_set_changed.return_value = True
+        content = ft.Column()
+        calls = []
+        load_stats(page, api, content, calls.append)
+        assert calls == [{"count": 3}, {"count": 7}]
+
+    def test_api_error_401_triggers_handle_401_and_returns(self):
+        page = _fake_page()
+        api = MagicMock(spec=ApiClient)
+        api.cache_get.return_value = None
+        err = ApiError(401, "Unauthorized")
+        api.stats.side_effect = err
+        content = ft.Column()
+        calls = []
+        with patch("views.stats.stats_shared.handle_401", return_value=True) as mock_401:
+            load_stats(page, api, content, calls.append)
+            mock_401.assert_called_once_with(page, api, err)
+        assert calls == []
+
+    def test_api_error_non_401_sets_s_none_and_renders(self):
+        page = _fake_page()
+        api = MagicMock(spec=ApiClient)
+        api.cache_get.return_value = None
+        api.stats.side_effect = ApiError(503, "unavailable")
+        api.cache_set_changed.return_value = True
+        content = ft.Column()
+        calls = []
+        with patch("views.stats.stats_shared.handle_401", return_value=False):
+            load_stats(page, api, content, calls.append)
+        assert calls == [None]
+
+    def test_general_exception_sets_s_none_and_renders(self):
+        page = _fake_page()
+        api = MagicMock(spec=ApiClient)
+        api.cache_get.return_value = None
+        api.stats.side_effect = ConnectionError("network")
+        api.cache_set_changed.return_value = True
+        content = ft.Column()
+        calls = []
+        with patch("views.stats.stats_shared.log_api_failure"):
+            load_stats(page, api, content, calls.append)
+        assert calls == [None]
+
+    def test_s_none_with_cache_returns_early_without_second_render(self):
+        page = _fake_page()
+        api = MagicMock(spec=ApiClient)
+        api.cache_get.return_value = {"count": 3}
+        api.stats.side_effect = ConnectionError("network")
+        content = ft.Column()
+        calls = []
+        with patch("views.stats.stats_shared.log_api_failure"):
+            load_stats(page, api, content, calls.append)
+        assert len(calls) == 1
+        assert calls[0] == {"count": 3}
+
+    def test_unchanged_cache_skips_second_render(self):
+        page = _fake_page()
+        api = MagicMock(spec=ApiClient)
+        api.cache_get.return_value = {"count": 3}
+        api.stats.return_value = {"count": 3}
+        api.cache_set_changed.return_value = False
+        content = ft.Column()
+        calls = []
+        load_stats(page, api, content, calls.append)
+        assert len(calls) == 1

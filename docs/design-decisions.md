@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/08/25 13:58:11.248491 )
+[//]: # (+ Revised: 	2026/09/01 09:46:18.027475 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -112,6 +112,26 @@ return byte-identical data, and rebuilding a few hundred controls (plus a
 full page update) to display the same pixels is wasted CPU and a visible
 flicker. Error paths deliberately keep the stale-but-valid render instead
 of replacing content the user is reading with an error message.
+
+### Every view returns its `ft.View` before any `api_client` call resolves
+
+No route factory in `main.py`'s `routes` dict blocks on the network: each
+one builds its controls (static content plus a `loading_row()` placeholder
+for anything data-dependent) and returns immediately, then kicks off
+`page.run_thread(load)` (or `page.run_task` for async work) to fetch and
+repaint. `home_view.py` goes further with the stale-while-revalidate
+pattern described above; most other views just show `loading_row()` where
+the fetched content will go.
+
+**Why:** `route_change()` calls the view factory synchronously and expects
+an `ft.View` back — a factory that blocks on `api_client` would freeze
+navigation itself, not just the content inside the new view. This was
+already the convention almost everywhere; the two screens found not
+following it, `export_data_view.py`'s status banner and
+`import_view.py`'s source picker, showed either nothing or an empty
+bordered box for the round trip instead of the shared spinner. Both now
+seed their container with `loading_row()` and swap in the real content
+once the first response lands, matching every other view.
 
 ### Posters and avatars load by URL, not fetched-and-embedded server-side
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/27 00:00:00.000000
-Revised: 2026/07/27 13:21:21.476529
+Revised: 2026/08/27 12:37:11.364982
 
 One upload button for every import origin Renar understands (a Renar
 export, a TV Time GDPR export, and whatever gets added later) — the backend
@@ -39,7 +39,7 @@ import flet as ft
 from api_client import ApiClient, log_api_failure
 from branding import logo, primary_button
 from i18n import tr
-from views.ui import UPLOAD_DIR, run_action
+from views.ui import UPLOAD_DIR, loading_row, run_action
 
 _log = logging.getLogger(__name__)
 
@@ -251,7 +251,11 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
     # `chosen` is mutable so nested closures (select_source, start_import)
     # can read/write the current pick without a `nonlocal` per function.
     chosen: dict[str, str | None] = {"kind": None}
-    sources_row = ft.Row(spacing=10, wrap=True, alignment=ft.MainAxisAlignment.CENTER)
+    # Starts holding the shared loading placeholder so the fieldset doesn't
+    # render as an empty bordered box while `load()`'s `import_sources()`
+    # call is in flight — `rebuild_source_cards()` replaces it with the
+    # actual source cards once that resolves.
+    sources_row = ft.Row([loading_row(page)], spacing=10, wrap=True, alignment=ft.MainAxisAlignment.CENTER)
     # A bordered "fieldset" card with the label as a pill overlapping its top
     # edge, instead of a plain caption floating above the logo row — a bare
     # line of text sitting on its own above unrelated-looking cards read as

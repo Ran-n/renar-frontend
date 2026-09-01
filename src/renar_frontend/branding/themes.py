@@ -607,10 +607,10 @@ def cache_splash_colors(page: ft.Page) -> None:
     every theme apply, so the cache tracks the theme rather than going stale
     the first time the user changes it."""
     bg, accent = splash_colors(page)
-    if not isinstance(bg, str) or not isinstance(accent, str):
-        # ft.Colors.PRIMARY (an unresolvable-here token, not a hex) — leave
-        # whatever is cached rather than writing something the next boot
-        # can't paint.
+    if not (isinstance(bg, str) and bg.startswith("#")) or not (isinstance(accent, str) and accent.startswith("#")):
+        # ft.Colors enums are str subclasses but their values ("amber400",
+        # "primary", …) are not hex literals — Dart can't paint them.
+        # Only cache when both sides are proper hex colors.
         return
     payload = {"bg": bg, "accent": accent, "light": page.theme_mode == ft.ThemeMode.LIGHT}
     try:

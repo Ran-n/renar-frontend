@@ -2,16 +2,62 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:06:30.242926
-Revised: 2026/08/19 12:15:34.951578
+Revised: 2026/08/28 16:45:50.424257
 
 Tests for the pure helpers in views/title/rewatch_widget.py: the tally-mark
-icon's outline/filled color switch and the raw-timestamp trim.
+icon's outline/filled color switch and the raw-timestamp trim. Also covers
+open_rewatch_history_dialog: initial load (events, no-events, API error),
+delete button wiring, and the remove() callback on success and failure.
 """
+
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import flet as ft
 import flet.canvas as cv
 
-from views.title.rewatch_widget import _format_watched_at, make_rewatch_arc_shapes
+from api_client import ApiClient
+from views.title.rewatch_widget import (
+    _format_watched_at,
+    make_rewatch_arc_shapes,
+    open_rewatch_history_dialog,
+)
+
+
+def fake_page() -> SimpleNamespace:
+    dialogs: list = []
+    page = SimpleNamespace()
+    page._renar_lang = "en"
+    page.theme_mode = ft.ThemeMode.DARK
+    page.update = lambda: None
+    page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+    page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None))
+    page.navigate = lambda route: None
+    page._dialogs = dialogs
+    page.show_dialog = lambda d: dialogs.append(d)
+    page.pop_dialog = lambda: dialogs.pop() if dialogs else None
+    return page
+
+
+def make_event(**overrides) -> dict:
+    base = {"id": 1, "watched_at": "2026-08-01T10:00:00", "is_initial": False}
+    base.update(overrides)
+    return base
+
+
+def _open(events=None, api_error=False) -> tuple:
+    page = fake_page()
+    api = MagicMock(spec=ApiClient)
+    on_changed = MagicMock()
+    if api_error:
+        api.list_rewatch_events.side_effect = RuntimeError("boom")
+    else:
+        api.list_rewatch_events.return_value = events if events is not None else []
+    open_rewatch_history_dialog(
+        page, api, item_id=1, title="Test Film", season=None, episode=None, on_changed=on_changed
+    )
+    dialog = page._dialogs[-1]
+    return page, dialog, api, on_changed
 
 
 class TestMakeRewatchArcShapes:
@@ -34,3 +80,67 @@ class TestFormatWatchedAt:
 
     def test_already_minute_precision_timestamp_passes_through(self):
         assert _format_watched_at("2026-08-18T14:33") == "2026-08-18 14:33"
+
+
+class TestOpenRewatchHistoryDialog:
+    def test_shows_dialog(self):
+        _, dialog, _, _ = _open()
+        assert isinstance(dialog, ft.AlertDialog)
+
+    def test_no_events_shows_no_rewatches_message(self):
+        _, dialog, _, _ = _open(events=[])
+        list_col = dialog.content.content
+        assert any("No rewatches" in (c.value or "") for c in list_col.controls if isinstance(c, ft.Text))
+
+    def test_initial_watch_events_are_excluded_from_list(self):
+        events = [make_event(id=1, is_initial=True), make_event(id=2, is_initial=False)]
+        _, dialog, _, _ = _open(events=events)
+        list_col = dialog.content.content
+        assert len(list_col.controls) == 1
+
+    def test_api_error_shows_could_not_load_message(self):
+        _, dialog, _, _ = _open(api_error=True)
+        list_col = dialog.content.content
+        assert any("Could not load" in (c.value or "") for c in list_col.controls if isinstance(c, ft.Text))
+
+    def test_events_shown_as_rows(self):
+        ev = make_event()
+        _, dialog, _, _ = _open(events=[ev])
+        list_col = dialog.content.content
+        assert any(isinstance(c, ft.Row) for c in list_col.controls)
+
+    def test_event_row_has_delete_button(self):
+        ev = make_event()
+        _, dialog, _, _ = _open(events=[ev])
+        list_col = dialog.content.content
+        row = next(c for c in list_col.controls if isinstance(c, ft.Row))
+        assert any(isinstance(c, ft.IconButton) and c.icon == ft.Icons.DELETE_OUTLINE for c in row.controls)
+
+    def test_close_button_pops_dialog(self):
+        page, dialog, _, _ = _open()
+        close_btn = dialog.title.controls[-1]
+        assert close_btn.icon == ft.Icons.CLOSE
+        close_btn.on_click(None)
+        assert len(page._dialogs) == 0
+
+    def test_remove_calls_delete_rewatch_event_and_on_changed(self):
+        ev = make_event(id=7)
+        page, dialog, api, on_changed = _open(events=[ev])
+        summary = {"rewatch_count": 0}
+        api.delete_rewatch_event.return_value = summary
+        list_col = dialog.content.content
+        row = next(c for c in list_col.controls if isinstance(c, ft.Row))
+        delete_btn = next(c for c in row.controls if isinstance(c, ft.IconButton))
+        delete_btn.on_click(None)
+        api.delete_rewatch_event.assert_called_once_with(1, 7)
+        on_changed.assert_called_once_with(summary)
+
+    def test_remove_error_does_not_call_on_changed(self):
+        ev = make_event(id=9)
+        page, dialog, api, on_changed = _open(events=[ev])
+        api.delete_rewatch_event.side_effect = RuntimeError("network error")
+        list_col = dialog.content.content
+        row = next(c for c in list_col.controls if isinstance(c, ft.Row))
+        delete_btn = next(c for c in row.controls if isinstance(c, ft.IconButton))
+        delete_btn.on_click(None)
+        on_changed.assert_not_called()

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 00:00:00.000000
-Revised: 2026/07/28 09:54:54.636722
+Revised: 2026/08/27 12:37:11.264234
 
 Export your personal data (GDPR Art. 20 — the right to data portability).
 Available to every account regardless of premium status: premium only
@@ -19,7 +19,7 @@ import flet as ft
 from api_client import ApiClient, ApiError, log_api_failure
 from branding import primary_button
 from i18n import tr
-from views.ui import handle_401, make_notifier, run_action
+from views.ui import handle_401, loading_row, make_notifier, run_action
 
 _log = logging.getLogger(__name__)
 
@@ -71,23 +71,30 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
     status_icon = ft.Icon(ft.Icons.SCHEDULE, size=18, color=ft.Colors.PRIMARY)
     status_text = ft.Text("", size=13, weight=ft.FontWeight.W_600)
     status_bar = ft.ProgressBar(value=None, visible=False, height=3, border_radius=2)
+    # The row shown once we actually know the export's state — kept as a
+    # standalone control so the initial loading placeholder below can swap
+    # it back in once `load()`'s first `export_status()` call resolves.
+    status_row = ft.Row(
+        [
+            status_icon,
+            ft.Column([status_text, status_bar], spacing=6, expand=True),
+        ],
+        spacing=10,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+    )
     # A left accent stripe (not a same-shape twin of the outlined chips above)
     # so this reads as a live status banner, not another static info card.
+    # Visible from the start with the shared loading placeholder so the page
+    # doesn't sit blank while the initial `export_status()` round trip is in
+    # flight — `load()` swaps `content` back to `status_row` once it resolves.
     status_card = ft.Container(
         width=_CONTENT_WIDTH,
-        visible=False,
-        bgcolor=ft.Colors.with_opacity(0.08, ft.Colors.PRIMARY),
-        border=ft.Border.only(left=ft.BorderSide(3, ft.Colors.PRIMARY)),
+        visible=True,
+        bgcolor=ft.Colors.with_opacity(0.08, ft.Colors.OUTLINE),
+        border=ft.Border.only(left=ft.BorderSide(3, ft.Colors.OUTLINE)),
         border_radius=ft.BorderRadius(top_left=0, bottom_left=0, top_right=10, bottom_right=10),
         padding=ft.Padding(left=12, right=14, top=10, bottom=10),
-        content=ft.Row(
-            [
-                status_icon,
-                ft.Column([status_text, status_bar], spacing=6, expand=True),
-            ],
-            spacing=10,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        ),
+        content=loading_row(page),
     )
 
     # One primary CTA that swaps icon/tooltip/action with the export's state,
@@ -113,6 +120,7 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
         status_icon.color = color
         status_card.bgcolor = ft.Colors.with_opacity(0.08, color)
         status_card.border = ft.Border.only(left=ft.BorderSide(3, color))
+        status_card.content = status_row
         status_text.value = msg
         status_text.color = color if state == "failed" else ft.Colors.ON_SURFACE
         status_bar.visible = state in ("queued", "processing")

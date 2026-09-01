@@ -71,7 +71,7 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
             content.controls.append(
                 ft.Tabs(
                     selected_index=keys.index(metric),
-                    tabs=[ft.Tab(text=m["label"]) for m in metrics],
+                    tabs=[ft.Tab(label=m["label"]) for m in metrics],
                     on_change=lambda e: page.run_thread(load, keys[e.control.selected_index]),
                 )
             )

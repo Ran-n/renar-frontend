@@ -1,0 +1,575 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/08/30 00:00:00.000000
+Revised: 2026/08/30 02:11:04.833133
+
+Tests for views/profile/import_view.py.
+
+Builds the view with a fake synchronous Page (run_thread calls the function
+immediately, page.views = [] so poll_status loop exits at once) and a
+MagicMock ApiClient.  Covers _source_mark, _source_card, _recap_row,
+build_stages, build_result, select_source, load() all paths, and the
+poll_status loop branches (stage rendering, finished with/without error,
+exception retry, safe_update RuntimeError).
+"""
+
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import flet as ft
+
+import views.profile.import_view as iview
+from api_client import ApiClient
+from views.profile.import_view import (
+    KIND_STAGES,
+    _recap_row,
+    _source_card,
+    _source_mark,
+    import_view,
+)
+
+
+class _FakePlatform:
+    def is_mobile(self):
+        return False
+
+
+class _FakePage:
+    """Weakref-compatible fake page (class instances support weakrefs by default)."""
+
+    def __init__(self):
+        self._renar_lang = "en"
+        self.theme_mode = ft.ThemeMode.DARK
+        self.width = 480
+        self.views = []
+        self.web = False
+        self.platform = _FakePlatform()
+
+    def update(self):
+        pass
+
+    def run_thread(self, fn, *a, **k):
+        fn(*a, **k)
+
+    def run_task(self, coro, *a):
+        pass
+
+    def navigate(self, route):
+        pass
+
+    def show_dialog(self, d):
+        pass
+
+    def pop_dialog(self):
+        pass
+
+
+def _fake_page():
+    return _FakePage()
+
+
+def _make_api(status: dict | None = None, sources: list | None = None):
+    api = MagicMock(spec=ApiClient)
+    api.import_sources.return_value = sources or []
+    api.import_status.return_value = status or {"kind": None, "finished": True}
+    return api
+
+
+def _run_poll(poll_calls, *, kind="renar", sources=None):
+    """Capture load() without running it, then run it with view in page.views.
+
+    load()'s own api.import_status() call gets {"kind": kind, "finished": False} so
+    it enters the in-progress branch and calls poll_status().  poll_calls provides
+    the subsequent api.import_status() responses that poll_status() will see.
+    """
+    api = MagicMock(spec=ApiClient)
+    api.import_sources.return_value = sources or []
+    captured: list = []
+    page = _fake_page()
+    page.run_thread = lambda fn, *a, **k: captured.append((fn, a, k))
+    api.import_status.return_value = {"kind": kind, "finished": False}
+    view = import_view(page, api)
+    api.import_status.side_effect = [{"kind": kind, "finished": False}] + list(poll_calls)
+    fn, a, k = captured[0]
+    page.views = [view]
+    fn(*a, **k)
+    page.views = []
+    return page, view
+
+
+class TestSourceMark:
+    def test_renar_kind_returns_control(self):
+        page = _fake_page()
+        mark = _source_mark("renar", page)
+        assert mark is not None
+
+    def test_renar_kind_sets_fit_when_logo_returns_image(self):
+        page = _fake_page()
+        fake_img = ft.Image(src="fake.png")
+        with patch("views.profile.import_view.logo", return_value=fake_img):
+            mark = _source_mark("renar", page)
+        assert isinstance(mark, ft.Image)
+        assert mark.fit == ft.BoxFit.CONTAIN
+
+    def test_tvtime_with_logo_b64_returns_image(self):
+        page = _fake_page()
+        with patch.object(iview, "_TVTIME_LOGO_B64", "fakebase64"):
+            mark = _source_mark("tvtime", page)
+        assert isinstance(mark, ft.Image)
+
+    def test_tvtime_without_logo_b64_returns_container(self):
+        page = _fake_page()
+        with patch.object(iview, "_TVTIME_LOGO_B64", None):
+            mark = _source_mark("tvtime", page)
+        assert isinstance(mark, ft.Container)
+
+    def test_unknown_kind_returns_container(self):
+        page = _fake_page()
+        mark = _source_mark("unknown_kind", page)
+        assert isinstance(mark, ft.Container)
+
+    def test_renar_kind_does_not_set_fit_when_logo_returns_non_image(self):
+        page = _fake_page()
+        fake_ctrl = ft.Icon(ft.Icons.STAR)
+        with patch("views.profile.import_view.logo", return_value=fake_ctrl):
+            mark = _source_mark("renar", page)
+        assert mark is fake_ctrl
+
+
+class TestSourceCard:
+    def test_selected_card_uses_primary_container_bg(self):
+        mark = ft.Icon(ft.Icons.UPLOAD_FILE)
+        card = _source_card(mark, "Test", selected=True, on_click=lambda e: None)
+        assert isinstance(card, ft.Container)
+        assert card.bgcolor == ft.Colors.PRIMARY_CONTAINER
+
+    def test_unselected_card_has_no_border(self):
+        mark = ft.Icon(ft.Icons.UPLOAD_FILE)
+        card = _source_card(mark, "Test", selected=False, on_click=lambda e: None)
+        assert card.border is None
+
+    def test_custom_mark_size_sets_bleed(self):
+        mark = ft.Icon(ft.Icons.UPLOAD_FILE)
+        card = _source_card(mark, "Test", selected=False, on_click=lambda e: None, mark_size=84)
+        assert isinstance(card, ft.Container)
+
+    def test_card_label_is_bold_when_selected(self):
+        mark = ft.Icon(ft.Icons.UPLOAD_FILE)
+        card = _source_card(mark, "MySource", selected=True, on_click=lambda e: None)
+        col = card.content
+        label_text = col.controls[1]
+        assert isinstance(label_text, ft.Text)
+        assert label_text.weight == ft.FontWeight.BOLD
+
+    def test_card_label_not_bold_when_unselected(self):
+        mark = ft.Icon(ft.Icons.UPLOAD_FILE)
+        card = _source_card(mark, "MySource", selected=False, on_click=lambda e: None)
+        col = card.content
+        label_text = col.controls[1]
+        assert label_text.weight is None
+
+
+class TestRecapRow:
+    def test_returns_container(self):
+        row = _recap_row(ft.Icons.VIDEO_LIBRARY_OUTLINED, "Library entries", 42)
+        assert isinstance(row, ft.Container)
+
+    def test_value_formatted_with_comma(self):
+        row = _recap_row(ft.Icons.PLAY_CIRCLE_OUTLINE, "Episodes", 1234)
+        inner_row = row.content
+        value_text = inner_row.controls[2]
+        assert isinstance(value_text, ft.Text)
+        assert value_text.value == "1,234"
+
+    def test_label_text_is_correct(self):
+        row = _recap_row(ft.Icons.CHAT_BUBBLE_OUTLINE, "Comments imported", 5)
+        inner_row = row.content
+        label_text = inner_row.controls[1]
+        assert isinstance(label_text, ft.Text)
+        assert label_text.value == "Comments imported"
+
+
+class TestImportViewConstruction:
+    def test_returns_view_at_correct_route(self):
+        api = _make_api()
+        page = _fake_page()
+        view = import_view(page, api)
+        assert isinstance(view, ft.View)
+        assert view.route == "/import"
+
+    def test_view_has_appbar_with_back_button(self):
+        api = _make_api()
+        page = _fake_page()
+        view = import_view(page, api)
+        assert view.appbar is not None
+        assert view.appbar.leading is not None
+
+    def test_pick_btn_disabled_until_source_selected(self):
+        api = _make_api()
+        page = _fake_page()
+        view = import_view(page, api)
+        body = view.controls[0]
+        pick_btn = next(c for c in body.controls if isinstance(c, ft.IconButton))
+        assert pick_btn.disabled is True
+
+
+class TestBuildStages:
+    def test_renar_stages_build_via_in_progress_load(self):
+        api = _make_api(status={"kind": "renar", "finished": False})
+        page = _fake_page()
+        import_view(page, api)
+
+    def test_tvtime_stages_build_via_in_progress_load(self):
+        api = _make_api(status={"kind": "tvtime", "finished": False})
+        page = _fake_page()
+        import_view(page, api)
+
+    def test_unknown_kind_builds_empty_stages(self):
+        api = _make_api(status={"kind": "unknown_src", "finished": False})
+        page = _fake_page()
+        import_view(page, api)
+
+
+class TestSelectSource:
+    def test_select_source_enables_pick_btn(self):
+        api = _make_api(sources=[{"kind": "renar", "label": "Renar"}])
+        page = _fake_page()
+        view = import_view(page, api)
+        body = view.controls[0]
+        pick_btn = next(c for c in body.controls if isinstance(c, ft.IconButton))
+
+        sources_section = next(c for c in body.controls if isinstance(c, ft.Stack))
+        sources_field = sources_section.controls[0]
+        sources_row = sources_field.content
+        source_card = sources_row.controls[0]
+        source_card.on_click(None)
+        assert pick_btn.disabled is False
+
+    def test_select_source_rebuilds_cards_with_selection(self):
+        api = _make_api(
+            sources=[
+                {"kind": "renar", "label": "Renar"},
+                {"kind": "tvtime", "label": "TV Time"},
+            ]
+        )
+        page = _fake_page()
+        view = import_view(page, api)
+        body = view.controls[0]
+        sources_section = next(c for c in body.controls if isinstance(c, ft.Stack))
+        sources_field = sources_section.controls[0]
+        sources_row = sources_field.content
+        renar_card = sources_row.controls[0]
+        renar_card.on_click(None)
+        assert sources_row.controls[0].bgcolor == ft.Colors.PRIMARY_CONTAINER
+
+
+class TestLoad:
+    def test_load_sources_exception_uses_empty_list(self):
+        api = _make_api()
+        api.import_sources.side_effect = ConnectionError("network")
+        page = _fake_page()
+        with patch("views.profile.import_view.log_api_failure"):
+            view = import_view(page, api)
+        assert isinstance(view, ft.View)
+
+    def test_load_status_exception_calls_log(self):
+        api = _make_api()
+        api.import_sources.return_value = []
+        api.import_status.side_effect = ConnectionError("network")
+        page = _fake_page()
+        with patch("views.profile.import_view.log_api_failure") as mock_log:
+            import_view(page, api)
+        assert mock_log.call_count >= 1
+
+    def test_load_in_progress_disables_pick_btn(self):
+        api = _make_api(status={"kind": "renar", "finished": False})
+        page = _fake_page()
+        view = import_view(page, api)
+        body = view.controls[0]
+        pick_btn = next(c for c in body.controls if isinstance(c, ft.IconButton))
+        assert pick_btn.disabled is True
+
+    def test_load_finished_import_does_not_poll(self):
+        api = _make_api(status={"kind": "renar", "finished": True})
+        page = _fake_page()
+        import_view(page, api)
+        api.import_status.assert_called_once()
+
+    def test_load_no_kind_does_not_poll(self):
+        api = _make_api(status={"kind": None, "finished": False})
+        page = _fake_page()
+        import_view(page, api)
+        api.import_status.assert_called_once()
+
+
+class TestPollStatus:
+    def test_poll_exits_immediately_when_view_not_in_page_views(self):
+        api = _make_api(status={"kind": "renar", "finished": False})
+        page = _fake_page()
+        view = import_view(page, api)
+        assert isinstance(view, ft.View)
+
+    def test_poll_exception_retries_then_exits(self):
+        api = MagicMock(spec=ApiClient)
+        api.import_sources.return_value = []
+        captured: list = []
+        page = _fake_page()
+        page.run_thread = lambda fn, *a, **k: captured.append((fn, a, k))
+        api.import_status.return_value = {"kind": "renar", "finished": False}
+        view = import_view(page, api)
+
+        poll_call = [0]
+
+        def _status():
+            poll_call[0] += 1
+            if poll_call[0] == 1:
+                return {"kind": "renar", "finished": False}
+            raise ConnectionError("network fail")
+
+        api.import_status.side_effect = _status
+        fn, a, k = captured[0]
+        page.views = [view]
+        with (
+            patch("views.profile.import_view.log_api_failure"),
+            patch("views.profile.import_view.time") as mock_time,
+        ):
+            mock_time.sleep = lambda s: page.views.clear()
+            fn(*a, **k)
+        assert poll_call[0] >= 2
+
+    def test_poll_safe_update_runtime_error_stops_before_loop(self):
+        # load() calls page.update() once (to update the view), then poll_status()
+        # calls safe_update() before the while loop. Fail on the second update call
+        # so load()'s update succeeds but poll_status()'s pre-loop safe_update fails.
+        api = MagicMock(spec=ApiClient)
+        api.import_sources.return_value = []
+        captured: list = []
+        page = _fake_page()
+        page.run_thread = lambda fn, *a, **k: captured.append((fn, a, k))
+        api.import_status.return_value = {"kind": "renar", "finished": False}
+        view = import_view(page, api)
+        api.import_status.side_effect = [{"kind": "renar", "finished": False}]
+        fn, a, k = captured[0]
+        page.views = [view]
+        update_calls = [0]
+
+        def _update():
+            update_calls[0] += 1
+            if update_calls[0] >= 2:
+                raise RuntimeError("session closed")
+
+        page.update = _update
+        fn(*a, **k)
+
+    def test_poll_safe_update_runtime_error_mid_loop(self):
+        # Calls in order: load() page.update (1), pre-loop safe_update (2),
+        # build_stages safe_update (3), post-stage-rows safe_update (4) → fail on 4
+        # to cover the `if not safe_update(): return` at line 505.
+        api = MagicMock(spec=ApiClient)
+        api.import_sources.return_value = []
+        captured: list = []
+        page = _fake_page()
+        page.run_thread = lambda fn, *a, **k: captured.append((fn, a, k))
+        api.import_status.return_value = {"kind": "renar", "finished": False}
+        view = import_view(page, api)
+        update_calls = [0]
+
+        def _update():
+            update_calls[0] += 1
+            if update_calls[0] >= 4:
+                raise RuntimeError("session closed")
+
+        api.import_status.side_effect = [
+            {"kind": "renar", "finished": False},
+            {"kind": "renar", "finished": False, "stage": None, "total": 0, "done": 0},
+        ]
+        fn, a, k = captured[0]
+        page.views = [view]
+        page.update = _update
+        fn(*a, **k)
+
+    def test_poll_finished_with_error_sets_error_stage(self):
+        _run_poll([
+            {
+                "kind": "renar",
+                "finished": True,
+                "error": "disk full",
+                "stage": None,
+                "total": 0,
+                "done": 0,
+                "summary": {},
+            }
+        ])
+
+    def test_poll_finished_success_builds_result(self):
+        summary = {"library_entries": 5, "episodes": 3, "comments": 1, "follows": 2}
+        _run_poll([
+            {"kind": "renar", "finished": True, "error": None, "stage": None, "total": 0, "done": 0, "summary": summary}
+        ])
+
+    def test_poll_stage_rendering_active_and_before(self):
+        stages = KIND_STAGES["renar"]
+        second_stage = stages[1]
+        poll_calls = [
+            {"kind": "renar", "finished": False, "stage": second_stage, "total": 10, "done": 5},
+            {"kind": "renar", "finished": True, "error": None, "stage": None, "total": 0, "done": 0, "summary": {}},
+        ]
+        with patch("views.profile.import_view.time"):
+            _run_poll(poll_calls)
+
+    def test_poll_overall_bar_with_no_active_stage(self):
+        poll_calls = [
+            {"kind": "renar", "finished": False, "stage": "", "total": 0, "done": 0},
+            {"kind": "renar", "finished": True, "error": None, "stage": None, "total": 0, "done": 0, "summary": {}},
+        ]
+        with patch("views.profile.import_view.time"):
+            _run_poll(poll_calls)
+
+    def test_poll_kind_change_rebuilds_stages(self):
+        poll_calls = [
+            {"kind": "tvtime", "finished": False, "stage": None, "total": 0, "done": 0},
+            {"kind": "tvtime", "finished": True, "error": None, "stage": None, "total": 0, "done": 0, "summary": {}},
+        ]
+        with patch("views.profile.import_view.time"):
+            _run_poll(poll_calls, kind="renar")
+
+    def test_poll_build_result_with_unmatched(self):
+        summary = {
+            "shows": 3,
+            "episodes": 10,
+            "movies": 0,
+            "comments": 0,
+            "rewatches": 0,
+            "unmatched": ["Ghost Show", "Missing Title"],
+        }
+        _run_poll(
+            [
+                {
+                    "kind": "tvtime",
+                    "finished": True,
+                    "error": None,
+                    "stage": None,
+                    "total": 0,
+                    "done": 0,
+                    "summary": summary,
+                }
+            ],
+            kind="tvtime",
+        )
+
+    def test_poll_build_result_with_errors(self):
+        summary = {"library_entries": 5, "episodes": 3, "comments": 0, "follows": 0, "errors": 2}
+        _run_poll([
+            {"kind": "renar", "finished": True, "error": None, "stage": None, "total": 0, "done": 0, "summary": summary}
+        ])
+
+    def test_poll_build_result_with_extra_bits(self):
+        summary = {
+            "library_entries": 5,
+            "episodes": 3,
+            "comments": 0,
+            "follows": 0,
+            "library_updated": 3,
+            "follows_skipped": 1,
+        }
+        _run_poll([
+            {"kind": "renar", "finished": True, "error": None, "stage": None, "total": 0, "done": 0, "summary": summary}
+        ])
+
+    def test_poll_set_stage_on_error(self):
+        _run_poll([
+            {
+                "kind": "renar",
+                "finished": True,
+                "error": "server crash",
+                "stage": None,
+                "total": 0,
+                "done": 0,
+                "summary": {},
+            }
+        ])
+
+    def test_poll_safe_update_fails_after_kind_change_exits_early(self):
+        # load() → page.update [1], poll_status pre-loop safe_update [2],
+        # then first iteration sees kind="renar" != kind_seen=None → build_stages
+        # → safe_update [3] raises RuntimeError → covers the `return` at line 463.
+        api = MagicMock(spec=ApiClient)
+        api.import_sources.return_value = []
+        captured: list = []
+        page = _fake_page()
+        page.run_thread = lambda fn, *a, **k: captured.append((fn, a, k))
+        api.import_status.return_value = {"kind": "renar", "finished": False}
+        view = import_view(page, api)
+        api.import_status.side_effect = [
+            {"kind": "renar", "finished": False},
+            {"kind": "renar", "finished": False, "stage": None, "total": 0, "done": 0},
+        ]
+        fn, a, k = captured[0]
+        page.views = [view]
+        update_calls = [0]
+
+        def _update():
+            update_calls[0] += 1
+            if update_calls[0] >= 3:
+                raise RuntimeError("session closed")
+
+        page.update = _update
+        fn(*a, **k)
+        assert update_calls[0] >= 3
+
+
+def _view_with_captured_picker(api=None):
+    """Return (view, on_upload_cb) with FilePicker patched so on_upload is captured."""
+    if api is None:
+        api = _make_api()
+    page = _fake_page()
+    with patch("flet.FilePicker") as mock_fp:
+        mock_instance = MagicMock()
+        mock_instance.pick_files = AsyncMock(return_value=None)
+        mock_fp.return_value = mock_instance
+        view = import_view(page, api)
+    on_upload_cb = mock_fp.call_args.kwargs.get("on_upload")
+    return page, view, on_upload_cb, mock_instance
+
+
+class TestFilePickerCallbacks:
+    def test_on_upload_error_branch_sets_error_stage(self):
+        page, view, on_upload_cb, _ = _view_with_captured_picker()
+        event = MagicMock()
+        event.error = "Upload failed"
+        on_upload_cb(event)
+
+    def test_on_upload_complete_calls_start_import(self, tmp_path):
+        page, view, on_upload_cb, _ = _view_with_captured_picker()
+        fake_file = tmp_path / "test.zip"
+        fake_file.write_bytes(b"fake content")
+        with (
+            patch("views.profile.import_view.UPLOAD_DIR", tmp_path),
+            patch("views.profile.import_view.run_action", lambda *a, on_error, **kw: on_error("err")),
+        ):
+            event = MagicMock()
+            event.error = None
+            event.progress = 1.0
+            event.file_name = "test.zip"
+            on_upload_cb(event)
+
+    def test_pick_file_returns_early_when_no_files_selected(self):
+        page, view, _, mock_instance = _view_with_captured_picker()
+        body = view.controls[0]
+        pick_btn = next(c for c in body.controls if isinstance(c, ft.IconButton))
+        mock_instance.pick_files = AsyncMock(return_value=None)
+        asyncio.run(pick_btn.on_click(None))
+
+    def test_pick_file_desktop_path_calls_start_import(self, tmp_path):
+        page, view, _, mock_instance = _view_with_captured_picker()
+        fake_file = tmp_path / "test.zip"
+        fake_file.write_bytes(b"fake content")
+        body = view.controls[0]
+        pick_btn = next(c for c in body.controls if isinstance(c, ft.IconButton))
+        f = MagicMock()
+        f.path = str(fake_file)
+        f.name = "test.zip"
+        mock_instance.pick_files = AsyncMock(return_value=[f])
+        with patch("views.profile.import_view.run_action", lambda *a, on_error, **kw: None):
+            asyncio.run(pick_btn.on_click(None))

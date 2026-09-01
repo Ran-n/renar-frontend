@@ -209,3 +209,100 @@ class TestAddToListDialog:
         open_add_to_list_dialog(page, api, notify, "film", 949, "Heat")
         dialog = page._dialogs[-1]
         assert "Could not load lists" in str(dialog.content.controls)
+
+
+class TestListsViewLoadErrors:
+    def test_api_error_non_401_shows_error(self):
+        api = MagicMock(spec=ApiClient)
+        api.lists.side_effect = ApiError(500, "server failure")
+        page = fake_page()
+        view = lists_view(page, api)
+        content = view.controls[0]
+        assert any(isinstance(c, ft.Text) and "Could not load lists" in c.value for c in content.controls)
+
+    def test_generic_exception_shows_error(self):
+        api = MagicMock(spec=ApiClient)
+        api.lists.side_effect = RuntimeError("network down")
+        page = fake_page()
+        view = lists_view(page, api)
+        content = view.controls[0]
+        assert any(isinstance(c, ft.Text) and "Could not load lists" in c.value for c in content.controls)
+
+    def test_tile_click_navigates_to_list_detail(self):
+        navigated = []
+        api = MagicMock(spec=ApiClient)
+        api.lists.return_value = [make_list(id=3, name="Favorites")]
+        page = fake_page()
+        page.navigate = lambda r: navigated.append(r)
+        view = lists_view(page, api)
+        tile = view.controls[0].controls[0].content
+        tile.on_click(None)
+        assert page.session.store.get("list_id") == 3
+        assert "/list-detail" in navigated
+
+    def test_populated_list_with_single_item_shows_singular(self):
+        api = MagicMock(spec=ApiClient)
+        api.lists.return_value = [make_list(name="Solo", item_count=1)]
+        page = fake_page()
+        view = lists_view(page, api)
+        content = view.controls[0]
+        tile = content.controls[0].content
+        assert tile.subtitle.value == "1 title"
+
+
+class TestListDetailViewErrors:
+    def test_no_list_id_shows_error(self):
+        api = MagicMock(spec=ApiClient)
+        page = fake_page()
+        view = list_detail_view(page, api)
+        content = view.controls[0]
+        assert any(isinstance(c, ft.Text) and "Could not load list" in c.value for c in content.controls)
+
+    def test_api_error_non_401_shows_error(self):
+        api = MagicMock(spec=ApiClient)
+        api.get_list.side_effect = ApiError(500, "server failure")
+        page = fake_page()
+        page.session.store.set("list_id", 1)
+        view = list_detail_view(page, api)
+        content = view.controls[0]
+        assert any(isinstance(c, ft.Text) and "Could not load list" in c.value for c in content.controls)
+
+    def test_generic_exception_shows_error(self):
+        api = MagicMock(spec=ApiClient)
+        api.get_list.side_effect = RuntimeError("net fail")
+        page = fake_page()
+        page.session.store.set("list_id", 1)
+        view = list_detail_view(page, api)
+        content = view.controls[0]
+        assert any(isinstance(c, ft.Text) and "Could not load list" in c.value for c in content.controls)
+
+    def test_move_at_boundary_does_not_crash(self):
+        api = MagicMock(spec=ApiClient)
+        items = [make_item(id=1, title="A"), make_item(id=2, title="B")]
+        api.get_list.return_value = make_list(id=1, items=items)
+        page = fake_page()
+        page.session.store.set("list_id", 1)
+        view = list_detail_view(page, api)
+        first_row = view.controls[0].controls[0].content
+        up_btn = first_row.controls[2].controls[0]
+        up_btn.on_click(None)
+        api.reorder_list_items.assert_not_called()
+
+    def test_401_on_lists_triggers_logout(self):
+        # covers line 237: handle_401 returns True → return
+        api = MagicMock(spec=ApiClient)
+        api.lists.side_effect = ApiError(401, "Unauthorized")
+        page = fake_page()
+        page.run_task = lambda fn, *a, **k: None  # handle_401 calls navigate_safe which needs run_task
+        lists_view(page, api)
+        api.logout.assert_called_once()
+
+    def test_401_on_get_list_triggers_logout(self):
+        # covers line 364: handle_401 returns True in open_list() → return
+        api = MagicMock(spec=ApiClient)
+        api.get_list.side_effect = ApiError(401, "Unauthorized")
+        page = fake_page()
+        page.run_task = lambda fn, *a, **k: None
+        page.session.store.set("list_id", 1)
+        list_detail_view(page, api)
+        api.logout.assert_called_once()

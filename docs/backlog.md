@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/08/27 10:12:34.316161 )
+[//]: # (+ Revised: 	2026/09/01 09:46:18.148797 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -57,24 +57,39 @@ done/fixed — the historical record lives in git history, CHANGELOG.md, and
     `season_run_fact`, `show_facts` — `image_meta`, `share_image`) still has
     no property coverage.
   - **Unit/integration**: coverage exists per-module (`tests/test_*.py`).
-    First real baseline now measured (`pytest --cov`, default marker set):
-    **16% branch coverage** — confirms the suspicion that file-per-module
-    existence doesn't mean real coverage; views in particular are largely
-    untested beyond what integration/E2E incidentally exercises (`title_view.py`,
-    `episode_view.py`, most of `stats/`, and several dialogs sit at 0%) —
-    see `../manual-checks.md` for what's currently only checked by hand.
+    Raised from the **16% branch coverage** baseline to **97%** (`pytest
+    --cov`, default marker set) — every view, widget, and dialog module is
+    now at 90%+ (most at 100%), built on the established pattern of
+    constructing the real widget/view tree against a fake synchronous
+    `Page` and a `MagicMock(spec=ApiClient)`, then walking the control tree
+    to invoke closures (button `on_click`, dialog confirms) directly. Three
+    genuine production bugs surfaced and were fixed in the process: two
+    stale Flet API calls (`ft.Tab(text=...)` → `label=...`,
+    `ft.border.all(...)` → `ft.Border.all(...)`) and an `isinstance(x, str)`
+    check in `branding/themes.py`'s `cache_splash_colors()` that never
+    caught `ft.Colors` enum members (they're `str` subclasses), silently
+    writing non-hex tokens into the splash-color cache the native loading
+    screen tries to paint. What's left below 95% is genuinely out of
+    unit-test reach without a live renderer/backend: `main.py`'s SSE/
+    streaming coroutines (74%), a handful of Flutter-scroll-only and
+    concurrent-async-race branches across `upcoming_view.py`/
+    `explore_view.py`/`library_view.py`/`lazy_list.py` (all `xfail`-
+    documented with the specific reason), and `serve_web.py`/
+    `image_meta.py` (untouched this round, pre-existing gaps). See
+    `../manual-checks.md` for what's still only checked by hand.
   - **Visual**: one baseline (`test_visual.py`'s boot screen). No visual
     regression coverage for Library/Explore/Title/Profile/Stats layouts,
     dark/light theme variants, or any premium color customization.
 
   Getting to "full coverage, all test types, 100%" means, in rough order:
-  write the missing unit tests for view logic that isn't already covered
-  incidentally (16% → meaningfully higher); script one E2E journey per major feature, reusing
+  script one E2E journey per major feature, reusing
   `test_e2e_journey.py`'s pixel-coordinate/API-assertion pattern; add a
   visual baseline per major screen (not just boot); extend property tests
   to the rest of `media_labels.py` and `i18n`. Coordinate the contract-test
   fix with renar-backend (real schema validation needs backend-side
-  response-model checking this repo's test then calls into).
+  response-model checking this repo's test then calls into). Unit/
+  integration coverage is effectively done; the remaining gap is E2E,
+  visual, and property breadth, not raw branch coverage.
 
 ## Flagged during 2026-07-21 full sweep, not fixed (owner decision needed)
 
@@ -87,56 +102,6 @@ done/fixed — the historical record lives in git history, CHANGELOG.md, and
   is a cache-key derivation, not a security-sensitive hash).
 
 ## Performance / responsiveness
-
-- **[Blocking for 1.0] Make the app snappier; find and fix perceived delays.** Several
-  interactions feel sluggish — view switches, opening title/episode pages,
-  and anything that blocks on an API round trip before rendering. Audit
-  where the UI waits synchronously on `api_client` calls, show cached or
-  skeleton content immediately and fill in data as it arrives, batch or
-  parallelize per-item requests (e.g. one request per row/poster), and
-  cache images and rarely-changing lookups client-side. Backend-side
-  latency has its own entry in renar-backend's `docs/backlog.md`.
-
-  **Done:** the backend's `list_media` no longer returns the caller's whole
-  library unbounded by default (see renar-backend's `docs/backlog.md`).
-  Fixing that required updating three frontend call sites that relied on
-  the old unbounded default:
-  - `explore_view.py`'s "already in my library" icon check now calls the
-    new `api.list_media_keys()` (`GET /media/keys`) instead of
-    `api.list_media()` — same full-library coverage, much smaller payload.
-  - `title_view.py`'s `load()` now calls `api.get_media_by_tmdb(media_type,
-    tmdb_id)` (`GET /media/by_tmdb`) instead of fetching the whole library
-    and scanning it for a `tmdb_id` match.
-  - `home_view.py`'s "continue watching" row now passes `limit=6` (the most
-    it ever renders) to `list_media(status_filter="watching")` instead of
-    letting the default hand back everything.
-
-  `library_view.py` already paginated (`_PAGE_SIZE = 60`, matches the
-  backend's new default) and needed no change.
-
-  **Also done:** image caching's remaining gap is closed — `poster_image()`
-  (`views/ui.py`) was already disk-cache-first, but avatars/profile
-  backgrounds (`branding.avatar`/`background`) and cast/crew photos
-  (`views/title/people_row.py`) went straight to the network on every
-  render since they didn't call `image_disk_cache`. All three now check
-  `cached_path()` first and `warm()` on a miss, same as posters.
-
-  Still open: skeleton/cached-first rendering for view loads that block
-  synchronously on an API round trip before showing anything, and request
-  batching for any remaining per-item network calls.
-
-  **Also done:** several per-item actions that used to trigger a second
-  full list refetch now repaint locally from the mutating call's own
-  response instead. `library_view.py`'s status change/favorite/remove/
-  watch-next actions, `notifications_view.py`'s mark-read/delete/mark-all/
-  delete-all, `comments_widget.py`'s like/dislike/report toggle, and
-  `title_view.py`'s single-episode `toggle`/`rate` (via the new
-  `apply_item_status` helper, replacing a `GET /media/{id}` round trip)
-  all update their already-rendered in-memory list and re-render from that
-  instead of re-querying the server. Bulk operations (`mark_all`, `mark_
-  whole_show`, `mark_earlier_gap`/`mark_later_gap`) still use the old
-  `refresh_item_status()` full refetch, since no single API response covers
-  a multi-episode change.
 
 - **[Future] Home progress indicator: persistent season/series tag, not just color.**
   Currently the two progress values (season, series/show) are distinguished

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/08/27 10:39:16.534278 )
+[//]: # (+ Revised: 	2026/09/01 09:46:48.546195 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.20.1] - 2026-09-01
+
+### Fixed
+
+- `export_data_view.py`'s status banner and `import_view.py`'s source
+  picker now seed their container with the shared `loading_row()`
+  placeholder and swap in the real content once the first response lands,
+  instead of showing nothing or an empty bordered box for the round
+  trip — matching the stale-while-revalidate convention every other view
+  already followed. See `docs/design-decisions.md`.
+- `branding/themes.py`'s `cache_splash_colors()`: the `isinstance(x, str)`
+  guard meant to skip caching unresolvable color tokens never fired for
+  `ft.Colors` enum values (they're `str` subclasses too), so themes using
+  `ft.Colors.*` accents wrote non-hex tokens like `"amber400"` into
+  `.splash_colors.json` — the native Dart loading screen silently failed
+  to paint them. Now checks `.startswith("#")` instead.
+- Two stale Flet API calls caught by the new test coverage below:
+  `ranking_view.py`'s `ft.Tab(text=...)` → `ft.Tab(label=...)` (`text` is
+  no longer a valid kwarg), and `profile_view.py`'s `ft.border.all(...)` →
+  `ft.Border.all(...)` (the `border` module alias was removed).
+
+### Testing
+
+- Branch coverage raised from the 16% baseline to **97%** (`pytest --cov`,
+  default marker set) — every view, widget, and dialog module built on the
+  established pattern of constructing the real widget/view tree against a
+  fake synchronous `Page` and a `MagicMock(spec=ApiClient)`, then walking
+  the control tree to invoke closures directly. `api_client.py`,
+  `share.py`/`share_image.py`, `views/ui.py`, `launcher.py`, and the
+  `branding/` modules — previously untested or barely touched — are now
+  at 95-100%. See `docs/backlog.md`'s Testing entry for what's left
+  (E2E/visual/property breadth, not raw branch coverage).
 
 ## [0.20.0] - 2026-08-27
 

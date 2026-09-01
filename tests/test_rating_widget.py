@@ -2,16 +2,20 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:58:28.633479
-Revised: 2026/08/19 12:15:34.860380
+Revised: 2026/08/27 00:00:00.000000
 
 Tests for the pure geometry/color math in views/title/rating_widget.py —
-the arc gauge's coordinate conversions and the score-to-color banding. No
-Flet page needed: these are plain functions over numbers and color strings,
-independent of any control tree.
+the arc gauge's coordinate conversions and the score-to-color banding. Also
+covers build_rating_gauge (apply_typed / _update / on_pan / on_tap callbacks),
+mini_arc_badge (value=None, source variants), and compact_rating_chip (v=100
+rainbow, tyrian, tooltip variants). No real Flutter runtime needed: callbacks
+are called directly with fake event objects.
 """
 
 import math
+from types import SimpleNamespace
 
+import flet as ft
 import flet.canvas as cv
 import pytest
 
@@ -21,9 +25,27 @@ from views.title.rating_widget import (
     _score_color,
     _translucent,
     _value_from_pointer,
+    build_rating_gauge,
     clamp_rating,
+    compact_rating_chip,
     make_rating_arc_shapes,
+    mini_arc_badge,
 )
+
+
+class _Page:
+    """Proper class (not SimpleNamespace) so branding.logo() can weakref it."""
+
+
+def fake_page(light: bool = False) -> _Page:
+    page = _Page()
+    page._renar_lang = "en"
+    page.theme_mode = ft.ThemeMode.LIGHT if light else ft.ThemeMode.DARK
+    page.update = lambda: None
+    page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+    page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None))
+    page.navigate = lambda route: None
+    return page
 
 
 class TestClampRating:
@@ -140,3 +162,195 @@ class TestMakeRatingArcShapes:
     def test_progress_sweep_is_proportional_to_value(self):
         shapes = make_rating_arc_shapes(50)
         assert shapes[1].sweep_angle == pytest.approx(math.pi / 2)
+
+
+class TestBuildRatingGauge:
+    """build_rating_gauge callbacks require calling stack.update() which in
+    turn needs the control to be attached to a real Flet page. We patch
+    BaseControl.update to a no-op so we can exercise the closure logic
+    (apply_typed / _update / on_pan / on_tap) without a live renderer."""
+
+    def _make_gauge(self, initial=50):
+        from unittest.mock import patch
+
+        page = fake_page()
+        received = []
+        with patch("flet.controls.base_control.BaseControl.update"):
+            gauge = build_rating_gauge(page, initial, lambda v: received.append(v))
+        return gauge, received, page
+
+    def test_returns_a_stack_control(self):
+        page = fake_page()
+        with __import__("unittest.mock", fromlist=["patch"]).patch("flet.controls.base_control.BaseControl.update"):
+            gauge = build_rating_gauge(page, 50, lambda v: None)
+        assert isinstance(gauge, ft.Stack)
+
+    def test_initial_value_none_defaults_to_70_in_field(self):
+        from unittest.mock import patch
+
+        page = fake_page()
+        with patch("flet.controls.base_control.BaseControl.update"):
+            gauge = build_rating_gauge(page, None, lambda v: None)
+        value_field = gauge.controls[1].content.controls[0]
+        assert value_field.value == "70"
+
+    def _value_field(self, gauge):
+        return gauge.controls[1].content.controls[0]
+
+    def test_apply_typed_digit_fires_on_change(self):
+        from unittest.mock import patch
+
+        page = fake_page()
+        received = []
+        with patch("flet.controls.base_control.BaseControl.update"):
+            gauge = build_rating_gauge(page, 50, lambda v: received.append(v))
+            vf = self._value_field(gauge)
+            vf.value = "80"
+            vf.on_submit(SimpleNamespace(control=vf))
+        assert 80 in received
+
+    def test_apply_typed_non_digit_resets_field_to_current_value(self):
+        from unittest.mock import patch
+
+        page = fake_page()
+        with patch("flet.controls.base_control.BaseControl.update"):
+            gauge = build_rating_gauge(page, 50, lambda v: None)
+            vf = self._value_field(gauge)
+            vf.value = "abc"
+            vf.on_submit(SimpleNamespace(control=vf))
+        assert vf.value == "50"
+
+    def test_apply_typed_above_100_clamps_to_100(self):
+        from unittest.mock import patch
+
+        page = fake_page()
+        received = []
+        with patch("flet.controls.base_control.BaseControl.update"):
+            gauge = build_rating_gauge(page, 50, lambda v: received.append(v))
+            vf = self._value_field(gauge)
+            vf.value = "999"
+            vf.on_submit(SimpleNamespace(control=vf))
+        assert 100 in received
+
+    def test_update_same_value_is_noop_no_on_change_called(self):
+        from unittest.mock import patch
+
+        page = fake_page()
+        received = []
+        with patch("flet.controls.base_control.BaseControl.update"):
+            gauge = build_rating_gauge(page, 50, lambda v: received.append(v))
+            vf = self._value_field(gauge)
+            vf.value = "50"
+            vf.on_submit(SimpleNamespace(control=vf))
+        assert received == []
+
+    def test_on_pan_update_fires_on_change(self):
+        from unittest.mock import patch
+
+        page = fake_page()
+        received = []
+        with patch("flet.controls.base_control.BaseControl.update"):
+            gauge = build_rating_gauge(page, 50, lambda v: received.append(v))
+            gesture = gauge.controls[0]
+            gesture.on_pan_update(SimpleNamespace(local_position=SimpleNamespace(x=300, y=128)))
+        assert len(received) > 0
+
+    def test_on_tap_fires_on_change(self):
+        from unittest.mock import patch
+
+        page = fake_page()
+        received = []
+        with patch("flet.controls.base_control.BaseControl.update"):
+            gauge = build_rating_gauge(page, 50, lambda v: received.append(v))
+            gesture = gauge.controls[0]
+            gesture.on_tap(SimpleNamespace(local_position=SimpleNamespace(x=300, y=128)))
+        assert len(received) > 0
+
+    def test_on_blur_also_fires_on_change(self):
+        from unittest.mock import patch
+
+        page = fake_page()
+        received = []
+        with patch("flet.controls.base_control.BaseControl.update"):
+            gauge = build_rating_gauge(page, 50, lambda v: received.append(v))
+            vf = self._value_field(gauge)
+            vf.value = "77"
+            vf.on_blur(SimpleNamespace(control=vf))
+        assert 77 in received
+
+
+class TestMiniArcBadge:
+    def test_none_value_returns_empty_container(self):
+        page = fake_page()
+        result = mini_arc_badge(page, None)
+        assert isinstance(result, ft.Container)
+        assert result.content is None
+
+    def test_valued_without_source_returns_stack(self):
+        page = fake_page()
+        result = mini_arc_badge(page, 75)
+        assert isinstance(result, ft.Stack)
+
+    def test_source_overall_returns_column(self):
+        page = fake_page()
+        result = mini_arc_badge(page, 75, source="overall")
+        assert isinstance(result, ft.Column)
+
+    def test_source_renar_returns_column(self):
+        page = fake_page()
+        result = mini_arc_badge(page, 75, source="renar")
+        assert isinstance(result, ft.Column)
+
+    def test_source_tmdb_returns_column(self):
+        page = fake_page()
+        result = mini_arc_badge(page, 75, source="tmdb")
+        assert isinstance(result, ft.Column)
+
+    def test_unknown_source_returns_column_with_empty_fallback(self):
+        page = fake_page()
+        result = mini_arc_badge(page, 50, source="unknown_src")
+        assert isinstance(result, ft.Column)
+
+    def test_tooltip_wraps_result_in_container(self):
+        page = fake_page()
+        result = mini_arc_badge(page, 50, tooltip="50 ratings")
+        assert isinstance(result, ft.Container)
+        assert result.tooltip == "50 ratings"
+
+
+class TestCompactRatingChip:
+    def test_normal_value_returns_container(self):
+        page = fake_page()
+        result = compact_rating_chip(page, 75)
+        assert isinstance(result, ft.Container)
+
+    def test_value_100_uses_gradient(self):
+        page = fake_page()
+        chip_container = compact_rating_chip(page, 100)
+        assert chip_container.gradient is not None
+
+    def test_value_100_with_tooltip_wraps_in_outer_container(self):
+        page = fake_page()
+        result = compact_rating_chip(page, 100, tooltip="Perfect score")
+        assert isinstance(result, ft.Container)
+        assert result.tooltip == "Perfect score"
+
+    def test_tyrian_value_99_uses_high_opacity(self):
+        page = fake_page()
+        result = compact_rating_chip(page, 99)
+        assert result.bgcolor is not None
+
+    def test_tooltip_wraps_chip_in_container(self):
+        page = fake_page()
+        result = compact_rating_chip(page, 75, tooltip="TMDB rating")
+        assert result.tooltip == "TMDB rating"
+
+    def test_light_theme_uses_black_text(self):
+        page = fake_page(light=True)
+        chip = compact_rating_chip(page, 50)
+        assert chip.content.color == ft.Colors.BLACK
+
+    def test_dark_theme_uses_white_text(self):
+        page = fake_page(light=False)
+        chip = compact_rating_chip(page, 50)
+        assert chip.content.color == ft.Colors.WHITE

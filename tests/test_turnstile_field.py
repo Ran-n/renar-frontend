@@ -164,3 +164,153 @@ def test_mark_resolved_on_inline_platform_keeps_webview():
 
     assert isinstance(field._slot.controls[0], WebView)  # untouched — Cloudflare's own widget shows Success!
     assert field._status_text.value == "Verified — you're human"
+
+
+class TestConfigureSessionFailure:
+    def test_configure_returns_without_showing_control_when_session_creation_fails(self, monkeypatch):
+        """Exception from create_turnstile_session → stay invisible, resolved stays True."""
+        api = FakeApi()
+
+        def _boom():
+            raise RuntimeError("network error")
+
+        api.create_turnstile_session = _boom
+
+        page = FakePage(ft.PagePlatform.ANDROID, web=False)
+        field = TurnstileField(page, _identity_translate, api)
+
+        asyncio.run(field.configure())
+
+        assert field.control.visible is False
+        assert field.resolved is True
+
+    def test_configure_does_not_schedule_poll_on_session_failure(self, monkeypatch):
+        api = FakeApi()
+        api.create_turnstile_session = lambda: (_ for _ in ()).throw(RuntimeError("fail"))
+
+        page = FakePage(ft.PagePlatform.ANDROID, web=False)
+        field = TurnstileField(page, _identity_translate, api)
+
+        asyncio.run(field.configure())
+
+        assert not page.ran_tasks
+
+
+class TestPollForToken:
+    def _make_field(self, platform=ft.PagePlatform.WINDOWS) -> tuple:
+        page = FakePage(platform, web=False)
+        field = TurnstileField(page, _identity_translate, FakeApi())
+        return field, page
+
+    def test_returns_immediately_on_stale_generation(self, monkeypatch):
+        """A stale generation counter means the view was rebuilt — exit without acting."""
+        monkeypatch.setattr("views.auth.turnstile_field._POLL_TIMEOUT_SECONDS", 9999.0)
+
+        async def _instant_sleep(_):
+            pass
+
+        monkeypatch.setattr("asyncio.sleep", _instant_sleep)
+
+        field, _ = self._make_field()
+        field._poll_generation = 99
+
+        asyncio.run(field._poll_for_token("sess", 1))
+
+        assert field.resolved is True
+
+    def test_returns_on_api_failure(self, monkeypatch):
+        """Exception from turnstile_token poll → log and return without resolving."""
+        monkeypatch.setattr("views.auth.turnstile_field._POLL_TIMEOUT_SECONDS", 9999.0)
+
+        api = FakeApi()
+
+        def _fail_token(session_id):
+            raise RuntimeError("backend down")
+
+        api.turnstile_token = _fail_token
+        page = FakePage(ft.PagePlatform.WINDOWS, web=False)
+        field = TurnstileField(page, _identity_translate, api)
+
+        asyncio.run(field._poll_for_token("sess", field._poll_generation))
+
+        assert field.resolved is True
+
+    def test_calls_mark_resolved_when_token_returned(self, monkeypatch):
+        """turnstile_token returns a truthy token → _mark_resolved fires and poll exits."""
+        monkeypatch.setattr("views.auth.turnstile_field._POLL_TIMEOUT_SECONDS", 9999.0)
+
+        api = FakeApi()
+        api.turnstile_token = lambda session_id: "cf-token-xyz"
+
+        page = FakePage(ft.PagePlatform.WINDOWS, web=False)
+        monkeypatch.setattr("views.auth.turnstile_field.webbrowser.open", lambda url: None)
+        field = TurnstileField(page, _identity_translate, api)
+        asyncio.run(field.configure())
+        field._poll_generation = 1
+
+        asyncio.run(field._poll_for_token("sess", 1))
+
+        assert field.resolved is True
+        assert field.token == "cf-token-xyz"
+
+    def test_sleeps_and_increments_elapsed_when_no_token(self, monkeypatch):
+        """No token on first poll → sleeps and increments elapsed; exits when timeout exceeded."""
+        monkeypatch.setattr("views.auth.turnstile_field._POLL_INTERVAL_SECONDS", 9999.0)
+        monkeypatch.setattr("views.auth.turnstile_field._POLL_TIMEOUT_SECONDS", 1.0)
+        slept: list[float] = []
+
+        async def _record_sleep(secs):
+            slept.append(secs)
+
+        monkeypatch.setattr("asyncio.sleep", _record_sleep)
+
+        api = FakeApi()
+        api.turnstile_token = lambda session_id: None
+
+        page = FakePage(ft.PagePlatform.WINDOWS, web=False)
+        field = TurnstileField(page, _identity_translate, api)
+
+        asyncio.run(field._poll_for_token("sess", field._poll_generation))
+
+        assert slept, "sleep was never called"
+        assert field.resolved is True
+
+
+class TestMarkResolvedCallback:
+    def test_on_resolve_callback_called_with_true(self, monkeypatch):
+        monkeypatch.setattr("views.auth.turnstile_field.webbrowser.open", lambda url: None)
+
+        page = FakePage(ft.PagePlatform.WINDOWS, web=False)
+        field = TurnstileField(page, _identity_translate, FakeApi())
+        asyncio.run(field.configure())
+
+        results: list = []
+        field.on_resolve = results.append
+
+        field._mark_resolved("tok")
+
+        assert results == [True]
+
+    def test_mark_resolved_survives_unmounted_page(self, monkeypatch):
+        """RuntimeError when accessing self.page after unmount → silently returns."""
+        monkeypatch.setattr("views.auth.turnstile_field.webbrowser.open", lambda url: None)
+
+        page = FakePage(ft.PagePlatform.WINDOWS, web=False)
+        field = TurnstileField(page, _identity_translate, FakeApi())
+        asyncio.run(field.configure())
+
+        class _UnmountedField(type(field)):
+            @property
+            def page(self):
+                raise RuntimeError("control not mounted")
+
+            @page.setter
+            def page(self, v):
+                pass
+
+        field.__class__ = _UnmountedField
+
+        field._mark_resolved("tok")
+
+        assert field.token == "tok"
+        assert field.resolved is True

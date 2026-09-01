@@ -1,0 +1,657 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/08/29
+Revised: 2026/08/29
+
+Tests for branding/__init__.py: logo variants, badges, avatar, username
+controls, animated logo inner classes, and interactive-mark gesture
+machinery — exercised by constructing real widgets with a hashable
+FakePage (WeakKeyDictionary-compatible) and asserting on the control tree.
+
+Async inner-class lifecycle methods (_loop, _play_draw, did_mount,
+will_unmount) are invoked directly since Flet's lifecycle callbacks are
+plain Python callables; asyncio.run() drives coroutines. _mounted_page()
+returns None for unmounted controls, so the methods exit early/cleanly
+without a real server — see individual test docstrings for the exact path
+each covers.
+"""
+
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+import flet as ft
+import pytest
+
+import branding
+
+
+class FakePage(SimpleNamespace):
+    """Hashable so branding._page_logos (WeakKeyDictionary) can hold it."""
+
+    __hash__ = object.__hash__
+
+
+def make_page(theme_mode=ft.ThemeMode.DARK) -> FakePage:
+    page = FakePage()
+    page.theme_mode = theme_mode
+    page.run_task = lambda fn, *a, **k: None
+    return page
+
+
+_FAKE_FRAMES = [("data:image/png;base64,abc", 50), ("data:image/png;base64,def", 50)]
+_FAKE_B64 = "data:image/png;base64,abc"
+
+
+# ---------- _mounted_page ----------
+
+
+class TestMountedPage:
+    def test_returns_page_for_a_mounted_control(self):
+        ctrl = SimpleNamespace(page="fake-page")
+        assert branding._mounted_page(ctrl) == "fake-page"
+
+    def test_returns_none_when_page_raises_runtime_error(self):
+        class Unmounted:
+            @property
+            def page(self):
+                raise RuntimeError("not mounted")
+
+        assert branding._mounted_page(Unmounted()) is None
+
+
+# ---------- _asset_b64 / _load_frames ----------
+
+
+class TestAssetLoading:
+    def test_asset_b64_returns_none_for_missing_file(self):
+        result = branding._asset_b64("does_not_exist_xyz.png")
+        assert result is None
+
+    def test_load_frames_returns_none_for_missing_file(self):
+        result = branding._load_frames("does_not_exist_xyz.bin")
+        assert result is None
+
+
+# ---------- _frames / __getattr__ ----------
+
+
+class TestFramesLazyLoad:
+    def test_frames_calls_getattr_when_key_not_cached(self):
+        mod_globals = vars(branding)
+        mod_globals.pop("DRAW_LOGO_FRAMES", None)
+        result = branding._frames("DRAW_LOGO_FRAMES")
+        assert result is None or isinstance(result, list)
+        assert "DRAW_LOGO_FRAMES" in mod_globals
+
+    def test_frames_returns_cached_value_on_second_call(self):
+        vars(branding).pop("SPIN_LOGO_FRAMES", None)
+        first = branding._frames("SPIN_LOGO_FRAMES")
+        second = branding._frames("SPIN_LOGO_FRAMES")
+        assert first is second
+
+    def test_getattr_raises_attribute_error_for_unknown_name(self):
+        with pytest.raises(AttributeError):
+            branding.__getattr__("NO_SUCH_FRAME_SET")
+
+
+# ---------- logo ----------
+
+
+class TestLogo:
+    def test_returns_image_when_b64_available(self):
+        result = branding.logo(40)
+        assert isinstance(result, ft.Image)
+
+    def test_called_without_page_does_not_register_in_page_logos(self):
+        page = make_page()
+        before = len(list(branding._page_logos.get(page, [])))
+        branding.logo(40)
+        after = len(list(branding._page_logos.get(page, [])))
+        assert before == after
+
+    def test_called_with_page_registers_image_for_sync(self):
+        page = make_page()
+        img = branding.logo(40, page=page)
+        assert img in branding._page_logos.get(page, set())
+
+    def test_returns_icon_fallback_when_no_b64(self):
+        with patch.object(branding, "LOGO_B64", None), patch.object(branding, "LOGO_LIGHT_B64", None):
+            result = branding.logo(40)
+        assert isinstance(result, ft.Icon)
+
+    def test_light_theme_page_gets_light_logo(self):
+        page = make_page(ft.ThemeMode.LIGHT)
+        with patch.object(branding, "LOGO_LIGHT_B64", "data:image/png;base64,light"):
+            img = branding.logo(40, page=page)
+        assert img.src == "data:image/png;base64,light"
+
+
+# ---------- sync_logo_theme ----------
+
+
+class TestSyncLogoTheme:
+    def test_no_logos_registered_is_a_noop(self):
+        page = make_page()
+        branding.sync_logo_theme(page)
+
+    def test_updates_src_on_all_registered_logos(self):
+        page = make_page(ft.ThemeMode.DARK)
+        img = branding.logo(40, page=page)
+        page.theme_mode = ft.ThemeMode.LIGHT
+        with patch.object(branding, "LOGO_LIGHT_B64", "data:image/png;base64,light"):
+            branding.sync_logo_theme(page)
+        assert img.src == "data:image/png;base64,light"
+
+    def test_no_op_when_b64_is_none(self):
+        page = make_page()
+        img = branding.logo(40, page=page)
+        assert img is not None
+        with patch.object(branding, "LOGO_B64", None), patch.object(branding, "LOGO_LIGHT_B64", None):
+            branding.sync_logo_theme(page)
+
+
+# ---------- interactive_mark ----------
+
+
+class TestInteractiveMark:
+    def test_returns_gesture_detector_when_no_b64(self):
+        result = branding.interactive_mark(None, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        assert isinstance(result, ft.GestureDetector)
+
+    def test_returns_interactive_mark_with_b64(self):
+        result = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        assert type(result).__name__ == "_InteractiveMark"
+
+    def test_no_double_tap_when_no_spin_frames(self):
+        result = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, [], 40)
+        assert result.on_double_tap is None
+
+    def test_double_tap_wired_when_spin_frames_present(self):
+        result = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        assert result.on_double_tap is not None
+
+    def test_draw_calls_on_tap_when_provided(self):
+        fired = []
+        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40, on_tap=lambda e: fired.append(e))
+        mark.draw(None)
+        assert len(fired) == 1
+
+    def test_draw_without_on_tap_does_not_raise(self):
+        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40, on_tap=None)
+        mark.draw(None)
+
+    def test_spin_returns_early_when_not_mounted(self):
+        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        mark.spin(None)
+        assert mark._playing is False
+
+    def test_spin_done_clears_playing_flag(self):
+        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        mark._playing = True
+        mark._spin_done()
+        assert mark._playing is False
+
+    def test_start_draw_returns_early_when_not_mounted(self):
+        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        mark._start_draw()
+
+    def test_play_draw_exits_early_when_not_mounted(self):
+        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        asyncio.run(mark._play_draw(mark._generation))
+        assert mark._playing is False
+
+    def test_play_draw_runtime_error_on_update_is_handled(self):
+        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        mark._generation = 5
+
+        class FakeMountedControl:
+            @property
+            def page(self):
+                return "mounted"
+
+        with patch.object(branding, "_mounted_page", return_value="mounted"):
+            asyncio.run(mark._play_draw(5))
+
+    def test_did_mount_triggers_auto_draw_when_flagged(self):
+        mark = branding.interactive_mark(
+            _FAKE_B64,
+            _FAKE_FRAMES,
+            _FAKE_FRAMES,
+            40,
+            auto_draw=True,
+        )
+        calls = []
+        with patch.object(mark, "_start_draw", side_effect=lambda: calls.append(1)):
+            mark.did_mount()
+        assert len(calls) == 1
+
+    def test_did_mount_no_auto_draw_skips_start_draw(self):
+        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40, auto_draw=False)
+        calls = []
+        with patch.object(mark, "_start_draw", side_effect=lambda: calls.append(1)):
+            mark.did_mount()
+        assert calls == []
+
+    def test_start_draw_schedules_task_when_page_is_mounted(self):
+        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        run_calls = []
+        fake_page = SimpleNamespace(run_task=lambda fn, *a: run_calls.append(fn))
+        with patch.object(branding, "_mounted_page", return_value=fake_page):
+            mark._start_draw()
+        assert len(run_calls) == 1
+
+    def test_spin_executes_when_mounted(self):
+        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        mark.content.update = lambda: None
+        fake_page = SimpleNamespace(run_task=lambda fn, *a: None)
+        with patch.object(branding, "_mounted_page", return_value=fake_page):
+            mark.spin(None)
+        assert mark._spin_angle > 0
+
+    def test_play_draw_completes_all_frames_when_update_succeeds(self):
+        frames = [("data:image/png;base64,a", 1), ("data:image/png;base64,b", 1)]
+        mark = branding.interactive_mark(_FAKE_B64, frames, frames, 40)
+        mark.content.content.update = lambda: None
+        fake_page = SimpleNamespace(run_task=lambda fn, *a: None)
+        mark._generation = 0
+        with patch.object(branding, "_mounted_page", return_value=fake_page):
+            asyncio.run(mark._play_draw(0))
+        assert mark._playing is False
+        assert mark.content.content.src == frames[-1][0]
+
+    def test_play_draw_leaves_playing_set_when_superseded(self):
+        frames = [("data:image/png;base64,a", 1)]
+        mark = branding.interactive_mark(_FAKE_B64, frames, frames, 40)
+        mark.content.content.update = lambda: None
+        fake_page = SimpleNamespace(run_task=lambda fn, *a: None)
+        mark._generation = 1
+        with patch.object(branding, "_mounted_page", return_value=fake_page):
+            asyncio.run(mark._play_draw(0))
+        assert mark._playing is True
+
+
+# ---------- drawing_logo ----------
+
+
+class TestDrawingLogo:
+    def test_returns_logo_fallback_when_no_draw_frames(self):
+        with patch.object(branding, "_frames", return_value=None):
+            result = branding.drawing_logo(40)
+        assert isinstance(result, ft.Image)
+
+    def test_returns_container_with_frames(self):
+        with patch.object(branding, "_frames", return_value=_FAKE_FRAMES):
+            result = branding.drawing_logo(40)
+        assert isinstance(result, ft.Container)
+
+
+# ---------- animated_logo ----------
+
+
+class TestAnimatedLogo:
+    def test_returns_logo_fallback_when_no_frames(self):
+        with patch.object(branding, "_frames", return_value=None):
+            result = branding.animated_logo(40)
+        assert isinstance(result, ft.Image)
+
+    def test_returns_spinning_logo_with_frames(self):
+        with patch.object(branding, "_frames", return_value=_FAKE_FRAMES):
+            result = branding.animated_logo(40)
+        assert type(result).__name__ == "_SpinningLogo"
+
+    def test_did_mount_runs_without_page(self):
+        with patch.object(branding, "_frames", return_value=_FAKE_FRAMES):
+            logo = branding.animated_logo(40)
+        logo.did_mount()
+
+    def test_will_unmount_increments_generation(self):
+        with patch.object(branding, "_frames", return_value=_FAKE_FRAMES):
+            logo = branding.animated_logo(40)
+        gen_before = logo._generation
+        logo.will_unmount()
+        assert logo._generation == gen_before + 1
+
+    def test_loop_exits_when_generation_mismatches(self):
+        with patch.object(branding, "_frames", return_value=_FAKE_FRAMES):
+            logo = branding.animated_logo(40)
+        asyncio.run(logo._loop(999))
+
+    def test_loop_exits_on_img_update_runtime_error(self):
+        frames = [("data:image/png;base64,abc", 1)]
+        with patch.object(branding, "_frames", return_value=frames):
+            logo = branding.animated_logo(40)
+        asyncio.run(logo._loop(0))
+
+    def test_did_mount_calls_run_task_when_page_mounted(self):
+        with patch.object(branding, "_frames", return_value=_FAKE_FRAMES):
+            logo = branding.animated_logo(40)
+        run_calls = []
+        fake_page = SimpleNamespace(run_task=lambda fn, *a: run_calls.append(fn))
+        with patch.object(branding, "_mounted_page", return_value=fake_page):
+            logo.did_mount()
+        assert len(run_calls) == 1
+
+    def test_loop_sets_img_src_and_sleeps_when_update_succeeds(self):
+        frames = [("data:image/png;base64,abc", 1)]
+        with patch.object(branding, "_frames", return_value=frames):
+            logo = branding.animated_logo(40)
+        logo.content.update = lambda: None
+        logo._generation = 1
+
+        async def run():
+            task = asyncio.create_task(logo._loop(1))
+            await asyncio.sleep(0.02)
+            logo._generation = 2
+            await task
+
+        asyncio.run(run())
+        assert logo.content.src == frames[0][0]
+
+
+# ---------- pulsing_logo ----------
+
+
+class TestPulsingLogo:
+    def test_returns_logo_fallback_when_no_frames(self):
+        with patch.object(branding, "_frames", return_value=None):
+            result = branding.pulsing_logo(40)
+        assert isinstance(result, ft.Image)
+
+    def test_returns_pulsing_logo_with_frames(self):
+        with patch.object(branding, "_frames", return_value=_FAKE_FRAMES):
+            result = branding.pulsing_logo(40)
+        assert type(result).__name__ == "_PulsingLogo"
+
+    def test_did_mount_runs_without_page(self):
+        with patch.object(branding, "_frames", return_value=_FAKE_FRAMES):
+            logo = branding.pulsing_logo(40)
+        logo.did_mount()
+
+    def test_will_unmount_increments_generation(self):
+        with patch.object(branding, "_frames", return_value=_FAKE_FRAMES):
+            logo = branding.pulsing_logo(40)
+        gen_before = logo._generation
+        logo.will_unmount()
+        assert logo._generation == gen_before + 1
+
+    def test_loop_exits_when_generation_mismatches(self):
+        with patch.object(branding, "_frames", return_value=_FAKE_FRAMES):
+            logo = branding.pulsing_logo(40)
+        asyncio.run(logo._loop(999))
+
+    def test_loop_exits_on_img_update_runtime_error(self):
+        frames = [("data:image/png;base64,abc", 1)]
+        with patch.object(branding, "_frames", return_value=frames):
+            logo = branding.pulsing_logo(40)
+        asyncio.run(logo._loop(0))
+
+    def test_did_mount_calls_run_task_when_page_mounted(self):
+        with patch.object(branding, "_frames", return_value=_FAKE_FRAMES):
+            logo = branding.pulsing_logo(40)
+        run_calls = []
+        fake_page = SimpleNamespace(run_task=lambda fn, *a: run_calls.append(fn))
+        with patch.object(branding, "_mounted_page", return_value=fake_page):
+            logo.did_mount()
+        assert len(run_calls) == 1
+
+    def test_loop_sets_img_src_and_sleeps_when_update_succeeds(self):
+        frames = [("data:image/png;base64,abc", 1)]
+        with patch.object(branding, "_frames", return_value=frames):
+            logo = branding.pulsing_logo(40)
+        logo.content.update = lambda: None
+        logo._generation = 1
+
+        async def run():
+            task = asyncio.create_task(logo._loop(1))
+            await asyncio.sleep(0.02)
+            logo._generation = 2
+            await task
+
+        asyncio.run(run())
+        assert logo.content.src == frames[0][0]
+
+
+# ---------- primary_button ----------
+
+
+class TestPrimaryButton:
+    def test_returns_icon_button(self):
+        btn = branding.primary_button(ft.Icons.LOGIN, "Log in")
+        assert isinstance(btn, ft.IconButton)
+
+    def test_default_width(self):
+        btn = branding.primary_button(ft.Icons.LOGIN, "Log in")
+        assert btn.width == 320
+
+    def test_custom_width(self):
+        btn = branding.primary_button(ft.Icons.LOGIN, "Log in", width=240)
+        assert btn.width == 240
+
+    def test_has_per_state_bgcolor(self):
+        btn = branding.primary_button(ft.Icons.LOGIN, "Log in")
+        assert isinstance(btn.style.bgcolor, dict)
+        assert ft.ControlState.DISABLED in btn.style.bgcolor
+
+
+# ---------- avatar ----------
+
+
+class TestAvatar:
+    def _user(self, **kwargs):
+        return {"username": "alice", "avatar": None, "ring_color": None, **kwargs}
+
+    def test_circle_avatar_when_no_src(self):
+        result = branding.avatar(self._user(), 24)
+        assert isinstance(result, ft.CircleAvatar)
+
+    def test_ring_wraps_avatar_in_container(self):
+        result = branding.avatar(self._user(ring_color="#ff0000"), 24)
+        assert isinstance(result, ft.Container)
+        assert result.border is not None
+
+    def test_api_with_cached_src_returns_container_image(self):
+        api = MagicMock()
+        api.image_src.return_value = "http://example.com/img.jpg"
+        with patch("image_disk_cache.cached_path", return_value="/local/img.jpg"), patch("image_disk_cache.warm"):
+            result = branding.avatar(self._user(avatar="/images/abc"), 24, api)
+        assert isinstance(result, ft.Container)
+
+    def test_api_with_no_local_cache_calls_warm(self):
+        api = MagicMock()
+        api.image_src.return_value = "http://example.com/img.jpg"
+        warm_calls = []
+        with (
+            patch("image_disk_cache.cached_path", return_value=None),
+            patch("image_disk_cache.warm", side_effect=warm_calls.append),
+        ):
+            branding.avatar(self._user(avatar="/images/abc"), 24, api)
+        assert len(warm_calls) == 1
+
+
+# ---------- badge_icon / premium_icon / locked_premium_icon / reviewer ----------
+
+
+class TestBadgeIcons:
+    def test_verified_badge_returns_image_or_icon(self):
+        result = branding.badge_icon({"badge": "verified"})
+        assert result is not None
+
+    def test_premium_badge_returns_image_or_icon(self):
+        result = branding.badge_icon({"badge": "premium"})
+        assert result is not None
+
+    def test_no_badge_returns_none(self):
+        assert branding.badge_icon({"badge": None}) is None
+
+    def test_premium_icon_returns_image_or_icon(self):
+        result = branding.premium_icon(20)
+        assert result is not None
+
+    def test_locked_premium_icon_returns_stack(self):
+        result = branding.locked_premium_icon(24)
+        assert isinstance(result, ft.Stack)
+
+    def test_reviewer_badge_returns_none_when_not_reviewer(self):
+        assert branding.reviewer_badge_icon({"is_reviewer": False}) is None
+
+    def test_reviewer_badge_returns_icon_when_reviewer(self):
+        result = branding.reviewer_badge_icon({"is_reviewer": True})
+        assert result is not None
+
+    def test_badge_icon_offset_is_set(self):
+        result = branding.badge_icon({"badge": "verified"})
+        assert result.offset is not None
+
+
+# ---------- display_user ----------
+
+
+class TestDisplayUser:
+    def test_premium_user_passed_through_unchanged(self):
+        user = {"is_premium": True, "ring_color": "#ff0000", "name_color": "#ff0000"}
+        assert branding.display_user(user) is user
+
+    def test_non_premium_user_has_flair_blanked(self):
+        user = {"is_premium": False, "ring_color": "#ff0000", "name_color": "#ff0000", "background": "/bg.jpg"}
+        result = branding.display_user(user)
+        assert result["ring_color"] is None
+        assert result["name_color"] is None
+        assert result["background"] is None
+
+    def test_public_payload_without_premium_flag_assumed_premium(self):
+        user = {"ring_color": "#ff0000"}
+        assert branding.display_user(user) is user
+
+
+# ---------- tappable_avatar ----------
+
+
+class TestTappableAvatar:
+    def _user(self):
+        return {"username": "alice", "avatar": None, "ring_color": None}
+
+    def test_returns_gesture_detector(self):
+        api = MagicMock()
+        api.image_src.return_value = None
+        result = branding.tappable_avatar(self._user(), 24, api, on_tap=lambda e: None)
+        assert isinstance(result, ft.GestureDetector)
+
+    def test_camera_badge_wraps_in_stack(self):
+        api = MagicMock()
+        api.image_src.return_value = None
+        result = branding.tappable_avatar(self._user(), 24, api, on_tap=lambda e: None, camera_badge=True)
+        assert isinstance(result, ft.GestureDetector)
+        assert isinstance(result.content, ft.Stack)
+
+
+# ---------- profile_header_stack ----------
+
+
+class TestProfileHeaderStack:
+    def _user_no_bg(self):
+        return {"background": None}
+
+    def _user_with_bg(self):
+        return {"background": "/images/bg123"}
+
+    def test_no_background_returns_plain_container(self):
+        api = MagicMock()
+        api.image_src.return_value = None
+        result = branding.profile_header_stack(self._user_no_bg(), api, ft.Text("fg"))
+        assert isinstance(result, ft.Container)
+        assert result.content is not None
+
+    def test_background_returns_rounded_container_with_stack(self):
+        api = MagicMock()
+        api.image_src.return_value = "http://example.com/bg.jpg"
+        with patch("image_disk_cache.cached_path", return_value=None), patch("image_disk_cache.warm"):
+            result = branding.profile_header_stack(self._user_with_bg(), api, ft.Text("fg"))
+        assert isinstance(result, ft.Container)
+        assert result.border_radius == 12
+        assert isinstance(result.content, ft.Stack)
+
+    def test_cached_bg_image_uses_local_path(self):
+        api = MagicMock()
+        api.image_src.return_value = "http://example.com/bg.jpg"
+        with (
+            patch("image_disk_cache.cached_path", return_value="/local/bg.jpg"),
+            patch("image_disk_cache.warm") as warm,
+        ):
+            branding.profile_header_stack(self._user_with_bg(), api, ft.Text("fg"))
+        warm.assert_not_called()
+
+    def test_custom_padding_is_applied(self):
+        api = MagicMock()
+        api.image_src.return_value = None
+        result = branding.profile_header_stack(self._user_no_bg(), api, ft.Text("fg"), padding=20)
+        assert result.padding == 20
+
+
+# ---------- needs_halo / _name_halo ----------
+
+
+class TestNeedsHalo:
+    def test_grey_color_returns_true(self):
+        assert branding.needs_halo("#808080") is True
+
+    def test_saturated_color_returns_false(self):
+        assert branding.needs_halo("#ff0000") is False
+
+    def test_invalid_hex_length_returns_false(self):
+        assert branding.needs_halo("invalid") is False
+
+    def test_pure_white_returns_true(self):
+        assert branding.needs_halo("#ffffff") is True
+
+    def test_pure_black_returns_true(self):
+        assert branding.needs_halo("#000000") is True
+
+    def test_name_halo_returns_text_style(self):
+        style = branding._name_halo()
+        assert isinstance(style, ft.TextStyle)
+        assert len(style.shadow) == 4
+
+
+# ---------- username_controls ----------
+
+
+class TestUsernameControls:
+    def _user(self, **kwargs):
+        return {"username": "alice", "badge": None, "is_reviewer": False, "name_color": None, **kwargs}
+
+    def test_plain_user_has_only_text_control(self):
+        controls = branding.username_controls(self._user())
+        assert len(controls) == 1
+        assert isinstance(controls[0], ft.Text)
+
+    def test_verified_badge_appended(self):
+        controls = branding.username_controls(self._user(badge="verified"))
+        assert len(controls) == 2
+
+    def test_premium_badge_appended(self):
+        controls = branding.username_controls(self._user(badge="premium"))
+        assert len(controls) == 2
+
+    def test_reviewer_badge_prepended_before_regular_badge(self):
+        controls = branding.username_controls(self._user(badge="premium", is_reviewer=True))
+        assert len(controls) == 3
+
+    def test_reviewer_only_adds_one_badge(self):
+        controls = branding.username_controls(self._user(is_reviewer=True))
+        assert len(controls) == 2
+
+    def test_grey_name_color_triggers_halo_style(self):
+        controls = branding.username_controls(self._user(name_color="#808080"))
+        text = controls[0]
+        assert text.style is not None
+
+    def test_saturated_name_color_no_halo(self):
+        controls = branding.username_controls(self._user(name_color="#ff0000"))
+        text = controls[0]
+        assert text.style is None
+
+    def test_expand_sets_text_expand(self):
+        controls = branding.username_controls(self._user(), expand=True)
+        assert controls[0].expand is True

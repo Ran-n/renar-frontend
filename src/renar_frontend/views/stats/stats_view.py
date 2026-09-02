@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.234829
-Revised: 2026/07/19 03:24:55.118570
+Revised: 2026/09/02 10:57:02.508604
 
 Stats overview: watch time at a glance, with links into detail pages.
 """
@@ -17,7 +17,14 @@ from branding import locked_premium_icon
 from branding.themes import accents
 from i18n import tr
 from views.nav import build_navbar
-from views.stats.stats_shared import format_watch_time, load_stats, nav_link_row, standing_phrase, stat_card
+from views.stats.stats_shared import (
+    format_watch_time,
+    load_stats,
+    nav_link_row,
+    standing_phrase,
+    stat_card,
+    stats_content_column,
+)
 from views.ui import home_button, loading_row
 
 _log = logging.getLogger(__name__)
@@ -112,7 +119,7 @@ _SKIP = object()  # sentinel: ranking fetch failed outright, leave the slot unto
 
 def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
-    content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
+    content = stats_content_column()
     # Populated fresh by each fill() call, then mutated in place once the
     # ranking fetch resolves.
     refs: dict[str, ft.Container] = {}

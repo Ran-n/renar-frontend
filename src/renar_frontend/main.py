@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/08/27 10:00:02.157564
+Revised: 2026/09/02 10:57:01.837253
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -580,11 +580,11 @@ async def main(page: ft.Page):
                             event_type = line[len("event:") :].strip()
                             if event_type == "settings_changed":
                                 await check_remote_settings(force=True)
-                            elif event_type == "library_changed" and page.route in ("/library", "/home"):
-                                page.reload_views()
-                            elif event_type == "notification_changed" and page.route == "/notifications":
-                                page.reload_views()
-                            elif event_type == "comment_changed" and page.route == "/title":
+                            elif (
+                                (event_type == "library_changed" and page.route in ("/library", "/home"))
+                                or (event_type == "notification_changed" and page.route == "/notifications")
+                                or (event_type == "comment_changed" and page.route == "/title")
+                            ):
                                 page.reload_views()
                 except Exception:
                     _log.info("events stream disconnected, retrying in %.0fs", backoff)

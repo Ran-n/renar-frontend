@@ -16,7 +16,7 @@ from api_client import ApiClient, ApiError, log_api_failure
 from branding import locked_premium_icon
 from branding.themes import accents
 from i18n import tr
-from views.stats.stats_shared import format_watch_time, standing_phrase
+from views.stats.stats_shared import format_watch_time, standing_phrase, stats_content_column
 from views.ui import handle_401, loading_row
 
 _log = logging.getLogger(__name__)
@@ -30,7 +30,7 @@ def _format_value(value: int, unit: str, _) -> str:
 
 def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
-    content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
+    content = stats_content_column()
 
     def render_locked():
         content.controls.clear()

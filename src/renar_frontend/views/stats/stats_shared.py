@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/16 09:21:34.561040
-Revised: 2026/07/17 14:34:51.625959
+Revised: 2026/09/02 10:57:02.321108
 
 Shared helpers for the stats overview page and its drill-down detail pages.
 """
@@ -40,6 +40,13 @@ def standing_phrase(rank: int, total_users: int, _=lambda s: s) -> str:
         return _("top {pct}%").format(pct=pct)
     pct = round((total_users - rank + 1) / total_users * 100, 1)
     return _("bottom {pct}%").format(pct=pct)
+
+
+def stats_content_column() -> ft.Column:
+    """Scrollable root Column used by every stats detail view — extracted so
+    the scroll/expand/spacing trio is defined once and not repeated verbatim
+    across every caller."""
+    return ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
 
 
 def stat_card(value: str, label: str, icon: str, color: str) -> ft.Container:

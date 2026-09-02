@@ -8,13 +8,13 @@ import flet as ft
 from api_client import ApiClient
 from branding.themes import accents
 from i18n import tr
-from views.stats.stats_shared import format_watch_time, load_stats
+from views.stats.stats_shared import format_watch_time, load_stats, stats_content_column
 from views.ui import loading_row, poster_image
 
 
 def stats_shows_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
-    content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
+    content = stats_content_column()
 
     def load():
         load_stats(page, api, content, fill)

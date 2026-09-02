@@ -8,13 +8,13 @@ import flet as ft
 from api_client import ApiClient
 from branding.themes import accents
 from i18n import tr
-from views.stats.stats_shared import load_stats, stat_card
+from views.stats.stats_shared import load_stats, stat_card, stats_content_column
 from views.ui import loading_row
 
 
 def stats_ratings_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
-    content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
+    content = stats_content_column()
 
     def load():
         load_stats(page, api, content, fill)

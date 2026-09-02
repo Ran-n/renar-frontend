@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/09/01 09:46:48.546195 )
+[//]: # (+ Revised: 	2026/09/02 10:57:01.742963 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.20.2] - 2026-09-02
+
+### Changed
+
+- `main.py`'s SSE event-dispatch block: three consecutive `elif` branches that all
+  called `page.reload_views()` (for `library_changed`, `notification_changed`, and
+  `comment_changed` events) combined into one compound condition — ruff SIM114,
+  no behaviour change.
+- `views/stats/stats_shared.py`: extracted `stats_content_column()` helper to
+  eliminate the verbatim `ft.Column(scroll=ft.ScrollMode.AUTO, expand=True,
+  spacing=12)` repeated across all 6 stats/ranking views — DRY fix, no
+  behaviour change.
 
 ## [0.20.1] - 2026-09-01
 

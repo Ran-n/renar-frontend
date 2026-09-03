@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/09/02 10:57:01.742963 )
+[//]: # (+ Revised: 	2026/09/03 20:02:48.168709 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.21.0] - 2026-09-03
+
+### Added
+
+- `landing/`: static HTML/CSS marketing landing page for `renar.app` (hero,
+  feature grid, illustrative UI showcase, Premium teaser, footer), no build
+  step, matching the app's Gruvbox-dark branding. Verified responsive at
+  desktop and phone widths. Not deployed yet — see `docs/backlog.md`.
+- E2E journey coverage: comments post/delete/like/reply
+  (`test_e2e_comments.py`), profile editing (`test_e2e_profile.py`),
+  password change + account deletion grace period (`test_e2e_account.py`),
+  and social follow/search/feed/unfollow across two accounts
+  (`test_e2e_social.py`).
+- 26 new property tests covering `media_labels`' status/season-run/show
+  facts, i18n's translation-fallback behavior, and `image_meta`'s PNG/JPEG/
+  WebP header round-trips.
+- Visual regression baselines (2% pixel-diff tolerance) for Library, Title,
+  Profile, and Stats, seeded with deterministic offline data.
+
+### Changed
+
+- `test_contract.py` now validates real response bodies against the
+  backend's declared `response_model` schemas (`jsonschema` added as a dev
+  dependency), not just that each `ApiClient` call site's `(METHOD, path)`
+  exists in the backend's OpenAPI schema.
 
 ## [0.20.2] - 2026-09-02
 

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/09/01 09:46:18.148797 )
+[//]: # (+ Revised: 	2026/09/03 20:02:48.490393 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -25,37 +25,53 @@ done/fixed — the historical record lives in git history, CHANGELOG.md, and
   the modules that happen to have tests today.** The suite now has every
   commonly-recognized *category* of test set up (unit, integration, ui,
   smoke, regression, contract, property, snapshot, visual, security), but
-  having the category doesn't mean coverage is complete within it:
-  - **E2E journeys**: exactly one exists
-  (`test_e2e_journey.py`: register → log in → search Explore → add a title
-  → rate it → sign out → log back in), plus a boot-only smoke check
-  (`test_ui_e2e.py`). Every other feature has zero real-browser,
-  click-through-the-UI coverage: episode-level tracking/rewatch, comments
-  (post/like/report/reply), social (follow/unfollow/feed), notifications,
-  Upcoming's countdown tiers, every Stats drill-down page, every Premium
-  feature (colors, custom posters/backdrops/episode stills, verification
-  request), Import (TV Time + Renar export), Export (GDPR data download),
-  profile editing, password change, account deletion, language switching,
-  admin panel. Each one needs the same pixel-coordinate discovery work
-  `test_e2e_journey.py` took to build (see `docs/design-decisions.md`'s
-  entry on it) — there's no shortcut, the canvas has no DOM to select
-  against.
-  - **Contract**: `test_contract.py` only checks that every `ApiClient`
-    call site's `(METHOD, path)` exists in the backend's OpenAPI schema.
-    It says nothing about request body shape, response body shape, query
-    parameters, or status codes — a renamed response field or a changed
-    enum value sails through untouched. Not 100%; closer to a routing
-    smoke check. See renar-backend's `docs/backlog.md` for the matching
-    entry (schema validation is a backend-side fix — `app.openapi()`'s
-    response models — that this repo's contract test would then check
-    against).
-  - **Property**: covers `media_labels.is_future_episode`,
-    `api_client._tmdb_resize`, `media_labels.format_air_date`,
-    `episode_air_status_fact`, `upcoming_fact`, and `show_years_fact`. Every
-    other pure/validation-ish function in the codebase (i18n placeholder
-    handling, `media_labels`'s remaining fact-builders — `show_status_fact`,
-    `season_run_fact`, `show_facts` — `image_meta`, `share_image`) still has
-    no property coverage.
+  having the category doesn't mean coverage is complete within it. Updated
+  2026-09-03 after a coverage push across E2E, contract, property, and
+  visual:
+  - **E2E journeys**: now covers register → log in → search Explore → add a
+    title → rate it → sign out → log back in (`test_e2e_journey.py`);
+    comments post/delete/like/reply (`test_e2e_comments.py`); profile
+    editing — username change + over-length rejection
+    (`test_e2e_profile.py`); password change (verified by re-login) and
+    account deletion — asserts the grace-period `deletion_requested_at`
+    flag, not a hard delete (`test_e2e_account.py`); social follow/search/
+    feed/unfollow across two accounts (`test_e2e_social.py`); plus the
+    boot-only smoke check (`test_ui_e2e.py`). Still zero coverage:
+    episode-level tracking/rewatch (a discovery pass was started but not
+    landed — see the note below), notifications, Upcoming's countdown
+    tiers, every Stats drill-down page, every Premium feature (colors,
+    custom posters/backdrops/episode stills, verification request), Import
+    (TV Time + Renar export), Export (GDPR data download), language
+    switching, admin panel. Each one needs the same pixel-coordinate
+    discovery work `test_e2e_journey.py` took to build (see
+    `docs/design-decisions.md`'s entry on it) — there's no shortcut, the
+    canvas has no DOM to select against. An episode-tracking/rewatch
+    discovery pass (`test_e2e_episodes.py`) was attempted 2026-09-03 but the
+    agent doing the coordinate discovery was cut off mid-work by a spend
+    limit before landing a working test — worth resuming, not restarting
+    from scratch (some coordinates were already found: episode-row toggle
+    interaction still needed).
+  - **Contract**: `test_contract.py` no longer just checks that every
+    `ApiClient` call site's `(METHOD, path)` exists in the backend's
+    OpenAPI schema — it now also validates real response bodies against
+    the backend's declared `response_model` schemas
+    (`test_documented_response_schemas_match_reality`), covering ~20
+    endpoints across auth, media, comments, notifications, lists, social,
+    import, export, and upcoming. Backend response_model coverage went
+    from 26/149 to 63/149 endpoints in the same push (see renar-backend's
+    `docs/backlog.md`) — the remaining ~86 (mostly `media.py`'s 15
+    still-uncovered endpoints, plus the CustomPosterSet-based ones) aren't
+    yet wired into this test even where the backend does have a schema for
+    them; growing the curated probe list further is a low-effort follow-up
+    once more backend endpoints get a `response_model`.
+  - **Property**: 26 new tests added 2026-09-02, covering
+    `media_labels.show_status_fact`/`season_run_fact`/`show_facts`, i18n's
+    translation-fallback behavior, and `image_meta` (PNG/JPEG/WebP header
+    round-trips) — alongside the pre-existing coverage of
+    `media_labels.is_future_episode`, `api_client._tmdb_resize`,
+    `format_air_date`, `episode_air_status_fact`, `upcoming_fact`, and
+    `show_years_fact`. `share_image` was deliberately skipped — it's pure
+    Pillow image I/O with no algebraic invariant to test cleanly.
   - **Unit/integration**: coverage exists per-module (`tests/test_*.py`).
     Raised from the **16% branch coverage** baseline to **97%** (`pytest
     --cov`, default marker set) — every view, widget, and dialog module is
@@ -77,19 +93,26 @@ done/fixed — the historical record lives in git history, CHANGELOG.md, and
     documented with the specific reason), and `serve_web.py`/
     `image_meta.py` (untouched this round, pre-existing gaps). See
     `../manual-checks.md` for what's still only checked by hand.
-  - **Visual**: one baseline (`test_visual.py`'s boot screen). No visual
-    regression coverage for Library/Explore/Title/Profile/Stats layouts,
-    dark/light theme variants, or any premium color customization.
+  - **Visual**: added 2026-09-02 — pixel-diff baselines (2% tolerance) for
+    Library, Title, Profile, and Stats, each seeded with deterministic
+    offline data so they don't flake on live content. Explore is
+    deliberately not covered: with the plain (non-TMDB) fixtures its
+    initial content is trending/popular data that needs a real TMDB key,
+    which would make a visual baseline network-dependent and
+    rate-limit-sensitive — pulling it into the TMDB-backed fixture instead
+    of the plain one is the option if this gets prioritized. No dark/light
+    theme variants or premium color customization baselines yet.
 
   Getting to "full coverage, all test types, 100%" means, in rough order:
-  script one E2E journey per major feature, reusing
-  `test_e2e_journey.py`'s pixel-coordinate/API-assertion pattern; add a
-  visual baseline per major screen (not just boot); extend property tests
-  to the rest of `media_labels.py` and `i18n`. Coordinate the contract-test
-  fix with renar-backend (real schema validation needs backend-side
-  response-model checking this repo's test then calls into). Unit/
-  integration coverage is effectively done; the remaining gap is E2E,
-  visual, and property breadth, not raw branch coverage.
+  finish the episode/rewatch E2E journey (discovery in progress, see
+  above), then script one journey per remaining feature (notifications,
+  Upcoming, Stats, Premium, Import, Export, language switching, admin
+  panel), reusing `test_e2e_journey.py`'s pixel-coordinate/API-assertion
+  pattern; grow the contract test's probe list as renar-backend adds more
+  `response_model` coverage; add dark/light + premium-color visual variants.
+  Unit/integration coverage is effectively done; property coverage is now
+  broad; the remaining gap is E2E breadth (the largest piece) and visual
+  variants.
 
 ## Flagged during 2026-07-21 full sweep, not fixed (owner decision needed)
 
@@ -497,9 +520,21 @@ store-packaging half. Domain (`renar.app`) is registered.
 - **[Future] Web build isn't hosted anywhere yet.** `flet-web` is already wired for
   local `flet run --web`/`serve_web.py` (see the dependency-group comment
   in `pyproject.toml:24-32`), but `flet build web` output has never been
-  deployed. Needs a static host behind `renar.app` pointed at the
-  production backend, not localhost — blocked on the HTTPS item in the
-  backend backlog.
+  deployed. Domain split decided 2026-09-03 (see `docs/design-decisions.md`):
+  `renar.app` root serves the static marketing landing page (`landing/`),
+  `app.renar.app` serves this build, pointed at the production backend, not
+  localhost — blocked on the HTTPS item in the backend backlog.
+
+- **[Future] Marketing landing page (`landing/`) not deployed.** Static
+  HTML/CSS mockup-turned-real-page exists at `landing/index.html`, matches
+  the Claude Design mockup approved 2026-09-03, verified responsive at
+  desktop/phone widths. Not yet hosted anywhere — needs a static host (e.g.
+  Cloudflare Pages, given DNS is already on Cloudflare) wired to `renar.app`
+  root. Content placeholders still open: `[PREMIUM PRICE]`, beta-tester/
+  titles-tracked/episodes-logged stats, `[CONTACT EMAIL]`, and real Privacy
+  Policy/Terms of Service pages (the latter also blocks the Play Console
+  listing — see below). Nav/footer/CTA links are inert `#` placeholders
+  until `app.renar.app` and the legal pages exist.
 
 - **[Blocking for 1.0] No store listing assets exist.** Icon, feature graphic, phone/tablet
   screenshots, short/long descriptions, and Google's content-rating

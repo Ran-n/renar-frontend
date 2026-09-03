@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/09/01 09:46:18.027475 )
+[//]: # (+ Revised: 	2026/09/03 20:02:48.815445 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -2301,6 +2301,33 @@ closure with no standalone entry point to call instead.
 ---
 
 ## Release scope (1.0)
+
+### 2026-09-03 domain split: `renar.app` is the marketing landing page, not the app
+
+`renar.app` root serves the static marketing landing page (`landing/`
+in this repo — plain HTML/CSS, no build step). The Flet web build
+(`flet build web` output, see `docs/backlog.md`'s "Web build isn't
+hosted anywhere yet") goes on **`app.renar.app`**, a separate
+subdomain — not a path under the landing page.
+
+**Why:** the landing page needs to be static, instant-loading, and
+crawlable (SEO, social-card previews, Play Store review) — none of
+which the Flet SPA can offer, since it's a stateful canvas-rendered
+app with its own client-side routing. Serving both from the same
+origin/path would mean either fighting Flet's router for the root
+path or bolting a slow app shell onto what should be a fast static
+page. A subdomain split mirrors the existing `api.renar.app`/
+`api.dev.renar.app` pattern (see `local-postgres-access.md`-adjacent
+backend docs) and lets each side deploy and host independently — the
+landing page can go live on Cloudflare Pages today, the app subdomain
+waits on the backend HTTPS work already blocking it.
+
+**How to apply:** the landing page's "Get Renar" CTA buttons currently
+link to the Play Store/App Store badges (both marked "coming soon");
+once `app.renar.app` is actually hosting a build, add a "Use it on the
+web" link pointing there. Don't put the Flet app on `renar.app`
+directly, and don't put marketing content inside the Flet app's own
+views — keep the split.
 
 ### 2026-08-11 full reassessment of every `[Blocking for 1.0]` backlog item
 

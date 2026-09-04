@@ -69,7 +69,7 @@ def rewatch_icon_button(
     )
 
 
-def _format_watched_at(iso_ts: str) -> str:
+def format_watched_at(iso_ts: str) -> str:
     # backend sends ISO-8601 UTC; keep it simple — date + time, no timezone
     # conversion (matches how the rest of the app shows raw timestamps).
     return iso_ts.replace("T", " ")[:16]
@@ -118,7 +118,7 @@ def open_rewatch_history_dialog(
             list_column.controls = [
                 ft.Row(
                     [
-                        ft.Text(_format_watched_at(ev["watched_at"]), size=13),
+                        ft.Text(format_watched_at(ev["watched_at"]), size=13),
                         ft.IconButton(
                             ft.Icons.DELETE_OUTLINE,
                             icon_size=18,

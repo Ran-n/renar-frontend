@@ -896,8 +896,10 @@ class TestLoadAndApplyFilters:
         def run_task(fn, *a, **k):
             coro = fn(*a, **k)
             if asyncio.iscoroutine(coro):
-                with contextlib.suppress(RuntimeError):
+                try:
                     asyncio.run(coro)
+                except RuntimeError:
+                    coro.close()
 
         page.run_task = run_task
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
@@ -929,8 +931,10 @@ class TestLoadAndApplyFilters:
         def run_task(fn, *a, **k):
             coro = fn(*a, **k)
             if asyncio.iscoroutine(coro):
-                with contextlib.suppress(RuntimeError):
+                try:
                     asyncio.run(coro)
+                except RuntimeError:
+                    coro.close()
 
         page.run_task = run_task
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
@@ -965,8 +969,10 @@ class TestLoadAndApplyFilters:
         def run_task(fn, *a, **k):
             coro = fn(*a, **k)
             if asyncio.iscoroutine(coro):
-                with contextlib.suppress(RuntimeError):
+                try:
                     asyncio.run(coro)
+                except RuntimeError:
+                    coro.close()
 
         page.run_task = run_task
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
@@ -995,8 +1001,10 @@ class TestLoadAndApplyFilters:
         def run_task(fn, *a, **k):
             coro = fn(*a, **k)
             if asyncio.iscoroutine(coro):
-                with contextlib.suppress(RuntimeError):
+                try:
                     asyncio.run(coro)
+                except RuntimeError:
+                    coro.close()
 
         page.run_task = run_task
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)

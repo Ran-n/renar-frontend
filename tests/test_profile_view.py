@@ -732,8 +732,10 @@ class TestProfileViewUncoveredBranches:
         def run_task_sync(fn, *a, **k):
             coro = fn(*a, **k)
             if asyncio.iscoroutine(coro):
-                with contextlib.suppress(RuntimeError):
+                try:
                     asyncio.run(coro)
+                except RuntimeError:
+                    coro.close()
 
         page = fake_page()
         page.run_task = run_task_sync
@@ -796,8 +798,10 @@ class TestProfileViewUncoveredBranches:
         def run_task_sync(fn, *a, **k):
             coro = fn(*a, **k)
             if asyncio.iscoroutine(coro):
-                with contextlib.suppress(RuntimeError):
+                try:
                     asyncio.run(coro)
+                except RuntimeError:
+                    coro.close()
 
         page = fake_page()
         page.run_task = run_task_sync
@@ -826,8 +830,10 @@ class TestProfileViewUncoveredBranches:
         def run_task_sync(fn, *a, **k):
             coro = fn(*a, **k)
             if asyncio.iscoroutine(coro):
-                with contextlib.suppress(RuntimeError):
+                try:
                     asyncio.run(coro)
+                except RuntimeError:
+                    coro.close()
 
         page = fake_page()
         page.run_task = run_task_sync
@@ -885,8 +891,10 @@ class TestProfileViewUncoveredBranches:
         def run_task_sync(fn, *a, **k):
             coro = fn(*a, **k)
             if asyncio.iscoroutine(coro):
-                with contextlib.suppress(RuntimeError):
+                try:
                     asyncio.run(coro)
+                except RuntimeError:
+                    coro.close()
 
         page = fake_page()
         page.run_task = run_task_sync
@@ -910,8 +918,10 @@ class TestProfileViewUncoveredBranches:
         def run_task_sync(fn, *a, **k):
             coro = fn(*a, **k)
             if asyncio.iscoroutine(coro):
-                with contextlib.suppress(RuntimeError):
+                try:
                     asyncio.run(coro)
+                except RuntimeError:
+                    coro.close()
 
         page = fake_page()
         page.run_task = run_task_sync
@@ -937,8 +947,10 @@ class TestProfileViewUncoveredBranches:
         def run_task_sync(fn, *a, **k):
             coro = fn(*a, **k)
             if asyncio.iscoroutine(coro):
-                with contextlib.suppress(RuntimeError):
+                try:
                     asyncio.run(coro)
+                except RuntimeError:
+                    coro.close()
 
         page = fake_page()
         page.run_task = run_task_sync

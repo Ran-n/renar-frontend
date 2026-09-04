@@ -11,7 +11,6 @@ save_custom_theme) are patched to avoid SharedPreferences dependency.
 """
 
 import asyncio
-import contextlib
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -38,8 +37,10 @@ def fake_page(edit_ctx=None) -> SimpleNamespace:
         coro = fn(*a, **k)
         if asyncio.iscoroutine(coro):
             # nested call from inside a running event loop (e.g. navigate_safe inside handle_401)
-            with contextlib.suppress(RuntimeError):
+            try:
                 asyncio.run(coro)
+            except RuntimeError:
+                coro.close()
 
     page.run_task = run_task
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)

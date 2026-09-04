@@ -22,15 +22,10 @@ import flet as ft
 from api_client import log_api_failure
 from i18n import tr
 from views.title.rating_dialog import open_rating_dialog
+from views.title.rewatch_widget import format_watched_at
 from views.ui import make_notifier
 
 _log = logging.getLogger(__name__)
-
-
-def _format_watched_at(iso_ts: str) -> str:
-    # Mirrors rewatch_widget._format_watched_at exactly — duplicated rather
-    # than imported because that function is private (underscore-prefixed).
-    return iso_ts.replace("T", " ")[:16]
 
 
 def open_rating_history_dialog(
@@ -71,7 +66,7 @@ def open_rating_history_dialog(
             list_column.controls = [
                 ft.Row(
                     [
-                        ft.Text(_format_watched_at(ev["watched_at"]), size=13, expand=True),
+                        ft.Text(format_watched_at(ev["watched_at"]), size=13, expand=True),
                         ft.Text(
                             str(ev["rating"]) if ev.get("rating") is not None else _("Unrated"),
                             size=13,
@@ -85,7 +80,7 @@ def open_rating_history_dialog(
                             tooltip=_("Rate"),
                             on_click=lambda e, ev=ev: open_rating_dialog(
                                 page,
-                                _format_watched_at(ev["watched_at"]),
+                                format_watched_at(ev["watched_at"]),
                                 ev.get("rating"),
                                 lambda v, eid=ev["id"]: rate(eid, v),
                             ),

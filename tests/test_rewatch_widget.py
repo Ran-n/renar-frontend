@@ -18,7 +18,7 @@ import flet.canvas as cv
 
 from api_client import ApiClient
 from views.title.rewatch_widget import (
-    _format_watched_at,
+    format_watched_at,
     make_rewatch_arc_shapes,
     open_rewatch_history_dialog,
 )
@@ -76,10 +76,10 @@ class TestMakeRewatchArcShapes:
 
 class TestFormatWatchedAt:
     def test_trims_seconds_and_replaces_t_with_space(self):
-        assert _format_watched_at("2026-08-18T14:33:20.294880") == "2026-08-18 14:33"
+        assert format_watched_at("2026-08-18T14:33:20.294880") == "2026-08-18 14:33"
 
     def test_already_minute_precision_timestamp_passes_through(self):
-        assert _format_watched_at("2026-08-18T14:33") == "2026-08-18 14:33"
+        assert format_watched_at("2026-08-18T14:33") == "2026-08-18 14:33"
 
 
 class TestOpenRewatchHistoryDialog:

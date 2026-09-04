@@ -62,7 +62,7 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         page.update()
 
-    def render_ranking(metrics: list[dict], metric: str, r: dict | None):
+    def render_ranking(metrics: list[dict], metric: str, r: dict):
         content.controls.clear()
         acc = accents(page)
 
@@ -75,11 +75,6 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
                     on_change=lambda e: page.run_thread(load, keys[e.control.selected_index]),
                 )
             )
-
-        if r is None:
-            content.controls.append(ft.Text(_("Could not load ranking"), color=ft.Colors.ERROR))
-            page.update()
-            return
 
         standing = standing_phrase(r["rank"], r["total_users"], _)
         content.controls.append(

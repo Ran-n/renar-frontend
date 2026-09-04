@@ -173,15 +173,3 @@ class TestRankingViewErrorPaths:
         api = make_api(error=ApiError(401, "Unauthorized"))
         ranking_view(fake_page(), api)
         api.logout.assert_called_once()
-
-
-@pytest.mark.xfail(
-    reason=(
-        "Lines 80-82 are inside render_ranking(metrics, metric, r) when r is None. "
-        "The only caller is load() which does render_ranking(r['metrics'], r['metric'], r) — "
-        "if api.stats_ranking returns None, r['metrics'] raises TypeError before render_ranking "
-        "is called. Dead code: no caller can pass r=None without crashing first."
-    )
-)
-def test_render_ranking_none_r_dead_code():
-    raise AssertionError("dead code — render_ranking is never called with r=None")

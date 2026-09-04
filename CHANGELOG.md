@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/09/03 20:02:48.168709 )
+[//]: # (+ Revised: 	2026/09/04 15:49:26.714060 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.21.1] - 2026-09-04
+
+### Changed
+
+- `ranking_view.py`'s `render_ranking()` dropped the dead `r is None`
+  branch — its only caller crashes on `r["metrics"]` before ever passing
+  `None`, so the guard and its `xfail`-marked dead-code test were unreachable.
+- `rewatch_widget._format_watched_at()` renamed to public `format_watched_at()`
+  and reused from `rating_history_dialog.py`, replacing a byte-for-byte
+  duplicate `_format_watched_at()` that existed only because the original was
+  private.
+- Test `run_task` fakes across `test_custom_theme_builder_view.py`,
+  `test_custom_themes_view.py`, `test_library_view.py`, and
+  `test_profile_view.py` now close the coroutine on `RuntimeError` instead of
+  `contextlib.suppress`-ing it silently, avoiding an unclosed-coroutine
+  `RuntimeWarning` when `asyncio.run()` fails because a loop is already
+  running.
 
 ## [0.21.0] - 2026-09-03
 

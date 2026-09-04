@@ -42,13 +42,13 @@ def fake_page() -> SimpleNamespace:
     page.theme_mode = ft.ThemeMode.DARK
     page.update = lambda: None
 
-    import contextlib
-
     def run_task(fn, *a, **k):
         coro = fn(*a, **k)
         if asyncio.iscoroutine(coro):
-            with contextlib.suppress(RuntimeError):
+            try:
                 asyncio.run(coro)
+            except RuntimeError:
+                coro.close()
 
     page.run_task = run_task
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
@@ -544,13 +544,13 @@ class TestImportFlow:
             if copy_btn.on_click:
                 mock_clipboard = MagicMock()
                 mock_clipboard.set = AsyncMock(return_value=None)
-                import contextlib
-
                 with patch("flet.Clipboard", return_value=mock_clipboard):
                     coro = copy_btn.on_click(SimpleNamespace(control=copy_btn))
                     if asyncio.iscoroutine(coro):
-                        with contextlib.suppress(RuntimeError):
+                        try:
                             asyncio.run(coro)
+                        except RuntimeError:
+                            coro.close()
 
     def test_download_async_handler(self):
         # covers lines 264-268: download() async handler in open_share_dialog
@@ -573,13 +573,13 @@ class TestImportFlow:
                 mock_picker.save_file = AsyncMock(return_value=None)
                 # patch the file_picker used inside download() — it's the same ft.FilePicker
                 # instance created in custom_themes_view(); patch ft.FilePicker at class level
-                import contextlib
-
                 with patch("flet.FilePicker", return_value=mock_picker):
                     coro = download_btn.on_click(SimpleNamespace(control=download_btn))
                     if asyncio.iscoroutine(coro):
-                        with contextlib.suppress(RuntimeError, Exception):
+                        try:
                             asyncio.run(coro)
+                        except (RuntimeError, Exception):
+                            coro.close()
 
     def test_pick_import_file_button_and_pick_files_returns_results(self):
         # covers lines 365-373 (_pick_and_import_file) and line 376 (pick_import_file)

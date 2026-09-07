@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:14:21.401999
-Revised: 2026/09/03 08:54:41.648624
+Revised: 2026/09/07 12:28:52.017787
 
 Contract test: every request ApiClient can issue must be a route the live
 backend actually documents in its own OpenAPI schema, under the same HTTP
@@ -17,13 +17,21 @@ back into OpenAPI's {param} template form; an f-string interpolating
 anything other than a bare variable name is skipped rather than guessed at
 (see _render_path).
 
-test_documented_response_schemas_match_reality exercises the endpoints
-that actually declare response_model= in the FastAPI decorator (the only
-ones with a real response schema in app.openapi()) — fetches the OpenAPI
-schema, calls each endpoint against a live backend, and jsonschema-validates
-the real response body against the declared schema. $refs are resolved
-locally against components/schemas before validation, avoiding any
-jsonschema RefResolver API version dependency.
+test_documented_response_schemas_match_reality (plus its `_batch_two` and
+`_tmdb` siblings) exercises the endpoints that actually declare
+response_model= in the FastAPI decorator (the only ones with a real response
+schema in app.openapi()) — fetches the OpenAPI schema, calls each endpoint
+against a live backend, and jsonschema-validates the real response body
+against the declared schema. $refs are resolved locally against
+components/schemas before validation, avoiding any jsonschema RefResolver
+API version dependency.
+
+Of the 87 backend endpoints with a documented 2xx JSON schema, all but the
+`/svc/*` admin-secret routes (no static secret configured in the test env —
+disabled by design, not testable through a live HTTP contract test) and the
+image-upload PUT variants for poster/backdrop/episode-still (need real image
+bytes on the wire; their DELETE counterparts already exercise the same
+response schema) are now covered across the three functions below.
 """
 
 import ast
@@ -319,3 +327,428 @@ def test_documented_response_schemas_match_reality(live_backend):
     r = httpx.get(f"{live_backend}/upcoming", headers=headers, timeout=10)
     assert r.status_code == 200, f"upcoming: {r.text}"
     _assert_valid(openapi, "/upcoming", "GET", 200, r.json())
+
+
+def test_documented_response_schemas_match_reality_batch_two(live_backend):
+    """Second probe batch, grown 2026-09-05 from 19 to ~60 endpoints — split
+    into its own test (rather than extending the one above further) to keep
+    each function's linear setup-order reasoning manageable. Covers every
+    remaining `response_model`-declared endpoint reachable without a real
+    TMDB key, a Turnstile key, or the `/svc/*` admin secret (all disabled in
+    this test environment by design — see conftest.py/_test_server.py) and
+    without an image upload (poster/backdrop/episode-still PUT — real image
+    bytes needed, no schema payoff over what the DELETE counterparts already
+    cover). Reviews (`POST /media/reviews`) also skipped: needs a
+    `ReviewWhitelist` DB row with no `_itest` seeding endpoint yet.
+
+    New endpoints: GET / and /health; GET /stats, /premium/palette;
+    PATCH /premium/style; POST+DELETE /premium/verification-request;
+    PATCH /auth/profile; POST /media/reviews (seeded via a second, whitelisted
+    account — see `_itest/whitelist_reviewer`); POST /auth/change_password
+    (last — invalidates the password used for anything after it);
+    POST /auth/me/cancel-deletion; PATCH /media/{id}; GET /media/{id}/episodes;
+    PUT .../episodes/{s}/{e}; POST .../episodes/bulk; POST+DELETE .../rewatch;
+    GET .../rewatch-events; PATCH+DELETE .../rewatch-events/{id};
+    DELETE .../poster, .../backdrop, .../episodes/{s}/{e}/still;
+    POST /media/ratings/batch; GET /media/keys, /media/ratings,
+    /media/episode-ratings; PATCH /lists/{id}; POST /lists/{id}/items;
+    PUT /lists/{id}/items/reorder; GET /users/{id}(+followers+following+media);
+    POST /export/data (202, schema-skipped: no JSON body to validate);
+    GET /import/status; GET /upcoming/history.
+
+    `POST /media/reviews` was the last endpoint left off this batch's earlier
+    revision (needed a `ReviewWhitelist` DB row with no `_itest` seeder) —
+    closed 2026-09-07 by adding `_itest/whitelist_reviewer/{username}` to
+    renar-backend's `_test_server.py`, mirroring `_set_premium`'s shortcut for
+    the still-unbuilt payment processor.
+    """
+    openapi = httpx.get(f"{live_backend}/openapi.json", timeout=10).json()
+
+    # --- unauthenticated: root + health ---
+    r = httpx.get(f"{live_backend}/", timeout=10)
+    assert r.status_code == 200, f"root: {r.text}"
+    _assert_valid(openapi, "/", "GET", 200, r.json())
+
+    r = httpx.get(f"{live_backend}/health", timeout=10)
+    assert r.status_code == 200, f"health: {r.text}"
+    _assert_valid(openapi, "/health", "GET", 200, r.json())
+
+    # --- register + premium (unlocks the /premium/* endpoints below) ---
+    username = f"ctest2_{uuid.uuid4().hex[:10]}"
+    r = httpx.post(
+        f"{live_backend}/auth/register",
+        json={"username": username, "email": f"{username}@example.com", "password": TEST_PASSWORD},
+        timeout=10,
+    )
+    assert r.status_code == 201, f"register: {r.text}"
+    user_id = r.json()["id"]
+    httpx.post(f"{live_backend}/_itest/confirm_email/{username}", timeout=5).raise_for_status()
+    httpx.post(f"{live_backend}/_itest/set_premium/{username}", timeout=5).raise_for_status()
+
+    r = httpx.post(f"{live_backend}/auth/login", data={"username": username, "password": TEST_PASSWORD}, timeout=10)
+    assert r.status_code == 200, f"login: {r.text}"
+    headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+    # --- GET /stats ---
+    r = httpx.get(f"{live_backend}/stats", headers=headers, timeout=10)
+    assert r.status_code == 200, f"stats: {r.text}"
+    _assert_valid(openapi, "/stats", "GET", 200, r.json())
+
+    # --- GET /premium/palette ---
+    r = httpx.get(f"{live_backend}/premium/palette", headers=headers, timeout=10)
+    assert r.status_code == 200, f"premium/palette: {r.text}"
+    _assert_valid(openapi, "/premium/palette", "GET", 200, r.json())
+
+    # --- PATCH /premium/style ---
+    r = httpx.patch(f"{live_backend}/premium/style", json={"ring_color": "#FF0000"}, headers=headers, timeout=10)
+    assert r.status_code == 200, f"premium/style: {r.text}"
+    _assert_valid(openapi, "/premium/style", "PATCH", 200, r.json())
+
+    # --- POST then DELETE /premium/verification-request ---
+    r = httpx.post(f"{live_backend}/premium/verification-request", headers=headers, timeout=10)
+    assert r.status_code == 200, f"verification-request POST: {r.text}"
+    _assert_valid(openapi, "/premium/verification-request", "POST", 200, r.json())
+
+    r = httpx.delete(f"{live_backend}/premium/verification-request", headers=headers, timeout=10)
+    assert r.status_code == 200, f"verification-request DELETE: {r.text}"
+    _assert_valid(openapi, "/premium/verification-request", "DELETE", 200, r.json())
+
+    # --- PATCH /auth/profile (empty body — every field optional, still a real round trip) ---
+    r = httpx.patch(f"{live_backend}/auth/profile", json={}, headers=headers, timeout=10)
+    assert r.status_code == 200, f"auth/profile: {r.text}"
+    _assert_valid(openapi, "/auth/profile", "PATCH", 200, r.json())
+
+    # --- create a film and a tv_show, no TMDB needed for either ---
+    r = httpx.post(
+        f"{live_backend}/media",
+        json={"media_type": "film", "title": "Contract Batch Two Film", "status": "want_to_watch"},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 201, f"create film: {r.text}"
+    film_id = r.json()["id"]
+
+    r = httpx.post(
+        f"{live_backend}/media",
+        json={"media_type": "tv_show", "title": "Contract Batch Two Show", "status": "watching"},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 201, f"create show: {r.text}"
+    show_id = r.json()["id"]
+
+    # --- PATCH /media/{item_id} ---
+    r = httpx.patch(f"{live_backend}/media/{film_id}", json={"status": "watching"}, headers=headers, timeout=10)
+    assert r.status_code == 200, f"patch media: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}", "PATCH", 200, r.json())
+
+    # --- GET /media/{item_id}/episodes (empty before any watch) ---
+    r = httpx.get(f"{live_backend}/media/{show_id}/episodes", headers=headers, timeout=10)
+    assert r.status_code == 200, f"get episodes: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/episodes", "GET", 200, r.json())
+
+    # --- PUT /media/{item_id}/episodes/{season}/{episode} ---
+    r = httpx.put(f"{live_backend}/media/{show_id}/episodes/1/1", json={"watched": True}, headers=headers, timeout=10)
+    assert r.status_code == 200, f"mark episode watched: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/episodes/{season}/{episode}", "PUT", 200, r.json())
+
+    # --- POST /media/{item_id}/episodes/bulk ---
+    r = httpx.post(
+        f"{live_backend}/media/{show_id}/episodes/bulk",
+        json={"season": 1, "episodes": [2, 3]},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"bulk mark watched: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/episodes/bulk", "POST", 200, r.json())
+
+    # --- POST /media/{item_id}/rewatch (episode scope — S01E01 is already watched) ---
+    r = httpx.post(
+        f"{live_backend}/media/{show_id}/rewatch",
+        json={"season": 1, "episode": 1},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"rewatch: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/rewatch", "POST", 200, r.json())
+
+    # --- GET /media/{item_id}/rewatch-events ---
+    r = httpx.get(
+        f"{live_backend}/media/{show_id}/rewatch-events",
+        params={"season": 1, "episode": 1},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"list rewatch events: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/rewatch-events", "GET", 200, r.json())
+    events = r.json()
+    assert events, "expected at least one WatchEvent after marking watched + one rewatch"
+    event_id = events[-1]["id"]
+
+    # --- PATCH /media/{item_id}/rewatch-events/{event_id} ---
+    r = httpx.patch(
+        f"{live_backend}/media/{show_id}/rewatch-events/{event_id}",
+        json={"rating": 80},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"patch rewatch event: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/rewatch-events/{event_id}", "PATCH", 200, r.json())
+
+    # --- DELETE /media/{item_id}/rewatch-events/{event_id} ---
+    r = httpx.delete(f"{live_backend}/media/{show_id}/rewatch-events/{event_id}", headers=headers, timeout=10)
+    assert r.status_code == 200, f"delete rewatch event: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/rewatch-events/{event_id}", "DELETE", 200, r.json())
+
+    # --- DELETE /media/{item_id}/rewatch (episode scope) — needs a fresh WatchEvent first ---
+    httpx.post(
+        f"{live_backend}/media/{show_id}/rewatch", json={"season": 1, "episode": 1}, headers=headers, timeout=10
+    ).raise_for_status()
+    r = httpx.request(
+        "DELETE",
+        f"{live_backend}/media/{show_id}/rewatch",
+        json={"season": 1, "episode": 1},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"delete rewatch: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/rewatch", "DELETE", 200, r.json())
+
+    # --- DELETE poster / backdrop / episode-still (idempotent — none set, still a real schema round trip) ---
+    r = httpx.delete(f"{live_backend}/media/{film_id}/poster", headers=headers, timeout=10)
+    assert r.status_code == 200, f"delete poster: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/poster", "DELETE", 200, r.json())
+
+    r = httpx.delete(f"{live_backend}/media/{film_id}/backdrop", headers=headers, timeout=10)
+    assert r.status_code == 200, f"delete backdrop: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/backdrop", "DELETE", 200, r.json())
+
+    r = httpx.delete(f"{live_backend}/media/{show_id}/episodes/1/1/still", headers=headers, timeout=10)
+    assert r.status_code == 200, f"delete episode still: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/episodes/{season}/{episode}/still", "DELETE", 200, r.json())
+
+    # --- POST /media/ratings/batch ---
+    r = httpx.post(
+        f"{live_backend}/media/ratings/batch",
+        json={"media_type": "film", "tmdb_ids": [27205]},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"ratings batch: {r.text}"
+    _assert_valid(openapi, "/media/ratings/batch", "POST", 200, r.json())
+
+    # --- GET /media/keys ---
+    r = httpx.get(f"{live_backend}/media/keys", headers=headers, timeout=10)
+    assert r.status_code == 200, f"media keys: {r.text}"
+    _assert_valid(openapi, "/media/keys", "GET", 200, r.json())
+
+    # --- GET /media/ratings ---
+    r = httpx.get(
+        f"{live_backend}/media/ratings",
+        params={"media_type": "film", "title": "Contract Batch Two Film"},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"media ratings: {r.text}"
+    _assert_valid(openapi, "/media/ratings", "GET", 200, r.json())
+
+    # --- GET /media/episode-ratings ---
+    r = httpx.get(
+        f"{live_backend}/media/episode-ratings",
+        params={"tmdb_id": 1, "season": 1, "episode": 1},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"episode ratings: {r.text}"
+    _assert_valid(openapi, "/media/episode-ratings", "GET", 200, r.json())
+
+    # --- PATCH /lists/{list_id}, POST .../items, PUT .../items/reorder ---
+    r = httpx.post(f"{live_backend}/lists", json={"name": "Batch Two List"}, headers=headers, timeout=10)
+    assert r.status_code == 201, f"create list: {r.text}"
+    list_id = r.json()["id"]
+
+    r = httpx.patch(
+        f"{live_backend}/lists/{list_id}", json={"name": "Batch Two List Renamed"}, headers=headers, timeout=10
+    )
+    assert r.status_code == 200, f"rename list: {r.text}"
+    _assert_valid(openapi, "/lists/{list_id}", "PATCH", 200, r.json())
+
+    r = httpx.post(
+        f"{live_backend}/lists/{list_id}/items",
+        json={"media_type": "film", "title": "Contract Batch Two Film"},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 201, f"add list item: {r.text}"
+    _assert_valid(openapi, "/lists/{list_id}/items", "POST", 201, r.json())
+    list_item_id = r.json()["id"]
+
+    r = httpx.put(
+        f"{live_backend}/lists/{list_id}/items/reorder",
+        json={"item_ids": [list_item_id]},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"reorder list items: {r.text}"
+    _assert_valid(openapi, "/lists/{list_id}/items/reorder", "PUT", 200, r.json())
+
+    # --- GET /users/{user_id}(+followers+following+media) — self-view ---
+    r = httpx.get(f"{live_backend}/users/{user_id}", headers=headers, timeout=10)
+    assert r.status_code == 200, f"get user: {r.text}"
+    _assert_valid(openapi, "/users/{user_id}", "GET", 200, r.json())
+
+    r = httpx.get(f"{live_backend}/users/{user_id}/followers", headers=headers, timeout=10)
+    assert r.status_code == 200, f"followers: {r.text}"
+    _assert_valid(openapi, "/users/{user_id}/followers", "GET", 200, r.json())
+
+    r = httpx.get(f"{live_backend}/users/{user_id}/following", headers=headers, timeout=10)
+    assert r.status_code == 200, f"following: {r.text}"
+    _assert_valid(openapi, "/users/{user_id}/following", "GET", 200, r.json())
+
+    r = httpx.get(f"{live_backend}/users/{user_id}/media", headers=headers, timeout=10)
+    assert r.status_code == 200, f"user media: {r.text}"
+    _assert_valid(openapi, "/users/{user_id}/media", "GET", 200, r.json())
+
+    # --- POST /export/data (202 — no JSON schema to validate, just the status code) ---
+    r = httpx.post(f"{live_backend}/export/data", headers=headers, timeout=10)
+    assert r.status_code == 202, f"request export: {r.text}"
+
+    # --- GET /import/status (never run yet — still a real schema round trip) ---
+    r = httpx.get(f"{live_backend}/import/status", headers=headers, timeout=10)
+    assert r.status_code == 200, f"import status: {r.text}"
+    _assert_valid(openapi, "/import/status", "GET", 200, r.json())
+
+    # --- GET /upcoming/history ---
+    r = httpx.get(f"{live_backend}/upcoming/history", headers=headers, timeout=10)
+    assert r.status_code == 200, f"upcoming history: {r.text}"
+    _assert_valid(openapi, "/upcoming/history", "GET", 200, r.json())
+
+    # --- POST /auth/me/cancel-deletion (needs a pending deletion request first) ---
+    httpx.request("DELETE", f"{live_backend}/auth/me", headers=headers, timeout=10).raise_for_status()
+    r = httpx.post(f"{live_backend}/auth/me/cancel-deletion", headers=headers, timeout=10)
+    assert r.status_code == 200, f"cancel deletion: {r.text}"
+    _assert_valid(openapi, "/auth/me/cancel-deletion", "POST", 200, r.json())
+
+    # --- POST /media/reviews — gated on a review_whitelist row (no public
+    # reviewer application flow exists yet); seeded via the same _itest
+    # shortcut _set_premium takes for the payment processor. Uses a second
+    # account so a stray review can't collide with anything above. ---
+    reviewer = f"ctest2r_{uuid.uuid4().hex[:10]}"
+    r = httpx.post(
+        f"{live_backend}/auth/register",
+        json={"username": reviewer, "email": f"{reviewer}@example.com", "password": TEST_PASSWORD},
+        timeout=10,
+    )
+    assert r.status_code == 201, f"register reviewer: {r.text}"
+    httpx.post(f"{live_backend}/_itest/confirm_email/{reviewer}", timeout=5).raise_for_status()
+    httpx.post(f"{live_backend}/_itest/whitelist_reviewer/{reviewer}", timeout=5).raise_for_status()
+    r = httpx.post(f"{live_backend}/auth/login", data={"username": reviewer, "password": TEST_PASSWORD}, timeout=10)
+    assert r.status_code == 200, f"reviewer login: {r.text}"
+    reviewer_headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+    r = httpx.post(
+        f"{live_backend}/media/reviews",
+        params={"media_type": "film", "tmdb_id": 27205, "title": "Inception"},
+        json={"text": "A technically masterful film.", "rating": 90},
+        headers=reviewer_headers,
+        timeout=10,
+    )
+    assert r.status_code == 201, f"post review: {r.text}"
+    _assert_valid(openapi, "/media/reviews", "POST", 201, r.json())
+
+    # --- POST /auth/change_password — last: invalidates TEST_PASSWORD for this account ---
+    r = httpx.post(
+        f"{live_backend}/auth/change_password",
+        json={"current_password": TEST_PASSWORD, "new_password": "NewIntegrationTest456!"},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"change password: {r.text}"
+    _assert_valid(openapi, "/auth/change_password", "POST", 200, r.json())
+
+
+# ---------------------------------------------------------------------------
+# TMDB-proxy response-schema contract test — needs a real TMDB_API_KEY, so
+# it's isolated in its own function against `live_backend_with_tmdb` (a
+# separate backend instance — see conftest.py) rather than folded into the
+# two functions above, which stay fully offline.
+# ---------------------------------------------------------------------------
+
+
+def test_documented_response_schemas_match_reality_tmdb(live_backend_with_tmdb):
+    """Every `response_model`-declared endpoint under `/tmdb/*`
+    (`routers/tmdb.py`), closing the gap the two offline batches above
+    explicitly left open. Uses known-good TMDB ids stable enough for a
+    schema check (not a content check): 27205 "Inception" (film) and 1396
+    "Breaking Bad" (tv_show, for the TV-only season/episode-still routes).
+    `GET /tmdb/image/{size}/{filename}` is skipped — it's a passthrough
+    image cache with no `response_model` (returns a raw `Response`), so
+    there's no JSON schema to validate against.
+    """
+    live_backend = live_backend_with_tmdb
+    openapi = httpx.get(f"{live_backend}/openapi.json", timeout=10).json()
+
+    username = f"ctesttmdb_{uuid.uuid4().hex[:10]}"
+    r = httpx.post(
+        f"{live_backend}/auth/register",
+        json={"username": username, "email": f"{username}@example.com", "password": TEST_PASSWORD},
+        timeout=10,
+    )
+    assert r.status_code == 201, f"register: {r.text}"
+    httpx.post(f"{live_backend}/_itest/confirm_email/{username}", timeout=5).raise_for_status()
+    r = httpx.post(f"{live_backend}/auth/login", data={"username": username, "password": TEST_PASSWORD}, timeout=10)
+    assert r.status_code == 200, f"login: {r.text}"
+    headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+    r = httpx.get(
+        f"{live_backend}/tmdb/search", params={"query": "Inception", "media_type": "film"}, headers=headers, timeout=15
+    )
+    assert r.status_code == 200, f"tmdb/search: {r.text}"
+    _assert_valid(openapi, "/tmdb/search", "GET", 200, r.json())
+
+    r = httpx.get(f"{live_backend}/tmdb/trending", params={"media_type": "film"}, headers=headers, timeout=15)
+    assert r.status_code == 200, f"tmdb/trending: {r.text}"
+    _assert_valid(openapi, "/tmdb/trending", "GET", 200, r.json())
+
+    r = httpx.get(f"{live_backend}/tmdb/popular", params={"media_type": "tv_show"}, headers=headers, timeout=15)
+    assert r.status_code == 200, f"tmdb/popular: {r.text}"
+    _assert_valid(openapi, "/tmdb/popular", "GET", 200, r.json())
+
+    r = httpx.get(
+        f"{live_backend}/tmdb/details", params={"media_type": "film", "tmdb_id": 27205}, headers=headers, timeout=15
+    )
+    assert r.status_code == 200, f"tmdb/details: {r.text}"
+    _assert_valid(openapi, "/tmdb/details", "GET", 200, r.json())
+
+    r = httpx.get(
+        f"{live_backend}/tmdb/posters", params={"media_type": "film", "tmdb_id": 27205}, headers=headers, timeout=15
+    )
+    assert r.status_code == 200, f"tmdb/posters: {r.text}"
+    _assert_valid(openapi, "/tmdb/posters", "GET", 200, r.json())
+
+    r = httpx.get(
+        f"{live_backend}/tmdb/backdrops", params={"media_type": "film", "tmdb_id": 27205}, headers=headers, timeout=15
+    )
+    assert r.status_code == 200, f"tmdb/backdrops: {r.text}"
+    _assert_valid(openapi, "/tmdb/backdrops", "GET", 200, r.json())
+
+    r = httpx.get(
+        f"{live_backend}/tmdb/episode-stills",
+        params={"tmdb_id": 1396, "season": 1, "episode": 1},
+        headers=headers,
+        timeout=15,
+    )
+    assert r.status_code == 200, f"tmdb/episode-stills: {r.text}"
+    _assert_valid(openapi, "/tmdb/episode-stills", "GET", 200, r.json())
+
+    r = httpx.get(
+        f"{live_backend}/tmdb/credits", params={"media_type": "film", "tmdb_id": 27205}, headers=headers, timeout=15
+    )
+    assert r.status_code == 200, f"tmdb/credits: {r.text}"
+    _assert_valid(openapi, "/tmdb/credits", "GET", 200, r.json())
+
+    r = httpx.get(
+        f"{live_backend}/tmdb/season", params={"tmdb_id": 1396, "season_number": 1}, headers=headers, timeout=15
+    )
+    assert r.status_code == 200, f"tmdb/season: {r.text}"
+    _assert_valid(openapi, "/tmdb/season", "GET", 200, r.json())

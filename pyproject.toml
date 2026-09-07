@@ -1,6 +1,6 @@
 [project]
 name = "renar-frontend"
-version = "0.21.1"
+version = "0.21.2"
 description = "Flet app (desktop, web and mobile) for Renar — your personal media tracker."
 readme = "README.md"
 authors = [{ name = "Ran#" }]

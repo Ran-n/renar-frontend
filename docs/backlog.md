@@ -1,7 +1,7 @@
-[//]: # ( ---------------------------------------------------------------------- )
+﻿[//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/10 13:55:42.679485 )
-[//]: # (+ Revised: 	2026/09/03 20:02:48.490393 )
+[//]: # (+ Revised: 	2026/09/07 12:36:23.871736 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -18,101 +18,6 @@ tested — what's left is a real-world, one-time action only a human can take
 further engineering work. Resolved entries are deleted outright, not marked
 done/fixed — the historical record lives in git history, CHANGELOG.md, and
 `docs/design-decisions.md` instead.
-
-## Testing
-
-- **[Blocking for 1.0] Full test coverage across every test type, not just
-  the modules that happen to have tests today.** The suite now has every
-  commonly-recognized *category* of test set up (unit, integration, ui,
-  smoke, regression, contract, property, snapshot, visual, security), but
-  having the category doesn't mean coverage is complete within it. Updated
-  2026-09-03 after a coverage push across E2E, contract, property, and
-  visual:
-  - **E2E journeys**: now covers register → log in → search Explore → add a
-    title → rate it → sign out → log back in (`test_e2e_journey.py`);
-    comments post/delete/like/reply (`test_e2e_comments.py`); profile
-    editing — username change + over-length rejection
-    (`test_e2e_profile.py`); password change (verified by re-login) and
-    account deletion — asserts the grace-period `deletion_requested_at`
-    flag, not a hard delete (`test_e2e_account.py`); social follow/search/
-    feed/unfollow across two accounts (`test_e2e_social.py`); plus the
-    boot-only smoke check (`test_ui_e2e.py`). Still zero coverage:
-    episode-level tracking/rewatch (a discovery pass was started but not
-    landed — see the note below), notifications, Upcoming's countdown
-    tiers, every Stats drill-down page, every Premium feature (colors,
-    custom posters/backdrops/episode stills, verification request), Import
-    (TV Time + Renar export), Export (GDPR data download), language
-    switching, admin panel. Each one needs the same pixel-coordinate
-    discovery work `test_e2e_journey.py` took to build (see
-    `docs/design-decisions.md`'s entry on it) — there's no shortcut, the
-    canvas has no DOM to select against. An episode-tracking/rewatch
-    discovery pass (`test_e2e_episodes.py`) was attempted 2026-09-03 but the
-    agent doing the coordinate discovery was cut off mid-work by a spend
-    limit before landing a working test — worth resuming, not restarting
-    from scratch (some coordinates were already found: episode-row toggle
-    interaction still needed).
-  - **Contract**: `test_contract.py` no longer just checks that every
-    `ApiClient` call site's `(METHOD, path)` exists in the backend's
-    OpenAPI schema — it now also validates real response bodies against
-    the backend's declared `response_model` schemas
-    (`test_documented_response_schemas_match_reality`), covering ~20
-    endpoints across auth, media, comments, notifications, lists, social,
-    import, export, and upcoming. Backend response_model coverage went
-    from 26/149 to 63/149 endpoints in the same push (see renar-backend's
-    `docs/backlog.md`) — the remaining ~86 (mostly `media.py`'s 15
-    still-uncovered endpoints, plus the CustomPosterSet-based ones) aren't
-    yet wired into this test even where the backend does have a schema for
-    them; growing the curated probe list further is a low-effort follow-up
-    once more backend endpoints get a `response_model`.
-  - **Property**: 26 new tests added 2026-09-02, covering
-    `media_labels.show_status_fact`/`season_run_fact`/`show_facts`, i18n's
-    translation-fallback behavior, and `image_meta` (PNG/JPEG/WebP header
-    round-trips) — alongside the pre-existing coverage of
-    `media_labels.is_future_episode`, `api_client._tmdb_resize`,
-    `format_air_date`, `episode_air_status_fact`, `upcoming_fact`, and
-    `show_years_fact`. `share_image` was deliberately skipped — it's pure
-    Pillow image I/O with no algebraic invariant to test cleanly.
-  - **Unit/integration**: coverage exists per-module (`tests/test_*.py`).
-    Raised from the **16% branch coverage** baseline to **97%** (`pytest
-    --cov`, default marker set) — every view, widget, and dialog module is
-    now at 90%+ (most at 100%), built on the established pattern of
-    constructing the real widget/view tree against a fake synchronous
-    `Page` and a `MagicMock(spec=ApiClient)`, then walking the control tree
-    to invoke closures (button `on_click`, dialog confirms) directly. Three
-    genuine production bugs surfaced and were fixed in the process: two
-    stale Flet API calls (`ft.Tab(text=...)` → `label=...`,
-    `ft.border.all(...)` → `ft.Border.all(...)`) and an `isinstance(x, str)`
-    check in `branding/themes.py`'s `cache_splash_colors()` that never
-    caught `ft.Colors` enum members (they're `str` subclasses), silently
-    writing non-hex tokens into the splash-color cache the native loading
-    screen tries to paint. What's left below 95% is genuinely out of
-    unit-test reach without a live renderer/backend: `main.py`'s SSE/
-    streaming coroutines (74%), a handful of Flutter-scroll-only and
-    concurrent-async-race branches across `upcoming_view.py`/
-    `explore_view.py`/`library_view.py`/`lazy_list.py` (all `xfail`-
-    documented with the specific reason), and `serve_web.py`/
-    `image_meta.py` (untouched this round, pre-existing gaps). See
-    `../manual-checks.md` for what's still only checked by hand.
-  - **Visual**: added 2026-09-02 — pixel-diff baselines (2% tolerance) for
-    Library, Title, Profile, and Stats, each seeded with deterministic
-    offline data so they don't flake on live content. Explore is
-    deliberately not covered: with the plain (non-TMDB) fixtures its
-    initial content is trending/popular data that needs a real TMDB key,
-    which would make a visual baseline network-dependent and
-    rate-limit-sensitive — pulling it into the TMDB-backed fixture instead
-    of the plain one is the option if this gets prioritized. No dark/light
-    theme variants or premium color customization baselines yet.
-
-  Getting to "full coverage, all test types, 100%" means, in rough order:
-  finish the episode/rewatch E2E journey (discovery in progress, see
-  above), then script one journey per remaining feature (notifications,
-  Upcoming, Stats, Premium, Import, Export, language switching, admin
-  panel), reusing `test_e2e_journey.py`'s pixel-coordinate/API-assertion
-  pattern; grow the contract test's probe list as renar-backend adds more
-  `response_model` coverage; add dark/light + premium-color visual variants.
-  Unit/integration coverage is effectively done; property coverage is now
-  broad; the remaining gap is E2E breadth (the largest piece) and visual
-  variants.
 
 ## Flagged during 2026-07-21 full sweep, not fixed (owner decision needed)
 

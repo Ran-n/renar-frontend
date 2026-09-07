@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/03 00:00:00.000000
-Revised: 2026/09/03 09:55:05.108516
+Revised: 2026/09/05 16:06:55.080124
 
 E2E coverage for episode-level tracking and rewatch, driving the real Flet
 web renderer with Playwright the same way test_e2e_journey.py does
@@ -37,11 +37,12 @@ Chromium + Flet session (2026-09-03). Coordinate map:
   Library nav:               (128,745)
   Library card (top-left):   (224,490)
 
-  Episode list controls (visible after wheel(0,9999) to max then wheel(0,-150)
-  to re-expose Episode 1 — Season 1 is pre-selected by default):
-    Episode 1 checkmark:     (41,133)    [RADIO_BUTTON_UNCHECKED → CHECK_CIRCLE]
-    Episode 1 rate arc:      (1182,133)  [disabled until watched]
-    Episode 1 rewatch btn:   (1236,133)  [disabled/dimmed until watched]
+  Episode list controls (re-discovered 2026-09-05 — a cast/crew row was added
+  above the Episodes section since the 2026-09-03 discovery, pushing Episode 1
+  down by ~150px; re-verify by screenshot if this test starts failing again):
+    Episode 1 checkmark:     (42,283)    [RADIO_BUTTON_UNCHECKED → CHECK_CIRCLE]
+    Episode 1 rate arc:      (1180,283)  [disabled until watched]
+    Episode 1 rewatch btn:   (1236,283)  [disabled/dimmed until watched]
 
 Episode-level rewatch UI: the `rewatch_btn` IconButton in each season-list
 episode row (title_view.py::episode_row). It is disabled+dimmed (opacity 0.4)
@@ -161,17 +162,17 @@ def _add_show_and_open_title(page, live_web, live_backend, *, username):
 
 
 def _scroll_to_episode1(page):
-    """Position the episode list so Episode 1 is visible at y≈133.
+    """Position the episode list so Episode 1 is visible at y≈283.
 
     Flutter's scroll physics are direction-asymmetric: a single large backward
     delta from the bottom lands at a different pixel position than the same
     total scroll accumulated from the top in small forward steps. The discovery
     session (2026-09-03) established the reliable sequence: reset to the very
     top with a large negative delta, then five forward steps of 150 units each.
-    That sequence reliably places the season-dropdown control row at y≈73 and
-    Episode 1's checkmark at y≈133 — confirmed by screenshot against the live
-    1280x800 canvas. Using the max-then-back approach (wheel 9999 → wheel -150)
-    instead left Episode 1 at y≈207, causing the click to miss the target.
+    Re-verified 2026-09-05: a cast/crew row now renders above the Episodes
+    section, pushing the season-dropdown control row to y≈223 and Episode 1's
+    checkmark to y≈283 (was y≈73/y≈133 on 2026-09-03) — same scroll sequence,
+    different landing position because the page is now taller above the fold.
     """
     page.mouse.wheel(0, -9999)  # reset to absolute top of the title page
     page.wait_for_timeout(300)
@@ -204,11 +205,12 @@ def test_mark_episode_watched_via_season_list(page, live_web_with_tmdb, live_bac
     _scroll_to_episode1(page)
 
     # Click the Episode 1 checkmark (RADIO_BUTTON_UNCHECKED icon, becomes
-    # CHECK_CIRCLE after the toggle). Coordinate (41,133) confirmed by screenshot:
-    # the check icon renders at x≈41 (leftmost column of the episode row
-    # inside the 16px page padding + 6px row container padding) and y≈133
-    # (first episode row, ~60px below the season-dropdown control row).
-    page.mouse.click(41, 133)
+    # CHECK_CIRCLE after the toggle). Coordinate (42,283) confirmed by screenshot
+    # (re-verified 2026-09-05): the check icon renders at x≈42 (leftmost column
+    # of the episode row inside the 16px page padding + 6px row container
+    # padding) and y≈283 (first episode row, below the cast/crew row and the
+    # season-dropdown control row).
+    page.mouse.click(42, 283)
     page.wait_for_timeout(2000)  # backend PUT /media/{id}/episodes/1/1 + UI re-render
 
     ep_r = httpx.get(f"{live_backend}/media/{item_id}/episodes", headers=auth_headers, timeout=10)
@@ -248,16 +250,17 @@ def test_rewatch_episode_via_season_list_row(page, live_web_with_tmdb, live_back
     _scroll_to_episode1(page)
 
     # Step 1: mark Episode 1 watched (same as the first test).
-    page.mouse.click(41, 133)  # checkmark
+    page.mouse.click(42, 283)  # checkmark
     page.wait_for_timeout(2000)  # wait for backend + UI re-render
 
     # Step 2: click the rewatch button.
-    # Coordinate (1236,133) confirmed by screenshot: the rewatch_btn (H-shaped
-    # arc icon) is the rightmost control in the episode row, sitting inside the
-    # 1280px viewport at x≈1236, same y as the checkmark (133). The button is
-    # enabled and at full opacity only once the episode is watched — the 2 s wait
-    # above ensures the re-render has completed before this click fires.
-    page.mouse.click(1236, 133)  # rewatch button
+    # Coordinate (1236,283) confirmed by screenshot (re-verified 2026-09-05):
+    # the rewatch_btn (H-shaped arc icon) is the rightmost control in the
+    # episode row, sitting inside the 1280px viewport at x≈1236, same y as the
+    # checkmark (283). The button is enabled and at full opacity only once the
+    # episode is watched — the 2 s wait above ensures the re-render has
+    # completed before this click fires.
+    page.mouse.click(1236, 283)  # rewatch button
     page.wait_for_timeout(2000)  # backend POST /media/{id}/rewatch + UI re-render
 
     # Assert 1: a WatchEvent row exists for this episode.

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/09/04 15:49:26.714060 )
+[//]: # (+ Revised: 	2026/09/07 15:40:13.013401 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.21.2] - 2026-09-07
+
+### Added
+
+- E2E coverage for every previously-untested feature: episode watch/rewatch,
+  notifications, Upcoming's countdown tiers, all four Stats drill-downs,
+  Premium's color pickers/verification/custom poster-backdrop-episode-still
+  pickers, Export, Import, and language switching (`test_e2e_*.py`). Every
+  frontend-owned feature now has at least one real browser click-through test.
+- `test_contract.py` grown from ~20 to 55/87 documented endpoints validated
+  against real response bodies, including a new `_tmdb` batch against
+  `live_backend_with_tmdb` and `POST /media/reviews` (unlocked by a new
+  `_itest/whitelist_reviewer` seeding endpoint in renar-backend).
+- Two new visual regression baselines: `light_theme_library_screen` (the
+  premium-gated "Gruvbox light" theme) and `premium_style_screen` (custom
+  ring/username colors).
+
+### Fixed
+
+- `serve_web.py` passed `upload_dir`/`assets_dir` to `ft.run(...)` as bare
+  relative strings, resolved against the process's cwd instead of the
+  package directory — any invocation with a different cwd (including the
+  new integration test suite's own `web.exe` launch) silently uploaded files
+  to the wrong directory, breaking Import, Premium background images, and
+  avatar uploads with an unhandled `FileNotFoundError`. Both paths are now
+  absolute, built from the same base directory `views/ui.py`'s `UPLOAD_DIR`
+  already used.
 
 ## [0.21.1] - 2026-09-04
 

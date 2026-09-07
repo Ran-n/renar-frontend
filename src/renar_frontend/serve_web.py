@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.653291
-Revised: 2026/08/19 12:15:43.446419
+Revised: 2026/09/05 16:39:43.589470
 
 Runs the frontend as a FastAPI/uvicorn web server directly, instead of
 `flet run --web` shelling out to the Flet CLI's own web-server subprocess.
@@ -31,7 +31,8 @@ load_dotenv(find_dotenv(usecwd=True))
 # main.py uses flat imports (`from api_client import ApiClient`), same as
 # under `flet run` — mirror that by putting this file's own directory on
 # sys.path, same trick tests/conftest.py uses.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+_PACKAGE_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(_PACKAGE_DIR))
 
 from anti_abuse import AbuseGuardMiddleware  # noqa: E402
 from launcher import DEFAULT_PORT  # noqa: E402
@@ -65,8 +66,17 @@ def run() -> None:
 
     app = ft.run(
         flet_main,
-        assets_dir="assets",
-        upload_dir="uploads",
+        # Absolute, not "assets"/"uploads": those are resolved against the
+        # process's cwd, which isn't guaranteed to be this package's own
+        # directory (e.g. tests/integration/conftest.py launches web.exe
+        # with cwd=repo root). views/ui.py's UPLOAD_DIR is already absolute
+        # for the same reason — a relative upload_dir here silently uploads
+        # files to <cwd>/uploads while UPLOAD_DIR reads from
+        # <package>/uploads, so every upload (Import, background image,
+        # avatar) raises FileNotFoundError on read. Found via
+        # tests/integration/test_e2e_import.py.
+        assets_dir=str(_PACKAGE_DIR / "assets"),
+        upload_dir=str(_PACKAGE_DIR / "uploads"),
         export_asgi_app=True,
     )
     app.add_middleware(AbuseGuardMiddleware)

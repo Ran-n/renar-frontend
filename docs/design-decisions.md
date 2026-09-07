@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/09/03 20:02:48.815445 )
+[//]: # (+ Revised: 	2026/09/07 12:36:23.969299 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -2297,6 +2297,53 @@ coverage just because "it's a Flet widget." Keep testing pure/extracted
 helpers directly where they already exist (rating_widget.py, home_view.py,
 etc.) — this pattern is for the cases where the logic lives inline in a
 closure with no standalone entry point to call instead.
+
+### "Full test coverage across every test type" — closed 2026-09-07
+
+Backlog item tracked from 2026-07-10; closed rather than left in
+`docs/backlog.md` once every category it named reached the point where
+what remained was excluded by design, not undone work. Final state:
+
+- **E2E**: every frontend-owned feature has at least one real
+  Playwright click-through test — journeys, comments, profile, account,
+  social, episodes/rewatch, notifications, Upcoming, Stats' four
+  drill-downs, Premium (colors, verification, custom poster/backdrop/
+  episode-still pickers), export, import, language switching. Several
+  needed new `_itest`-prefixed seeding endpoints in renar-backend's
+  `_test_server.py` (`seed_notification`, `set_next_episode`,
+  `set_premium`, `whitelist_reviewer`) to reach states TMDB/background
+  jobs or a not-yet-built payment processor would otherwise gate.
+- **Contract**: `test_contract.py` validates real response bodies against
+  every `response_model`-declared endpoint reachable from this test
+  environment (55 of 87 documented endpoints, across three functions —
+  two offline, plus `_tmdb` against a separate `live_backend_with_tmdb`
+  instance so the rest of the suite stays network-free). The remaining 32
+  are `/svc/*` (no static admin secret configured for the test env —
+  genuinely unreachable, not untested), the poster/backdrop/still *PUT*
+  variants (need real image bytes on the wire; DELETE already covers the
+  same schema), Turnstile (disabled by design in this env), and
+  `GET /events` (an SSE stream, not a single JSON body to validate).
+- **Property, unit/integration, visual**: property coverage is broad
+  across the pure-function surface; unit/integration sits at 97% branch
+  coverage with the residual `xfail`-documented as renderer-only branches;
+  visual has baselines for five core screens plus a light-theme and a
+  premium-color variant.
+
+Along the way this push also caught and fixed a real production bug:
+`serve_web.py` passed `upload_dir`/`assets_dir` to `ft.run(...)` as bare
+relative strings resolved against the process's cwd, while `views/ui.py`'s
+`UPLOAD_DIR` is an absolute path built from `__file__` — any invocation
+with a different cwd (this suite's own `web.exe` launch included) silently
+uploaded files to the wrong directory, breaking Import, Premium background
+images, and avatar uploads. Fixed by making both paths absolute, built
+from the same base directory.
+
+**Why closed instead of left partially open:** the remaining contract gap
+is a renar-backend decision (shipping a static `/svc/*` secret for its own
+test env, or documenting a schema for a streaming endpoint that
+structurally has none) — not frontend engineering work this repo can pick
+up on its own. Treating "some of 87" as permanently blocking would keep
+this item open indefinitely for reasons outside this repo's control.
 
 ---
 

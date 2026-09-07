@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:19:59.666454
-Revised: 2026/09/02 16:25:45.672373
+Revised: 2026/09/05 17:34:26.173197
 
 Visual regression: screenshot a known, static screen and diff it
 pixel-by-pixel against a checked-in baseline PNG (tests/integration/
@@ -23,6 +23,11 @@ Screens covered:
   title_screen   — Title detail page for that same seeded film
   profile_screen — Profile tab for a fresh account
   stats_screen   — Stats overview tab for a fresh account (empty-state layout)
+  light_theme_library_screen — Library tab, one seeded film, "Gruvbox light"
+    theme (a premium-gated theme, so also exercises that the premium theme
+    switch itself renders correctly, not just light-vs-dark colors)
+  premium_style_screen — Premium page under an active premium account with a
+    non-default ring color + username color applied
 
 Explore is intentionally omitted: the initial view loads TMDB trending/popular
 data and the plain `live_backend`/`live_web` fixtures start the backend without
@@ -36,6 +41,7 @@ import io
 import os
 from pathlib import Path
 
+import httpx
 import pytest
 from PIL import Image, ImageChops
 
@@ -189,3 +195,64 @@ def test_stats_screen_matches_baseline(page, live_web, live_backend, api_client)
     page.mouse.click(*_NAV_STATS)
     page.wait_for_timeout(2000)
     _compare_to_baseline("stats_screen", page.screenshot())
+
+
+# ---------------------------------------------------------------------------
+# Light theme — premium-gated, same seeded film as library_screen
+# ---------------------------------------------------------------------------
+
+
+def test_light_theme_library_screen_matches_baseline(page, live_web, live_backend, api_client):
+    """Library tab under the "Gruvbox light" theme (premium-gated — see
+    branding/themes.py's THEMES["gruvbox_light"]["premium"]). Same seeded
+    film as library_screen, switched via the real Theme dialog (not a direct
+    API/pref write) so this also exercises that the premium theme-switch
+    flow itself renders correctly, not just that light colors exist."""
+    username = register_and_login(api_client, live_backend)
+    api_client.create_media({"media_type": "film", "title": "Visual Test Film", "status": "want_to_watch"})
+    httpx.post(f"{live_backend}/_itest/set_premium/{username}", timeout=5).raise_for_status()
+
+    _login_and_skip_tour(page, live_web, username)
+    page.mouse.click(*_NAV_PROFILE)
+    page.wait_for_timeout(1500)
+    page.mouse.move(640, 400)
+    for _ in range(3):
+        page.mouse.wheel(0, 150)
+        page.wait_for_timeout(150)
+    page.wait_for_timeout(500)
+    page.mouse.click(640, 544)  # Theme row (Profile > Appearance section)
+    page.wait_for_timeout(1000)
+    page.mouse.click(526, 290)  # "Gruvbox light" row in the Theme dialog
+    page.wait_for_timeout(1500)
+
+    page.mouse.click(*_NAV_LIBRARY)
+    page.wait_for_timeout(2500)
+    _compare_to_baseline("light_theme_library_screen", page.screenshot())
+
+
+# ---------------------------------------------------------------------------
+# Premium page — custom ring/username color applied
+# ---------------------------------------------------------------------------
+
+
+def test_premium_style_screen_matches_baseline(page, live_web, live_backend, api_client):
+    """Premium page under an active premium account with a non-default ring
+    color + username color already applied (set directly via the API, not
+    clicked through the UI — the picking interaction itself is covered by
+    test_e2e_premium.py; this baseline is about the *rendered result*, which
+    needs deterministic colors, not whichever swatch a click lands on)."""
+    username = register_and_login(api_client, live_backend)
+    httpx.post(f"{live_backend}/_itest/set_premium/{username}", timeout=5).raise_for_status()
+    api_client.update_premium_style(ring_color="#E91E63", name_color="#3F51B5")
+
+    _login_and_skip_tour(page, live_web, username)
+    page.mouse.click(*_NAV_PROFILE)
+    page.wait_for_timeout(1500)
+    page.mouse.move(640, 400)
+    for _ in range(3):
+        page.mouse.wheel(0, 150)
+        page.wait_for_timeout(150)
+    page.wait_for_timeout(500)
+    page.mouse.click(640, 321)  # Premium tile (Profile > Premium section)
+    page.wait_for_timeout(2000)
+    _compare_to_baseline("premium_style_screen", page.screenshot())

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/09/17 10:04:59.517635
+Revised: 2026/09/17 10:04:59.517635
+
 Stats detail: full ranking / leaderboard standing.
 
 Backed by /stats/ranking?metric=..., generalized on the backend to support
@@ -17,7 +21,7 @@ from branding import locked_premium_icon
 from branding.themes import accents
 from i18n import tr
 from views.stats.stats_shared import format_watch_time, standing_phrase, stats_content_column
-from views.ui import handle_401, loading_row
+from views.ui import back_button, handle_401, loading_row
 
 _log = logging.getLogger(__name__)
 
@@ -139,7 +143,7 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/stats/ranking",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/stats")),
+            leading=back_button(page, fallback="/stats"),
             title=ft.Text(_("Ranking")),
         ),
         controls=[content],

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:21:18.423341
-Revised: 2026/08/13 13:50:36.880156
+Revised: 2026/09/17 10:03:25.652267
 
 Appearance colors: Library's per-status accent colors and the Upcoming
 screen's countdown pill color, switched between via an in-page tab bar.
@@ -23,6 +23,7 @@ from media_labels import STATUS_VALUES, status_label
 from views.home.upcoming_view import _countdown
 from views.library.library_view import STATUS_ACCENTS
 from views.ui import (
+    back_button,
     color_picker_with_hex,
     countdown_pill,
     handle_401,
@@ -451,7 +452,7 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/appearance-colors",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/profile")),
+            leading=back_button(page, fallback="/profile"),
             title=ft.Text(_("Colors & styles")),
         ),
         controls=[tabs, ft.Container(content=tab_body, expand=True, padding=16)],

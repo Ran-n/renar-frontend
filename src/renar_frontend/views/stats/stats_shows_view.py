@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/09/17 10:04:59.189700
+Revised: 2026/09/17 10:04:59.189700
+
 Stats detail: full most-watched shows ranking.
 """
 
@@ -9,7 +13,7 @@ from api_client import ApiClient
 from branding.themes import accents
 from i18n import tr
 from views.stats.stats_shared import format_watch_time, load_stats, stats_content_column
-from views.ui import loading_row, poster_image
+from views.ui import back_button, loading_row, poster_image
 
 
 def stats_shows_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -71,7 +75,7 @@ def stats_shows_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/stats/shows",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/stats")),
+            leading=back_button(page, fallback="/stats"),
             title=ft.Text(_("Most watched shows")),
         ),
         controls=[content],

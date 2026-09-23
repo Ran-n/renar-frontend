@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/09/17 10:04:58.235121
+Revised: 2026/09/17 10:04:58.235121
+
 Stats detail: recent activity, streaks, and weekday breakdown.
 """
 
@@ -9,7 +13,7 @@ from api_client import ApiClient
 from branding.themes import accents
 from i18n import tr
 from views.stats.stats_shared import load_stats, stat_card, stats_content_column
-from views.ui import loading_row
+from views.ui import back_button, loading_row
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -102,7 +106,7 @@ def stats_activity_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/stats/activity",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/stats")),
+            leading=back_button(page, fallback="/stats"),
             title=ft.Text(_("Activity")),
         ),
         controls=[content],

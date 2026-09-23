@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.502147
-Revised: 2026/08/27 15:11:14.987901
+Revised: 2026/09/17 10:13:10.535966
 
 Unit tests for views/stats/stats_ratings_view.py.
 """
@@ -24,6 +24,7 @@ def fake_page() -> SimpleNamespace:
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.run_task = lambda fn, *a, **k: None
     page.navigate = lambda route: None
+    page.views = []
     page.show_dialog = lambda d: None
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None, get=lambda *a, **k: None))
     return page

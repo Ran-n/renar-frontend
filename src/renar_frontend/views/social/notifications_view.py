@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.787609
-Revised: 2026/07/19 03:24:53.454108
+Revised: 2026/09/17 09:59:04.671473
 
 Notification center: new-episode alerts for tracked shows.
 """
@@ -13,7 +13,7 @@ import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
 from i18n import tr
-from views.ui import handle_401, loading_row, make_notifier, navigate_safe, run_action
+from views.ui import back_button, handle_401, loading_row, make_notifier, navigate_safe, run_action
 
 _log = logging.getLogger(__name__)
 
@@ -182,7 +182,7 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/notifications",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/library")),
+            leading=back_button(page, fallback="/library"),
             title=ft.Text(_("Notifications")),
             actions=[
                 ft.IconButton(ft.Icons.DONE_ALL, tooltip=_("Mark all read"), on_click=mark_all),

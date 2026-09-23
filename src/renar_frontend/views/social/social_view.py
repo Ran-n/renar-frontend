@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.091201
-Revised: 2026/07/19 04:06:31.779589
+Revised: 2026/09/17 10:03:25.035581
 
 Social view: activity feed of followed users, user search, following list.
 """
@@ -18,7 +18,15 @@ from i18n import tr
 from media_labels import status_verb
 from views.lazy_list import fill_chunked
 from views.title.rating_widget import mini_arc_badge
-from views.ui import handle_401, loading_row, make_follow_button, make_notifier, open_user_profile, poster_image
+from views.ui import (
+    back_button,
+    handle_401,
+    loading_row,
+    make_follow_button,
+    make_notifier,
+    open_user_profile,
+    poster_image,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -262,7 +270,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/social",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/profile")),
+            leading=back_button(page, fallback="/profile"),
             title=ft.Text(_("Social")),
         ),
         controls=[tabs, content],

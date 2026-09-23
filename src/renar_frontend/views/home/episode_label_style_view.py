@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:30:14.250068
-Revised: 2026/08/13 13:50:36.373904
+Revised: 2026/09/17 10:03:27.551384
 
 Episode label style: pick how season/episode numbers are shown next to
 episode titles (Upcoming, Title, Episode) — e.g. "1×05" vs "S01E05" vs
@@ -18,7 +18,7 @@ from api_client import ApiClient, ApiError, log_api_failure
 from branding import premium_icon
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, EPISODE_LABEL_STYLES, format_episode_label
 from i18n import tr
-from views.ui import handle_401, loading_row, make_notifier, run_action, sync_own_settings
+from views.ui import back_button, handle_401, loading_row, make_notifier, run_action, sync_own_settings
 
 _log = logging.getLogger(__name__)
 
@@ -150,7 +150,7 @@ def episode_label_style_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/episode-label-style",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/profile")),
+            leading=back_button(page, fallback="/profile"),
             title=ft.Text(_("Episode label")),
         ),
         controls=[content],

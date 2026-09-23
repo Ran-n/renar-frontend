@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/09/07 15:40:13.013401 )
+[//]: # (+ Revised: 	2026/09/23 17:31:30.727701 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.21.3] - 2026-09-23
+
+### Fixed
+
+- 16 views used a raw `page.navigate(route)` lambda as the AppBar back button
+  instead of `back_button(page, fallback=route)`, causing the view stack to
+  grow unboundedly on repeated back-navigations. All affected views now use
+  `back_button`: `episode_label_style_view`, `home_progress_style_view`,
+  `premium_view`, `appearance_colors_view`, `custom_theme_builder_view`,
+  `custom_themes_view`, `edit_profile_view`, `export_data_view`,
+  `import_view`, `notifications_view`, `social_view`, `ranking_view`,
+  `stats_activity_view`, `stats_genres_view`, `stats_ratings_view`,
+  `stats_shows_view`.
+- File headers (Created/Revised metadata) were missing on five Stats
+  drill-down views added in 0.21.x: `ranking_view.py`,
+  `stats_activity_view.py`, `stats_genres_view.py`, `stats_ratings_view.py`,
+  `stats_shows_view.py`. Headers added.
+- Seven test helpers that constructed views with the old hard-coded back
+  `page.navigate` were updated to match the new `back_button` pattern so the
+  test suite remained green after the navigation fix.
 
 ## [0.21.2] - 2026-09-07
 

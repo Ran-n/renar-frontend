@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/09/17 10:04:58.572032
+Revised: 2026/09/17 10:04:58.572032
+
 Stats detail: full top-genres breakdown.
 """
 
@@ -8,7 +12,7 @@ import flet as ft
 from api_client import ApiClient
 from i18n import tr
 from views.stats.stats_shared import load_stats, stats_content_column
-from views.ui import loading_row
+from views.ui import back_button, loading_row
 
 
 def stats_genres_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -36,7 +40,7 @@ def stats_genres_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/stats/genres",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/stats")),
+            leading=back_button(page, fallback="/stats"),
             title=ft.Text(_("Genres")),
         ),
         controls=[content],

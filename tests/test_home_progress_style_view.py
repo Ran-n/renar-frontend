@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/08/27 00:00:00.000000
+Revised: 2026/09/17 10:13:09.291140
 
 Tests for views/home/home_progress_style_view.py.
 
@@ -36,6 +36,7 @@ def fake_page(run_thread_sync: bool = True) -> SimpleNamespace:
     page.update = lambda: None
     page.run_task = lambda fn, *a, **k: None
     page.navigate = MagicMock()
+    page.views = []
     page.show_dialog = lambda d: None
     if run_thread_sync:
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)

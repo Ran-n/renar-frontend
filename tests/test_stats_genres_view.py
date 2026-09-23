@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:52.130841
-Revised: 2026/08/27 15:11:14.677996
+Revised: 2026/09/17 10:13:10.234681
 
 Unit tests for views/stats/stats_genres_view.py.
 Builds the real view with a synchronous fake Page and a spec'd MagicMock
@@ -27,6 +27,7 @@ def fake_page() -> SimpleNamespace:
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.run_task = lambda fn, *a, **k: None
     page.navigate = lambda route: None
+    page.views = []
     page.show_dialog = lambda d: None
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None, get=lambda *a, **k: None))
     return page

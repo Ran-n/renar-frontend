@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.683445
-Revised: 2026/08/27 15:11:15.166551
+Revised: 2026/09/17 10:13:09.593484
 
 Unit tests for views/stats/ranking_view.py.
 Covers the _format_value pure function directly, and the full view-construction
@@ -28,6 +28,7 @@ def fake_page() -> SimpleNamespace:
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.run_task = lambda fn, *a, **k: None
     page.navigate = lambda route: None
+    page.views = []
     page.show_dialog = lambda d: None
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None, get=lambda *a, **k: None))
     return page

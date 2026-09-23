@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/10 18:25:42.810938
-Revised: 2026/08/13 13:50:36.761499
+Revised: 2026/09/17 10:03:25.346206
 
 Premium settings: subscription status, live style preview, the ring/name
 color pickers (palette comes from the server) and the verified-badge
@@ -21,7 +21,15 @@ from api_client import ApiClient, ApiError, log_api_failure
 from branding import avatar, badge_icon, display_user, premium_icon, username_controls
 from i18n import tr
 from views.image_position_dialog import open_position_dialog
-from views.ui import handle_401, image_file_picker, loading_row, make_notifier, run_action, sync_own_settings
+from views.ui import (
+    back_button,
+    handle_401,
+    image_file_picker,
+    loading_row,
+    make_notifier,
+    run_action,
+    sync_own_settings,
+)
 
 BACKGROUND_ASPECT = 1280 / 480  # matches BACKGROUND_MAX in the backend's auth router
 
@@ -386,7 +394,7 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/premium",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/profile")),
+            leading=back_button(page, fallback="/profile"),
             title=ft.Text(_("Premium")),
         ),
         controls=[content],

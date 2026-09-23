@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/01 20:00:00.000000
-Revised: 2026/08/03 08:01:29.651308
+Revised: 2026/09/17 10:03:28.191886
 
 List of the user's saved custom themes: apply / share (export) / delete,
 plus the import entry point (paste a share code or pick a .json file). One
@@ -40,7 +40,7 @@ from branding.themes import (
     save_custom_theme,
 )
 from i18n import tr
-from views.ui import handle_401, loading_row, make_notifier
+from views.ui import back_button, handle_401, loading_row, make_notifier
 
 _log = logging.getLogger(__name__)
 _HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -623,7 +623,7 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/custom-themes",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/profile")),
+            leading=back_button(page, fallback="/profile"),
             title=ft.Text(_("Custom themes")),
             actions=[
                 # MOVE_TO_INBOX, matching the "Import" tile icon everywhere

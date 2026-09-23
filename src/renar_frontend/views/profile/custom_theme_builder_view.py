@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/01 20:05:00.000000
-Revised: 2026/08/11 17:56:39.498720
+Revised: 2026/09/17 10:03:28.510699
 
 Build a custom theme: one seed color (fed to Flet/Material's own scheme
 derivation, same as Nord/Dracula/etc. — see branding.themes.
@@ -46,6 +46,7 @@ from branding.themes import (
 )
 from i18n import tr
 from views.ui import (
+    back_button,
     color_swatch_row,
     handle_401,
     hex_color_field,
@@ -635,7 +636,7 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/custom-theme-builder",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/custom-themes")),
+            leading=back_button(page, fallback="/custom-themes"),
             title=ft.Text(_("Edit theme") if edit_theme else _("New custom theme")),
         ),
         controls=[content],

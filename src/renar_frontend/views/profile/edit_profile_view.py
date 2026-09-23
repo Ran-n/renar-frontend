@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.097455
-Revised: 2026/08/24 12:39:32.215609
+Revised: 2026/09/17 10:03:29.116877
 
 Edit profile page: avatar with camera badge, name and email fields.
 """
@@ -17,6 +17,7 @@ from branding import primary_button, tappable_avatar
 from i18n import tr
 from views.image_position_dialog import open_position_dialog
 from views.ui import (
+    back_button,
     handle_401,
     image_file_picker,
     loading_row,
@@ -243,7 +244,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/edit-profile",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/profile")),
+            leading=back_button(page, fallback="/profile"),
             title=ft.Text(_("Edit profile")),
         ),
         controls=[content],

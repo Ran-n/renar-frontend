@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 00:00:00.000000
-Revised: 2026/08/27 12:37:11.264234
+Revised: 2026/09/17 10:03:28.808713
 
 Export your personal data (GDPR Art. 20 — the right to data portability).
 Available to every account regardless of premium status: premium only
@@ -19,7 +19,7 @@ import flet as ft
 from api_client import ApiClient, ApiError, log_api_failure
 from branding import primary_button
 from i18n import tr
-from views.ui import handle_401, loading_row, make_notifier, run_action
+from views.ui import back_button, handle_401, loading_row, make_notifier, run_action
 
 _log = logging.getLogger(__name__)
 
@@ -319,7 +319,7 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/export-data",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/profile")),
+            leading=back_button(page, fallback="/profile"),
             title=ft.Text(_("Export your data")),
         ),
         controls=[body],

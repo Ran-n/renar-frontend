@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/09/07 12:36:23.969299 )
+[//]: # (+ Revised: 	2026/09/17 10:23:00.945429 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -1082,19 +1082,24 @@ would let a user navigate back into an authenticated session's history
 after logging in fresh, or back to a stale login screen after already
 being authenticated.
 
-### Multi-entry screens use a history-aware back button, not a fixed route
+### All AppBar back buttons use the history-aware `back_button` helper
 
-Most screens' AppBar back arrow navigates to their one fixed parent (e.g.
-notifications → library). The public user profile (`/user`) instead uses
-`views/ui.py: back_button`, which pops the view stack like the Android
-hardware back button and only falls back to a fixed route when the history
-is empty. Users are tappable everywhere they appear — the social feed,
-people search, the following list, and comment authors on title/episode
-pages — via the shared `views/ui.py: open_user_profile` helper.
+Every screen's AppBar back arrow uses `views/ui.py: back_button(page,
+fallback=route)`, which pops the Flet view stack (like the Android hardware
+back button) and only falls back to a fixed route when the stack is empty.
+Raw `page.navigate(route)` as a back action is a bug: it pushes a new entry
+onto the stack rather than popping it, so repeated back presses grow the
+stack unboundedly instead of returning the user to where they came from.
 
-**Why:** a screen reachable from several places can't hardcode where "back"
-goes; a fixed `/social` target would dump someone who tapped a comment
-author back into Social instead of the title page they were reading.
+The `fallback` route is the screen's natural single parent (e.g.
+notifications → `/profile`). The public user profile (`/user`) is the
+canonical example: reachable from the social feed, people search, the
+following list, and comment authors on title/episode pages — all via the
+shared `views/ui.py: open_user_profile` helper — so its `fallback="/social"`
+is correct for the case when no prior history exists.
+
+**Why:** a history-pop is always correct regardless of where the user came
+from; a hardcoded route silently works only when the navigation is linear.
 
 ### Double-press-to-exit on Android hardware back
 

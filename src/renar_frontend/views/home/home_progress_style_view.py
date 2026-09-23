@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:47:01.453992
-Revised: 2026/08/13 13:50:36.485007
+Revised: 2026/09/17 10:03:27.849468
 
 Home progress style: pick how the per-item progress indicator on Home looks
 (rings / capsule bar / percent chips). A compact 3-way selector applies the
@@ -23,7 +23,15 @@ from branding import premium_icon
 from branding.themes import DEFAULT_PROGRESS_STYLE, PROGRESS_STYLES, accents
 from i18n import tr
 from views.home.home_view import render_continuing_row, render_hero_card
-from views.ui import color_picker_with_hex, handle_401, loading_row, make_notifier, run_action, sync_own_settings
+from views.ui import (
+    back_button,
+    color_picker_with_hex,
+    handle_401,
+    loading_row,
+    make_notifier,
+    run_action,
+    sync_own_settings,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -407,7 +415,7 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/home-progress-style",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/profile")),
+            leading=back_button(page, fallback="/profile"),
             title=ft.Text(_("Home progress style")),
         ),
         controls=[content],

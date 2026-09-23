@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/27 00:00:00.000000
-Revised: 2026/08/27 12:37:11.364982
+Revised: 2026/09/17 10:03:29.427704
 
 One upload button for every import origin Renar understands (a Renar
 export, a TV Time GDPR export, and whatever gets added later) — the backend
@@ -39,7 +39,7 @@ import flet as ft
 from api_client import ApiClient, log_api_failure
 from branding import logo, primary_button
 from i18n import tr
-from views.ui import UPLOAD_DIR, loading_row, run_action
+from views.ui import UPLOAD_DIR, back_button, loading_row, run_action
 
 _log = logging.getLogger(__name__)
 
@@ -679,7 +679,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
     view = ft.View(
         route="/import",
         appbar=ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: page.navigate("/profile")),
+            leading=back_button(page, fallback="/profile"),
             title=ft.Text(_("Import")),
         ),
         controls=[body],

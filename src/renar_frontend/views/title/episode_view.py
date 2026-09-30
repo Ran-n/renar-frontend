@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/08/24 09:23:45.752919
+Revised: 2026/09/30 09:38:45.976424
 
 Episode detail page: still image, synopsis, guest cast and comments.
 
@@ -724,6 +724,11 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         target_season = season + direction
         if target_season < 1:
             notify(_("No more episodes"))
+            # nav_click already swapped `body` for the loading spinner before
+            # dispatching go_to() — bailing out here without repainting left
+            # the screen stuck on it forever (state["ep"] is still the
+            # episode that was showing, so build() just redraws that).
+            build()
             state["busy"] = False
             return
         try:
@@ -733,6 +738,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             adj_eps = None
         if not adj_eps:
             notify(_("No more episodes"))
+            build()  # see the target_season < 1 branch above
             state["busy"] = False
             return
         season = target_season

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.507483
-Revised: 2026/08/15 17:37:23.964421
+Revised: 2026/09/30 09:38:45.731072
 
 Upcoming view: countdowns to next episodes and film releases (TV Time
 style). Future items load up front; a generous window of aired episodes /
@@ -307,7 +307,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         # same 40x60 poster box as home's continuing_row, in a plain Row
         # rather than a ListTile — matches the rest of the app's list style
         # (full poster art, not cropped to an arbitrary tile-leading box).
-        leading = poster_image(api, entry.get("poster_url"), ft.Icons.MOVIE, width=40, height=60)
+        leading = poster_image(api, entry.get("poster_url"), ft.Icons.MOVIE, width=40, height=60, page=page)
         if entry["media_type"] == "tv_show":
             what = format_episode_label(episode_style_state["style"], entry["season"], entry["episode"], page) + (
                 f" · {entry['episode_name']}" if entry.get("episode_name") else ""

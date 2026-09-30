@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/30 17:58:03.050976
-Revised: 2026/08/29 00:00:00.000000
+Revised: 2026/09/30 09:38:46.381388
 
 Tests for branding/themes.py's color helpers: _shift's hex blending and
 surface_colors' theme-driven (bgcolor, text_color) pair, used by the
@@ -554,6 +554,18 @@ class TestListCustomThemes:
 
     def test_returns_empty_list_on_prefs_exception(self):
         prefs = make_prefs(raises=True)
+        with patch("flet.SharedPreferences", return_value=prefs):
+            result = self._run(list_custom_themes())
+        assert result == []
+
+    def test_returns_empty_list_on_malformed_stored_json(self):
+        # json.loads used to sit outside the try/except (see this function's
+        # docstring) — a corrupted stored value would raise straight out of
+        # this coroutine. A caller with no except of its own around this
+        # call (custom_themes_view.py's load(), before it was audited) would
+        # silently lose the coroutine and leave its page stuck on its
+        # loading spinner forever, since nothing else would ever repaint it.
+        prefs = make_prefs(get_return="not valid json{{{")
         with patch("flet.SharedPreferences", return_value=prefs):
             result = self._run(list_custom_themes())
         assert result == []

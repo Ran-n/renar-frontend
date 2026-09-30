@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/08/30 16:56:12.565218
+Revised: 2026/09/30 09:38:46.494880
 
 Comprehensive tests for views/ui.py pushing branch coverage toward 90%+.
 Covers: image_file_picker callbacks, hex_color_field/hex_field_with_swatch
@@ -413,6 +413,52 @@ class TestPosterImage:
         result = poster_image(api, "/img/poster.jpg", ft.Icons.MOVIE)
         assert warmed == ["http://cdn/img.jpg"]
         assert isinstance(result.content, ft.Image)
+
+    def test_no_page_skips_stale_fetch_watchdog(self, monkeypatch):
+        # backward compatibility: callers that don't pass `page` (most of
+        # them) get the exact old behavior, no watchdog armed at all
+        import views.ui as ui_mod
+
+        monkeypatch.setattr(ui_mod, "cached_path", lambda src: None)
+        monkeypatch.setattr(ui_mod, "warm", lambda src: None)
+        api = make_api()
+        api.poster_src.return_value = "http://cdn/img.jpg"
+        result = poster_image(api, "/img/poster.jpg", ft.Icons.MOVIE)
+        assert isinstance(result.content, ft.Image)
+
+    def test_stale_network_fetch_falls_back_after_timeout(self, monkeypatch):
+        # a fetch that never resolves (the >1min Upcoming hang this guards
+        # against) must degrade to the fallback icon instead of staying
+        # blank forever
+        import views.ui as ui_mod
+
+        monkeypatch.setattr(ui_mod, "cached_path", lambda src: None)
+        monkeypatch.setattr(ui_mod, "warm", lambda src: None)
+        monkeypatch.setattr(ui_mod.asyncio, "sleep", AsyncMock(return_value=None))
+        api = make_api()
+        api.poster_src.return_value = "http://cdn/img.jpg"
+        tasks = []
+        page = fake_page()
+        page.run_task = lambda coro: tasks.append(coro)
+        result = poster_image(api, "/img/poster.jpg", ft.Icons.MOVIE, page=page)
+        assert isinstance(result.content, ft.Image)
+        assert len(tasks) == 1
+        asyncio.run(tasks[0]())
+        assert isinstance(result.content, ft.Icon)
+
+    def test_cache_hit_never_arms_watchdog(self, monkeypatch):
+        # a cache hit renders instantly and can't hang — no watchdog needed
+        import views.ui as ui_mod
+
+        monkeypatch.setattr(ui_mod, "cached_path", lambda src: Path("/cached/img.jpg"))
+        monkeypatch.setattr(ui_mod, "warm", lambda src: None)
+        api = make_api()
+        api.poster_src.return_value = "http://cdn/img.jpg"
+        tasks = []
+        page = fake_page()
+        page.run_task = lambda coro: tasks.append(coro)
+        poster_image(api, "/img/poster.jpg", ft.Icons.MOVIE, page=page)
+        assert tasks == []
 
 
 class TestOpenZoomDialog:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/08/13 13:50:35.996553
+Revised: 2026/09/30 09:38:45.485697
 
 App themes. Gruvbox dark is the default.
 """
@@ -762,14 +762,20 @@ async def revert_to_last_theme(page: ft.Page) -> None:
 
 
 async def list_custom_themes() -> list[dict]:
-    """Every custom theme the user has built, newest first."""
+    """Every custom theme the user has built, newest first. Degrades to []
+    on any failure — a missing/unreadable list and a corrupted one (e.g.
+    malformed stored JSON) are the same "nothing usable here" case to every
+    caller, so `json.loads` is inside the same try as the read: a caller
+    left awaiting this with no except of its own (as custom_themes_view.py's
+    load() used to) must never see an unhandled exception here, since that
+    silently kills the coroutine and leaves the page stuck on its spinner."""
     try:
         prefs = ft.SharedPreferences()
         raw = await prefs.get(CUSTOM_THEMES_LIST_KEY)
+        return json.loads(raw) if raw else []
     except Exception:
         _log.warning("could not read custom themes list", exc_info=True)
         return []
-    return json.loads(raw) if raw else []
 
 
 async def _write_custom_themes_list(themes: list[dict]) -> None:

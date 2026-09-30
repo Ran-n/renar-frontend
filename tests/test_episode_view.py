@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:59.607035
-Revised: 2026/08/27 15:15:26.751902
+Revised: 2026/09/30 09:38:46.175670
 
 Unit tests for views/title/episode_view.py — covers view construction (route,
 appbar), load() API wiring, go_to() within-season and cross-season navigation,
@@ -463,6 +463,15 @@ class TestEpisodeViewNavigation:
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(300.0))
         api.tmdb_season.assert_not_called()
 
+    def test_no_prev_season_at_boundary_repaints_body_not_stuck_on_spinner(self):
+        # nav_click swaps `body` for the loading spinner *before* go_to()
+        # runs; hitting this boundary used to return without ever swapping
+        # it back, leaving the screen stuck on the spinner forever (see
+        # episode_view.py's go_to() docstring/comments for the incident).
+        view, _, _ = build_view(season=1, episode=1)
+        _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(300.0))
+        assert len(_body(view).controls) > 1
+
     def test_crossing_to_next_season_calls_tmdb_season_for_that_season(self):
         view, _, api = build_view(season=1, episode=2)
         api.tmdb_season.side_effect = None
@@ -479,6 +488,15 @@ class TestEpisodeViewNavigation:
         api.tmdb_season.return_value = []
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(-300.0))
         assert api.tmdb_season.call_count > count_before
+
+    def test_empty_adjacent_season_repaints_body_not_stuck_on_spinner(self):
+        # same stuck-spinner risk as the season-1-start boundary above, but
+        # for the "next season fetched empty/fails" early return
+        view, _, api = build_view(season=1, episode=2)
+        api.tmdb_season.side_effect = None
+        api.tmdb_season.return_value = []
+        _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(-300.0))
+        assert len(_body(view).controls) > 1
 
     def test_zero_velocity_is_ignored(self):
         view, _, api = build_view(episode=1)

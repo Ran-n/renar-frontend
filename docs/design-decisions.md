@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/09/17 10:23:00.945429 )
+[//]: # (+ Revised: 	2026/09/30 09:40:29.816604 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -85,10 +85,13 @@ exception anywhere in the console) — safety nets against the observed
 
 - If the very first fetch fails (backend mid-restart, a dropped
   connection right as the app starts) and nothing has ever rendered,
-  `refresh()` retries automatically with backoff (2s/5s/10s) instead of
-  leaving the loading spinner up forever. Previously the only way out was
-  the user noticing and manually navigating away and back, which happens
-  to force a fresh `build_view()` call and thus a fresh fetch.
+  `refresh()` retries automatically with backoff (2s/5s/10s). If all
+  three attempts fail too, `body` is repainted with a "Cannot reach
+  server" error state instead of the loading spinner — a 2026-09-30 fix,
+  since the retry alone still left the spinner up forever once its own
+  budget ran out. Previously the only way out was the user noticing and
+  manually navigating away and back, which happens to force a fresh
+  `build_view()` call and thus a fresh fetch.
 - The first successful `render()` schedules one extra `page.update()`
   ~400ms later. Guards against a possible client-side (Flet/Flutter
   canvas) first-paint race that Python has no visibility into — the
@@ -96,6 +99,32 @@ exception anywhere in the console) — safety nets against the observed
   Python-side signal, so if this class of bug recurs despite the kick,
   the next step is reproducing it live (Playwright against the web
   renderer) rather than another blind mitigation.
+
+### Every loading placeholder must be repainted on every exit path, including early returns
+
+Every `api_client.py` call is bounded by the shared client's 15s httpx
+timeout, so no single HTTP call can hang a screen forever — the only way
+a view gets permanently stuck on its `loading_row()`/loading-overlay
+state is a *frontend* bug: an exception escaping a `page.run_thread`/
+`page.run_task`-dispatched function uncaught, or a caught exception whose
+handler forgets to swap the placeholder for real content/an error state
+and call `page.update()`. A 2026-09-30 audit (prompted by two real
+incidents — see `episode_view.py`'s `go_to()` season-boundary early
+returns, and Home's retry-exhaustion case above) swept every screen that
+shows a loading placeholder plus every dialog, every `busy`-flag, and
+every `run_action()` call site for this exact shape, and fixed two
+confirmed gaps and one adjacent one (`list_custom_themes()` in
+`branding/themes.py` could raise on corrupted stored JSON outside its own
+try/except, silently killing an awaiting caller's coroutine).
+
+**Why this is worth a standing rule, not just two bug fixes:** the
+failure mode is easy to introduce and easy to miss in review — a
+plausible-looking early return (`notify(...); return`) reads as complete
+because it *does* inform the user, just transiently (a snackbar), while
+leaving the persistent UI (the spinner) untouched. Any new background-load
+function should audit every one of its exit paths — not just the happy
+path and the "main" error case — for whether the loading placeholder gets
+replaced.
 
 ### Per-view result cache: stale-while-revalidate, and no rebuild when fresh data is identical
 
@@ -152,6 +181,27 @@ the bottleneck was the embed-and-retransmit step, not the fetch. Routing
 through the same-origin proxy instead of TMDB's own domain keeps the
 original base64 approach's main benefit (no third-party-domain CORS/ad-block
 exposure) without paying the transport/decode cost on every chunk.
+
+### A poster's stale-fetch watchdog is a display-layer backstop, not a latency fix
+
+`ft.Image` exposes only a static `error_content` (shown once Flutter's own
+network layer gives up) and no on-load/on-error *event* — there's no hook
+to detect "still loading" from Python. `poster_image()` (`views/ui.py`)
+optionally takes `page`; when passed, a network-bound fetch (not a
+disk-cache hit — those render instantly and can't hang) arms a 15s
+`page.run_task` timer that swaps the tile to its fallback icon if the
+`ft.Image` is still showing by then. Wired into Home, Upcoming, and
+Library — the views actually affected by the incident this guards
+against, not every `poster_image()` call site.
+
+**Why 15s, and why this isn't "the fix":** this exists purely so a hung
+fetch degrades to a fallback icon instead of staying blank forever — it
+was added alongside (not instead of) the actual latency fix, which lives
+server-side (see renar-backend's design-decisions.md: `/tmdb/image/*`'s
+isolated thread-pool limiter and `/upcoming/history`'s sync budget). A
+genuinely slow-but-eventually-successful fetch loses its poster this one
+time under the watchdog; that's the accepted tradeoff for a screen never
+getting stuck, and the next visit re-fetches from scratch anyway.
 
 ### Latest click wins: stale fetch responses never render
 

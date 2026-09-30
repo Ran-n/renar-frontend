@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/08/15 17:37:24.295987
+Revised: 2026/09/30 09:38:46.078333
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -1090,6 +1090,19 @@ def loading_row(page: ft.Page | None = None) -> ft.Row:
     return ft.Row([animated_logo(40, page=page)], alignment=ft.MainAxisAlignment.CENTER)
 
 
+#  a stuck/late fetch (server-side stall, dead connection, ...) leaves Flet's
+# Image sitting blank forever — it has no on-load/on-error event, only a
+# static `error_content` that only fires once Flutter's own network layer
+# gives up on its own, which can take a very long time or never happen at
+# all (see the "unacceptable" >1min Upcoming hang this was written to guard
+# against). This is *not* a fix for a slow backend — it's a display-layer
+# backstop so a hung fetch degrades to the fallback icon instead of staying
+# blank indefinitely; the actual latency fix lives server-side (see
+# renar-backend's routers/tmdb.py _image_limiter and routers/upcoming.py's
+# sync budget).
+_POSTER_LOAD_TIMEOUT_S = 15.0
+
+
 def poster_image(
     api: ApiClient,
     poster_url: str | None,
@@ -1100,9 +1113,14 @@ def poster_image(
     border_radius: int = 6,
     icon_size: int = 20,
     expand: bool = False,
+    page: ft.Page | None = None,
 ) -> ft.Container:
+    """`page`, when passed, arms the stale-fetch backstop above — optional
+    and backward compatible: callers that don't pass it just skip it, same
+    as before."""
     src = api.poster_src(poster_url, size=size) if poster_url else None
     fallback_content = ft.Icon(fallback_icon, size=icon_size)
+    is_network_fetch = False
     if src:
         # on desktop/mobile a previously-seen image is served from the local
         # disk cache instead of the network (survives app restarts, unlike
@@ -1112,6 +1130,7 @@ def poster_image(
         if local is not None:
             src = str(local)
         else:
+            is_network_fetch = True
             warm(src)
     if not src:
         return ft.Container(
@@ -1128,7 +1147,13 @@ def poster_image(
     # connection shows a themed placeholder tile instead of a black/blank
     # gap (Flet's Image shows nothing at all while `src` is a still-loading
     # URL, unlike the old base64 approach where bytes were already in hand)
-    return ft.Container(
+    image = ft.Image(
+        src=src,
+        fit=ft.BoxFit.COVER,
+        error_content=fallback_content,
+        expand=True,
+    )
+    tile = ft.Container(
         width=width,
         height=height,
         border_radius=border_radius,
@@ -1140,14 +1165,30 @@ def poster_image(
         # its own natural pixel dimensions and just get centered, leaving the
         # bgcolor above showing as bars on the sides instead of BoxFit.COVER
         # actually cropping to fill.
-        content=ft.Image(
-            src=src,
-            fit=ft.BoxFit.COVER,
-            error_content=fallback_content,
-            expand=True,
-        ),
+        content=image,
         expand=expand,
     )
+    if page is not None and is_network_fetch:
+
+        async def _fallback_if_stuck():
+            await asyncio.sleep(_POSTER_LOAD_TIMEOUT_S)
+            # still showing the (never-resolved) Image after the timeout —
+            # swap to the fallback icon rather than leave the tile blank
+            # forever. A genuinely slow-but-eventually-successful fetch
+            # loses its poster this once; that's the accepted tradeoff for
+            # never getting stuck, and the next visit re-fetches from
+            # scratch anyway.
+            if tile.content is image:
+                tile.content = fallback_content
+                try:
+                    tile.update()
+                except Exception:
+                    # tile no longer on the page (view navigated away) —
+                    # nothing to fix, but not silent either
+                    _log.debug("poster fallback swap skipped — tile unmounted", exc_info=True)
+
+        page.run_task(_fallback_if_stuck)
+    return tile
 
 
 def open_zoom_dialog(page: ft.Page, api: ApiClient, src: str | None, width: int, size: str = "w1280") -> None:

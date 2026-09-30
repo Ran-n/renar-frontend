@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:02:45.563935
-Revised: 2026/08/27 00:00:00.000000
+Revised: 2026/09/30 09:38:46.280195
 
 Tests for views/home/home_view.py.
 
@@ -325,6 +325,41 @@ class TestRenderHeroCard:
     def test_meta_bits_empty_skips_meta_text(self):
         self._card(meta_bits=[])  # should construct without error even with no meta
 
+    def test_page_threads_through_to_poster_image_watchdog(self, monkeypatch):
+        # a network-bound poster (unlike the None-url default used by other
+        # tests here) should arm poster_image's stale-fetch watchdog when a
+        # page is passed — this is the wiring that lets a hung fetch on
+        # Home's featured card degrade to the fallback icon instead of
+        # staying blank forever (see views/ui.py's poster_image).
+        import views.ui as ui_mod
+
+        monkeypatch.setattr(ui_mod, "cached_path", lambda src: None)
+        monkeypatch.setattr(ui_mod, "warm", lambda src: None)
+        api = make_api_mock()
+        api.poster_src.return_value = "http://cdn/img.jpg"
+        tasks = []
+        page = fake_page()
+        page.run_task = lambda coro: tasks.append(coro)
+        kwargs = dict(
+            title="Breaking Bad",
+            meta_bits=[],
+            backdrop_url=None,
+            poster_url="/img/poster.jpg",
+            media_type="tv_show",
+            is_favorite=False,
+            style="rings",
+            season_progress=0.5,
+            show_progress=0.3,
+            season_color=RED,
+            series_color=RED,
+            status_color="#FFCC00",
+            watch_label="Mark next episode watched",
+        )
+        render_hero_card(api, lambda s: s, page=page, **kwargs)
+        # two poster_image() calls in render_hero_card: the backdrop/art and
+        # the corner poster, both network-bound here
+        assert len(tasks) == 2
+
     def test_favorite_flag_places_heart_in_badge_row(self):
         card = self._card(is_favorite=True)
         # card is a Stack; walk to find the row with CONTINUE badge
@@ -411,6 +446,33 @@ class TestRenderContinuingRow:
 
     def test_no_on_click_means_no_ink(self):
         assert not self._row().ink
+
+    def test_page_threads_through_to_poster_image_watchdog(self, monkeypatch):
+        import views.ui as ui_mod
+
+        monkeypatch.setattr(ui_mod, "cached_path", lambda src: None)
+        monkeypatch.setattr(ui_mod, "warm", lambda src: None)
+        api = make_api_mock()
+        api.poster_src.return_value = "http://cdn/img.jpg"
+        tasks = []
+        page = fake_page()
+        page.run_task = lambda coro: tasks.append(coro)
+        render_continuing_row(
+            api,
+            page=page,
+            title="Better Call Saul",
+            meta="2×03 · Amarillo",
+            poster_url="/img/poster.jpg",
+            media_type="tv_show",
+            is_favorite=False,
+            style="rings",
+            season_progress=0.4,
+            show_progress=0.25,
+            season_color=RED,
+            series_color=RED,
+            watch_tooltip="Mark next episode watched",
+        )
+        assert len(tasks) == 1
 
     def test_on_click_wired_enables_ink(self):
         assert self._row(on_click=lambda e: None).ink
@@ -685,6 +747,35 @@ class TestHomeViewCacheNoChange:
     )
     def test_retry_exhaustion_guard_unreachable_in_unit_test(self):
         raise AssertionError
+
+    def test_retry_exhaustion_with_no_cache_shows_error_state(self, monkeypatch):
+        # This drives the exhaustion path the xfail above calls infeasible,
+        # by making threading.Timer fire its callback immediately instead
+        # of after a real delay — with page.run_thread already synchronous
+        # in tests, that cascades all 3 retries through real (recursive)
+        # calls to refresh() within this one call. Before the fix, the
+        # final frame's except block just returned, leaving `body` on
+        # [loading_row(page)] forever with nothing left to repaint it.
+        import views.home.home_view as home_view_mod
+
+        class ImmediateTimer:
+            def __init__(self, interval, function):
+                self._function = function
+
+            def start(self):
+                self._function()
+
+        monkeypatch.setattr(home_view_mod.threading, "Timer", ImmediateTimer)
+
+        page = fake_full_page()
+        page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+        api = make_home_api(error=ApiError(500, "server down"))
+        view = home_view(page, api)
+
+        body = view.controls[0].content
+        assert len(body.controls) == 1
+        assert isinstance(body.controls[0], ft.Text)
+        assert body.controls[0].color == ft.Colors.ERROR
 
 
 class TestHomeViewCallbacks:

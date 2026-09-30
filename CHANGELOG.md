@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/09/23 17:31:30.727701 )
+[//]: # (+ Revised: 	2026/09/30 09:42:13.356341 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Swiping past the first or last episode of a show left the episode
+  screen stuck on its loading spinner forever instead of restoring the
+  episode that was already showing.
+- Home could get stuck on its loading spinner forever if the initial
+  load failed and its retry backoff (2s/5s/10s) also failed with nothing
+  cached to fall back on — it now shows a "Cannot reach server" error
+  state instead.
+- `list_custom_themes()` could raise on corrupted locally-stored theme
+  data, silently killing an awaiting caller's coroutine and leaving its
+  screen stuck on its loading spinner.
+- A poster whose fetch stalled or never resolved stayed blank
+  indefinitely on Home, Upcoming, and Library — `poster_image()` now
+  falls back to its placeholder icon after 15s when the fetch hasn't
+  resolved.
 
 ## [0.21.3] - 2026-09-23
 

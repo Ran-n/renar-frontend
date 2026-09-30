@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/08/24 12:39:32.090068
+Revised: 2026/09/30 09:38:45.857384
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -633,6 +633,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             size="w342",
             icon_size=32,
             expand=True,
+            page=page,
         )
 
         # sub-label under the title: season×episode for a TV show mid-watch,

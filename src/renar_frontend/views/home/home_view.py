@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/08/20 10:31:35.556671
+Revised: 2026/09/30 09:38:45.603902
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -246,6 +246,7 @@ def render_hero_card(
     api: ApiClient,
     _,
     *,
+    page: ft.Page | None = None,
     title: str,
     meta_bits: list[str],
     backdrop_url: str | None,
@@ -284,8 +285,11 @@ def render_hero_card(
         size="w780",
         icon_size=40,
         expand=True,
+        page=page,
     )
-    corner_poster = poster_image(api, poster_url, TYPE_ICONS.get(media_type, ft.Icons.APPS), width=64, height=96)
+    corner_poster = poster_image(
+        api, poster_url, TYPE_ICONS.get(media_type, ft.Icons.APPS), width=64, height=96, page=page
+    )
     progress_ctrl = progress_control(style, season_progress, show_progress, season_color, series_color, context="hero")
     # "rings" is a compact badge that sits over the empty backdrop space
     # beside the corner poster; capsule/chips are full-width strips that
@@ -443,6 +447,7 @@ def render_hero_card(
 def render_continuing_row(
     api: ApiClient,
     *,
+    page: ft.Page | None = None,
     title: str,
     meta: str,
     poster_url: str | None,
@@ -462,7 +467,9 @@ def render_continuing_row(
     this is module-level and how the `on_*` defaults double as the
     non-interactive preview mode."""
     art = ft.Container(
-        content=poster_image(api, poster_url, TYPE_ICONS.get(media_type, ft.Icons.APPS), width=40, height=60),
+        content=poster_image(
+            api, poster_url, TYPE_ICONS.get(media_type, ft.Icons.APPS), width=40, height=60, page=page
+        ),
         border_radius=6,
         clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         on_click=on_poster_click,
@@ -615,6 +622,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         return render_hero_card(
             api,
             _,
+            page=page,
             title=item["title"],
             meta_bits=[b for b in (se, item.get("next_episode_name")) if b],
             backdrop_url=item.get("backdrop_url"),
@@ -647,6 +655,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         return render_continuing_row(
             api,
+            page=page,
             title=item["title"],
             meta=" · ".join(b for b in (se, item.get("next_episode_name")) if b),
             poster_url=item.get("poster_url"),
@@ -768,14 +777,18 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
     _RETRY_BACKOFFS_S = (2.0, 5.0, 10.0)
     _retry = {"attempt": 0}
 
-    def _retry_if_stuck() -> None:
+    def _retry_if_stuck() -> bool:
+        """True if another attempt was scheduled — callers use this to know
+        whether giving up here should also repaint an error state, or leave
+        that to the retry that's still coming."""
         if loaded[0] or api.token is None or page.route != "/home":
-            return
+            return False
         attempt = _retry["attempt"]
         if attempt >= len(_RETRY_BACKOFFS_S):
-            return
+            return False
         _retry["attempt"] = attempt + 1
         threading.Timer(_RETRY_BACKOFFS_S[attempt], lambda: page.run_thread(refresh)).start()
+        return True
 
     def refresh():
         cached = api.cache_get("home")
@@ -813,15 +826,24 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            _retry_if_stuck()
+            retrying = _retry_if_stuck()
             if cached is None:
                 notify(err.detail, error=True)
+                # retry budget exhausted with nothing ever painted — leaving
+                # `body` on the spinner here means it stays that way forever,
+                # since nothing else will repaint this screen on its own
+                if not retrying:
+                    body.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+                    page.update()
             return
         except Exception:
             log_api_failure(_log, "could not load home")
-            _retry_if_stuck()
+            retrying = _retry_if_stuck()
             if cached is None:
                 notify(_("Cannot reach server"), error=True)
+                if not retrying:  # see the ApiError branch above
+                    body.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+                    page.update()
             return
         _retry["attempt"] = 0
         if api.cache_set_changed("home", (fresh_hero, fresh_prefs, items)):

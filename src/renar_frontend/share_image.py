@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/13 15:47:09.659633
-Revised: 2026/08/17 17:06:22.439904
+Revised: 2026/11/09 11:49:50.125854
 
 Composes branded PNG "share cards" for titles, episodes, seasons and
 comments, drawn with Pillow since Flet has no canvas/screenshot API. Cards
@@ -882,7 +882,7 @@ def build_season_card(
     (seasons have no backdrop of their own), poster is the season poster
     falling back to the show poster (the caller resolves that fallback —
     TMDB doesn't expose a season poster to this app today, see
-    docs/backlog.md). `season_label` (the caller's already-translated
+    TODO.md). `season_label` (the caller's already-translated
     "Season") is the card's small eyebrow category label; `show_title` is
     the bigger `subtitle` row right below it, with `show_status`
     (`(status_text, ended)` — see `media_labels.show_status_fact`)

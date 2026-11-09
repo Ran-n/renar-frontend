@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/13 15:47:29.504115
-Revised: 2026/08/17 13:44:11.262045
+Revised: 2026/11/09 11:49:50.044044
 
 Flet-facing half of the Share feature: builds a card via share_image.py off
 the UI thread, then hands it to the platform's native share sheet, falling
@@ -27,7 +27,7 @@ def _do_share(page: ft.Page, path, share_title: str) -> None:
     Flet/share_plus); if that's unsupported on this platform, falls back to
     putting the image bytes straight on the clipboard (Android/iOS/web —
     see ft.Clipboard.set_image's own platform list). Desktop gets neither
-    today; see docs/backlog.md's Share entry."""
+    today; see TODO.md's Share entry."""
     _ = tr(page)
     notify = make_notifier(page)
 

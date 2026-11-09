@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:47:01.453992
-Revised: 2026/09/17 10:03:27.849468
+Revised: 2026/11/09 11:49:50.208615
 
 Home progress style: pick how the per-item progress indicator on Home looks
 (rings / capsule bar / percent chips). A compact 3-way selector applies the
@@ -342,7 +342,7 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
         # objects into a brand-new sibling on every single swatch click —
         # harmless on the Python side, but the live app still showed the
         # hex field's text flip to whatever preset was just clicked
-        # (screenshot-confirmed, see docs/backlog.md), a Flutter-side
+        # (screenshot-confirmed, see TODO.md), a Flutter-side
         # reconciliation artifact triggered by that churn even though no
         # Python code path ever wrote to the field. Never reconstructing
         # this container removes the churn instead of chasing the artifact.
@@ -358,7 +358,7 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
         # tearing down and remounting a big chunk of the page on every
         # single swatch/hex-dot click, which both felt like the screen was
         # reloading and was itself plausibly still enough churn to trip the
-        # Flutter-side artifact the hex field was showing (docs/backlog.md).
+        # Flutter-side artifact the hex field was showing (TODO.md).
         preview_cards: dict[str, ft.Container] = {}
 
         def update_preview():

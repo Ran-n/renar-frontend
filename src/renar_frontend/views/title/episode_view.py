@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/09/30 09:38:45.976424
+Revised: 2026/11/09 11:49:50.477159
 
 Episode detail page: still image, synopsis, guest cast and comments.
 
@@ -129,7 +129,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         # visible "Unaired" callout instead of a plain air date — the
         # disabled watched-checkmark below is a quiet guard, not a label a
-        # viewer would notice at a glance (see docs/backlog.md's
+        # viewer would notice at a glance (see TODO.md's
         # "Not-yet-released content" item).
         unaired_ep = is_future_episode(ep.get("air_date"))
         muted_color = ft.Colors.WHITE_70 if still_url else ft.Colors.ON_SURFACE_VARIANT

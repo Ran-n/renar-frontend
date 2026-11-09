@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/07 13:28:52.220753 )
-[//]: # (+ Revised: 	2026/08/21 14:16:36.503722 )
+[//]: # (+ Revised: 	2026/11/09 11:49:49.537225 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Renar Frontend
@@ -164,7 +164,7 @@ uv run pytest -m security           # bandit (SAST) + pip-audit (needs network)
 See [docs/design-decisions.md](docs/design-decisions.md) for the reasoning
 behind lazy list loading, the poster caching strategy, app startup order,
 navigation, localization and premium/badge design, and
-[docs/backlog.md](docs/backlog.md) for known gaps and follow-ups not yet
+[TODO.md](TODO.md) for known gaps and follow-ups not yet
 scheduled.
 
 ## License

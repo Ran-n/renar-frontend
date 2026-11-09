@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/20 00:00:00.000000
-Revised: 2026/08/20 19:03:46.969819
+Revised: 2026/11/09 11:49:50.388531
 
 Legal view: third-party data attribution and links to our policies —
 split out of about_view.py so the brand story isn't sharing a screen
@@ -66,7 +66,7 @@ def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def legal_link(icon: str, label: str) -> ft.Row:
         # Greyed out (not a live link) until the policy pages have a hosted
-        # URL to open — see docs/backlog.md's privacy-policy/ToS item. Wire
+        # URL to open — see TODO.md's privacy-policy/ToS item. Wire
         # open_url(page, "https://renar.app/...") here once that lands.
         return ft.Row(
             [

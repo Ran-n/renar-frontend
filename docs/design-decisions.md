@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/09/30 09:40:29.816604 )
+[//]: # (+ Revised: 	2026/11/09 14:03:25.681066 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -1283,7 +1283,7 @@ happened to occur, or after up to 15s of throttling.
 
 **Not covered by this channel:** actual data — watch status, library
 additions, comments, notifications — none of that goes through `/events`.
-This is account-settings sync only; see `docs/backlog.md` for the
+This is account-settings sync only; see `TODO.md` for the
 data-sync gaps ("Watch Next" staleness, Explore's stale "added" state,
 etc.), which are a separate problem.
 
@@ -2356,7 +2356,7 @@ closure with no standalone entry point to call instead.
 ### "Full test coverage across every test type" — closed 2026-09-07
 
 Backlog item tracked from 2026-07-10; closed rather than left in
-`docs/backlog.md` once every category it named reached the point where
+`TODO.md` once every category it named reached the point where
 what remained was excluded by design, not undone work. Final state:
 
 - **E2E**: every frontend-owned feature has at least one real
@@ -2408,7 +2408,7 @@ this item open indefinitely for reasons outside this repo's control.
 
 `renar.app` root serves the static marketing landing page (`landing/`
 in this repo — plain HTML/CSS, no build step). The Flet web build
-(`flet build web` output, see `docs/backlog.md`'s "Web build isn't
+(`flet build web` output, see `TODO.md`'s "Web build isn't
 hosted anywhere yet") goes on **`app.renar.app`**, a separate
 subdomain — not a path under the landing page.
 
@@ -2433,10 +2433,10 @@ views — keep the split.
 
 ### 2026-08-11 full reassessment of every `[Blocking for 1.0]` backlog item
 
-Every item tagged `[Blocking for 1.0]` in `docs/backlog.md` (both repos) was
+Every item tagged `[Blocking for 1.0]` in `TODO.md` (both repos) was
 walked one-by-one with the owner and explicitly re-confirmed or moved to
 `[Future]` — not a stale carry-forward from when each item was first filed.
-See `docs/backlog.md`'s git history around this date for the resulting tag
+See `TODO.md`'s git history around this date for the resulting tag
 changes; the reasoning for each individual call lives inline in its backlog
 entry, not duplicated here. Re-run this kind of pass periodically rather
 than treating the tag as permanent once set — priorities shift as scope
@@ -2455,9 +2455,9 @@ editorial content Reviews is meant to be.
 
 **How to apply:** the composer needs to be gated client-side (hidden/
 disabled for non-whitelisted users), not just rejected server-side with a
-403 after the fact — see `docs/backlog.md`'s Reviews entry for the concrete
+403 after the fact — see `TODO.md`'s Reviews entry for the concrete
 touch points once the backend's whitelist mechanism (flag vs. table, not
-yet decided — see renar-backend's `docs/backlog.md`) lands.
+yet decided — see renar-backend's `TODO.md`) lands.
 
 ### Share ships as an image card, not a link
 
@@ -2469,7 +2469,7 @@ falling back to `ft.Clipboard.set_image()` where the sheet isn't available.
 No shareable URL is generated or embedded anywhere in the card.
 
 **Why:** there's no public web frontend hosted yet (`renar.app` isn't
-deployed — see `docs/backlog.md`'s Publishing section), so a link in a
+deployed — see `TODO.md`'s Publishing section), so a link in a
 shared image would have nowhere real to send the recipient. An image
 travels and reads fine on its own (this is how Letterboxd/TV Time-style
 rating shares work too) without waiting on that infrastructure. Flet has no
@@ -2483,7 +2483,7 @@ same regardless of what theme happened to be active when it was generated,
 not vary session to session.
 
 **How to apply:** once a real public destination exists to redirect to
-(`renar-backend/docs/backlog.md`'s Share entry), share cards should start
+(`renar-backend/TODO.md`'s Share entry), share cards should start
 carrying a link — either baked into the image or passed alongside it via
 `share_files(..., text=...)`/`share_text()`. Until then, don't add one:
 a dead link is worse than no link.
@@ -2610,7 +2610,7 @@ wide aspect removes that gap by removing the excess height, not by
 padding the middle with more content.
 
 Grade badge (title/episode cards only — season cards have none, see
-`docs/backlog.md`'s per-season-grading entry) is a semicircle "bowl" arc,
+`TODO.md`'s per-season-grading entry) is a semicircle "bowl" arc,
 same geometry as `rating_widget.py`'s `mini_arc_badge`/`_arc_shapes`
 (track 180°→360°, progress arc filled to value/100), redrawn flat in
 Pillow. No backing plate: legibility comes from a dark halo stroke drawn
@@ -2626,7 +2626,7 @@ it moved below the corner pill instead, and the sixth pass removed that
 pill entirely, so the badge now owns the whole corner outright rather than
 sharing it. Source precedence is
 Renar's community average, falling back to TMDB, **never** the viewer's
-own personal rating — see `docs/backlog.md`'s "grade with the viewer's own
+own personal rating — see `TODO.md`'s "grade with the viewer's own
 rating" entry for why that's deliberately deferred rather than folded in
 here. The badge always renders (filled or an explicit empty state — dashed
 track, em dash, no source mark) rather than disappearing when there's no
@@ -2953,7 +2953,7 @@ premium) without losing information for a user who is both.
 
 **How to apply:** the icon is `ft.Icons.STAR` — a deliberate choice after
 several custom clay-tablet/cuneiform SVG marks were prototyped and shelved
-(see `docs/backlog.md`) because they didn't hold up at the badge's actual
+(see `TODO.md`) because they didn't hold up at the badge's actual
 14-20px render size. Known tension: `ft.Icons.STAR` is also used
 elsewhere for unrelated affordances (`stats_view.py`'s average-rating
 stat, `stats_ratings_view.py`'s rating tile), which cuts against the

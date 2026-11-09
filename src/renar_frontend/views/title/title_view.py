@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/08/24 14:54:49.925178
+Revised: 2026/11/09 11:49:50.571313
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -930,7 +930,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 render()
                 # visible "Unaired" callout in place of the plain date — the
                 # disabled check_btn above is a quiet guard, not a label a
-                # user would notice at a glance (see docs/backlog.md's
+                # user would notice at a glance (see TODO.md's
                 # "Not-yet-released content" item).
                 air_date_text = (
                     ft.Text(

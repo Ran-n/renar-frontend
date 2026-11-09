@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:21:18.423341
-Revised: 2026/09/17 10:03:25.652267
+Revised: 2026/11/09 11:49:50.297204
 
 Appearance colors: Library's per-status accent colors and the Upcoming
 screen's countdown pill color, switched between via an in-page tab bar.
@@ -302,7 +302,7 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
         # never touching `pill_card`'s own `ft.Container` (see its comment
         # below for why: rebuilding that wrapper on every pick was the
         # actual cause of a confirmed hex-field rendering bug, tracked in
-        # docs/backlog.md, on the visually identical home_progress_style_
+        # TODO.md, on the visually identical home_progress_style_
         # view.py picker — not any Python write to the field).
         examples_holder = ft.Container()
 

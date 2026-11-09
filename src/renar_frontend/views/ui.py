@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/09/30 09:38:46.078333
+Revised: 2026/11/09 11:49:50.670708
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -229,7 +229,7 @@ def color_swatch(
     `key_prefix`). Without one, this circle and the neighboring hex field
     have no explicit identity for the client to key reconciliation off of,
     which is the suspected cause of a confirmed rendering bug (see
-    docs/backlog.md) where the hex field's displayed text flips to a
+    TODO.md) where the hex field's displayed text flips to a
     just-clicked preset's code even though no Python code path ever writes
     to it."""
     if color is None and default_color:
@@ -303,7 +303,7 @@ def color_swatch_row(
     see `color_swatch`'s docstring for why: without explicit keys, this row
     and `trailing`'s hex field share no identity the client can use to keep
     reconciliation from conflating them, the suspected mechanism behind a
-    confirmed hex-field rendering bug (docs/backlog.md)."""
+    confirmed hex-field rendering bug (TODO.md)."""
 
     def _key(suffix: str) -> str | None:
         return f"{key_prefix}:{suffix}" if key_prefix else None
@@ -421,7 +421,7 @@ def hex_color_field(
         # own changes in a single batch — multiple sibling controls in the
         # same swatch Wrap all patched in one update. That's the exact
         # shape of update the confirmed hex-field rendering bug (see
-        # docs/backlog.md) was reproduced under; flushing on every keystroke
+        # TODO.md) was reproduced under; flushing on every keystroke
         # keeps each pick's update batch to just that pick's own change.
         page.update()
 
@@ -1017,7 +1017,7 @@ def sync_own_settings(page: ft.Page, user: dict | None) -> None:
     design, since the sync is meant to be symmetric across devices). Left
     unhandled, `main.py`'s `check_remote_settings` reads that self-echo as
     an apparent remote change and `reload_views()`s the current screen out
-    from under whatever it's doing — see docs/backlog.md's former "hex
+    from under whatever it's doing — see TODO.md's former "hex
     color field" entry for how that showed up on `home_progress_style_
     view.py`. This updates `check_remote_settings`'s own last-seen snapshot
     immediately from the PATCH's response, so the echo that follows compares

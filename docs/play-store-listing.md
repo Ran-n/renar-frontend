@@ -1,12 +1,12 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/09/09 )
-[//]: # (+ Revised: 	2026/09/23 18:42:55.430239 )
+[//]: # (+ Revised: 	2026/11/09 11:49:49.784568 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Play Store listing draft
 
-Copy and asset pointers for the Play Console store listing (`docs/backlog.md`'s
+Copy and asset pointers for the Play Console store listing (`TODO.md`'s
 "No store listing assets exist" and "Play Console listing not built out yet"
 entries). Paste directly into Play Console; nothing here needs further
 engineering work.

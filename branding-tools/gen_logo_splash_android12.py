@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/12 18:04:38.369096
-Revised: 2026/08/12 18:04:38.369096
+Revised: 2026/11/09 11:49:49.618597
 
 Generates the Android 12+ splash-icon variants: `splash_android.png` /
 `splash_dark_android.png`.
@@ -17,7 +17,7 @@ being the sole full-bleed centerpiece of the classic (pre-12) splash and
 regular app icon contexts, where that near-edge-to-edge framing is fine.
 Reused as-is for the Android 12+ icon slot, the OS's own shrink-to-fit
 makes this line-art mark (thin rings, thin spiral) read as barely-there —
-see docs/backlog.md's black-screen splash entry.
+see TODO.md's black-screen splash entry.
 
 Flet's own build step (`flet_cli`'s `customize_splash_images()`) picks up
 `assets/splash_android.*`/`splash_dark_android.*` by filename convention

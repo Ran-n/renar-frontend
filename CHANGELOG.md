@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/09/30 09:46:25.131137 )
+[//]: # (+ Revised: 	2026/11/09 14:03:59.097599 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Changed
+
+- The backlog moved from `docs/backlog.md` to a root `TODO.md`, with every
+  item tagged `[Blocking for 1.0]` or `[Future]`; references in the code,
+  `CONTRIBUTING.md`, and `README.md` now point at it.
 
 ## [0.21.4] - 2026-09-30
 

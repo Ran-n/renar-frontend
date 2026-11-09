@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/08/24 12:39:31.829032
+Revised: 2026/11/09 11:49:49.960796
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -213,7 +213,7 @@ def _patch_android_manifest() -> bool:
     component by default since API 28 — independently of the app's own
     httpx-based API calls, which use Python's own socket stack and are
     unaffected. The backend has no TLS in front of it yet (see
-    renar-backend's docs/backlog.md HTTPS item), so this is required for the
+    renar-backend's TODO.md HTTPS item), so this is required for the
     widget to load at all, not just a nice-to-have. A manual edit to this
     *generated* file doesn't reliably survive: build/flutter is reused in
     place across ordinary builds (see _clear_stale_flutter_template's
@@ -242,7 +242,7 @@ def _patch_android_manifest() -> bool:
 
 
 # Google Play wants a signed .aab (`flet build appbundle`), not the debug-
-# signed .apk used for ad-hoc/Telegram distribution — see docs/backlog.md's
+# signed .apk used for ad-hoc/Telegram distribution — see TODO.md's
 # former "Android release build/signing not set up" entry. Read from the
 # environment rather than a checked-in file: the upload keystore is a real,
 # irreplaceable credential (losing it blocks all future updates to the same

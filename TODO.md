@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/09 11:43:55.422000 )
-[//]: # (+ Revised: 	2026/11/09 23:36:46.428881 )
+[//]: # (+ Revised: 	2026/11/10 13:11:02.756895 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # TODO
@@ -622,12 +622,12 @@ questionnaire are all unstarted for both stores.
 **[Pending manual review]**
 
 **Why:** the in-app updater shipped with unit, view, startup and live-backend
-contract tests (upload → latest → download → delete) and a local `uv run build
-apk --split` that compiles the new `flet_apk_installer` extension, but three
-things need a person: the backend's new `app_releases` table isn't on the dev
-or prod database yet, no admin credentials are stored in the keyring, and no
-phone was attached. Nothing has been published or installed through the new
-path yet.
+contract tests (upload → latest → download → delete), and on 2026-11-10 prod
+(`api.renar.app`) got backend 0.20.0 with the `app_releases` table, the build
+PC keyring got prod's publish credentials, and 0.23.0 (the first `app.renar`
+build) was published there for all three ABIs. What still needs a person: a
+phone running a published build, the dev backend (`api.dev.renar.app`), and
+the `aab` manifest check.
 
 **Goal:** a phone on build N updates itself to build N+1 from Profile, and an
 `aab` build is confirmed not to request `REQUEST_INSTALL_PACKAGES`.
@@ -639,20 +639,15 @@ path yet.
 - Any code change, unless the run below finds a bug (then add an item for it).
 
 ### Implementation
-1. renar-backend: `uv run alembic upgrade head` on the dev database, then on
-   prod (Hetzner). Migration `d9b3f6a2c1e7` (app_releases) sits on top of
-   `c4e8a1d07f52`, the still-uncommitted "airing shows never completed"
-   data migration, so commit or drop that one first; the chain must not
-   point at a migration that never lands.
-2. Store the target backend's API token and admin path once (keys are
-   `<api host>:api_token` and `<api host>:admin_path`, see README "Build"):
-   `uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:api_token', '<ADMIN_API_TOKEN>')"`
-   and the same for `'api.renar.app:admin_path'` with the server's `ADMIN_PATH`.
-   The token comes from the server's `.env` (`ADMIN_API_TOKEN`, see
-   renar-backend `docs/environment-variables.md`).
-3. Point `RENAR_BUILD_API_URL` at the backend the phone uses (it is
-   `https://api.renar.app/` in `.env` today, so publishing goes to prod).
-4. Install a release-signed `uv run build apk --split` (version N) on the phone.
+1. Dev only (prod is done): `uv run alembic upgrade head` on the dev database,
+   and store `api.dev.renar.app:api_token` / `:admin_path` in the keyring
+   (see README "Build") once the dev `.env` has an `ADMIN_API_TOKEN`.
+2. Uninstall the old `com.breren.renar_frontend` Renar from the phone: from
+   0.23.0 on the app is `app.renar`, a separate app to Android.
+3. `RENAR_BUILD_API_URL` in `.env` is `https://api.renar.app/`, so publishing
+   goes to prod.
+4. Install the published 0.23.0 APK (version N) on the phone, e.g. from the
+   GitHub release or `build/apk/`.
 5. `uv version --bump patch`, then `uv run build apk --split --publish test update`
    (version N+1): three `published android-… N+1` lines; `<ADMIN_PATH>/app-releases`
    shows three rows.
@@ -670,7 +665,7 @@ path yet.
 - `docs/design-decisions.md`: note any device-specific surprise found.
 
 ### Done when
-- [ ] Backend migration applied on dev and prod.
+- [ ] Backend migration applied on dev.
 - [ ] Publish shows three rows on the admin App Releases page.
 - [ ] Phone goes N → N+1 from Profile; screenshots of available, downloading,
       permission prompt and updated states, light and dark.

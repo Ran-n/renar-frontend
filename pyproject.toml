@@ -74,6 +74,9 @@ dev = [
 [tool.flet]
 product = "Renar"
 org = "com.breren"
+# The Android applicationId (and iOS/macOS bundle id): renar.app reversed.
+# Permanent once the app exists on Google Play, never change it.
+bundle_id = "app.renar"
 
 # `flet build` pip-installs dependencies on its own: point it at the local
 # extension (path relative to the project root, flet's python_app_path). It

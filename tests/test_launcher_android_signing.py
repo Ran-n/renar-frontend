@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:02.148048
-Revised: 2026/08/24 12:40:02.148048
+Revised: 2026/11/10 11:37:39.547365
 
 Tests for launcher.py's _patch_android_signing_config(): wires a release
 upload-key signing config into flet's generated build.gradle.kts, read from
@@ -31,10 +31,10 @@ _ENV_VARS = {
 # point flet ships, not scraped/guessed formatting.
 _GRADLE_TEMPLATE = (
     "android {\n"
-    '    namespace = "com.breren.renar_frontend"\n'
+    '    namespace = "app.renar"\n'
     "\n"
     "    defaultConfig {\n"
-    '        applicationId = "com.breren.renar_frontend"\n'
+    '        applicationId = "app.renar"\n'
     "// flet: split_per_abi \n"
     "    }\n"
     "\n"

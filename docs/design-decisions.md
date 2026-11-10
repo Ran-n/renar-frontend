@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/11/09 23:36:46.611944 )
+[//]: # (+ Revised: 	2026/11/10 11:37:39.445789 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -692,6 +692,19 @@ read back by `api_client.build_channel()` (`"source"` when unstamped).
 runtime there is no way to tell an `aab` install from a sideloaded `apk` one.
 The stamp is what lets the in-app updater run only on sideloaded builds.
 
+### The Android package name is `app.renar`
+
+`[tool.flet] bundle_id = "app.renar"` sets the applicationId (and the iOS and
+macOS bundle id). Without it Flet builds `<org>.<project name>`, which was
+`com.breren.renar_frontend`.
+
+**Why:** a package name is the app's identity on Google Play and can never be
+changed after the app is created there. The convention is a domain you own,
+written in reverse: the app lives at `renar.app`, so `app.renar`. The
+`-frontend` suffix only names the repo. Any later app can take
+`app.renar.<name>`, because Android treats package names as unique strings
+with no hierarchy.
+
 ### Sideloaded APKs update in-app; Play builds never do
 
 On Android with `build_channel() == "apk"`, `app_update.py` asks the backend's
@@ -993,8 +1006,8 @@ pass. The recipe:
 
 ```bash
 adb install -r build/apk/renar-frontend-arm64-v8a.apk
-adb shell am force-stop com.breren.renar_frontend      # cold start, NOT pm clear
-adb shell monkey -p com.breren.renar_frontend -c android.intent.category.LAUNCHER 1
+adb shell am force-stop app.renar                     # cold start, NOT pm clear
+adb shell monkey -p app.renar -c android.intent.category.LAUNCHER 1
 adb shell screenrecord --time-limit 30 /sdcard/cold.mp4
 adb pull /sdcard/cold.mp4                              # then ffmpeg -i cold.mp4 f_%04d.png
 ```

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/11/10 11:06:29.518305 )
+[//]: # (+ Revised: 	2026/11/10 12:16:19.866649 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.23.0] - 2026-11-10
+
+### Changed
+
+- The Android package name is now `app.renar` (was
+  `com.breren.renar_frontend`), ahead of the Google Play listing. An install
+  of an older build is a separate app: uninstall it and install the new one.
 
 ## [0.22.0] - 2026-11-10
 

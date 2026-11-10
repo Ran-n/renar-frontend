@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/11/09 14:03:25.681066 )
+[//]: # (+ Revised: 	2026/11/09 23:36:46.611944 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -682,6 +682,61 @@ separate setting from the dev-side `RENAR_API_URL` specifically so a
 build can point at a phone-reachable LAN IP without touching the value
 used for local desktop/web runs.
 
+### `uv run build` stamps the build channel into `_build_channel.py`
+
+`_stamp_build_channel()` in `launcher.py` writes the build target (`apk`,
+`aab`, `web`, …) into `src/renar_frontend/_build_channel.py` (gitignored),
+read back by `api_client.build_channel()` (`"source"` when unstamped).
+
+**Why:** a Play (`aab`) install must only ever update through Play, and at
+runtime there is no way to tell an `aab` install from a sideloaded `apk` one.
+The stamp is what lets the in-app updater run only on sideloaded builds.
+
+### Sideloaded APKs update in-app; Play builds never do
+
+On Android with `build_channel() == "apk"`, `app_update.py` asks the backend's
+`GET /app-releases/latest` for this device's ABI at startup and on every
+Profile load (cached 10 minutes), and Profile → App version offers an
+**Update** button. The APK downloads into the app cache's `updates/` folder
+and is handed to Android's installer by the local `flet_apk_installer`
+extension (`flutter_packages/flet_apk_installer/`: Python `Service`, Dart
+`FletService`, Kotlin `FileProvider` + `ACTION_VIEW` intent). `aab`
+builds get `REQUEST_INSTALL_PACKAGES` stripped from the merged manifest
+(`_patch_install_permission()`, a `tools:node="remove"` line).
+
+**Why:** Google Play policy forbids apps from updating themselves outside
+Play, and restricts `REQUEST_INSTALL_PACKAGES`; sideloaded installs had no
+update path except fetching a new APK from Telegram by hand. The extension is
+a local Python package (not a bare Flutter path dependency like
+`icon_theme_switcher`) because `flet build` only registers a Dart
+`Extension()` for packages it finds as `site-packages/flutter/<name>/` inside
+an installed Python dependency; it is installed non-editable so that folder
+really lands in `site-packages` for `_stage_flutter_extensions()`.
+
+### On-device update verification uses SHA-256
+
+The phone checks the downloaded APK's size and SHA-256 (from the release
+record) before installing; the backend stores BLAKE3 too, as its canonical
+hash.
+
+**Why:** Python's stdlib `hashlib` is always there on Android; `blake3` has
+no published wheel for the Android targets this app ships to.
+
+### `--publish` authenticates with the backend's API token, keyed by host
+
+`uv run build apk --split --publish` sends `Authorization: Bearer
+<ADMIN_API_TOKEN>` to `<ADMIN_PATH>/app-releases`. Both values come from the
+OS keyring (service `renar-backend-admin`), under keys named after the API
+host the build targets: `<host>:api_token` and `<host>:admin_path`. Neither
+has a default; a missing one stops the command before the build.
+
+**Why:** the backend's panel sign-in needs an authenticator code, which a
+script can't type, so it accepts a separate token on the upload routes only.
+Dev and prod have different tokens and admin paths, and a build can target
+either, so one shared key would upload with the wrong one. The admin path
+can't default to `/admin`: a server that renamed it treats `/admin` as a
+honeypot and permanently bans the caller's IP.
+
 ### `flet_web` asset re-branding runs automatically, every start
 
 `brand_flet_web.py` overwrites Flet's default favicon/PWA icons/splash
@@ -1087,21 +1142,21 @@ makes the restore instantaneous (no animation) so the jump-then-snap isn't
 visible, same technique as `upcoming_view.py`'s history-insert scroll
 correction.
 
-### Still-airing completed shows show "Caught up", not "Finished"
+### A still-airing show is never "Finished"
 
-`media_labels.status_label()` returns `"Caught up"` when `status ==
-"completed"`, `media_type == "tv_show"`, and `show_status` is not in
-`SHOW_ENDED_STATUSES` (i.e. the show is still in production). It returns
-`"Finished"` for films and for shows whose TMDB production status is in
-`SHOW_ENDED_STATUSES`.
+`media_labels.allowed_statuses()` / `status_options()` drop `"completed"`
+for a `tv_show` whose `show_status` is known and not in
+`SHOW_ENDED_STATUSES`, so neither the title page's status dropdown nor the
+library tile's "Mark as …" menu offers "Finished" for it. The backend keeps
+an up-to-date airing show under `watching` (see the backend's
+design-decisions.md, "An airing show is never completed"), so there is no
+"Caught up" label or accent any more; `status_label()` is a plain
+status → label lookup.
 
-**Why:** "Finished" reads as "the show is over", which is accurate for an
-ended or cancelled series but misleading for a show that's still airing new
-seasons — in that context the user has only caught up to what's aired so far.
-`show_status` (from TMDB's production status field) is what distinguishes the
-two cases. Callers that don't have `show_status` handy (unknown, not yet
-loaded) fall through to the plain "Finished" label, which is safe (conservative
-rather than wrong).
+**Why:** "Finished" (or the old "Caught up" variant of it) for a show still
+airing hid it from every "In progress" view, e.g. the Upcoming tab's
+default filter, while new episodes were still coming. An unknown
+`show_status` keeps "Finished" available (no evidence the show is airing).
 
 ### Frontend/backend version shown to every user, no admin role gate
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:40:13.639899
-Revised: 2026/08/21 14:16:36.406517
+Revised: 2026/11/09 23:36:48.009205
 
 Fixtures for integration tests: a live renar-backend instance (isolated
 Postgres schema, real HTTP) for ApiClient-level tests, and — for `ui`-marked
@@ -35,6 +35,12 @@ _BACKEND_PYTHON = _BACKEND_DIR / ".venv" / "Scripts" / "python.exe"
 _WEB_EXE = _FRONTEND_DIR / ".venv" / "Scripts" / "web.exe"
 
 TEST_PASSWORD = "IntegrationTest123!"
+# Throwaway admin API token the backend test server enables through its
+# ITEST_ADMIN_API_TOKEN switch (never the real ADMIN_* values) for the
+# app-release upload `uv run build apk --publish` uses. The test server keeps
+# ADMIN_PATH at /admin.
+ITEST_ADMIN_API_TOKEN = "itest-admin-api-token"
+ITEST_ADMIN_HEADERS = {"Authorization": f"Bearer {ITEST_ADMIN_API_TOKEN}"}
 
 
 def _free_port() -> int:
@@ -112,7 +118,12 @@ def _start_backend(extra_env: dict | None = None):
         # ENABLE_DOCS: this instance only ever serves this test session on
         # localhost — test_contract.py needs /openapi.json to validate
         # ApiClient against the real schema.
-        env={**os.environ, "ENABLE_DOCS": "true", **(extra_env or {})},
+        env={
+            **os.environ,
+            "ENABLE_DOCS": "true",
+            "ITEST_ADMIN_API_TOKEN": ITEST_ADMIN_API_TOKEN,
+            **(extra_env or {}),
+        },
     )
     base_url = f"http://127.0.0.1:{port}"
     try:

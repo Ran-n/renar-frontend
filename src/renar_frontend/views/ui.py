@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/11/09 11:49:50.670708
+Revised: 2026/11/09 23:36:47.838869
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -168,7 +168,14 @@ def make_notifier(page: ft.Page) -> Callable[..., None]:
     app's ColorScheme, so on a dark theme it renders as a pale box no matter
     how the rest of the screen looks."""
 
-    def notify(msg: str, error: bool = False, duration_ms: int | None = None) -> None:
+    def notify(
+        msg: str,
+        error: bool = False,
+        duration_ms: int | None = None,
+        *,
+        action: str | None = None,
+        on_action: Callable | None = None,
+    ) -> None:
         from branding.themes import surface_colors
 
         bg, fg = (ft.Colors.ERROR, ft.Colors.ON_ERROR) if error else surface_colors(page)
@@ -177,6 +184,8 @@ def make_notifier(page: ft.Page) -> Callable[..., None]:
                 ft.Text(msg, color=fg),
                 bgcolor=bg,
                 duration=duration_ms if duration_ms is not None else 4000,
+                action=action,
+                on_action=on_action,
             )
         )
 

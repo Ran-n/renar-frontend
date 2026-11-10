@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/08/30 02:17:34.818424
+Revised: 2026/11/09 23:36:48.662832
 
 Tests for main.py — the Flet app entry point.
 
@@ -940,3 +940,77 @@ class TestMainWebSkipsImageCache:
             asyncio.run(main_mod.main(page))
 
         page.navigate.assert_called_with("/login")
+
+
+# --- in-app update (TODO item 31): startup check and one-time SnackBar ---
+
+
+def _run_main_for_update(channel: str, platform=ft.PagePlatform.ANDROID):
+    page = FakePage(platform=platform)
+    ctl = MagicMock()
+    with (
+        patch.object(main_mod, "build_channel", return_value=channel),
+        patch.object(main_mod.app_update, "init_controller", return_value=ctl) as init,
+        patch.object(main_mod.app_update, "controller", side_effect=lambda: ctl if init.called else None),
+    ):
+        asyncio.run(_run_main(page))
+    scheduled = [c.args[0] for c in page.run_task.call_args_list if c.args]
+    return init, scheduled
+
+
+class TestStartupUpdateCheck:
+    def test_android_apk_starts_check(self):
+        init, scheduled = _run_main_for_update("apk")
+        init.assert_called_once()
+        assert main_mod.announce_update in scheduled
+
+    def test_android_aab_never_checks(self):
+        init, scheduled = _run_main_for_update("aab")
+        init.assert_not_called()
+        assert main_mod.announce_update not in scheduled
+
+    def test_desktop_never_checks(self):
+        init, scheduled = _run_main_for_update("apk", platform=ft.PagePlatform.WINDOWS)
+        init.assert_not_called()
+        assert main_mod.announce_update not in scheduled
+
+
+def _announce(release, announced=None, token="t"):
+    page = FakePage(platform=ft.PagePlatform.ANDROID)
+    ctl = MagicMock()
+    ctl.check.return_value = release
+    prefs = MagicMock(get=AsyncMock(return_value=announced), set=AsyncMock())
+    notify = MagicMock()
+    with (
+        patch.object(main_mod.app_update, "controller", return_value=ctl),
+        patch.object(main_mod.ft, "SharedPreferences", return_value=prefs),
+        patch.object(main_mod, "make_notifier", return_value=notify),
+    ):
+        asyncio.run(main_mod.announce_update(page, SimpleNamespace(token=token)))
+    return ctl, prefs, notify, page
+
+
+class TestAnnounceUpdate:
+    def test_new_version_shows_snackbar_once_and_persists(self):
+        ctl, prefs, notify, page = _announce({"version": "0.23.0"})
+        ctl.cleanup.assert_called_once()
+        prefs.set.assert_awaited_once_with("update_announced_version", "0.23.0")
+        notify.assert_called_once()
+        assert notify.call_args.args[0] == "Renar 0.23.0 is available"
+        assert notify.call_args.kwargs["action"] == "Update"
+        notify.call_args.kwargs["on_action"](None)
+        page.navigate.assert_called_once_with("/profile")
+
+    def test_already_announced_version_is_silent(self):
+        _, prefs, notify, _page = _announce({"version": "0.23.0"}, announced="0.23.0")
+        notify.assert_not_called()
+        prefs.set.assert_not_awaited()
+
+    def test_no_update_is_silent_but_still_cleans_up(self):
+        ctl, _, notify, _page = _announce(None)
+        ctl.cleanup.assert_called_once()
+        notify.assert_not_called()
+
+    def test_signed_out_snackbar_has_no_action(self):
+        _, _, notify, _page = _announce({"version": "0.23.0"}, token=None)
+        assert notify.call_args.kwargs["action"] is None

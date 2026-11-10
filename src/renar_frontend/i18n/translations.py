@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/08/25 14:04:26.838050
+Revised: 2026/11/09 23:36:47.127653
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -153,7 +153,7 @@ GL = {
     "In progress": "En curso",
     "Paused": "En pausa",
     "Finished": "Rematado",
-    "Caught up": "Ao día",
+    "Recent activity": "Actividade recente",
     "Dropped": "Abandonado",
     "All": "Todo",
     "wants to watch": "quere ver",
@@ -422,6 +422,19 @@ GL = {
     "About": "Acerca de",
     "App version": "Versión da app",
     "Server version": "Versión do servidor",
+    # in-app update (Profile → App version)
+    "{current} · {latest} available": "{current} · {latest} dispoñible",
+    "Update": "Actualizar",
+    "Downloading… {percent}%": "Descargando… {percent}%",
+    "Renar {version} is available": "Renar {version} está dispoñible",
+    "The download was damaged. Try again.": "A descarga chegou danada. Téntao de novo.",
+    "Couldn't download the update. Check your connection and try again.": (
+        "Non se puido descargar a actualización. Comproba a conexión e téntao de novo."
+    ),
+    "Allow Renar to install updates, then tap Update again.": (
+        "Permite que Renar instale actualizacións e despois toca Actualizar de novo."
+    ),
+    "Couldn't start the installer.": "Non se puido abrir o instalador.",
     "Unavailable": "Non dispoñible",
     "Current password": "Contrasinal actual",
     "New password (min 8 chars)": "Novo contrasinal (mín. 8 caracteres)",
@@ -1196,7 +1209,7 @@ PT = {
     "In progress": "Em curso",
     "Paused": "Em pausa",
     "Finished": "Terminado",
-    "Caught up": "Em dia",
+    "Recent activity": "Atividade recente",
     "Dropped": "Abandonado",
     "All": "Tudo",
     "wants to watch": "quer ver",
@@ -1463,6 +1476,19 @@ PT = {
     "About": "Sobre",
     "App version": "Versão da app",
     "Server version": "Versão do servidor",
+    # in-app update (Profile → App version)
+    "{current} · {latest} available": "{current} · {latest} disponível",
+    "Update": "Atualizar",
+    "Downloading… {percent}%": "A transferir… {percent}%",
+    "Renar {version} is available": "O Renar {version} está disponível",
+    "The download was damaged. Try again.": "A transferência chegou danificada. Tente novamente.",
+    "Couldn't download the update. Check your connection and try again.": (
+        "Não foi possível transferir a atualização. Verifique a ligação e tente novamente."
+    ),
+    "Allow Renar to install updates, then tap Update again.": (
+        "Permita que o Renar instale atualizações e depois toque em Atualizar novamente."
+    ),
+    "Couldn't start the installer.": "Não foi possível abrir o instalador.",
     "Unavailable": "Indisponível",
     "Current password": "Palavra-passe atual",
     "New password (min 8 chars)": "Nova palavra-passe (mín. 8 caracteres)",
@@ -2246,7 +2272,7 @@ ES = {
     "In progress": "En curso",
     "Paused": "En pausa",
     "Finished": "Terminado",
-    "Caught up": "Al día",
+    "Recent activity": "Actividad reciente",
     "Dropped": "Abandonado",
     "All": "Todo",
     "wants to watch": "quiere ver",
@@ -2513,6 +2539,19 @@ ES = {
     "About": "Acerca de",
     "App version": "Versión de la app",
     "Server version": "Versión del servidor",
+    # in-app update (Profile → App version)
+    "{current} · {latest} available": "{current} · {latest} disponible",
+    "Update": "Actualizar",
+    "Downloading… {percent}%": "Descargando… {percent}%",
+    "Renar {version} is available": "Renar {version} está disponible",
+    "The download was damaged. Try again.": "La descarga llegó dañada. Inténtalo de nuevo.",
+    "Couldn't download the update. Check your connection and try again.": (
+        "No se pudo descargar la actualización. Comprueba la conexión e inténtalo de nuevo."
+    ),
+    "Allow Renar to install updates, then tap Update again.": (
+        "Permite que Renar instale actualizaciones y luego toca Actualizar de nuevo."
+    ),
+    "Couldn't start the installer.": "No se pudo abrir el instalador.",
     "Unavailable": "No disponible",
     "Current password": "Contraseña actual",
     "New password (min 8 chars)": "Nueva contraseña (mín. 8 caracteres)",
@@ -3291,7 +3330,7 @@ EO = {
     "In progress": "Daŭranta",
     "Paused": "Paŭzita",
     "Finished": "Finita",
-    "Caught up": "Ĝisdata",
+    "Recent activity": "Lastatempa aktiveco",
     "Dropped": "Forlasita",
     "All": "Ĉio",
     "wants to watch": "volas spekti",
@@ -3558,6 +3597,19 @@ EO = {
     "About": "Pri",
     "App version": "Versio de la apo",
     "Server version": "Versio de la servilo",
+    # in-app update (Profile → App version)
+    "{current} · {latest} available": "{current} · {latest} disponebla",
+    "Update": "Ĝisdatigi",
+    "Downloading… {percent}%": "Elŝutante… {percent}%",
+    "Renar {version} is available": "Renar {version} estas disponebla",
+    "The download was damaged. Try again.": "La elŝuto alvenis difektita. Provu denove.",
+    "Couldn't download the update. Check your connection and try again.": (
+        "Ne eblis elŝuti la ĝisdatigon. Kontrolu la konekton kaj provu denove."
+    ),
+    "Allow Renar to install updates, then tap Update again.": (
+        "Permesu al Renar instali ĝisdatigojn, poste tuŝu Ĝisdatigi denove."
+    ),
+    "Couldn't start the installer.": "Ne eblis malfermi la instalilon.",
     "Unavailable": "Neatingebla",
     "Current password": "Nuna pasvorto",
     "New password (min 8 chars)": "Nova pasvorto (almenaŭ 8 signoj)",

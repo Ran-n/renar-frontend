@@ -1,5 +1,6 @@
 [
   "add_list_item",
+  "app_release_download_url",
   "bulk_episodes",
   "cache_get",
   "cache_invalidate",
@@ -41,6 +42,7 @@
   "import_data",
   "import_sources",
   "import_status",
+  "latest_app_release",
   "like_comment",
   "list_episodes",
   "list_media",

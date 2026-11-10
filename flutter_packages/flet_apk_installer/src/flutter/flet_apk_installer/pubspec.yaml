@@ -1,0 +1,25 @@
+name: flet_apk_installer
+description: >
+  Flet service that hands a downloaded APK to Android's package installer
+  (Renar's in-app update). Android-only native side; other platforms answer
+  with an error.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+  flutter: ">=3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Pinned by the generated app's own dependency_overrides to the Flet
+  # version the build uses.
+  flet: any
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.breren.flet_apk_installer
+        pluginClass: FletApkInstallerPlugin

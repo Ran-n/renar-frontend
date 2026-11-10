@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:02:45.563935
-Revised: 2026/09/30 09:38:46.280195
+Revised: 2026/11/10 09:48:06.319307
 
 Tests for views/home/home_view.py.
 
@@ -902,3 +902,45 @@ class TestHomeViewCallbacks:
         payload = call_args[0][1]
         assert "episodes_watched" in payload
         assert payload["episodes_watched"] == (TV_ITEM["episodes_watched"] or 0) + 1
+
+
+class TestHomeViewParallelFetch:
+    def test_me_and_watching_list_are_fetched_concurrently(self, overlap):
+        page = fake_full_page()
+        api = make_home_api()
+        user = {"is_premium": False, "home_hero_enabled": True}
+        api.me.side_effect = overlap.waiting(user)
+        api.list_media.side_effect = overlap.starting([TV_ITEM])
+        page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+        home_view(page, api)
+        assert overlap.overlapped == [True]
+        api.list_media.assert_called_once_with(status_filter="watching", order_by="last_watched", limit=20)
+        key, (hero, _prefs, items) = api.cache_set_changed.call_args.args
+        assert key == "home" and hero is True and items == [TV_ITEM]
+
+    def test_me_failure_caches_nothing(self):
+        page = fake_full_page()
+        page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+        api = make_home_api(error=RuntimeError("down"))
+        api.list_media.return_value = []
+        home_view(page, api)
+        api.cache_set_changed.assert_not_called()
+
+    def test_retry_timer_is_daemon_so_quitting_never_waits_on_it(self, monkeypatch):
+        import views.home.home_view as hv
+
+        timers = []
+
+        class FakeTimer:
+            def __init__(self, interval, fn):
+                self.interval, self.daemon = interval, False
+                timers.append(self)
+
+            def start(self):
+                pass
+
+        monkeypatch.setattr(hv.threading, "Timer", FakeTimer)
+        page = fake_full_page()
+        page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+        home_view(page, make_home_api(error=RuntimeError("down")))
+        assert timers and all(t.daemon for t in timers)

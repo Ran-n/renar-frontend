@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/08/28 16:45:49.106469
+Revised: 2026/11/09 15:59:27.002904
 
 Tests for views/library/library_view.py.
 
@@ -307,6 +307,20 @@ class TestMediaTileMenuItems:
         items = self._menu_items_for(item)
         icons = [i.icon for i in items]
         assert ft.Icons.PLUS_ONE not in icons
+
+    @staticmethod
+    def _status_labels(items: list) -> list[str]:
+        return [i.content for i in items if i.icon == ft.Icons.SKIP_NEXT]
+
+    def test_airing_show_menu_never_offers_finished(self):
+        item = make_item(media_type="tv_show", status="watching", show_status="Returning Series")
+        labels = self._status_labels(self._menu_items_for(item))
+        assert labels == ["Mark as Paused", "Mark as Dropped"]
+
+    def test_ended_show_menu_offers_finished(self):
+        item = make_item(media_type="tv_show", status="watching", show_status="Ended")
+        labels = self._status_labels(self._menu_items_for(item))
+        assert labels == ["Mark as Paused", "Mark as Finished", "Mark as Dropped"]
 
     def test_item_with_url_includes_open_link_item(self):
         item = make_item(url="https://example.com")

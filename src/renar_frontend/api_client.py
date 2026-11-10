@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/08/24 12:39:31.574058
+Revised: 2026/11/10 09:48:05.791964
 
 HTTP client for the Renar backend API.
 """
@@ -11,6 +11,8 @@ import logging
 import sys
 import threading
 import tomllib
+from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from functools import cache
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _pkg_version
@@ -19,6 +21,18 @@ from pathlib import Path
 import httpx
 
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"
+
+# Shared by every screen's load(): independent calls go out together, so a
+# screen waits one round trip instead of one per call. Sized to match the
+# client's connection pool (max_connections below).
+_fetch_pool = ThreadPoolExecutor(max_workers=10, thread_name_prefix="api-fetch")
+
+
+def submit_all(*calls: Callable[[], object]) -> list[Future]:
+    """Start independent API calls at once; `.result()` on each future gives
+    that call's value or re-raises its exception, so callers keep their
+    existing per-call error handling."""
+    return [_fetch_pool.submit(call) for call in calls]
 
 
 @cache  # dist-metadata lookup scans site-packages — do it once, not per render
@@ -45,6 +59,20 @@ def frontend_version() -> str:
     except ImportError:
         _log.warning("frontend version unknown: no dist metadata, pyproject.toml or _version.py stamp")
         return "unknown"
+
+
+def build_channel() -> str:
+    """Distribution channel `launcher.build()` stamped into `_build_channel.py`
+    (`apk`, `aab`, `web`, ...); `"source"` for a checkout that was never built.
+    Decides whether the app may update itself: only sideloaded `apk` builds do.
+    """
+    try:
+        from _build_channel import channel
+
+        return channel
+    except ImportError:
+        _log.debug("no _build_channel.py stamp: running from source")
+        return "source"
 
 
 @cache  # dist-metadata lookup scans site-packages — do it once, not per render
@@ -106,6 +134,10 @@ def log_api_failure(log: logging.Logger, msg: str, *args: object) -> None:
 
 
 class ApiClient:
+    # declared on the class (not only in __init__) so `MagicMock(spec=ApiClient)`
+    # test doubles expose it too
+    user_id: int | None = None
+
     def __init__(self, base_url: str = DEFAULT_BASE_URL):
         self.base_url = base_url.rstrip("/")
         self.token: str | None = None
@@ -123,7 +155,8 @@ class ApiClient:
     def _new_client(self) -> httpx.Client:
         return httpx.Client(
             base_url=self.base_url,
-            timeout=15,
+            # an unreachable server fails within 5 s instead of the full 15
+            timeout=httpx.Timeout(15, connect=5),
             follow_redirects=True,
             limits=httpx.Limits(max_connections=10, max_keepalive_connections=5),
         )
@@ -326,6 +359,21 @@ class ApiClient:
     def server_info(self) -> dict:
         """Backend version and reachability, from the unauthenticated `GET /`."""
         return self._request("GET", "/")
+
+    def latest_app_release(self, platform: str) -> dict | None:
+        """Newest uploaded APK for `platform` (e.g. `android-arm64-v8a`), or
+        None when the backend has none yet (404). Unauthenticated: the
+        in-app updater may run before anyone signs in."""
+        try:
+            return self._request("GET", "/app-releases/latest", params={"platform": platform})
+        except ApiError as exc:
+            if exc.status_code == 404:
+                return None
+            raise
+
+    def app_release_download_url(self, release: dict) -> str:
+        """Absolute URL for a release's `download_url` path."""
+        return self._full_url(release["download_url"])
 
     def update_profile(
         self,

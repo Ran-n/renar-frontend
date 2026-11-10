@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/07 13:28:52.220753 )
-[//]: # (+ Revised: 	2026/11/09 11:49:49.537225 )
+[//]: # (+ Revised: 	2026/11/09 23:36:46.260273 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Renar Frontend
@@ -55,6 +55,9 @@ Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000
   desktop where WebView is unavailable); email confirmation code step after
   account creation, with resend and email-correction support
 - **Localization** — English, Galego, Português, Español, Esperanto
+- **Updates** — the sideloaded Android app tells you when a new version is
+  out; Profile → App version → **Update** downloads it, checks it and opens
+  Android's install screen (Play Store installs update through Play)
 - **Onboarding** — a one-time welcome tour shown after first login/registration,
   gated server-side (`has_seen_welcome`) so it doesn't reappear on other devices
 - **About Renar** — in-app page (Profile → About) covering the name's
@@ -106,10 +109,32 @@ dependencies are bundled in the output APK, and on Windows re-execs with
 uv run build apk --split   # Android, one APK per ABI (arm64-v8a is the one to
                             # ship — the unsplit "universal" APK is much bigger)
 uv run build apk --split --tg   # ...and push the arm64 APK to Telegram
+uv run build apk --split --publish fixed the crash
+                            # ...and upload all three per-ABI APKs to the backend
+                            # this build points at, for the in-app Update button
 uv run build ipa           # iOS (requires macOS)
 ```
 
 Grab the built APK from `build/apk/renar-frontend-arm64-v8a.apk`.
+
+`--publish [notes…]` uploads `build/apk/renar-frontend-<abi>.apk` for each ABI
+to `RENAR_BUILD_API_URL`'s `POST <ADMIN_PATH>/app-releases`, with the version from
+`pyproject.toml` and the words after the flag as release notes (re-running
+is safe: an identical file is reported as already published). It refuses to
+start the build unless the target is `apk`, `--split` is given, the four
+`RENAR_ANDROID_*` release-signing variables are set (a debug-signed APK can't
+update a release-signed install) and that backend's `ADMIN_API_TOKEN` and
+`ADMIN_PATH` are in the OS keyring. They differ per server, so they are keyed
+by the API host (`api.renar.app`, `api.dev.renar.app`, `127.0.0.1:8000`, …);
+set them once per backend with:
+
+```powershell
+uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:api_token', '<ADMIN_API_TOKEN>')"
+uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:admin_path', '<ADMIN_PATH>')"
+```
+
+The admin path is required, not defaulted to `/admin`: on a server that
+renamed it, `/admin` is a honeypot that permanently bans the caller's IP.
 
 Always build through `uv run build`, never `flet build` directly. Flet's
 template ships its boot and startup screens disabled, and it is `uv run

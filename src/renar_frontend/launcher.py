@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/11/09 11:49:49.960796
+Revised: 2026/11/10 11:04:48.507773
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -25,6 +25,7 @@ import sys
 import tomllib
 import zipfile
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
@@ -141,15 +142,29 @@ def _stamp_app_version() -> None:
     stamp.write_text(f'version = "{version}"\n', encoding="utf-8")
 
 
+def _build_api_url() -> str:
+    """The backend this build is compiled against (and publishes to)."""
+    return os.environ.get("RENAR_BUILD_API_URL", "http://127.0.0.1:8000")
+
+
 def _stamp_api_url() -> None:
     # .env lives at the project root, outside tool.flet.app.path, so it
     # never reaches the packaged build and there's no runtime env on-device
     # to read RENAR_API_URL from either — main.py would silently fall
     # back to its localhost default. Freeze RENAR_BUILD_API_URL into the
     # packaged sources instead, same trick as _stamp_app_version() above.
-    api_url = os.environ.get("RENAR_BUILD_API_URL", "http://127.0.0.1:8000")
     stamp = Path(__file__).resolve().parent / "_api_url.py"
-    stamp.write_text(f'api_url = "{api_url}"\n', encoding="utf-8")
+    stamp.write_text(f'api_url = "{_build_api_url()}"\n', encoding="utf-8")
+
+
+def _stamp_build_channel(target: str | None) -> None:
+    # Which distribution channel this build is (`apk`, `aab`, `web`, ...),
+    # frozen into the packaged sources like _stamp_app_version(). The app
+    # reads it through api_client.build_channel() to decide whether it may
+    # update itself: a Play (`aab`) install must only ever update through
+    # Play, and there's no runtime way to tell an aab install from an apk one.
+    stamp = Path(__file__).resolve().parent / "_build_channel.py"
+    stamp.write_text(f'channel = "{target or "unknown"}"\n', encoding="utf-8")
 
 
 # Flet's shipped Flutter bootstrap template hardcodes both of these to
@@ -235,6 +250,41 @@ def _patch_android_manifest() -> bool:
     if "usesCleartextTraffic" in text:
         return False
     patched = text.replace("<application\n", '<application\n        android:usesCleartextTraffic="true"\n', 1)
+    if patched == text:
+        return False
+    manifest.write_text(patched, encoding="utf-8")
+    return True
+
+
+_TOOLS_NS = 'xmlns:tools="http://schemas.android.com/tools"'
+_INSTALL_PERMISSION_REMOVAL = (
+    '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>\n'
+)
+
+
+def _patch_install_permission(target_platform: str | None) -> bool:
+    """Strip REQUEST_INSTALL_PACKAGES from `aab` (Play) builds; keep it on apk.
+
+    The flet_apk_installer extension's own manifest requests it for the
+    in-app updater, and Android merges every library manifest into the app.
+    Google Play restricts that permission and Play installs must only update
+    through Play anyway, so an `aab` build carries a `tools:node="remove"`
+    line that drops it at merge time. Toggled both ways because build/flutter
+    is reused between targets: an `apk` build after an `aab` one must get the
+    permission back. Returns whether anything changed — same idempotent
+    rebuild-trigger contract as _patch_android_manifest() above.
+    """
+    manifest = Path("build") / "flutter" / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
+    try:
+        text = manifest.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    patched = text.replace(_INSTALL_PERMISSION_REMOVAL, "")
+    if target_platform == "aab":
+        if _TOOLS_NS not in patched:
+            patched = patched.replace("<manifest ", f"<manifest {_TOOLS_NS} ", 1)
+        head, sep, rest = patched.partition(">\n")
+        patched = f"{head}{sep}{_INSTALL_PERMISSION_REMOVAL}{rest}" if sep else patched
     if patched == text:
         return False
     manifest.write_text(patched, encoding="utf-8")
@@ -954,6 +1004,152 @@ def _send_apk_to_telegram(message: str | None) -> None:
     _log.info("Sent %s to Telegram.", apk_path)
 
 
+# The backend's app-release upload takes the server's ADMIN_API_TOKEN (the
+# admin panel's own sign-in needs an authenticator code a script can't type)
+# and lives under the server's ADMIN_PATH, which is secret and renamed on
+# real servers; there, the default /admin is a honeypot that permabans the
+# caller. Both differ per backend, so they are kept in the OS credential
+# manager (never in .env or the repo), keyed by the API host the build
+# targets (RENAR_BUILD_API_URL), e.g. for api.renar.app the keys are
+# 'api.renar.app:api_token' and 'api.renar.app:admin_path'. The README's
+# "Build" section has the keyring.set_password commands.
+_ADMIN_KEYRING_SERVICE = "renar-backend-admin"
+
+
+class PublishTarget(NamedTuple):
+    """Where and how --publish uploads: the server's admin path and API token."""
+
+    admin_path: str
+    api_token: str
+
+
+_PUBLISH_TIMEOUT_SECONDS = 300
+
+
+def _take_flag_message(raw_args: list[str], flag: str, skip_indices: set[int]) -> tuple[bool, str | None]:
+    """Find ``flag`` plus the free-text words after it up to the next flag.
+
+    Returns (present, message) and records every consumed index in
+    ``skip_indices`` so the words never reach ``flet build``. Shared by
+    ``--tg`` and ``--publish``, e.g. ``uv run build apk --tg fixed the crash``.
+    """
+    if flag not in raw_args:
+        return False, None
+    i = raw_args.index(flag)
+    skip_indices.add(i)
+    words = []
+    i += 1
+    while i < len(raw_args) and not raw_args[i].startswith("-"):
+        words.append(raw_args[i])
+        skip_indices.add(i)
+        i += 1
+    return True, " ".join(words) or None
+
+
+def _publish_credentials(target_platform: str | None, args: list[str]) -> PublishTarget:
+    """Every --publish refusal that can be known before the slow build.
+
+    Returns the target backend's admin path and API token from the keyring.
+    """
+    if target_platform != "apk":
+        raise SystemExit("--publish is only supported for `uv run build apk`")
+    if "--split-per-abi" not in args:
+        raise SystemExit("--publish needs --split (one APK per ABI)")
+    signing_env = (
+        _ANDROID_KEYSTORE_PATH_ENV,
+        _ANDROID_KEYSTORE_PASSWORD_ENV,
+        _ANDROID_KEY_ALIAS_ENV,
+        _ANDROID_KEY_PASSWORD_ENV,
+    )
+    if not all(os.environ.get(name) for name in signing_env):
+        # Android refuses an update signed with a different key, so a
+        # debug-signed upload would give every phone a failed install.
+        raise SystemExit(
+            "--publish needs release signing; a debug-signed APK can't update a release-signed install "
+            f"(missing: {', '.join(signing_env)})"
+        )
+    import keyring
+
+    host = urlparse(_build_api_url()).netloc
+    token_key, path_key = f"{host}:api_token", f"{host}:admin_path"
+    api_token = keyring.get_password(_ADMIN_KEYRING_SERVICE, token_key)
+    admin_path = keyring.get_password(_ADMIN_KEYRING_SERVICE, path_key)
+    if not api_token or not admin_path:
+        raise SystemExit(
+            f"--publish to {host} requires '{token_key}' and '{path_key}' stored under the "
+            f"'{_ADMIN_KEYRING_SERVICE}' keyring service (the server's ADMIN_API_TOKEN and ADMIN_PATH). "
+            "Set them with:\n"
+            f"  uv run python -c \"import keyring; keyring.set_password('{_ADMIN_KEYRING_SERVICE}', "
+            f"'{token_key}', '<ADMIN_API_TOKEN>')\"\n"
+            f"  uv run python -c \"import keyring; keyring.set_password('{_ADMIN_KEYRING_SERVICE}', "
+            f"'{path_key}', '<ADMIN_PATH>')\""
+        )
+    admin_path = "/" + admin_path.strip().strip("/")
+    if admin_path == "/":
+        raise SystemExit(f"--publish: '{path_key}' in the keyring is empty; store the server's ADMIN_PATH")
+    return PublishTarget(admin_path=admin_path, api_token=api_token.strip())
+
+
+def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None:
+    """Upload each per-ABI APK in build/apk to the backend this build targets.
+
+    The universal APK is skipped: installed apps ask for their own ABI. A
+    failure stops the command and names what was already published, so a
+    re-run (idempotent on the server) is safe. ``client`` is injectable for
+    tests; by default a fresh ``httpx.Client`` is used and closed.
+    """
+    import httpx
+
+    version = _project_version(Path("pyproject.toml"))
+    apk_dir = Path("build") / "apk"
+    base_url = _build_api_url().rstrip("/")
+    published: list[str] = []
+
+    def fail(reason: str) -> SystemExit:
+        done = f" Already published: {', '.join(published)}." if published else ""
+        return SystemExit(f"--publish: {reason}.{done}")
+
+    owns_client = client is None
+    client = client or httpx.Client(timeout=_PUBLISH_TIMEOUT_SECONDS)
+    try:
+        for abi in _ANDROID_ABIS:
+            platform_name = f"android-{abi}"
+            apk_path = next((p for p in sorted(apk_dir.glob("*.apk")) if abi in p.stem), None)
+            if apk_path is None:
+                raise fail(f"no {abi} APK under {apk_dir}")
+            size_mb = apk_path.stat().st_size / (1024 * 1024)
+            data = {"platform": platform_name, "version": version}
+            if notes:
+                data["notes"] = notes
+            try:
+                with apk_path.open("rb") as f:
+                    response = client.post(
+                        f"{base_url}{target.admin_path}/app-releases",
+                        data=data,
+                        files={"file": (apk_path.name, f, "application/vnd.android.package-archive")},
+                        headers={"Authorization": f"Bearer {target.api_token}"},
+                    )
+            except httpx.HTTPError as exc:
+                _log.error("upload of %s to %s failed", apk_path, base_url, exc_info=True)
+                raise fail(f"uploading {platform_name} to {base_url} failed: {exc}") from exc
+            if response.status_code == 201:
+                _log.info("published %s %s (%.1f MB)", platform_name, version, size_mb)
+            elif response.status_code == 200:
+                _log.info("already published %s %s (same file)", platform_name, version)
+            elif response.status_code == 401:
+                raise fail(f"admin API token rejected by {base_url} (HTTP 401)")
+            elif response.status_code == 409:
+                raise fail(
+                    f"{version} is already published for {platform_name} with different content — bump the version"
+                )
+            else:
+                raise fail(f"{base_url} answered HTTP {response.status_code} for {platform_name}: {response.text}")
+            published.append(platform_name)
+    finally:
+        if owns_client:
+            client.close()
+
+
 def build() -> None:
     if platform.system() == "Windows" and os.environ.get("PYTHONUTF8") != "1":
         # flet build's console output includes Unicode status glyphs that crash on
@@ -967,6 +1163,9 @@ def build() -> None:
         )
         raise SystemExit(result.returncode)
 
+    if not logging.getLogger().handlers:
+        # So the launcher's own status lines (published/sent) reach the console.
+        logging.basicConfig(level=logging.INFO, format="%(message)s")
     load_dotenv(find_dotenv(usecwd=True))
     _clear_app_pycache()
     _stamp_app_version()
@@ -975,21 +1174,9 @@ def build() -> None:
     _clear_package_hash()
     _stage_flutter_extensions()
     raw_args = sys.argv[1:]
-    send_to_telegram = "--tg" in raw_args
-    tg_message = None
     skip_indices: set[int] = set()
-    if send_to_telegram:
-        tg_index = raw_args.index("--tg")
-        skip_indices.add(tg_index)
-        # Everything after --tg up to the next flag is a free-text message to
-        # send alongside the APK, e.g. `uv run build apk --tg fixed the crash`.
-        message_tokens = []
-        i = tg_index + 1
-        while i < len(raw_args) and not raw_args[i].startswith("-"):
-            message_tokens.append(raw_args[i])
-            skip_indices.add(i)
-            i += 1
-        tg_message = " ".join(message_tokens) or None
+    send_to_telegram, tg_message = _take_flag_message(raw_args, "--tg", skip_indices)
+    publish, publish_notes = _take_flag_message(raw_args, "--publish", skip_indices)
     args = ["--split-per-abi" if a == "--split" else a for idx, a in enumerate(raw_args) if idx not in skip_indices]
     if "--android-adaptive-icon-background" not in args:
         # assets/icon.png is transparent (it's also the in-app logo control's
@@ -1010,13 +1197,25 @@ def build() -> None:
         while i < len(args) and not args[i].startswith("-"):
             requested_archs.append(args[i])
             i += 1
+    # Refuse bad flag combinations before the slow build, not after it.
+    if send_to_telegram and target_platform != "apk":
+        raise SystemExit("--tg is only supported for `uv run build apk`")
+    publish_credentials = _publish_credentials(target_platform, args) if publish else None
+    _stamp_build_channel(target_platform)
     sys.argv = ["flet", "build", *args]
     _run_flet_build()
     startup_screen_patched = _patch_startup_screen()
     loading_page_patched = _patch_loading_page()
     manifest_patched = _patch_android_manifest()
+    install_permission_patched = _patch_install_permission(target_platform)
     signing_patched = _patch_android_signing_config()
-    if startup_screen_patched or loading_page_patched or manifest_patched or signing_patched:
+    if (
+        startup_screen_patched
+        or loading_page_patched
+        or manifest_patched
+        or install_permission_patched
+        or signing_patched
+    ):
         # main.dart/loading_page.dart/AndroidManifest.xml/build.gradle.kts
         # only just got patched by the calls above (first build ever, or
         # whatever last invalidated them — a flet-version bump for main.dart,
@@ -1029,7 +1228,7 @@ def build() -> None:
         # branch is skipped.
         _run_flet_build()
     _verify_android_dependencies_bundled(target_platform, requested_archs)
+    if publish_credentials is not None:
+        _publish_apks(publish_notes, publish_credentials)
     if send_to_telegram:
-        if target_platform != "apk":
-            raise SystemExit("--tg is only supported for `uv run build apk`")
         _send_apk_to_telegram(tg_message)

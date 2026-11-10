@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:24:17.533644
-Revised: 2026/09/05 16:24:17.533644
+Revised: 2026/11/10 11:04:48.593322
 
 E2E coverage for the four Stats drill-down pages (Activity, Most watched
 shows, Ratings, Genres), driving the real Flet web renderer with Playwright
@@ -44,7 +44,9 @@ Pixel coordinates + colors discovered by screenshot iteration against a live
     Genres chip fill:                   (60,89), (51,45,34) vs page bg (23,19,11) when empty
 """
 
+import datetime
 import io
+import uuid
 
 import pytest
 from PIL import Image
@@ -71,9 +73,13 @@ def _pixel(page, x, y):
 
 
 def _seed_stats_data(api_client) -> None:
+    # Unique titles: Title rows are a shared catalog, so a plain "Heat" that
+    # another test in the same live-backend session created first (without
+    # genres) would be reused, and these genres would never reach it.
+    tag = uuid.uuid4().hex[:8]
     api_client.create_media({
         "media_type": "film",
-        "title": "Heat",
+        "title": f"Heat {tag}",
         "status": "completed",
         "runtime_minutes": 170,
         "rating": 9,
@@ -81,7 +87,7 @@ def _seed_stats_data(api_client) -> None:
     })
     show = api_client.create_media({
         "media_type": "tv_show",
-        "title": "Dark",
+        "title": f"Dark {tag}",
         "total_episodes": 26,
         "runtime_minutes": 50,
         "status": "watching",
@@ -125,7 +131,10 @@ def test_activity_drilldown_renders_streak_bar(page, live_web, live_backend, api
     page.mouse.click(640, 430)  # Activity tile
     page.wait_for_timeout(2000)
 
-    assert _pixel(page, 170, 503) == AMBER_PRIMARY, "expected a filled amber bar for today's watch activity"
+    # One row per weekday, Mon at y=403, 20 px apart: the bar is on today's row
+    # (the seeded episodes were watched today), not a fixed weekday's.
+    row_y = 403 + 20 * datetime.date.today().weekday()
+    assert _pixel(page, 170, row_y) == AMBER_PRIMARY, "expected a filled amber bar for today's watch activity"
 
 
 def test_most_watched_shows_drilldown_lists_seeded_show(page, live_web, live_backend, api_client):

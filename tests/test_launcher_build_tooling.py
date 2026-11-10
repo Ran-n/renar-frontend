@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/08/30 02:14:24.476128
+Revised: 2026/11/09 23:36:48.491738
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
@@ -739,6 +739,7 @@ class TestBuild:
             "_clear_app_pycache": MagicMock(),
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
+            "_stamp_build_channel": MagicMock(),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -746,6 +747,7 @@ class TestBuild:
             "_patch_startup_screen": MagicMock(return_value=False),
             "_patch_loading_page": MagicMock(return_value=False),
             "_patch_android_manifest": MagicMock(return_value=False),
+            "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "_send_apk_to_telegram": MagicMock(),
@@ -786,6 +788,7 @@ class TestBuild:
             "_clear_app_pycache": MagicMock(),
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
+            "_stamp_build_channel": MagicMock(),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -793,6 +796,7 @@ class TestBuild:
             "_patch_startup_screen": MagicMock(return_value=False),
             "_patch_loading_page": MagicMock(return_value=False),
             "_patch_android_manifest": patch_manifest_mock,
+            "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "load_dotenv": MagicMock(),
@@ -819,6 +823,7 @@ class TestBuild:
             "_clear_app_pycache": MagicMock(),
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
+            "_stamp_build_channel": MagicMock(),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -826,6 +831,7 @@ class TestBuild:
             "_patch_startup_screen": MagicMock(return_value=False),
             "_patch_loading_page": MagicMock(return_value=False),
             "_patch_android_manifest": MagicMock(return_value=False),
+            "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "load_dotenv": MagicMock(),
@@ -852,6 +858,7 @@ class TestBuild:
             "_clear_app_pycache": MagicMock(),
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
+            "_stamp_build_channel": MagicMock(),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -859,6 +866,7 @@ class TestBuild:
             "_patch_startup_screen": MagicMock(return_value=False),
             "_patch_loading_page": MagicMock(return_value=False),
             "_patch_android_manifest": MagicMock(return_value=False),
+            "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "_send_apk_to_telegram": send_mock,
@@ -891,6 +899,7 @@ class TestBuild:
             "_clear_app_pycache": MagicMock(),
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
+            "_stamp_build_channel": MagicMock(),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -898,6 +907,7 @@ class TestBuild:
             "_patch_startup_screen": MagicMock(return_value=False),
             "_patch_loading_page": MagicMock(return_value=False),
             "_patch_android_manifest": MagicMock(return_value=False),
+            "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "load_dotenv": MagicMock(),
@@ -930,6 +940,7 @@ class TestBuild:
             "_clear_app_pycache": MagicMock(),
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
+            "_stamp_build_channel": MagicMock(),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -937,6 +948,7 @@ class TestBuild:
             "_patch_startup_screen": MagicMock(return_value=False),
             "_patch_loading_page": MagicMock(return_value=False),
             "_patch_android_manifest": MagicMock(return_value=False),
+            "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "load_dotenv": MagicMock(),
@@ -967,6 +979,7 @@ class TestBuild:
             "_clear_app_pycache": MagicMock(),
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
+            "_stamp_build_channel": MagicMock(),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -974,6 +987,7 @@ class TestBuild:
             "_patch_startup_screen": MagicMock(return_value=False),
             "_patch_loading_page": MagicMock(return_value=False),
             "_patch_android_manifest": MagicMock(return_value=False),
+            "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": original_verify,
             "load_dotenv": MagicMock(),
@@ -1174,3 +1188,274 @@ class TestKillStaleDevProcessesExtended:
         killed_pids = [str(p) for k in killed for p in k if str(p).isdigit()]
         assert str(parent_pid) not in killed_pids
         assert str(own_pid) not in killed_pids
+
+
+_SIGNING_ENV = {
+    "RENAR_ANDROID_KEYSTORE_PATH": "k.jks",
+    "RENAR_ANDROID_KEYSTORE_PASSWORD": "pw",
+    "RENAR_ANDROID_KEY_ALIAS": "upload",
+    "RENAR_ANDROID_KEY_PASSWORD": "pw",
+}
+
+
+_HOST = "127.0.0.1:8000"  # _build_api_url()'s default
+_TARGET = launcher_mod.PublishTarget(admin_path="/panel-x", api_token="tok")
+
+
+def _keyring(values: dict | None):
+    if values is None:
+        values = {f"{_HOST}:api_token": "tok", f"{_HOST}:admin_path": "panel-x/"}
+    return MagicMock(
+        get_password=MagicMock(
+            side_effect=lambda service, key: values.get(key) if service == "renar-backend-admin" else None
+        )
+    )
+
+
+class TestPublish:
+    """`uv run build apk --split --publish [notes]` (TODO item 30)."""
+
+    def _run_build(self, monkeypatch, argv, *, signing=True, keyring_values=None, flet_build=None):
+        monkeypatch.setattr(sys, "argv", argv)
+        monkeypatch.delenv("RENAR_BUILD_API_URL", raising=False)
+        monkeypatch.setenv("PYTHONUTF8", "1")
+        for name, value in _SIGNING_ENV.items():
+            if signing:
+                monkeypatch.setenv(name, value)
+            else:
+                monkeypatch.delenv(name, raising=False)
+
+        def must_not_build():
+            raise AssertionError("refusal must happen before the slow flet build")
+
+        mocks = {
+            "_clear_app_pycache": MagicMock(),
+            "_stamp_app_version": MagicMock(),
+            "_stamp_api_url": MagicMock(),
+            "_stamp_build_channel": MagicMock(),
+            "_clear_stale_flutter_template": MagicMock(),
+            "_clear_package_hash": MagicMock(),
+            "_stage_flutter_extensions": MagicMock(),
+            "_run_flet_build": flet_build or MagicMock(side_effect=must_not_build),
+            "_patch_startup_screen": MagicMock(return_value=False),
+            "_patch_loading_page": MagicMock(return_value=False),
+            "_patch_android_manifest": MagicMock(return_value=False),
+            "_patch_install_permission": MagicMock(return_value=False),
+            "_patch_android_signing_config": MagicMock(return_value=False),
+            "_verify_android_dependencies_bundled": MagicMock(),
+            "_send_apk_to_telegram": MagicMock(),
+            "_publish_apks": MagicMock(),
+            "load_dotenv": MagicMock(),
+        }
+        applied = [patch.object(launcher_mod, name, mock) for name, mock in mocks.items()]
+        applied.append(patch.dict("sys.modules", {"keyring": _keyring(keyring_values)}))
+        for p in applied:
+            p.start()
+        try:
+            launcher_mod.build()
+        finally:
+            for p in applied:
+                p.stop()
+        return mocks
+
+    def test_publish_rejects_non_apk_target(self, monkeypatch):
+        with pytest.raises(SystemExit, match="only supported for `uv run build apk`"):
+            self._run_build(monkeypatch, ["build", "aab", "--publish"])
+
+    def test_publish_requires_split(self, monkeypatch):
+        with pytest.raises(SystemExit, match="needs --split"):
+            self._run_build(monkeypatch, ["build", "apk", "--publish"])
+
+    def test_publish_requires_release_signing(self, monkeypatch):
+        with pytest.raises(SystemExit, match="needs release signing"):
+            self._run_build(monkeypatch, ["build", "apk", "--split", "--publish"], signing=False)
+
+    def test_publish_requires_keyring_credentials(self, monkeypatch):
+        with pytest.raises(SystemExit, match="renar-backend-admin") as exc:
+            self._run_build(monkeypatch, ["build", "apk", "--split", "--publish"], keyring_values={})
+        message = str(exc.value)
+        assert f"keyring.set_password('renar-backend-admin', '{_HOST}:api_token'" in message
+        assert f"keyring.set_password('renar-backend-admin', '{_HOST}:admin_path'" in message
+
+    def test_publish_requires_admin_path_too(self, monkeypatch):
+        """A token alone isn't enough: posting to the default /admin of a
+        server that renamed it is a honeypot hit and a permaban."""
+        with pytest.raises(SystemExit, match="admin_path"):
+            self._run_build(
+                monkeypatch, ["build", "apk", "--split", "--publish"], keyring_values={f"{_HOST}:api_token": "tok"}
+            )
+
+    def test_publish_rejects_blank_admin_path(self, monkeypatch):
+        values = {f"{_HOST}:api_token": "tok", f"{_HOST}:admin_path": " / "}
+        with pytest.raises(SystemExit, match="is empty"):
+            self._run_build(monkeypatch, ["build", "apk", "--split", "--publish"], keyring_values=values)
+
+    def test_publish_credentials_keyed_by_target_host(self, monkeypatch):
+        """Dev and prod have different tokens and admin paths."""
+        monkeypatch.setenv("RENAR_BUILD_API_URL", "https://api.renar.app")
+        values = {"api.renar.app:api_token": "prod-tok", "api.renar.app:admin_path": "/prod-panel"}
+        with patch.dict("sys.modules", {"keyring": _keyring(values)}):
+            for name, value in _SIGNING_ENV.items():
+                monkeypatch.setenv(name, value)
+            target = launcher_mod._publish_credentials("apk", ["--split-per-abi"])
+        assert target == launcher_mod.PublishTarget(admin_path="/prod-panel", api_token="prod-tok")
+
+    def test_publish_notes_parsing(self, monkeypatch):
+        mocks = self._run_build(
+            monkeypatch, ["build", "apk", "--split", "--publish", "fixed", "the", "crash"], flet_build=MagicMock()
+        )
+        mocks["_publish_apks"].assert_called_once_with("fixed the crash", _TARGET)
+        assert sys.argv[:3] == ["flet", "build", "apk"]
+        assert "fixed" not in sys.argv and "--publish" not in sys.argv
+        assert "--split-per-abi" in sys.argv
+
+    def test_publish_without_notes_passes_none(self, monkeypatch):
+        mocks = self._run_build(monkeypatch, ["build", "apk", "--split", "--publish"], flet_build=MagicMock())
+        mocks["_publish_apks"].assert_called_once_with(None, _TARGET)
+
+    def test_publish_and_tg_together(self, monkeypatch):
+        mocks = self._run_build(
+            monkeypatch,
+            ["build", "apk", "--publish", "new", "build", "--split", "--tg", "hello"],
+            flet_build=MagicMock(),
+        )
+        mocks["_publish_apks"].assert_called_once_with("new build", _TARGET)
+        mocks["_send_apk_to_telegram"].assert_called_once_with("hello")
+
+    def test_no_publish_flag_never_uploads(self, monkeypatch):
+        mocks = self._run_build(monkeypatch, ["build", "apk", "--split"], flet_build=MagicMock())
+        mocks["_publish_apks"].assert_not_called()
+
+    def test_build_stamps_channel_from_target(self, monkeypatch):
+        mocks = self._run_build(monkeypatch, ["build", "aab"], flet_build=MagicMock())
+        mocks["_stamp_build_channel"].assert_called_once_with("aab")
+
+
+def _fake_apks(tmp_path) -> Path:
+    apk_dir = tmp_path / "build" / "apk"
+    apk_dir.mkdir(parents=True)
+    for abi in ("arm64-v8a", "armeabi-v7a", "x86_64"):
+        (apk_dir / f"renar-frontend-{abi}.apk").write_bytes(b"PK\x03\x04" + abi.encode())
+    (apk_dir / "renar-frontend.apk").write_bytes(b"PK\x03\x04universal")
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.23.0"\n', encoding="utf-8")
+    return apk_dir
+
+
+class TestPublishApks:
+    def _client(self, handler):
+        import httpx
+
+        return httpx.Client(transport=httpx.MockTransport(handler))
+
+    def test_publish_maps_files_to_platforms_and_skips_universal(self, tmp_path, monkeypatch, caplog):
+        import logging
+
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setenv("RENAR_BUILD_API_URL", "https://api.dev.example/")
+        _fake_apks(tmp_path)
+        seen = []
+
+        def handler(request):
+            body = request.read()
+            seen.append((str(request.url), request.headers["authorization"], body))
+            return __import__("httpx").Response(201, json={})
+
+        with caplog.at_level(logging.INFO, logger="renar_frontend.launcher"):
+            launcher_mod._publish_apks("fixed it", _TARGET, client=self._client(handler))
+
+        assert [url for url, _, _ in seen] == ["https://api.dev.example/panel-x/app-releases"] * 3
+        assert all(auth == "Bearer tok" for _, auth, _ in seen)
+        bodies = [body for _, _, body in seen]
+        for abi, body in zip(("arm64-v8a", "armeabi-v7a", "x86_64"), bodies, strict=True):
+            assert f"android-{abi}".encode() in body
+            assert f"renar-frontend-{abi}.apk".encode() in body
+            assert b"0.23.0" in body and b"fixed it" in body
+        assert not any(b"universal" in body for body in bodies)
+        assert "published android-arm64-v8a 0.23.0" in caplog.text
+
+    def test_publish_200_reports_already_published(self, tmp_path, monkeypatch, caplog):
+        import logging
+
+        import httpx
+
+        monkeypatch.chdir(tmp_path)
+        _fake_apks(tmp_path)
+        with caplog.at_level(logging.INFO, logger="renar_frontend.launcher"):
+            launcher_mod._publish_apks(None, _TARGET, client=self._client(lambda r: httpx.Response(200, json={})))
+        assert "already published android-x86_64 0.23.0 (same file)" in caplog.text
+
+    def test_publish_401_reports_rejected_credentials(self, tmp_path, monkeypatch):
+        import httpx
+
+        monkeypatch.chdir(tmp_path)
+        _fake_apks(tmp_path)
+        with pytest.raises(SystemExit, match="admin API token rejected"):
+            launcher_mod._publish_apks(None, _TARGET, client=self._client(lambda r: httpx.Response(401)))
+
+    def test_publish_409_reports_bump_version(self, tmp_path, monkeypatch):
+        import httpx
+
+        monkeypatch.chdir(tmp_path)
+        _fake_apks(tmp_path)
+        with pytest.raises(SystemExit, match="0.23.0 is already published for android-arm64-v8a .*bump the version"):
+            launcher_mod._publish_apks(None, _TARGET, client=self._client(lambda r: httpx.Response(409)))
+
+    def test_publish_partial_failure_lists_published(self, tmp_path, monkeypatch):
+        import httpx
+
+        monkeypatch.chdir(tmp_path)
+        _fake_apks(tmp_path)
+        calls = iter([httpx.Response(201), httpx.Response(500, text="boom")])
+        with pytest.raises(SystemExit) as exc:
+            launcher_mod._publish_apks(None, _TARGET, client=self._client(lambda r: next(calls)))
+        message = str(exc.value)
+        assert "HTTP 500 for android-armeabi-v7a: boom" in message
+        assert "Already published: android-arm64-v8a." in message
+
+    def test_publish_network_error_names_the_exception(self, tmp_path, monkeypatch):
+        import httpx
+
+        monkeypatch.chdir(tmp_path)
+        _fake_apks(tmp_path)
+
+        def handler(request):
+            raise httpx.ConnectError("connection refused")
+
+        with pytest.raises(SystemExit, match="connection refused"):
+            launcher_mod._publish_apks(None, _TARGET, client=self._client(handler))
+
+    def test_publish_missing_abi_file_stops(self, tmp_path, monkeypatch):
+        import httpx
+
+        monkeypatch.chdir(tmp_path)
+        apk_dir = _fake_apks(tmp_path)
+        (apk_dir / "renar-frontend-x86_64.apk").unlink()
+        with pytest.raises(SystemExit, match="no x86_64 APK"):
+            launcher_mod._publish_apks(None, _TARGET, client=self._client(lambda r: httpx.Response(201)))
+
+
+class TestBuildChannel:
+    def test_stamp_build_channel_writes_target(self, tmp_path, monkeypatch):
+        src = tmp_path / "renar_frontend"
+        src.mkdir()
+        monkeypatch.setattr(launcher_mod, "__file__", str(src / "launcher.py"))
+        launcher_mod._stamp_build_channel("apk")
+        assert (src / "_build_channel.py").read_text(encoding="utf-8") == 'channel = "apk"\n'
+        launcher_mod._stamp_build_channel("aab")
+        assert (src / "_build_channel.py").read_text(encoding="utf-8") == 'channel = "aab"\n'
+
+    def test_build_channel_defaults_to_source(self, monkeypatch):
+        from renar_frontend import api_client
+
+        monkeypatch.delitem(sys.modules, "_build_channel", raising=False)
+        monkeypatch.setattr(sys, "path", [p for p in sys.path if not Path(p, "_build_channel.py").exists()])
+        assert api_client.build_channel() == "source"
+
+    def test_build_channel_reads_stamp(self, tmp_path, monkeypatch):
+        from renar_frontend import api_client
+
+        (tmp_path / "_build_channel.py").write_text('channel = "apk"\n', encoding="utf-8")
+        monkeypatch.delitem(sys.modules, "_build_channel", raising=False)
+        monkeypatch.syspath_prepend(str(tmp_path))
+        assert api_client.build_channel() == "apk"
+        sys.modules.pop("_build_channel", None)

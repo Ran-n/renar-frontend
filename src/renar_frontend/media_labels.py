@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.671344
-Revised: 2026/08/20 21:19:06.557000
+Revised: 2026/11/09 15:59:26.351223
 
 Status wording. Labels are type-neutral ("Planned", "In progress") so the
 same word works for films and shows alike.
@@ -36,22 +36,31 @@ TYPE_ICONS = {
 }
 
 
-def status_label(media_type: str | None, status: str, show_status: str | None = None) -> str:
-    # "Finished" reads as "the show is over" — true for a film, but wrong for
-    # a still-airing show where the user has only caught up to what's aired
-    # so far. show_status (the show's own TMDB production status) is what
-    # tells the two apart; SHOW_ENDED_STATUSES is empty/unknown-safe (an
-    # unset show_status falls through to the plain "Finished" label).
-    if status == "completed" and media_type == "tv_show" and show_status and show_status not in SHOW_ENDED_STATUSES:
-        return "Caught up"
+def status_label(status: str) -> str:
     return _LABELS.get(status, status)
+
+
+def show_is_airing(media_type: str | None, show_status: str | None) -> bool:
+    """A tv_show whose TMDB production status is known and not ended. Such a
+    show is never "Finished": the backend keeps an up-to-date one under
+    "watching" (catalog/progress.py there), so "completed" isn't offered for
+    it. An unknown show_status counts as not airing (conservative: the
+    option stays available)."""
+    return media_type == "tv_show" and bool(show_status) and show_status not in SHOW_ENDED_STATUSES
+
+
+def allowed_statuses(media_type: str | None, show_status: str | None, values: list[str]) -> list[str]:
+    """`values` minus "completed" for a still-airing show."""
+    if show_is_airing(media_type, show_status):
+        return [v for v in values if v != "completed"]
+    return list(values)
 
 
 def status_options(
     media_type: str | None, include_dropped: bool = True, show_status: str | None = None
 ) -> list[tuple[str, str]]:
     values = [v for v in STATUS_VALUES if include_dropped or v != "dropped"]
-    return [(v, status_label(media_type, v, show_status)) for v in values]
+    return [(v, status_label(v)) for v in allowed_statuses(media_type, show_status, values)]
 
 
 _VERBS = {

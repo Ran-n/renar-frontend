@@ -10,6 +10,10 @@ dependencies = [
     "flet==0.85.3",
     "flet-webview==0.85.*",  # Cloudflare Turnstile widget on the register screen
     "flet-secure-storage==0.85.*",  # OS-keystore-backed storage for the persisted login token
+    # Local Flet service extension (flutter_packages/flet_apk_installer/):
+    # opens Android's installer for an in-app update. See [tool.uv.sources]
+    # and [tool.flet.dev_packages] below for how it's found.
+    "flet-apk-installer",
     "httpx>=0.28",
     "python-dotenv>=1.0",
     # flet's Android/iOS build occasionally drops transitive deps that aren't
@@ -70,6 +74,13 @@ dev = [
 [tool.flet]
 product = "Renar"
 org = "com.breren"
+
+# `flet build` pip-installs dependencies on its own: point it at the local
+# extension (path relative to the project root, flet's python_app_path). It
+# then picks up the package's flutter/flet_apk_installer/ and registers its
+# Dart Extension().
+[tool.flet.dev_packages]
+flet-apk-installer = "flutter_packages/flet_apk_installer"
 
 [tool.flet.app]
 path = "src/renar_frontend"
@@ -169,6 +180,12 @@ dark_color = "#141218"
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+# Not editable: the package's flutter/ folder must really land in
+# site-packages, where launcher._stage_flutter_extensions() copies Flutter
+# extensions from before flet build's first `dart pub get`.
+[tool.uv.sources]
+flet-apk-installer = { path = "flutter_packages/flet_apk_installer", editable = false }
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/renar_frontend"]
 
@@ -232,7 +249,7 @@ ignore = []
 
 # flet is not packaged with an app prefix: these top-level modules are ours
 [tool.ruff.lint.isort]
-known-first-party = ["_version", "anti_abuse", "api_client", "branding", "gen_logo", "gen_logo_draw", "i18n", "image_disk_cache", "image_meta", "launcher", "logo_video", "media_labels", "serve_web", "share", "share_image", "views"]
+known-first-party = ["_version", "anti_abuse", "api_client", "app_update", "branding", "gen_logo", "gen_logo_draw", "i18n", "image_disk_cache", "image_meta", "launcher", "logo_video", "media_labels", "serve_web", "share", "share_image", "views"]
 
 # main.py must configure logging/env/warnings and brand flet_web assets
 # before flet and the views are imported

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/11/09 14:03:59.097599 )
+[//]: # (+ Revised: 	2026/11/10 11:04:48.405292 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -12,11 +12,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- In-app update on Android: a sideloaded install says when a new version is
+  out, and Profile → App version → Update downloads it, checks it and opens
+  Android's install screen. Play Store builds never update themselves.
+
+- `uv run build apk --split --publish [notes]` uploads the three per-ABI APKs
+  to the backend the build points at, for in-app updates, using that
+  backend's admin API token and admin path from the OS keyring (see README
+  "Build"). Every build now records its channel (`apk`, `aab`, …) so the
+  app knows whether it may update itself.
+
 ### Changed
+
+- Home, Upcoming, Profile and Premium load faster: each screen now sends its
+  requests together instead of waiting for your account details first,
+  saving one round trip to the server per visit.
+- A server that can't be reached now fails within 5 seconds instead of 15,
+  and a pending Home retry no longer keeps the app open after you quit.
+
+- Shows still airing no longer show as "Caught up". An airing show you're
+  up to date on stays "In progress", so it keeps appearing under the
+  Upcoming tab's "In progress" filter. "Finished" is no longer offered for
+  an airing show in the status dropdown or the library tile menu. The
+  custom-theme builder's teal swatch is now labelled "Recent activity",
+  after the stats card it colours.
 
 - The backlog moved from `docs/backlog.md` to a root `TODO.md`, with every
   item tagged `[Blocking for 1.0]` or `[Future]`; references in the code,
   `CONTRIBUTING.md`, and `README.md` now point at it.
+
+### Security
+
+- Upgraded anyio, certifi, filelock, httpcore2, httpx2, msgpack, oauthlib,
+  pillow and urllib3 past their published vulnerabilities
 
 ## [0.21.4] - 2026-09-30
 

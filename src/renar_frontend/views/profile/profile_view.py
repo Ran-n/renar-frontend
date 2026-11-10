@@ -2,19 +2,19 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/08/27 15:11:57.906004
+Revised: 2026/11/10 09:48:06.080125
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
 
 import asyncio
 import logging
-from concurrent.futures import ThreadPoolExecutor
 
 import flet as ft
 import flet_secure_storage as fss
 
-from api_client import ApiClient, ApiError, frontend_version, log_api_failure
+import app_update
+from api_client import ApiClient, ApiError, log_api_failure, submit_all
 from branding import display_user, premium_icon, profile_header_stack, tappable_avatar, username_controls
 from branding.themes import (
     DEFAULT_EPISODE_LABEL_STYLE,
@@ -28,6 +28,7 @@ from branding.themes import (
 )
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
 from views.nav import build_navbar
+from views.profile.app_update_tile import app_version_tile
 from views.stats.stats_shared import format_watch_time
 from views.ui import (
     clear_email_confirm_pending,
@@ -60,6 +61,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     notify = make_notifier(page)
     state = {"premium": False}
+    view_ref: dict = {}  # filled once the View exists; see app_version_tile
 
     # main.py's router rebuilds this view from scratch every time the user
     # backs out of an option screen back onto /profile (deliberately, so data
@@ -733,13 +735,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                         lambda e: page.navigate("/legal"),
                         subtitle=_("Data sources, privacy policy and terms"),
                     ),
-                    tile(
-                        ft.Icons.PHONE_ANDROID,
-                        _("App version"),
-                        None,
-                        subtitle=frontend_version(),
-                        trailing_chevron=False,
-                    ),
+                    app_version_tile(page, view_ref, notify, _),
                     tile(
                         ft.Icons.DNS_OUTLINED,
                         _("Server version"),
@@ -760,8 +756,15 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             restore_scroll()
 
         user = s = social = server = None
+        # stats, social counters and server info don't depend on /auth/me's
+        # answer, so all four go out at once: one round trip, not two. The
+        # social lookup needs the user id; it's known after any earlier me()
+        # (login / session restore), else it waits for this one's.
+        known_id = api.user_id
+        me_future, stats_future, server_future = submit_all(api.me, api.stats, api.server_info)
+        social_future = submit_all(lambda: api.get_user(known_id))[0] if known_id is not None else None
         try:
-            user = api.me()
+            user = me_future.result()
         except ApiError as err:
             if handle_401(page, api, err):
                 return
@@ -770,24 +773,20 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             log_api_failure(_log, "profile load failed")
 
         if user is not None:
-            # stats, social counters and server info are independent of each
-            # other — fetch them at once so the wait is one round-trip, not three
-            with ThreadPoolExecutor(max_workers=3) as pool:
-                stats_future = pool.submit(api.stats)
-                social_future = pool.submit(api.get_user, user["id"])
-                server_future = pool.submit(api.server_info)
-                try:
-                    s = stats_future.result()
-                except Exception:
-                    log_api_failure(_log, "could not load stats for profile")
-                try:
-                    social = social_future.result()
-                except Exception:
-                    log_api_failure(_log, "could not load social counters for profile")
-                try:
-                    server = server_future.result()
-                except Exception:
-                    log_api_failure(_log, "could not load server info for profile")
+            if social_future is None or user["id"] != known_id:
+                social_future = submit_all(lambda: api.get_user(user["id"]))[0]
+            try:
+                s = stats_future.result()
+            except Exception:
+                log_api_failure(_log, "could not load stats for profile")
+            try:
+                social = social_future.result()
+            except Exception:
+                log_api_failure(_log, "could not load social counters for profile")
+            try:
+                server = server_future.result()
+            except Exception:
+                log_api_failure(_log, "could not load server info for profile")
 
         if user is None and cached is not None:
             return  # keep showing the stale-but-valid profile rather than an error
@@ -805,6 +804,9 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         controls=[content],
         padding=16,
     )
+    view_ref["view"] = view
     content.controls = [loading_row(page)]
     page.run_thread(load)
+    if (ctl := app_update.controller()) is not None:
+        page.run_thread(ctl.check)  # cached 10 min; the tile re-renders via its listener
     return view

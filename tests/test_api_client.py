@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:07:52.624156
-Revised: 2026/08/19 12:15:43.263645
+Revised: 2026/11/10 09:48:06.238026
 
 Tests for ApiClient's non-network logic: the per-view result cache with
 change detection, poster/image URL building, and TMDB URL resizing. No
@@ -156,3 +156,43 @@ def test_log_api_failure_formats_args_before_the_exception():
         logger.warning = lambda msg, *a: messages.append(msg % a)
         log_api_failure(logger, "could not report permaban for %s to backend", "1.2.3.4")
     assert messages == ["could not report permaban for 1.2.3.4 to backend — server unreachable: refused"]
+
+
+class TestSubmitAll:
+    def test_returns_each_calls_result_in_order(self):
+        from api_client import submit_all
+
+        futures = submit_all(lambda: 1, lambda: "two")
+        assert [f.result(timeout=2) for f in futures] == [1, "two"]
+
+    def test_calls_run_concurrently(self, overlap):
+        from api_client import submit_all
+
+        first, second = submit_all(overlap.waiting("a"), overlap.starting("b"))
+        assert (first.result(timeout=5), second.result(timeout=5)) == ("a", "b")
+        assert overlap.overlapped == [True]
+
+    def test_exception_is_reraised_by_its_own_future_only(self):
+        from api_client import submit_all
+
+        def boom():
+            raise ValueError("nope")
+
+        bad, good = submit_all(boom, lambda: 42)
+        with pytest.raises(ValueError, match="nope"):
+            bad.result(timeout=2)
+        assert good.result(timeout=2) == 42
+
+    def test_user_id_is_declared_on_the_class_for_spec_mocks(self):
+        assert "user_id" in dir(ApiClient)
+        assert ApiClient.user_id is None
+
+
+def test_connect_timeout_is_shorter_than_read_timeout():
+    client = ApiClient("http://example.invalid")
+    try:
+        timeout = client._client.timeout
+        assert timeout.connect == 5
+        assert timeout.read == 15
+    finally:
+        client._client.close()

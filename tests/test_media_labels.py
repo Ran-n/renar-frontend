@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:58.101951
-Revised: 2026/08/17 17:06:22.032431
+Revised: 2026/11/09 15:59:27.122161
 
 media_labels: status labels, per-type feed verbs and show production status.
 """
@@ -11,9 +11,11 @@ from i18n.translations import TRANSLATIONS
 from media_labels import (
     SHOW_ENDED_STATUSES,
     STATUS_VALUES,
+    allowed_statuses,
     episode_air_status_fact,
     season_run_fact,
     show_facts,
+    show_is_airing,
     show_status_fact,
     show_status_label,
     show_years_fact,
@@ -29,12 +31,33 @@ def _id(s):
 
 
 def test_status_label_known_values():
-    assert status_label("film", "want_to_watch") == "Planned"
-    assert status_label("tv_show", "completed") == "Finished"
+    assert status_label("want_to_watch") == "Planned"
+    assert status_label("completed") == "Finished"
 
 
 def test_status_label_unknown_value_falls_through():
-    assert status_label("film", "mystery_status") == "mystery_status"
+    assert status_label("mystery_status") == "mystery_status"
+
+
+def test_show_is_airing():
+    assert show_is_airing("tv_show", "Returning Series")
+    assert show_is_airing("tv_show", "In Production")
+    for ended in SHOW_ENDED_STATUSES:
+        assert not show_is_airing("tv_show", ended)
+    assert not show_is_airing("tv_show", None)  # unknown: not treated as airing
+    assert not show_is_airing("film", "Returning Series")
+
+
+def test_airing_show_is_never_offered_finished():
+    values = [v for v, _label in status_options("tv_show", show_status="Returning Series")]
+    assert values == [v for v in STATUS_VALUES if v != "completed"]
+    assert allowed_statuses("tv_show", "Returning Series", ["paused", "completed", "dropped"]) == ["paused", "dropped"]
+
+
+def test_ended_or_unknown_show_is_offered_finished():
+    for show_status in (*SHOW_ENDED_STATUSES, None):
+        assert "completed" in [v for v, _label in status_options("tv_show", show_status=show_status)]
+    assert allowed_statuses("film", None, ["completed"]) == ["completed"]
 
 
 def test_status_options_cover_all_statuses():
@@ -212,7 +235,7 @@ def test_episode_air_status_fact_unaired():
 def test_labels_and_verbs_are_translated_everywhere():
     """The dynamic strings (labels/verbs resolved at runtime, invisible to the
     AST scan in test_translations) must still exist in every locale table."""
-    dynamic = {status_label(None, v) for v in STATUS_VALUES}
+    dynamic = {status_label(v) for v in STATUS_VALUES}
     dynamic |= {status_verb({"media_type": t, "status": v}) for v in STATUS_VALUES for t in ("film", "tv_show")}
     dynamic |= {"Airing", "Ended", "Canceled", "In production"}
     for lang, table in TRANSLATIONS.items():

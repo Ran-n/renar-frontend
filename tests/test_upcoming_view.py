@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/08/27 15:03:33.561737
+Revised: 2026/11/10 09:48:06.529084
 
 Tests for views/home/upcoming_view.py.
 
@@ -1853,3 +1853,22 @@ def test_history_size_change_evt_set_unreachable():
 )
 def test_superseded_load_and_second_load_unreachable():
     raise AssertionError
+
+
+class TestUpcomingParallelFetch:
+    def test_upcoming_starts_alongside_me(self, overlap):
+        from unittest.mock import patch as _patch
+
+        api = MagicMock(spec=ApiClient)
+        api.user_id = 1
+        api.cache_get.return_value = None
+        api.cache_set_changed.return_value = True
+        api.me.side_effect = overlap.waiting({"is_premium": False})
+        api.upcoming.side_effect = overlap.starting([])
+        api.upcoming_history.return_value = []
+        page = fake_page()
+        with _patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
+            view = upcoming_view(page, api)
+            page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+            view.controls[0].content.on_change(SimpleNamespace(control=SimpleNamespace(selected_index=0)))
+        assert overlap.overlapped == [True]

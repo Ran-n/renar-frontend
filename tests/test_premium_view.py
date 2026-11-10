@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/08/28 16:45:49.331265
+Revised: 2026/11/10 09:48:06.459987
 
 Tests for views/premium/premium_view.py.
 """
@@ -320,3 +320,14 @@ class TestPremiumViewCardDeadCode:
     )
     def test_card_without_title_branch_is_dead_code(self):
         raise AssertionError("dead code — card() is never called with title=None here")
+
+
+class TestPremiumParallelFetch:
+    def test_me_and_palette_are_fetched_concurrently(self, overlap):
+        from views.premium.premium_view import premium_view
+
+        api = make_api()
+        api.me.side_effect = overlap.waiting(FREE_USER)
+        api.premium_palette.side_effect = overlap.starting(PALETTE)
+        premium_view(fake_page(), api)
+        assert overlap.overlapped == [True]

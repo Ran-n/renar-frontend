@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/09/30 09:38:45.603902
+Revised: 2026/11/10 09:48:05.863465
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -16,7 +16,7 @@ import threading
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import ApiClient, ApiError, log_api_failure, submit_all
 from branding import needs_halo
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, DEFAULT_PROGRESS_STYLE, accents, format_episode_label
 from i18n import tr
@@ -787,7 +787,9 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         if attempt >= len(_RETRY_BACKOFFS_S):
             return False
         _retry["attempt"] = attempt + 1
-        threading.Timer(_RETRY_BACKOFFS_S[attempt], lambda: page.run_thread(refresh)).start()
+        timer = threading.Timer(_RETRY_BACKOFFS_S[attempt], lambda: page.run_thread(refresh))
+        timer.daemon = True  # a pending retry must never hold the app open on quit
+        timer.start()
         return True
 
     def refresh():
@@ -806,7 +808,12 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
             # every visit, same as the item list below. Profile/Premium's
             # cache_invalidate("home") calls still give an instant
             # same-session update instead of waiting for the next visit.
-            user = api.me()
+            # independent calls: one round trip, not two
+            me_future, items_future = submit_all(
+                api.me,
+                lambda: api.list_media(status_filter="watching", order_by="last_watched", limit=_MAX_FETCH),
+            )
+            user = me_future.result()
             fresh_hero = bool(user.get("home_hero_enabled", True))
             premium = bool(user.get("is_premium"))
             fresh_prefs = {
@@ -822,7 +829,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
             # _MAX_FETCH is the most this view could ever render (a very tall
             # screen, hero off) — how many of these actually show is decided
             # per-render by _visible_row_count, not by what's fetched here.
-            items = api.list_media(status_filter="watching", order_by="last_watched", limit=_MAX_FETCH)
+            items = items_future.result()
         except ApiError as err:
             if handle_401(page, api, err):
                 return

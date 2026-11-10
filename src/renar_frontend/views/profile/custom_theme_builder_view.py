@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/01 20:05:00.000000
-Revised: 2026/09/17 10:03:28.510699
+Revised: 2026/11/09 15:59:26.689967
 
 Build a custom theme: one seed color (fed to Flet/Material's own scheme
 derivation, same as Nord/Dracula/etc. — see branding.themes.
@@ -62,15 +62,16 @@ _log = logging.getLogger(__name__)
 _DEFAULT_SEED = "#7fbbb3"
 
 # icon + label (translated at use time) for each accent key, tied to where it
-# actually shows up — see library_view.STATUS_ACCENTS for the status mapping
-# and stats_view.py/stats_shows_view.py for orange/purple's decorative uses.
+# actually shows up — see library_view.STATUS_ACCENTS for the status mapping,
+# stats_view.py/stats_shows_view.py for orange/purple's decorative uses and
+# stats_activity_view.py for aqua's "Eps · 7 days" card.
 _ACCENT_META: dict[str, tuple[str, str]] = {
     "blue": (ft.Icons.BOOKMARK_ADD_OUTLINED, "Planned"),
     "yellow": (ft.Icons.PLAY_CIRCLE_OUTLINE, "In progress"),
     "gray": (ft.Icons.PAUSE_CIRCLE_OUTLINE, "Paused"),
     "green": (ft.Icons.CHECK_CIRCLE_OUTLINE, "Finished"),
     "red": (ft.Icons.CANCEL_OUTLINED, "Dropped"),
-    "aqua": (ft.Icons.LIVE_TV_OUTLINED, "Caught up"),
+    "aqua": (ft.Icons.CALENDAR_VIEW_WEEK, "Recent activity"),
     "orange": (ft.Icons.MILITARY_TECH_OUTLINED, "Medals & stats"),
     "purple": (ft.Icons.INSIGHTS_OUTLINED, "Stats highlight"),
 }

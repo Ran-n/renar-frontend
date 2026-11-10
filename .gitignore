@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 src/renar_frontend/_version.py
 src/renar_frontend/_api_url.py
+src/renar_frontend/_build_channel.py
 .venv/
 venv/
 build/

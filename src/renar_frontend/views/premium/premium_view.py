@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/10 18:25:42.810938
-Revised: 2026/09/17 10:03:25.346206
+Revised: 2026/11/10 09:48:06.004072
 
 Premium settings: subscription status, live style preview, the ring/name
 color pickers (palette comes from the server) and the verified-badge
@@ -17,7 +17,7 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import ApiClient, ApiError, log_api_failure, submit_all
 from branding import avatar, badge_icon, display_user, premium_icon, username_controls
 from i18n import tr
 from views.image_position_dialog import open_position_dialog
@@ -367,8 +367,9 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def load():
         try:
-            user = api.me()
-            palette = api.premium_palette()
+            me_future, palette_future = submit_all(api.me, api.premium_palette)  # one round trip
+            user = me_future.result()
+            palette = palette_future.result()
         except ApiError as err:
             if handle_401(page, api, err):
                 return

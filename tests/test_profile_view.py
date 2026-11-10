@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.866443
-Revised: 2026/08/28 16:45:49.520202
+Revised: 2026/11/10 09:48:06.391640
 
 Unit tests for views/profile/profile_view.py.
 Tests the _count_col pure helper directly, and the full view-construction
@@ -972,3 +972,41 @@ class TestProfileViewUncoveredBranches:
             if len(lang_rows) > 1 and lang_rows[1].on_click:
                 lang_rows[1].on_click(SimpleNamespace(control=lang_rows[1]))
             assert len(reloads) >= 1
+
+
+class TestProfileParallelFetch:
+    def test_stats_and_server_start_alongside_me(self, overlap):
+        api = make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+        api.me.side_effect = overlap.waiting(MINIMAL_USER)
+        api.stats.side_effect = overlap.starting(MINIMAL_STATS)
+        profile_view(fake_page(), api)
+        assert overlap.overlapped == [True]
+        api.cache_set_changed.assert_called_once_with(
+            "profile", (MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+        )
+
+    def test_known_user_id_starts_social_alongside_me(self, overlap):
+        api = make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+        api.user_id = MINIMAL_USER["id"]
+        api.me.side_effect = overlap.waiting(MINIMAL_USER)
+        api.get_user.side_effect = overlap.starting(MINIMAL_SOCIAL)
+        profile_view(fake_page(), api)
+        assert overlap.overlapped == [True]
+        api.get_user.assert_called_once_with(MINIMAL_USER["id"])
+
+    def test_unknown_user_id_fetches_social_with_the_id_from_me(self):
+        api = make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+        api.user_id = None
+        profile_view(fake_page(), api)
+        api.get_user.assert_called_once_with(MINIMAL_USER["id"])
+
+    def test_stale_user_id_refetches_social_for_the_real_account(self):
+        api = make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+        api.user_id = MINIMAL_USER["id"] + 1000  # e.g. switched accounts
+        profile_view(fake_page(), api)
+        assert api.get_user.call_args_list[-1].args == (MINIMAL_USER["id"],)
+
+    def test_me_failure_leaves_everything_none(self):
+        api = make_api(me_error=RuntimeError("down"), stats=MINIMAL_STATS, server=MINIMAL_SERVER)
+        profile_view(fake_page(), api)
+        api.cache_set_changed.assert_called_once_with("profile", (None, None, None, None))

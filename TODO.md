@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/09 11:43:55.422000 )
-[//]: # (+ Revised: 	2026/11/09 11:49:50.837323 )
+[//]: # (+ Revised: 	2026/11/09 23:36:46.428881 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # TODO
@@ -21,7 +21,7 @@ renar-backend's `TODO.md`. Items moved over from the old `docs/backlog.md`
 keep their original free-form text; rewrite one into the template below
 before implementing it.
 
-Next item number: 32
+Next item number: 33
 
 ## Index
 
@@ -54,8 +54,7 @@ Next item number: 32
 27. [Web build isn't hosted anywhere yet](#27-web-build-isnt-hosted-anywhere-yet)
 28. [Marketing landing page (`landing/`) not deployed](#28-marketing-landing-page-landing-not-deployed)
 29. [No store listing assets exist](#29-no-store-listing-assets-exist)
-30. [Publish APK builds to the backend from the build command](#30-publish-apk-builds-to-the-backend-from-the-build-command)
-31. [Add an in-app Update button on Android](#31-add-an-in-app-update-button-on-android)
+32. [Verify in-app updates end to end on a real phone](#32-verify-in-app-updates-end-to-end-on-a-real-phone)
 
 ## Adding an item
 
@@ -618,251 +617,61 @@ Icon, feature graphic, phone/tablet
 screenshots, short/long descriptions, and Google's content-rating
 questionnaire are all unstarted for both stores.
 
-## 30. Publish APK builds to the backend from the build command
+## 32. Verify in-app updates end to end on a real phone
 
-**[Blocking for 1.0]**
+**[Pending manual review]**
 
-**Why:** the user wants the app to update itself with one button (item 31).
-For that the backend must hold each new APK. Today `uv run build apk --split`
-writes `build/apk/renar-frontend-<abi>.apk` (arm64-v8a, armeabi-v7a, x86_64)
-plus a universal `renar-frontend.apk`, and the only way off the machine is
-`--tg`, which sends the arm64 file to Telegram (`launcher._send_apk_to_telegram`).
-Do this **after renar-backend `TODO.md` item 254**, which adds the
-`POST /admin/app-releases` upload endpoint.
+**Why:** the in-app updater shipped with unit, view, startup and live-backend
+contract tests (upload → latest → download → delete) and a local `uv run build
+apk --split` that compiles the new `flet_apk_installer` extension, but three
+things need a person: the backend's new `app_releases` table isn't on the dev
+or prod database yet, no admin credentials are stored in the keyring, and no
+phone was attached. Nothing has been published or installed through the new
+path yet.
 
-**Goal:** `uv run build apk --split --publish fixed the crash` builds as
-usual, then uploads all three per-ABI APKs to the backend the build points at,
-with the version from `pyproject.toml` and the trailing words as release
-notes, and prints one line per upload. The build also stamps which channel it
-is (`apk`, `aab`, …) so the app knows whether it may self-update.
+**Goal:** a phone on build N updates itself to build N+1 from Profile, and an
+`aab` build is confirmed not to request `REQUEST_INSTALL_PACKAGES`.
 
 ### Behaviour
-- Uploads go to the backend this build is compiled against
-  (`RENAR_BUILD_API_URL`, the value `_stamp_api_url()` freezes into
-  `_api_url.py`), so a dev build never lands on the prod backend and vice versa.
-- Each `build/apk/renar-frontend-<abi>.apk` for `<abi>` in `_ANDROID_ABIS` is
-  posted as platform `android-<abi>`; the universal `renar-frontend.apk` is
-  skipped (installed apps ask for their own ABI).
-- Output per file: `published android-arm64-v8a 0.23.0 (31.4 MB)`; an
-  idempotent 200 prints `already published android-arm64-v8a 0.23.0 (same file)`.
-- Words after `--publish` up to the next flag are the notes (same parsing as
-  `--tg`); none → no notes. `--publish` and `--tg` can be combined.
-- Refusals, each a `SystemExit` with the reason, **before** the slow build where possible:
-  - target isn't `apk` → "--publish is only supported for `uv run build apk`".
-  - `--split` missing → "--publish needs --split (one APK per ABI)".
-  - Release-signing env vars (`RENAR_ANDROID_KEYSTORE_PATH` etc.,
-    `launcher._ANDROID_*_ENV`) not all set → "--publish needs release signing;
-    a debug-signed APK can't update a release-signed install". Android
-    refuses an update signed with a different key, so publishing one would
-    give every phone a failed install.
-  - Admin credentials missing from keyring service `renar-backend-admin`
-    (keys `username`, `password`) → message with the exact
-    `keyring.set_password(...)` setup commands (same style as the Telegram
-    comment). Stored in the OS credential manager, never in `.env`, like the
-    Telegram token.
-- Upload failures stop the command with the HTTP status and response body:
-  401 → "admin credentials rejected", 409 → "0.23.0 is already published for
-  <platform> with different content — bump the version", network error → the
-  exception text. A failure after some ABIs succeeded lists which were
-  published, so a re-run (idempotent) is safe.
-- Every build (any target) stamps `src/renar_frontend/_build_channel.py` with
-  `channel = "<target>"` (`apk`, `aab`, `web`, `windows`, …), the same way
-  `_stamp_app_version()` stamps `_version.py`. A source run has no stamp →
-  `build_channel()` returns `"source"`.
+- Same as shipped; this item only checks it on real hardware.
 
 ### Out of scope
-- The in-app check and install (item 31).
-- Publishing `.aab`/Play builds (Play updates them itself).
-- Forge releases.
+- Any code change, unless the run below finds a bug (then add an item for it).
 
 ### Implementation
-1. `src/renar_frontend/launcher.py`: add `_stamp_build_channel(target)`
-   next to `_stamp_app_version()`, called in `build()` once `target_platform`
-   is known (move the stamp calls after target parsing if needed).
-2. `src/renar_frontend/api_client.py`: add `build_channel() -> str` next to
-   `frontend_version()` (import `_build_channel.channel`, `ImportError` →
-   `"source"`, logged at DEBUG).
-3. `.gitignore`: add `src/renar_frontend/_build_channel.py` next to the
-   existing `_version.py`/`_api_url.py` lines (build-time stamps are never
-   committed).
-4. `src/renar_frontend/launcher.py`: parse `--publish [notes…]` exactly like
-   `--tg` (factor the shared "flag + free-text message" parsing into one
-   helper used by both — DRY); run the refusal checks before
-   `_run_flet_build()`; after `_verify_android_dependencies_bundled`, call new
-   `_publish_apks(notes)`.
-5. `src/renar_frontend/launcher.py`: `_publish_apks(notes)` — reads keyring,
-   for each ABI posts multipart with `httpx` (timeout 300 s, streamed file),
-   prints results, raises `SystemExit` per the rules above. Named logger, no `print` for errors beyond the final CLI line convention the file already uses.
-6. `ruff format` / `ruff check` (fix by hand); `metadata -c` on new files, `-m` on edited.
+1. renar-backend: `uv run alembic upgrade head` on the dev database, then on
+   prod (Hetzner). Migration `d9b3f6a2c1e7` (app_releases) sits on top of
+   `c4e8a1d07f52`, the still-uncommitted "airing shows never completed"
+   data migration, so commit or drop that one first; the chain must not
+   point at a migration that never lands.
+2. Store the target backend's API token and admin path once (keys are
+   `<api host>:api_token` and `<api host>:admin_path`, see README "Build"):
+   `uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:api_token', '<ADMIN_API_TOKEN>')"`
+   and the same for `'api.renar.app:admin_path'` with the server's `ADMIN_PATH`.
+   The token comes from the server's `.env` (`ADMIN_API_TOKEN`, see
+   renar-backend `docs/environment-variables.md`).
+3. Point `RENAR_BUILD_API_URL` at the backend the phone uses (it is
+   `https://api.renar.app/` in `.env` today, so publishing goes to prod).
+4. Install a release-signed `uv run build apk --split` (version N) on the phone.
+5. `uv version --bump patch`, then `uv run build apk --split --publish test update`
+   (version N+1): three `published android-… N+1` lines; `<ADMIN_PATH>/app-releases`
+   shows three rows.
+6. On the phone: launch (SnackBar "Renar N+1 is available"), open Profile →
+   App version shows "N · N+1 available" + Update; tap it, accept the
+   "Install unknown apps" screen once, tap Update again, install.
+7. `uv run build aab`, then
+   `bundletool dump manifest --bundle build/aab/*.aab | findstr INSTALL_PACKAGES`
+   prints nothing.
 
 ### Tests
-- `tests/test_launcher_build_tooling.py`:
-  - `test_publish_rejects_non_apk_target`, `test_publish_requires_split`,
-    `test_publish_requires_release_signing`, `test_publish_requires_keyring_credentials`
-    — each exits before `_run_flet_build` is called (monkeypatched to fail if reached).
-  - `test_publish_notes_parsing` and `test_publish_and_tg_together`.
-  - `test_publish_maps_files_to_platforms_and_skips_universal` (tmp `build/apk`, `httpx.MockTransport` records requests).
-  - `test_publish_409_reports_bump_version`, `test_publish_partial_failure_lists_published`.
-  - `test_stamp_build_channel_writes_target` and `test_build_channel_defaults_to_source`.
-- `tests/integration/test_contract.py`: `test_admin_app_release_upload_contract`
-  — against the live backend, upload a tiny `PK\x03\x04`-prefixed file as a
-  throwaway version (`0.0.1`), assert the response shape `_publish_apks`
-  relies on, then delete it through `POST /admin/app-releases/{id}/delete`
-  (always, in a `finally`).
+- None new; this is the manual run of the shipped tests' real-world path.
 
 ### Docs
-- `README.md` build section: `--publish`, its preconditions and the keyring setup.
-- `docs/design-decisions.md`: "Build channel is stamped at build time" (Why:
-  Play builds must never self-update; there's no runtime way to tell an aab
-  install from an apk install).
-- `CHANGELOG.md` `[Unreleased]`: "Added: `uv run build apk --split --publish`
-  uploads per-ABI APKs to the backend for in-app updates."
+- `docs/design-decisions.md`: note any device-specific surprise found.
 
 ### Done when
-- [ ] Listed tests pass; full `uv run pytest` green.
-- [ ] A real `uv run build apk --split --publish` against the dev backend shows three rows on `/admin/app-releases`.
-- [ ] `_build_channel.py` says `apk` after that build and `aab` after `uv run build aab`.
-- [ ] Docs and changelog updated; ruff and metadata clean.
-
-## 31. Add an in-app Update button on Android
-
-**[Blocking for 1.0]**
-
-**Why:** installing a new version today means opening Telegram, downloading
-the APK there and installing it by hand. The user wants the app to say a new
-version exists and update with one tap. Do this **after item 30 and
-renar-backend `TODO.md` item 254**.
-
-**Goal:** on a sideloaded Android install, Profile → About shows "App version
-0.22.0 · 0.23.0 available" with an **Update** button. Tapping it downloads the
-right APK with a progress line, checks it, and opens Android's own install
-screen; after "Update" there, Renar restarts on the new version. A one-time
-SnackBar on launch says a new version is out.
-
-### Behaviour
-- Runs only when `page.platform == ft.PagePlatform.ANDROID` **and**
-  `build_channel() == "apk"`. Play (`aab`), web, desktop and source runs never
-  check and the App version tile stays as today. Why: Google Play policy
-  forbids self-updating outside Play, and the other targets aren't shipped.
-- ABI from `platform.machine()`: `aarch64` → `arm64-v8a`, `armv7l`/`armv8l` →
-  `armeabi-v7a`, `x86_64` → `x86_64`; anything else → no check, WARNING logged.
-- Check = `api.latest_app_release("android-<abi>")` (`GET
-  /app-releases/latest`, no auth needed), once after the first successful
-  `server_info()` at startup and again on every Profile load (cached 10 min
-  in the existing `api.cache_get/cache_set`).
-- Newer version (integer-tuple compare against `frontend_version()`) → the
-  **App version** tile (`views/profile/profile_view.py`, icon
-  `PHONE_ANDROID`) subtitle becomes "0.22.0 · 0.23.0 available" and gains a
-  trailing primary `FilledButton` "Update" (the tile itself stays non-clickable).
-- Same or older version, 404, network error or 5xx → tile unchanged; the
-  failure is logged at WARNING with the status (a background check isn't
-  worth an error popup, but it's never swallowed unlogged).
-- Launch SnackBar via `views.ui.make_notifier(page)`: "Renar 0.23.0 is
-  available" with action "Update" (opens Profile). Shown once per version:
-  the last announced version is persisted in `ft.SharedPreferences` key
-  `update_announced_version`.
-- Tapping **Update**: the button is replaced by `loading_row()` (the app's
-  custom spinner, never `ft.ProgressRing`) and "Downloading… 42%". The
-  download streams with `httpx` to `<StoragePaths application cache
-  dir>/updates/renar-<version>-<abi>.apk.part`, then is checked against
-  `size_bytes` and `sha256` (stdlib `hashlib`; no `blake3` wheel needed on
-  Android) and renamed to `.apk`.
-- Download state lives in a module-level `UpdateController` (one per app
-  run), so leaving Profile doesn't cancel it and coming back shows the live
-  progress; a second tap while downloading does nothing.
-- Hash/size mismatch → file deleted, error notifier "The download was
-  damaged. Try again." and the button returns. Network drop or full disk →
-  `.part` deleted, error notifier "Couldn't download the update. Check your
-  connection and try again.", logged at ERROR with the exception.
-- Verified file → the new `apk_installer` service's `install(path)`:
-  - Android hasn't allowed Renar to install apps → it opens the system
-    "Install unknown apps" screen for Renar and returns `"needs_permission"`;
-    the app shows "Allow Renar to install updates, then tap Update again."
-  - Otherwise Android's install dialog opens; returns `"started"`. If the user
-    cancels it, the app is still running and the button is back.
-  - Any native error → returned as `"error:<message>"`, shown as "Couldn't
-    start the installer." and logged at ERROR.
-- On every startup, files in `updates/` other than the current latest's
-  `.apk` are deleted, so old downloads don't pile up.
-- All new strings in every locale: `i18n/translations.py` GL, PT, ES, EO (EN
-  derives from the keys).
-
-### Out of scope
-- Play Store, iOS, web, Windows updates; forced/minimum-version updates.
-- Release notes display beyond the SnackBar text (notes come from item 30 but
-  aren't shown yet).
-- Updating the backend (renar-backend `TODO.md` item 25).
-
-### Implementation
-1. `flutter_packages/apk_installer/` (new Flet service extension, modelled on
-   the installed `flet_secure_storage` package: a Python `Service` subclass +
-   a Dart package registering it): Dart method `install(path)` calling a
-   Kotlin `MethodChannel` in `android/src/main/kotlin/com/breren/apk_installer/`
-   that checks `packageManager.canRequestPackageInstalls()`, otherwise
-   launches `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` with
-   `package:<applicationId>`; else builds a `FileProvider` content URI
-   (provider + `res/xml/apk_installer_paths.xml` covering the cache
-   `updates/` dir) and starts `Intent.ACTION_VIEW` with type
-   `application/vnd.android.package-archive` and
-   `FLAG_GRANT_READ_URI_PERMISSION | FLAG_ACTIVITY_NEW_TASK`. Its
-   `AndroidManifest.xml` declares `REQUEST_INSTALL_PACKAGES` and the provider.
-2. `pyproject.toml`: register the extension the same way as
-   `icon_theme_switcher` (Flutter path dependency) plus the Python side, so
-   `_stage_flutter_extensions()` picks it up.
-3. `src/renar_frontend/launcher.py` `_patch_android_manifest()` (or a new
-   idempotent patch beside it): for `aab` builds add
-   `<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"
-   tools:node="remove"/>` (and the `tools` namespace) so Play builds never
-   request the permission Play restricts; part of the rebuild-trigger contract
-   like the other patches.
-4. `src/renar_frontend/api_client.py`: `latest_app_release(platform) -> dict | None` (404 → `None`).
-5. `src/renar_frontend/app_update.py` (new): `abi_for_machine()`,
-   `is_newer(a, b)`, `UpdateController` (check, download with progress
-   callback, verify, install, cleanup) — no Flet controls, so it's unit
-   testable; named logger; every failure surfaces as a typed result the view maps to a message.
-6. `src/renar_frontend/main.py`: after the startup `server_info()`, start the
-   check in the background (never blocking first paint), run cleanup, show the
-   one-time SnackBar.
-7. `src/renar_frontend/views/profile/profile_view.py`: App version tile reads
-   the controller's state (available / downloading % / idle) and renders the
-   subtitle and trailing button; subscribes to progress updates and
-   unsubscribes when the view is left.
-8. `src/renar_frontend/i18n/translations.py`: every new string in GL, PT, ES, EO.
-9. `ruff format` / `ruff check`; `metadata -c`/`-m`.
-
-### Tests
-- `tests/test_app_update.py` (new): `abi_for_machine` table; `is_newer`
-  (`0.10.0` > `0.9.9`, equal, older); controller check skips on non-Android /
-  non-`apk` channel / unknown ABI; download happy path (`httpx.MockTransport`)
-  writes the file and reports progress; sha256 and size mismatch delete the
-  file and return the damaged result; network error deletes `.part`;
-  second `start()` during a download is a no-op; cleanup keeps only the current
-  `.apk`; `install` result mapping for `started`/`needs_permission`/`error:…`.
-- `tests/test_profile_view.py`: tile unchanged without an update; shows
-  "available" subtitle + enabled Update button with one; shows `loading_row`
-  and percentage while downloading.
-- `tests/test_main_bootstrap.py`: check runs after `server_info()` only on
-  android+apk; SnackBar shown once per version (SharedPreferences key).
-- `tests/test_launcher_android_manifest.py`: `aab` manifest gets the
-  `tools:node="remove"` line exactly once; `apk` doesn't.
-- `tests/test_i18n.py`: the new keys exist in all four locales (the existing completeness test should already cover this).
-- `tests/integration/test_contract.py`: `latest_app_release` against the live
-  backend returns the shape the controller reads (404 → `None` when empty).
-- Real device (adb, per the cross-target testing reference): install build N,
-  publish build N+1 with item 30, open Profile, tap Update, accept the
-  permission screen, install; Profile then shows N+1 with no button.
-  Screenshots of each state in light and dark themes.
-
-### Docs
-- `README.md` FAQ/landing section: "How do I update?" → Profile → Update.
-- `docs/design-decisions.md`: "Sideloaded APKs update in-app; Play builds
-  never do" (Why: Play policy) and "On-device verification uses SHA-256" (Why: stdlib only).
-- `docs/play-store-listing.md`: note the aab strips `REQUEST_INSTALL_PACKAGES`.
-- `CHANGELOG.md` `[Unreleased]`: "Added: in-app update on Android — Profile
-  shows new versions and installs them with one tap."
-
-### Done when
-- [ ] Listed tests pass; full `uv run pytest` and integration green.
-- [ ] Device run N → N+1 works end to end; screenshots of available, downloading, permission prompt and updated states, light and dark.
-- [ ] `aab` build's merged manifest has no `REQUEST_INSTALL_PACKAGES` (checked with `aapt2 dump permissions` / bundletool).
-- [ ] Docs, changelog, all locales updated; ruff and metadata clean.
+- [ ] Backend migration applied on dev and prod.
+- [ ] Publish shows three rows on the admin App Releases page.
+- [ ] Phone goes N → N+1 from Profile; screenshots of available, downloading,
+      permission prompt and updated states, light and dark.
+- [ ] `aab` manifest has no `REQUEST_INSTALL_PACKAGES`.

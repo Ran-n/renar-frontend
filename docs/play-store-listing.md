@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/09/09 )
-[//]: # (+ Revised: 	2026/11/09 11:49:49.784568 )
+[//]: # (+ Revised: 	2026/11/09 23:36:46.799455 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Play Store listing draft
@@ -120,3 +120,10 @@ does, the answers should be:
 Given the unmoderated user-generated text, expect this to land around a
 **Teen** rating in most regions rather than "Everyone" — that's a Play/IARC
 outcome of the UGC answer, not something to work around by mis-declaring.
+
+## Permissions
+
+The `aab` upload never requests `REQUEST_INSTALL_PACKAGES`: the in-app
+updater's extension asks for it, and `uv run build aab` strips it from the
+merged manifest (`launcher._patch_install_permission`). Play installs update
+through Play only, so there is nothing to declare for it in Play Console.

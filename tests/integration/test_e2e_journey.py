@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 20:15:32.333588
-Revised: 2026/08/19 12:15:26.002711
+Revised: 2026/11/10 11:04:48.676670
 
 Full user-journey E2E test: register -> log in -> search Explore -> add a
 title -> rate it -> sign out -> log back in, driving the real Flet web
@@ -124,7 +124,9 @@ def test_register_add_rate_and_sign_out_journey(page, live_web_with_tmdb, live_b
     for _ in range(6):  # scroll to the "Session" section
         page.mouse.wheel(0, 600)
         page.wait_for_timeout(200)
-    page.mouse.click(98, 445)  # "Sign out"
+    # Scrolled to the bottom, Sign out sits above the About section (About
+    # Renar, Legal, App version, Server version); 445 is now About Renar.
+    page.mouse.click(98, 381)  # "Sign out"
     page.wait_for_timeout(1500)
 
     assert _pixel(page, 639, 550) == AMBER_BUTTON, "sign out did not return to the login screen"

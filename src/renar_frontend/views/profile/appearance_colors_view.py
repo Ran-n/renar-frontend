@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:21:18.423341
-Revised: 2026/11/09 11:49:50.297204
+Revised: 2026/11/09 15:59:26.592900
 
 Appearance colors: Library's per-status accent colors and the Upcoming
 screen's countdown pill color, switched between via an in-page tab bar.
@@ -131,7 +131,7 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
         if locked:
             header = [
                 mini_card(default_color),
-                ft.Text(_(status_label(None, status)), size=13, weight=ft.FontWeight.W_600, expand=True),
+                ft.Text(_(status_label(status)), size=13, weight=ft.FontWeight.W_600, expand=True),
                 premium_icon(size=16),
             ]
             return ft.Container(
@@ -162,7 +162,7 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         header = [
             preview,
-            ft.Text(_(status_label(None, status)), size=13, weight=ft.FontWeight.W_600, expand=True),
+            ft.Text(_(status_label(status)), size=13, weight=ft.FontWeight.W_600, expand=True),
             ft.Container(),
         ]
         row = ft.Container(

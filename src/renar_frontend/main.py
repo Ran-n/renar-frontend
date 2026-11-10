@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/09/02 10:57:01.837253
+Revised: 2026/11/09 23:36:47.487412
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -15,6 +15,7 @@ import secrets
 import threading
 import time
 import warnings
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -61,7 +62,8 @@ except ModuleNotFoundError:
 except Exception:
     _log.warning("could not brand flet_web assets — Flet defaults stay", exc_info=True)
 
-from api_client import ApiClient, ApiError, configured_base_url, log_api_failure
+import app_update
+from api_client import ApiClient, ApiError, build_channel, configured_base_url, frontend_version, log_api_failure
 from branding import pulsing_logo
 from branding.themes import cached_splash_colors, load_saved_theme, splash_colors
 from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
@@ -121,6 +123,34 @@ import_view = _view("profile.import_view", "import_view")
 export_data_view = _view("profile.export_data_view", "export_data_view")
 about_view = _view("profile.about_view", "about_view")
 legal_view = _view("profile.legal_view", "legal_view")
+
+
+_UPDATE_ANNOUNCED_KEY = "update_announced_version"
+
+
+async def announce_update(page: ft.Page, api: ApiClient) -> None:
+    """Startup update check (sideloaded Android only): drop old downloads,
+    then show a one-time SnackBar per new version, persisted in
+    SharedPreferences so it isn't repeated on every launch."""
+    ctl = app_update.controller()
+    if ctl is None:
+        return
+    release = await asyncio.to_thread(ctl.check)
+    await asyncio.to_thread(ctl.cleanup)
+    if release is None:
+        return
+    prefs = ft.SharedPreferences()
+    version = release["version"]
+    if await prefs.get(_UPDATE_ANNOUNCED_KEY) == version:
+        return
+    await prefs.set(_UPDATE_ANNOUNCED_KEY, version)
+    _ = tr(page)
+    make_notifier(page)(
+        _("Renar {version} is available").format(version=version),
+        duration_ms=8000,
+        action=_("Update") if api.token else None,
+        on_action=(lambda e: page.navigate("/profile")) if api.token else None,
+    )
 
 
 async def main(page: ft.Page):
@@ -262,6 +292,7 @@ async def main(page: ft.Page):
     page.window.width = 480
     page.window.height = 850
 
+    cache_dir = None
     if not page.web:
         # web gets this for free from the browser's own HTTP cache; desktop/
         # mobile need it done ourselves (see image_disk_cache.py)
@@ -294,6 +325,9 @@ async def main(page: ft.Page):
     _persisted_email = await ft.SharedPreferences().get("renar.confirm_code_email")
     if _persisted_sent_at is not None and _persisted_email:
         page._persisted_confirm_code = {"sent_at": _persisted_sent_at, "email": _persisted_email}
+
+    if cache_dir and app_update.update_supported(page.platform == ft.PagePlatform.ANDROID, build_channel()):
+        app_update.init_controller(api, Path(cache_dir), frontend_version())
 
     TOKEN_KEY = "renar.token"
     secure_storage = fss.SecureStorage()
@@ -603,6 +637,9 @@ async def main(page: ft.Page):
             await check_remote_settings(force=True)
 
     page.on_app_lifecycle_state_change = refresh_lang_on_resume
+
+    if app_update.controller() is not None:
+        page.run_task(announce_update, page, api)  # background: never blocks first paint
 
     # restore a previous session so refreshes/restarts don't log the user out
     saved = await secure_storage.get(TOKEN_KEY)

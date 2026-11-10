@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/09/30 09:38:45.857384
+Revised: 2026/11/09 15:59:26.485986
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -17,7 +17,7 @@ from api_client import ApiClient, ApiError, log_api_failure
 from branding import animated_logo, needs_halo
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, accents, format_episode_label
 from i18n import get_lang, get_show_original_titles, tr
-from media_labels import SHOW_ENDED_STATUSES, STATUS_TRANSITIONS, TYPE_ICONS, show_facts, status_label
+from media_labels import STATUS_TRANSITIONS, TYPE_ICONS, allowed_statuses, show_facts, status_label
 from share import share_title_card
 from views.lazy_list import fill_chunked
 from views.library.lists_view import open_add_to_list_dialog
@@ -540,13 +540,13 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 on_click=toggle_favorite,
             ),
         ]
-        for target_status in STATUS_TRANSITIONS.get(item.get("status"), []):
+        for target_status in allowed_statuses(
+            item["media_type"], item.get("show_status"), STATUS_TRANSITIONS.get(item.get("status"), [])
+        ):
             menu_items.append(
                 ft.PopupMenuItem(
                     icon=ft.Icons.SKIP_NEXT,
-                    content=_("Mark as {status}").format(
-                        status=_(status_label(item["media_type"], target_status, item.get("show_status")))
-                    ),
+                    content=_("Mark as {status}").format(status=_(status_label(target_status))),
                     on_click=lambda e, it=item, s=target_status: set_status(it, s),
                 )
             )
@@ -608,18 +608,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             )
         )
 
-        # "completed" covers two different realities for a show: actually
-        # over, or just caught up on everything aired so far while it keeps
-        # airing — same status value (status_label already renders the
-        # latter as "Caught up"), so give it a distinct default accent too
-        # rather than looking identical to a truly finished show.
-        is_caught_up_airing = (
-            item["status"] == "completed"
-            and item["media_type"] == "tv_show"
-            and item.get("show_status")
-            and item["show_status"] not in SHOW_ENDED_STATUSES
-        )
-        accent_key = "aqua" if is_caught_up_airing else STATUS_ACCENTS.get(item["status"])
+        accent_key = STATUS_ACCENTS.get(item["status"])
         default_status_color = accents(page)[accent_key] if accent_key else ft.Colors.ON_SURFACE_VARIANT
         status_color = status_colors_state["colors"].get(item["status"]) or default_status_color
 
@@ -641,7 +630,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         se_label = item["media_type"] == "tv_show" and season_episode_label(
             item, status_colors_state["episode_style"], page
         )
-        sub_label = se_label or _(status_label(item["media_type"], item["status"], item.get("show_status")))
+        sub_label = se_label or _(status_label(item["status"]))
 
         bottom_stack: list[ft.Control] = [
             ft.Column(
@@ -823,7 +812,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         persist_filters()
         page.run_thread(refresh)
 
-    status_chips_holder = build_status_chip_bar(page, selected_status, on_status_change, media_type=selected_type[0])
+    status_chips_holder = build_status_chip_bar(page, selected_status, on_status_change)
 
     bell_btn = ft.IconButton(
         ft.Icons.NOTIFICATIONS_NONE,

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.507483
-Revised: 2026/09/30 09:38:45.731072
+Revised: 2026/11/10 09:48:05.933803
 
 Upcoming view: countdowns to next episodes and film releases (TV Time
 style). Future items load up front; a generous window of aired episodes /
@@ -27,7 +27,7 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import ApiClient, ApiError, log_api_failure, submit_all
 from branding import animated_logo
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label
 from i18n import tr
@@ -610,8 +610,13 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def load():
         token = latest["token"] = object()
+        # the (slow) upcoming fetch starts alongside /auth/me instead of after it
+        me_future, entries_future = submit_all(
+            api.me,
+            lambda: api.upcoming(status_filter=selected_status[0], media_type=selected_media_type[0]),
+        )
         try:
-            user = api.me()
+            user = me_future.result()
             episode_style_state["style"] = (
                 user.get("episode_label_style", DEFAULT_EPISODE_LABEL_STYLE)
                 if user.get("is_premium")
@@ -635,7 +640,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
             # instead of blocking the tab switch on a fresh round-trip
             render(cached)
         try:
-            entries = api.upcoming(status_filter=selected_status[0], media_type=selected_media_type[0])
+            entries = entries_future.result()
         except ApiError as err:
             if handle_401(page, api, err):
                 return

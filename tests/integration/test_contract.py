@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:14:21.401999
-Revised: 2026/09/07 12:28:52.017787
+Revised: 2026/11/09 23:36:48.167126
 
 Contract test: every request ApiClient can issue must be a route the live
 backend actually documents in its own OpenAPI schema, under the same HTTP
@@ -752,3 +752,46 @@ def test_documented_response_schemas_match_reality_tmdb(live_backend_with_tmdb):
     )
     assert r.status_code == 200, f"tmdb/season: {r.text}"
     _assert_valid(openapi, "/tmdb/season", "GET", 200, r.json())
+
+
+def test_admin_app_release_upload_contract(live_backend, tmp_path, monkeypatch):
+    """`uv run build apk --publish` (launcher._publish_apks) and the in-app
+    updater (ApiClient.latest_app_release) against the real backend: upload
+    throwaway 0.0.1 APKs, read the shape the updater relies on, download one,
+    then always delete them."""
+    from renar_frontend import launcher
+    from renar_frontend.api_client import ApiClient
+
+    from .conftest import ITEST_ADMIN_API_TOKEN, ITEST_ADMIN_HEADERS
+
+    apk_dir = tmp_path / "build" / "apk"
+    apk_dir.mkdir(parents=True)
+    for abi in ("arm64-v8a", "armeabi-v7a", "x86_64"):
+        (apk_dir / f"renar-frontend-{abi}.apk").write_bytes(b"PK\x03\x04contract-" + abi.encode())
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.0.1"\n', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("RENAR_BUILD_API_URL", live_backend)
+    api = ApiClient(base_url=live_backend)
+    target = launcher.PublishTarget(admin_path="/admin", api_token=ITEST_ADMIN_API_TOKEN)
+    try:
+        assert api.latest_app_release("android-arm64-v8a") is None  # 404 → None
+        launcher._publish_apks("contract test", target)
+        launcher._publish_apks("contract test", target)  # idempotent re-run
+        release = api.latest_app_release("android-arm64-v8a")
+        assert release is not None
+        for key in ("version", "size_bytes", "sha256", "download_url"):
+            assert key in release, key
+        assert release["version"] == "0.0.1"
+        assert release["notes"] == "contract test"
+        body = httpx.get(api.app_release_download_url(release), timeout=10).content
+        assert body == b"PK\x03\x04contract-arm64-v8a"
+        assert len(body) == release["size_bytes"]
+    finally:
+        for platform in ("android-arm64-v8a", "android-armeabi-v7a", "android-x86_64"):
+            rel = api.latest_app_release(platform)
+            if rel is not None:
+                httpx.post(
+                    f"{live_backend}/admin/app-releases/{rel['id']}/delete", headers=ITEST_ADMIN_HEADERS, timeout=10
+                )
+        assert api.latest_app_release("android-x86_64") is None
+        api._client.close()

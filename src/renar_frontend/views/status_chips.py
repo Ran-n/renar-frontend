@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/07/21 09:51:28.404518
+Revised: 2026/11/09 15:59:26.884883
 
 Status filter chip bar shared by library and upcoming views.
 """
@@ -72,8 +72,7 @@ def build_status_chip_bar(
     page: ft.Page,
     selected: list[str | None],
     on_change: Callable[[str | None], None],
-    media_type: str | None = None,
 ) -> ft.Container:
     _ = tr(page)
-    filters = [(None, _("All"))] + [(v, _(status_label(media_type, v))) for v in FILTER_ORDER]
+    filters = [(None, _("All"))] + [(v, _(status_label(v))) for v in FILTER_ORDER]
     return build_chip_bar(page, selected, on_change, filters)

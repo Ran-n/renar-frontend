@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Needed to open the system installer for a downloaded update. Play
+         restricts this permission, so launcher.py strips it from `aab`
+         builds (tools:node="remove"); Play installs update through Play. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application>
+        <!-- Shares only the app cache's updates/ folder with the installer. Its own
+             FileProvider subclass: the host app already declares
+             androidx.core.content.FileProvider, and the manifest merger keys
+             providers by class name. -->
+        <provider
+            android:name="com.breren.flet_apk_installer.ApkFileProvider"
+            android:authorities="${applicationId}.flet_apk_installer.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/flet_apk_installer_paths" />
+        </provider>
+    </application>
+</manifest>

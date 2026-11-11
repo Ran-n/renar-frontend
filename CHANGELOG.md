@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/11/10 12:16:19.866649 )
+[//]: # (+ Revised: 	2026/11/10 22:39:04.311225 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Browsing quickly no longer freezes or crashes the app, mostly seen on
+  Android. Screens that finished loading while you were already tapping
+  elsewhere could jam the app, so taps stopped working and screens stayed
+  half drawn.
 
 ## [0.23.0] - 2026-11-10
 

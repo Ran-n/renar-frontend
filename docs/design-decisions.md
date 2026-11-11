@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/11/10 11:37:39.445789 )
+[//]: # (+ Revised: 	2026/11/10 22:39:04.393321 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -348,6 +348,26 @@ flet` and the view modules. This is why `main.py` has a linter exemption for
 `site-packages` before Flet's web server starts serving them, and the
 random per-process `FLET_SECRET_KEY` (needed for signed upload URLs; see
 below) must exist before `ft.app()` is called.
+
+### Flet session writes are routed onto the event loop (`flet_thread_safety.py`)
+
+`main.py` calls `flet_thread_safety.install()` before any session exists. It
+wraps Flet's `Session.patch_control`, `schedule_update` and `error`: on the
+event loop they run unchanged; from any other thread the call is handed to the
+loop with `call_soon_threadsafe` and the worker waits for it (polling that the
+loop is still running, so app shutdown can't strand a worker).
+
+**Why:** views update the UI from worker threads everywhere (`page.run_thread`,
+`threading.Timer`, `run_action`), but Flet 0.85 only supports updates on its
+loop. `patch_control` diffs the tree, rewrites the session's control index and
+calls `asyncio.Queue.put_nowait`, none of it thread-safe. Concurrent updates
+(quick tab switching starts several loads at once) corrupted the index and
+left patches unsent until the next event, which froze or crashed the app on
+Android. Fixing it at Flet's single write chokepoint covers every call site,
+present and future, instead of rewriting ~60 of them to use `page.run_task`.
+A direct stress test against unpatched Flet showed hundreds of overlapping
+sends; `tests/test_flet_thread_safety.py` pins the patched behaviour. Revisit
+on a Flet upgrade: drop the patch once Flet makes `update()` thread-safe.
 
 ### `launcher.py` bridges `.env`'s port setting to Flet's `--port` flag
 

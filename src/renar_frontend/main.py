@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/11/09 23:36:47.487412
+Revised: 2026/11/10 22:29:07.006018
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -47,7 +47,12 @@ warnings.filterwarnings(
 
 import flet as ft
 import flet_secure_storage as fss
+import flet_thread_safety
 import httpx
+
+# Views update the UI from worker threads; Flet only copes with that on its
+# own loop. Must run before the first session is created.
+flet_thread_safety.install()
 
 # Replace flet_web's default favicon/PWA icons/splash with ours on every
 # start, so a flet upgrade or fresh venv can't bring the Flet logo back.

@@ -7,9 +7,9 @@ authors = [{ name = "Ran#" }]
 license-files = ["LICENSE"]
 requires-python = ">=3.14"
 dependencies = [
-    "flet==0.85.3",
-    "flet-webview==0.85.*",  # Cloudflare Turnstile widget on the register screen
-    "flet-secure-storage==0.85.*",  # OS-keystore-backed storage for the persisted login token
+    "flet==1.1.2",
+    "flet-webview==1.1.*",  # Cloudflare Turnstile widget on the register screen
+    "flet-secure-storage==1.1.*",  # OS-keystore-backed storage for the persisted login token
     # Local Flet service extension (flutter_packages/flet_apk_installer/):
     # opens Android's installer for an in-app update. See [tool.uv.sources]
     # and [tool.flet.dev_packages] below for how it's found.
@@ -34,7 +34,7 @@ web = "renar_frontend.launcher:web"
 build = "renar_frontend.launcher:build"
 
 [project.optional-dependencies]
-desktop = ["flet[all]==0.85.*"]
+desktop = ["flet[all]==1.1.*"]
 
 [dependency-groups]
 # flet-web lives here, not in [project].dependencies: `flet build` bundles
@@ -52,7 +52,7 @@ dev = [
     "hypothesis>=6.100",
     "bandit>=1.7",
     "pip-audit>=2.7",
-    "flet-web==0.85.*",
+    "flet-web==1.1.*",
     # starlette.testclient (used by tests/test_anti_abuse.py) deprecated
     # taking plain httpx and now prefers this Pydantic-maintained fork —
     # test-only, not part of the shipped app, so it lives here rather than
@@ -252,7 +252,7 @@ ignore = []
 
 # flet is not packaged with an app prefix: these top-level modules are ours
 [tool.ruff.lint.isort]
-known-first-party = ["_version", "anti_abuse", "api_client", "app_update", "branding", "gen_logo", "gen_logo_draw", "i18n", "image_disk_cache", "image_meta", "launcher", "logo_video", "media_labels", "serve_web", "share", "share_image", "views"]
+known-first-party = ["_version", "anti_abuse", "api_client", "app_update", "branding", "gen_logo", "gen_logo_draw", "i18n", "image_disk_cache", "image_meta", "launcher", "logo_video", "media_labels", "serve_web", "share", "share_image", "share_prefs", "views"]
 
 # main.py must configure logging/env/warnings and brand flet_web assets
 # before flet and the views are imported

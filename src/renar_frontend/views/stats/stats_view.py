@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.234829
-Revised: 2026/09/02 10:57:02.508604
+Revised: 2026/11/14 00:22:54.504755
 
 Stats overview: watch time at a glance, with links into detail pages.
 """
@@ -249,6 +249,17 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
             return lambda e: page.navigate(route)
 
         content.controls.append(ft.Text(_("Explore"), size=16, weight=ft.FontWeight.W_600))
+
+        # the log first, then the statistics drawn from it
+        content.controls.append(
+            nav_link_row(
+                ft.Icons.MENU_BOOK,
+                _("Diary"),
+                _("Everything you watched, day by day"),
+                acc["blue"],
+                go("/stats/diary"),
+            )
+        )
 
         content.controls.append(
             nav_link_row(

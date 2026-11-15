@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/08/18 10:36:53.595206
+Revised: 2026/11/15 14:45:01.040555
 
 Explore view: trending/popular films & shows (TMDB), one-tap add.
 """
@@ -16,7 +16,7 @@ import flet as ft
 from api_client import ApiClient, ApiError, log_api_failure
 from branding import animated_logo
 from i18n import get_lang, tr
-from views.lazy_list import fill_chunked
+from views.lazy_list import fill_chunked, update_with_row
 from views.nav import build_navbar
 from views.title.rating_widget import compact_rating_chip
 from views.ui import handle_401, home_button, make_notifier, poster_image
@@ -185,7 +185,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             # changes otherwise, inviting a confused repeat tap
             btn.disabled = True
             btn.icon = ft.Icons.HOURGLASS_EMPTY
-            page.update()
+            update_with_row(page, btn)
         try:
             if r.get("tmdb_id"):
                 details = api.tmdb_details(media_type, r["tmdb_id"], language=get_lang(page))
@@ -203,19 +203,19 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
                 btn.tooltip = _("Already in your library")
                 btn.disabled = True
                 btn.on_click = None
-                page.update()
+                update_with_row(page, btn)
         except ApiError as err:
             notify(err.detail, error=True)
             if btn is not None:
                 btn.icon = ft.Icons.ADD_CIRCLE_OUTLINE
                 btn.disabled = False
-                page.update()
+                update_with_row(page, btn)
         except Exception:
             notify(_("Cannot reach server"), error=True)
             if btn is not None:
                 btn.icon = ft.Icons.ADD_CIRCLE_OUTLINE
                 btn.disabled = False
-                page.update()
+                update_with_row(page, btn)
 
     def result_card(r: dict) -> ft.Container:
         poster = poster_image(

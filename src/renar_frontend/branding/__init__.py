@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/11/09 11:49:49.879527
+Revised: 2026/11/14 16:40:51.084025
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -650,7 +650,7 @@ def reviewer_badge_icon(user: dict, size: int = 14, _=None) -> object | None:
     be both. No embedded SVG for this one (unlike premium/verified — see
     _PREMIUM_BADGE_B64/_VERIFIED_BADGE_B64): _badge_image's fallback icon is
     the only rendering, not a stand-in for a missing asset. A custom
-    clay-tablet mark is backlogged (see TODO.md) rather than
+    clay-tablet mark is backlogged (see BACKLOG.md) rather than
     finished here — several hand-drawn attempts didn't hold up at this
     badge's actual 14-20px render size."""
     import flet as ft

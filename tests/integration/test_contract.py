@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:14:21.401999
-Revised: 2026/11/09 23:36:48.167126
+Revised: 2026/11/15 02:45:28.878493
 
 Contract test: every request ApiClient can issue must be a route the live
 backend actually documents in its own OpenAPI schema, under the same HTTP
@@ -26,12 +26,10 @@ against the declared schema. $refs are resolved locally against
 components/schemas before validation, avoiding any jsonschema RefResolver
 API version dependency.
 
-Of the 87 backend endpoints with a documented 2xx JSON schema, all but the
-`/svc/*` admin-secret routes (no static secret configured in the test env —
-disabled by design, not testable through a live HTTP contract test) and the
-image-upload PUT variants for poster/backdrop/episode-still (need real image
-bytes on the wire; their DELETE counterparts already exercise the same
-response schema) are now covered across the three functions below.
+68 of the backend's 88 endpoints with a documented 2xx JSON schema are
+validated across the four functions below. docs/design-decisions.md's
+Testing section lists the other 20: some can't run in this env (`/svc/*`,
+the image-upload PUTs, Turnstile), the rest just aren't validated yet.
 """
 
 import ast
@@ -341,7 +339,8 @@ def test_documented_response_schemas_match_reality_batch_two(live_backend):
     cover). Reviews (`POST /media/reviews`) also skipped: needs a
     `ReviewWhitelist` DB row with no `_itest` seeding endpoint yet.
 
-    New endpoints: GET / and /health; GET /stats, /premium/palette;
+    New endpoints: GET / and /health; GET /stats, /stats/ranking,
+    /stats/ranking/metrics, /premium/palette;
     PATCH /premium/style; POST+DELETE /premium/verification-request;
     PATCH /auth/profile; POST /media/reviews (seeded via a second, whitelisted
     account — see `_itest/whitelist_reviewer`); POST /auth/change_password
@@ -393,6 +392,15 @@ def test_documented_response_schemas_match_reality_batch_two(live_backend):
     r = httpx.get(f"{live_backend}/stats", headers=headers, timeout=10)
     assert r.status_code == 200, f"stats: {r.text}"
     _assert_valid(openapi, "/stats", "GET", 200, r.json())
+
+    # --- GET /stats/ranking + /stats/ranking/metrics (premium-gated) ---
+    r = httpx.get(f"{live_backend}/stats/ranking", headers=headers, timeout=10)
+    assert r.status_code == 200, f"stats/ranking: {r.text}"
+    _assert_valid(openapi, "/stats/ranking", "GET", 200, r.json())
+
+    r = httpx.get(f"{live_backend}/stats/ranking/metrics", headers=headers, timeout=10)
+    assert r.status_code == 200, f"stats/ranking/metrics: {r.text}"
+    _assert_valid(openapi, "/stats/ranking/metrics", "GET", 200, r.json())
 
     # --- GET /premium/palette ---
     r = httpx.get(f"{live_backend}/premium/palette", headers=headers, timeout=10)
@@ -795,3 +803,90 @@ def test_admin_app_release_upload_contract(live_backend, tmp_path, monkeypatch):
                 )
         assert api.latest_app_release("android-x86_64") is None
         api._client.close()
+
+
+# ---------------------------------------------------------------------------
+# Blocking and reporting — two accounts, so it gets its own function.
+# ---------------------------------------------------------------------------
+
+
+def _register_account(live_backend: str, prefix: str, *, reviewer: bool = False) -> tuple[int, dict]:
+    """Register + confirm + log in a fresh account; returns (user id, auth headers)."""
+    username = f"{prefix}_{uuid.uuid4().hex[:10]}"
+    r = httpx.post(
+        f"{live_backend}/auth/register",
+        json={"username": username, "email": f"{username}@example.com", "password": TEST_PASSWORD},
+        timeout=10,
+    )
+    assert r.status_code == 201, f"register {prefix}: {r.text}"
+    user_id = r.json()["id"]
+    httpx.post(f"{live_backend}/_itest/confirm_email/{username}", timeout=5).raise_for_status()
+    if reviewer:
+        httpx.post(f"{live_backend}/_itest/whitelist_reviewer/{username}", timeout=5).raise_for_status()
+    r = httpx.post(f"{live_backend}/auth/login", data={"username": username, "password": TEST_PASSWORD}, timeout=10)
+    assert r.status_code == 200, f"login {prefix}: {r.text}"
+    return user_id, {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+def test_block_and_report_contract(live_backend):
+    """`GET /users/blocked` matches its schema, and `reported_by_me` is a
+    real, documented field on ReviewOut and PublicUserOut that follows the
+    report endpoints (the frontend's report toggle reads it)."""
+    openapi = httpx.get(f"{live_backend}/openapi.json", timeout=10).json()
+    schemas = openapi["components"]["schemas"]
+    assert "reported_by_me" in schemas["ReviewOut"]["properties"]
+    assert "reported_by_me" in schemas["PublicUserOut"]["properties"]
+
+    _, headers = _register_account(live_backend, "ctblk")
+    other_id, other_headers = _register_account(live_backend, "ctblk2", reviewer=True)
+    film = {"media_type": "film", "tmdb_id": 603, "title": "The Matrix"}
+
+    r = httpx.post(
+        f"{live_backend}/media/reviews",
+        params=film,
+        json={"text": "Still holds up.", "rating": 88},
+        headers=other_headers,
+        timeout=10,
+    )
+    assert r.status_code == 201, f"post review: {r.text}"
+    review_id = r.json()["id"]
+
+    # --- reported_by_me on ReviewOut, following POST/DELETE /media/reviews/{id}/report ---
+    r = httpx.post(f"{live_backend}/media/reviews/{review_id}/report", headers=headers, timeout=10)
+    assert r.status_code == 204, f"report review: {r.text}"
+    r = httpx.get(f"{live_backend}/media/reviews", params=film, headers=headers, timeout=10)
+    assert r.status_code == 200, f"list reviews: {r.text}"
+    _assert_valid(openapi, "/media/reviews", "GET", 200, r.json())
+    assert r.json()[0]["reported_by_me"] is True
+    r = httpx.delete(f"{live_backend}/media/reviews/{review_id}/report", headers=headers, timeout=10)
+    assert r.status_code == 204, f"unreport review: {r.text}"
+
+    # --- reported_by_me on PublicUserOut, following POST/DELETE /users/{id}/report ---
+    r = httpx.post(f"{live_backend}/users/{other_id}/report", headers=headers, timeout=10)
+    assert r.status_code == 204, f"report user: {r.text}"
+    r = httpx.get(f"{live_backend}/users/{other_id}", headers=headers, timeout=10)
+    assert r.status_code == 200, f"get user: {r.text}"
+    _assert_valid(openapi, "/users/{user_id}", "GET", 200, r.json())
+    assert r.json()["reported_by_me"] is True
+    r = httpx.delete(f"{live_backend}/users/{other_id}/report", headers=headers, timeout=10)
+    assert r.status_code == 204, f"unreport user: {r.text}"
+
+    # --- GET /users/blocked: empty, then with one entry ---
+    r = httpx.get(f"{live_backend}/users/blocked", headers=headers, timeout=10)
+    assert r.status_code == 200, f"blocked (empty): {r.text}"
+    _assert_valid(openapi, "/users/blocked", "GET", 200, r.json())
+    assert r.json() == []
+
+    r = httpx.post(f"{live_backend}/users/{other_id}/block", headers=headers, timeout=10)
+    assert r.status_code == 204, f"block: {r.text}"
+    r = httpx.get(f"{live_backend}/users/blocked", headers=headers, timeout=10)
+    assert r.status_code == 200, f"blocked: {r.text}"
+    _assert_valid(openapi, "/users/blocked", "GET", 200, r.json())
+    assert [u["id"] for u in r.json()] == [other_id]
+
+    # the block hides the review and the profile, and unblocking brings them back
+    assert httpx.get(f"{live_backend}/media/reviews", params=film, headers=headers, timeout=10).json() == []
+    assert httpx.get(f"{live_backend}/users/{other_id}", headers=headers, timeout=10).status_code == 404
+    r = httpx.delete(f"{live_backend}/users/{other_id}/block", headers=headers, timeout=10)
+    assert r.status_code == 204, f"unblock: {r.text}"
+    assert httpx.get(f"{live_backend}/users/{other_id}", headers=headers, timeout=10).status_code == 200

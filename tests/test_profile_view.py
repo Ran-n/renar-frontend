@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.866443
-Revised: 2026/11/10 09:48:06.391640
+Revised: 2026/11/15 02:45:26.865268
 
 Unit tests for views/profile/profile_view.py.
 Tests the _count_col pure helper directly, and the full view-construction
@@ -1010,3 +1010,20 @@ class TestProfileParallelFetch:
         api = make_api(me_error=RuntimeError("down"), stats=MINIMAL_STATS, server=MINIMAL_SERVER)
         profile_view(fake_page(), api)
         api.cache_set_changed.assert_called_once_with("profile", (None, None, None, None))
+
+
+class TestBlockedUsersTile:
+    def test_social_section_has_a_blocked_users_tile_that_opens_the_page(self):
+        navigated = []
+        page = fake_page()
+        page.navigate = lambda r: navigated.append(r)
+        view = profile_view(page, make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER))
+        tile = _find_tile(view, "Blocked users")
+        assert tile is not None
+        assert tile.leading.icon == ft.Icons.PERSON_OFF_OUTLINED
+        tile.on_click(SimpleNamespace(control=tile))
+        assert navigated == ["/profile/blocked"]
+
+    def test_blocked_users_icon_is_used_by_no_other_tile(self):
+        icons = [t.leading.icon for t in _all_tiles(_full_view()) if isinstance(t.leading, ft.Icon)]
+        assert icons.count(ft.Icons.PERSON_OFF_OUTLINED) == 1

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/11/09 23:36:48.491738
+Revised: 2026/11/15 11:12:21.699018
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
@@ -1300,6 +1300,42 @@ class TestPublish:
             target = launcher_mod._publish_credentials("apk", ["--split-per-abi"])
         assert target == launcher_mod.PublishTarget(admin_path="/prod-panel", api_token="prod-tok")
 
+    def _credentials(self, monkeypatch, extra: dict):
+        monkeypatch.setenv("RENAR_BUILD_API_URL", "https://api.renar.app")
+        values = {"api.renar.app:api_token": "prod-tok", "api.renar.app:admin_path": "/prod-panel", **extra}
+        for name, value in _SIGNING_ENV.items():
+            monkeypatch.setenv(name, value)
+        with patch.dict("sys.modules", {"keyring": _keyring(values)}):
+            return launcher_mod._publish_credentials("apk", ["--split-per-abi"])
+
+    def test_publish_credentials_reads_cf_access_pair(self, monkeypatch):
+        """A host behind Cloudflare Access carries its service token."""
+        target = self._credentials(
+            monkeypatch,
+            {"api.renar.app:cf_access_client_id": " id.access ", "api.renar.app:cf_access_client_secret": "s3cret\n"},
+        )
+        assert target == launcher_mod.PublishTarget(
+            admin_path="/prod-panel",
+            api_token="prod-tok",
+            cf_access_client_id="id.access",
+            cf_access_client_secret="s3cret",
+        )
+
+    def test_publish_credentials_without_cf_access_pair(self, monkeypatch):
+        target = self._credentials(monkeypatch, {})
+        assert (target.cf_access_client_id, target.cf_access_client_secret) == (None, None)
+
+    @pytest.mark.parametrize("only", ["cf_access_client_id", "cf_access_client_secret"])
+    @pytest.mark.parametrize("other", [None, "", "   "])
+    def test_publish_credentials_rejects_half_cf_access_pair(self, monkeypatch, only, other):
+        names = {"cf_access_client_id", "cf_access_client_secret"}
+        extra = {f"api.renar.app:{only}": "value"}
+        if other is not None:
+            extra[f"api.renar.app:{(names - {only}).pop()}"] = other
+        message = "--publish: set both cf_access_client_id and cf_access_client_secret for api.renar.app, or neither"
+        with pytest.raises(SystemExit, match=message):
+            self._credentials(monkeypatch, extra)
+
     def test_publish_notes_parsing(self, monkeypatch):
         mocks = self._run_build(
             monkeypatch, ["build", "apk", "--split", "--publish", "fixed", "the", "crash"], flet_build=MagicMock()
@@ -1399,6 +1435,73 @@ class TestPublishApks:
         _fake_apks(tmp_path)
         with pytest.raises(SystemExit, match="0.23.0 is already published for android-arm64-v8a .*bump the version"):
             launcher_mod._publish_apks(None, _TARGET, client=self._client(lambda r: httpx.Response(409)))
+
+    def test_publish_sends_cf_access_headers(self, tmp_path, monkeypatch):
+        import httpx
+
+        monkeypatch.chdir(tmp_path)
+        _fake_apks(tmp_path)
+        seen = []
+
+        def handler(request):
+            seen.append(request.headers)
+            return httpx.Response(201, json={})
+
+        target = _TARGET._replace(cf_access_client_id="id.access", cf_access_client_secret="s3cret")
+        launcher_mod._publish_apks(None, target, client=self._client(handler))
+
+        assert len(seen) == 3
+        for headers in seen:
+            assert headers["cf-access-client-id"] == "id.access"
+            assert headers["cf-access-client-secret"] == "s3cret"
+            assert headers["authorization"] == "Bearer tok"
+
+    def test_publish_without_cf_access_pair_sends_no_access_headers(self, tmp_path, monkeypatch):
+        import httpx
+
+        monkeypatch.chdir(tmp_path)
+        _fake_apks(tmp_path)
+        seen = []
+
+        def handler(request):
+            seen.append(request.headers)
+            return httpx.Response(201, json={})
+
+        launcher_mod._publish_apks(None, _TARGET, client=self._client(handler))
+
+        assert len(seen) == 3
+        assert not any("cf-access-client-id" in h or "cf-access-client-secret" in h for h in seen)
+
+    def test_publish_never_logs_the_access_secret(self, tmp_path, monkeypatch, caplog):
+        import logging
+
+        import httpx
+
+        monkeypatch.chdir(tmp_path)
+        _fake_apks(tmp_path)
+        target = _TARGET._replace(cf_access_client_id="id.access", cf_access_client_secret="s3cret-value")
+        with caplog.at_level(logging.DEBUG), pytest.raises(SystemExit) as exc:
+            launcher_mod._publish_apks(None, target, client=self._client(lambda r: httpx.Response(403)))
+        assert "s3cret-value" not in caplog.text and "s3cret-value" not in str(exc.value)
+
+    @pytest.mark.parametrize("status", [302, 403])
+    def test_publish_access_block_message(self, tmp_path, monkeypatch, status):
+        import httpx
+
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setenv("RENAR_BUILD_API_URL", "https://api.renar.app/")
+        _fake_apks(tmp_path)
+        blocked = httpx.Response(status, text="<html>Cloudflare Access login page</html>")
+        calls = iter([httpx.Response(201), blocked])
+        with pytest.raises(SystemExit) as exc:
+            launcher_mod._publish_apks(None, _TARGET, client=self._client(lambda r: next(calls)))
+        message = str(exc.value)
+        assert (
+            f"--publish: Cloudflare Access blocked the upload to api.renar.app (HTTP {status}); "
+            "store the service token in the keyring (see README Build)"
+        ) in message
+        assert "<html>" not in message
+        assert "Already published: android-arm64-v8a." in message
 
     def test_publish_partial_failure_lists_published(self, tmp_path, monkeypatch):
         import httpx

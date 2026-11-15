@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:02.401865
-Revised: 2026/08/24 15:33:01.269836
+Revised: 2026/11/15 02:45:26.081792
 
 Unit tests for views/title/reviews_widget.py — composer visibility gated on
 can_review, own-review edit/delete menu, and non-owner read-only rendering.
@@ -11,11 +11,12 @@ real Flutter runtime) and a MagicMock ApiClient instead of a live backend.
 """
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import flet as ft
+import tests_support_social as social
 
-from api_client import ApiClient
+from api_client import ApiClient, ApiError
 from views.title.reviews_widget import build_reviews
 
 
@@ -50,6 +51,10 @@ def make_review(**overrides) -> dict:
         "created_at": "2026-08-24T00:00:00",
         "updated_at": "2026-08-24T00:00:00",
         "mine": False,
+        "likes": 0,
+        "dislikes": 0,
+        "liked_by_me": False,
+        "disliked_by_me": False,
     }
     base.update(overrides)
     return base
@@ -119,8 +124,13 @@ class TestOwnReviewMenu:
     def test_other_users_review_has_no_edit_delete_controls(self):
         section, *_ = build([make_review(mine=False)], can_review=False)
         menu = tile_menu(section)
-        assert isinstance(menu, ft.Container)
-        assert menu.content is None
+        # an overflow menu to report or block, never edit/delete
+        assert isinstance(menu, ft.PopupMenuButton)
+        assert social.menu_labels(menu) == ["Report", "Block author"]
+
+    def test_own_review_has_no_report_or_block_entry(self):
+        section, *_ = build([make_review(mine=True)], can_review=True)
+        assert not isinstance(tile_menu(section), ft.PopupMenuButton)
 
 
 class TestDeleteAction:
@@ -229,3 +239,193 @@ class TestOpenAuthor:
         with _patch("views.title.reviews_widget.open_user_profile") as mock_open:
             author_container.on_click(None)
             mock_open.assert_called_once_with(page, 77)
+
+
+def actions_row(section: ft.Column, index: int = 0) -> ft.Row:
+    """A review tile's like / dislike / share row: the body Column's last
+    control (header row, text, actions)."""
+    container = reviews_column(section).controls[index]
+    return container.content.controls[1].controls[-1]
+
+
+class TestReactions:
+    def test_every_review_has_like_dislike_and_share(self):
+        """Own and other users' reviews both get the row: pill, pill,
+        spacer, share button."""
+        for mine in (True, False):
+            section, *_ = build([make_review(mine=mine)], can_review=True)
+            like, dislike, _spacer, share = actions_row(section).controls
+            assert (like.tooltip, dislike.tooltip, share.tooltip) == ("Like", "Dislike", "Share")
+
+    def test_counts_and_own_reaction_are_rendered(self):
+        section, *_ = build([make_review(likes=4, dislikes=1, liked_by_me=True)])
+        like, dislike, *_ = actions_row(section).controls
+        assert like.content.controls[1].value == "4"
+        assert like.tooltip == "Unlike"
+        assert dislike.content.controls[1].value == "1"
+
+    def test_like_calls_api_and_repaints_without_refetching(self):
+        """A like goes to like_review, and the tile repaints from local
+        data: the count goes up with no second GET /media/reviews."""
+        section, api, notify, _page = build([make_review(id=42)])
+        actions_row(section).controls[0].on_click(None)
+        api.like_review.assert_called_once_with(42)
+        assert api.reviews.call_count == 1
+        like = actions_row(section).controls[0]
+        assert like.content.controls[1].value == "1"
+        assert like.tooltip == "Unlike"
+        notify.assert_not_called()
+
+    def test_unlike_calls_unlike_review(self):
+        section, api, *_ = build([make_review(id=42, likes=1, liked_by_me=True)])
+        actions_row(section).controls[0].on_click(None)
+        api.unlike_review.assert_called_once_with(42)
+        api.like_review.assert_not_called()
+
+    def test_dislike_and_undislike_call_their_endpoints(self):
+        section, api, *_ = build([make_review(id=42)])
+        actions_row(section).controls[1].on_click(None)
+        api.dislike_review.assert_called_once_with(42)
+        actions_row(section).controls[1].on_click(None)
+        api.undislike_review.assert_called_once_with(42)
+
+    def test_dislike_moves_an_existing_like(self):
+        section, *_ = build([make_review(likes=1, liked_by_me=True)])
+        actions_row(section).controls[1].on_click(None)
+        like, dislike, *_ = actions_row(section).controls
+        assert len(like.content.controls) == 1  # count back to zero: icon only
+        assert dislike.content.controls[1].value == "1"
+
+    def test_reaction_error_is_notified_and_not_applied(self):
+        from api_client import ApiError
+
+        section, api, notify, _page = build([make_review(id=42)])
+        api.like_review.side_effect = ApiError(404, "Not found")
+        actions_row(section).controls[0].on_click(None)
+        notify.assert_called_once_with("Not found", error=True)
+        assert actions_row(section).controls[0].tooltip == "Like"
+
+
+class TestShare:
+    def _section(self, review: dict, **kwargs):
+        api = MagicMock(spec=ApiClient)
+        api.image_src.return_value = None
+        api.reviews.return_value = [review]
+        page = fake_page()
+        section = build_reviews(page, api, MagicMock(), "film", 949, "Heat", **kwargs)
+        return section, api, page
+
+    def test_share_builds_a_card_from_the_review(self):
+        """The share button hands the review to the comment card: its text
+        as the quote, its own grade, its reactions, and a "Film · Review"
+        eyebrow over the title's poster."""
+        review = make_review(
+            text="A genuine masterpiece.", rating=95, likes=3, dislikes=1, name_color="#ff0000", badge="premium"
+        )
+        section, api, page = self._section(review, poster_url="/p.jpg", kind="Film")
+        with patch("views.title.reviews_widget.share_comment_card") as share:
+            actions_row(section).controls[-1].on_click(None)
+        share.assert_called_once_with(
+            page,
+            api,
+            title="Heat",
+            poster_url="/p.jpg",
+            comment_text="A genuine masterpiece.",
+            author_name="alice",
+            author_avatar=None,
+            author_ring_color=None,
+            author_name_color="#ff0000",
+            author_badge="premium",
+            author_rating=95,
+            created_at="2026-08-24",
+            likes=3,
+            dislikes=1,
+            kind="Film · Review",
+        )
+
+    def test_share_without_kind_uses_plain_review_eyebrow(self):
+        section, _api, _page = self._section(make_review())
+        with patch("views.title.reviews_widget.share_comment_card") as share:
+            actions_row(section).controls[-1].on_click(None)
+        assert share.call_args.kwargs["kind"] == "Review"
+        assert share.call_args.kwargs["poster_url"] is None
+
+
+def build_with_dialogs(reviews: list):
+    """Like `build`, on a page that records dialogs and snackbars."""
+    api = MagicMock(spec=ApiClient)
+    api.image_src.return_value = None
+    api.reviews.return_value = reviews
+    notify = MagicMock()
+    page = social.fake_page()
+    section = build_reviews(page, api, notify, "film", 949, "Heat")
+    return section, api, notify, page
+
+
+class TestReportToggle:
+    def test_report_calls_api_flips_state_and_repaints_without_refetching(self):
+        section, api, notify, _page = build([make_review(id=42, reported_by_me=False)])
+        social.menu_item(tile_menu(section), "Report").on_click(None)
+        api.report_review.assert_called_once_with(42)
+        notify.assert_called_once_with("Review reported")
+        menu = tile_menu(section)
+        assert social.menu_labels(menu)[0] == "Unreport"
+        assert menu.icon_color == ft.Colors.ERROR
+        assert api.reviews.call_count == 1
+
+    def test_unreport_calls_api_and_notifies_report_removed(self):
+        section, api, notify, _page = build([make_review(id=42, reported_by_me=True)])
+        menu = tile_menu(section)
+        assert menu.icon_color == ft.Colors.ERROR
+        social.menu_item(menu, "Unreport").on_click(None)
+        api.unreport_review.assert_called_once_with(42)
+        notify.assert_called_once_with("Report removed")
+        assert social.menu_labels(tile_menu(section))[0] == "Report"
+
+    def test_review_without_the_flag_reads_as_unreported(self):
+        """A backend older than review reports doesn't send `reported_by_me`."""
+        section, *_ = build([make_review()])
+        menu = tile_menu(section)
+        assert social.menu_labels(menu)[0] == "Report"
+        assert menu.icon_color == ft.Colors.ON_SURFACE_VARIANT
+
+    def test_report_error_is_notified_and_not_applied(self):
+        section, api, notify, _page = build([make_review(id=42)])
+        api.report_review.side_effect = ApiError(400, "You can't report your own review")
+        social.menu_item(tile_menu(section), "Report").on_click(None)
+        notify.assert_called_once_with("You can't report your own review", error=True)
+        assert social.menu_labels(tile_menu(section))[0] == "Report"
+
+
+class TestBlockAuthor:
+    def test_block_author_asks_for_confirmation_first(self):
+        section, api, _notify, page = build_with_dialogs([make_review(user_id=7, username="bob")])
+        social.menu_item(tile_menu(section), "Block author").on_click(None)
+        assert social.alert_dialogs(page)[0].title.value == "Block bob?"
+        api.block_user.assert_not_called()
+
+    def test_confirming_blocks_the_author_and_reloads_the_reviews(self):
+        section, api, _notify, page = build_with_dialogs([make_review(user_id=7, username="bob")])
+        social.menu_item(tile_menu(section), "Block author").on_click(None)
+        api.reviews.return_value = []  # the server now hides bob's review
+        social.alert_dialogs(page)[0].actions[1].on_click(None)
+        api.block_user.assert_called_once_with(7)
+        assert api.reviews.call_count == 2
+        assert social.snackbar_texts(page) == ["bob blocked"]
+        assert reviews_column(section).controls[0].value == "No reviews yet"
+
+    def test_cancel_blocks_nobody_and_reloads_nothing(self):
+        section, api, _notify, page = build_with_dialogs([make_review(user_id=7)])
+        social.menu_item(tile_menu(section), "Block author").on_click(None)
+        social.alert_dialogs(page)[0].actions[0].on_click(None)
+        api.block_user.assert_not_called()
+        assert api.reviews.call_count == 1
+
+    def test_block_error_is_shown_and_the_list_is_left_alone(self):
+        section, api, _notify, page = build_with_dialogs([make_review(user_id=7)])
+        api.block_user.side_effect = ApiError(404, "User not found")
+        social.menu_item(tile_menu(section), "Block author").on_click(None)
+        social.alert_dialogs(page)[0].actions[1].on_click(None)
+        assert social.snackbar_texts(page) == ["User not found"]
+        assert api.reviews.call_count == 1
+        assert isinstance(tile_menu(section), ft.PopupMenuButton)

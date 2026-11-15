@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:02.025136
-Revised: 2026/08/24 12:40:02.025136
+Revised: 2026/11/15 02:45:22.456565
 
 Reviews section for the title page: longer, considered write-ups distinct
 from the casual Comments thread. The composer is only shown to whitelisted
 reviewers (see api.me()'s can_review flag) — everyone else still sees the
 list read-only, no explanatory message for the missing composer (silent
-hiding, matching how other gated features in this app behave).
+hiding, matching how other gated features in this app behave). Someone
+else's review can be reported for moderation, or its author blocked.
 """
 
 import logging
@@ -18,14 +19,14 @@ import flet as ft
 from api_client import ApiClient, log_api_failure
 from branding import avatar, username_controls
 from i18n import tr
+from share import share_comment_card
+from views.social.block_action import block_menu_item, confirm_block
+from views.social.report_action import ReportCalls, report_menu_item, toggle_report
 from views.title.rating_widget import build_rating_gauge
+from views.title.reactions import ReactionCalls, action_button, build_reaction_pills
 from views.ui import loading_row, open_user_profile, run_action
 
 _log = logging.getLogger(__name__)
-
-
-def _action_button(**kwargs) -> ft.IconButton:
-    return ft.IconButton(icon_size=18, width=32, height=32, padding=4, **kwargs)
 
 
 def _open_composer(
@@ -101,8 +102,13 @@ def build_reviews(
     tmdb_id: int | None,
     title: str,
     can_review: bool = False,
+    poster_url: str | None = None,
+    kind: str | None = None,
 ) -> ft.Column:
+    """`poster_url` and `kind` (e.g. "Film") only feed the share card."""
     _ = tr(page)
+    reactions = ReactionCalls(api.like_review, api.unlike_review, api.dislike_review, api.undislike_review)
+    report_calls = ReportCalls(api.report_review, api.unreport_review, _("Review reported"))
     reviews_column = ft.Column(spacing=0)
     latest_reviews: list = []
     composer_row = ft.Row(visible=False)
@@ -124,11 +130,50 @@ def build_reviews(
         def do_edit(e, rv=rv):
             _open_composer(page, api, notify, media_type, tmdb_id, title, load_reviews, existing=rv)
 
+        def report(e, rv=rv):
+            toggle_report(page, api, notify, _, report_calls, rv, on_changed=rerender_reviews)
+
+        def block_author(e, rv=rv):
+            # reload, not repaint: the server drops their reviews
+            confirm_block(page, api, rv["user_id"], rv.get("username") or "?", on_done=load_reviews)
+
+        def share(e, rv=rv):
+            # the comment card with the review as its quote: same author
+            # block, and the review's own grade in the personal-grade pill
+            share_comment_card(
+                page,
+                api,
+                title=title,
+                poster_url=poster_url,
+                comment_text=rv["text"],
+                author_name=rv.get("username") or "?",
+                author_avatar=rv.get("avatar"),
+                author_ring_color=rv.get("ring_color"),
+                author_name_color=rv.get("name_color"),
+                author_badge=rv.get("badge"),
+                author_rating=rv.get("rating"),
+                created_at=rv["created_at"][:10],
+                likes=rv.get("likes") or 0,
+                dislikes=rv.get("dislikes") or 0,
+                kind=f"{kind} · {_('Review')}" if kind else _("Review"),
+            )
+
+        like_pill, dislike_pill = build_reaction_pills(page, api, notify, _, rv, reactions, rerender_reviews)
+        actions = ft.Row(
+            [
+                like_pill,
+                dislike_pill,
+                ft.Container(expand=True),
+                action_button(icon=ft.Icons.SHARE_OUTLINED, tooltip=_("Share"), on_click=share),
+            ],
+            spacing=2,
+        )
+
         if rv["mine"]:
             menu = ft.Row(
                 [
-                    _action_button(icon=ft.Icons.EDIT_OUTLINED, tooltip=_("Edit"), on_click=do_edit),
-                    _action_button(
+                    action_button(icon=ft.Icons.EDIT_OUTLINED, tooltip=_("Edit"), on_click=do_edit),
+                    action_button(
                         icon=ft.Icons.DELETE_OUTLINE,
                         icon_color=ft.Colors.ERROR,
                         tooltip=_("Delete"),
@@ -138,7 +183,13 @@ def build_reviews(
                 spacing=0,
             )
         else:
-            menu = ft.Container()
+            reported = rv.get("reported_by_me", False)
+            menu = ft.PopupMenuButton(
+                icon=ft.Icons.MORE_VERT,
+                icon_color=ft.Colors.ERROR if reported else ft.Colors.ON_SURFACE_VARIANT,
+                icon_size=18,
+                items=[report_menu_item(_, rv, report), block_menu_item(_("Block author"), block_author)],
+            )
 
         body = [
             ft.Row(
@@ -160,6 +211,7 @@ def build_reviews(
                 spacing=8,
             ),
             ft.Text(rv["text"], size=14, color=ft.Colors.ON_SURFACE),
+            actions,
         ]
         row = ft.Row(
             [

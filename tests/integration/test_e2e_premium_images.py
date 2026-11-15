@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 17:20:26.623708
-Revised: 2026/09/05 17:20:26.623708
+Revised: 2026/11/15 17:59:39.755797
 
 E2E coverage for Premium's custom poster/backdrop/episode-still pickers
 (views/title/image_pickers.py's `open_poster_picker`/`open_backdrop_picker`/
@@ -64,6 +64,24 @@ import pytest
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
 _PASSWORD = "IntegrationTest123!"
+
+
+# The picker's alternates come from TMDB over the network, and saving a pick is
+# a round trip of its own: fixed 2 s waits for both failed about one full-suite
+# run in two.
+_PICKER_LOAD_MS = 4000
+_SAVE_TIMEOUT_MS = 10000
+
+
+def _poll(page, fetch, ready):
+    """Fetch until `ready(result)` or the save timeout; returns the last result."""
+    waited = 0
+    while True:
+        result = fetch()
+        if ready(result) or waited >= _SAVE_TIMEOUT_MS:
+            return result
+        page.wait_for_timeout(500)
+        waited += 500
 
 
 def _fill(page, x, y, text):
@@ -143,11 +161,13 @@ def test_pick_alternate_poster_persists(page, live_web_with_tmdb, live_backend_w
     assert before["custom_poster_url"] is None
 
     page.mouse.click(105, 272)  # poster edit button (bottom-right corner of the poster art)
-    page.wait_for_timeout(2000)
+    page.wait_for_timeout(_PICKER_LOAD_MS)
     page.mouse.click(576, 353)  # 2nd poster tile (computed grid position — see module docstring)
-    page.wait_for_timeout(2000)
-
-    after = httpx.get(f"{live_backend}/media", headers=auth_headers, timeout=10).json()[0]
+    after = _poll(
+        page,
+        lambda: httpx.get(f"{live_backend}/media", headers=auth_headers, timeout=10).json()[0],
+        lambda entry: entry["custom_poster_url"] is not None,
+    )
     assert after["id"] == item_id
     assert after["custom_poster_url"] is not None, "expected a custom_poster_url after picking an alternate poster"
 
@@ -169,11 +189,13 @@ def test_pick_alternate_backdrop_persists(page, live_web_with_tmdb, live_backend
     assert before["custom_backdrop_url"] is None
 
     page.mouse.click(1242, 94)  # backdrop edit button (top-right corner of the backdrop banner)
-    page.wait_for_timeout(2000)
+    page.wait_for_timeout(_PICKER_LOAD_MS)
     page.mouse.click(654, 353)  # 2nd backdrop tile (computed grid position — see module docstring)
-    page.wait_for_timeout(2000)
-
-    after = httpx.get(f"{live_backend}/media", headers=auth_headers, timeout=10).json()[0]
+    after = _poll(
+        page,
+        lambda: httpx.get(f"{live_backend}/media", headers=auth_headers, timeout=10).json()[0],
+        lambda entry: entry["custom_backdrop_url"] is not None,
+    )
     assert after["id"] == item_id
     assert after["custom_backdrop_url"] is not None, (
         "expected a custom_backdrop_url after picking an alternate backdrop"
@@ -230,10 +252,12 @@ def test_pick_alternate_episode_still_persists(page, live_web_with_tmdb, live_ba
     page.wait_for_timeout(3000)
 
     page.mouse.click(1242, 94)  # still edit button (same corner as the backdrop banner's)
-    page.wait_for_timeout(2000)
+    page.wait_for_timeout(_PICKER_LOAD_MS)
     page.mouse.click(654, 353)  # 2nd still tile (computed grid position — see module docstring)
-    page.wait_for_timeout(2000)
-
-    after = httpx.get(f"{live_backend}/media/{item_id}/episodes", headers=auth_headers, timeout=10).json()
+    after = _poll(
+        page,
+        lambda: httpx.get(f"{live_backend}/media/{item_id}/episodes", headers=auth_headers, timeout=10).json(),
+        lambda data: any((s["season"], s["episode"]) == (1, 1) for s in data["custom_stills"]),
+    )
     stills = {(s["season"], s["episode"]) for s in after["custom_stills"]}
     assert (1, 1) in stills, f"expected a custom still recorded for S01E01, got: {after['custom_stills']!r}"

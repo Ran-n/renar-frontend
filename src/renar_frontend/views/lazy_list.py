@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/08/20 10:40:43.569772
+Revised: 2026/11/15 17:10:28.794605
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -11,6 +11,7 @@ appends the next chunk when the user scrolls near the bottom — posters are
 loaded by the client directly from their URL, not fetched by this code.
 """
 
+import asyncio
 import logging
 import threading
 from contextlib import suppress
@@ -22,7 +23,10 @@ from i18n import tr
 
 _log = logging.getLogger(__name__)
 
-CHUNK_SIZE = 30
+# Rows built and sent per step. Sending a step holds the event loop, so this
+# bounds the longest pause while a list fills: 30 poster tiles took 70 ms on a
+# desktop and several times that on a phone.
+CHUNK_SIZE = 15
 _PRELOAD_PX = 900  # start building the next chunk this far above the bottom
 
 # Conservative lower bound on a single grid/list row's height, used to size
@@ -33,6 +37,44 @@ _PRELOAD_PX = 900  # start building the next chunk this far above the bottom
 # fetching posters for) twice the rows a screen can actually show. For a
 # GridView this is a per-row estimate, not per-item — see runs_count below.
 _MIN_ROW_PX = 60
+
+
+def isolate(control: ft.Control) -> ft.Control:
+    """Mark `control` as its own update boundary and return it.
+
+    `page.update()` re-diffs every control on the screen, on the event loop,
+    so its cost grows with the list: with a few hundred rows each update took
+    long enough to stall taps and scrolling on a phone. Flet skips the inside
+    of an isolated control when a parent updates, so a row marked here costs
+    one comparison instead of its whole subtree.
+
+    The flip side: a change made inside the row after it is on screen only
+    reaches the client through the row's (or the changed control's) own
+    `update()`, never through `page.update()`.
+    """
+    control._isolated = True
+    return control
+
+
+def update_with_row(page: ft.Page, control: ft.Control) -> None:
+    """`page.update()` that also reaches `control` when it sits inside an
+    isolated row (see `isolate`), where a page update alone stops short.
+
+    For a row's own callbacks (pass the row), and for code that changes a
+    control it was handed without knowing where it lives: a button's busy
+    state, an icon swapped after a request.
+    """
+    ancestor = control
+    while ancestor is not None and ancestor is not page and not isinstance(ancestor, ft.BasePage):
+        if ancestor.is_isolated():
+            # Still on screen? A re-rendered list has already dropped the row,
+            # and a control the session doesn't hold can't be updated.
+            index = getattr(getattr(page, "session", None), "index", None)
+            if index is not None and index.get(control._i) is control:
+                control.update()
+            break
+        ancestor = ancestor.parent
+    page.update()
 
 
 def _commit(page: ft.Page, mutate) -> None:
@@ -58,12 +100,114 @@ def _commit(page: ft.Page, mutate) -> None:
     with its own tile before the first one was ever removed from
     `column.controls` — orphaning it on screen permanently, alongside
     whatever tile/end-of-list state a later cycle correctly settled into.
+
+    Called on the loop itself, `mutate` just runs: waiting there for a task
+    the same loop has to run would never return.
     """
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        pass  # a worker thread: hand it to the loop below
+    else:
+        mutate()
+        return
 
     async def _run():
         mutate()
 
     page.run_task(_run).result()
+
+
+def cancel_fill(column: ft.Column | ft.GridView) -> None:
+    """Stop any fill still appending rows to `column`.
+
+    Call it before putting something else there (a loading row, an error):
+    a fill's worker checks the generation before each append and gives up.
+    """
+    column._lazy_generation = getattr(column, "_lazy_generation", 0) + 1
+
+
+# Rows `fill_progressively` puts on screen at once, and per later step. A row
+# here is a full interactive one (an episode with its buttons), several times
+# the cost of a poster tile, so the steps are smaller than CHUNK_SIZE.
+PROGRESSIVE_FIRST = 20
+PROGRESSIVE_STEP = 20
+
+
+def fill_progressively(
+    page: ft.Page,
+    column: ft.Column,
+    items: list[dict],
+    row_builder,
+    *,
+    first: int = PROGRESSIVE_FIRST,
+    step: int = PROGRESSIVE_STEP,
+) -> None:
+    """Fill a Column that is not itself the scrollable (so `fill_chunked`'s
+    scroll trigger can't drive it) with every row of `items`, a step at a
+    time.
+
+    The first `first` rows are set on the column right away, for the caller
+    to send with its own `page.update()` as it did when it set them all. The
+    rest follow from a worker thread, one step per turn of the event loop:
+    the whole list still arrives within a moment, but sending a season of
+    hundreds of rows no longer holds the loop (and every tap) in one block.
+
+    Pass `first=len(items)` when everything must be there at once, e.g.
+    before restoring a scroll offset. Rows are isolated, like `fill_chunked`'s.
+    """
+    generation = getattr(column, "_lazy_generation", 0) + 1
+    column._lazy_generation = generation
+    column.controls = [isolate(row_builder(it)) for it in items[:first]]
+    rest = items[first:]
+    if not rest:
+        return
+
+    def append_rest():
+        for start in range(0, len(rest), step):
+            if column._lazy_generation != generation:
+                return  # the column was refilled (another season) meanwhile
+            rows = [isolate(row_builder(it)) for it in rest[start : start + step]]
+
+            def _apply(rows=rows):
+                if column._lazy_generation != generation:
+                    return
+                column.controls.extend(rows)
+                page.update()
+
+            _commit(page, _apply)
+
+    page.run_thread(append_rest)
+
+
+def replace_row(page: ft.Page, column: ft.Column | ft.GridView, index: int, item: dict) -> bool:
+    """Rebuild the row of `items[index]` in a list `fill_chunked` filled,
+    leaving every other row (and the scroll position) alone.
+
+    For an action that changes one item: re-rendering the whole list for it
+    rebuilt and re-sent every row on screen, a visible stall on a phone.
+
+    Returns False when the row can't be swapped in place (the list was
+    refilled, or is mid-append) — the caller then re-renders as before.
+    """
+    fill = getattr(column, "_lazy_fill", None)
+    if fill is None or fill["generation"] != column._lazy_generation:
+        return False
+    if index >= fill["next_index"][0]:
+        return True  # not built yet: it will be, from the already-updated item
+    row = isolate(fill["row_builder"](item))
+    done = [False]
+
+    def _apply():
+        position = fill["prefix_len"] + index
+        if column._lazy_generation != fill["generation"] or position >= len(column.controls):
+            return
+        column.controls[position] = row
+        page.update()
+        done[0] = True
+
+    _commit(page, _apply)
+    return done[0]
 
 
 def _default_loading_tile(page: ft.Page) -> ft.Control:
@@ -131,6 +275,27 @@ def _gridview_columns(column: ft.Column | ft.GridView, page: ft.Page) -> int:
     # dimensions) — floor division on floats still returns a float even at an
     # integer value, and _row_filler's range() call needs a real int.
     return max(1, int(-(-(available + spacing) // (max_extent + spacing))))  # ceil division
+
+
+# Share of a grid cell's computed height the fill estimate counts on. The cell
+# width is taken from the full page width, ignoring paddings and spacing, so
+# real cells are a little shorter than computed.
+_GRID_ROW_SAFETY = 0.75
+
+
+def _estimated_row_px(column: ft.Column | ft.GridView, page: ft.Page, grid_columns: int) -> float:
+    """Lower bound on one row's height, for sizing the initial fill.
+
+    A Column row is at least `_MIN_ROW_PX`. A GridView cell's height follows
+    from its width and `child_aspect_ratio`, and poster cells are several
+    times taller than that floor: assuming 60px for them built (and sent to
+    the client) three to four times the tiles a screen needs, on every render.
+    """
+    aspect = getattr(column, "child_aspect_ratio", None)
+    if grid_columns < 1 or not aspect:
+        return _MIN_ROW_PX
+    cell_width = (page.width or 480) / grid_columns
+    return max(_MIN_ROW_PX, cell_width / aspect * _GRID_ROW_SAFETY)
 
 
 def _row_filler(next_index: int, columns: int) -> list[ft.Control]:
@@ -233,6 +398,13 @@ def fill_chunked(
     end_tile_added = [False]
     loading_tile = [None]  # the in-flight "Loading more…" tile, while one is showing
     grid_columns = _gridview_columns(column, page)  # 0 for a plain Column — no row to pad
+    # what `replace_row` needs to find and rebuild one row of this fill
+    column._lazy_fill = {
+        "generation": generation,
+        "prefix_len": len(prefix or []),
+        "row_builder": row_builder,
+        "next_index": next_index,
+    }
 
     def append_next():
         if not lock.acquire(blocking=False):
@@ -281,7 +453,7 @@ def fill_chunked(
                 # is not marked consumed and the next scroll retries it
                 for it in batch:
                     try:
-                        rows.append(row_builder(it))
+                        rows.append(isolate(row_builder(it)))
                     except Exception:
                         _log.error("row_builder raised for item %r", it, exc_info=True)
                 if column._lazy_generation != generation:
@@ -331,15 +503,16 @@ def fill_chunked(
     # Load chunks until the list must overflow the viewport (estimated with a
     # conservative row height), so scrolling — the only trigger for further
     # chunks — is guaranteed to be possible on tall windows. A GridView packs
-    # `runs_count` items per row, so its per-item footprint is a fraction of
-    # a Column row's — divide the count into rows first or this estimate
-    # comes out several times too tall and stops loading before the viewport
-    # is actually full.
-    runs_count = getattr(column, "runs_count", None) or 1
+    # several items per row, so its per-item footprint is a fraction of a
+    # Column row's — divide the count into rows first or this estimate comes
+    # out several times too tall and stops loading before the viewport is
+    # actually full.
+    runs_count = max(1, grid_columns)
+    row_px = _estimated_row_px(column, page, grid_columns)
     overflow_px = (page.height or 850) + _PRELOAD_PX
 
     def _estimated_height(loaded_count: int) -> float:
-        return -(-loaded_count // runs_count) * _MIN_ROW_PX  # ceil division
+        return -(-loaded_count // runs_count) * row_px  # ceil division
 
     def _fill_until_overflow(min_chunks: int = 0):
         # `min_chunks` forces at least that many chunks regardless of the

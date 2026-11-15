@@ -1,0 +1,489 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/11/14 00:22:44.925444
+Revised: 2026/11/14 22:43:31.775460
+
+Unit tests for views/stats/diary_view.py — the watch log: day headers, row
+content, opening an entry, the type and date filters with their
+persistence, paging on scroll, and the empty and error states. Fake Page
+(synchronous run_thread/run_task, lazy_list's _commit applied inline) and a
+MagicMock ApiClient; SharedPreferences is an in-memory stand-in.
+"""
+
+import asyncio
+from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+import flet as ft
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from api_client import ApiClient, ApiError
+from media_labels import format_date
+from views.stats import diary_view as diary_module
+from views.stats.diary_view import (
+    PAGE_SIZE,
+    diary_view,
+    entry_day,
+    load_diary_filters,
+    local_utc_offset_minutes,
+    mark_day_starts,
+    range_utc_offsets,
+    save_diary_filters,
+)
+
+
+def _id(s):
+    """Identity translator — returns the English source string unchanged."""
+    return s
+
+
+class _MemoryPrefs:
+    store: dict = {}
+
+    async def get(self, key):
+        return self.store.get(key)
+
+    async def set(self, key, value):
+        self.store[key] = value
+
+
+@pytest.fixture(autouse=True)
+def memory_prefs(monkeypatch):
+    _MemoryPrefs.store = {}
+    monkeypatch.setattr(diary_module.ft, "SharedPreferences", _MemoryPrefs)
+    # fill_chunked commits through the page's event loop; apply inline here
+    monkeypatch.setattr("views.lazy_list._commit", lambda page, mutate: mutate())
+    return _MemoryPrefs.store
+
+
+def fake_page() -> SimpleNamespace:
+    session: dict = {}
+    page = SimpleNamespace()
+    page._renar_lang = "en"
+    page.theme_mode = ft.ThemeMode.DARK
+    page.width = 480
+    page.height = 850
+    page.update = lambda: None
+    page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+    page.run_task = lambda fn, *a, **k: asyncio.run(fn(*a, **k))
+    page.session = SimpleNamespace(store=SimpleNamespace(set=session.__setitem__, get=session.get))
+    page._session = session
+    page.navigated = []
+    page.navigate = page.navigated.append
+    page.views = []
+    page.dialogs = []
+    page.show_dialog = page.dialogs.append
+    return page
+
+
+def make_entry(**overrides) -> dict:
+    base = {
+        "type": "episode",
+        "item_id": 3,
+        "title_id": 9,
+        "tmdb_id": 70523,
+        "media_type": "tv_show",
+        "title": "Dark",
+        "poster_url": None,
+        "watched_at": "2026-05-10T12:00:00+00:00",
+        "rating": None,
+        "season": 1,
+        "episode": 2,
+        "episode_name": "Lies",
+    }
+    base.update(overrides)
+    return base
+
+
+def make_film(**overrides) -> dict:
+    return make_entry(
+        **{
+            "type": "film",
+            "item_id": 4,
+            "tmdb_id": 949,
+            "media_type": "film",
+            "title": "Heat",
+            "season": None,
+            "episode": None,
+            "episode_name": None,
+        }
+        | overrides
+    )
+
+
+def build(pages: list[list[dict]] | None = None, user: dict | None = None, user_id: int = 7):
+    """Build the view; `pages` are the successive GET /diary results."""
+    api = MagicMock(spec=ApiClient)
+    api.user_id = user_id
+    api.image_src.return_value = None
+    api.poster_src.return_value = None
+    api.me.return_value = user or {"is_premium": False}
+    api.diary.side_effect = list(pages if pages is not None else [[]])
+    page = fake_page()
+    view = diary_view(page, api)
+    return view, api, page
+
+
+def chips(view: ft.View) -> list[ft.Container]:
+    return view.controls[0].content.controls[:3]
+
+
+def date_controls(view: ft.View):
+    return view.controls[1].controls
+
+
+def rows(view: ft.View) -> list[ft.Control]:
+    return view.controls[2].controls
+
+
+def texts(control) -> list[str]:
+    """Every Text value under `control`, depth first."""
+    found = []
+    if isinstance(control, ft.Text):
+        found.append(control.value)
+    content = getattr(control, "content", None)
+    if content is not None:
+        found += texts(content)
+    for child in getattr(control, "controls", None) or []:
+        found += texts(child)
+    return found
+
+
+class TestPureHelpers:
+    def test_entry_day_is_the_local_day_of_the_utc_stamp(self):
+        stamp = "2026-05-10T12:00:00+00:00"
+        assert entry_day({"watched_at": stamp}) == datetime.fromisoformat(stamp).astimezone().date()
+
+    def test_local_utc_offset_matches_the_offset_entry_day_uses(self):
+        """The filter and the day headers must cut days at the same local
+        midnight (regression: the filter used UTC days, the headers local
+        ones, so a watch just after local midnight fell out of its day)."""
+        now = datetime.now().astimezone()
+        assert local_utc_offset_minutes() == round(now.utcoffset().total_seconds() / 60)
+
+    @pytest.mark.parametrize("hours", [-3, 0, 2, 5.75])
+    def test_local_utc_offset_is_whole_minutes_east_of_utc(self, monkeypatch, hours):
+        zone = timezone(timedelta(hours=hours))
+
+        class FakeDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 5, 10, 12, 0, tzinfo=zone)
+
+            def astimezone(self, tz=None):
+                return self  # this device's zone is `zone`
+
+        monkeypatch.setattr("views.stats.diary_view.datetime", FakeDatetime)
+        assert local_utc_offset_minutes() == round(hours * 60)
+
+    def test_range_offsets_follow_a_clock_change_inside_the_range(self, monkeypatch):
+        """Regression: one offset (today's) was sent for both ends, so a
+        range crossing a daylight-saving change was cut an hour off at its
+        far end. Here the device is on UTC+2 until 25 Oct 2026, UTC+1 after."""
+        change = datetime(2026, 10, 25, 3, 0)
+
+        class FakeDatetime(datetime):
+            def astimezone(self, tz=None):
+                hours = 2 if self.replace(tzinfo=None) < change else 1
+                return self.replace(tzinfo=timezone(timedelta(hours=hours)))
+
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 11, 14, 12, 0)
+
+            @classmethod
+            def combine(cls, day, at):
+                return cls(day.year, day.month, day.day, at.hour, at.minute)
+
+        monkeypatch.setattr("views.stats.diary_view.datetime", FakeDatetime)
+        # 24 Oct opens at UTC+2; 26 Oct closes (midnight of the 27th) at UTC+1
+        assert range_utc_offsets(date(2026, 10, 24), date(2026, 10, 26)) == (120, 60)
+        assert range_utc_offsets(date(2026, 10, 24), date(2026, 10, 24)) == (120, 120)
+        assert range_utc_offsets(date(2026, 10, 25), date(2026, 10, 25)) == (120, 60)  # the 25-hour day itself
+        # a missing bound falls back to the offset in force now
+        assert range_utc_offsets(None, None) == (60, 60)
+        assert range_utc_offsets(date(2026, 10, 1), None) == (120, 60)
+
+    def test_mark_day_starts_flags_only_the_first_entry_of_each_day(self):
+        entries = [
+            make_entry(watched_at="2026-05-10T12:00:00+00:00"),
+            make_entry(watched_at="2026-05-10T11:00:00+00:00"),
+            make_entry(watched_at="2026-05-08T12:00:00+00:00"),
+        ]
+        last = mark_day_starts(entries, None)
+        assert [e["_day"] is not None for e in entries] == [True, False, True]
+        assert last == entry_day(entries[-1])
+
+    def test_mark_day_starts_continues_a_day_across_pages(self):
+        """The first entry of a page gets no header when the previous page
+        ended on the same day."""
+        first = [make_entry(watched_at="2026-05-10T12:00:00+00:00")]
+        second = [make_entry(watched_at="2026-05-10T11:00:00+00:00")]
+        last = mark_day_starts(first, None)
+        mark_day_starts(second, last)
+        assert second[0]["_day"] is None
+
+    @pytest.mark.property
+    @given(days=st.lists(st.integers(min_value=1, max_value=28), max_size=30), split=st.integers(0, 30))
+    def test_headers_equal_distinct_day_runs_however_pages_split(self, days, split):
+        """One header per run of same-day entries, wherever the page breaks."""
+        entries = [make_entry(watched_at=f"2026-05-{d:02d}T12:00:00+00:00") for d in sorted(days, reverse=True)]
+        split = min(split, len(entries))
+        last = mark_day_starts(entries[:split], None)
+        mark_day_starts(entries[split:], last)
+        assert sum(e["_day"] is not None for e in entries) == len(set(days))
+
+
+class TestRendering:
+    def test_route_and_title(self):
+        view, *_ = build()
+        assert view.route == "/stats/diary"
+        assert view.appbar.title.value == "Diary"
+
+    def test_empty_diary_shows_empty_state(self):
+        view, *_ = build([[]])
+        assert texts(rows(view)[0]) == ["Nothing watched yet"]
+
+    def test_episode_row_shows_show_label_name_and_day_header(self):
+        view, *_ = build([[make_entry()]])
+        assert texts(rows(view)[0])[:3] == [format_date(entry_day(make_entry()), _id), "Dark", "1×02 · Lies"]
+
+    def test_episode_without_a_name_shows_only_its_label(self):
+        view, *_ = build([[make_entry(episode_name=None)]])
+        assert "1×02" in texts(rows(view)[0])
+
+    def test_film_row_says_film(self):
+        view, *_ = build([[make_film()]])
+        assert texts(rows(view)[0])[1:3] == ["Heat", "Film"]
+
+    def test_second_entry_of_a_day_has_no_header(self):
+        view, *_ = build([[make_entry(), make_film(watched_at="2026-05-10T11:00:00+00:00")]])
+        assert isinstance(rows(view)[0], ft.Column)  # header + row
+        assert isinstance(rows(view)[1], ft.Container)  # bare row
+
+    def test_rating_chip_only_when_rated(self):
+        view, *_ = build([[make_entry(rating=87), make_entry(watched_at="2026-05-09T12:00:00+00:00")]])
+        assert "87" in texts(rows(view)[0])
+        assert not any(t.isdigit() for t in texts(rows(view)[1])[1:])
+
+    def test_premium_episode_label_style_is_used(self):
+        view, *_ = build([[make_entry()]], user={"is_premium": True, "episode_label_style": "literal"})
+        assert "S01E02 · Lies" in texts(rows(view)[0])
+
+    def test_me_failure_falls_back_to_the_default_label_style(self, caplog):
+        api = MagicMock(spec=ApiClient)
+        api.user_id = 7
+        api.poster_src.return_value = None
+        api.me.side_effect = OSError("down")
+        api.diary.side_effect = [[make_entry()]]
+        with caplog.at_level("WARNING"):
+            view = diary_view(fake_page(), api)
+        assert "1×02 · Lies" in texts(rows(view)[0])
+        assert "could not load the episode label style" in caplog.text
+
+
+class TestOpening:
+    def _row_container(self, control):
+        return control.controls[1] if isinstance(control, ft.Column) else control
+
+    def test_episode_opens_the_episode_page_with_a_way_back(self):
+        view, _api, page = build([[make_entry()]])
+        self._row_container(rows(view)[0]).on_click(None)
+        assert page.navigated == ["/episode"]
+        assert page._session["episode_ctx"] == {
+            "tmdb_id": 70523,
+            "item_id": 3,
+            "show_title": "Dark",
+            "show_poster_url": None,
+            "season": 1,
+            "episode": 2,
+            "back": "/stats/diary",
+        }
+
+    def test_film_opens_the_title_page(self):
+        view, _api, page = build([[make_film()]])
+        self._row_container(rows(view)[0]).on_click(None)
+        assert page.navigated == ["/title"]
+        assert page._session["title_ctx"] == {"item_id": 4, "back": "/stats/diary"}
+
+    def test_episode_of_a_show_without_tmdb_id_opens_the_title_page(self):
+        """The episode page needs a TMDB id; without one the show's own
+        page is the closest thing."""
+        view, _api, page = build([[make_entry(tmdb_id=None)]])
+        self._row_container(rows(view)[0]).on_click(None)
+        assert page.navigated == ["/title"]
+
+
+class TestFilters:
+    def test_first_fetch_is_unfiltered_page_one(self):
+        _view, api, _page = build()
+        api.diary.assert_called_once_with(
+            page=1,
+            page_size=PAGE_SIZE,
+            kind=None,
+            since=None,
+            until=None,
+            lang="en",
+            utc_offset=local_utc_offset_minutes(),
+            utc_offset_to=local_utc_offset_minutes(),
+        )
+
+    def test_type_chip_refetches_and_persists(self, memory_prefs):
+        view, api, _page = build([[], []])
+        chips(view)[1].on_click(None)  # Films
+        assert api.diary.call_args.kwargs["kind"] == "film"
+        assert memory_prefs["renar.diary.filter_type.7"] == "film"
+        assert texts(rows(view)[0]) == ["Nothing watched matches these filters"]
+
+    def test_saved_filters_apply_to_the_first_fetch(self, memory_prefs):
+        memory_prefs.update({
+            "renar.diary.filter_type.7": "episode",
+            "renar.diary.filter_from.7": "2026-05-01",
+            "renar.diary.filter_to.7": "2026-05-31",
+        })
+        view, api, _page = build()
+        api.diary.assert_called_once_with(
+            page=1,
+            page_size=PAGE_SIZE,
+            kind="episode",
+            since=date(2026, 5, 1),
+            until=date(2026, 5, 31),
+            lang="en",
+            utc_offset=local_utc_offset_minutes(date(2026, 5, 1)),
+            utc_offset_to=local_utc_offset_minutes(date(2026, 6, 1)),
+        )
+        from_button, to_button, clear_button = date_controls(view)
+        assert from_button.content.value == "01 May 2026"
+        assert to_button.content.value == "31 May 2026"
+        assert clear_button.visible is True
+
+    def test_saved_filters_are_per_account(self, memory_prefs):
+        memory_prefs["renar.diary.filter_type.8"] = "film"
+        _view, api, _page = build(user_id=7)
+        assert api.diary.call_args.kwargs["kind"] is None
+
+    def test_junk_saved_values_are_ignored(self, memory_prefs):
+        memory_prefs.update({"renar.diary.filter_type.7": "show", "renar.diary.filter_from.7": "soon"})
+        _view, api, _page = build()
+        assert (api.diary.call_args.kwargs["kind"], api.diary.call_args.kwargs["since"]) == (None, None)
+
+    def _pick(self, view, page, index: int, day):
+        date_controls(view)[index].on_click(None)
+        picker = page.dialogs[-1]
+        picker.value = day
+        picker.on_change(SimpleNamespace(control=picker))
+
+    def test_picking_dates_refetches_persists_and_labels_the_buttons(self, memory_prefs):
+        view, api, page = build([[], [], []])
+        from_button, to_button, clear_button = date_controls(view)
+        assert (from_button.content.value, to_button.content.value) == ("From", "To")
+        assert clear_button.visible is False
+        self._pick(view, page, 0, datetime(2026, 5, 1))  # the picker hands back a datetime
+        assert api.diary.call_args.kwargs["since"] == date(2026, 5, 1)
+        self._pick(view, page, 1, date(2026, 5, 31))
+        assert api.diary.call_args.kwargs["until"] == date(2026, 5, 31)
+        assert memory_prefs["renar.diary.filter_from.7"] == "2026-05-01"
+        assert memory_prefs["renar.diary.filter_to.7"] == "2026-05-31"
+        assert from_button.content.value == "01 May 2026"
+        assert clear_button.visible is True
+
+    def test_picker_cannot_go_past_today(self):
+        view, _api, page = build()
+        date_controls(view)[0].on_click(None)
+        assert page.dialogs[-1].last_date == date.today()
+
+    def test_start_after_end_moves_the_end(self):
+        """An inverted range is never sent: the other bound follows."""
+        view, api, page = build([[], [], []])
+        self._pick(view, page, 1, date(2026, 5, 10))
+        self._pick(view, page, 0, date(2026, 5, 20))
+        kwargs = api.diary.call_args.kwargs
+        assert (kwargs["since"], kwargs["until"]) == (date(2026, 5, 20), date(2026, 5, 20))
+
+    def test_end_before_start_moves_the_start(self):
+        view, api, page = build([[], [], []])
+        self._pick(view, page, 0, date(2026, 5, 20))
+        self._pick(view, page, 1, date(2026, 5, 10))
+        kwargs = api.diary.call_args.kwargs
+        assert (kwargs["since"], kwargs["until"]) == (date(2026, 5, 10), date(2026, 5, 10))
+
+    def test_clear_dates_resets_both_and_refetches(self, memory_prefs):
+        memory_prefs.update({"renar.diary.filter_from.7": "2026-05-01", "renar.diary.filter_to.7": "2026-05-31"})
+        view, api, _page = build([[], []])
+        from_button, to_button, clear_button = date_controls(view)
+        clear_button.on_click(None)
+        kwargs = api.diary.call_args.kwargs
+        assert (kwargs["since"], kwargs["until"]) == (None, None)
+        assert memory_prefs["renar.diary.filter_from.7"] == ""
+        assert (from_button.content.value, clear_button.visible) == ("From", False)
+
+    def test_prefs_failure_is_logged_and_shows_everything(self, monkeypatch, caplog):
+        class _Broken:
+            async def get(self, key):
+                raise RuntimeError("no prefs")
+
+            async def set(self, key, value):
+                raise RuntimeError("no prefs")
+
+        monkeypatch.setattr(diary_module.ft, "SharedPreferences", _Broken)
+        api = MagicMock(spec=ApiClient)
+        api.user_id = None
+        with caplog.at_level("WARNING"):
+            assert asyncio.run(load_diary_filters(api)) == (None, None, None)
+            asyncio.run(save_diary_filters(api, "film", None, None))
+        assert "could not read saved diary filters" in caplog.text
+        assert "could not save diary filters" in caplog.text
+
+
+class TestPagingAndErrors:
+    def test_short_first_page_never_asks_for_more(self):
+        view, api, _page = build([[make_entry()]])
+        column = view.controls[2]
+        if column.on_scroll is not None:
+            column.on_scroll(SimpleNamespace(pixels=10**6, max_scroll_extent=10**6, viewport_dimension=800))
+        assert api.diary.call_count == 1
+
+    def test_full_first_page_loads_the_next_on_demand(self):
+        """A full page means there may be more: the list keeps fetching as
+        it fills, and stops at the first short page."""
+        first = [make_entry(episode=n, watched_at="2026-05-10T12:00:00+00:00") for n in range(PAGE_SIZE)]
+        second = [make_entry(episode=99, watched_at="2026-05-09T12:00:00+00:00")]
+        view, api, _page = build([first, second, []])
+        column = view.controls[2]
+        for _ in range(6):  # scroll to the end repeatedly
+            if column.on_scroll is None:
+                break
+            column.on_scroll(SimpleNamespace(pixels=10**6, max_scroll_extent=10**6, viewport_dimension=800))
+        pages_asked = [c.kwargs["page"] for c in api.diary.call_args_list]
+        assert pages_asked[:2] == [1, 2]
+        assert any("1×99 · Lies" in texts(r) for r in rows(view))
+
+    def test_api_error_shows_its_message(self):
+        api = MagicMock(spec=ApiClient)
+        api.user_id = 7
+        api.me.return_value = {"is_premium": False}
+        api.diary.side_effect = ApiError(500, "Server exploded")
+        view = diary_view(fake_page(), api)
+        assert texts(rows(view)[0]) == ["Server exploded"]
+
+    def test_unreachable_server_shows_generic_message(self):
+        api = MagicMock(spec=ApiClient)
+        api.user_id = 7
+        api.me.return_value = {"is_premium": False}
+        api.diary.side_effect = OSError("down")
+        view = diary_view(fake_page(), api)
+        assert texts(rows(view)[0]) == ["Cannot reach server"]
+
+    def test_expired_session_goes_to_login(self):
+        api = MagicMock(spec=ApiClient)
+        api.user_id = 7
+        api.me.return_value = {"is_premium": False}
+        api.diary.side_effect = ApiError(401, "expired")
+        page = fake_page()
+        with patch("views.stats.diary_view.handle_401", return_value=True) as handled:
+            diary_view(page, api)
+        handled.assert_called_once()

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/11/10 09:48:06.080125
+Revised: 2026/11/15 17:10:29.390754
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -27,8 +27,18 @@ from branding.themes import (
     get_theme,
 )
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
+from share_prefs import load_share_own_rating, save_share_own_rating
+from views.library.page_size import (
+    DEFAULT_PAGE_SIZE,
+    PAGE_SIZES,
+    effective_page_size,
+    load_page_size,
+    save_page_size,
+)
 from views.nav import build_navbar
 from views.profile.app_update_tile import app_version_tile
+from views.profile.blocked_users_view import BLOCKED_USERS_ICON
+from views.profile.blocked_users_view import ROUTE as BLOCKED_USERS_ROUTE
 from views.stats.stats_shared import format_watch_time
 from views.ui import (
     clear_email_confirm_pending,
@@ -95,6 +105,94 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             subtitle=ft.Text(subtitle, size=12, color=ft.Colors.ON_SURFACE_VARIANT) if subtitle else None,
             trailing=ft.Icon(ft.Icons.CHEVRON_RIGHT, color=ft.Colors.ON_SURFACE_VARIANT) if trailing_chevron else None,
             on_click=on_click,
+        )
+
+    def page_size_tile() -> ft.ListTile:
+        """Library page size, edited in place with a dropdown. Premium only:
+        a free account sees the default, greyed out, and the tile leads to
+        the premium page instead."""
+        premium = state["premium"]
+        dropdown = ft.Dropdown(
+            value=str(DEFAULT_PAGE_SIZE),
+            options=[ft.dropdown.Option(str(n)) for n in PAGE_SIZES],
+            width=96,
+            dense=True,
+            disabled=not premium,
+        )
+
+        # the size actually in force: what the dropdown goes back to when a
+        # choice can't be saved, so it never shows a size that won't apply
+        in_force = {"value": str(DEFAULT_PAGE_SIZE)}
+
+        def on_select(e):
+            chosen = dropdown.value
+
+            async def persist():
+                if await save_page_size(api, int(chosen)):
+                    in_force["value"] = chosen
+                    return
+                dropdown.value = in_force["value"]
+                notify(_("Could not save this setting"), error=True)
+                page.update()
+
+            page.run_task(persist)
+
+        async def restore():
+            saved = await load_page_size(api)
+            in_force["value"] = str(effective_page_size(saved, premium))
+            if dropdown.value != in_force["value"]:
+                dropdown.value = in_force["value"]
+                page.update()
+
+        dropdown.on_select = on_select
+        page.run_task(restore)
+        return ft.ListTile(
+            leading=ft.Icon(ft.Icons.VIEW_MODULE_OUTLINED),
+            title=ft.Text(_("Library page size")),
+            subtitle=ft.Text(
+                _("Items loaded at a time while you scroll your library.")
+                if premium
+                else _("Choose how many items load at a time with Premium"),
+                size=12,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+            ),
+            trailing=dropdown,
+            on_click=None if premium else (lambda e: page.navigate("/premium")),
+        )
+
+    def share_own_rating_tile() -> ft.ListTile:
+        """Device-local switch: share cards carry the user's own rating
+        instead of the app's aggregate (see share_prefs.py)."""
+        sw = ft.Switch(value=False)
+
+        def on_change(e):
+            wanted = sw.value
+
+            async def persist():
+                if not await save_share_own_rating(api, wanted):
+                    sw.value = not wanted
+                    notify(_("Could not save this setting"), error=True)
+                    page.update()
+
+            page.run_task(persist)
+
+        async def restore():
+            saved = await load_share_own_rating(api)
+            if sw.value != saved:
+                sw.value = saved
+                page.update()
+
+        sw.on_change = on_change
+        page.run_task(restore)
+        return ft.ListTile(
+            leading=ft.Icon(ft.Icons.GRADE_OUTLINED),
+            title=ft.Text(_("My rating on share cards")),
+            subtitle=ft.Text(
+                _("Share images show your own rating instead of the community average."),
+                size=12,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+            ),
+            trailing=sw,
         )
 
     def switch_tile(icon, title, subtitle, value: bool, on_toggle) -> ft.ListTile:
@@ -649,6 +747,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                 [
                     tile(ft.Icons.DYNAMIC_FEED, _("Activity feed"), lambda e: page.navigate("/social")),
                     tile(ft.Icons.NOTIFICATIONS_NONE, _("Notifications"), lambda e: page.navigate("/notifications")),
+                    tile(BLOCKED_USERS_ICON, _("Blocked users"), lambda e: page.navigate(BLOCKED_USERS_ROUTE)),
                 ],
             ),
             section(
@@ -692,6 +791,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                             else _("Unlock more styles with Premium")
                         ),
                     ),
+                    page_size_tile(),
                     switch_tile(
                         ft.Icons.PLAY_CIRCLE_OUTLINE,
                         _("Continue-watching hero"),
@@ -706,6 +806,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                         user.get("show_original_titles", False),
                         toggle_original_titles,
                     ),
+                    share_own_rating_tile(),
                     language_tile,
                 ],
             ),

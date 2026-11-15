@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/20 00:00:00.000000
-Revised: 2026/11/09 11:49:50.388531
+Revised: 2026/11/15 11:12:20.952819
 
 Legal view: third-party data attribution and links to our policies —
 split out of about_view.py so the brand story isn't sharing a screen
@@ -17,7 +17,7 @@ import flet as ft
 
 from api_client import ApiClient
 from i18n import tr
-from views.ui import back_button
+from views.ui import back_button, open_url
 
 _log = logging.getLogger(__name__)
 
@@ -33,6 +33,11 @@ def _tmdb_logo_b64() -> str | None:
 
 
 _TMDB_LOGO_B64 = _tmdb_logo_b64()
+
+# Hosted on Cloudflare Pages (project `renar-site`) from landing/privacy/ and
+# landing/terms/; the trailing slash skips Pages' 308 redirect.
+PRIVACY_POLICY_URL = "https://renar.app/privacy/"
+TERMS_OF_SERVICE_URL = "https://renar.app/terms/"
 
 
 def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -64,17 +69,21 @@ def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
     def section_divider() -> ft.Divider:
         return ft.Divider(height=1, thickness=1, color=ft.Colors.OUTLINE_VARIANT)
 
-    def legal_link(icon: str, label: str) -> ft.Row:
-        # Greyed out (not a live link) until the policy pages have a hosted
-        # URL to open — see TODO.md's privacy-policy/ToS item. Wire
-        # open_url(page, "https://renar.app/...") here once that lands.
-        return ft.Row(
-            [
-                ft.Icon(icon, size=18, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text(label, size=13, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text(_("— coming soon"), size=12, italic=True, color=ft.Colors.OUTLINE),
-            ],
-            spacing=8,
+    def legal_link(icon: str, label: str, url: str) -> ft.Control:
+        """A row that opens a hosted legal page in the browser."""
+        return ft.Container(
+            content=ft.Row(
+                [
+                    ft.Icon(icon, size=18, color=ft.Colors.PRIMARY),
+                    ft.Text(label, size=13, color=ft.Colors.PRIMARY, expand=True),
+                    ft.Icon(ft.Icons.OPEN_IN_NEW, size=16, color=ft.Colors.ON_SURFACE_VARIANT),
+                ],
+                spacing=8,
+            ),
+            on_click=lambda _e: open_url(page, url),
+            ink=True,
+            border_radius=8,
+            padding=ft.Padding.symmetric(vertical=6),
         )
 
     content = ft.Column(
@@ -109,9 +118,9 @@ def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
             card(
                 _("Policies"),
                 _("Where to find our legal documents."),
-                legal_link(ft.Icons.PRIVACY_TIP_OUTLINED, _("Privacy Policy")),
+                legal_link(ft.Icons.PRIVACY_TIP_OUTLINED, _("Privacy Policy"), PRIVACY_POLICY_URL),
                 section_divider(),
-                legal_link(ft.Icons.GAVEL_OUTLINED, _("Terms of Service")),
+                legal_link(ft.Icons.GAVEL_OUTLINED, _("Terms of Service"), TERMS_OF_SERVICE_URL),
             ),
         ],
         scroll=ft.ScrollMode.AUTO,

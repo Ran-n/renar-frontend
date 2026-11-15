@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/11/09 11:49:50.571313
+Revised: 2026/11/15 17:10:29.091342
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -27,10 +27,12 @@ from media_labels import (
     status_options,
     upcoming_fact,
 )
-from share import share_season_card, share_title_card
+from share import share_episode_grid_card, share_season_card, share_title_card
+from views.lazy_list import PROGRESSIVE_FIRST, cancel_fill, fill_progressively, isolate, update_with_row
 from views.library.lists_view import open_add_to_list_dialog
 from views.title.backdrop_picker import open_backdrop_picker
 from views.title.comments_widget import build_comments
+from views.title.episode_grid import SOURCE_OWN, SOURCE_RENAR, SOURCE_TMDB, load_episode_grid
 from views.title.mark_earlier_dialog import open_mark_earlier_dialog, open_unmark_later_dialog
 from views.title.people_row import build_people_row
 from views.title.poster_picker import open_poster_picker
@@ -410,6 +412,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         # title header's upcoming_badge above.
         season_status_text = ft.Text(size=12, visible=False)
         episode_list = ft.Column(spacing=0)
+        # one-shot: only the build that a scroll restore follows (see load_season_work)
+        restore_pending = [initial and scroll_state["pixels"] > 0]
         # Both need a real `icon` from construction, not just from
         # render_mark_all()/render_mark_show() below: render_mark_show()
         # returns early (before ever setting `.icon`) whenever the item has
@@ -422,6 +426,124 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         mark_show_btn = ft.IconButton(ft.Icons.DONE_ALL, visible=False)
 
         season_share_btn = ft.IconButton(ft.Icons.SHARE_OUTLINED, tooltip=_("Share season"))
+
+        def share_grid(source: str, source_label: str):
+            def handler(e):
+                item, cat, details = state["item"], state["catalog"], state["details"]
+                card_source = item or cat
+                id_, lang = tmdb_id(), get_lang(page)
+                item_id = item["id"] if item else None
+                share_episode_grid_card(
+                    page,
+                    api,
+                    show_title=display_title(),
+                    load_seasons=lambda: load_episode_grid(
+                        api,
+                        tmdb_id=id_,
+                        item_id=item_id,
+                        season_numbers=[s["season"] for s in seasons],
+                        source=source,
+                        lang=lang,
+                    ),
+                    kind=f"{_('TV Show')} · {_('Episode grades')}",
+                    source_label=source_label,
+                    poster_url=card_source.get("poster_url") or details.get("poster_url"),
+                    backdrop_url=card_source.get("backdrop_url") or details.get("backdrop_url"),
+                )
+
+            return handler
+
+        # Whole-show grade grid: the grade source is picked here, at share
+        # time. "My grades" only exists for a show in the user's library.
+        grid_sources = [
+            (SOURCE_RENAR, _("Renar average"), ft.Icons.GROUPS_OUTLINED),
+            (SOURCE_TMDB, _("TMDB average"), ft.Icons.PUBLIC),
+        ]
+        if state["item"]:
+            grid_sources.insert(0, (SOURCE_OWN, _("My grades"), ft.Icons.PERSON_OUTLINE))
+        grid_share_btn = ft.PopupMenuButton(
+            icon=ft.Icons.GRID_ON,
+            # same tone as the IconButtons beside it (a PopupMenuButton's
+            # default icon is brighter)
+            icon_color=ft.Colors.ON_SURFACE_VARIANT,
+            tooltip=_("Share episode grades"),
+            items=[
+                ft.PopupMenuItem(content=label, icon=icon, on_click=share_grid(source, label))
+                for source, label, icon in grid_sources
+            ],
+        )
+
+        # The user's own season grades and the seasons they may grade right
+        # now (every aired episode watched), as the server last reported
+        # them (list_episodes) and as kept current by the writes below.
+        season_grades: dict[str, object] = {"ratings": {}, "completed": set()}
+        season_rate_holder = ft.Container(visible=False)
+
+        def render_season_rate():
+            """Show the season's rate button only while that season is fully
+            watched; a grade given earlier stays stored but can't be changed
+            while the season isn't complete."""
+            season_num = int(season_dd.value)
+            rateable = bool(state["item"]) and season_num in season_grades["completed"]
+            season_rate_holder.visible = rateable
+            if rateable:
+                grade = season_grades["ratings"].get(season_num)
+                season_rate_holder.content = rating_icon_button(
+                    grade,
+                    on_click=rate_season,
+                    tooltip=_("Season rating: {n}").format(n=grade) if grade is not None else _("Rate season"),
+                )
+
+        def rate_season(e):
+            season_num = int(season_dd.value)
+            item = state["item"]
+            info = next((s for s in seasons if s["season"] == season_num), None)
+
+            def save(value: int | None):
+                def action():
+                    if value is None:
+                        api.clear_season_rating(item["id"], season_num)
+                    else:
+                        api.set_season_rating(item["id"], season_num, value)
+
+                def on_saved():
+                    if value is None:
+                        season_grades["ratings"].pop(season_num, None)
+                    else:
+                        season_grades["ratings"][season_num] = value
+                    render_season_rate()
+                    page.update()
+
+                run_action(
+                    page,
+                    api,
+                    action,
+                    on_error=lambda msg: notify(msg, error=True),
+                    unreachable_msg=_("Cannot reach server"),
+                    on_success=on_saved,
+                )
+
+            # Opens on the stored season grade, or empty when there is none:
+            # never on an episode's grade, which would bias the season's
+            # score toward whatever the finale happened to be.
+            open_rating_dialog(
+                page,
+                _("Rate {name}").format(name=info["name"] if info else _("Season")),
+                clamp_rating(season_grades["ratings"].get(season_num)),
+                save,
+            )
+
+        def note_episode_write(summary: dict, season_num: int, *, unwatched_aired: bool = False):
+            """Keep the rateable-season set current after an episode write:
+            the server flags the write that completed a season, and
+            unwatching an aired episode always un-completes its season."""
+            if summary.get("season_completed"):
+                season_grades["completed"].add(season_num)
+                if season_num not in season_grades["ratings"]:
+                    notify(_("Season finished — you can rate it now"))
+            elif unwatched_aired:
+                season_grades["completed"].discard(season_num)
+            render_season_rate()
 
         def share_season(e):
             season_num = int(season_dd.value)
@@ -441,6 +563,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             show_title = display_title()
             id_ = tmdb_id()
             lang = get_lang(page)
+            season_grade = season_grades["ratings"].get(season_num)
 
             def work():
                 try:
@@ -464,6 +587,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     poster_url=source.get("poster_url") or details.get("poster_url"),
                     extra_meta=[bit for bit in (date_range, season_status_text) if bit],
                     season_status_kind=season_status_kind,
+                    rating=season_grade,
                 )
 
             page.run_thread(work)
@@ -482,6 +606,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 # block rendered twice.
                 load_season_work(item, season_num)
                 return
+            cancel_fill(episode_list)
             episode_list.controls = [loading_row(page)]
             page.update()
             page.run_thread(lambda: load_season_work(item, season_num))
@@ -491,6 +616,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 eps = api.tmdb_season(tmdb_id(), season_num, language=get_lang(page))
             except Exception:
                 log_api_failure(_log, "could not load season %d episodes", season_num)
+                cancel_fill(episode_list)
                 episode_list.controls = [ft.Text(_("Could not load episodes"))]
                 page.update()
                 return
@@ -507,6 +633,10 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     watched_data = api.list_episodes(item["id"])
                     apply_summary(watched_data)
                     watched = {(w["season"], w["episode"]): w for w in watched_data["watched"]}
+                    season_grades["ratings"] = {
+                        r["season"]: r["rating"] for r in watched_data.get("season_ratings") or []
+                    }
+                    season_grades["completed"] = set(watched_data.get("completed_seasons") or [])
                 except Exception:
                     # checkboxes render unchecked; toggling still works
                     log_api_failure(_log, "could not load watched episodes")
@@ -536,6 +666,12 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 )
                 row_container = ft.Container(border_radius=8, padding=ft.Padding(top=6, bottom=6, left=6, right=6))
 
+                def push():
+                    # The row is isolated (a season is up to hundreds of rows,
+                    # and each page update re-checked all of them), so its own
+                    # changes need its own update; the page's covers the rest.
+                    update_with_row(page, row_container)
+
                 def render():
                     w = row_state["w"]
                     rw = (w or {}).get("rewatch_count") or 0
@@ -556,7 +692,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     )
                     check_btn.disabled = unaired
                     if unaired:
-                        check_btn.tooltip = _("Airs on {date}").format(date=format_air_date(ep["air_date"]))
+                        check_btn.tooltip = _("Airs on {date}").format(date=format_air_date(ep["air_date"], _))
                     elif w is None:
                         check_btn.tooltip = _("Mark watched")
                     elif rw > 0:
@@ -741,7 +877,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                             watched[key] = row_state["w"]
                             apply_summary(holder["s"])
                             render()
-                            page.update()
+                            push()
                             if holder["s"].get("rating_cleared"):
                                 notify(_("Rating removed"))
 
@@ -777,8 +913,17 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                             watched[key] = row_state["w"]
                         render_mark_all()
                         apply_summary(holder["s"])
+                        note_episode_write(
+                            holder["s"],
+                            ep["season"],
+                            # an undated or future episode never counted
+                            # toward the season being complete
+                            unwatched_aired=not now_watched
+                            and bool(ep.get("air_date"))
+                            and not is_future_episode(ep.get("air_date")),
+                        )
                         render()
-                        page.update()
+                        push()
                         apply_item_status(holder["s"])
                         if now_watched:
                             mark_earlier_gap()
@@ -809,7 +954,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                             }
                             apply_summary(holder["s"])
                             render()
-                            page.update()
+                            push()
                             apply_item_status(holder["s"])
 
                         run_action(
@@ -840,7 +985,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         row_state["w"] = w
                         apply_summary(holder["s"])
                         render()
-                        page.update()
+                        push()
                         apply_item_status(holder["s"])
 
                     run_action(
@@ -881,7 +1026,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         except Exception:
                             log_api_failure(_log, "could not refresh episode rating after history edit")
                         render()
-                        page.update()
+                        push()
 
                     open_rating_history_dialog(
                         page,
@@ -912,7 +1057,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         except Exception:
                             log_api_failure(_log, "could not refresh episode after rewatch history change")
                         render()
-                        page.update()
+                        push()
 
                     open_rewatch_history_dialog(
                         page,
@@ -934,7 +1079,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 # "Not-yet-released content" item).
                 air_date_text = (
                     ft.Text(
-                        f"{_('Unaired')} · {format_air_date(ep['air_date'])}",
+                        f"{_('Unaired')} · {format_air_date(ep['air_date'], _)}",
                         size=11,
                         color=accents(page)["yellow"],
                         weight=ft.FontWeight.W_600,
@@ -967,7 +1112,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     ],
                     spacing=8,
                 )
-                return row_container
+                return isolate(row_container)
 
             def render_mark_all():
                 all_watched = bool(eps) and all((ep["season"], ep["episode"]) in watched for ep in eps)
@@ -989,6 +1134,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
                 def on_marked():
                     apply_summary(holder["s"])
+                    note_episode_write(holder["s"], season_num)
                     load_season(season_num)
                     refresh_item_status()
 
@@ -1098,15 +1244,26 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 )
 
             mark_all_btn.visible = bool(item)
+            render_season_rate()
             if item:
                 render_mark_all()
                 render_mark_show()
-            episode_list.controls = [episode_row(ep) for ep in eps]
+            # Coming back from an episode restores the scroll offset right
+            # after this build, which needs every row in place; any other
+            # load shows the first rows and lets the rest follow.
+            everything_now = restore_pending[0]
+            restore_pending[0] = False
+            fill_progressively(
+                page, episode_list, eps, episode_row, first=len(eps) if everything_now else PROGRESSIVE_FIRST
+            )
             page.update()
 
         episodes_section.controls = [
             section(_("Episodes")),
-            ft.Row([season_dd, mark_all_btn, mark_show_btn, season_share_btn]),
+            ft.Row(
+                [season_dd, mark_all_btn, mark_show_btn, season_rate_holder, season_share_btn, grid_share_btn],
+                wrap=True,
+            ),
             season_status_text,
             episode_list,
         ]
@@ -1221,10 +1378,10 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         # with no recognized show_status, has none).
         facts, status_ended = show_facts({**details, "show_status": show_status}, _)
 
-        # Grade badge is Renar's community average, falling back to TMDB —
-        # never the viewer's own personal rating (item.get("rating")), which
-        # is tracked separately as a [Future] backlog item. state["ratings"]
-        # is only populated once load() has fetched it; the share button
+        # Grade badge is Renar's community average, falling back to TMDB;
+        # share_title_card swaps in the viewer's own rating (own_rating
+        # below) when they turned that on in Profile. state["ratings"] is
+        # only populated once load() has fetched it; the share button
         # simply shows the badge's empty state until then.
         share_ratings = state["ratings"]
         share_rating: int | float | None = share_ratings.get("average")
@@ -1244,6 +1401,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             kind=_("Film") if media_type() == "film" else _("TV Show"),
             extra_meta=facts,
             status_ended=status_ended,
+            # read at tap time: the user may have rated since this was built
+            own_rating=clamp_rating((state["item"] or {}).get("rating")),
         )
         add_to_list_button.on_click = lambda e: open_add_to_list_dialog(
             page, api, notify, media_type(), tmdb_id(), canonical_title()
@@ -1588,6 +1747,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 tmdb_id(),
                 canonical_title(),
                 can_review=bool(state.get("can_review")),
+                poster_url=source.get("poster_url") or details.get("poster_url"),
+                kind=_("Film") if media_type() == "film" else _("TV Show"),
             )
         if cached["activity_tabs"] is None:
             # Comments and Reviews used to stack one under the other — two

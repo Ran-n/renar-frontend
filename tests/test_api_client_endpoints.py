@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/08/27 14:54:48.931096
+Revised: 2026/11/15 14:45:03.388661
 
 Endpoint-level tests for ApiClient: HTTP method/URL/body, response parsing,
 and ApiError propagation. Complements test_api_client.py which covers the
@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+import api_client
 from api_client import ApiClient, ApiError
 
 pytestmark = pytest.mark.regression
@@ -856,6 +857,55 @@ class TestFollowUnfollow:
         assert mock_req.call_args[0][0] == "DELETE"
 
 
+class TestBlocks:
+    def test_block_user_posts(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 204)
+        assert api.block_user(5) is None
+        assert mock_req.call_args[0][0] == "POST"
+        assert mock_req.call_args[0][1].endswith("/users/5/block")
+
+    def test_unblock_user_deletes(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 204)
+        assert api.unblock_user(5) is None
+        assert mock_req.call_args[0][0] == "DELETE"
+        assert mock_req.call_args[0][1].endswith("/users/5/block")
+
+    def test_blocked_users_lists(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, [{"id": 5, "username": "bob"}])
+        assert api.blocked_users() == [{"id": 5, "username": "bob"}]
+        assert mock_req.call_args[0][0] == "GET"
+        assert mock_req.call_args[0][1].endswith("/users/blocked")
+
+    def test_block_error_raises_api_error(self):
+        api = make_client(token="tok")
+        stub(api, 404, {"detail": "User not found"})
+        with pytest.raises(ApiError) as err:
+            api.block_user(9999)
+        assert err.value.status_code == 404
+        assert err.value.detail == "User not found"
+
+
+class TestReports:
+    @pytest.mark.parametrize(
+        ("method_name", "http_method", "path"),
+        [
+            ("report_user", "POST", "/users/5/report"),
+            ("unreport_user", "DELETE", "/users/5/report"),
+            ("report_review", "POST", "/media/reviews/5/report"),
+            ("unreport_review", "DELETE", "/media/reviews/5/report"),
+        ],
+    )
+    def test_report_methods_hit_their_paths(self, method_name, http_method, path):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 204)
+        assert getattr(api, method_name)(5) is None
+        assert mock_req.call_args[0][0] == http_method
+        assert mock_req.call_args[0][1].endswith(path)
+
+
 class TestFollowing:
     def test_no_pagination_sends_empty_params(self):
         api = make_client(token="tok")
@@ -1068,6 +1118,14 @@ class TestComments:
         assert kwargs["params"]["season"] == 1
         assert kwargs["params"]["episode"] == 2
 
+    def test_sort_defaults_to_newest_first_and_is_passed_through(self):
+        api = make_client()
+        mock_req, _ = stub(api, 200, [])
+        api.comments("movie", 42, "Blade Runner")
+        assert mock_req.call_args[1]["params"]["sort"] == "desc"
+        api.comments("movie", 42, "Blade Runner", sort="asc")
+        assert mock_req.call_args[1]["params"]["sort"] == "asc"
+
 
 class TestPostComment:
     def test_sends_payload_with_tmdb_id(self):
@@ -1242,6 +1300,22 @@ class TestReviews:
         api.delete_review(1)
         assert mock_req.call_args[0][0] == "DELETE"
 
+    def test_review_reactions_hit_their_endpoints(self):
+        """like/unlike/dislike/undislike map to POST/DELETE on
+        /media/reviews/{id}/like and /dislike."""
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 204)
+        for call, method, path in (
+            (api.like_review, "POST", "/media/reviews/7/like"),
+            (api.unlike_review, "DELETE", "/media/reviews/7/like"),
+            (api.dislike_review, "POST", "/media/reviews/7/dislike"),
+            (api.undislike_review, "DELETE", "/media/reviews/7/dislike"),
+        ):
+            call(7)
+            args = mock_req.call_args[0]
+            assert args[0] == method
+            assert args[1].endswith(path)
+
 
 # ---------- notifications ----------
 
@@ -1316,3 +1390,126 @@ class TestMediaCrud:
         api.delete_media(5)
         assert mock_req.call_args[0][0] == "DELETE"
         assert "/media/5" in mock_req.call_args[0][1]
+
+
+# ---------- diary ----------
+
+
+class TestDiary:
+    def test_defaults_send_only_paging(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, [])
+        assert api.diary() == []
+        args, kwargs = mock_req.call_args
+        assert args[0] == "GET"
+        assert args[1].endswith("/diary")
+        assert kwargs["params"] == {"page": 1, "page_size": 50}
+
+    def test_filters_use_the_backend_parameter_names(self):
+        """kind/since/until go out as type/from/to, dates as ISO days."""
+        from datetime import date
+
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, [])
+        api.diary(page=3, page_size=20, kind="film", since=date(2026, 5, 1), until=date(2026, 5, 31), lang="gl")
+        assert mock_req.call_args[1]["params"] == {
+            "page": 3,
+            "page_size": 20,
+            "type": "film",
+            "from": "2026-05-01",
+            "to": "2026-05-31",
+            "lang": "gl",
+        }
+
+    @pytest.mark.parametrize("offset", [-180, 0, 120])
+    def test_utc_offset_is_sent_when_given_even_at_zero(self, offset):
+        """0 is a real offset (UTC), not "unset": it still goes out."""
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, [])
+        api.diary(utc_offset=offset)
+        assert mock_req.call_args[1]["params"] == {"page": 1, "page_size": 50, "utc_offset": offset}
+
+    def test_end_of_range_offset_goes_out_under_its_own_name(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, [])
+        api.diary(utc_offset=120, utc_offset_to=60)
+        assert mock_req.call_args[1]["params"] == {"page": 1, "page_size": 50, "utc_offset": 120, "utc_offset_to": 60}
+
+
+# ---------- season ratings ----------
+
+
+class TestSeasonRatings:
+    def test_set_season_rating_puts_the_grade(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, {"season": 2, "rating": 88})
+        assert api.set_season_rating(5, 2, 88) == {"season": 2, "rating": 88}
+        args, kwargs = mock_req.call_args
+        assert args[0] == "PUT"
+        assert args[1].endswith("/media/5/seasons/2/rating")
+        assert kwargs["json"] == {"rating": 88}
+
+    def test_clear_season_rating_sends_delete(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 204)
+        assert api.clear_season_rating(5, 2) is None
+        args, _kwargs = mock_req.call_args
+        assert args[0] == "DELETE"
+        assert args[1].endswith("/media/5/seasons/2/rating")
+
+
+class TestShowEpisodeRatings:
+    def test_one_request_for_the_whole_show(self):
+        api = make_client(token="tok")
+        rows = [{"season": 1, "episode": 1, "average": 80, "count": 2}]
+        mock_req, _ = stub(api, 200, rows)
+        assert api.show_episode_ratings(202) == rows
+        args, kwargs = mock_req.call_args
+        assert args[0] == "GET"
+        assert args[1].endswith("/media/episode-ratings/show")
+        assert kwargs["params"] == {"tmdb_id": 202}
+
+
+class TestWroteRecently:
+    def test_fresh_client_has_not_written(self):
+        assert make_client("t").wrote_recently() is False
+
+    def test_read_does_not_count(self):
+        api = make_client("t")
+        stub(api, body={})
+        api._request("GET", "/media")
+        assert api.wrote_recently() is False
+
+    def test_true_right_after_a_write(self):
+        api = make_client("t")
+        stub(api, body={})
+        api._request("PATCH", "/media/1", json={})
+        assert api.wrote_recently() is True
+
+    def test_true_while_the_write_is_in_flight(self):
+        api = make_client("t")
+        seen = []
+        mock_req, mock_resp = stub(api, body={})
+
+        def request(*args, **kwargs):
+            seen.append(api.wrote_recently())
+            return mock_resp
+
+        mock_req.side_effect = request
+        api._request("POST", "/media", json={})
+        assert seen == [True]
+
+    def test_failed_write_still_counts(self):
+        # the server may have applied (and announced) it before the error
+        api = make_client("t")
+        stub(api, status_code=500)
+        with pytest.raises(ApiError):
+            api._request("DELETE", "/media/1")
+        assert api.wrote_recently() is True
+
+    def test_false_once_the_window_has_passed(self):
+        api = make_client("t")
+        stub(api, body={})
+        api._request("PATCH", "/media/1", json={})
+        api._last_write_done -= api_client._OWN_ECHO_WINDOW_S + 0.1
+        assert api.wrote_recently() is False

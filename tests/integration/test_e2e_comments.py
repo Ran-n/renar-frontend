@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 20:13:20.315287
-Revised: 2026/09/02 16:10:08.626585
+Revised: 2026/11/14 22:43:32.314605
 
 E2E coverage for the comment thread's post/delete/like/reply round trips,
 driving the real Flet web renderer with Playwright the same way
@@ -193,10 +193,10 @@ def test_reply_to_comment_reflects_in_backend(page, live_web, live_backend, api_
 
     # ---------- open the inline reply sub-field ----------
     # Coordinate discovered 2026-09-02: the 'Reply' TextButton sits in the
-    # actions row at x=200, y=618. Clicking it toggles a TextField +
+    # actions row at x=170, y=618 (x=200 before Flet 1.1 narrowed text buttons). Clicking it toggles a TextField +
     # send button into reply_holder below the actions row. A second click
     # would collapse it again, so this must be exactly one click.
-    page.mouse.click(200, 618)
+    page.mouse.click(170, 618)
     page.wait_for_timeout(1000)
 
     # ---------- type the reply text and submit ----------

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/09/30 09:38:45.485697
+Revised: 2026/11/14 22:43:31.003434
 
 App themes. Gruvbox dark is the default.
 """
@@ -446,6 +446,14 @@ THEMES: dict[str, dict] = {
     },
 }
 
+# Surfaces (cards, bars, the page behind them) take a tint of the theme's
+# seed color. That was Flet's only behaviour before 1.0; since 1.0 the
+# default is neutral grey surfaces, which flattened every theme into the
+# same grey. Every Theme this module builds asks for the tinted ones.
+SEED_SURFACES = ft.ThemeSurfaces.TONAL
+for _spec in THEMES.values():
+    _spec["theme"].surfaces = SEED_SURFACES
+
 
 # Home screen "continue watching" progress indicator styles. Mirrors the
 # backend's premium.PROGRESS_STYLES — "rings" is the only free style.
@@ -526,7 +534,7 @@ def build_theme_from_palette(spec: dict) -> ft.Theme:
     since those need to contrast against the *override*, not the seed."""
     colors = spec.get("theme_colors") or {}
     if not colors:
-        return ft.Theme(color_scheme_seed=spec["seed_color"])
+        return ft.Theme(color_scheme_seed=spec["seed_color"], surfaces=SEED_SURFACES)
     light = spec["mode"] == "light"
     blend_toward = "#ffffff" if light else "#000000"
     scheme_kwargs = {}
@@ -536,7 +544,9 @@ def build_theme_from_palette(spec: dict) -> ft.Theme:
         scheme_kwargs[f"on_{role}"] = _contrast_on(value)
         scheme_kwargs[f"{role}_container"] = container
         scheme_kwargs[f"on_{role}_container"] = _contrast_on(container)
-    return ft.Theme(color_scheme_seed=spec["seed_color"], color_scheme=ft.ColorScheme(**scheme_kwargs))
+    return ft.Theme(
+        color_scheme_seed=spec["seed_color"], color_scheme=ft.ColorScheme(**scheme_kwargs), surfaces=SEED_SURFACES
+    )
 
 
 def get_theme(page: ft.Page) -> str:

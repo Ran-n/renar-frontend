@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:29:25.040562
-Revised: 2026/11/09 11:49:50.759917
+Revised: 2026/11/14 16:40:51.257704
 
 E2E coverage for the Premium page's edit actions (ring/username color
 pickers, verification request), driving the real Flet web renderer with
@@ -13,7 +13,7 @@ Flutter surface, not real DOM, so role/text locators don't work here).
 
 Unlike test_e2e_journey.py, this doesn't need TMDB — the plain offline
 `live_backend`/`live_web` fixtures are used. No payment processor is wired
-up yet (Paddle integration is still backlog — see TODO.md's
+up yet (Paddle integration is still backlog — see BACKLOG.md's
 Monetization section), so premium status is seeded through a new test-only
 endpoint, `POST /_itest/set_premium/{username}` (renar-backend's
 _test_server.py), the same shortcut `_itest/confirm_email` takes for email

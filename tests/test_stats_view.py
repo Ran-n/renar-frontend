@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.773908
-Revised: 2026/08/27 15:11:15.255356
+Revised: 2026/11/14 00:22:58.474382
 
 Unit tests for views/stats/stats_view.py.
 Tests the two module-level pure(-ish) helpers _fill_rank_badge and _ranking_row
@@ -220,3 +220,19 @@ class TestStatsViewFill:
         col = next(c for c in shows_row.content.controls if isinstance(c, ft.Column))
         subtitle = col.controls[1].value
         assert "No shows watched yet" in subtitle
+
+
+class TestDiaryLink:
+    def test_explore_section_opens_with_the_diary_row(self):
+        """The Diary row is the first link under Explore and goes to
+        /stats/diary."""
+        page = fake_page()
+        visited = []
+        page.navigate = visited.append
+        view = stats_view(page, make_api(stats=MINIMAL_STATS, ranking_error=ApiError(403, "x")))
+        nav_rows = [c for c in _content(view).controls if isinstance(c, ft.Container) and c.ink]
+        diary_row = nav_rows[-5]
+        col = next(c for c in diary_row.content.controls if isinstance(c, ft.Column))
+        assert [t.value for t in col.controls] == ["Diary", "Everything you watched, day by day"]
+        diary_row.on_click(None)
+        assert visited == ["/stats/diary"]

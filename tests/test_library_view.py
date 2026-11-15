@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/11/09 15:59:27.002904
+Revised: 2026/11/15 14:45:04.170761
 
 Tests for views/library/library_view.py.
 
@@ -189,7 +189,11 @@ class TestLibraryViewStructure:
 
 class TestPageSizeConstant:
     def test_page_size_is_60(self):
-        assert _PAGE_SIZE == 60
+        """The default page size; see test_library_page_size.py for the
+        premium setting that changes it."""
+        from views.library.page_size import DEFAULT_PAGE_SIZE
+
+        assert _PAGE_SIZE == DEFAULT_PAGE_SIZE == 60
 
 
 class TestMediaTileFilm:
@@ -682,6 +686,24 @@ class TestMediaTileActions:
         with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
             fav_item.on_click(None)
         api.update_media.assert_called_with(5, {"is_favorite": True})
+
+    def test_action_on_one_tile_rebuilds_only_that_tile(self):
+        # re-rendering the whole grid for one changed item froze the phone
+        # for as long as it took to rebuild and re-send every tile on screen
+        items = [make_item(id=i, is_favorite=False) for i in (1, 2, 3)]
+        view, api, _ = self._build_with_item(items[0])
+        api.list_media.return_value = items
+        with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
+            view.controls[0].controls[1].on_click(None)  # refresh with all three
+        grid = get_grid(view)
+        before = list(grid.controls)
+        api.update_media.return_value = {**items[0], "is_favorite": True}
+        fav_item = next(i for i in self._get_menu_items(view) if i.icon == ft.Icons.FAVORITE)
+        with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
+            fav_item.on_click(None)
+        assert len(grid.controls) == len(before)
+        assert grid.controls[0] is not before[0]
+        assert grid.controls[1:] == before[1:]
 
     def test_set_status_calls_update_media(self):
         item = make_item(id=8, media_type="film", status="watching")

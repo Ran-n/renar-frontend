@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:52.130841
-Revised: 2026/09/17 10:13:10.234681
+Revised: 2026/11/14 22:43:32.039336
 
 Unit tests for views/stats/stats_genres_view.py.
 Builds the real view with a synchronous fake Page and a spec'd MagicMock
@@ -81,7 +81,7 @@ class TestStatsGenresViewFill:
         stats = {"top_genres": [{"genre": "Drama", "count": 15}]}
         view = stats_genres_view(fake_page(), make_api(stats))
         chip_row = _content(view).controls[0]
-        chip_label = chip_row.controls[0].label.value
+        chip_label = chip_row.controls[0].content.value
         assert "Drama" in chip_label
         assert "15" in chip_label
 

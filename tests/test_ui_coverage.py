@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/09/30 09:38:46.494880
+Revised: 2026/11/14 11:59:52.725748
 
 Comprehensive tests for views/ui.py pushing branch coverage toward 90%+.
 Covers: image_file_picker callbacks, hex_color_field/hex_field_with_swatch
@@ -610,6 +610,15 @@ class TestImageFilePicker:
         captured["on_upload"](e)
         assert any(err for _, err in status_log)
 
+    def test_on_upload_error_shows_a_plain_message_and_logs_flets_text(self, caplog):
+        """Regression: Flet's raw English error text used to be pasted
+        into the status line, in every UI language."""
+        _, captured, status_log, _ = self._setup_picker()
+        with caplog.at_level("WARNING", logger="views.ui"):
+            captured["on_upload"](SimpleNamespace(error="HTTP 413 Payload Too Large", progress=0))
+        assert status_log == [("Upload failed", True)]
+        assert "HTTP 413 Payload Too Large" in caplog.text
+
     def test_on_upload_progress_not_one_is_noop(self):
         _, captured, status_log, bytes_log = self._setup_picker()
         e = SimpleNamespace(error=None, progress=0.5, file_name="x.jpg")
@@ -629,11 +638,14 @@ class TestImageFilePicker:
             if tmp.exists():
                 tmp.unlink()
 
-    def test_on_upload_progress_one_read_oserror_calls_set_status(self):
+    def test_on_upload_progress_one_read_oserror_calls_set_status(self, caplog):
         _, captured, status_log, bytes_log = self._setup_picker()
         e = SimpleNamespace(error=None, progress=1.0, file_name="nonexistent_file_xyz.jpg")
-        captured["on_upload"](e)
-        assert any(err for _, err in status_log)
+        with caplog.at_level("WARNING", logger="views.ui"):
+            captured["on_upload"](e)
+        # the OSError (path and errno) is logged, not shown
+        assert status_log == [("Could not read that file", True)]
+        assert "could not read uploaded file" in caplog.text
         assert bytes_log == []
 
     def test_on_upload_unlink_failure_is_logged_not_raised(self):
@@ -683,13 +695,17 @@ class TestImageFilePicker:
         asyncio.run(pick())
         captured["picker"].upload.assert_called_once()
 
-    def test_pick_web_upload_exception_calls_set_status(self):
+    def test_pick_web_upload_exception_calls_set_status(self, caplog):
         page = fake_page()
         pick, captured, status_log, _ = self._setup_picker(page)
         captured["picker"].pick_files = AsyncMock(return_value=[SimpleNamespace(path=None, name="web.jpg")])
         captured["picker"].upload = AsyncMock(side_effect=Exception("network error"))
-        asyncio.run(pick())
-        assert any(err for _, err in status_log)
+        with caplog.at_level("WARNING", logger="views.ui"):
+            asyncio.run(pick())
+        # "Uploading…" first, then the plain failure; the exception text only in the log
+        assert status_log[-1] == ("Upload failed", True)
+        assert not any("network error" in msg for msg, _ in status_log)
+        assert "could not upload web.jpg" in caplog.text
 
 
 class TestOpenAlternateImagePicker:

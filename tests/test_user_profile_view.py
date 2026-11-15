@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/08/28 16:45:50.957969
+Revised: 2026/11/15 02:45:26.464283
 
 Tests for views/profile/user_profile_view.py.
 """
@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import flet as ft
+import tests_support_social as social
 
 from api_client import ApiClient, ApiError
 from views.profile.user_profile_view import user_profile_view
@@ -57,6 +58,7 @@ MINIMAL_USER = {
     "items": 10,
     "total_watch_minutes": 200,
     "is_following": False,
+    "reported_by_me": False,
 }
 
 MINIMAL_ITEM = {
@@ -154,3 +156,107 @@ class TestUserProfileView:
         item_no_year = {**MINIMAL_ITEM, "year": None}
         view, _, _ = build_view(items=[item_no_year])
         assert view is not None
+
+
+def build_with_dialogs(user=None, view_routes=("/title", "/user")) -> tuple:
+    """Like `build_view`, on a page that records dialogs, snackbars and
+    navigation (the overflow menu's block asks for confirmation first)."""
+    page = social.fake_page(view_routes)
+    page.session.store.set("profile_user_id", 99)
+    api = make_api(dict(user or MINIMAL_USER), [])  # a copy: reporting flips the dict in place
+    with patch(_COMMIT_PATCH, lambda pg, mutate: mutate()):
+        view = user_profile_view(page, api)
+    return view, api, page
+
+
+def overflow_menu(view) -> ft.PopupMenuButton:
+    return view.appbar.actions[0]
+
+
+class TestOverflowMenu:
+    def test_other_users_profile_has_report_and_block(self):
+        view, _, _ = build_view()
+        menu = overflow_menu(view)
+        assert isinstance(menu, ft.PopupMenuButton)
+        assert social.menu_labels(menu) == ["Report", "Block"]
+        assert [item.icon for item in menu.items] == [ft.Icons.FLAG_OUTLINED, ft.Icons.BLOCK]
+
+    def test_own_profile_has_no_menu(self):
+        view, _, _ = build_view(is_me=True)
+        assert view.appbar.actions == []
+
+    def test_no_menu_while_the_profile_failed_to_load(self):
+        view, _, _ = build_view(error=ApiError(404, "User not found"))
+        assert not view.appbar.actions
+
+    def test_already_reported_profile_offers_unreport(self):
+        view, _, _ = build_view(user={**MINIMAL_USER, "reported_by_me": True})
+        assert social.menu_labels(overflow_menu(view)) == ["Unreport", "Block"]
+
+    def test_profile_without_the_flag_reads_as_unreported(self):
+        user = {k: v for k, v in MINIMAL_USER.items() if k != "reported_by_me"}
+        view, _, _ = build_view(user=user)
+        assert social.menu_labels(overflow_menu(view))[0] == "Report"
+
+
+class TestReportProfile:
+    def test_report_calls_api_flips_the_entry_and_notifies(self):
+        view, api, page = build_with_dialogs()
+        social.menu_item(overflow_menu(view), "Report").on_click(None)
+        api.report_user.assert_called_once_with(99)
+        assert social.snackbar_texts(page) == ["Profile reported"]
+        assert social.menu_labels(overflow_menu(view)) == ["Unreport", "Block"]
+        assert api.get_user.call_count == 1  # repainted locally, no reload
+
+    def test_unreport_calls_api_and_notifies_report_removed(self):
+        view, api, page = build_with_dialogs(user={**MINIMAL_USER, "reported_by_me": True})
+        social.menu_item(overflow_menu(view), "Unreport").on_click(None)
+        api.unreport_user.assert_called_once_with(99)
+        assert social.snackbar_texts(page) == ["Report removed"]
+        assert social.menu_labels(overflow_menu(view)) == ["Report", "Block"]
+
+    def test_report_error_is_shown_and_not_applied(self):
+        view, api, page = build_with_dialogs()
+        api.report_user.side_effect = ApiError(404, "User not found")
+        social.menu_item(overflow_menu(view), "Report").on_click(None)
+        assert social.snackbar_texts(page) == ["User not found"]
+        assert social.snackbars(page)[0].bgcolor == ft.Colors.ERROR
+        assert social.menu_labels(overflow_menu(view)) == ["Report", "Block"]
+
+
+class TestBlockFromProfile:
+    def test_block_asks_for_confirmation_with_the_username(self):
+        view, api, page = build_with_dialogs()
+        social.menu_item(overflow_menu(view), "Block").on_click(None)
+        assert social.alert_dialogs(page)[0].title.value == "Block alice?"
+        api.block_user.assert_not_called()
+
+    def test_confirming_blocks_and_goes_back_to_the_previous_screen(self):
+        view, api, page = build_with_dialogs(view_routes=("/title", "/user"))
+        social.menu_item(overflow_menu(view), "Block").on_click(None)
+        social.alert_dialogs(page)[0].actions[1].on_click(None)
+        api.block_user.assert_called_once_with(99)
+        assert social.snackbar_texts(page) == ["alice blocked"]
+        assert [v.route for v in page.views] == ["/title"]
+        assert page.navigated == ["/title"]
+
+    def test_confirming_on_a_deep_linked_profile_falls_back_to_social(self):
+        view, _api, page = build_with_dialogs(view_routes=("/user",))
+        social.menu_item(overflow_menu(view), "Block").on_click(None)
+        social.alert_dialogs(page)[0].actions[1].on_click(None)
+        assert page.navigated == ["/social"]
+
+    def test_cancel_stays_on_the_profile(self):
+        view, api, page = build_with_dialogs()
+        social.menu_item(overflow_menu(view), "Block").on_click(None)
+        social.alert_dialogs(page)[0].actions[0].on_click(None)
+        api.block_user.assert_not_called()
+        assert page.navigated == []
+
+    def test_block_error_is_shown_and_stays_on_the_profile(self):
+        view, api, page = build_with_dialogs()
+        api.block_user.side_effect = ApiError(500, "Server error")
+        social.menu_item(overflow_menu(view), "Block").on_click(None)
+        social.alert_dialogs(page)[0].actions[1].on_click(None)
+        assert social.snackbar_texts(page) == ["Server error"]
+        assert page.navigated == []

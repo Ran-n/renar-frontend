@@ -2,9 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.642563
-Revised: 2026/11/09 15:59:26.786592
+Revised: 2026/11/15 02:45:19.978802
 
-Public profile of another user: info, follow button, their library.
+Public profile of another user: info, follow button, their library, and
+an overflow menu to report or block them.
 """
 
 import logging
@@ -16,11 +17,24 @@ from branding import avatar, profile_header_stack, username_controls
 from i18n import tr
 from media_labels import TYPE_ICONS, status_label
 from views.lazy_list import fill_chunked
+from views.social.block_action import block_menu_item, confirm_block
+from views.social.report_action import ReportCalls, report_menu_item, toggle_report
 from views.stats.stats_shared import format_watch_time
 from views.title.rating_widget import mini_arc_badge
-from views.ui import back_button, handle_401, loading_row, make_follow_button, make_notifier, poster_image
+from views.ui import (
+    back_button,
+    go_back,
+    handle_401,
+    loading_row,
+    make_follow_button,
+    make_notifier,
+    poster_image,
+)
 
 _log = logging.getLogger(__name__)
+
+# where Back (and leaving after a block) lands when /user is the first screen
+_FALLBACK_ROUTE = "/social"
 
 
 def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -29,6 +43,36 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
 
     notify = make_notifier(page)
+    report_calls = ReportCalls(api.report_user, api.unreport_user, _("Profile reported"))
+    appbar = ft.AppBar(
+        # reachable from social, comments on titles, and comments on
+        # episodes — return to wherever the user actually came from
+        leading=back_button(page, fallback=_FALLBACK_ROUTE),
+        title=ft.Text(_("Profile")),
+    )
+
+    def paint_menu(user: dict) -> None:
+        """The AppBar overflow menu (report, block), only on someone else's
+        profile: nobody reports or blocks themselves."""
+        if user["is_me"]:
+            appbar.actions = []
+            return
+
+        def report(e):
+            toggle_report(
+                page, api, notify, _, report_calls, user, on_changed=lambda: (paint_menu(user), page.update())
+            )
+
+        def block(e):
+            # the profile is a 404 once blocked, so leave it
+            confirm_block(page, api, user["id"], user["username"], on_done=lambda: go_back(page, _FALLBACK_ROUTE))
+
+        appbar.actions = [
+            ft.PopupMenuButton(
+                icon=ft.Icons.MORE_VERT,
+                items=[report_menu_item(_, user, report), block_menu_item(_("Block"), block)],
+            )
+        ]
 
     def item_card(item: dict) -> ft.Card:
         text_parts = [_(status_label(item["status"]))]
@@ -75,6 +119,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.update()
             return
 
+        paint_menu(user)
         follow_btn = make_follow_button(
             user,
             user_id,
@@ -126,12 +171,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     view = ft.View(
         route="/user",
-        appbar=ft.AppBar(
-            # reachable from social, comments on titles, and comments on
-            # episodes — return to wherever the user actually came from
-            leading=back_button(page, fallback="/social"),
-            title=ft.Text(_("Profile")),
-        ),
+        appbar=appbar,
         controls=[content],
         padding=16,
     )

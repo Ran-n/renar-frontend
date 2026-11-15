@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:10:31.365310
-Revised: 2026/08/27 15:15:26.662447
+Revised: 2026/11/15 17:10:30.606632
 
 Unit tests for views/title/title_view.py — covers view construction (route,
 appbar, fav_button visibility), load() API wiring for both tracked and untracked
@@ -14,7 +14,7 @@ method fails the test immediately instead of silently returning a stub.
 """
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import flet as ft
 
@@ -878,6 +878,59 @@ class TestTitleViewEpisodeInteraction:
             }
             check_btns[0].on_click(None)
             api.set_episode.assert_called()
+
+    def test_episode_rows_are_update_boundaries(self):
+        # a page update re-checked every row of the season on each tap
+        view, _page, _api = build_show_view()
+        rows = self._get_episode_rows(view)
+        assert rows
+        assert all(row.is_isolated() for row in rows)
+
+    def test_checking_an_episode_pushes_its_own_row(self):
+        # the row is isolated, so the page's update alone would leave the
+        # checkmark as it was
+        view, _page, api = build_show_view()
+        row = self._get_episode_rows(view)[0]
+        check_btn = next(
+            c for c in _all_controls(row) if isinstance(c, ft.IconButton) and c.icon == ft.Icons.RADIO_BUTTON_UNCHECKED
+        )
+        api.set_episode.return_value = {
+            "item_status": "watching",
+            "item_episodes_watched": 1,
+            "item_current_season": 1,
+            "item_current_episode": 1,
+        }
+        with patch("views.title.title_view.update_with_row") as push:
+            check_btn.on_click(None)
+        assert check_btn.icon == ft.Icons.CHECK_CIRCLE
+        assert any(call.args[1] is row for call in push.call_args_list)
+
+    def test_long_season_shows_its_first_rows_then_the_rest(self):
+        from views.lazy_list import PROGRESSIVE_FIRST
+
+        ctx = {"item_id": 43, "back": "/library"}
+        page = fake_page(ctx)
+        api = make_api()
+        item = make_show_item(id=43, tmdb_id=202)
+        api.get_media.return_value = item
+        api.update_media.return_value = item
+        api.tmdb_details.return_value = make_show_details()
+        api.tmdb_season.return_value = [
+            {
+                "season": 1,
+                "episode": n,
+                "name": f"Episode {n}",
+                "air_date": "2022-01-01",
+                "vote_average": None,
+                "vote_count": 0,
+                "overview": None,
+                "guest_stars": [],
+            }
+            for n in range(1, PROGRESSIVE_FIRST + 31)
+        ]
+        with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
+            view = title_view(page, api)
+        assert len(self._get_episode_rows(view)) == PROGRESSIVE_FIRST + 30
 
 
 class TestTitleViewBothRatingsOverall:
@@ -3137,3 +3190,188 @@ class TestTitleViewFinaleJump:
         season_dds = [d for d in dropdowns if d.label and "Season" in str(d.label)]
         assert season_dds, "season dropdown should exist"
         assert season_dds[0].value == "2"
+
+
+# ---------- per-season rating ----------
+
+
+def _season_header(view: ft.View) -> ft.Row:
+    """The Episodes header row: dropdown, mark buttons, rate holder, share."""
+    return next(
+        c
+        for c in _all_controls(_body(view))
+        if isinstance(c, ft.Row) and any(isinstance(x, ft.Dropdown) and x.label == "Season" for x in c.controls)
+    )
+
+
+def _rate_holder(view: ft.View) -> ft.Container:
+    return _season_header(view).controls[3]
+
+
+def _build_show(episodes_reply: dict, *, air_date: str = "2022-01-01"):
+    ctx = {"item_id": 43, "back": "/library"}
+    page = fake_page(ctx)
+    api = make_api()
+    item = make_show_item(id=43, tmdb_id=202)
+    api.get_media.return_value = item
+    api.update_media.return_value = item
+    api.tmdb_details.return_value = make_show_details()
+    api.tmdb_season.return_value = [
+        {
+            "season": 1,
+            "episode": 1,
+            "name": "Pilot",
+            "air_date": air_date,
+            "vote_average": None,
+            "vote_count": 0,
+            "overview": None,
+            "guest_stars": [],
+        }
+    ]
+    api.list_episodes.return_value = {
+        "watched": [],
+        "rewatch_count": 0,
+        "episode_avg": None,
+        "combined_score": None,
+    } | episodes_reply
+    notify = MagicMock()
+    with patch("views.title.title_view.make_notifier", return_value=notify):
+        view = title_view(page, api)
+    return view, page, api, notify
+
+
+_WATCHED_PILOT = {"watched": [{"season": 1, "episode": 1, "rating": 30, "rewatch_count": 0}]}
+_SUMMARY = {"item_status": "watching", "item_episodes_watched": 1, "item_current_season": 1, "item_current_episode": 1}
+
+
+class TestSeasonRating:
+    def test_rate_button_hidden_while_season_unfinished(self):
+        view, *_ = _build_show({"completed_seasons": [], "season_ratings": []})
+        assert _rate_holder(view).visible is False
+
+    def test_rate_button_hidden_when_server_omits_the_fields(self):
+        """An older backend sends neither field: no button, no crash."""
+        view, *_ = _build_show({})
+        assert _rate_holder(view).visible is False
+
+    def test_rate_button_shown_for_a_completed_season(self):
+        view, *_ = _build_show(_WATCHED_PILOT | {"completed_seasons": [1], "season_ratings": []})
+        holder = _rate_holder(view)
+        assert holder.visible is True
+        assert holder.content.tooltip == "Rate season"
+
+    def test_existing_grade_is_in_the_tooltip(self):
+        view, *_ = _build_show(
+            _WATCHED_PILOT | {"completed_seasons": [1], "season_ratings": [{"season": 1, "rating": 88}]}
+        )
+        assert _rate_holder(view).content.tooltip == "Season rating: 88"
+
+    def test_stored_grade_of_an_unfinished_season_stays_hidden(self):
+        view, *_ = _build_show({"completed_seasons": [], "season_ratings": [{"season": 1, "rating": 88}]})
+        assert _rate_holder(view).visible is False
+
+    def test_dialog_opens_empty_never_on_the_finales_grade(self):
+        """The pilot is graded 30; the season dialog still opens with no
+        value, titled with the season's name."""
+        view, page, _api, _notify = _build_show(_WATCHED_PILOT | {"completed_seasons": [1], "season_ratings": []})
+        with patch("views.title.title_view.open_rating_dialog") as dialog:
+            _rate_holder(view).content.on_click(None)
+        args = dialog.call_args[0]
+        assert args[1] == "Rate Season 1"
+        assert args[2] is None
+
+    def test_saving_calls_the_api_and_updates_the_button(self):
+        view, _page, api, notify = _build_show(_WATCHED_PILOT | {"completed_seasons": [1], "season_ratings": []})
+        with patch("views.title.title_view.open_rating_dialog") as dialog:
+            _rate_holder(view).content.on_click(None)
+        dialog.call_args[0][3](91)
+        api.set_season_rating.assert_called_once_with(43, 1, 91)
+        assert _rate_holder(view).content.tooltip == "Season rating: 91"
+        notify.assert_not_called()
+
+    def test_dialog_reopens_on_the_stored_grade(self):
+        view, *_ = _build_show(
+            _WATCHED_PILOT | {"completed_seasons": [1], "season_ratings": [{"season": 1, "rating": 88}]}
+        )
+        with patch("views.title.title_view.open_rating_dialog") as dialog:
+            _rate_holder(view).content.on_click(None)
+        assert dialog.call_args[0][2] == 88
+
+    def test_removing_the_grade_calls_clear(self):
+        view, _page, api, _notify = _build_show(
+            _WATCHED_PILOT | {"completed_seasons": [1], "season_ratings": [{"season": 1, "rating": 88}]}
+        )
+        with patch("views.title.title_view.open_rating_dialog") as dialog:
+            _rate_holder(view).content.on_click(None)
+        dialog.call_args[0][3](None)
+        api.clear_season_rating.assert_called_once_with(43, 1)
+        api.set_season_rating.assert_not_called()
+        assert _rate_holder(view).content.tooltip == "Rate season"
+
+    def test_refused_grade_is_notified_and_not_shown(self):
+        from api_client import ApiError
+
+        view, _page, api, notify = _build_show(_WATCHED_PILOT | {"completed_seasons": [1], "season_ratings": []})
+        api.set_season_rating.side_effect = ApiError(409, "Watch every aired episode of this season before rating it")
+        with patch("views.title.title_view.open_rating_dialog") as dialog:
+            _rate_holder(view).content.on_click(None)
+        dialog.call_args[0][3](91)
+        notify.assert_called_once_with("Watch every aired episode of this season before rating it", error=True)
+        assert _rate_holder(view).content.tooltip == "Rate season"
+
+    def _check_button(self, view, icon):
+        return next(c for c in _all_controls(_body(view)) if isinstance(c, ft.IconButton) and c.icon == icon)
+
+    def test_finishing_the_season_reveals_the_button_and_says_so(self):
+        """The episode write that completes the season (`season_completed`)
+        shows the rate button and a one-line cue."""
+        view, _page, api, notify = _build_show({"completed_seasons": [], "season_ratings": []})
+        api.set_episode.return_value = _SUMMARY | {"season_completed": True}
+        self._check_button(view, ft.Icons.RADIO_BUTTON_UNCHECKED).on_click(None)
+        assert _rate_holder(view).visible is True
+        notify.assert_any_call("Season finished — you can rate it now")
+
+    def test_watching_without_finishing_changes_nothing(self):
+        view, _page, api, notify = _build_show({"completed_seasons": [], "season_ratings": []})
+        api.set_episode.return_value = _SUMMARY | {"season_completed": False}
+        self._check_button(view, ft.Icons.RADIO_BUTTON_UNCHECKED).on_click(None)
+        assert _rate_holder(view).visible is False
+        notify.assert_not_called()
+
+    def test_no_cue_when_the_season_already_has_a_grade(self):
+        """Re-finishing a season graded earlier shows the button, silently."""
+        view, _page, api, notify = _build_show({
+            "completed_seasons": [],
+            "season_ratings": [{"season": 1, "rating": 70}],
+        })
+        api.set_episode.return_value = _SUMMARY | {"season_completed": True}
+        self._check_button(view, ft.Icons.RADIO_BUTTON_UNCHECKED).on_click(None)
+        assert _rate_holder(view).visible is True
+        notify.assert_not_called()
+
+    def test_unwatching_an_aired_episode_hides_the_button(self):
+        view, _page, api, _notify = _build_show(_WATCHED_PILOT | {"completed_seasons": [1], "season_ratings": []})
+        api.set_episode.return_value = _SUMMARY | {"item_episodes_watched": 0}
+        watched_checks = [
+            c
+            for c in _all_controls(_body(view))
+            if isinstance(c, ft.IconButton) and c.icon == ft.Icons.CHECK_CIRCLE and c.icon_size == 24
+        ]
+        watched_checks[0].on_click(None)
+        api.set_episode.assert_called_once()
+        assert api.set_episode.call_args.kwargs["watched"] is False
+        assert _rate_holder(view).visible is False
+
+    def test_season_share_card_carries_the_grade(self):
+        view, _page, _api, _notify = _build_show(
+            _WATCHED_PILOT | {"completed_seasons": [1], "season_ratings": [{"season": 1, "rating": 88}]}
+        )
+        with patch("views.title.title_view.share_season_card") as share:
+            _season_header(view).controls[4].on_click(None)
+        assert share.call_args.kwargs["rating"] == 88
+
+    def test_ungraded_season_shares_without_a_grade(self):
+        view, _page, _api, _notify = _build_show({"completed_seasons": [], "season_ratings": []})
+        with patch("views.title.title_view.share_season_card") as share:
+            _season_header(view).controls[4].on_click(None)
+        assert share.call_args.kwargs["rating"] is None

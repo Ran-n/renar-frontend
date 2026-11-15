@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/08/29
+Revised: 2026/11/14 11:59:52.567503
 
 Tests for share.py: the Flet-facing half of the Share feature.
 Network/PIL work is delegated to share_image.py (tested separately);
@@ -172,7 +172,8 @@ class TestShareTitleCard:
 
         notify.assert_called_once()
         args = notify.call_args[0]
-        assert "RuntimeError" in args[0]
+        # a plain sentence: the exception's type goes to the log, never to the screen
+        assert args[0] == "Could not create share image"
         kwargs = notify.call_args[1]
         assert kwargs.get("error") is True
 
@@ -298,6 +299,7 @@ class TestShareSeasonCard:
                 poster_url="http://x.com/p.jpg",
                 extra_meta=["2024–2025"],
                 season_status_kind="aired",
+                rating=88,
                 show_status=("Ended", True),
             )
 
@@ -365,7 +367,7 @@ class TestShareCommentCard:
 
         notify.assert_called_once()
         args = notify.call_args[0]
-        assert "ValueError" in args[0]
+        assert args[0] == "Could not create share image"
         assert notify.call_args[1].get("error") is True
 
     def test_all_kwargs_forwarded(self, tmp_path):

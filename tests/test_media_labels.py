@@ -2,10 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:58.101951
-Revised: 2026/11/09 15:59:27.122161
+Revised: 2026/11/14 11:59:52.463267
 
 media_labels: status labels, per-type feed verbs and show production status.
 """
+
+from datetime import date
+
+import pytest
 
 from i18n.translations import TRANSLATIONS
 from media_labels import (
@@ -13,6 +17,8 @@ from media_labels import (
     STATUS_VALUES,
     allowed_statuses,
     episode_air_status_fact,
+    format_air_date,
+    format_date,
     season_run_fact,
     show_facts,
     show_is_airing,
@@ -166,6 +172,40 @@ def test_show_facts_status_ended_is_last():
     assert len(facts) == 2
     assert facts[-1] == "Canceled"
     assert status_ended is True
+
+
+# ---------- dates ----------
+
+
+def test_format_date_is_day_month_year_with_a_padded_day():
+    assert format_date(date(2026, 5, 9), _id) == "09 May 2026"
+    assert format_air_date("2010-01-05", _id) == "05 Jan 2010"
+
+
+@pytest.mark.parametrize(
+    ("lang", "expected"),
+    [("gl", "05 xan 2010"), ("pt", "05 jan 2010"), ("es", "05 ene 2010"), ("eo", "05 jan 2010")],
+)
+def test_format_date_month_follows_the_ui_language(lang, expected):
+    """Regression: dates were built with strftime("%b"), which follows the
+    process locale, so every UI language showed English month names."""
+    table = TRANSLATIONS[lang]
+    assert format_date(date(2010, 1, 5), lambda s: table.get(s, s)) == expected
+
+
+@pytest.mark.parametrize("lang", ["gl", "pt", "es", "eo"])
+def test_every_month_has_a_distinct_abbreviation_in_every_language(lang):
+    table = TRANSLATIONS[lang]
+    months = [format_date(date(2026, month, 1), lambda s: table.get(s, s)).split()[1] for month in range(1, 13)]
+    assert len(set(months)) == 12
+    assert all(month.islower() for month in months)  # none fell back to the capitalized English key
+
+
+def test_season_run_fact_dates_follow_the_ui_language():
+    table = TRANSLATIONS["es"]
+    episodes = [{"air_date": "2010-01-05"}, {"air_date": "2010-08-17"}]
+    date_range, _status, _kind = season_run_fact(episodes, lambda s: table.get(s, s))
+    assert date_range == "05 ene 2010 – 17 ago 2010"
 
 
 def test_season_run_fact_no_dated_episodes():

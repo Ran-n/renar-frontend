@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:58.572032
-Revised: 2026/09/17 10:04:58.572032
+Revised: 2026/11/14 22:43:31.254718
 
 Stats detail: full top-genres breakdown.
 """
@@ -12,7 +12,7 @@ import flet as ft
 from api_client import ApiClient
 from i18n import tr
 from views.stats.stats_shared import load_stats, stats_content_column
-from views.ui import back_button, loading_row
+from views.ui import back_button, loading_row, tag_pill
 
 
 def stats_genres_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -32,7 +32,7 @@ def stats_genres_view(page: ft.Page, api: ApiClient) -> ft.View:
             return
         content.controls.append(
             ft.Row(
-                [ft.Chip(label=ft.Text(f"{g['genre']} · {g['count']}")) for g in genres],
+                [tag_pill(f"{g['genre']} · {g['count']}") for g in genres],
                 wrap=True,
             )
         )

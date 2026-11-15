@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.941965
-Revised: 2026/08/21 20:01:25.733770
+Revised: 2026/11/15 02:45:22.041481
 
 Shared comment thread, used by both the title page and the episode page.
 
@@ -10,7 +10,7 @@ A thread is scoped by (media_type, tmdb_id-or-title) and optionally by
 (season, episode) for per-episode comments. Comments nest: any comment can
 be replied to (the server returns replies nested under their parent), and
 any other user's comment can be reported for moderation (the flag is a
-toggle: tapping it again retracts the report).
+toggle: tapping it again retracts the report) or its author blocked.
 """
 
 import asyncio
@@ -22,39 +22,39 @@ from api_client import ApiClient, log_api_failure
 from branding import avatar, username_controls
 from i18n import tr
 from share import share_comment_card
+from views.social.block_action import block_menu_item, confirm_block
+from views.social.report_action import ReportCalls, report_menu_item, toggle_report
+from views.title.reactions import ReactionCalls, action_button, build_reaction_pills
 from views.ui import loading_row, open_user_profile, run_action
 
 _log = logging.getLogger(__name__)
 
+# persisted across sessions, scoped per account like the library filters
+_SORT_KEY = "renar.comments.sort"
+SORT_NEWEST = "desc"
+SORT_OLDEST = "asc"
 
-def _action_button(**kwargs) -> ft.IconButton:
-    """Dense IconButton for comment action rows: Material's default 48px
-    touch target dwarfs the 18px icons and doubles each tile's height."""
-    return ft.IconButton(icon_size=18, width=32, height=32, padding=4, **kwargs)
+
+def _sort_key(user_id: int | None) -> str:
+    return _SORT_KEY + (f".{user_id}" if user_id is not None else "")
 
 
-def _reaction_pill(
-    *, active_icon, inactive_icon, active: bool, count: int, color: str, tooltip: str, on_click
-) -> ft.Container:
-    """Like/dislike as a tinted pill (icon + count), not a bare icon with
-    Flet's default notification-style badge — a solid circle stamped on the
-    icon's corner reads as an unread alert, not a tally."""
-    fg = color if active else ft.Colors.ON_SURFACE_VARIANT
-    row = [ft.Icon(active_icon if active else inactive_icon, size=15, color=fg)]
-    if count:
-        row.append(
-            ft.Text(str(count), size=12, color=fg, weight=ft.FontWeight.W_600 if active else ft.FontWeight.W_400)
-        )
-    return ft.Container(
-        content=ft.Row(row, spacing=4, tight=True),
-        bgcolor=ft.Colors.with_opacity(0.14, color) if active else None,
-        border_radius=999,
-        padding=ft.Padding.symmetric(vertical=5, horizontal=9),
-        on_click=on_click,
-        tooltip=tooltip,
-        ink=True,
-        animate=150,
-    )
+async def save_comments_sort(api: ApiClient, sort: str) -> None:
+    try:
+        await ft.SharedPreferences().set(_sort_key(api.user_id), sort)
+    except Exception:
+        # the order still applies this session; it just won't persist
+        _log.warning("could not save the comments sort order", exc_info=True)
+
+
+async def load_comments_sort(api: ApiClient) -> str:
+    """The saved order, or newest first when nothing (or junk) was saved."""
+    try:
+        saved = await ft.SharedPreferences().get(_sort_key(api.user_id))
+    except Exception:
+        _log.warning("could not read the saved comments sort order — using newest first", exc_info=True)
+        return SORT_NEWEST
+    return saved if saved in (SORT_NEWEST, SORT_OLDEST) else SORT_NEWEST
 
 
 def build_comments(
@@ -79,68 +79,13 @@ def build_comments(
     # repaint from it directly (see rerender_comments) instead of re-issuing
     # `GET /comments` and rebuilding the whole tree just to flip one flag
     latest_cms: list = []
+    sort_state = {"sort": SORT_NEWEST}
+    reactions = ReactionCalls(api.like_comment, api.unlike_comment, api.dislike_comment, api.undislike_comment)
+    report_calls = ReportCalls(api.report_comment, api.unreport_comment, _("Comment reported"))
 
     def comment_tile(cm: dict, depth: int = 0) -> ft.Container:
-        # Reaction pills disable themselves for the duration of their own
-        # request (via run_action's busy_control) so a rapid double-tap can't
-        # fire a second like/dislike call before the first one's callback has
-        # applied its local count/flag update — the second tap used to race
-        # ahead and flip the locally-tracked state back before the first
-        # response landed, desyncing the display from the server.
-        reaction_pills: dict[str, ft.Container] = {}
-
         def open_author(e, cm=cm):
             open_user_profile(page, cm["user_id"])
-
-        def toggle_like(e, cm=cm):
-            # like/dislike are mutually exclusive server-side (one reaction
-            # row per user — see comments.py's _set_reaction) so the new
-            # state is fully predictable here; no need to refetch the thread
-            # just to learn what the tap itself already determined
-            def on_liked():
-                if cm["liked_by_me"]:
-                    cm["likes"] -= 1
-                    cm["liked_by_me"] = False
-                else:
-                    cm["likes"] += 1
-                    cm["liked_by_me"] = True
-                    if cm.get("disliked_by_me"):
-                        cm["dislikes"] -= 1
-                        cm["disliked_by_me"] = False
-                rerender_comments()
-
-            run_action(
-                page,
-                api,
-                lambda: (api.unlike_comment if cm["liked_by_me"] else api.like_comment)(cm["id"]),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=on_liked,
-                busy_control=reaction_pills.get("like"),
-            )
-
-        def toggle_dislike(e, cm=cm):
-            def on_disliked():
-                if cm["disliked_by_me"]:
-                    cm["dislikes"] -= 1
-                    cm["disliked_by_me"] = False
-                else:
-                    cm["dislikes"] += 1
-                    cm["disliked_by_me"] = True
-                    if cm.get("liked_by_me"):
-                        cm["likes"] -= 1
-                        cm["liked_by_me"] = False
-                rerender_comments()
-
-            run_action(
-                page,
-                api,
-                lambda: (api.undislike_comment if cm["disliked_by_me"] else api.dislike_comment)(cm["id"]),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=on_disliked,
-                busy_control=reaction_pills.get("dislike"),
-            )
 
         def delete(e, cm=cm):
             run_action(
@@ -152,22 +97,13 @@ def build_comments(
                 on_success=load_comments,
             )
 
-        def toggle_report(e, cm=cm):
-            reported = cm.get("reported_by_me", False)
+        def report(e, cm=cm):
+            toggle_report(page, api, notify, _, report_calls, cm, on_changed=rerender_comments)
 
-            def on_done():
-                notify(_("Report removed") if reported else _("Comment reported"))
-                cm["reported_by_me"] = not reported
-                rerender_comments()
-
-            run_action(
-                page,
-                api,
-                lambda: (api.unreport_comment if reported else api.report_comment)(cm["id"]),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=on_done,
-            )
+        def block_author(e, cm=cm):
+            # reload, not repaint: the server drops their comments and the
+            # replies under them
+            confirm_block(page, api, cm["user_id"], cm.get("username") or "?", on_done=load_comments)
 
         def share(e, cm=cm):
             share_comment_card(
@@ -217,13 +153,13 @@ def build_comments(
                 reply_holder.controls.append(
                     ft.Row([
                         field,
-                        _action_button(icon=ft.Icons.SEND, on_click=lambda e, f=field: send_reply(f)),
+                        action_button(icon=ft.Icons.SEND, on_click=lambda e, f=field: send_reply(f)),
                     ])
                 )
             page.update()
 
         if cm["mine"]:
-            more_menu = _action_button(
+            more_menu = action_button(
                 icon=ft.Icons.DELETE_OUTLINE,
                 icon_color=ft.Colors.ERROR,
                 tooltip=_("Delete"),
@@ -235,36 +171,13 @@ def build_comments(
                 icon=ft.Icons.MORE_VERT,
                 icon_color=ft.Colors.ERROR if reported else ft.Colors.ON_SURFACE_VARIANT,
                 icon_size=18,
-                items=[
-                    ft.PopupMenuItem(
-                        content=ft.Text(_("Unreport") if reported else _("Report")),
-                        icon=ft.Icons.FLAG if reported else ft.Icons.FLAG_OUTLINED,
-                        on_click=toggle_report,
-                    )
-                ],
+                items=[report_menu_item(_, cm, report), block_menu_item(_("Block author"), block_author)],
             )
-        reaction_pills["like"] = _reaction_pill(
-            active_icon=ft.Icons.THUMB_UP,
-            inactive_icon=ft.Icons.THUMB_UP_OUTLINED,
-            active=cm["liked_by_me"],
-            count=cm["likes"],
-            color=ft.Colors.PRIMARY,
-            tooltip=_("Unlike") if cm["liked_by_me"] else _("Like"),
-            on_click=toggle_like,
-        )
-        reaction_pills["dislike"] = _reaction_pill(
-            active_icon=ft.Icons.THUMB_DOWN,
-            inactive_icon=ft.Icons.THUMB_DOWN_OUTLINED,
-            active=cm["disliked_by_me"],
-            count=cm["dislikes"],
-            color=ft.Colors.ERROR,
-            tooltip=_("Remove dislike") if cm["disliked_by_me"] else _("Dislike"),
-            on_click=toggle_dislike,
-        )
+        like_pill, dislike_pill = build_reaction_pills(page, api, notify, _, cm, reactions, rerender_comments)
         actions = ft.Row(
             [
-                reaction_pills["like"],
-                reaction_pills["dislike"],
+                like_pill,
+                dislike_pill,
                 ft.TextButton(
                     content=ft.Text(_("Reply"), size=12),
                     icon=ft.Icons.REPLY_OUTLINED,
@@ -276,7 +189,7 @@ def build_comments(
                     on_click=toggle_reply,
                 ),
                 ft.Container(expand=True),
-                _action_button(icon=ft.Icons.SHARE_OUTLINED, tooltip=_("Share"), on_click=share),
+                action_button(icon=ft.Icons.SHARE_OUTLINED, tooltip=_("Share"), on_click=share),
                 more_menu,
             ],
             spacing=2,
@@ -373,12 +286,20 @@ def build_comments(
         page.update()
 
     def load_comments():
+        sort = sort_state["sort"]
         try:
-            cms = api.comments(media_type, tmdb_id, title, season, episode)
+            cms = api.comments(media_type, tmdb_id, title, season, episode, sort=sort)
         except Exception:
             log_api_failure(_log, "could not load comments for tmdb_id=%r", tmdb_id)
+            if sort != sort_state["sort"]:
+                return  # the newer order's own load reports for itself
             comments_column.controls = [ft.Text(_("Could not load comments"))]
             page.update()
+            return
+        if sort != sort_state["sort"]:
+            # The order was flipped again while this request was out. That
+            # tap started its own load; painting this one after it would
+            # leave the list in the order the button no longer shows.
             return
         latest_cms[:] = cms
         rerender_comments()
@@ -431,9 +352,33 @@ def build_comments(
         style=ft.ButtonStyle(bgcolor=ft.Colors.PRIMARY, color=ft.Colors.ON_PRIMARY, shape=ft.CircleBorder()),
         on_click=lambda e: send_comment(),
     )
+
+    def paint_sort_button():
+        oldest = sort_state["sort"] == SORT_OLDEST
+        # the arrow shows the order in use; the tooltip names it
+        sort_button.icon = ft.Icons.ARROW_UPWARD_ROUNDED if oldest else ft.Icons.ARROW_DOWNWARD_ROUNDED
+        sort_button.tooltip = _("Oldest first") if oldest else _("Newest first")
+
+    def toggle_sort(e):
+        sort_state["sort"] = SORT_NEWEST if sort_state["sort"] == SORT_OLDEST else SORT_OLDEST
+        paint_sort_button()
+        page.update()
+        page.run_task(save_comments_sort, api, sort_state["sort"])
+        page.run_thread(load_comments)
+
+    sort_button = action_button(icon=ft.Icons.ARROW_DOWNWARD_ROUNDED, on_click=toggle_sort)
+    paint_sort_button()
+
+    async def start():
+        """Read the saved order first, so the first fetch already uses it
+        instead of loading newest-first and then reloading."""
+        sort_state["sort"] = await load_comments_sort(api)
+        paint_sort_button()
+        page.run_thread(load_comments)
+
     section = ft.Column(
         [
-            ft.Row([comment_input, send_button], vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            ft.Row([comment_input, sort_button, send_button], vertical_alignment=ft.CrossAxisAlignment.CENTER),
             ft.Container(
                 content=comments_column,
                 padding=ft.Padding.only(top=4),
@@ -444,6 +389,6 @@ def build_comments(
     # load in the background: the page that embeds this section must not
     # wait a network round-trip for comments before it can paint at all
     comments_column.controls = [loading_row(page)]
-    page.run_thread(load_comments)
+    page.run_task(start)
     section.refresh_my_rating = refresh_my_rating
     return section

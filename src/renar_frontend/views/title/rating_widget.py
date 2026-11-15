@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/03 00:00:00.000000
-Revised: 2026/08/21 21:43:59.012403
+Revised: 2026/11/14 22:43:31.091186
 
 Shared rating gauge controls: draggable semicircle gauge (input) and compact
 read-only arc badges (display).
@@ -170,7 +170,7 @@ def build_rating_gauge(page: ft.Page, initial_value: int | None, on_change) -> f
         text_align=ft.TextAlign.CENTER,
         keyboard_type=ft.KeyboardType.NUMBER,
         max_length=3,
-        border=ft.InputBorder.NONE,
+        border=ft.NoInputBorder(),
         filled=False,
         content_padding=ft.Padding.all(0),
         text_style=ft.TextStyle(size=42, weight=ft.FontWeight.BOLD, color=ft.Colors.PRIMARY),

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:40:13.639899
-Revised: 2026/11/09 23:36:48.009205
+Revised: 2026/11/15 21:41:37.955157
 
 Fixtures for integration tests: a live renar-backend instance (isolated
 Postgres schema, real HTTP) for ApiClient-level tests, and — for `ui`-marked
@@ -16,6 +16,7 @@ passing when either is missing.
 """
 
 import contextlib
+import json
 import os
 import signal
 import socket
@@ -221,11 +222,14 @@ def _start_web(backend_url: str):
         pytest.skip(f"frontend web.exe not found at {_WEB_EXE} — run `uv sync` first")
 
     port = _free_port()
+    stall_log = Path(tempfile.mkstemp(prefix="renar-itest-stalls-", suffix=".jsonl")[1])
     env = {
         "RENAR_FRONTEND_PORT": str(port),
         "RENAR_API_URL": backend_url,
         "RENAR_ABUSE_GUARD_ENABLED": "false",  # Playwright hammers one IP fast enough to trip it otherwise
         "FLET_SERVER_IP": "127.0.0.1",
+        # ui_responsiveness.py appends every UI-loop stall here (see no_ui_freeze)
+        "RENAR_STALL_LOG": str(stall_log),
     }
     proc, log_path, log_file = _spawn_logged([str(_WEB_EXE)], cwd=_FRONTEND_DIR, env={**os.environ, **env})
     base_url = f"http://127.0.0.1:{port}"
@@ -233,14 +237,81 @@ def _start_web(backend_url: str):
         _wait_ready(proc, base_url, log_path)
     except RuntimeError as exc:
         pytest.fail(f"web server failed to start:\n{exc}")
+    _STALL_LOGS[base_url] = stall_log
     return proc, log_path, log_file, base_url
 
 
-def _stop_web(proc, log_path, log_file) -> None:
+def _stop_web(proc, log_path, log_file, base_url: str) -> None:
     _stop_gracefully(proc)
     log_file.close()
     with contextlib.suppress(PermissionError):
         log_path.unlink(missing_ok=True)
+    _SESSION_STALLS.extend(ui_stalls(base_url))
+    with contextlib.suppress(PermissionError):
+        _STALL_LOGS.pop(base_url).unlink(missing_ok=True)
+
+
+# Stall log of each running web server, by base URL (see _start_web).
+_STALL_LOGS: dict[str, Path] = {}
+
+# Every stall of the web servers already stopped, for the end-of-run summary.
+_SESSION_STALLS: list[dict] = []
+
+
+def pytest_terminal_summary(terminalreporter):
+    """List the run's longest UI-loop holds, passing or not: a hold creeping
+    up toward the limit shows here before it starts failing tests."""
+    if not _SESSION_STALLS:
+        return
+    terminalreporter.section("UI loop holds (250 ms and over)")
+    for stall in sorted(_SESSION_STALLS, key=lambda stall: -stall["ms"])[:10]:
+        when = "startup" if stall.get("startup") else "in use "
+        terminalreporter.write_line(f"{stall['ms']:>6} ms  {when}  {' > '.join(stall['stack'][-5:])}")
+
+
+# The longest the app's UI loop may be held during any browser-driven test.
+# While it is held nothing is drawn and no tap is handled, so a full second on
+# a desktop is a freeze on any device. test_e2e_responsiveness.py holds the
+# app's busiest paths to a much tighter budget.
+UI_FREEZE_LIMIT_MS = 1000
+
+
+def ui_stalls(base_url: str) -> list[dict]:
+    """Every UI-loop stall the web server at `base_url` has logged so far."""
+    path = _STALL_LOGS[base_url]
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+@pytest.fixture(autouse=True)
+def no_ui_freeze(request):
+    """Fail any browser-driven test during which the app froze.
+
+    Applies to every test that uses a live web server, so a change that
+    brings back a long hold of the UI loop fails whichever test walks
+    through it, not only the dedicated responsiveness test.
+    """
+    names = [n for n in ("live_web", "live_web_with_tmdb") if n in request.fixturenames]
+    if not names:
+        yield
+        return
+    base_urls = [request.getfixturevalue(n) for n in names]
+    before = {url: len(ui_stalls(url)) for url in base_urls}
+    yield
+    frozen = [
+        stall
+        for url in base_urls
+        for stall in ui_stalls(url)[before[url] :]
+        # a cold process loading its first screen is startup, not a freeze in use
+        if stall["ms"] > UI_FREEZE_LIMIT_MS and not stall.get("startup")
+    ]
+    if frozen:
+        worst = max(frozen, key=lambda stall: stall["ms"])
+        pytest.fail(
+            f"the app's UI loop was held for {worst['ms']} ms (limit {UI_FREEZE_LIMIT_MS} ms) in: "
+            + " > ".join(worst["stack"])
+        )
 
 
 @pytest.fixture(scope="session")
@@ -248,7 +319,7 @@ def live_web(live_backend):
     """Base URL of a live Flet web server (this app) pointed at `live_backend`."""
     proc, log_path, log_file, base_url = _start_web(live_backend)
     yield base_url
-    _stop_web(proc, log_path, log_file)
+    _stop_web(proc, log_path, log_file, base_url)
 
 
 @pytest.fixture(scope="session")
@@ -257,7 +328,7 @@ def live_web_with_tmdb(live_backend_with_tmdb):
     TMDB results, for test_e2e_journey.py's Explore search-and-add step."""
     proc, log_path, log_file, base_url = _start_web(live_backend_with_tmdb)
     yield base_url
-    _stop_web(proc, log_path, log_file)
+    _stop_web(proc, log_path, log_file, base_url)
 
 
 @pytest.fixture(scope="session")

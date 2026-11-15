@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:24:17.533644
-Revised: 2026/11/10 11:04:48.593322
+Revised: 2026/11/15 17:59:40.491089
 
 E2E coverage for the four Stats drill-down pages (Activity, Most watched
 shows, Ratings, Genres), driving the real Flet web renderer with Playwright
@@ -57,7 +57,7 @@ pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
 AMBER_PRIMARY = (250, 189, 47)
 SHOWS_CARD_BG = (60, 56, 54)
-GENRE_CHIP_FILL = (51, 45, 34)
+GENRE_CHIP_FILL = (60, 56, 54)  # tag_pill: SURFACE_CONTAINER_HIGHEST on the default theme
 EMPTY_BG = (23, 19, 11)
 
 
@@ -173,4 +173,8 @@ def test_genres_drilldown_lists_seeded_genre_chips(page, live_web, live_backend,
     page.mouse.click(640, 661)  # Genres tile
     page.wait_for_timeout(2000)
 
-    assert _pixel(page, 60, 89) == GENRE_CHIP_FILL, "expected a genre chip, not the empty page background"
+    # Any pixel along the first chip row, not one fixed point: the seeded
+    # genres tie on count, so their order (and with it which letter sits under
+    # a given pixel) changes from run to run.
+    row = [_pixel(page, x, 89) for x in range(24, 140, 4)]
+    assert GENRE_CHIP_FILL in row, "expected a genre chip, not the empty page background"

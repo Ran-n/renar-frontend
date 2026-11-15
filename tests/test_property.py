@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:44:54.804947
-Revised: 2026/09/02 16:23:06.416139
+Revised: 2026/11/14 11:59:52.124132
 
 Property-based tests (hypothesis) for pure functions: instead of a handful
 of hand-picked examples, these assert an invariant holds across a wide
@@ -84,7 +84,7 @@ def test_tmdb_resize_is_a_noop_for_any_non_tmdb_url(url: str):
 @given(_isodate)
 def test_format_air_date_round_trips_through_isoformat(air_date: str):
     # "05 Jan 2010" always parses back to the same calendar day it formatted.
-    formatted = format_air_date(air_date)
+    formatted = format_air_date(air_date, _id)
     assert date.fromisoformat(air_date).strftime("%d %b %Y") == formatted
 
 
@@ -120,7 +120,7 @@ def test_upcoming_fact_labels_any_future_date_upcoming(days_ahead: int):
     release_date = (date.today() + timedelta(days=days_ahead)).isoformat()
     label, formatted = upcoming_fact(release_date, _id)
     assert label == "Upcoming"
-    assert formatted == format_air_date(release_date)
+    assert formatted == format_air_date(release_date, _id)
 
 
 @given(st.integers(min_value=1900, max_value=2200))

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/11/09 23:36:47.838869
+Revised: 2026/11/15 14:45:00.665722
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -19,6 +19,7 @@ import flet as ft
 from api_client import ApiClient, ApiError, log_api_failure
 from i18n import tr
 from image_disk_cache import cached_path, warm
+from views.lazy_list import update_with_row
 
 _log = logging.getLogger(__name__)
 
@@ -34,14 +35,17 @@ def image_file_picker(page: ft.Page, on_bytes: Callable[[bytes], None], set_stat
 
     def on_upload(e: ft.FilePickerUploadEvent):
         if e.error:
-            set_status(_("Upload failed: {error}").format(error=e.error), error=True)
+            # Flet's own English text: for the log, not for the screen
+            _log.warning("image upload failed: %s", e.error)
+            set_status(_("Upload failed"), error=True)
             return
         if e.progress == 1:
             path = UPLOAD_DIR / e.file_name
             try:
                 on_bytes(path.read_bytes())
-            except OSError as exc:
-                set_status(_("Could not read upload: {error}").format(error=exc), error=True)
+            except OSError:
+                _log.warning("could not read uploaded file %s", path, exc_info=True)
+                set_status(_("Could not read that file"), error=True)
             finally:
                 try:
                     path.unlink()
@@ -65,8 +69,9 @@ def image_file_picker(page: ft.Page, on_bytes: Callable[[bytes], None], set_stat
             set_status(_("Uploading…"))
             try:
                 await picker.upload([ft.FilePickerUploadFile(upload_url=page.get_upload_url(f.name, 600), name=f.name)])
-            except Exception as exc:
-                set_status(_("Upload error: {error}").format(error=exc), error=True)
+            except Exception:
+                _log.warning("could not upload %s", f.name, exc_info=True)
+                set_status(_("Upload failed"), error=True)
 
     return pick
 
@@ -111,20 +116,22 @@ def open_user_profile(page: ft.Page, user_id: int) -> None:
     page.navigate("/user")
 
 
+def go_back(page: ft.Page, fallback: str) -> None:
+    """Return to the previous screen in the view history (mirroring the
+    hardware back button), so screens reachable from several places go back
+    to where the user actually came from. `fallback` is used when this is
+    the first screen in the history. The screen returned to is rebuilt, so
+    it reloads its data."""
+    if len(page.views) > 1:
+        page.views.pop()
+        page.navigate(page.views[-1].route)
+    else:
+        page.navigate(fallback)
+
+
 def back_button(page: ft.Page, fallback: str) -> ft.IconButton:
-    """AppBar back arrow that returns to the previous screen in the view
-    history (mirroring the hardware back button), so screens reachable from
-    several places go back to where the user actually came from. `fallback`
-    is used when this is the first screen in the history."""
-
-    def go(e):
-        if len(page.views) > 1:
-            page.views.pop()
-            page.navigate(page.views[-1].route)
-        else:
-            page.navigate(fallback)
-
-    return ft.IconButton(ft.Icons.ARROW_BACK, on_click=go)
+    """AppBar back arrow: see `go_back`."""
+    return ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: go_back(page, fallback))
 
 
 def home_button(page: ft.Page, tooltip: str | None = None, *, auto_draw: bool = False) -> ft.Container:
@@ -1062,7 +1069,7 @@ def run_action(
     def work():
         if busy_control is not None:
             busy_control.disabled = True
-            page.update()
+            update_with_row(page, busy_control)
         try:
             action()
         except ApiError as err:
@@ -1077,7 +1084,7 @@ def run_action(
         finally:
             if busy_control is not None:
                 busy_control.disabled = False
-                page.update()
+                update_with_row(page, busy_control)
         if on_success:
             on_success()
 
@@ -1088,6 +1095,18 @@ def set_field_error(page: ft.Page, error_text: ft.Text, msg: str) -> None:
     error_text.value = msg
     error_text.visible = True
     page.update()
+
+
+def tag_pill(text: str, size: int | None = None) -> ft.Container:
+    """A display-only label in a filled pill (a genre, an unmatched title).
+    Not ft.Chip: a chip with no tap handler is a disabled chip to Material,
+    and since Flet 1.0 it is drawn as one (outline only, dimmed text)."""
+    return ft.Container(
+        content=ft.Text(text, size=size, color=ft.Colors.ON_SURFACE),
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+        border_radius=8,
+        padding=ft.Padding.symmetric(vertical=6, horizontal=12),
+    )
 
 
 def loading_row(page: ft.Page | None = None) -> ft.Row:

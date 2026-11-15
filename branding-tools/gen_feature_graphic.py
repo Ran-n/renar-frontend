@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/09
-Revised: 2026/09/23 18:43:03.856256
+Revised: 2026/11/14 22:37:40.015431
 
 Renders the 1024x500 Play Console feature graphic from the app's own
 spiral mark and brand palette (see about_view.py's _SLATE_INK/_PATINA/
@@ -48,7 +48,7 @@ def main() -> None:
     text_x = 70 + mark_size + 50
     max_text_w = W - text_x - 40
     name_font = font("Poppins-ExtraBold.ttf", 96)
-    tagline = "Movies, shows, and books, tracked in one place."
+    tagline = "Movies and TV shows, tracked in one place."
     tagline_size = 30
     tagline_font = font("Poppins-Medium.ttf", tagline_size)
     while draw.textlength(tagline, font=tagline_font) > max_text_w and tagline_size > 14:

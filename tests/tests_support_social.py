@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/11/15 00:30:45.606685
+Revised: 2026/11/15 02:45:24.167818
+
+Shared fakes for the block/report tests: a synchronous fake Page that
+records dialogs and snackbars, and helpers to read them back.
+"""
+
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import flet as ft
+
+from api_client import ApiClient
+
+
+class FakePage(SimpleNamespace):
+    """Hashable (branding keeps a WeakKeyDictionary of pages)."""
+
+    __hash__ = object.__hash__
+
+
+def fake_page(view_routes: tuple[str, ...] = ()) -> FakePage:
+    """A Page whose threads run inline and whose dialogs land in
+    `page.shown` (every show_dialog, in order) and `page.open_dialogs`
+    (the ones not popped yet)."""
+    session_store: dict = {}
+    page = FakePage()
+    page._renar_lang = "en"
+    page.theme_mode = ft.ThemeMode.DARK
+    page.update = lambda: None
+    page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+    page.run_task = lambda fn, *a, **k: None
+    page.navigated = []
+    page.navigate = lambda route: page.navigated.append(route)
+    page.views = [SimpleNamespace(route=r) for r in view_routes]
+    page.height = 850
+    page.width = 480
+    page.session = SimpleNamespace(
+        store=SimpleNamespace(set=lambda k, v: session_store.__setitem__(k, v), get=lambda k: session_store.get(k))
+    )
+    page.shown = []
+    page.open_dialogs = []
+
+    def show_dialog(dialog):
+        page.shown.append(dialog)
+        if not isinstance(dialog, ft.SnackBar):
+            page.open_dialogs.append(dialog)
+
+    def pop_dialog():
+        return page.open_dialogs.pop() if page.open_dialogs else None
+
+    page.show_dialog = show_dialog
+    page.pop_dialog = pop_dialog
+    return page
+
+
+def make_api() -> MagicMock:
+    """MagicMock spec'd against the real client, so a renamed or removed
+    ApiClient method fails the test instead of returning a fresh Mock."""
+    api = MagicMock(spec=ApiClient)
+    api.image_src.return_value = None
+    api.cache_get.return_value = None
+    api.cache_set_changed.return_value = False
+    return api
+
+
+def alert_dialogs(page) -> list[ft.AlertDialog]:
+    return [d for d in page.shown if isinstance(d, ft.AlertDialog)]
+
+
+def snackbars(page) -> list[ft.SnackBar]:
+    return [d for d in page.shown if isinstance(d, ft.SnackBar)]
+
+
+def snackbar_texts(page) -> list[str]:
+    return [s.content.value for s in snackbars(page)]
+
+
+def menu_labels(menu: ft.PopupMenuButton) -> list[str]:
+    return [item.content.value for item in menu.items]
+
+
+def menu_item(menu: ft.PopupMenuButton, label: str) -> ft.PopupMenuItem:
+    return next(item for item in menu.items if item.content.value == label)

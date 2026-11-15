@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/15 17:38:22.479575
-Revised: 2026/08/15 17:38:54.347438
+Revised: 2026/11/14 00:22:58.207443
 
 Tests for share_image.py pure utility functions: colour helpers, text-wrap
 logic and the score-band mapper. These functions have no Flet or network
@@ -1013,3 +1013,46 @@ class TestBuildCommentCard:
         )
         share_image._cache_dir = None
         assert path.exists()
+
+
+class TestSeasonCardGrade:
+    """The season card shows the viewer's own season grade as its badge,
+    and no badge at all while the season is ungraded."""
+
+    def setup_method(self):
+        self.api = MagicMock()
+        self.api.poster_src.return_value = None
+
+    def _card(self, tmp_path, **kwargs):
+        share_image.init(str(tmp_path))
+        try:
+            path = share_image.build_season_card(
+                self.api, season_label="Season", show_title="Dark", season_title="Season 1", **kwargs
+            )
+        finally:
+            share_image._cache_dir = None
+        Image, _, _, _ = share_image._pil()
+        return Image.open(path).convert("RGB")
+
+    def test_graded_card_differs_from_ungraded_only_by_the_badge(self, tmp_path):
+        from PIL import ImageChops
+
+        plain = self._card(tmp_path)
+        graded = self._card(tmp_path, rating=88)
+        box = ImageChops.difference(plain, graded).getbbox()
+        assert box is not None  # a badge was drawn
+        left, top, right, bottom = box
+        # confined to the top-right corner, where every card's badge sits
+        assert left > plain.width // 2
+        assert bottom < plain.height // 2
+
+    def test_ungraded_card_has_no_badge(self, tmp_path):
+        from PIL import ImageChops
+
+        assert ImageChops.difference(self._card(tmp_path), self._card(tmp_path, rating=None)).getbbox() is None
+
+    def test_badge_is_score_colored(self, tmp_path):
+        """A low and a high grade draw differently colored badges."""
+        from PIL import ImageChops
+
+        assert ImageChops.difference(self._card(tmp_path, rating=10), self._card(tmp_path, rating=95)).getbbox()

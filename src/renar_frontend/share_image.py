@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/13 15:47:09.659633
-Revised: 2026/11/09 11:49:50.125854
+Revised: 2026/11/14 00:22:53.823969
 
 Composes branded PNG "share cards" for titles, episodes, seasons and
 comments, drawn with Pillow since Flet has no canvas/screenshot API. Cards
@@ -877,6 +877,7 @@ def build_season_card(
     extra_meta: list[str] | None = None,
     season_status_kind: str | None = None,
     show_status: tuple[str, bool] | None = None,
+    rating: int | None = None,
 ) -> Path:
     """Season share card — see `_hero_card`. Backdrop is the show's own
     (seasons have no backdrop of their own), poster is the season poster
@@ -910,10 +911,12 @@ def build_season_card(
     state), so a fully-aired season can't be mistaken for a still-airing
     one by color.
 
-    No grade badge: Renar has no season-level rating anywhere in the schema
-    (media_items.rating is per-title, episode_watches.rating is per-episode,
-    nothing rolls up to a season average) — a real data gap, not an
-    oversight, tracked as a [Future] backlog item rather than faked here.
+    `rating` is the viewer's own grade for the season (season_ratings in
+    the backend), the only season-level grade there is: Renar keeps no
+    community average per season and TMDB none this app reads. The badge
+    carries no source mark for it (the Renar and TMDB marks mean those
+    sources' averages) and is left out entirely while the season is
+    ungraded, rather than faked from the episodes' grades.
     """
     extra = [str(bit) for bit in (extra_meta or []) if bit]
     status_color = {"unaired": _BLUE, "airing": _GREEN, "aired": _AQUA}.get(season_status_kind)
@@ -926,11 +929,177 @@ def build_season_card(
         subtitle_status=show_status,
         title=season_title,
         meta_lines=_status_colored_meta([meta] if meta else [], extra, status_color),
-        show_badge=False,
-        rating=None,
+        show_badge=rating is not None,
+        rating=rating,
         rating_source=None,
         out_prefix="season",
     )
+
+
+# ---------- episode-grade grid card ----------
+
+# An ungraded (or unwatched) episode: a filled cell the same size and shape
+# as a graded one, just colorless — never omitted and never an outline, so
+# the grid keeps its shape and a gap reads as "no grade", not "no episode".
+_GRID_EMPTY = (88, 82, 76)
+_GRID_CELL_MAX = 96  # a short show doesn't blow its few cells up to poster size
+_GRID_NUMBER_MIN_CELL = 30  # below this a two-digit grade is no longer legible
+
+
+def grid_cell_size(columns: int, rows: int, area_w: int, area_h: int) -> tuple[int, int]:
+    """(cell, gap) in pixels for a `columns` x `rows` grid of square cells
+    that fits `area_w` x `area_h`: as big as fits, never over
+    _GRID_CELL_MAX, with a gap of about an eighth of a cell (at least 2px)."""
+    if columns <= 0 or rows <= 0:
+        return 0, 0
+    # cell + gap = pitch; gap = pitch / 9 keeps the 1:8 gap:cell ratio
+    pitch = min((area_w + area_w / (9 * columns)) / columns, (area_h + area_h / (9 * rows)) / rows)
+    cell = min(_GRID_CELL_MAX, int(pitch * 8 / 9))
+    gap = max(2, round(cell / 8))
+    # the rounding above can overshoot by a pixel or two on a tight grid
+    while cell > 1 and (columns * cell + (columns - 1) * gap > area_w or rows * cell + (rows - 1) * gap > area_h):
+        cell -= 1
+        gap = max(2, round(cell / 8))
+    return cell, gap
+
+
+def _grid_cell(size: int, value: int | float | None):
+    """One square cell: score-colored (rainbow at 100, grey when ungraded),
+    with the grade on it when the cell is big enough to read. Drawn at 4x
+    and downsampled so the rounded corners don't stair-step."""
+    Image, ImageDraw, _, _ = _pil()
+    SS = 4
+    big = size * SS
+    v = None if value is None else max(0, min(100, round(float(value))))
+    if v == 100:
+        fill = Image.new("RGB", (len(_RAINBOW), 1))
+        fill.putdata(_RAINBOW)
+        fill = fill.resize((big, big), Image.BILINEAR).convert("RGBA")
+        text_base = (255, 235, 59)  # the gradient's light middle: dark digits read on all of it
+    else:
+        color = _GRID_EMPTY if v is None else _score_color(v)
+        fill = Image.new("RGBA", (big, big), (*color, 255))
+        text_base = color
+    mask = Image.new("L", (big, big), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, big, big), radius=round(big * 0.2), fill=255)
+    fill.putalpha(mask)
+    cell = fill.resize((size, size), Image.LANCZOS)
+    if v is not None and size >= _GRID_NUMBER_MIN_CELL:
+        font = _font("extrabold", max(12, round(size * (0.36 if v == 100 else 0.44))))
+        ImageDraw.Draw(cell).text((size / 2, size / 2), str(v), font=font, fill=_text_on(text_base), anchor="mm")
+    return cell
+
+
+def build_episode_grid_card(
+    api: ApiClient,
+    *,
+    show_title: str,
+    seasons: list[tuple[int, list[int | float | None]]],
+    kind: str | None = None,
+    source_label: str | None = None,
+    poster_url: str | None = None,
+    backdrop_url: str | None = None,
+) -> Path:
+    """Whole-show episode-grade card: one column per season, one cell per
+    episode going down the column, each cell colored by its grade's tier
+    (the same bands as every rating chip in the app, Tyrian purple at 99,
+    a rainbow at 100) with the grade number on it.
+
+    `seasons` is `(season number, grades in episode order)` per season, a
+    grade being None for an episode with no grade from the chosen source
+    (unwatched, unrated, or not rated by anyone yet): those are grey cells.
+    Which grades these are (the viewer's own, Renar's average or TMDB's) is
+    the caller's choice; `source_label` names it on the card, since unlike
+    the single-badge cards there is no room for a source mark per cell.
+
+    The show's poster and name sit in a left column; the grid takes the
+    rest, scaled to fit whatever the show's shape is. On a very long show
+    the cells get small: under _GRID_NUMBER_MIN_CELL pixels the numbers are
+    dropped and the colors alone carry the card, rather than printing
+    digits nobody can read.
+    """
+    Image, ImageDraw, _, _ = _pil()
+    canvas = _backdrop_layer(api, backdrop_url, _CARD_W, _CARD_H)
+    # a flat dark veil, not the hero card's bottom gradient: the grid covers
+    # the whole frame, so every part of it needs the same contrast
+    canvas = Image.alpha_composite(canvas, Image.new("RGBA", canvas.size, (20, 20, 20, 205)))
+    draw = ImageDraw.Draw(canvas)
+    margin = 80
+    side_w = 520  # poster + titles column
+
+    ty = margin
+    if kind:
+        eyebrow_font = _font("extrabold", 34)
+        line = _wrap(draw, kind.upper(), eyebrow_font, side_w, max_lines=2)
+        for text in line:
+            _draw_tracked_halo(draw, (margin, ty + 26), text, eyebrow_font, _ACCENT, tracking=3)
+            ty += 52
+        ty += 14  # clear of the title's ascenders
+    title_font = _font("extrabold", 64)
+    for text in _wrap(draw, show_title, title_font, side_w, max_lines=3):
+        draw.text(
+            (margin, ty), text, font=title_font, fill=_FG, anchor="lt", stroke_width=3, stroke_fill=(0, 0, 0, 150)
+        )
+        ty += 78
+    if source_label:
+        source_font = _font("regular", 38)
+        for text in _wrap(draw, source_label, source_font, side_w, max_lines=2):
+            draw.text(
+                (margin, ty + 8),
+                text,
+                font=source_font,
+                fill=_FG_DIM,
+                anchor="lt",
+                stroke_width=2,
+                stroke_fill=(0, 0, 0, 130),
+            )
+            ty += 50
+
+    poster_h = min(_CARD_H - margin - (ty + 40), 600)
+    if poster_h >= 240:
+        poster_w = round(poster_h * 2 / 3)
+        shadow, pad = _drop_shadow(poster_w, poster_h, 28)
+        _paste(canvas, shadow, (margin - pad, _CARD_H - margin - poster_h - pad + 10))
+        _paste(canvas, _poster_tile(api, poster_url, poster_w, poster_h, 28), (margin, _CARD_H - margin - poster_h))
+
+    # grid area: right of the side column, above the branding mark's row
+    header_h = 54  # the season numbers above the columns
+    area_x = margin + side_w + 60
+    area_y = margin + header_h
+    area_w = _CARD_W - margin - area_x
+    area_h = _CARD_H - margin - 150 - area_y
+    columns = len(seasons)
+    rows = max((len(grades) for _number, grades in seasons), default=0)
+    cell, gap = grid_cell_size(columns, rows, area_w, area_h)
+    if cell > 0:
+        grid_w = columns * cell + (columns - 1) * gap
+        x0 = area_x + (area_w - grid_w) // 2
+        label_font = _font("semibold", max(14, min(34, round(cell * 0.5))))
+        # season numbers thin out when the columns are too narrow for them
+        label_every = 1 if cell >= _GRID_NUMBER_MIN_CELL else max(1, round(_GRID_NUMBER_MIN_CELL * 1.6 / (cell + gap)))
+        cells: dict[int | None, object] = {}
+        for column, (number, grades) in enumerate(seasons):
+            x = x0 + column * (cell + gap)
+            if column % label_every == 0:
+                draw.text(
+                    (x + cell / 2, area_y - 14),
+                    str(number),
+                    font=label_font,
+                    fill=_FG_DIM,
+                    anchor="mb",
+                    stroke_width=2,
+                    stroke_fill=(0, 0, 0, 130),
+                )
+            for row, grade in enumerate(grades):
+                key = None if grade is None else max(0, min(100, round(float(grade))))
+                if key not in cells:
+                    cells[key] = _grid_cell(cell, key)
+                _paste(canvas, cells[key], (x, area_y + row * (cell + gap)))
+
+    _branding_mark(canvas, _CARD_W - margin, _CARD_H - margin)
+    out = _output_dir() / f"grid-{int(time.time() * 1000)}.png"
+    canvas.convert("RGB").save(out, "PNG")
+    return out
 
 
 def _draw_avatar(

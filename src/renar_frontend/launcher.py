@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/11/10 11:04:48.507773
+Revised: 2026/11/15 11:12:20.560117
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -1013,14 +1013,35 @@ def _send_apk_to_telegram(message: str | None) -> None:
 # targets (RENAR_BUILD_API_URL), e.g. for api.renar.app the keys are
 # 'api.renar.app:api_token' and 'api.renar.app:admin_path'. The README's
 # "Build" section has the keyring.set_password commands.
+#
+# A host whose admin path sits behind Cloudflare Access (prod) also needs an
+# Access service token, or Cloudflare stops the upload before the server
+# sees it: two more optional keys, '<host>:cf_access_client_id' and
+# '<host>:cf_access_client_secret', stored both or neither.
 _ADMIN_KEYRING_SERVICE = "renar-backend-admin"
+_CF_ACCESS_ID_HEADER = "CF-Access-Client-Id"
+_CF_ACCESS_SECRET_HEADER = "CF-Access-Client-Secret"  # noqa: S105 (a header name, not a secret)
+# What Cloudflare Access answers a request it doesn't let through: a
+# redirect to its login page (browsers) or a plain refusal.
+_CF_ACCESS_BLOCK_STATUSES = frozenset({302, 403})
 
 
 class PublishTarget(NamedTuple):
-    """Where and how --publish uploads: the server's admin path and API token."""
+    """Where and how --publish uploads: the server's admin path and API
+    token, plus the Cloudflare Access service token when the host has one."""
 
     admin_path: str
     api_token: str
+    cf_access_client_id: str | None = None
+    cf_access_client_secret: str | None = None
+
+    def headers(self) -> dict[str, str]:
+        """Request headers for one upload. Never log the result."""
+        headers = {"Authorization": f"Bearer {self.api_token}"}
+        if self.cf_access_client_id and self.cf_access_client_secret:
+            headers[_CF_ACCESS_ID_HEADER] = self.cf_access_client_id
+            headers[_CF_ACCESS_SECRET_HEADER] = self.cf_access_client_secret
+        return headers
 
 
 _PUBLISH_TIMEOUT_SECONDS = 300
@@ -1087,7 +1108,18 @@ def _publish_credentials(target_platform: str | None, args: list[str]) -> Publis
     admin_path = "/" + admin_path.strip().strip("/")
     if admin_path == "/":
         raise SystemExit(f"--publish: '{path_key}' in the keyring is empty; store the server's ADMIN_PATH")
-    return PublishTarget(admin_path=admin_path, api_token=api_token.strip())
+    client_id, client_secret = (
+        (keyring.get_password(_ADMIN_KEYRING_SERVICE, f"{host}:{name}") or "").strip() or None
+        for name in ("cf_access_client_id", "cf_access_client_secret")
+    )
+    if bool(client_id) != bool(client_secret):
+        raise SystemExit(f"--publish: set both cf_access_client_id and cf_access_client_secret for {host}, or neither")
+    return PublishTarget(
+        admin_path=admin_path,
+        api_token=api_token.strip(),
+        cf_access_client_id=client_id,
+        cf_access_client_secret=client_secret,
+    )
 
 
 def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None:
@@ -1127,7 +1159,7 @@ def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None
                         f"{base_url}{target.admin_path}/app-releases",
                         data=data,
                         files={"file": (apk_path.name, f, "application/vnd.android.package-archive")},
-                        headers={"Authorization": f"Bearer {target.api_token}"},
+                        headers=target.headers(),
                     )
             except httpx.HTTPError as exc:
                 _log.error("upload of %s to %s failed", apk_path, base_url, exc_info=True)
@@ -1141,6 +1173,12 @@ def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None
             elif response.status_code == 409:
                 raise fail(
                     f"{version} is already published for {platform_name} with different content — bump the version"
+                )
+            elif response.status_code in _CF_ACCESS_BLOCK_STATUSES:
+                host = urlparse(base_url).netloc
+                raise fail(
+                    f"Cloudflare Access blocked the upload to {host} (HTTP {response.status_code}); "
+                    "store the service token in the keyring (see README Build)"
                 )
             else:
                 raise fail(f"{base_url} answered HTTP {response.status_code} for {platform_name}: {response.text}")

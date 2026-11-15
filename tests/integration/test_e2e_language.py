@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:45:15.694432
-Revised: 2026/09/05 16:45:15.694432
+Revised: 2026/11/15 02:45:29.657565
 
 E2E coverage for the language switcher (Profile > Language dialog), driving
 the real Flet web renderer with Playwright the same way test_e2e_journey.py
@@ -28,8 +28,12 @@ Chromium + Flet session (2026-09-05). Coordinate map:
   Login form:            username (639,423), password (639,481), submit (639,559)
   Skip tour:              (52,628)
   Bottom nav Profile:     (1152,745)
-  Profile scroll (mouse over (640,400), wheel(0,150) x6) reveals:
-    Language tile:        (640,550) — subtitle shows the current language's native name
+  Profile scroll (mouse over (640,400), wheel(0,150) x7) reveals:
+    Language tile:        (640,576) — subtitle shows the current language's native name
+                          (re-measured 2026-11-14: the "Library page size" and "My rating
+                          on share cards" rows above it moved it down by 128px)
+                          re-measured 2026-11-15: one more wheel step and y=576, after
+                          the "Blocked users" tile above moved it down another 48px
   Language dialog rows (x≈600 for any of them):
     English:  y=326   Galego: y=372   Português: y=418   Español: y=464   Esperanto: y=510
 """
@@ -76,12 +80,15 @@ def test_picking_a_language_persists_to_backend(page, live_web, live_backend, ap
     page.wait_for_timeout(1500)
 
     page.mouse.move(640, 400)
-    for _ in range(6):
+    # 7 wheels and y=576 (was 6 and 678): the Social section above gained the
+    # Blocked users tile (48px), which pushed the Language tile under the
+    # navigation bar at the old scroll position
+    for _ in range(7):
         page.mouse.wheel(0, 150)
         page.wait_for_timeout(150)
     page.wait_for_timeout(500)
 
-    page.mouse.click(640, 550)  # Language tile
+    page.mouse.click(640, 576)  # Language tile
     page.wait_for_timeout(1000)
 
     page.mouse.click(600, 464)  # Español row

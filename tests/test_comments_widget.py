@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 20:30:00.000000
-Revised: 2026/08/27 00:00:00.000000
+Revised: 2026/11/15 02:45:25.680406
 
 Unit tests for the own-comment "more" menu in views/title/comments_widget.py
 — covers the rework from a single-item PopupMenuButton into a direct delete
 IconButton (see docs/design-decisions.md), and the delete action's success/
 error wiring through run_action. Also covers like/dislike reaction toggle
-callbacks, report/unreport, toggle_reply (expand + collapse), send_reply,
+callbacks, report/unreport, blocking the author, toggle_reply (expand +
+collapse), send_reply,
 send_comment, rerender_comments with multiple comments (divider path), and
 refresh_my_rating. Builds the real widget tree with a fake Page (synchronous
 run_thread, no real Flutter runtime) and a MagicMock ApiClient instead of a
@@ -16,13 +17,37 @@ live backend — see tests/integration/test_e2e_comments.py for the equivalent
 real-browser coverage of the same flow end to end.
 """
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
+import pytest
+import tests_support_social as social
 
 from api_client import ApiClient, ApiError
-from views.title.comments_widget import build_comments
+from views.title import comments_widget
+from views.title.comments_widget import build_comments, load_comments_sort, save_comments_sort
+
+
+class _MemoryPrefs:
+    """In-memory stand-in for ft.SharedPreferences (which needs a live
+    Flutter runtime); one shared dict per test, so a save is readable back."""
+
+    store: dict = {}
+
+    async def get(self, key):
+        return self.store.get(key)
+
+    async def set(self, key, value):
+        self.store[key] = value
+
+
+@pytest.fixture(autouse=True)
+def memory_prefs(monkeypatch):
+    _MemoryPrefs.store = {}
+    monkeypatch.setattr(comments_widget.ft, "SharedPreferences", _MemoryPrefs)
+    return _MemoryPrefs.store
 
 
 def fake_page() -> SimpleNamespace:
@@ -34,6 +59,8 @@ def fake_page() -> SimpleNamespace:
     # execute off the UI thread; running it inline keeps the test synchronous
     # and deterministic instead of racing a real background thread.
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+    # same idea for coroutines (the saved sort order is read/written async)
+    page.run_task = lambda fn, *a, **k: asyncio.run(fn(*a, **k))
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None))
     page.navigate = lambda route: None
     return page
@@ -140,8 +167,7 @@ class TestOwnCommentMenu:
         assert isinstance(menu, ft.PopupMenuButton)
         assert menu.icon == ft.Icons.MORE_VERT
         assert menu.icon_color == ft.Colors.ON_SURFACE_VARIANT
-        assert len(menu.items) == 1
-        assert menu.items[0].content.value == "Report"
+        assert social.menu_labels(menu) == ["Report", "Block author"]
 
     def test_already_reported_comment_shows_unreport_in_error_color(self):
         section, _api, _notify = build(make_comment(mine=False, reported_by_me=True))
@@ -245,6 +271,83 @@ class TestReportToggle:
         more_menu_of(section).items[0].on_click(None)
         notify.assert_called_once()
 
+    def test_report_flips_the_entry_without_refetching_the_thread(self):
+        """Regression for the move to the shared report helper
+        (views/social/report_action.py): the toggle still repaints from the
+        thread already in memory."""
+        section, api, notify = build(make_comment(mine=False, id=5, reported_by_me=False))
+        more_menu_of(section).items[0].on_click(None)
+        notify.assert_called_once_with("Comment reported")
+        menu = more_menu_of(section)
+        assert menu.items[0].content.value == "Unreport"
+        assert menu.icon_color == ft.Colors.ERROR
+        assert api.comments.call_count == 1
+
+    def test_unreport_notifies_report_removed(self):
+        section, api, notify = build(make_comment(mine=False, id=5, reported_by_me=True))
+        more_menu_of(section).items[0].on_click(None)
+        notify.assert_called_once_with("Report removed")
+        assert more_menu_of(section).items[0].content.value == "Report"
+
+    def test_report_error_is_notified_and_not_applied(self):
+        section, api, notify = build(make_comment(mine=False, id=5, reported_by_me=False))
+        api.report_comment.side_effect = ApiError(404, "Not found")
+        more_menu_of(section).items[0].on_click(None)
+        notify.assert_called_once_with("Not found", error=True)
+        assert more_menu_of(section).items[0].content.value == "Report"
+
+
+def build_with_dialogs(comment: dict):
+    """Like `build`, on a page that records dialogs and snackbars (blocking
+    asks for confirmation first)."""
+    api = MagicMock(spec=ApiClient)
+    api.image_src.return_value = None
+    api.comments.return_value = [comment]
+    notify = MagicMock()
+    page = social.fake_page()
+    page.run_task = lambda fn, *a, **k: asyncio.run(fn(*a, **k))
+    section = build_comments(page, api, notify, "film", None, "Some Title")
+    return section, api, page
+
+
+class TestBlockAuthor:
+    def test_own_comment_has_no_block_entry(self):
+        section, _api, _page = build_with_dialogs(make_comment(mine=True))
+        assert not isinstance(more_menu_of(section), ft.PopupMenuButton)
+
+    def test_block_author_asks_for_confirmation_first(self):
+        section, api, page = build_with_dialogs(make_comment(mine=False, user_id=7, username="bob"))
+        social.menu_item(more_menu_of(section), "Block author").on_click(None)
+        dialog = social.alert_dialogs(page)[0]
+        assert dialog.title.value == "Block bob?"
+        api.block_user.assert_not_called()
+
+    def test_confirming_blocks_the_author_and_reloads_the_thread(self):
+        section, api, page = build_with_dialogs(make_comment(mine=False, user_id=7, username="bob"))
+        social.menu_item(more_menu_of(section), "Block author").on_click(None)
+        api.comments.return_value = []  # the server now hides bob's comments
+        social.alert_dialogs(page)[0].actions[1].on_click(None)
+        api.block_user.assert_called_once_with(7)
+        assert api.comments.call_count == 2
+        assert social.snackbar_texts(page) == ["bob blocked"]
+        assert "No comments yet — be the first!" in _all_text_values(section)
+
+    def test_cancel_blocks_nobody_and_reloads_nothing(self):
+        section, api, page = build_with_dialogs(make_comment(mine=False, user_id=7))
+        social.menu_item(more_menu_of(section), "Block author").on_click(None)
+        social.alert_dialogs(page)[0].actions[0].on_click(None)
+        api.block_user.assert_not_called()
+        assert api.comments.call_count == 1
+
+    def test_block_error_is_shown_and_the_thread_is_left_alone(self):
+        section, api, page = build_with_dialogs(make_comment(mine=False, user_id=7))
+        api.block_user.side_effect = ApiError(404, "User not found")
+        social.menu_item(more_menu_of(section), "Block author").on_click(None)
+        social.alert_dialogs(page)[0].actions[1].on_click(None)
+        assert social.snackbar_texts(page) == ["User not found"]
+        assert api.comments.call_count == 1
+        assert isinstance(more_menu_of(section), ft.PopupMenuButton)
+
 
 class TestReplyToggle:
     def _reply_btn_of(self, section):
@@ -329,7 +432,7 @@ class TestSendComment:
         api.comments.return_value = []
         section = build_comments(fake_page(), api, MagicMock(), "film", None, "Test")
         field = section.controls[0].controls[0]
-        send_btn = section.controls[0].controls[1]
+        send_btn = section.controls[0].controls[2]
         field.value = "Button comment"
         send_btn.on_click(None)
         api.post_comment.assert_called_once()
@@ -475,3 +578,132 @@ class TestReactionPillCount:
         like_pill = _reaction_pill(section, "like")
         inner_row = like_pill.content
         assert len(inner_row.controls) == 1
+
+
+def _all_text_values(control) -> list[str]:
+    """Every Text value under `control`, depth first."""
+    found = []
+    if isinstance(control, ft.Text):
+        found.append(control.value)
+    content = getattr(control, "content", None)
+    if isinstance(content, ft.Control):
+        found += _all_text_values(content)
+    for child in getattr(control, "controls", None) or []:
+        found += _all_text_values(child)
+    return found
+
+
+def sort_button_of(section: ft.Column) -> ft.IconButton:
+    """The sort toggle sits between the input and the send button."""
+    return section.controls[0].controls[1]
+
+
+class TestSortToggle:
+    def _build(self, user_id=7):
+        api = MagicMock(spec=ApiClient)
+        api.image_src.return_value = None
+        api.user_id = user_id
+        api.comments.return_value = [make_comment()]
+        section = build_comments(fake_page(), api, MagicMock(), "film", 949, "Heat")
+        return section, api
+
+    def test_first_load_defaults_to_newest_first(self):
+        """Nothing saved: the first fetch asks for newest first and the
+        button shows the down arrow with the matching tooltip."""
+        section, api = self._build()
+        api.comments.assert_called_once_with("film", 949, "Heat", None, None, sort="desc")
+        button = sort_button_of(section)
+        assert button.icon == ft.Icons.ARROW_DOWNWARD_ROUNDED
+        assert button.tooltip == "Newest first"
+
+    def test_first_load_uses_saved_order(self, memory_prefs):
+        """A saved "asc" is read before the first fetch: one request, already
+        oldest first, not a newest-first load followed by a reload."""
+        memory_prefs["renar.comments.sort.7"] = "asc"
+        section, api = self._build()
+        api.comments.assert_called_once_with("film", 949, "Heat", None, None, sort="asc")
+        button = sort_button_of(section)
+        assert button.icon == ft.Icons.ARROW_UPWARD_ROUNDED
+        assert button.tooltip == "Oldest first"
+
+    def test_toggle_reloads_persists_and_flips_back(self, memory_prefs):
+        """Each tap flips the order, refetches with it and saves it under
+        the account's own key."""
+        section, api = self._build()
+        button = sort_button_of(section)
+        button.on_click(None)
+        assert api.comments.call_args.kwargs["sort"] == "asc"
+        assert memory_prefs["renar.comments.sort.7"] == "asc"
+        assert button.tooltip == "Oldest first"
+        button.on_click(None)
+        assert api.comments.call_args.kwargs["sort"] == "desc"
+        assert memory_prefs["renar.comments.sort.7"] == "desc"
+        assert button.icon == ft.Icons.ARROW_DOWNWARD_ROUNDED
+
+    def test_a_reply_for_a_superseded_order_is_dropped(self, memory_prefs):
+        """Regression: two quick taps left two requests out; when the
+        first (now outdated) order answered last, its list was painted
+        under a button showing the other order."""
+        section, api = self._build()
+        button = sort_button_of(section)
+        painted = {"asc": [make_comment(id=1, text="oldest-first list")]}
+        painted["desc"] = [make_comment(id=2, text="newest-first list")]
+
+        def comments(*args, sort):
+            if sort == "asc" and api.comments.call_count == 2:
+                button.on_click(None)  # the second tap lands while this request is out
+            return painted[sort]
+
+        api.comments.side_effect = comments
+        button.on_click(None)  # desc -> asc, and (inside the request) back to desc
+        assert button.tooltip == "Newest first"
+        shown = _all_text_values(section)
+        assert "newest-first list" in shown
+        assert "oldest-first list" not in shown
+
+    def test_a_failure_of_a_superseded_order_does_not_replace_the_list(self, memory_prefs):
+        section, api = self._build()
+        button = sort_button_of(section)
+
+        def comments(*args, sort):
+            if sort == "asc":
+                button.on_click(None)
+                raise OSError("timed out")
+            return [make_comment(text="newest-first list")]
+
+        api.comments.side_effect = comments
+        button.on_click(None)
+        shown = _all_text_values(section)
+        assert "newest-first list" in shown
+        assert "Could not load comments" not in shown
+
+    def test_saved_order_is_per_account(self, memory_prefs):
+        """Another account's saved order doesn't leak into this one."""
+        memory_prefs["renar.comments.sort.8"] = "asc"
+        _, api = self._build(user_id=7)
+        assert api.comments.call_args.kwargs["sort"] == "desc"
+
+    def test_junk_saved_value_falls_back_to_newest(self, memory_prefs):
+        memory_prefs["renar.comments.sort.7"] = "sideways"
+        _, api = self._build()
+        assert api.comments.call_args.kwargs["sort"] == "desc"
+
+    def test_prefs_failure_is_logged_and_falls_back(self, monkeypatch, caplog):
+        """A broken prefs store never blocks the thread: reads fall back to
+        newest first, writes are dropped, and both leave a warning."""
+
+        class _Broken:
+            async def get(self, key):
+                raise RuntimeError("no prefs")
+
+            async def set(self, key, value):
+                raise RuntimeError("no prefs")
+
+        monkeypatch.setattr(comments_widget.ft, "SharedPreferences", _Broken)
+        api = MagicMock(spec=ApiClient)
+        api.user_id = None
+        with caplog.at_level("WARNING"):
+            assert asyncio.run(load_comments_sort(api)) == "desc"
+            asyncio.run(save_comments_sort(api, "asc"))
+        assert "could not read the saved comments sort order" in caplog.text
+        assert "could not save the comments sort order" in caplog.text

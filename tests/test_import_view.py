@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/30 00:00:00.000000
-Revised: 2026/08/30 02:11:04.833133
+Revised: 2026/11/15 02:45:28.457990
 
 Tests for views/profile/import_view.py.
 
@@ -22,6 +22,7 @@ import flet as ft
 import views.profile.import_view as iview
 from api_client import ApiClient
 from views.profile.import_view import (
+    KIND_RECAP,
     KIND_STAGES,
     _recap_row,
     _source_card,
@@ -573,3 +574,71 @@ class TestFilePickerCallbacks:
         mock_instance.pick_files = AsyncMock(return_value=[f])
         with patch("views.profile.import_view.run_action", lambda *a, on_error, **kw: None):
             asyncio.run(pick_btn.on_click(None))
+
+
+def _status_texts(control) -> list[tuple[str, object]]:
+    """(value, color) of every Text under `control`, depth first."""
+    found = []
+    if isinstance(control, ft.Text):
+        found.append((control.value, control.color))
+    content = getattr(control, "content", None)
+    if isinstance(content, ft.Control):
+        found += _status_texts(content)
+    for child in getattr(control, "controls", None) or []:
+        found += _status_texts(child)
+    return found
+
+
+class TestUploadErrorsArePlain:
+    """Regression: upload failures pasted raw error text (Flet's English
+    message, an exception's str) into the status line. The user now gets a
+    translated sentence and the detail goes to the log."""
+
+    def test_flet_upload_error_shows_plain_message_and_is_logged(self, caplog):
+        _page, view, on_upload_cb, _ = _view_with_captured_picker()
+        event = MagicMock()
+        event.error = "HTTP 413 Payload Too Large"
+        with caplog.at_level("WARNING", logger="views.profile.import_view"):
+            on_upload_cb(event)
+        assert ("Upload failed", ft.Colors.ERROR) in _status_texts(view.controls[0])
+        assert not any("413" in (value or "") for value, _color in _status_texts(view.controls[0]))
+        assert "HTTP 413 Payload Too Large" in caplog.text
+
+    def test_unreadable_uploaded_file_shows_plain_message_and_is_logged(self, tmp_path, caplog):
+        """Used to raise out of the upload callback with nothing shown."""
+        _page, view, on_upload_cb, _ = _view_with_captured_picker()
+        event = MagicMock()
+        event.error = None
+        event.progress = 1.0
+        event.file_name = "never-arrived.zip"
+        with (
+            patch("views.profile.import_view.UPLOAD_DIR", tmp_path),
+            caplog.at_level("WARNING", logger="views.profile.import_view"),
+        ):
+            on_upload_cb(event)
+        assert ("Could not read that file", ft.Colors.ERROR) in _status_texts(view.controls[0])
+        assert "could not read uploaded file" in caplog.text
+
+    def test_web_upload_exception_shows_plain_message_and_is_logged(self, caplog):
+        _page, view, _, mock_instance = _view_with_captured_picker()
+        body = view.controls[0]
+        pick_btn = next(c for c in body.controls if isinstance(c, ft.IconButton))
+        f = MagicMock()
+        f.path = None
+        f.name = "export.zip"
+        mock_instance.pick_files = AsyncMock(return_value=[f])
+        mock_instance.upload = AsyncMock(side_effect=RuntimeError("socket closed"))
+        with caplog.at_level("WARNING", logger="views.profile.import_view"):
+            asyncio.run(pick_btn.on_click(None))
+        shown = _status_texts(body)
+        assert ("Upload failed", ft.Colors.ERROR) in shown
+        assert not any("socket closed" in (value or "") for value, _color in shown)
+        assert "could not upload export.zip" in caplog.text
+
+
+class TestRenarRecapBlocks:
+    def test_recap_has_a_blocks_restored_row_with_its_own_icon(self):
+        rows = KIND_RECAP["renar"]
+        assert (ft.Icons.PERSON_OFF_OUTLINED, "Blocks restored", "blocks") in rows
+        icons = [icon for icon, _label, _field in rows]
+        assert len(icons) == len(set(icons)), "every recap row has its own icon"

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:13.392075
-Revised: 2026/07/12 03:02:13.392075
+Revised: 2026/11/15 02:45:27.671640
 
 Tests for the navigation helpers in views/ui.py: open_user_profile and
 back_button. Both only touch page.session/page.views/page.navigate, so a
@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import flet as ft
 
-from views.ui import back_button, open_user_profile
+from views.ui import back_button, go_back, open_user_profile
 
 
 class FakeStore:
@@ -56,3 +56,40 @@ def test_back_button_uses_fallback_when_history_is_empty():
     btn.on_click(None)
     assert [v.route for v in page.views] == ["/user"]  # nothing popped
     assert page.navigated == ["/social"]
+
+
+def test_go_back_pops_to_previous_view():
+    page = FakePage(["/title", "/user"])
+    go_back(page, fallback="/social")
+    assert [v.route for v in page.views] == ["/title"]
+    assert page.navigated == ["/title"]
+
+
+def test_go_back_uses_fallback_when_history_is_empty():
+    page = FakePage(["/user"])
+    go_back(page, fallback="/social")
+    assert [v.route for v in page.views] == ["/user"]
+    assert page.navigated == ["/social"]
+
+
+class TestTagPill:
+    """Display-only labels are filled pills, not ft.Chip: since Flet 1.0 a
+    chip with no tap handler is drawn disabled (outline only, dimmed text),
+    which is what the genre list looked like after the upgrade."""
+
+    def test_is_a_filled_container_with_readable_text(self):
+        from views.ui import tag_pill
+
+        pill = tag_pill("Drama · 3")
+        assert isinstance(pill, ft.Container)
+        assert not isinstance(pill, ft.Chip)
+        assert pill.bgcolor == ft.Colors.SURFACE_CONTAINER_HIGHEST
+        assert pill.content.value == "Drama · 3"
+        assert pill.content.color == ft.Colors.ON_SURFACE
+        assert pill.on_click is None
+
+    def test_size_is_passed_to_the_text(self):
+        from views.ui import tag_pill
+
+        assert tag_pill("x", size=11).content.size == 11
+        assert tag_pill("x").content.size is None

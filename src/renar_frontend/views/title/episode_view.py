@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/11/09 11:49:50.477159
+Revised: 2026/11/14 11:59:51.021942
 
 Episode detail page: still image, synopsis, guest cast and comments.
 
@@ -134,7 +134,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         unaired_ep = is_future_episode(ep.get("air_date"))
         muted_color = ft.Colors.WHITE_70 if still_url else ft.Colors.ON_SURFACE_VARIANT
         air_date_banner_text = ft.Text(
-            f"{_('Unaired')} · {format_air_date(ep['air_date'])}" if unaired_ep else (ep.get("air_date") or ""),
+            f"{_('Unaired')} · {format_air_date(ep['air_date'], _)}" if unaired_ep else (ep.get("air_date") or ""),
             size=13,
             color=accents(page)["yellow"] if unaired_ep else muted_color,
             weight=ft.FontWeight.W_600 if unaired_ep else None,
@@ -205,6 +205,9 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             air_date=ep.get("air_date") or None,
             rating=overall_rating,
             rating_source=overall_source,
+            # the viewer's own grade for this episode, used instead when they
+            # chose to share their own rating; read at tap time
+            own_rating=(state["watch"] or {}).get("rating"),
             # "TV Show · Episode" — episodes only ever belong to a TV show
             # (never a film), so the eyebrow leads with that same media-type
             # word the title/film card's own eyebrow uses, then the more
@@ -527,7 +530,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             # rows and the title page's own rewatch button.
             unaired = watch is None and is_future_episode(ep.get("air_date"))
             if unaired:
-                check_tooltip = _("Airs on {date}").format(date=format_air_date(ep["air_date"]))
+                check_tooltip = _("Airs on {date}").format(date=format_air_date(ep["air_date"], _))
             elif watch is None:
                 check_tooltip = _("Mark watched")
             elif rewatch_count > 0:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:04:39.895120
-Revised: 2026/08/29 17:21:59.754409
+Revised: 2026/11/15 17:10:30.296441
 
 Tests for views/lazy_list.py's row/grid padding math: how many filler
 cells a partial row needs, how many columns a GridView is currently
@@ -11,12 +11,29 @@ rendering, and how the end-of-list tile gets centered.
 
 import asyncio
 import threading
+import weakref
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import flet as ft
 
-from views.lazy_list import CHUNK_SIZE, _commit, _end_tile_row, _gridview_columns, _row_filler, fill_chunked
+from views.lazy_list import (
+    _MIN_ROW_PX,
+    CHUNK_SIZE,
+    PROGRESSIVE_FIRST,
+    PROGRESSIVE_STEP,
+    _commit,
+    _end_tile_row,
+    _estimated_row_px,
+    _gridview_columns,
+    _row_filler,
+    cancel_fill,
+    fill_chunked,
+    fill_progressively,
+    isolate,
+    replace_row,
+    update_with_row,
+)
 
 
 def fake_page(width=None):
@@ -360,11 +377,12 @@ class TestFillChunked:
         assert empty in col.controls
 
     def test_on_scroll_body_executes_when_list_not_exhausted(self):
-        # CHUNK_SIZE items fills one chunk and stops _fill_until_overflow (height limit).
-        # load_more keeps exhausted=False so on_scroll lines 362-373 all execute.
+        # 30 rows at the 60px floor pass the 850 + 900px mark, so the initial
+        # fill stops there without asking load_more, which keeps exhausted=False
+        # and lets the whole on_scroll body run.
         page = _make_page()
         col = ft.Column()
-        items = [{"id": i} for i in range(CHUNK_SIZE)]
+        items = [{"id": i} for i in range(30)]
         extra_calls = [0]
 
         def load_more():
@@ -461,3 +479,262 @@ class TestFillChunked:
         col.on_scroll(event)
 
         assert extra_calls[0] == prev
+
+
+# ---------------------------------------------------------------------------
+# keeping page updates cheap: isolated rows, single-row swaps, fill sizing
+# ---------------------------------------------------------------------------
+
+
+def _attach(child: ft.Control, parent: ft.Control) -> None:
+    """Link `child` to `parent` the way Flet does once both are on a page."""
+    child._parent = weakref.ref(parent)
+
+
+class TestIsolatedRows:
+    def test_every_built_row_is_an_update_boundary(self):
+        page = _make_page()
+        col = ft.Column()
+        with _COMMIT_SYNC:
+            fill_chunked(page, col, [{"id": i} for i in range(4)], lambda x: ft.Text(str(x["id"])))
+        rows = [c for c in col.controls if isinstance(c, ft.Text) and c.value.isdigit()]
+        assert len(rows) == 4
+        assert all(r.is_isolated() for r in rows)
+
+    def test_isolate_returns_the_same_control(self):
+        row = ft.Container()
+        assert isolate(row) is row
+        assert row.is_isolated()
+
+
+class TestUpdateWithRow:
+    def _page(self, index):
+        page = MagicMock()
+        page.session.index = index
+        return page
+
+    def test_control_inside_an_isolated_row_gets_its_own_update(self):
+        button = ft.IconButton(ft.Icons.ADD)
+        _attach(button, isolate(row := ft.Row([button])))
+        page = self._page({button._i: button})
+        with patch.object(ft.IconButton, "update") as own_update:
+            update_with_row(page, button)
+        own_update.assert_called_once()
+        page.update.assert_called_once()
+        assert row.is_isolated()
+
+    def test_row_no_longer_on_screen_only_updates_the_page(self):
+        button = ft.IconButton(ft.Icons.ADD)
+        row = isolate(ft.Row([button]))
+        _attach(button, row)
+        page = self._page({})  # the list was re-rendered: the session dropped it
+        with patch.object(ft.IconButton, "update") as own_update:
+            update_with_row(page, button)
+        own_update.assert_not_called()
+        page.update.assert_called_once()
+
+    def test_control_outside_any_row_only_updates_the_page(self):
+        button = ft.IconButton(ft.Icons.ADD)
+        page = self._page({button._i: button})
+        with patch.object(ft.IconButton, "update") as own_update:
+            update_with_row(page, button)
+        own_update.assert_not_called()
+        page.update.assert_called_once()
+
+
+class TestReplaceRow:
+    def _filled(self, count=5, prefix=None):
+        page = _make_page()
+        col = ft.Column()
+        items = [{"id": i, "label": f"old{i}"} for i in range(count)]
+        with _COMMIT_SYNC:
+            fill_chunked(page, col, items, lambda x: ft.Text(x["label"]), prefix=prefix)
+        return page, col, items
+
+    def test_swaps_only_that_row(self):
+        page, col, _ = self._filled()
+        before = list(col.controls)
+        with _COMMIT_SYNC:
+            assert replace_row(page, col, 2, {"id": 2, "label": "new2"}) is True
+        assert col.controls[2].value == "new2"
+        assert col.controls[2].is_isolated()
+        assert [c for i, c in enumerate(col.controls) if i != 2] == [c for i, c in enumerate(before) if i != 2]
+
+    def test_counts_past_the_prefix(self):
+        header = ft.Text("header")
+        page, col, _ = self._filled(prefix=[header])
+        with _COMMIT_SYNC:
+            assert replace_row(page, col, 0, {"id": 0, "label": "new0"}) is True
+        assert col.controls[0] is header
+        assert col.controls[1].value == "new0"
+
+    def test_row_not_built_yet_needs_no_swap(self):
+        page = _make_page()
+        col = ft.Column()
+        items = [{"id": i, "label": f"old{i}"} for i in range(CHUNK_SIZE * 3)]
+        with _COMMIT_SYNC:
+            fill_chunked(page, col, items, lambda x: ft.Text(x["label"]))
+            built = sum(1 for c in col.controls if isinstance(c, ft.Text) and c.value.startswith("old"))
+            assert built < len(items)
+            before = list(col.controls)
+            assert replace_row(page, col, len(items) - 1, {"id": 0, "label": "new"}) is True
+        assert col.controls == before
+
+    def test_list_never_filled_reports_failure(self):
+        with _COMMIT_SYNC:
+            assert replace_row(_make_page(), ft.Column(), 0, {"id": 0}) is False
+
+    def test_refilled_list_reports_failure(self):
+        page, col, _ = self._filled()
+        stale = col._lazy_fill
+        with _COMMIT_SYNC:
+            fill_chunked(page, col, [{"id": 9, "label": "other"}], lambda x: ft.Text(x["label"]))
+            col._lazy_fill = stale
+            assert replace_row(page, col, 0, {"id": 0, "label": "new0"}) is False
+
+    def test_row_missing_from_the_column_reports_failure(self):
+        page, col, _ = self._filled()
+        col.controls.clear()
+        with _COMMIT_SYNC:
+            assert replace_row(page, col, 1, {"id": 1, "label": "new1"}) is False
+
+
+class TestInitialFillSize:
+    def test_column_rows_use_the_floor_height(self):
+        assert _estimated_row_px(ft.Column(), fake_page(width=400), 0) == _MIN_ROW_PX
+
+    def test_grid_rows_follow_cell_width_and_aspect_ratio(self):
+        grid = ft.GridView(runs_count=2, child_aspect_ratio=0.5)
+        # 400 / 2 wide, / 0.5 tall = 400, less the safety share
+        assert _estimated_row_px(grid, fake_page(width=400), 2) == 300
+
+    def test_grid_rows_never_go_below_the_floor(self):
+        grid = ft.GridView(runs_count=10, child_aspect_ratio=5)
+        assert _estimated_row_px(grid, fake_page(width=300), 10) == _MIN_ROW_PX
+
+    def test_poster_grid_builds_far_fewer_tiles_than_the_old_estimate(self):
+        # a phone-sized 3-column poster grid: the 60px-per-row assumption
+        # built 120 tiles up front for a screen that shows about 15
+        page = _make_page()
+        page.width, page.height = 412, 915
+        grid = ft.GridView(runs_count=3, child_aspect_ratio=2 / 3)
+        items = [{"id": i} for i in range(300)]
+        with _COMMIT_SYNC:
+            fill_chunked(page, grid, items, lambda x: ft.Text(str(x["id"])))
+        built = sum(1 for c in grid.controls if isinstance(c, ft.Text) and c.value.isdigit())
+        # rows are 412 / 3 / (2/3) * 0.75 = 154.5px: 12 rows (36 tiles) pass the
+        # 915 + 900px mark, rounded up to whole chunks
+        assert built == -(-36 // CHUNK_SIZE) * CHUNK_SIZE
+        assert built < 120
+
+
+class TestCommitOnTheLoop:
+    def test_runs_mutate_directly_instead_of_waiting_on_its_own_loop(self):
+        called = []
+        page = SimpleNamespace(run_task=MagicMock(side_effect=AssertionError("must not schedule")))
+
+        async def on_loop():
+            _commit(page, lambda: called.append(True))
+
+        asyncio.run(on_loop())
+        assert called == [True]
+
+
+class TestFillProgressively:
+    def _items(self, count):
+        return [{"id": i} for i in range(count)]
+
+    def test_short_list_is_set_at_once_without_a_worker(self):
+        page = _make_page()
+        page.run_thread = MagicMock(side_effect=AssertionError("nothing left to append"))
+        col = ft.Column()
+        fill_progressively(page, col, self._items(5), lambda x: ft.Text(str(x["id"])))
+        assert [c.value for c in col.controls] == ["0", "1", "2", "3", "4"]
+
+    def test_first_rows_are_set_before_the_rest_is_scheduled(self):
+        page = _make_page()
+        scheduled = []
+        page.run_thread = lambda fn, *a, **k: scheduled.append(fn)
+        col = ft.Column()
+        fill_progressively(page, col, self._items(PROGRESSIVE_FIRST + 7), lambda x: ft.Text(str(x["id"])))
+        assert len(col.controls) == PROGRESSIVE_FIRST
+        assert len(scheduled) == 1
+
+    def test_the_rest_follows_in_order_one_step_per_update(self):
+        page = _make_page()
+        updates = []
+        page.update = lambda: updates.append(len(col.controls))
+        col = ft.Column()
+        total = PROGRESSIVE_FIRST + PROGRESSIVE_STEP * 2 + 3
+        with _COMMIT_SYNC:
+            fill_progressively(page, col, self._items(total), lambda x: ft.Text(str(x["id"])))
+        assert [c.value for c in col.controls] == [str(i) for i in range(total)]
+        assert updates == [
+            PROGRESSIVE_FIRST + PROGRESSIVE_STEP,
+            PROGRESSIVE_FIRST + PROGRESSIVE_STEP * 2,
+            total,
+        ]
+
+    def test_every_row_is_isolated(self):
+        page = _make_page()
+        col = ft.Column()
+        with _COMMIT_SYNC:
+            fill_progressively(page, col, self._items(PROGRESSIVE_FIRST + 5), lambda x: ft.Text(str(x["id"])))
+        assert all(c.is_isolated() for c in col.controls)
+
+    def test_first_covering_everything_builds_it_all_now(self):
+        page = _make_page()
+        page.run_thread = MagicMock(side_effect=AssertionError("nothing left to append"))
+        col = ft.Column()
+        fill_progressively(page, col, self._items(90), lambda x: ft.Text(str(x["id"])), first=90)
+        assert len(col.controls) == 90
+
+    def test_refill_stops_the_previous_fill(self):
+        page = _make_page()
+        pending = []
+        page.run_thread = lambda fn, *a, **k: pending.append(fn)
+        col = ft.Column()
+        fill_progressively(page, col, self._items(PROGRESSIVE_FIRST + 30), lambda x: ft.Text(f"a{x['id']}"))
+        fill_progressively(page, col, self._items(3), lambda x: ft.Text(f"b{x['id']}"))
+        with _COMMIT_SYNC:
+            pending[0]()  # the first fill's worker runs late
+        assert [c.value for c in col.controls] == ["b0", "b1", "b2"]
+
+    def test_cancel_fill_stops_a_running_fill(self):
+        page = _make_page()
+        pending = []
+        page.run_thread = lambda fn, *a, **k: pending.append(fn)
+        col = ft.Column()
+        fill_progressively(page, col, self._items(PROGRESSIVE_FIRST + 30), lambda x: ft.Text(str(x["id"])))
+        cancel_fill(col)
+        col.controls = [ft.Text("loading")]
+        with _COMMIT_SYNC:
+            pending[0]()
+        assert [c.value for c in col.controls] == ["loading"]
+
+    def test_cancel_between_build_and_apply_drops_the_step(self):
+        page = _make_page()
+        pending = []
+        page.run_thread = lambda fn, *a, **k: pending.append(fn)
+        col = ft.Column()
+        fill_progressively(page, col, self._items(PROGRESSIVE_FIRST + 5), lambda x: ft.Text(str(x["id"])))
+
+        def cancel_then_apply(pg, mutate):
+            cancel_fill(col)
+            mutate()
+
+        with patch("views.lazy_list._commit", cancel_then_apply):
+            pending[0]()
+        assert len(col.controls) == PROGRESSIVE_FIRST
+
+    def test_cancel_fill_on_a_never_filled_column(self):
+        col = ft.Column()
+        cancel_fill(col)
+        assert col._lazy_generation == 1
+
+
+class TestChunkSize:
+    def test_one_step_stays_small(self):
+        # sending a step holds the event loop; 30 tiles took 70 ms on a desktop
+        assert CHUNK_SIZE <= 15
+        assert PROGRESSIVE_STEP <= 20

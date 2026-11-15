@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/11/11 09:41:06.526308 )
+[//]: # (+ Revised: 	2026/11/15 22:08:52.696543 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,67 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+
+- Block other users from their profile, comments or reviews, and unblock
+  them from Profile → Blocked users
+- Reviews and profiles can be reported, like comments
+- Importing a Renar export shows how many blocks were restored
+- Profile → Legal → Terms of Service opens the terms at renar.app/terms
+  (the page itself goes live with the next site deploy)
+- `--publish` sends a Cloudflare Access service token when one is stored
+  for the target host
+- Profile → Legal → Privacy Policy now opens the published policy at
+  renar.app/privacy
+- Diary (Stats → Diary): everything you have watched, newest first and
+  grouped by day, with filters by type and date range
+- Reviews can be liked, disliked and shared as an image
+- Comments can be listed newest or oldest first; the choice is remembered
+- A season can be graded once all its aired episodes are watched; the
+  season share card shows the grade
+- Share a show's episode grade grid as one image, from your own grades,
+  the Renar average or the TMDB average
+- Profile option to show your own rating on share cards in place of the
+  community average
+- Premium: choose how many items the Library loads at a time (30 to 240)
+
+### Changed
+
+- Built on Flet 1.1 (was 0.85), with every other dependency brought up
+  to date. Themes keep their tinted backgrounds and cards
+- Genre tags in Stats and the unmatched titles of an import are plain
+  filled labels (they looked greyed out, like disabled buttons)
+
+### Fixed
+
+- Dates show the month in the app's language (they were always in English)
+- A diary date range that crosses a daylight-saving clock change no
+  longer misses or adds an hour at its end
+- A failed share image or upload shows a plain message in the app's
+  language; the technical error text now only goes to the log
+- An import upload that can't be read back reports it instead of doing
+  nothing
+- The app no longer stalls after an action or while scrolling a long
+  list, mostly seen on Android with a large library:
+  - scrolling and tapping no longer re-check every tile on the screen
+  - favoriting, changing the status or marking the next episode in the
+    Library updates that one tile and keeps your place in the list
+  - a change you make yourself no longer reloads the screen a second
+    time when the server confirms it
+  - the Library and Explore build the tiles a screen needs, not three to
+    four times as many
+  - opening a screen for the first time no longer pauses the app while
+    it loads
+  - checking an episode or scrolling a title no longer re-checks every
+    episode row of the season
+  - a long season shows its first episodes at once and the rest right
+    after, instead of pausing until all of them are ready
+  - lists fill in smaller steps, so taps get through while they load
+  - writing an error to the log no longer pauses the app
+- The app now logs whenever its interface is held up for a quarter of a
+  second or more, with what it was doing, and the test suite fails if that
+  goes over a set limit
 
 ## [0.23.1] - 2026-11-11
 

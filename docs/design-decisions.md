@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/11/10 22:39:04.393321 )
+[//]: # (+ Revised: 	2026/11/15 22:08:53.012743 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -14,7 +14,7 @@ original problem. Setup/run/feature docs are in the [top-level README](../README
 
 ### Chunked ("lazy") list rendering instead of rendering everything up front
 
-`views/lazy_list.py` renders `CHUNK_SIZE` (30) rows at a time, and appends
+`views/lazy_list.py` renders `CHUNK_SIZE` (15) rows at a time, and appends
 the next chunk when the user scrolls near the bottom (`_PRELOAD_PX` = 900px
 early, so the next batch is ready before the user hits the end).
 
@@ -28,7 +28,55 @@ there'd be no scroll event to trigger loading the rest. `fill_chunked`
 works around this by loading chunks synchronously up front until the
 estimated content height exceeds the viewport, using a conservative
 `_MIN_ROW_PX` (60px) lower bound so it doesn't over-fetch on a tall window
-(the smallest real row across the views using it is a ~72px card).
+(the smallest real row across the views using it is a ~72px card). A
+`GridView` row is estimated from its cell instead (`_estimated_row_px`: page
+width / columns / `child_aspect_ratio`, times a 0.75 safety share): poster
+cells are around 190px tall on a phone, and the 60px floor built 120 Library
+tiles up front for a screen that shows about 15.
+
+**Rows are update boundaries (`isolate`):** every row `fill_chunked` builds
+is marked isolated, so Flet skips its inside when a parent updates.
+`page.update()` (about 230 call sites, plus Flet's automatic update after
+every event handler that didn't call one) diffs the whole page on the event
+loop, including every screen still in the navigation stack. With 150 Library
+tiles each diff took 70–120 ms on a desktop, several times that on a phone,
+and nothing else runs meanwhile. Measured on a 150-item library, desktop:
+scrolling the Library spent 7.6 s of an 8 s window in diffs before, 0.15 s
+after; opening a title from it, 442 ms before, 53 ms after. The cost: a
+change made inside a row after it is on screen needs that control's own
+`update()`. Code that is handed a control without knowing where it lives
+(`run_action`'s `busy_control`, Explore's add button) calls
+`update_with_row(page, control)`, which does both. A new in-row change must
+do the same, or it silently won't show.
+
+**`CHUNK_SIZE` is 15, down from 30:** sending a step holds the event loop
+for as long as its rows take to serialize (30 poster tiles: 70 ms on a
+desktop, several times that on a phone). Half the rows per step halves the
+longest pause while a list fills; the loop takes taps between steps. The
+total work is the same, and page diffs between steps are cheap now that rows
+are isolated.
+
+**Lists that are not the scrollable fill progressively
+(`fill_progressively`):** a season's episode rows sit in a Column inside
+the title page's own scrolling body, so no scroll event can drive
+`fill_chunked` there, and the rows were all built and sent in one block: 120
+ms for 61 episodes on a desktop, and seasons run to hundreds. The first 20
+rows are set at once and the rest follow from a worker thread, 20 per turn of
+the loop. Returning from an episode restores the scroll offset right after
+the build, which needs every row in place, so that one load passes
+`first=len(eps)`. `cancel_fill(column)` stops a fill before something else (a
+loading row, an error) is put in its place. Episode rows are isolated like
+list rows; each row's callbacks send their changes with
+`update_with_row(page, row)`. Checking an episode cost three whole-page diffs
+of about 33 ms each on a desktop before, about 10 ms in total after.
+
+**One changed item swaps one row (`replace_row`):** the Library's
+favorite / status / next-episode actions rebuild only the affected tile.
+Re-rendering the grid for it rebuilt and re-sent every tile on screen and
+jumped back to the top. `replace_row` returns False when the list was
+refilled or is mid-append, and the caller falls back to a full render; an
+item that stops matching the active filter still re-renders, since the
+rows after it shift.
 
 **Generation counter:** each call to `fill_chunked` bumps a generation
 number stored on the column. If the user switches a filter while a
@@ -348,6 +396,71 @@ flet` and the view modules. This is why `main.py` has a linter exemption for
 `site-packages` before Flet's web server starts serving them, and the
 random per-process `FLET_SECRET_KEY` (needed for signed upload URLs; see
 below) must exist before `ft.app()` is called.
+
+### The UI loop is kept responsive, and watched (`ui_responsiveness.py`)
+
+Everything the app draws and every tap it handles goes through one asyncio
+loop, and every `update()` diffs controls on it. Whatever holds that loop
+freezes the whole app for as long. Three things keep that from coming back
+unnoticed:
+
+- **Continuous events never trigger the automatic page update.**
+  `ui_responsiveness.install()` (called from `main.py` next to
+  `flet_thread_safety.install()`) wraps `BaseControl._trigger_event` and
+  `Session.after_event`: for `scroll`, `hover` and the drag/scale update
+  events it turns Flet's auto-update off for that one event. Flet otherwise
+  runs a whole-page update after every handler that didn't call `update()`
+  itself, and these events arrive many times a second: a title page's
+  scroll handler, which only records the offset, cost a 33 ms page diff per
+  event on a desktop. A handler for one of these events that changes a
+  control must update it itself (all five existing ones do). Done centrally
+  so a scroll handler added later is covered without anyone remembering to.
+- **A watchdog logs every hold.** `ui_responsiveness.watch(loop)` (started in
+  `main()`) runs a daemon thread that pings the loop ten times a second. A
+  ping unanswered for 250 ms or more is logged as a warning with how long
+  the loop was held and the stack it was running, sampled mid-hold. A wait
+  during which the watchdog thread itself hardly ran is the process having
+  been suspended (phone asleep, app in the background) and is ignored. So
+  is a slow answer from a loop sampled waiting in its selector: nothing in
+  the app held it, the machine was too busy to run its thread (a test run
+  with the CPU pinned at 99% by other programs showed such waits of up to
+  5 s). A hold that begins within 15 s of the watchdog starting is marked
+  as startup: a cold process loads Flet and the first screen's code on the
+  loop under the splash (1.1 s on a cold desktop), which is start-up time,
+  not a freeze in use. It is still logged, and the tests' limits leave it
+  out. With
+  `RENAR_STALL_LOG` set, each hold is also appended to that file as JSON.
+- **Tests enforce a budget.** `tests/integration/conftest.py` gives every
+  test web server a stall log, and its autouse `no_ui_freeze` fixture fails
+  any browser-driven test during which the loop was held over 1 s.
+  `test_e2e_responsiveness.py` walks the busiest paths with a 120-title
+  library (every tab, the whole Library scrolled, a title opened over it,
+  rapid tab switching) and fails on any hold over 400 ms. With row isolation
+  and the continuous-event rule switched off, that test fails with holds of
+  up to 2.3 s; with them on, the same paths peak at about 100 ms. Its budget
+  starts once the app is up: a cold process loads Flet and the first screens
+  under the splash, which is startup, not a freeze after an action. Every
+  run ends with a "UI loop holds" summary of the longest ones, so a hold
+  creeping toward the limit is visible before it fails anything.
+
+**Logging runs on its own thread (`async_logging.py`).** The first real
+catch of the watchdog under test: an error logged with its traceback from
+the UI loop held it for 2.1 s, because formatting a traceback reads the
+source file of every frame from disk, and the disk cache was cold.
+`main.py` calls `async_logging.configure()` where it called
+`logging.basicConfig()`: the root logger's only handler puts the record on a
+queue, unformatted, and one listener thread formats and writes in order. The
+stock `QueueHandler` formats before queueing (so the record can be pickled
+for another process), which is the slow part, so `_EnqueueOnly.prepare`
+skips it. Like `basicConfig`, it does nothing when the root logger already
+has handlers (pytest's). An `atexit` hook drains the queue on every normal
+exit; a process the OS kills outright can lose its last few lines, which a
+synchronous handler would not.
+
+**Why a budget and not a rule:** the freezes came from several unrelated
+places (page diffs growing with list size, an echo-triggered reload, imports
+on the loop) and none was visible in a code review or on a fast desktop. A
+measured limit catches the next cause whatever it is.
 
 ### Flet session writes are routed onto the event loop (`flet_thread_safety.py`)
 
@@ -811,6 +924,16 @@ multi-second gap before Flet even connects to Flutter, covered by the generic
 native/startup-screen splash (see `_patch_startup_screen` and
 `_patch_loading_page` below). Deferring them until the route is first used
 shrinks that gap proportionally to the number of views the session never visits.
+
+**Pre-imported in the background after startup (`prewarm_views`):** the
+deferred import runs inside `route_change`, on the event loop, so the first
+tap on a screen froze the whole app while its module loaded: 1.2 s for
+Explore on a desktop (it pulls in `flet.canvas`), seconds on a phone. Three
+seconds after startup a worker thread imports every registered view module,
+pausing 50 ms between modules so taps keep getting a turn. The cold boot stays
+as fast, and by the time a screen is opened there is nothing left to import.
+A module that fails to import is logged and skipped; the route's own import
+raises the same error where the user sees it.
 
 ### Token stored in OS keystore, not `SharedPreferences`
 
@@ -1397,6 +1520,24 @@ edit to a rendering field should call it; call sites that already do a
 full `reload_views()`/re-render of their own accord (the language dialog
 above) don't need to.
 
+**The same echo for data events:** `library_changed` and `comment_changed`
+come back to the session that caused them too, and `listen_for_events`
+answered with `reload_views()`. Every Library or Home action (favorite,
+status, next episode) and every comment or like on a title therefore rebuilt
+and refetched the whole screen right after the screen had applied the change
+itself, the main reason the app stalled after an action on a phone. These
+events carry no payload to compare, so the rule is time-based:
+`ApiClient._request` tracks this session's non-GET requests, and
+`wrote_recently()` is true while one is in flight or finished less than
+`_OWN_ECHO_WINDOW_S` (3 s) ago; `_event_reloads_view` skips the reload then.
+The event is published before the write's response is sent, so it normally
+arrives while the request is still in flight. Trade-off: a change made on
+another device within those 3 s is not shown until the next refresh or
+navigation. `notification_changed` is exempt, as only the server's episode
+check sends it. A session id sent with each write, which the backend leaves
+out of the fan-out, would be exact, but needs a backend release; this works
+against any backend version.
+
 `views/ui.py`'s `sync_own_settings(page, user)` wraps the call (no-ops if
 `user` is `None`, i.e. a failed PATCH, or if `page.note_own_settings_
 change` isn't set) so every call site doesn't repeat the same `getattr`
@@ -1513,6 +1654,30 @@ key sets diverge from each other, or when a translation drops/invents a
 silently to English — invisible in an English dev environment, glaring for
 a Galician user. A guard test turns "update every locale table" from a
 convention someone must remember into a suite failure.
+
+### Dates are "05 Jan 2010", with the month translated like any other string
+
+`media_labels.format_date` builds every human-readable date from the day,
+the year and one of twelve month keys ("Jan" to "Dec") that are ordinary
+entries in the translation tables.
+
+**Why not `strftime("%b")`:** it follows the process locale, which is the
+device's (or the web server's), never the language picked in the app, so
+every language showed English months. Setting the process locale instead is
+global, not per session: on the web build one process serves users in
+different languages.
+
+### Error messages on screen are plain sentences; the technical text is logged
+
+A failed share image, upload or file read shows a translated sentence
+("Could not create share image", "Upload failed", "Could not read that
+file"). The exception, or Flet's own error string, goes to the log with
+`exc_info`.
+
+**Why:** those messages used to embed the exception's type name or text
+(`"... ({error})"`), which is English-only and meaningless to a user, and
+can leak paths. Server refusals are different: `ApiError.detail` is written
+for the user and is still shown as is.
 
 ### Language names are never translated
 
@@ -2180,6 +2345,33 @@ lets every view show its full dataset without overwhelming the summary.
 The shared module avoids copy-pasting the same fetch-and-cache pattern and
 card layout across five separate files.
 
+### Diary is its own page under Stats, loaded a page at a time
+
+`views/stats/diary_view.py` (route `/stats/diary`, the first row under
+"Explore" on the Stats overview) lists everything watched, newest first,
+grouped by day: one row per watched episode and per watched film, with
+poster, date and the user's own grade. It can be filtered by type
+(everything, films, episodes) and by a date range. Both filters are
+remembered per account on the device.
+
+**Days are the device's local days, in the list and in the filter.** Rows
+are grouped by the local day of their UTC timestamp, and the date filter
+sends the device's UTC offset at each end of the range (`utc_offset`,
+`utc_offset_to`: they differ when a clock change falls inside it) so the
+server cuts the range at the same midnights. Sending bare dates filtered by UTC days, and a watch just
+after local midnight fell outside the day it was listed under.
+
+**Why under Stats:** the diary is a view of the same watch history the
+stats pages summarise; a sixth bottom-bar destination would crowd the bar
+for a screen opened now and then.
+
+**Why paged (50 rows per request):** a long-time account has thousands of
+watches. Rows are fetched as the list is scrolled, so the first screen
+appears after one small request.
+
+**Rewatches appear once**, at their latest date, because that is what
+`GET /diary` returns (see renar-backend's design-decisions.md).
+
 ## Dependencies
 
 ### `flet-web` lives in `[dependency-groups]`, not `[project.dependencies]`
@@ -2270,32 +2462,47 @@ but its actual callers are exclusively title-domain.
 and `translations` (absorbed into their parent package's top-level segment);
 `branding` and `i18n` remain as the package-level segments.
 
-### Flet pinned to 0.85.3, not the latest patch on the 0.85.x line
+### Flet pinned to an exact 1.1 patch; what the 0.85 → 1.1 upgrade needed
 
-`flet==0.85.3` in `pyproject.toml` should be bumped forward within 0.85.x as
-patches land, and re-evaluated whenever a new minor (0.86, 0.87, …) ships.
+`flet==1.1.2` in `pyproject.toml`, with `flet-webview`, `flet-secure-storage`,
+`flet[all]` and `flet-web` on `1.1.*`. Bump the patch as fixes land and
+re-run every suite, visual baselines included, on a new minor.
 
-**Why:** the app was migrated from `flet==0.28.3` (May 2025) to Flet's v1
-rewrite (0.80.0+) in July 2026. That migration touched every view file:
-`page.client_storage` (sync) was replaced by `page.shared_preferences`
-(async-only — `main()`, `route_change` callers, and several dialog handlers
-became `async def` to use it), `page.open()`/`page.close()` became
-`page.show_dialog()`/`page.pop_dialog()`, `ft.FilePicker` became async-only
-with no `on_result` event, and several control properties were renamed
-(`ft.alignment.center` → `ft.Alignment.CENTER`, `ft.padding.only/symmetric`
-helpers removed in favor of `ft.Padding(...)`, `TextField.helper_text` →
-`helper`, `Image.src_base64` → unified `src`, `ColorScheme.background`/
-`on_background`/`surface_variant` removed — use `surface`/`on_surface`/
-`surface_container_highest`). `page.shared_preferences` and `page.go()` are
-themselves marked deprecated as of 0.80.0 and scheduled for removal in
-`0.90.0`, so a future upgrade past 0.89.x will require another migration
-pass on those two APIs specifically (`SharedPreferences()` as a registered
-service, `page.push_route()`).
+**Why exact:** a Flet release changes how controls render, not only the
+Python API, and the pixel-click browser tests and visual baselines pin
+that rendering.
 
-**How to apply:** before bumping to 0.90.0+, grep for `shared_preferences`
-and `page.go(` first — those are the known breaking points; everything else
-migrated in the 0.28→0.85 jump should carry forward unless a future
-changelog says otherwise.
+**What changed going from 0.85.3 to 1.1.2** (November 2026), all found by
+the test suites, the unit run under `-W error::DeprecationWarning`:
+
+- `ft.ElevatedButton` is gone: `ft.Button`.
+- `ft.InputBorder.NONE` is deprecated: `ft.NoInputBorder()`
+  (`views/title/rating_widget.py`).
+- A seed-colour theme's surfaces default to neutral grey. Every theme sets
+  `surfaces=SEED_SURFACES` (`ft.ThemeSurfaces.TONAL`, in
+  `branding/themes.py`), which is the tinted look the app had on 0.85; the
+  built-in themes get it in one loop after `THEMES`, the custom-theme
+  builders pass it. With it, all seven visual baselines match unchanged.
+- An `ft.Chip` with no handler renders as disabled (dimmed). Labels that are
+  only shown, never tapped, use `ui.tag_pill()` (a filled `Container`):
+  the genre tags in Stats and the unmatched titles of an import. `ft.Chip`
+  stays for chips that do something. **Why not keep the chip with a no-op
+  handler:** it would show a hover and press effect on a label that does
+  nothing.
+- Text buttons are narrower, so a pixel-click test's coordinates can move
+  (the Reply click in `tests/integration/test_e2e_comments.py`).
+
+**Earlier migration (0.28.3 → 0.85, July 2026):** it touched every view
+file: `page.client_storage` became the async `SharedPreferences` service,
+`page.open()`/`page.close()` became `page.show_dialog()`/`page.pop_dialog()`,
+`ft.FilePicker` became async-only, `page.go()` became `page.push_route()`,
+and several control properties were renamed (`ft.Alignment.CENTER`,
+`ft.Padding(...)`, `TextField.helper`, `Image.src`, `ColorScheme.surface`/
+`on_surface`/`surface_container_highest`).
+
+**Not checked on 1.1 yet:** the Android build (`uv run build apk --split`)
+and the local `flet-apk-installer` extension. Build and install an APK
+before the next release.
 
 ---
 
@@ -2457,15 +2664,19 @@ what remained was excluded by design, not undone work. Final state:
   `set_premium`, `whitelist_reviewer`) to reach states TMDB/background
   jobs or a not-yet-built payment processor would otherwise gate.
 - **Contract**: `test_contract.py` validates real response bodies against
-  every `response_model`-declared endpoint reachable from this test
-  environment (55 of 87 documented endpoints, across three functions —
-  two offline, plus `_tmdb` against a separate `live_backend_with_tmdb`
-  instance so the rest of the suite stays network-free). The remaining 32
-  are `/svc/*` (no static admin secret configured for the test env —
-  genuinely unreachable, not untested), the poster/backdrop/still *PUT*
-  variants (need real image bytes on the wire; DELETE already covers the
-  same schema), Turnstile (disabled by design in this env), and
-  `GET /events` (an SSE stream, not a single JSON body to validate).
+  68 of the backend's 88 documented JSON endpoints (recounted 2026-11-15
+  from the OpenAPI schema, when blocking added `GET /users/blocked` and its
+  test also validated `GET /media/reviews`), across four functions — three offline, plus `_tmdb`
+  against a separate `live_backend_with_tmdb` instance so the rest of the
+  suite stays network-free. Of the other 20, these can't run here: `/svc/*`
+  (no static admin secret in the test env), the poster/backdrop/still
+  *PUT* variants (need real image bytes; DELETE covers the same schema)
+  and Turnstile (disabled by design). The rest aren't schema-validated
+  yet: `PATCH /media/reviews/{id}`, `GET /media/by_tmdb`,
+  `GET /app-releases/latest`, the four confirm-email /
+  change-unconfirmed-email endpoints, `POST /import`, `POST /export/data`,
+  `GET /diary`, `GET /media/episode-ratings/show` and
+  `PUT /media/{id}/seasons/{season}/rating`.
 - **Property, unit/integration, visual**: property coverage is broad
   across the pure-function surface; unit/integration sits at 97% branch
   coverage with the residual `xfail`-documented as renderer-only branches;
@@ -2496,7 +2707,7 @@ this item open indefinitely for reasons outside this repo's control.
 
 `renar.app` root serves the static marketing landing page (`landing/`
 in this repo — plain HTML/CSS, no build step). The Flet web build
-(`flet build web` output, see `TODO.md`'s "Web build isn't
+(`flet build web` output, see `BACKLOG.md`'s "Web build isn't
 hosted anywhere yet") goes on **`app.renar.app`**, a separate
 subdomain — not a path under the landing page.
 
@@ -2557,7 +2768,7 @@ falling back to `ft.Clipboard.set_image()` where the sheet isn't available.
 No shareable URL is generated or embedded anywhere in the card.
 
 **Why:** there's no public web frontend hosted yet (`renar.app` isn't
-deployed — see `TODO.md`'s Publishing section), so a link in a
+deployed — see `BACKLOG.md`'s Publishing section), so a link in a
 shared image would have nowhere real to send the recipient. An image
 travels and reads fine on its own (this is how Letterboxd/TV Time-style
 rating shares work too) without waiting on that infrastructure. Flet has no
@@ -2571,7 +2782,7 @@ same regardless of what theme happened to be active when it was generated,
 not vary session to session.
 
 **How to apply:** once a real public destination exists to redirect to
-(`renar-backend/TODO.md`'s Share entry), share cards should start
+(`renar-backend/BACKLOG.md`'s Share entry), share cards should start
 carrying a link — either baked into the image or passed alongside it via
 `share_files(..., text=...)`/`share_text()`. Until then, don't add one:
 a dead link is worse than no link.
@@ -2697,8 +2908,8 @@ badge+poster moved off the bottom edge; matching the hero card's short,
 wide aspect removes that gap by removing the excess height, not by
 padding the middle with more content.
 
-Grade badge (title/episode cards only — season cards have none, see
-`TODO.md`'s per-season-grading entry) is a semicircle "bowl" arc,
+Grade badge (title and episode cards, and a season card once the viewer
+has graded that season) is a semicircle "bowl" arc,
 same geometry as `rating_widget.py`'s `mini_arc_badge`/`_arc_shapes`
 (track 180°→360°, progress arc filled to value/100), redrawn flat in
 Pillow. No backing plate: legibility comes from a dark halo stroke drawn
@@ -3004,6 +3215,105 @@ can request (rather than purely admin-granted), that's a product decision
 that would also need an explanatory affordance — not just flipping this
 one composer's visibility logic.
 
+### Comments: a newest/oldest toggle next to the input, remembered per account
+
+The comment input row has a sort button between the text field and Send.
+It switches the thread between newest first (the default) and oldest
+first, and the choice is saved per account on the device. Replies stay
+oldest first under their parent in both modes.
+
+**Why a toggle button and not a dropdown:** there are two values; one tap
+switches, and the icon and tooltip name the current order.
+
+### Reviews have the same like/dislike pills as comments, plus share
+
+`views/title/reactions.py` builds the like and dislike pills and applies a
+tap (optimistic count change, rolled back with a message when the request
+fails) for both `comments_widget.py` and `reviews_widget.py`. A review's
+row also has a share button, which builds the same image card a comment
+uses, labelled "Review".
+
+**Why one module:** the two rows behave the same; a second copy would
+drift.
+
+### Block and report: one overflow menu, two shared helpers
+
+Someone else's profile (`/user`), comment and review each have an overflow
+menu (⋮) with "Report" and a block entry ("Block" on the profile, "Block
+author" on a comment or review). Your own content never shows either. The
+two actions live in `views/social/`:
+
+- `report_action.py`: `toggle_report` and `report_menu_item`, used by all
+  three. The report is a toggle (choosing it again takes it back), flips the
+  local `reported_by_me` and repaints from the data already loaded, with no
+  refetch. The comment toggle moved here from `comments_widget.py`.
+- `block_action.py`: `confirm_block` (dialog, API call, snackbar, error
+  handling). On a profile, a confirmed block goes back to the previous
+  screen, since the profile is now a 404; in a comment or review thread it
+  reloads the thread, since the server drops their content (and the replies
+  under it).
+
+Profile → Social → "Blocked users" (`/profile/blocked`,
+`views/profile/blocked_users_view.py`) lists them with an inline Unblock
+button; unblocking removes the row in place.
+
+**Why a confirmation dialog for Block (and none for Report):** a block is
+the one social action with side effects the user can't see coming. It ends
+the follows in both directions, and unblocking doesn't bring them back. A
+report is a private signal that is undone by tapping it again, so asking
+first would only add a step. The dialog is a Cancel / Block decision, the
+allowed exception to the X-close rule.
+
+**Why one module per action:** three screens doing the same thing would
+drift (wording, error handling, what happens after). **Why different
+icons:** `Icons.BLOCK` is the action, `Icons.PERSON_OFF_OUTLINED` the
+Blocked users page; two different controls never share an icon.
+
+### Season grade: offered only on a fully watched season
+
+The season header on a show's page has a rate button for the selected
+season. It is enabled once every aired episode of the season is watched
+(the backend refuses a grade before that), opens the same rating gauge as
+a title, and shows the grade once given. Marking the last episode watched
+enables it without a reload. The season share card carries the grade.
+
+### Library page size is a premium preference kept on the device
+
+Profile has a "Library page size" row (30, 60, 120 or 240 items per
+request; 60 by default). Free accounts see it locked and always use 60. A
+size saved while premium is kept but ignored after premium lapses.
+
+**Why on the device and not on the server:** it only tunes how this client
+pages through `GET /media`; a phone and a desktop can reasonably want
+different sizes.
+
+### Share cards can carry the user's own rating
+
+A Profile switch, "My rating on share cards", makes title, episode
+and season cards show the user's own grade in place of the community
+average. It is off by default, saved per account on the device, and falls
+back to the average for anything the user hasn't rated. The badge then
+shows the number with no Renar or TMDB mark.
+
+**Why no mark:** those marks say "this is that source's average". A
+personal grade under either would misstate where the number comes from.
+
+### Episode grade grid: a share card for the whole show
+
+The season header's grid button opens a menu with three sources (my
+grades, Renar average, TMDB average) and shares one image: a row per
+season, a coloured cell per episode with its grade, empty cells where
+there is none. The cell size is derived from the longest season and the
+season count so any show fits the 2160x1200 card.
+
+**Why the source is picked at share time:** the three answer different
+questions (what I thought, what Renar users think, what TMDB users think),
+and one show is often shared more than one way.
+
+**Why seasons are fetched four at a time:** a long show has dozens of
+seasons; one request after another keeps the user waiting, and all at once
+would spend a large part of the per-minute request budget in one burst.
+
 ### Comments and Reviews share one tab strip on the title page, not two stacked sections
 
 `title_view.py`'s `build()` used to render Comments and Reviews as two
@@ -3041,7 +3351,7 @@ premium) without losing information for a user who is both.
 
 **How to apply:** the icon is `ft.Icons.STAR` — a deliberate choice after
 several custom clay-tablet/cuneiform SVG marks were prototyped and shelved
-(see `TODO.md`) because they didn't hold up at the badge's actual
+(see `BACKLOG.md`) because they didn't hold up at the badge's actual
 14-20px render size. Known tension: `ft.Icons.STAR` is also used
 elsewhere for unrelated affordances (`stats_view.py`'s average-rating
 stat, `stats_ratings_view.py`'s rating tile), which cuts against the
@@ -3054,3 +3364,28 @@ assets elsewhere. The backend renders this as `is_reviewer` in every
 payload that already carries `flair()` output (comments, reviews, profile,
 feed) plus on `UserOut` for the owner's own view — see renar-backend's
 design-decisions.md for the batching rationale.
+
+### Both legal rows open hosted pages; `--publish` can carry a Cloudflare Access token
+
+Profile → Legal → Terms of Service opens <https://renar.app/terms/>
+(`TERMS_OF_SERVICE_URL` in `views/profile/legal_view.py`), like the Privacy
+Policy row. The greyed-out "coming soon" row and its translation key are
+gone: `legal_link` now always takes a URL. The page is
+`landing/terms/index.html`, generated from renar-backend's
+`docs/terms-of-service.md` (Spanish law, EU consumer protections kept).
+
+**Why:** Google Play expects terms for an app with accounts and
+user-written content, and one code path for both rows is simpler than a
+second inert variant. The link ships before the page is deployed, so the
+site deploy must come before the next app release (TODO item 25).
+
+`uv run build apk --split --publish` reads two optional keyring entries,
+`<host>:cf_access_client_id` and `<host>:cf_access_client_secret`, and sends
+them as `CF-Access-Client-Id` / `CF-Access-Client-Secret` on every upload.
+
+**Why:** once prod's admin path sits behind Cloudflare Access
+(renar-backend TODO item 30), Cloudflare stops any request without an
+identity before the server sees it; a service token is the way a script
+passes. Both-or-neither is enforced before the slow build, and a 302/403
+answer is reported as "Cloudflare Access blocked the upload" instead of a
+page of Cloudflare HTML. The secret is never logged.

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/09/09 )
-[//]: # (+ Revised: 	2026/11/09 23:36:46.799455 )
+[//]: # (+ Revised: 	2026/11/14 22:35:42.540856 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Play Store listing draft
@@ -14,23 +14,23 @@ engineering work.
 ## Short description (max 80 characters)
 
 ```
-Track movies, shows, and books — episode by episode, page by page.
+Track movies and TV shows episode by episode, with your own ratings and lists.
 ```
 
-(68 characters.)
+(78 characters.)
 
 ## Full description (max 4000 characters)
 
 ```
-Every story you've watched, read, or binged — tracked in one place.
+Every film and show you've watched or binged, tracked in one place.
 
-Renar follows you episode by episode and page by page. Log a film, mark an
-episode watched, or track your progress through a book, and Renar keeps the
-full picture: what you're on, what's next, and what you've finished.
+Renar follows you episode by episode. Log a film or mark an episode watched,
+and Renar keeps the full picture: what you're on, what's next, and what
+you've finished.
 
 WHAT YOU CAN TRACK
 • Movies and TV shows, down to the individual episode
-• Books, by page or percentage
+• A diary of everything you've watched, day by day
 • Your own rating for anything you've finished, sitting right next to the
   community's average
 • Custom lists — build your own shelves beyond "watching" and "watched"
@@ -41,13 +41,13 @@ leaving the app, and keep an activity feed of the community around your
 taste.
 
 KNOW YOUR OWN STATS
-Renar turns your history into real numbers — hours watched, pages read,
+Renar turns your history into real numbers — hours watched,
 genres you actually gravitate to, and how your ratings compare to the
 crowd's — not just a list of titles.
 
 STAY ON TOP OF WHAT'S COMING
-An upcoming screen tracks release dates for the shows and books you're
-following, so nothing airs or ships without you noticing.
+An upcoming screen tracks release dates for the shows and films you're
+following, so nothing airs without you noticing.
 
 MAKE IT YOURS
 Custom themes, accent colors, and profile styling (Renar Premium) let your

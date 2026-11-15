@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/27 00:00:00.000000
-Revised: 2026/09/17 10:03:29.427704
+Revised: 2026/11/15 02:45:21.610842
 
 One upload button for every import origin Renar understands (a Renar
 export, a TV Time GDPR export, and whatever gets added later) — the backend
@@ -39,7 +39,7 @@ import flet as ft
 from api_client import ApiClient, log_api_failure
 from branding import logo, primary_button
 from i18n import tr
-from views.ui import UPLOAD_DIR, back_button, loading_row, run_action
+from views.ui import UPLOAD_DIR, back_button, loading_row, run_action, tag_pill
 
 _log = logging.getLogger(__name__)
 
@@ -96,6 +96,7 @@ KIND_RECAP = {
         (ft.Icons.PLAY_CIRCLE_OUTLINE, "Episodes recorded", "episodes"),
         (ft.Icons.CHAT_BUBBLE_OUTLINE, "Comments imported", "comments"),
         (ft.Icons.PEOPLE_OUTLINE, "Follows restored", "follows"),
+        (ft.Icons.PERSON_OFF_OUTLINED, "Blocks restored", "blocks"),
     ],
     "tvtime": [
         (ft.Icons.VIDEO_LIBRARY_OUTLINED, "Shows matched", "shows"),
@@ -411,7 +412,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 color=ft.Colors.ON_SURFACE_VARIANT,
                             ),
                             ft.Row(
-                                [ft.Chip(label=ft.Text(t, size=11)) for t in s["unmatched"]],
+                                [tag_pill(t, size=11) for t in s["unmatched"]],
                                 wrap=True,
                                 spacing=4,
                                 run_spacing=4,
@@ -566,12 +567,17 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def on_upload(e: ft.FilePickerUploadEvent):
         if e.error:
-            set_stage(_("Upload failed: {error}").format(error=e.error), error=True)
+            # Flet's own English text: for the log, not for the screen
+            _log.warning("import upload failed: %s", e.error)
+            set_stage(_("Upload failed"), error=True)
             return
         if e.progress == 1:
             path = UPLOAD_DIR / e.file_name
             try:
                 start_import(path.read_bytes(), e.file_name)
+            except OSError:
+                _log.warning("could not read uploaded file %s", path, exc_info=True)
+                set_stage(_("Could not read that file"), error=True)
             finally:
                 try:
                     path.unlink()
@@ -594,8 +600,9 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
             set_stage(_("Uploading…"))
             try:
                 await picker.upload([ft.FilePickerUploadFile(upload_url=page.get_upload_url(f.name, 600), name=f.name)])
-            except Exception as exc:
-                set_stage(_("Upload error: {error}").format(error=exc), error=True)
+            except Exception:
+                _log.warning("could not upload %s", f.name, exc_info=True)
+                set_stage(_("Upload failed"), error=True)
 
     pick_btn.on_click = pick_file
 

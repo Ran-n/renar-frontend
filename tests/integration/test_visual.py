@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:19:59.666454
-Revised: 2026/09/05 17:34:26.173197
+Revised: 2026/11/15 02:45:29.999573
 
 Visual regression: screenshot a known, static screen and diff it
 pixel-by-pixel against a checked-in baseline PNG (tests/integration/
@@ -220,7 +220,8 @@ def test_light_theme_library_screen_matches_baseline(page, live_web, live_backen
         page.mouse.wheel(0, 150)
         page.wait_for_timeout(150)
     page.wait_for_timeout(500)
-    page.mouse.click(640, 544)  # Theme row (Profile > Appearance section)
+    # 592, not 544: the Social section above gained the Blocked users tile (48px)
+    page.mouse.click(640, 592)  # Theme row (Profile > Appearance section)
     page.wait_for_timeout(1000)
     page.mouse.click(526, 290)  # "Gruvbox light" row in the Theme dialog
     page.wait_for_timeout(1500)

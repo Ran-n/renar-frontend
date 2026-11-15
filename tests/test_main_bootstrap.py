@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/11/09 23:36:48.662832
+Revised: 2026/11/15 14:45:03.836769
 
 Tests for main.py — the Flet app entry point.
 
@@ -306,6 +306,7 @@ def _run_main_with_stub_views(page, *, saved_token=None):
         "stats_shows_view": _stub_view("/stats/shows"),
         "stats_ratings_view": _stub_view("/stats/ratings"),
         "stats_genres_view": _stub_view("/stats/genres"),
+        "diary_view": _stub_view("/stats/diary"),
         "profile_view": _stub_view("/profile"),
         "title_view": _stub_view("/title"),
         "episode_view": _stub_view("/episode"),
@@ -322,6 +323,7 @@ def _run_main_with_stub_views(page, *, saved_token=None):
         "export_data_view": _stub_view("/export-data"),
         "about_view": _stub_view("/about"),
         "legal_view": _stub_view("/legal"),
+        "blocked_users_view": _stub_view("/profile/blocked"),
         "login_view": _stub_view("/login"),
         "register_view": _stub_view("/register"),
         "confirm_email_view": _stub_view("/confirm-email"),
@@ -408,6 +410,19 @@ class TestRouteChange:
 
         assert len(page.views) == 2
         assert page.views[-1].route == "/title"
+
+    def test_blocked_users_route_is_a_drill_down_from_profile(self):
+        page = FakePage()
+        page.route = "/home"
+        _run_main_with_stub_views(page, saved_token="tok")
+        handler = page.on_route_change
+
+        page.route = "/profile"
+        handler(None)
+        page.route = "/profile/blocked"
+        handler(None)
+
+        assert [v.route for v in page.views] == ["/profile", "/profile/blocked"]
 
     def test_same_route_replaces_top_view(self):
         page = FakePage()
@@ -1014,3 +1029,64 @@ class TestAnnounceUpdate:
     def test_signed_out_snackbar_has_no_action(self):
         _, _, notify, _page = _announce({"version": "0.23.0"}, token=None)
         assert notify.call_args.kwargs["action"] is None
+
+
+class TestEventReloadsView:
+    def test_change_from_another_device_reloads_the_screen_showing_it(self):
+        assert main_mod._event_reloads_view("library_changed", "/library", False) is True
+        assert main_mod._event_reloads_view("library_changed", "/home", False) is True
+        assert main_mod._event_reloads_view("comment_changed", "/title", False) is True
+        assert main_mod._event_reloads_view("notification_changed", "/notifications", False) is True
+
+    def test_other_screens_are_left_alone(self):
+        assert main_mod._event_reloads_view("library_changed", "/stats", False) is False
+        assert main_mod._event_reloads_view("comment_changed", "/library", False) is False
+
+    def test_echo_of_this_sessions_own_write_is_ignored(self):
+        assert main_mod._event_reloads_view("library_changed", "/library", True) is False
+        assert main_mod._event_reloads_view("comment_changed", "/title", True) is False
+
+    def test_server_side_notifications_are_never_taken_for_an_echo(self):
+        assert main_mod._event_reloads_view("notification_changed", "/notifications", True) is True
+
+    def test_unknown_event_reloads_nothing(self):
+        assert main_mod._event_reloads_view("something_else", "/library", False) is False
+
+
+class TestPrewarmViews:
+    def test_imports_every_registered_view_module_once(self):
+        with (
+            patch.object(main_mod, "_VIEW_MODULES", ["views.a", "views.b", "views.a"]),
+            patch.object(main_mod.importlib, "import_module") as import_module,
+            patch.object(main_mod.time, "sleep"),
+        ):
+            main_mod._import_views()
+        assert [c.args[0] for c in import_module.call_args_list] == ["views.a", "views.b"]
+
+    def test_a_module_that_fails_to_import_does_not_stop_the_rest(self, caplog):
+        def fake_import(name):
+            if name == "views.bad":
+                raise ImportError("boom")
+
+        with (
+            patch.object(main_mod, "_VIEW_MODULES", ["views.bad", "views.good"]),
+            patch.object(main_mod.importlib, "import_module", side_effect=fake_import) as import_module,
+            patch.object(main_mod.time, "sleep"),
+            caplog.at_level("WARNING"),
+        ):
+            main_mod._import_views()
+        assert import_module.call_count == 2
+        assert "could not pre-import views.bad" in caplog.text
+
+    def test_every_real_view_module_is_registered(self):
+        assert "views.library.library_view" in main_mod._VIEW_MODULES
+        assert "views.title.title_view" in main_mod._VIEW_MODULES
+
+    def test_waits_before_importing_off_the_loop(self):
+        with (
+            patch.object(main_mod.asyncio, "sleep", new=AsyncMock()) as sleep,
+            patch.object(main_mod.asyncio, "to_thread", new=AsyncMock()) as to_thread,
+        ):
+            asyncio.run(main_mod.prewarm_views())
+        sleep.assert_awaited_once_with(main_mod._PREWARM_DELAY_S)
+        to_thread.assert_awaited_once_with(main_mod._import_views)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/11/10 22:29:07.006018
+Revised: 2026/11/15 22:08:52.079081
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -17,12 +17,12 @@ import time
 import warnings
 from pathlib import Path
 
+import async_logging
 from dotenv import load_dotenv
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-)
+# Not logging.basicConfig(): that formats and writes on the calling thread, and
+# an error's traceback logged from the UI loop held the whole app for seconds.
+async_logging.configure(logging.INFO, "%(asctime)s %(levelname)s %(name)s: %(message)s")
 # httpx logs one INFO line per request — hundreds during poster fetching
 logging.getLogger("httpx").setLevel(logging.WARNING)
 _log = logging.getLogger(__name__)
@@ -49,10 +49,14 @@ import flet as ft
 import flet_secure_storage as fss
 import flet_thread_safety
 import httpx
+import ui_responsiveness
 
 # Views update the UI from worker threads; Flet only copes with that on its
 # own loop. Must run before the first session is created.
 flet_thread_safety.install()
+
+# Scroll and drag events must not each trigger a whole-page update.
+ui_responsiveness.install()
 
 # Replace flet_web's default favicon/PWA icons/splash with ours on every
 # start, so a flet upgrade or fresh venv can't bring the Flet logo back.
@@ -87,12 +91,69 @@ def _view(module_path: str, attr: str):
     what's imported there shrinks that unbranded gap. importlib caches the
     module after the first call, so repeat navigations to the same route
     don't re-import it."""
+    _VIEW_MODULES.append(f"views.{module_path}")
 
     def build(page, api):
         module = importlib.import_module(f"views.{module_path}")
         return getattr(module, attr)(page, api)
 
     return build
+
+
+# Server events this session's own writes cause (see ApiClient.wrote_recently).
+# `notification_changed` is not one: only the server's episode check sends it.
+_OWN_WRITE_EVENTS = frozenset({"library_changed", "comment_changed"})
+
+# The routes that show the data each server event is about.
+_EVENT_ROUTES = {
+    "library_changed": ("/library", "/home"),
+    "notification_changed": ("/notifications",),
+    "comment_changed": ("/title",),
+}
+
+
+def _event_reloads_view(event_type: str, route: str | None, wrote_recently: bool) -> bool:
+    """Whether a data event from the server should rebuild the current screen.
+
+    Only on a route that shows that data, and not for the echo of a change
+    this session just made: the screen applied that one itself, and rebuilding
+    it a second time froze the app after every action.
+    """
+    if event_type in _OWN_WRITE_EVENTS and wrote_recently:
+        return False
+    return route in _EVENT_ROUTES.get(event_type, ())
+
+
+# Every module `_view` registers, for `prewarm_views` below.
+_VIEW_MODULES: list[str] = []
+
+# How long after startup the background import begins, and the pause between
+# modules: the first screen gets to paint and taps keep getting a turn.
+_PREWARM_DELAY_S = 3.0
+_PREWARM_PAUSE_S = 0.05
+
+
+def _import_views() -> None:
+    for name in dict.fromkeys(_VIEW_MODULES):
+        try:
+            importlib.import_module(name)
+        except Exception:
+            # the route's own import raises this again where the user sees it
+            _log.warning("could not pre-import %s", name, exc_info=True)
+        time.sleep(_PREWARM_PAUSE_S)
+
+
+async def prewarm_views() -> None:
+    """Import the view modules in the background once the app is up.
+
+    `_view` defers each import to the first visit, and that import runs on the
+    event loop: the first tap on a screen froze the whole app for as long as
+    the module took to load (seconds on a phone). Importing them from a worker
+    thread after startup keeps the fast cold boot and leaves nothing to import
+    by the time a screen is opened.
+    """
+    await asyncio.sleep(_PREWARM_DELAY_S)
+    await asyncio.to_thread(_import_views)
 
 
 login_view = _view("auth.auth_views", "login_view")
@@ -112,6 +173,7 @@ stats_activity_view = _view("stats.stats_activity_view", "stats_activity_view")
 stats_shows_view = _view("stats.stats_shows_view", "stats_shows_view")
 stats_ratings_view = _view("stats.stats_ratings_view", "stats_ratings_view")
 stats_genres_view = _view("stats.stats_genres_view", "stats_genres_view")
+diary_view = _view("stats.diary_view", "diary_view")
 profile_view = _view("profile.profile_view", "profile_view")
 title_view = _view("title.title_view", "title_view")
 episode_view = _view("title.episode_view", "episode_view")
@@ -127,6 +189,7 @@ custom_theme_builder_view = _view("profile.custom_theme_builder_view", "custom_t
 import_view = _view("profile.import_view", "import_view")
 export_data_view = _view("profile.export_data_view", "export_data_view")
 about_view = _view("profile.about_view", "about_view")
+blocked_users_view = _view("profile.blocked_users_view", "blocked_users_view")
 legal_view = _view("profile.legal_view", "legal_view")
 
 
@@ -160,6 +223,9 @@ async def announce_update(page: ft.Page, api: ApiClient) -> None:
 
 async def main(page: ft.Page):
     page.title = "Renar"
+
+    # Log anything that holds the UI loop long enough to be felt as a freeze.
+    ui_responsiveness.watch(asyncio.get_running_loop())
 
     # Packaged mobile builds run the Flutter client built from the pub-cache
     # copy launcher.py's _patch_loading_page() patches, and that patched
@@ -358,6 +424,7 @@ async def main(page: ft.Page):
         "/stats/shows": stats_shows_view,
         "/stats/ratings": stats_ratings_view,
         "/stats/genres": stats_genres_view,
+        "/stats/diary": diary_view,
         "/profile": profile_view,
         "/title": title_view,
         "/detail": title_view,  # legacy aliases
@@ -376,6 +443,7 @@ async def main(page: ft.Page):
         "/export-data": export_data_view,
         "/about": about_view,
         "/legal": legal_view,
+        "/profile/blocked": blocked_users_view,
     }
 
     # Screens the confirm-email nudge (views/ui.py's confirm_email_notice)
@@ -619,11 +687,7 @@ async def main(page: ft.Page):
                             event_type = line[len("event:") :].strip()
                             if event_type == "settings_changed":
                                 await check_remote_settings(force=True)
-                            elif (
-                                (event_type == "library_changed" and page.route in ("/library", "/home"))
-                                or (event_type == "notification_changed" and page.route == "/notifications")
-                                or (event_type == "comment_changed" and page.route == "/title")
-                            ):
+                            elif _event_reloads_view(event_type, page.route, api.wrote_recently()):
                                 page.reload_views()
                 except Exception:
                     _log.info("events stream disconnected, retrying in %.0fs", backoff)
@@ -645,6 +709,8 @@ async def main(page: ft.Page):
 
     if app_update.controller() is not None:
         page.run_task(announce_update, page, api)  # background: never blocks first paint
+
+    page.run_task(prewarm_views)
 
     # restore a previous session so refreshes/restarts don't log the user out
     saved = await secure_storage.get(TOKEN_KEY)

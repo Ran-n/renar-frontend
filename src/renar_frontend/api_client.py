@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/11/10 09:48:05.791964
+Revised: 2026/11/15 14:45:02.569309
 
 HTTP client for the Renar backend API.
 """
@@ -10,9 +10,11 @@ HTTP client for the Renar backend API.
 import logging
 import sys
 import threading
+import time
 import tomllib
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
+from datetime import date
 from functools import cache
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _pkg_version
@@ -133,6 +135,12 @@ def log_api_failure(log: logging.Logger, msg: str, *args: object) -> None:
         log.warning(msg, *args, exc_info=True)
 
 
+# How long after one of this session's writes a change event from the server
+# still counts as that write's echo. The event is published before the write's
+# response is sent, so it normally lands first; this covers a slow stream.
+_OWN_ECHO_WINDOW_S = 3.0
+
+
 class ApiClient:
     # declared on the class (not only in __init__) so `MagicMock(spec=ApiClient)`
     # test doubles expose it too
@@ -151,6 +159,11 @@ class ApiClient:
         # re-showing a loading spinner for data the user already saw
         self._result_cache: dict[str, object] = {}
         self._result_cache_lock = threading.Lock()
+
+        # this session's own writes, for wrote_recently()
+        self._write_lock = threading.Lock()
+        self._writes_in_flight = 0
+        self._last_write_done: float | None = None
 
     def _new_client(self) -> httpx.Client:
         return httpx.Client(
@@ -241,8 +254,32 @@ class ApiClient:
         return resp.json()
 
     def _request(self, method: str, path: str, **kwargs):
-        resp = self._client.request(method, path, headers=self._headers(), **kwargs)
-        return self._handle(resp)
+        if method.upper() == "GET":
+            resp = self._client.request(method, path, headers=self._headers(), **kwargs)
+            return self._handle(resp)
+        with self._write_lock:
+            self._writes_in_flight += 1
+        try:
+            resp = self._client.request(method, path, headers=self._headers(), **kwargs)
+            return self._handle(resp)
+        finally:
+            with self._write_lock:
+                self._writes_in_flight -= 1
+                self._last_write_done = time.monotonic()
+
+    def wrote_recently(self) -> bool:
+        """True while a write of this session is in flight, or just finished.
+
+        The backend announces every change to all of the account's open
+        sessions, the one that made it included. This lets the events
+        listener tell that echo of our own write (which the screen has already
+        applied) from a change made on another device.
+        """
+        with self._write_lock:
+            if self._writes_in_flight > 0:
+                return True
+            done = self._last_write_done
+        return done is not None and time.monotonic() - done < _OWN_ECHO_WINDOW_S
 
     # ---------- auth ----------
 
@@ -515,6 +552,40 @@ class ApiClient:
     def stats_ranking_metrics(self) -> list[dict]:
         return self._request("GET", "/stats/ranking/metrics")
 
+    def diary(
+        self,
+        page: int = 1,
+        page_size: int = 50,
+        kind: str | None = None,
+        since: date | None = None,
+        until: date | None = None,
+        lang: str | None = None,
+        utc_offset: int | None = None,
+        utc_offset_to: int | None = None,
+    ) -> list[dict]:
+        """One page of the watch log, newest first. `kind` is "film" or
+        "episode" (None: both); `since`/`until` bound the watch day, both
+        included. Those are UTC days unless `utc_offset` (minutes east of
+        UTC) is given: a caller that lists entries under its local day
+        passes its own offset, so the range matches the days it shows:
+        `utc_offset` at the midnight that opens `since`, `utc_offset_to` at
+        the one that closes `until` (they differ across a clock change). A
+        page shorter than `page_size` is the last one."""
+        params: dict = {"page": page, "page_size": page_size}
+        if kind:
+            params["type"] = kind
+        if since is not None:
+            params["from"] = since.isoformat()
+        if until is not None:
+            params["to"] = until.isoformat()
+        if lang:
+            params["lang"] = lang
+        if utc_offset is not None:
+            params["utc_offset"] = utc_offset
+        if utc_offset_to is not None:
+            params["utc_offset_to"] = utc_offset_to
+        return self._request("GET", "/diary", params=params)
+
     def tmdb_credits(self, media_type: str, tmdb_id: int) -> dict:
         return self._request(
             "GET",
@@ -619,6 +690,13 @@ class ApiClient:
             json={"watched": watched, "rating": rating},
         )
 
+    def set_season_rating(self, item_id: int, season: int, rating: int) -> dict:
+        """Rate a fully watched season (1-100); 409 while it isn't."""
+        return self._request("PUT", f"/media/{item_id}/seasons/{season}/rating", json={"rating": rating})
+
+    def clear_season_rating(self, item_id: int, season: int) -> None:
+        self._request("DELETE", f"/media/{item_id}/seasons/{season}/rating")
+
     def bulk_episodes(self, item_id: int, season: int, episodes: list[int], watched: bool = True) -> dict:
         return self._request(
             "POST",
@@ -681,6 +759,12 @@ class ApiClient:
         params = {"tmdb_id": tmdb_id, "season": season, "episode": episode}
         return self._request("GET", "/media/episode-ratings", params=params)
 
+    def show_episode_ratings(self, tmdb_id: int) -> list[dict]:
+        """Renar average+count for every rated episode of a show, as
+        {season, episode, average, count} rows: one request for the whole
+        show instead of one episode_ratings call per episode."""
+        return self._request("GET", "/media/episode-ratings/show", params={"tmdb_id": tmdb_id})
+
     # ---------- social ----------
 
     def search_users(self, q: str) -> list[dict]:
@@ -694,6 +778,24 @@ class ApiClient:
 
     def unfollow(self, user_id: int) -> None:
         self._request("DELETE", f"/users/{user_id}/follow")
+
+    def block_user(self, user_id: int) -> None:
+        """Block a user: neither side sees the other's comments, reviews or
+        profile any more, and follows between the two are removed."""
+        self._request("POST", f"/users/{user_id}/block")
+
+    def unblock_user(self, user_id: int) -> None:
+        self._request("DELETE", f"/users/{user_id}/block")
+
+    def blocked_users(self) -> list[dict]:
+        """The users this account blocked, newest block first."""
+        return self._request("GET", "/users/blocked")
+
+    def report_user(self, user_id: int) -> None:
+        self._request("POST", f"/users/{user_id}/report")
+
+    def unreport_user(self, user_id: int) -> None:
+        self._request("DELETE", f"/users/{user_id}/report")
 
     def following(self, user_id: int, limit: int | None = None, offset: int = 0) -> list[dict]:
         params = {}
@@ -799,8 +901,11 @@ class ApiClient:
         title: str,
         season: int | None = None,
         episode: int | None = None,
+        sort: str = "desc",
     ) -> list[dict]:
-        params = {"media_type": media_type}
+        """One thread's comments. `sort` orders the top-level comments by
+        posting time: "desc" newest first, "asc" oldest first."""
+        params = {"media_type": media_type, "sort": sort}
         if season is not None:
             params["season"] = season
         if episode is not None:
@@ -907,6 +1012,24 @@ class ApiClient:
 
     def delete_review(self, review_id: int) -> None:
         self._request("DELETE", f"/media/reviews/{review_id}")
+
+    def like_review(self, review_id: int) -> None:
+        self._request("POST", f"/media/reviews/{review_id}/like")
+
+    def unlike_review(self, review_id: int) -> None:
+        self._request("DELETE", f"/media/reviews/{review_id}/like")
+
+    def dislike_review(self, review_id: int) -> None:
+        self._request("POST", f"/media/reviews/{review_id}/dislike")
+
+    def undislike_review(self, review_id: int) -> None:
+        self._request("DELETE", f"/media/reviews/{review_id}/dislike")
+
+    def report_review(self, review_id: int) -> None:
+        self._request("POST", f"/media/reviews/{review_id}/report")
+
+    def unreport_review(self, review_id: int) -> None:
+        self._request("DELETE", f"/media/reviews/{review_id}/report")
 
     # ---------- notifications ----------
 

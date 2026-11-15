@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/11/09 15:59:26.485986
+Revised: 2026/11/15 14:45:01.783768
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -19,8 +19,9 @@ from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, accents, format_episode
 from i18n import get_lang, get_show_original_titles, tr
 from media_labels import STATUS_TRANSITIONS, TYPE_ICONS, allowed_statuses, show_facts, status_label
 from share import share_title_card
-from views.lazy_list import fill_chunked
+from views.lazy_list import fill_chunked, replace_row
 from views.library.lists_view import open_add_to_list_dialog
+from views.library.page_size import DEFAULT_PAGE_SIZE, effective_page_size, load_page_size
 from views.nav import build_navbar
 from views.status_chips import build_status_chip_bar
 from views.ui import handle_401, home_button, make_notifier, open_url, poster_image, run_action
@@ -113,6 +114,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             user = api.me()
             premium = bool(user.get("is_premium"))
             status_colors_state["colors"] = (user.get("status_colors") or {}) if premium else {}
+            paging["size"] = effective_page_size(paging["saved"], premium)
             status_colors_state["episode_style"] = (
                 user.get("episode_label_style", DEFAULT_EPISODE_LABEL_STYLE) if premium else DEFAULT_EPISODE_LABEL_STYLE
             )
@@ -327,7 +329,9 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     # first render on the whole matching set anymore. Further pages are only
     # fetched on demand as the user scrolls (fetch_more, built per refresh,
     # guarded by fetch_lock so overlapping scroll callbacks don't double-fetch).
-    _PAGE_SIZE = 60
+    # premium accounts can change it in Profile (see page_size.py); the
+    # saved value is read once, before the first fetch
+    paging = {"size": DEFAULT_PAGE_SIZE, "saved": None}
 
     def fetch_page(offset: int) -> list[dict]:
         return api.list_media(
@@ -336,7 +340,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             search=search_field.value or None,
             lang=get_lang(page),
             favorites_only=favorites_only[0],
-            limit=_PAGE_SIZE,
+            limit=paging["size"],
             offset=offset,
         )
 
@@ -371,7 +375,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         api.cache_set_changed(key, list(items))  # a page-1 snapshot for the instant-paint cache
 
-        state = {"offset": len(items), "has_more": len(items) == _PAGE_SIZE}
+        state = {"offset": len(items), "has_more": len(items) == paging["size"]}
         fetch_lock = threading.Lock()
 
         def fetch_more() -> list[dict]:
@@ -391,7 +395,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 if latest["token"] is not token:
                     return []
                 state["offset"] += len(more)
-                state["has_more"] = len(more) == _PAGE_SIZE
+                state["has_more"] = len(more) == paging["size"]
                 return more
 
         # `items` is handed to fill_chunked (via render) by reference: fetch_more()
@@ -419,6 +423,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.run_thread(refresh)  # no usable item back — fall back to a real refresh
             return
         data = last_items["data"]
+        kept_at = None  # index of the item when it stays in this list
         for i, existing in enumerate(data):
             if existing.get("id") == updated_item.get("id"):
                 merged = {**existing, **updated_item}
@@ -428,10 +433,15 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 # next full refresh
                 if matches_active_filters(merged):
                     data[i] = merged
+                    kept_at = i
                 else:
                     data.pop(i)
                 break
         api.cache_set_changed(cache_key(), list(data))
+        # One tile changed: swap that tile alone. Re-rendering the grid for it
+        # rebuilt every tile on screen and jumped back to the top.
+        if kept_at is not None and replace_row(page, items_grid, kept_at, data[kept_at]):
+            return
         render(data, token, load_more=pagination_state["fetch_more"])
 
     def remove_local(token: object, item_id: int) -> None:
@@ -569,10 +579,9 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         def share_item(e, it=item):
             # No aggregate (Renar-average / TMDB) score is available on
-            # this lightweight library row — only it["rating"], the
-            # viewer's own personal rating, which the grade badge
-            # deliberately excludes (see share_image.py's build_title_card
-            # docstring) — so the badge renders its empty state here.
+            # this lightweight library row, only it["rating"], the viewer's
+            # own rating: the badge shows that when they chose to share
+            # their own rating (Profile), and its empty state otherwise.
             facts, status_ended = show_facts(it, _)
             share_title_card(
                 page,
@@ -584,6 +593,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 kind=_("Film") if it["media_type"] == "film" else _("TV Show"),
                 extra_meta=facts,
                 status_ended=status_ended,
+                own_rating=it.get("rating"),
             )
 
         menu_items.append(
@@ -867,6 +877,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         # restore the last filters used on this account, then run the first
         # fetch — avoids a flash of "All" before the saved filter kicks in
         media_type, status, favorites = await load_library_filters(api)
+        paging["saved"] = await load_page_size(api)
         if media_type not in {v for v, _l, _i in MEDIA_TYPES}:
             media_type = None
         selected_type[0] = media_type

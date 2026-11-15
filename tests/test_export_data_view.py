@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:22:00.000000
-Revised: 2026/08/30 02:11:04.931694
+Revised: 2026/11/14 22:43:31.952876
 
 Tests for views/profile/export_data_view.py.
 
@@ -88,7 +88,7 @@ class TestExportDataViewLoadStates:
         view = export_data_view(page, api)
         body = view.controls[0]
         action_btn = next(
-            (c for c in body.controls if isinstance(c, (ft.FilledButton, ft.ElevatedButton))),
+            (c for c in body.controls if isinstance(c, (ft.FilledButton, ft.Button))),
             None,
         )
         assert action_btn is None or action_btn.disabled

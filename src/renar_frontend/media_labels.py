@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.671344
-Revised: 2026/11/09 15:59:26.351223
+Revised: 2026/11/14 11:59:50.927288
 
 Status wording. Labels are type-neutral ("Planned", "In progress") so the
 same word works for films and shows alike.
@@ -21,6 +21,18 @@ _LABELS = {
 }
 
 STATUS_VALUES = list(_LABELS)
+
+# English month abbreviations, each a translation key (i18n/translations.py)
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def format_date(day: date, _) -> str:
+    """ "05 Jan 2010", with the month in the UI language: the one
+    human-readable date format the app shows. Not strftime("%b"): that
+    follows the process locale, which is never the language the user
+    picked in the app, so every language used to get English months."""
+    return f"{day.day:02d} {_(_MONTHS[day.month - 1])} {day.year}"
+
 
 # valid forward transitions out of each status. "completed" and "dropped" are
 # terminal — nothing transitions out of them.
@@ -152,8 +164,8 @@ def season_run_fact(episodes: list[dict], _) -> tuple[str | None, str | None, st
     if not dates:
         return None, None, None
     start, end = dates[0], dates[-1]
-    display_start = date.fromisoformat(start).strftime("%d %b %Y")
-    display_end = date.fromisoformat(end).strftime("%d %b %Y")
+    display_start = format_air_date(start, _)
+    display_end = format_air_date(end, _)
     date_range = display_start if start == end else f"{display_start} – {display_end}"
     today = date.today().isoformat()
     if start > today:
@@ -187,11 +199,12 @@ def is_future_episode(air_date: str | None) -> bool:
     return bool(air_date) and air_date > date.today().isoformat()
 
 
-def format_air_date(air_date: str) -> str:
-    """ "05 Jan 2010" — the same human-readable format used elsewhere in this
-    module (`season_run_fact`), reused for the "Airs on <date>" tooltip on a
-    disabled future-episode checkmark."""
-    return date.fromisoformat(air_date).strftime("%d %b %Y")
+def format_air_date(air_date: str, _) -> str:
+    """ "05 Jan 2010" for a TMDB "YYYY-MM-DD" string — the same
+    human-readable format used elsewhere in this module (`season_run_fact`),
+    reused for the "Airs on <date>" tooltip on a disabled future-episode
+    checkmark."""
+    return format_date(date.fromisoformat(air_date), _)
 
 
 def upcoming_fact(release_date: str | None, _) -> tuple[str | None, str | None]:
@@ -204,7 +217,7 @@ def upcoming_fact(release_date: str | None, _) -> tuple[str | None, str | None]:
     handling above."""
     if not release_date or release_date <= date.today().isoformat():
         return None, None
-    return _("Upcoming"), format_air_date(release_date)
+    return _("Upcoming"), format_air_date(release_date, _)
 
 
 def show_years_fact(data: dict, _) -> str | None:

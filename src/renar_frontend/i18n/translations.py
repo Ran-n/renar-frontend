@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/11/09 23:36:47.127653
+Revised: 2026/11/15 11:12:21.324493
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -21,6 +21,7 @@ GL = {
     "Edit review": "Editar recensión",
     "No reviews yet": "Aínda non hai recensións",
     "Reviews": "Recensións",
+    "Review": "Recensión",
     "Write a review": "Escribir unha recensión",
     "Write your review…": "Escribe a túa recensión…",
     # custom lists
@@ -389,6 +390,54 @@ GL = {
     "Nothing saved yet": "Aínda non hai nada gardado",
     # comments
     "Write a comment…": "Escribe un comentario…",
+    # episode grade grid
+    "Episode grades": "Notas dos episodios",
+    "Share episode grades": "Compartir as notas dos episodios",
+    "My grades": "As miñas notas",
+    "Renar average": "Media de Renar",
+    "TMDB average": "Media de TMDB",
+    "Could not load episode grades": "Non se puideron cargar as notas dos episodios",
+    "No episodes to show yet": "Aínda non hai episodios que amosar",
+    # share card rating
+    "My rating on share cards": "A miña valoración nas imaxes compartidas",
+    "Share images show your own rating instead of the community average.": (
+        "As imaxes que compartes amosan a túa valoración en vez da media da comunidade."
+    ),
+    # library page size
+    "Library page size": "Tamaño de páxina da biblioteca",
+    "Items loaded at a time while you scroll your library.": (
+        "Elementos que se cargan de cada vez ao percorrer a túa biblioteca."
+    ),
+    "Choose how many items load at a time with Premium": "Escolle cantos elementos se cargan de cada vez con Premium",
+    "Could not save this setting": "Non se puido gardar este axuste",
+    # season rating
+    "Rate season": "Valorar a tempada",
+    "Season rating: {n}": "Valoración da tempada: {n}",
+    "Season finished — you can rate it now": "Tempada rematada — xa podes valorala",
+    # diary
+    "Diary": "Diario",
+    "Everything you watched, day by day": "Todo o que viches, día a día",
+    "From": "Desde",
+    "To": "Ata",
+    "Clear dates": "Borrar datas",
+    "Nothing watched yet": "Aínda non viches nada",
+    "Nothing watched matches these filters": "Nada do que viches coincide con estes filtros",
+    # comments (cont.)
+    "Newest first": "Máis recentes primeiro",
+    "Oldest first": "Máis antigos primeiro",
+    # month abbreviations (media_labels.format_date)
+    "Jan": "xan",
+    "Feb": "feb",
+    "Mar": "mar",
+    "Apr": "abr",
+    "May": "maio",
+    "Jun": "xuñ",
+    "Jul": "xul",
+    "Aug": "ago",
+    "Sep": "set",
+    "Oct": "out",
+    "Nov": "nov",
+    "Dec": "dec",
     "Could not load comments": "Non se puideron cargar os comentarios",
     "No comments yet — be the first!": "Aínda non hai comentarios — sé o primeiro!",
     "Reply": "Responder",
@@ -400,6 +449,20 @@ GL = {
     "Unreport": "Retirar denuncia",
     "Comment reported": "Comentario denunciado",
     "Report removed": "Denuncia retirada",
+    # blocking, and reporting reviews and profiles
+    "Review reported": "Recensión denunciada",
+    "Profile reported": "Perfil denunciado",
+    "Block": "Bloquear",
+    "Block author": "Bloquear autor",
+    "Block {username}?": "Bloquear a {username}?",
+    "You won't see each other's comments, reviews or profile, and you'll stop following each other.": (
+        "Non veredes os comentarios, as recensións nin o perfil do outro, e deixaredes de seguirvos."
+    ),
+    "{username} blocked": "{username} bloqueado",
+    "{username} unblocked": "{username} desbloqueado",
+    "Blocked users": "Usuarios bloqueados",
+    "Unblock": "Desbloquear",
+    "You haven't blocked anyone": "Non bloqueaches a ninguén",
     "Like": "Gústame",
     "Unlike": "Xa non me gusta",
     # profile
@@ -449,12 +512,10 @@ GL = {
     # edit profile
     "Applying…": "Aplicando…",
     "Photo updated ✓": "Foto actualizada ✓",
-    "Upload failed: {error}": "Fallou a subida: {error}",
-    "Could not read upload: {error}": "Non se puido ler a subida: {error}",
+    "Upload failed": "Fallou a subida",
     "No file selected": "Non se seleccionou ningún ficheiro",
     "Could not read that file": "Non se puido ler ese ficheiro",
     "Uploading…": "Subindo…",
-    "Upload error: {error}": "Erro na subida: {error}",
     'Type "{username}" to confirm': 'Escribe "{username}" para confirmar',
     "Username does not match": "O nome de usuario non coincide",
     "Delete account?": "Eliminar a conta?",
@@ -593,6 +654,7 @@ GL = {
     "Restoring follows": "Restaurando os seguidos",
     "Library entries added": "Elementos engadidos á biblioteca",
     "Follows restored": "Seguidos restaurados",
+    "Blocks restored": "Bloqueos restaurados",
     "{n} entries already in your library": "{n} xa estaban na túa biblioteca",
     "{n} follows already in place": "{n} seguidos xa estaban activos",
     "{n} comments couldn't be reattached": "{n} comentarios non puideron religarse",
@@ -863,7 +925,6 @@ GL = {
     "Where to find our legal documents.": "Onde atopar os nosos documentos legais.",
     "Privacy Policy": "Política de privacidade",
     "Terms of Service": "Termos do servizo",
-    "— coming soon": "— proximamente",
     "Etymology": "Etimoloxía",
     "The spiral's meaning, and the colors it's drawn in.": "O significado da espiral, e as cores en que está debuxada.",
     (
@@ -1061,7 +1122,7 @@ GL = {
     "Clear": "Limpar",
     "Must be 6 hex digits": "Deben ser 6 díxitos hexadecimais",
     # share
-    "Could not create share image ({error})": "Non se puido crear a imaxe para compartir ({error})",
+    "Could not create share image": "Non se puido crear a imaxe para compartir",
     "Copied share image to clipboard": "Imaxe para compartir copiada",
     "Sharing images isn't supported on this device": "Compartir imaxes non está dispoñible neste dispositivo",
     "Film": "Película",
@@ -1079,6 +1140,7 @@ PT = {
     "Edit review": "Editar crítica",
     "No reviews yet": "Ainda não há críticas",
     "Reviews": "Críticas",
+    "Review": "Crítica",
     "Write a review": "Escrever uma crítica",
     "Write your review…": "Escreva a sua crítica…",
     # custom lists
@@ -1443,6 +1505,56 @@ PT = {
     "Nothing saved yet": "Ainda nada guardado",
     # comments
     "Write a comment…": "Escreva um comentário…",
+    # episode grade grid
+    "Episode grades": "Notas dos episódios",
+    "Share episode grades": "Partilhar as notas dos episódios",
+    "My grades": "As minhas notas",
+    "Renar average": "Média do Renar",
+    "TMDB average": "Média do TMDB",
+    "Could not load episode grades": "Não foi possível carregar as notas dos episódios",
+    "No episodes to show yet": "Ainda não há episódios para mostrar",
+    # share card rating
+    "My rating on share cards": "A minha classificação nas imagens partilhadas",
+    "Share images show your own rating instead of the community average.": (
+        "As imagens que partilha mostram a sua classificação em vez da média da comunidade."
+    ),
+    # library page size
+    "Library page size": "Tamanho de página da biblioteca",
+    "Items loaded at a time while you scroll your library.": (
+        "Itens carregados de cada vez ao percorrer a sua biblioteca."
+    ),
+    "Choose how many items load at a time with Premium": (
+        "Escolha quantos itens são carregados de cada vez com o Premium"
+    ),
+    "Could not save this setting": "Não foi possível guardar esta definição",
+    # season rating
+    "Rate season": "Classificar a temporada",
+    "Season rating: {n}": "Classificação da temporada: {n}",
+    "Season finished — you can rate it now": "Temporada concluída — já a pode classificar",
+    # diary
+    "Diary": "Diário",
+    "Everything you watched, day by day": "Tudo o que viu, dia a dia",
+    "From": "De",
+    "To": "Até",
+    "Clear dates": "Limpar datas",
+    "Nothing watched yet": "Ainda não viu nada",
+    "Nothing watched matches these filters": "Nada do que viu corresponde a estes filtros",
+    # comments (cont.)
+    "Newest first": "Mais recentes primeiro",
+    "Oldest first": "Mais antigos primeiro",
+    # month abbreviations (media_labels.format_date)
+    "Jan": "jan",
+    "Feb": "fev",
+    "Mar": "mar",
+    "Apr": "abr",
+    "May": "mai",
+    "Jun": "jun",
+    "Jul": "jul",
+    "Aug": "ago",
+    "Sep": "set",
+    "Oct": "out",
+    "Nov": "nov",
+    "Dec": "dez",
     "Could not load comments": "Não foi possível carregar os comentários",
     "No comments yet — be the first!": "Ainda não há comentários — seja o primeiro!",
     "Reply": "Responder",
@@ -1454,6 +1566,20 @@ PT = {
     "Unreport": "Retirar denúncia",
     "Comment reported": "Comentário denunciado",
     "Report removed": "Denúncia retirada",
+    # blocking, and reporting reviews and profiles
+    "Review reported": "Crítica denunciada",
+    "Profile reported": "Perfil denunciado",
+    "Block": "Bloquear",
+    "Block author": "Bloquear autor",
+    "Block {username}?": "Bloquear {username}?",
+    "You won't see each other's comments, reviews or profile, and you'll stop following each other.": (
+        "Não verão os comentários, as críticas nem o perfil um do outro, e deixarão de se seguir."
+    ),
+    "{username} blocked": "{username} bloqueado",
+    "{username} unblocked": "{username} desbloqueado",
+    "Blocked users": "Utilizadores bloqueados",
+    "Unblock": "Desbloquear",
+    "You haven't blocked anyone": "Não bloqueaste ninguém",
     "Like": "Gosto",
     "Unlike": "Remover gosto",
     # profile
@@ -1503,12 +1629,10 @@ PT = {
     # edit profile
     "Applying…": "A aplicar…",
     "Photo updated ✓": "Foto atualizada ✓",
-    "Upload failed: {error}": "Falha no carregamento: {error}",
-    "Could not read upload: {error}": "Não foi possível ler o carregamento: {error}",
+    "Upload failed": "Falha no carregamento",
     "No file selected": "Nenhum ficheiro selecionado",
     "Could not read that file": "Não foi possível ler esse ficheiro",
     "Uploading…": "A carregar…",
-    "Upload error: {error}": "Erro no carregamento: {error}",
     'Type "{username}" to confirm': 'Escreva "{username}" para confirmar',
     "Username does not match": "O nome de utilizador não corresponde",
     "Delete account?": "Eliminar conta?",
@@ -1647,6 +1771,7 @@ PT = {
     "Restoring follows": "A restaurar os seguimentos",
     "Library entries added": "Itens adicionados à biblioteca",
     "Follows restored": "Seguimentos restaurados",
+    "Blocks restored": "Bloqueios restaurados",
     "{n} entries already in your library": "{n} já estavam na sua biblioteca",
     "{n} follows already in place": "{n} seguimentos já estavam em vigor",
     "{n} comments couldn't be reattached": "{n} comentários não puderam ser reanexados",
@@ -1918,7 +2043,6 @@ PT = {
     "Where to find our legal documents.": "Onde encontrar os nossos documentos legais.",
     "Privacy Policy": "Política de Privacidade",
     "Terms of Service": "Termos de Serviço",
-    "— coming soon": "— brevemente",
     "Etymology": "Etimologia",
     "The spiral's meaning, and the colors it's drawn in.": (
         "O significado da espiral, e as cores em que está desenhada."
@@ -2118,7 +2242,7 @@ PT = {
     "Clear": "Limpar",
     "Must be 6 hex digits": "Deve ter 6 dígitos hexadecimais",
     # share
-    "Could not create share image ({error})": "Não foi possível criar a imagem para compartilhar ({error})",
+    "Could not create share image": "Não foi possível criar a imagem para compartilhar",
     "Copied share image to clipboard": "Imagem para compartilhar copiada",
     "Sharing images isn't supported on this device": "Compartilhar imagens não está disponível neste dispositivo",
     "Film": "Filme",
@@ -2136,6 +2260,7 @@ ES = {
     "Edit review": "Editar reseña",
     "No reviews yet": "Aún no hay reseñas",
     "Reviews": "Reseñas",
+    "Review": "Reseña",
     "Write a review": "Escribir una reseña",
     "Write your review…": "Escribe tu reseña…",
     # custom lists
@@ -2506,6 +2631,54 @@ ES = {
     "Nothing saved yet": "Aún no hay nada guardado",
     # comments
     "Write a comment…": "Escribe un comentario…",
+    # episode grade grid
+    "Episode grades": "Notas de los episodios",
+    "Share episode grades": "Compartir las notas de los episodios",
+    "My grades": "Mis notas",
+    "Renar average": "Media de Renar",
+    "TMDB average": "Media de TMDB",
+    "Could not load episode grades": "No se pudieron cargar las notas de los episodios",
+    "No episodes to show yet": "Aún no hay episodios que mostrar",
+    # share card rating
+    "My rating on share cards": "Mi valoración en las imágenes compartidas",
+    "Share images show your own rating instead of the community average.": (
+        "Las imágenes que compartes muestran tu valoración en vez de la media de la comunidad."
+    ),
+    # library page size
+    "Library page size": "Tamaño de página de la biblioteca",
+    "Items loaded at a time while you scroll your library.": (
+        "Elementos que se cargan cada vez al recorrer tu biblioteca."
+    ),
+    "Choose how many items load at a time with Premium": "Elige cuántos elementos se cargan cada vez con Premium",
+    "Could not save this setting": "No se pudo guardar este ajuste",
+    # season rating
+    "Rate season": "Valorar la temporada",
+    "Season rating: {n}": "Valoración de la temporada: {n}",
+    "Season finished — you can rate it now": "Temporada terminada — ya puedes valorarla",
+    # diary
+    "Diary": "Diario",
+    "Everything you watched, day by day": "Todo lo que has visto, día a día",
+    "From": "Desde",
+    "To": "Hasta",
+    "Clear dates": "Borrar fechas",
+    "Nothing watched yet": "Aún no has visto nada",
+    "Nothing watched matches these filters": "Nada de lo que has visto coincide con estos filtros",
+    # comments (cont.)
+    "Newest first": "Más recientes primero",
+    "Oldest first": "Más antiguos primero",
+    # month abbreviations (media_labels.format_date)
+    "Jan": "ene",
+    "Feb": "feb",
+    "Mar": "mar",
+    "Apr": "abr",
+    "May": "may",
+    "Jun": "jun",
+    "Jul": "jul",
+    "Aug": "ago",
+    "Sep": "sep",
+    "Oct": "oct",
+    "Nov": "nov",
+    "Dec": "dic",
     "Could not load comments": "No se pudieron cargar los comentarios",
     "No comments yet — be the first!": "Aún no hay comentarios — ¡sé el primero!",
     "Reply": "Responder",
@@ -2517,6 +2690,20 @@ ES = {
     "Unreport": "Retirar denuncia",
     "Comment reported": "Comentario denunciado",
     "Report removed": "Denuncia retirada",
+    # blocking, and reporting reviews and profiles
+    "Review reported": "Reseña denunciada",
+    "Profile reported": "Perfil denunciado",
+    "Block": "Bloquear",
+    "Block author": "Bloquear autor",
+    "Block {username}?": "¿Bloquear a {username}?",
+    "You won't see each other's comments, reviews or profile, and you'll stop following each other.": (
+        "No veréis los comentarios, las reseñas ni el perfil del otro, y dejaréis de seguiros."
+    ),
+    "{username} blocked": "{username} bloqueado",
+    "{username} unblocked": "{username} desbloqueado",
+    "Blocked users": "Usuarios bloqueados",
+    "Unblock": "Desbloquear",
+    "You haven't blocked anyone": "No has bloqueado a nadie",
     "Like": "Me gusta",
     "Unlike": "Ya no me gusta",
     # profile
@@ -2566,12 +2753,10 @@ ES = {
     # edit profile
     "Applying…": "Aplicando…",
     "Photo updated ✓": "Foto actualizada ✓",
-    "Upload failed: {error}": "Falló la subida: {error}",
-    "Could not read upload: {error}": "No se pudo leer la subida: {error}",
+    "Upload failed": "Falló la subida",
     "No file selected": "No se seleccionó ningún archivo",
     "Could not read that file": "No se pudo leer ese archivo",
     "Uploading…": "Subiendo…",
-    "Upload error: {error}": "Error en la subida: {error}",
     'Type "{username}" to confirm': 'Escribe "{username}" para confirmar',
     "Username does not match": "El nombre de usuario no coincide",
     "Delete account?": "¿Eliminar la cuenta?",
@@ -2710,6 +2895,7 @@ ES = {
     "Restoring follows": "Restaurando los seguidos",
     "Library entries added": "Elementos añadidos a la biblioteca",
     "Follows restored": "Seguidos restaurados",
+    "Blocks restored": "Bloqueos restaurados",
     "{n} entries already in your library": "{n} ya estaban en tu biblioteca",
     "{n} follows already in place": "{n} seguidos ya estaban activos",
     "{n} comments couldn't be reattached": "{n} comentarios no se pudieron reenlazar",
@@ -2981,7 +3167,6 @@ ES = {
     "Where to find our legal documents.": "Dónde encontrar nuestros documentos legales.",
     "Privacy Policy": "Política de privacidad",
     "Terms of Service": "Términos del servicio",
-    "— coming soon": "— próximamente",
     "Etymology": "Etimología",
     "The spiral's meaning, and the colors it's drawn in.": (
         "El significado de la espiral, y los colores en que está dibujada."
@@ -3185,7 +3370,7 @@ ES = {
     "Clear": "Borrar",
     "Must be 6 hex digits": "Debe tener 6 dígitos hexadecimales",
     # share
-    "Could not create share image ({error})": "No se pudo crear la imagen para compartir ({error})",
+    "Could not create share image": "No se pudo crear la imagen para compartir",
     "Copied share image to clipboard": "Imagen para compartir copiada",
     "Sharing images isn't supported on this device": "Compartir imágenes no está disponible en este dispositivo",
     "Film": "Película",
@@ -3203,6 +3388,7 @@ EO = {
     "Edit review": "Redakti recenzon",
     "No reviews yet": "Ankoraŭ neniuj recenzoj",
     "Reviews": "Recenzoj",
+    "Review": "Recenzo",
     "Write a review": "Skribi recenzon",
     "Write your review…": "Skribu vian recenzon…",
     # custom lists
@@ -3564,6 +3750,52 @@ EO = {
     "Nothing saved yet": "Ankoraŭ nenio konservita",
     # comments
     "Write a comment…": "Skribu komenton…",
+    # episode grade grid
+    "Episode grades": "Notoj de la epizodoj",
+    "Share episode grades": "Kunhavigi la notojn de la epizodoj",
+    "My grades": "Miaj notoj",
+    "Renar average": "Mezumo de Renar",
+    "TMDB average": "Mezumo de TMDB",
+    "Could not load episode grades": "Ne eblis ŝargi la notojn de la epizodoj",
+    "No episodes to show yet": "Ankoraŭ neniuj epizodoj por montri",
+    # share card rating
+    "My rating on share cards": "Mia takso sur kunhavigitaj bildoj",
+    "Share images show your own rating instead of the community average.": (
+        "La bildoj, kiujn vi kunhavigas, montras vian takson anstataŭ la komunuman mezumon."
+    ),
+    # library page size
+    "Library page size": "Paĝogrando de la biblioteko",
+    "Items loaded at a time while you scroll your library.": "Eroj ŝargataj samtempe dum vi rulumas vian bibliotekon.",
+    "Choose how many items load at a time with Premium": "Elektu kiom da eroj ŝargiĝas samtempe per Premium",
+    "Could not save this setting": "Ne eblis konservi ĉi tiun agordon",
+    # season rating
+    "Rate season": "Taksi la sezonon",
+    "Season rating: {n}": "Takso de la sezono: {n}",
+    "Season finished — you can rate it now": "Sezono finita — vi nun povas taksi ĝin",
+    # diary
+    "Diary": "Taglibro",
+    "Everything you watched, day by day": "Ĉio, kion vi spektis, tagon post tago",
+    "From": "De",
+    "To": "Ĝis",
+    "Clear dates": "Forigi datojn",
+    "Nothing watched yet": "Ankoraŭ nenio spektita",
+    "Nothing watched matches these filters": "Nenio spektita kongruas kun ĉi tiuj filtriloj",
+    # comments (cont.)
+    "Newest first": "Plej novaj unue",
+    "Oldest first": "Plej malnovaj unue",
+    # month abbreviations (media_labels.format_date)
+    "Jan": "jan",
+    "Feb": "feb",
+    "Mar": "mar",
+    "Apr": "apr",
+    "May": "maj",
+    "Jun": "jun",
+    "Jul": "jul",
+    "Aug": "aŭg",
+    "Sep": "sep",
+    "Oct": "okt",
+    "Nov": "nov",
+    "Dec": "dec",
     "Could not load comments": "Ne eblis ŝargi la komentojn",
     "No comments yet — be the first!": "Ankoraŭ neniu komento — estu la unua!",
     "Reply": "Respondi",
@@ -3575,6 +3807,20 @@ EO = {
     "Unreport": "Retiri raporton",
     "Comment reported": "Komento raportita",
     "Report removed": "Raporto retirita",
+    # blocking, and reporting reviews and profiles
+    "Review reported": "Recenzo raportita",
+    "Profile reported": "Profilo raportita",
+    "Block": "Bloki",
+    "Block author": "Bloki aŭtoron",
+    "Block {username}?": "Ĉu bloki {username}?",
+    "You won't see each other's comments, reviews or profile, and you'll stop following each other.": (
+        "Vi ne vidos la komentojn, recenzojn nek profilon unu de la alia, kaj vi ĉesos sekvi unu la alian."
+    ),
+    "{username} blocked": "{username} blokita",
+    "{username} unblocked": "{username} malblokita",
+    "Blocked users": "Blokitaj uzantoj",
+    "Unblock": "Malbloki",
+    "You haven't blocked anyone": "Vi blokis neniun",
     "Like": "Ŝati",
     "Unlike": "Malŝati",
     # profile
@@ -3624,12 +3870,10 @@ EO = {
     # edit profile
     "Applying…": "Aplikante…",
     "Photo updated ✓": "Foto ĝisdatigita ✓",
-    "Upload failed: {error}": "Alŝuto malsukcesis: {error}",
-    "Could not read upload: {error}": "Ne eblis legi la alŝuton: {error}",
+    "Upload failed": "Alŝuto malsukcesis",
     "No file selected": "Neniu dosiero elektita",
     "Could not read that file": "Ne eblis legi tiun dosieron",
     "Uploading…": "Alŝutante…",
-    "Upload error: {error}": "Alŝuta eraro: {error}",
     'Type "{username}" to confirm': 'Tajpu "{username}" por konfirmi',
     "Username does not match": "La uzantnomo ne kongruas",
     "Delete account?": "Ĉu forigi la konton?",
@@ -3766,6 +4010,7 @@ EO = {
     "Restoring follows": "Restarigante sekvatojn",
     "Library entries added": "Bibliotekaj eroj aldonitaj",
     "Follows restored": "Sekvatoj restarigitaj",
+    "Blocks restored": "Blokoj restarigitaj",
     "{n} entries already in your library": "{n} jam estis en via biblioteko",
     "{n} follows already in place": "{n} sekvatoj jam estis aktivaj",
     "{n} comments couldn't be reattached": "{n} komentoj ne povis esti rekunligitaj",
@@ -4032,7 +4277,6 @@ EO = {
     "Where to find our legal documents.": "Kie trovi niajn jurajn dokumentojn.",
     "Privacy Policy": "Privateca Politiko",
     "Terms of Service": "Servaj Kondiĉoj",
-    "— coming soon": "— baldaŭ",
     "Etymology": "Etimologio",
     "The spiral's meaning, and the colors it's drawn in.": (
         "La signifo de la spiralo, kaj la koloroj en kiuj ĝi estas desegnita."
@@ -4232,7 +4476,7 @@ EO = {
     "Clear": "Malplenigi",
     "Must be 6 hex digits": "Devas esti 6 deksesumaj ciferoj",
     # share
-    "Could not create share image ({error})": "Ne eblis krei la kunhavigan bildon ({error})",
+    "Could not create share image": "Ne eblis krei la kunhavigan bildon",
     "Copied share image to clipboard": "Kunhaviga bildo kopiita",
     "Sharing images isn't supported on this device": "Kunhavigi bildojn ne funkcias sur ĉi tiu aparato",
     "Film": "Filmo",

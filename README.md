@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/07 13:28:52.220753 )
-[//]: # (+ Revised: 	2026/11/09 23:36:46.260273 )
+[//]: # (+ Revised: 	2026/11/15 17:10:32.857277 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Renar Frontend
@@ -17,6 +17,10 @@ Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000
 - **Explore** — TMDB trending/popular feeds and search for films/shows, one-tap add
 - **Social** — activity feed, find & follow users, view their profiles/libraries,
   comments with likes on every title
+- **Blocking and reporting** — block another user from their profile, comment
+  or review (neither of you sees the other's content any more; undo it from
+  Profile → Blocked users), and report comments, reviews and profiles to the
+  moderators
 - **Ratings** — grade shows/films 1-100, rate individual episodes; shows get a
   combined score (average of your overall grade and your episode average)
 - **Upcoming** — countdowns to next episodes and film premieres of tracked
@@ -136,6 +140,21 @@ uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'a
 The admin path is required, not defaulted to `/admin`: on a server that
 renamed it, `/admin` is a honeypot that permanently bans the caller's IP.
 
+A server whose admin path is behind Cloudflare Access (prod, once it is
+set up) also needs an Access service token, or Cloudflare stops the upload
+before the server sees it. Store its two halves the same way; they are
+optional, and must be set both or neither:
+
+```powershell
+uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:cf_access_client_id', '<id>')"
+uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:cf_access_client_secret', '<secret>')"
+```
+
+When they are set, every upload sends them as the `CF-Access-Client-Id` and
+`CF-Access-Client-Secret` headers. If Access refuses the upload (token
+missing or expired; it lasts one year), the command stops with "Cloudflare
+Access blocked the upload".
+
 Always build through `uv run build`, never `flet build` directly. Flet's
 template ships its boot and startup screens disabled, and it is `uv run
 build` that turns them on and brands them — *after* `flet build` returns,
@@ -184,13 +203,20 @@ uv run pytest -m visual             # screenshot diff against a checked-in basel
 uv run pytest -m security           # bandit (SAST) + pip-audit (needs network)
 ```
 
+Every `ui` test also fails if the app's interface was held up for more than a
+second while it ran, and `tests/integration/test_e2e_responsiveness.py` holds
+the busiest paths of a 120-title library to 400 ms. To see what holds the
+interface up while running the app yourself, set `RENAR_STALL_LOG` to a file
+path: each hold of 250 ms or more is appended there (and always logged as a
+warning) with what the app was doing.
+
 ## Docs
 
 See [docs/design-decisions.md](docs/design-decisions.md) for the reasoning
 behind lazy list loading, the poster caching strategy, app startup order,
 navigation, localization and premium/badge design, and
-[TODO.md](TODO.md) for known gaps and follow-ups not yet
-scheduled.
+[TODO.md](TODO.md) for the work that blocks 1.0 and
+[BACKLOG.md](BACKLOG.md) for ideas not yet scheduled.
 
 ## License
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/11/15 11:12:21.699018
+Revised: 2026/11/16 01:33:19.573258
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
@@ -376,6 +376,7 @@ def _make_apk(
     abi: str,
     has_site_packages: bool = True,
     has_certifi: bool = True,
+    flet_1_layout: bool = False,
 ) -> None:
     with zipfile.ZipFile(path, "w") as apk:
         if has_site_packages:
@@ -384,7 +385,8 @@ def _make_apk(
                 if has_certifi:
                     inner.writestr("certifi/__init__.py", "")
                 inner.writestr("httpx/__init__.py", "")
-            apk.writestr(f"lib/{abi}/libpythonsitepackages.so", inner_buf.getvalue())
+            entry = "assets/sitepackages.zip" if flet_1_layout else f"lib/{abi}/libpythonsitepackages.so"
+            apk.writestr(entry, inner_buf.getvalue())
         apk.writestr("classes.dex", b"dex")
 
 
@@ -407,7 +409,37 @@ class TestVerifyAndroidDependenciesBundled:
         apk_dir.mkdir(parents=True)
         _make_apk(apk_dir / "app-arm64-v8a-release.apk", "arm64-v8a", has_site_packages=False)
 
-        with pytest.raises(SystemExit, match="libpythonsitepackages.so"):
+        with pytest.raises(SystemExit, match="sitepackages.zip"):
+            _verify_android_dependencies_bundled("apk", [])
+
+    def test_passes_with_flet_1_site_packages_asset(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        apk_dir = tmp_path / "build" / "apk"
+        apk_dir.mkdir(parents=True)
+        _make_apk(apk_dir / "renar-frontend-arm64-v8a.apk", "arm64-v8a", flet_1_layout=True)
+
+        _verify_android_dependencies_bundled("apk", [])
+
+    def test_raises_when_certifi_missing_from_flet_1_asset(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        apk_dir = tmp_path / "build" / "apk"
+        apk_dir.mkdir(parents=True)
+        _make_apk(apk_dir / "renar-frontend-arm64-v8a.apk", "arm64-v8a", has_certifi=False, flet_1_layout=True)
+
+        with pytest.raises(SystemExit, match="certifi"):
+            _verify_android_dependencies_bundled("apk", [])
+
+    def test_ignores_unrelated_zip_assets(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        apk_dir = tmp_path / "build" / "apk"
+        apk_dir.mkdir(parents=True)
+        apk_path = apk_dir / "renar-frontend-arm64-v8a.apk"
+        _make_apk(apk_path, "arm64-v8a", has_site_packages=False)
+        with zipfile.ZipFile(apk_path, "a") as apk:
+            apk.writestr("assets/app.zip", b"")
+            apk.writestr("assets/stdlib.zip", b"")
+
+        with pytest.raises(SystemExit, match="sitepackages.zip"):
             _verify_android_dependencies_bundled("apk", [])
 
     def test_raises_when_certifi_missing(self, tmp_path, monkeypatch):

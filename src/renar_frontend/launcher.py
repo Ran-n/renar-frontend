@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/11/15 11:12:20.560117
+Revised: 2026/11/16 01:33:19.261974
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -782,14 +782,27 @@ def _run_flet_build() -> None:
 
 
 _ANDROID_ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
+# Flet 1.1 (serious_python 1.x) stores the bundled site-packages as an asset;
+# Flet 0.x stored them per ABI as a fake shared library. Accept either.
+_SITE_PACKAGES_ASSET = "assets/sitepackages.zip"
+_SITE_PACKAGES_LIB_SUFFIX = "/libpythonsitepackages.so"
+
+
+def _site_packages_bundles(apk_entries: list[str]) -> list[str]:
+    """The APK entries that hold the bundled third-party Python packages."""
+    return [
+        name
+        for name in apk_entries
+        if name == _SITE_PACKAGES_ASSET or (name.startswith("lib/") and name.endswith(_SITE_PACKAGES_LIB_SUFFIX))
+    ]
 
 
 def _verify_android_dependencies_bundled(target_platform: str, requested_archs: list[str]) -> None:
     # Bundling third-party deps (flet, httpx, certifi, ...) into an Android
     # build goes through a separate Gradle task in the serious_python_android
-    # plugin (zipSitePackages_<abi>) that produces lib/<abi>/libpythonsitepackages.so
-    # — a distinct file from the generic libpythonbundle.so (just the Python
-    # stdlib, present even when this is missing). That task silently no-ops
+    # plugin (zipSitePackages_<abi>) that produces assets/sitepackages.zip
+    # (lib/<abi>/libpythonsitepackages.so before Flet 1.1) — a distinct file
+    # from the Python stdlib bundle, present even when this is missing. That task silently no-ops
     # instead of failing when nothing matches its target ABI — e.g. passing
     # `--arch arm64` instead of the real Android ABI name `arm64-v8a` makes
     # it match zero architectures — or when the flet-dev/flet#5376 stale-hash
@@ -809,14 +822,10 @@ def _verify_android_dependencies_bundled(target_platform: str, requested_archs: 
             # carry a real site-packages bundle in this particular build.
             continue
         with zipfile.ZipFile(apk_path) as apk:
-            site_pkg_libs = [
-                name
-                for name in apk.namelist()
-                if name.startswith("lib/") and name.endswith("/libpythonsitepackages.so")
-            ]
+            site_pkg_libs = _site_packages_bundles(apk.namelist())
             if not site_pkg_libs:
                 raise SystemExit(
-                    f"{apk_path}: no lib/*/libpythonsitepackages.so bundled — third-party "
+                    f"{apk_path}: no {_SITE_PACKAGES_ASSET} (or lib/*/libpythonsitepackages.so) bundled — third-party "
                     "dependencies (flet, httpx, certifi, ...) are missing from this build. "
                     "Check that --arch matches a real Android ABI (arm64-v8a / armeabi-v7a "
                     "/ x86_64), not a bare arch name like 'arm64'."

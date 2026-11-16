@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/11/16 00:59:50.013998 )
+[//]: # (+ Revised: 	2026/11/16 01:33:20.207769 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -47,6 +47,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `uv run build apk` accepts Flet 1.1's APK layout, where the bundled
+  Python packages live in `assets/sitepackages.zip`; it rejected every
+  good build as missing them
 - Dates show the month in the app's language (they were always in English)
 - A diary date range that crosses a daylight-saving clock change no
   longer misses or adds an hour at its end

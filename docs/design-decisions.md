@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/11/15 22:08:53.012743 )
+[//]: # (+ Revised: 	2026/11/16 01:33:19.896254 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -1219,9 +1219,10 @@ build succeed in one pass.
 ### `_verify_android_dependencies_bundled()` catches silent APK build failures
 
 After `flet build apk` finishes, `_verify_android_dependencies_bundled()`
-opens each output APK with `zipfile` and checks for
-`lib/<abi>/libpythonsitepackages.so` (the Gradle task that bundles third-party
-Python packages) and that `certifi` is present inside it.
+opens each output APK with `zipfile` and checks for the bundle the Gradle task
+that packs third-party Python packages writes — `assets/sitepackages.zip` since
+Flet 1.1, `lib/<abi>/libpythonsitepackages.so` before it; either is accepted —
+and that `certifi` is present inside it.
 
 **Why:** the Gradle task that bundles third-party deps silently no-ops instead
 of failing when its ABI filter matches nothing (e.g. `--arch arm64` instead of

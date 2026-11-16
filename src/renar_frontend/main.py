@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/11/15 22:08:52.079081
+Revised: 2026/11/16 11:17:16.800963
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -18,7 +18,7 @@ import warnings
 from pathlib import Path
 
 import async_logging
-from dotenv import load_dotenv
+from dotenv import find_dotenv, load_dotenv
 
 # Not logging.basicConfig(): that formats and writes on the calling thread, and
 # an error's traceback logged from the UI loop held the whole app for seconds.
@@ -29,8 +29,11 @@ _log = logging.getLogger(__name__)
 
 # Real environment variables win over .env values (load_dotenv does
 # not override existing vars), so one-off runs can still do
-# RENAR_FRONTEND_PORT=9000 flet run.
-load_dotenv()
+# RENAR_FRONTEND_PORT=9000 flet run. usecwd=True, like launcher.py and
+# serve_web.py: a bare find_dotenv() walks the call stack's source files, and
+# in a packaged build those are the build machine's paths, missing on the
+# phone, so it fails an assertion before the app starts.
+load_dotenv(find_dotenv(usecwd=True))
 
 # Flet web signs upload URLs with this; without it, file uploads
 # (profile pictures) fail silently. Random per process is fine —

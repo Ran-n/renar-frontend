@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/11/16 01:33:20.207769 )
+[//]: # (+ Revised: 	2026/11/16 11:17:17.152794 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- The Android app crashes at start in 0.24.0 (`AssertionError` in
+  `find_dotenv`); it now starts. The `.env` lookup no longer depends on the
+  build machine's source paths
 
 ## [0.24.0] - 2026-11-16
 

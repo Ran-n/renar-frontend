@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/11/15 11:12:21.324493
+Revised: 2026/11/22 03:03:53.919713
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -925,6 +925,12 @@ GL = {
     "Where to find our legal documents.": "Onde atopar os nosos documentos legais.",
     "Privacy Policy": "Política de privacidade",
     "Terms of Service": "Termos do servizo",
+    "I'm 14 or older and I accept the {terms} and the {privacy}": (
+        "Teño 14 anos ou máis e acepto os {terms} e a {privacy}"
+    ),
+    "Tick the box to accept the Terms and confirm your age": (
+        "Marca a caixa para aceptar os Termos e confirmar a túa idade"
+    ),
     "Etymology": "Etimoloxía",
     "The spiral's meaning, and the colors it's drawn in.": "O significado da espiral, e as cores en que está debuxada.",
     (
@@ -2043,6 +2049,12 @@ PT = {
     "Where to find our legal documents.": "Onde encontrar os nossos documentos legais.",
     "Privacy Policy": "Política de Privacidade",
     "Terms of Service": "Termos de Serviço",
+    "I'm 14 or older and I accept the {terms} and the {privacy}": (
+        "Tenho 14 anos ou mais e aceito os {terms} e a {privacy}"
+    ),
+    "Tick the box to accept the Terms and confirm your age": (
+        "Marque a caixa para aceitar os Termos e confirmar a sua idade"
+    ),
     "Etymology": "Etimologia",
     "The spiral's meaning, and the colors it's drawn in.": (
         "O significado da espiral, e as cores em que está desenhada."
@@ -3167,6 +3179,12 @@ ES = {
     "Where to find our legal documents.": "Dónde encontrar nuestros documentos legales.",
     "Privacy Policy": "Política de privacidad",
     "Terms of Service": "Términos del servicio",
+    "I'm 14 or older and I accept the {terms} and the {privacy}": (
+        "Tengo 14 años o más y acepto los {terms} y la {privacy}"
+    ),
+    "Tick the box to accept the Terms and confirm your age": (
+        "Marca la casilla para aceptar los Términos y confirmar tu edad"
+    ),
     "Etymology": "Etimología",
     "The spiral's meaning, and the colors it's drawn in.": (
         "El significado de la espiral, y los colores en que está dibujada."
@@ -4277,6 +4295,12 @@ EO = {
     "Where to find our legal documents.": "Kie trovi niajn jurajn dokumentojn.",
     "Privacy Policy": "Privateca Politiko",
     "Terms of Service": "Servaj Kondiĉoj",
+    "I'm 14 or older and I accept the {terms} and the {privacy}": (
+        "Mi estas almenaŭ 14-jara kaj akceptas la {terms} kaj la {privacy}"
+    ),
+    "Tick the box to accept the Terms and confirm your age": (
+        "Marku la skatolon por akcepti la Kondiĉojn kaj konfirmi vian aĝon"
+    ),
     "Etymology": "Etimologio",
     "The spiral's meaning, and the colors it's drawn in.": (
         "La signifo de la spiralo, kaj la koloroj en kiuj ĝi estas desegnita."

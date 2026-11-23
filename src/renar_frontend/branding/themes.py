@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/11/14 22:43:31.003434
+Revised: 2026/11/23 15:00:23.030685
 
 App themes. Gruvbox dark is the default.
 """
@@ -10,6 +10,7 @@ App themes. Gruvbox dark is the default.
 import json
 import logging
 import os
+from concurrent.futures import Future, ThreadPoolExecutor
 
 import flet as ft
 
@@ -612,19 +613,32 @@ def _splash_cache_path() -> str:
     return os.path.join(base, _SPLASH_CACHE_NAME)
 
 
-def cache_splash_colors(page: ft.Page) -> None:
+# Written off the UI loop: a busy disk held it for 13 s. One thread, so two
+# quick theme changes are written in order.
+_splash_writer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="splash-cache")
+
+
+def cache_splash_colors(page: ft.Page) -> Future | None:
     """Record what the splash should paint on the next cold start. Called on
     every theme apply, so the cache tracks the theme rather than going stale
-    the first time the user changes it."""
+    the first time the user changes it. Returns the pending write, or None
+    when there is nothing to write. Never on web: every visitor would share
+    the file, so main.py doesn't read it there either."""
+    if page.web:
+        return None
     bg, accent = splash_colors(page)
     if not (isinstance(bg, str) and bg.startswith("#")) or not (isinstance(accent, str) and accent.startswith("#")):
         # ft.Colors enums are str subclasses but their values ("amber400",
         # "primary", …) are not hex literals — Dart can't paint them.
         # Only cache when both sides are proper hex colors.
-        return
+        return None
     payload = {"bg": bg, "accent": accent, "light": page.theme_mode == ft.ThemeMode.LIGHT}
+    return _splash_writer.submit(_write_splash_cache, _splash_cache_path(), payload)
+
+
+def _write_splash_cache(path: str, payload: dict) -> None:
     try:
-        with open(_splash_cache_path(), "w", encoding="utf-8") as f:
+        with open(path, "w", encoding="utf-8") as f:
             json.dump(payload, f)
     except OSError:
         # Non-fatal: the next cold start just falls back to the generic
@@ -686,6 +700,24 @@ def surface_colors(page: ft.Page) -> tuple[str, str]:
 
 
 async def apply_theme(page: ft.Page, name: str, save: bool = True) -> None:
+    show_theme(page, name)
+    if save:
+        # a pick counts for this session even if saving it fails below, so
+        # match_signed_out_theme never swaps it out on the next screen
+        page._renar_theme_chosen = True
+        try:
+            prefs = ft.SharedPreferences()
+            await prefs.set(THEME_KEY, name)
+            await prefs.remove(CUSTOM_THEME_KEY)  # mutually exclusive with a custom theme, see above
+        except Exception:
+            # theme still applies this session; it just won't persist
+            _log.warning("could not save theme preference", exc_info=True)
+
+
+def show_theme(page: ft.Page, name: str) -> None:
+    """Put built-in theme `name` on screen without saving it — the part of
+    apply_theme() that needs no await, so a sync route handler can use it
+    (see match_signed_out_theme)."""
     spec = THEMES.get(name) or THEMES[DEFAULT_THEME]
     resolved_name = name if name in THEMES else DEFAULT_THEME
     page._renar_theme = resolved_name
@@ -718,14 +750,36 @@ async def apply_theme(page: ft.Page, name: str, save: bool = True) -> None:
     # load_saved_theme() does at startup, which is the only one a user who
     # never changes theme again would ever get.
     cache_splash_colors(page)
-    if save:
-        try:
-            prefs = ft.SharedPreferences()
-            await prefs.set(THEME_KEY, name)
-            await prefs.remove(CUSTOM_THEME_KEY)  # mutually exclusive with a custom theme, see above
-        except Exception:
-            # theme still applies this session; it just won't persist
-            _log.warning("could not save theme preference", exc_info=True)
+
+
+# Signed-out screens (sign in, register, confirm e-mail) on a device where
+# nobody has picked a theme yet follow the OS: Gruvbox light on a light
+# system, Gruvbox soft (the default) on a dark one. Only the look of those
+# screens — it isn't a theme choice, so it's never saved and the premium
+# gate on picking Gruvbox light doesn't apply. Once signed in, the default
+# comes back. A theme someone did pick on this device always wins.
+SIGNED_OUT_LIGHT_THEME = "gruvbox_light"
+
+
+def theme_was_chosen(page: ft.Page) -> bool:
+    """True when this device has a saved built-in or custom theme (set by
+    load_saved_theme at startup and by every saving apply)."""
+    return getattr(page, "_renar_theme_chosen", False)
+
+
+def match_signed_out_theme(page: ft.Page, signed_in: bool) -> bool:
+    """Show the theme the screen about to be built should have: the OS-matched
+    Gruvbox while signed out, the default once signed in. Does nothing when a
+    theme was chosen on this device. Returns True when the theme changed, so
+    the caller knows the views on screen need rebuilding."""
+    if theme_was_chosen(page):
+        return False
+    light_os = page.platform_brightness == ft.Brightness.LIGHT
+    wanted = SIGNED_OUT_LIGHT_THEME if light_os and not signed_in else DEFAULT_THEME
+    if get_theme(page) == wanted:
+        return False
+    show_theme(page, wanted)
+    return True
 
 
 async def apply_custom_theme(page: ft.Page, spec: dict, save: bool = True) -> None:
@@ -747,6 +801,7 @@ async def apply_custom_theme(page: ft.Page, spec: dict, save: bool = True) -> No
         page.window.update()
     cache_splash_colors(page)  # see the same call in apply_theme
     if save:
+        page._renar_theme_chosen = True  # see the same line in apply_theme
         try:
             prefs = ft.SharedPreferences()
             await prefs.set(CUSTOM_THEME_KEY, json.dumps(spec))
@@ -822,10 +877,13 @@ async def load_saved_theme(page: ft.Page) -> str:
         if custom_raw:
             spec = json.loads(custom_raw)
             await apply_custom_theme(page, spec, save=False)
+            page._renar_theme_chosen = True
             return DEFAULT_THEME
-        name = await prefs.get(THEME_KEY) or DEFAULT_THEME
+        saved = await prefs.get(THEME_KEY)
     except Exception:
         _log.warning("could not read saved theme — using default", exc_info=True)
-        name = DEFAULT_THEME
+        saved = None
+    page._renar_theme_chosen = saved is not None
+    name = saved or DEFAULT_THEME
     await apply_theme(page, name, save=False)
     return name

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/11/14 16:40:51.084025
+Revised: 2026/11/23 15:27:09.094346
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -99,7 +99,8 @@ _VERIFIED_BADGE_B64 = _asset_b64("badge_verified.svg")
 # (about_view, home_button's drawing reveal, ...) — decoding and
 # base64-encoding ~150 PNG frames combined on every single cold boot,
 # including logged-out ones that never reach those screens, was pure waste
-# sitting in the unbrandable gap before Python's first paint.
+# sitting in the unbrandable gap before Python's first paint. prewarm.py
+# loads them in the background after it, so no screen waits for the disk.
 _FRAME_ASSETS = {
     "DRAW_LOGO_FRAMES": "logo_draw_frames_dark.bin",
     "DRAW_LOGO_FRAMES_LIGHT": "logo_draw_frames_light.bin",
@@ -108,6 +109,23 @@ _FRAME_ASSETS = {
     "PULSE_LOGO_FRAMES": "logo_pulse_frames_dark.bin",
     "PULSE_LOGO_FRAMES_LIGHT": "logo_pulse_frames_light.bin",
 }
+
+FRAME_SETS = tuple(_FRAME_ASSETS)
+
+
+def frame_sets_for(page) -> tuple[str, ...]:
+    """The frame sets of the look `page` shows: one device has no use for the
+    other look's few MB."""
+    import flet as ft
+
+    light = page.theme_mode == ft.ThemeMode.LIGHT
+    return tuple(name for name in FRAME_SETS if name.endswith("_LIGHT") == light)
+
+
+def load_frame_sets(names: tuple[str, ...]) -> None:
+    """Load the named frame sets now. Blocking: call it from a worker thread."""
+    for name in names:
+        _frames(name)
 
 
 def _frames(name: str):

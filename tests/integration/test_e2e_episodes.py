@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/03 00:00:00.000000
-Revised: 2026/09/05 16:06:55.080124
+Revised: 2026/11/22 01:52:35.307540
 
 E2E coverage for episode-level tracking and rewatch, driving the real Flet
 web renderer with Playwright the same way test_e2e_journey.py does
@@ -90,7 +90,7 @@ def _add_show_and_open_title(page, live_web, live_backend, *, username):
     """
     r = httpx.post(
         f"{live_backend}/auth/register",
-        json={"username": username, "email": f"{username}@example.com", "password": _PASSWORD},
+        json={"accepts_terms": True, "username": username, "email": f"{username}@example.com", "password": _PASSWORD},
         timeout=10,
     )
     assert r.status_code == 201, f"registration failed: HTTP {r.status_code}"

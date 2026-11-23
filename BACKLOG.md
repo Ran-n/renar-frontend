@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/14 16:40:50.486066 )
-[//]: # (+ Revised: 	2026/11/14 16:40:50.486066 )
+[//]: # (+ Revised: 	2026/11/23 16:25:54.157270 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -12,7 +12,11 @@ up by "do next". Items are light on purpose: the full spec is written when
 an item is promoted to `TODO.md`, against the code as it is then. Items
 parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
-Next backlog number: 23
+| To do | Backlog |
+|:-----:|:-------:|
+| **3** | **50** |
+
+Next backlog number: 51
 
 ## Index
 
@@ -38,6 +42,34 @@ Next backlog number: 23
 - [B20. Marketing landing page (`landing/`) not deployed](#b20-marketing-landing-page-landing-not-deployed)
 - [B21. Cover the diary, season grades and review reactions in the live-backend tests](#b21-cover-the-diary-season-grades-and-review-reactions-in-the-live-backend-tests)
 - [B22. Library filter: only what my streaming services have where I am](#b22-library-filter-only-what-my-streaming-services-have-where-i-am)
+- [B23. Stop every thread and client cleanly on every quit path](#b23-stop-every-thread-and-client-cleanly-on-every-quit-path)
+- [B24. Surface the errors that are still swallowed](#b24-surface-the-errors-that-are-still-swallowed)
+- [B25. Make `uv run build` write versioned file names and `.b3` files](#b25-make-uv-run-build-write-versioned-file-names-and-b3-files)
+- [B26. Title releases `Renar X.Y.Z` and attach the web build](#b26-title-releases-renar-xyz-and-attach-the-web-build)
+- [B27. Build and draft releases from the tag in CI](#b27-build-and-draft-releases-from-the-tag-in-ci)
+- [B28. Add a coverage gate](#b28-add-a-coverage-gate)
+- [B29. Run lint and the unit suite in CI on GitHub and GitLab](#b29-run-lint-and-the-unit-suite-in-ci-on-github-and-gitlab)
+- [B30. Replace the 32 xfailed view tests with real ones](#b30-replace-the-32-xfailed-view-tests-with-real-ones)
+- [B31. Give every screen a web baseline, at narrow width and in the longest locale](#b31-give-every-screen-a-web-baseline-at-narrow-width-and-in-the-longest-locale)
+- [B32. Run the rendered UI suite on Android too](#b32-run-the-rendered-ui-suite-on-android-too)
+- [B33. Propose a source skeleton for Flet apps and get it approved](#b33-propose-a-source-skeleton-for-flet-apps-and-get-it-approved)
+- [B34. Configure the clean-code lint limits](#b34-configure-the-clean-code-lint-limits)
+- [B35. Set logging up to the standard](#b35-set-logging-up-to-the-standard)
+- [B36. Split `views/title/` into small modules](#b36-split-viewstitle-into-small-modules)
+- [B37. Split `views/profile/` into small modules](#b37-split-viewsprofile-into-small-modules)
+- [B38. Split the Home and Library views into small modules](#b38-split-the-home-and-library-views-into-small-modules)
+- [B39. Split the auth views into small modules](#b39-split-the-auth-views-into-small-modules)
+- [B40. Split `views/ui.py` by component](#b40-split-viewsuipy-by-component)
+- [B41. Turn `main.py` into a small composition root](#b41-turn-mainpy-into-a-small-composition-root)
+- [B42. Move the build tooling out of `launcher.py`](#b42-move-the-build-tooling-out-of-launcherpy)
+- [B43. Split `share_image.py`](#b43-split-share_imagepy)
+- [B44. Split `api_client.py` by resource](#b44-split-api_clientpy-by-resource)
+- [B45. Split `branding/` and record the translations table exception](#b45-split-branding-and-record-the-translations-table-exception)
+- [B46. Grey out the welcome screen's Next button while it is disabled](#b46-grey-out-the-welcome-screens-next-button-while-it-is-disabled)
+- [B47. Rename `master` to `main` on every forge](#b47-rename-master-to-main-on-every-forge)
+- [B48. Name the license version everywhere and give CONTRIBUTING.md its header](#b48-name-the-license-version-everywhere-and-give-contributingmd-its-header)
+- [B49. Rewrite the README in the landing-page layout](#b49-rewrite-the-readme-in-the-landing-page-layout)
+- [B50. Add the user guide and the development guide](#b50-add-the-user-guide-and-the-development-guide)
 
 ## Using the backlog
 
@@ -47,6 +79,8 @@ Next backlog number: 23
   end, then increase that number. Deleting leaves a gap; nothing is renumbered.
 - Keep the Index in file order: one `- [B<n>. title](#anchor)` line per item;
   update it whenever an item is added, retitled or deleted.
+- Keep the count table above the Index equal to the items here and in `TODO.md`,
+  in both files.
 - Screenshots go in `docs/todo/B<n>-<slug>.png`, linked from the item.
 - To build an item, promote it: it becomes a full `TODO.md` item and leaves
   this file.
@@ -630,3 +664,417 @@ renar-backend's backlog item B17 and is done after it.
 6. `src/renar_frontend/views/profile/about_view.py`: the JustWatch line.
 7. `src/renar_frontend/i18n/translations.py`: every new string in GL, PT,
    ES and EO.
+
+## B23. Stop every thread and client cleanly on every quit path
+
+**Added:** 2026-11-21 · Area: App lifecycle
+**Why:** `~/.claude/memory/feedback_universal_behaviours.md` (Shutdown) wants every thread, worker and child
+process stopped before the process exits, on every quit path. `main.py` sets no `page.on_close` or
+`page.on_disconnect` handler at all. Background work runs on daemon threads that are simply killed at exit: the
+update download (`app_update.py:238`, `renar-update-download`), Explore's key and rating loads
+(`views/home/explore_view.py:406`, `:450`), Stats' ranking fetch (`views/stats/stats_view.py:165`) and the UI
+watchdog (`ui_responsiveness.py:199`). The module pools `api_client._fetch_pool` (10 workers) and
+`image_disk_cache._executor` (4) are never shut down, and each `ApiClient`'s `httpx.Client` is never closed. On
+the web build every closed browser tab leaves its session's threads and client behind in the server process. Only
+`async_logging` registers an `atexit` flush.
+**Goal:** closing the app (Android exit, desktop window close, a closed browser tab on web) cancels a running
+download and deletes its temp file, stops or joins the workers with a short timeout, closes the HTTP clients, and
+logs one INFO line.
+
+### Notes
+- Flet 1.1 hooks: `page.on_close` (desktop window), `page.on_disconnect` (web session),
+  `page.on_app_lifecycle_state_change` (already used for the language refresh, `main.py:710`; Android `detach`).
+- `app_update.UpdateController` needs a cancel flag checked between chunks so a quit mid-download deletes the file.
+- Tests (`feedback_tests.md`, "Shutdown/lifecycle"): parametrize over each handler and assert the threads ended,
+  the pools shut down and the clients closed.
+
+## B24. Surface the errors that are still swallowed
+
+**Added:** 2026-11-21 · Area: Error handling
+**Why:** `~/.claude/memory/feedback_no_silent_failure.md`: no error path may do nothing. An AST scan of `src/` on
+2026-11-21 found that almost every handler logs (`log_api_failure`) or shows a message, but four don't:
+`views/home/upcoming_view.py:464` and `:681` catch `ApiError`, call `handle_401` and drop every other status (no
+log, no message: a 500 on Upcoming's history just shows nothing); `views/auth/confirm_email_view.py:251` and
+`:300` wrap `page.update()` in `contextlib.suppress(Exception)`.
+**Goal:** a non-401 error on Upcoming's history is logged and shown as the usual plain sentence; the two
+`page.update()` calls catch only the exception a closed page raises, and log it at DEBUG.
+
+### Notes
+- Pattern to copy: the `except ApiError` / `except Exception: log_api_failure(...)` pair in
+  `views/social/social_view.py:114-121`.
+- Check which exception `page.update()` raises on a closed session in Flet 1.1 before narrowing (probably
+  `RuntimeError`, as `views/lazy_list.py:109` catches).
+- Each fix gets a `regression` test with `caplog`.
+
+## B25. Make `uv run build` write versioned file names and `.b3` files
+
+**Added:** 2026-11-21 · Area: Build
+**Why:** `~/.claude/memory/feedback_versioned_build_filenames.md` says the version belongs in the project's build
+script, and `feedback_releases.md` wants a `.b3` next to every artifact. `uv run build apk --split` still writes
+`build/apk/renar-frontend-<abi>.apk` (project memory `project_apk_build.md`); the versioned names and `.b3` files
+on the v0.24.1 release (`renar-frontend-0.24.1-arm64-v8a.apk` and its `.b3`) were made by hand at release time.
+**Goal:** every `uv run build` target leaves `dist/renar-frontend-<version>-<target>.<ext>` plus its `.b3`, and
+`--tg` and `--publish` send those files.
+
+### Notes
+- `launcher.py`: `_project_version()` (line ~961) reads the version; the APK globs at lines ~816, ~991 and ~1158
+  pick files by ABI in the stem and must follow the new names.
+- `.b3` line format: `<64 hex>  <file name>`; the `blake3` package is fine here (build tooling, not the app).
+- The global build-matrix names (`<app>-<version>-<target>-portable|setup`) apply only once the desktop targets
+  are decided; until then keep today's release names so links don't move.
+
+## B26. Title releases `Renar X.Y.Z` and attach the web build
+
+**Added:** 2026-11-21 · Area: Releases
+**Why:** `~/.claude/memory/feedback_releases.md`: every forge gets the same title `<App> X.Y.Z` and, for a Flet
+app, the web build as a zip too. GitHub and GitLab title the releases `renar-frontend 0.24.1`, and they carry the
+APKs (per ABI and universal), the AAB and a Windows zip, but no web build.
+**Goal:** the next release is titled `Renar X.Y.Z` on all three forges and carries
+`renar-frontend-<version>-web.zip` with its `.b3`.
+
+### Notes
+- Web build: `uv run build web` (check it stamps like the APK build). Hosting it is B19, not this.
+- Old releases keep their titles unless asked; if edited, their dates stay (`feedback_releases.md`).
+
+## B27. Build and draft releases from the tag in CI
+
+**Added:** 2026-11-21 · Area: Releases
+**Why:** `~/.claude/memory/feedback_build_matrix.md` ("Release workflow") wants pushing `vX.Y.Z` to run CI that
+checks the tag against `pyproject.toml`, builds each target with the lockfile enforced, writes and checks the
+`.b3` files, attests provenance and publishes a draft release with the CHANGELOG section as notes. Releases are
+built and uploaded by hand from this PC (`/dbp`), and the repo has no CI at all.
+**Goal:** a pushed tag produces a draft GitHub release with the artifacts hosted runners can build, their `.b3`
+and attestations; the maintainer checks and publishes it.
+
+### Notes
+- After B25 (versioned names) and B29 (CI exists).
+- The upload keystore never goes to CI (design decision "Android release signing reads the upload keystore from
+  env vars, never a checked-in file"): decide in the item whether CI builds unsigned artifacts that are signed
+  locally, or the AAB stays a local step.
+- Whether `.minisig` files join this depends on the open updater decision (backend vs forges, signatures).
+
+## B28. Add a coverage gate
+
+**Added:** 2026-11-21 · Area: Tests
+**Why:** `~/.claude/memory/feedback_tests.md` ("Coverage gate"): `fail_under` set to the current whole-number
+total, and `uv run pytest --cov` documented in the README. `pyproject.toml`'s `[tool.coverage.report]` has no
+`fail_under` (its comment says "no threshold enforced yet"), and the README's Tests section never mentions
+`--cov`. On 2026-11-21 the unit run (`uv run pytest --cov`) gave 97 % with branch coverage (10958 statements, 259
+missed, 82 partial branches; 2942 passed, 32 xfailed, 62 deselected).
+**Goal:** `uv run pytest --cov` fails below 97 %, the README says so, and the uncovered lines are covered or
+deleted.
+
+### Notes
+- Uncovered spots in that run include `serve_web.py:62-91`, `views/profile/app_update_tile.py:52-56`,
+  `views/nav.py:31` and `views/title/rating_dialog.py:24`.
+- Don't put `--cov` in `addopts`.
+
+## B29. Run lint and the unit suite in CI on GitHub and GitLab
+
+**Added:** 2026-11-21 · Area: Tests, tooling
+**Why:** `~/.claude/memory/feedback_clean_code.md` ("Enforcement") and `feedback_tests.md` want linters and tests
+to fail CI on a violation. There is no `.github/workflows/` and no `.gitlab-ci.yml`: lint and tests run only when
+someone remembers. (Codeberg stays without CI, `feedback_push_all_remotes.md`.)
+**Goal:** every push runs `ruff format --check`, `ruff check` and `uv run pytest --cov` on GitHub Actions and
+GitLab CI, and a failure shows on the commit.
+
+### Notes
+- Python 3.14, `uv sync --locked`; the unit suite takes about 3 minutes.
+- The `integration`, `ui` and `visual` markers need a live renar-backend and Postgres: leave them out of CI at
+  first and say so in the workflow.
+- `ruff` isn't in the dev dependency group; add it so CI and local runs use one version.
+
+## B30. Replace the 32 xfailed view tests with real ones
+
+**Added:** 2026-11-21 · Area: Tests
+**Why:** `~/.claude/memory/feedback_tests.md` and `feedback_tests_audit.md`: tests check behaviour, and bugs a test
+finds get fixed. The unit run has 32 `xfail` tests across the view tests (`test_about_view.py`,
+`test_appearance_colors_view.py`, `test_confirm_email_view.py`, `test_episode_view.py`, `test_explore_view.py`,
+`test_home_view.py`, `test_library_view.py`, `test_premium_view.py`, `test_profile_view.py`,
+`test_ranking_view.py` and others). Most say an async path "requires a live Flet runtime"; three in
+`test_ranking_view.py:112-129` say the multi-metric path is broken: `views/stats/ranking_view.py:76` passes
+`tabs=` to `ft.Tabs`, which Flet 1.1 no longer accepts, so the ranking page would crash as soon as the backend
+sends a second metric (today it sends one, see B9).
+**Goal:** no `xfail` left: async paths are driven with an event loop in the test, untestable ones move to the
+`ui` suite, and the ranking tabs work in Flet 1.1 with a `regression` test.
+
+### Notes
+- List them with `uv run pytest -rx`.
+- Check `ft.Tabs` / `ft.TabBar` in the installed Flet before changing `ranking_view.py`.
+
+## B31. Give every screen a web baseline, at narrow width and in the longest locale
+
+**Added:** 2026-11-21 · Area: Tests (rendered UI)
+**Why:** `~/.claude/memory/feedback_tests_rendered_ui.md` wants every screen to have a rendered assertion and a
+baseline, dark and light, at normal and minimum width, plus the longest locale at the minimum width;
+`feedback_ui_tests_hidden.md` wants an opt-in `<APP>_SHOW_TEST_WINDOW=1`. `tests/integration/visual_baselines/`
+has 7 images (boot, library, light library, premium style, profile, stats, title), all at one width and in
+English; Home, Explore, Upcoming, episode, social, notifications, diary, lists, import and export, themes and the
+auth screens have none. The browser runs headless (`tests/integration/conftest.py:339`), but nothing shows it on
+request.
+**Goal:** every route in `main.py`'s `routes` dict has a baseline in dark and light, at a phone width and the
+minimum width, plus one in the locale with the longest labels (measure it); `RENAR_SHOW_TEST_WINDOW=1` runs the
+browser headed and is documented next to the test commands.
+
+### Notes
+- Harness: Playwright on `uv run web`; never pipe the server's stdout (memory
+  `renar-frontend-playwright-flutter-boot-hang.md`).
+- Profile UI tests click by pixel after a fixed scroll (memory `renar-test-suites-one-at-a-time.md`).
+- Look at every new baseline for private data before committing it.
+
+## B32. Run the rendered UI suite on Android too
+
+**Added:** 2026-11-21 · Area: Tests (rendered UI)
+**Why:** `~/.claude/memory/feedback_tests_rendered_ui.md` ("Same test depth on every UI target"): every target the
+app ships gets the same rendered suite. Android is the target Renar ships to users, yet every rendered test drives
+the web build; nothing runs the APK.
+**Goal:** a `device` marker runs the same flows and baselines against the APK on the emulator (`-no-window` by
+default), through a target-neutral driver shared with the web suite, and must pass before a bump.
+
+### Notes
+- The emulator is set up (renar-common memory `project_android_emulator_testing.md`: WHPX, adb install, launch,
+  logcat, screenshot).
+- `adb shell input tap` doesn't touch the host's mouse (`feedback_ui_tests_no_input_hijack.md`).
+- Android baselines get their own folder.
+
+## B33. Propose a source skeleton for Flet apps and get it approved
+
+**Added:** 2026-11-21 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_source_organization.md` has no approved skeleton for Python + Flet: it asks to
+research one (Flet's and Python packaging's official docs first), propose it as an instance of the base skeleton
+(app, model, ui, platform, tools; one-way dependencies; build-enforced packages) and get the user's choice. Today
+`src/renar_frontend/` mixes layers in one package: API and model code (`api_client.py`, `media_labels.py`,
+`app_update.py`), platform code (`image_disk_cache.py`, `share.py`), tools (`launcher.py`) and UI (`views/`,
+`branding/`), imported as top-level modules (`from api_client import ...`), with nothing enforcing direction.
+**Goal:** an approved Flet skeleton saved in the global memory and in `docs/design-decisions.md`, and a move plan
+for this repo split into items.
+
+### Notes
+- Comes before B36-B45, so the big files are split into the approved layout once, not twice.
+- `flet build` takes one app path (`[tool.flet.app] path`) and bundles every runtime dependency; test whether uv
+  workspace packages survive `flet build` before proposing them.
+
+## B34. Configure the clean-code lint limits
+
+**Added:** 2026-11-21 · Area: Code quality
+**Why:** `~/.claude/memory/feedback_clean_code.md` and `reference_lint_configs.md` give Python's limits as ruff
+settings (`C901`, `PLR0911`-`PLR0917`, `PLR1702`, `max-complexity = 10`, `max-args = 4`, `max-statements = 25`,
+`max-nested-blocks = 3`, and the rest) plus `pylint C0302` at 500 lines, with a reason on every suppression.
+`pyproject.toml` selects only `E, F, I, B, UP, SIM`. With the limits on, ruff 0.17 reports 682 violations in
+`src/` and `tests/` (188 PLR0917, 137 PLR0915, 103 PLR0913, 65 C901, 152 boolean positional arguments, 20
+PLR1702); 22 source files are over 500 lines and 189 functions over 40 lines.
+**Goal:** the limits are in `pyproject.toml`, each remaining violation carries a `# noqa: <CODE> <reason>` or is
+fixed, and CI (B29) fails on a new one.
+
+### Notes
+- Either after the refactors that remove most violations (B36-B45), or now with a shrinking
+  `[tool.ruff.lint.per-file-ignores]` list whose entries each name their item.
+- `i18n/translations.py` (4502 lines) is a data table: a written exception, not a split (B45).
+
+## B35. Set logging up to the standard
+
+**Added:** 2026-11-21 · Area: Logging
+**Why:** `~/.claude/memory/feedback_logging.md` wants one named logger tree (`<app>.*`) with `propagate = False`,
+the format `%(asctime)s [%(levelname)-8s] %(name)s: %(message)s` with `datefmt="%Y-%m-%d %H:%M:%S"`, and the level
+from `LOG_LEVEL`. `main.py:25` configures the root logger at a fixed `logging.INFO` with
+`%(asctime)s %(levelname)s %(name)s: %(message)s`, and modules log under bare module names (`api_client`,
+`views.title.title_view`), so the app's lines mix with every library's.
+**Goal:** every app log line is under `renar.*`, in the standard format, at the level `LOG_LEVEL` sets (INFO by
+default), with libraries at WARNING.
+
+### Notes
+- Keep `async_logging.configure()` (logging off the UI thread, design decision "The UI loop is kept
+  responsive"); change what it is given.
+- `logging.getLogger(__name__)` is used everywhere: a `get_logger(__name__)` helper that prefixes `renar.` keeps
+  the change mechanical. Grep the tests that assert logger names with `caplog`.
+
+## B36. Split `views/title/` into small modules
+
+**Added:** 2026-11-21 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_clean_code.md` (files over 500 lines and functions over 40 are split).
+`views/title/title_view.py` is 1849 lines and `title_view()` is one 1788-line function of nested closures
+(`build_episodes` 949 lines, `load_season_work` 646, `episode_row` 472); `episode_view.py` is 797 lines
+(`episode_view()` 762) and `rating_widget.py` 672.
+**Goal:** no file in `views/title/` over 500 lines and no function over 40, behaviour unchanged, tests green.
+
+### Notes
+- After B33. `[R]` commits only, no feature changes.
+- Keep the design decisions this code carries: scroll position across episode toggles, latest click wins,
+  comment threads load after paint.
+
+## B37. Split `views/profile/` into small modules
+
+**Added:** 2026-11-21 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_clean_code.md`. `profile_view.py` is 913 lines (`profile_view()` 846, `fill`
+301), `import_view.py` 696 (`import_view()` 458), `custom_theme_builder_view.py` 648 (554),
+`custom_themes_view.py` 640 (578), `appearance_colors_view.py` 462 (413).
+**Goal:** no file in `views/profile/` over 500 lines and no function over 40, behaviour unchanged.
+
+### Notes
+- After B33. Profile's pixel-click UI tests depend on row positions: don't move rows.
+
+## B38. Split the Home and Library views into small modules
+
+**Added:** 2026-11-21 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_clean_code.md`. `views/home/home_view.py` is 890 lines (`home_view()` 333),
+`upcoming_view.py` 796 (637), `explore_view.py` 542 (476), `views/library/library_view.py` 901 (797) and
+`views/lazy_list.py` 581.
+**Goal:** none over 500 lines, no function over 40, behaviour and measured speed unchanged.
+
+### Notes
+- After B33. Speed is constraint #1 (renar-common `feedback_blazing_fast_performance.md`): run
+  `tests/integration/test_e2e_responsiveness.py` before and after.
+
+## B39. Split the auth views into small modules
+
+**Added:** 2026-11-21 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_clean_code.md`. `views/auth/confirm_email_view.py` is 588 lines
+(`confirm_email_view()` 535), `auth_views.py` 521 and `welcome_view.py` 425.
+**Goal:** none over 500 lines, no function over 40, behaviour unchanged.
+
+### Notes
+- After B33. The confirm-email state survives restarts (design decision "A sent confirmation code survives
+  navigating away and an app restart"): keep its tests green.
+
+## B40. Split `views/ui.py` by component
+
+**Added:** 2026-11-21 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_clean_code.md` and `feedback_source_organization.md` (shared UI in its own
+folder, one module per concern). `views/ui.py` is 1690 lines of unrelated shared pieces (401 handling, SnackBar
+colours, the colour picker, file pickers, the back button and more).
+**Goal:** one module per component in the shared UI folder, every import site updated, none over 500 lines.
+
+### Notes
+- After B33. Grep every `from views.ui import` first (`feedback_regression_safety.md`).
+
+## B41. Turn `main.py` into a small composition root
+
+**Added:** 2026-11-21 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_clean_code.md` and `feedback_source_organization.md` (the app package is only
+the entry point and composition root). `main.py` is 791 lines; `main()` alone is 549, holding routing, the view
+stack, server-event reloads, session restore, theme and language handling.
+**Goal:** `main.py` wires the pieces and starts Flet; routing, session restore and event handling live in their
+own modules; none over 500 lines, no function over 40.
+
+### Notes
+- After B33. The setup order before Flet is imported must stay (design decision "`main.py` does
+  env/logging/branding setup before importing Flet or the views"; `tests/test_main_bootstrap.py`).
+
+## B42. Move the build tooling out of `launcher.py`
+
+**Added:** 2026-11-21 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_clean_code.md` and `feedback_source_organization.md` (`tools/` for what isn't
+part of the app). `launcher.py` is 1281 lines mixing the dev launcher, process cleanup, Android manifest and
+signing patches, splash branding, stamping, Telegram delivery and publishing, and it ships inside the app package.
+**Goal:** build, publish and delivery code lives in tools modules outside the shipped app; `uv run app`, `web` and
+`build` behave the same.
+
+### Notes
+- After B33. The `[project.scripts]` entry points move with it; update README's Build section and the memories that
+  name `launcher.py` functions (`project_apk_build.md`).
+
+## B43. Split `share_image.py`
+
+**Added:** 2026-11-21 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_clean_code.md`. `share_image.py` is 1574 lines: card layout, drawing, fonts and
+image I/O in one module.
+**Goal:** one module per concern, none over 500 lines, share cards pixel-identical to images rendered before the
+split.
+
+### Notes
+- After B33. `tests/test_share_image.py` covers it.
+
+## B44. Split `api_client.py` by resource
+
+**Added:** 2026-11-21 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_clean_code.md` (Single Responsibility, Interface Segregation). `api_client.py`
+is 1064 lines with over 130 methods and functions: one `ApiClient` holding every endpoint, the result cache, the
+version and URL helpers, while each view uses a handful.
+**Goal:** endpoint groups in their own modules behind the same `ApiClient` surface (or smaller per-feature
+interfaces the views take), none over 500 lines.
+
+### Notes
+- After B33. `tests/snapshots/api_client_public_methods.json` pins the public surface and
+  `tests/integration/test_contract.py` checks it against the backend's OpenAPI schema;
+  `MagicMock(spec=ApiClient)` in every view test depends on the class.
+
+## B45. Split `branding/` and record the translations table exception
+
+**Added:** 2026-11-21 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_clean_code.md`. `branding/__init__.py` is 863 lines and `branding/themes.py`
+831; `i18n/translations.py` is 4502 lines of data, which needs a written reason to stay over 500.
+**Goal:** branding split by concern (logos and frames, controls, theme data), none over 500 lines; the translations
+file carries its reason, or is split one file per locale.
+
+### Notes
+- After B33. `branding/__init__.py` loads frame sets lazily through PEP 562 `__getattr__` (design decision): keep it.
+
+## B46. Grey out the welcome screen's Next button while it is disabled
+
+**Added:** 2026-11-21 · Area: UI
+**Why:** `~/.claude/memory/feedback_ui_disabled_buttons.md`: a disabled button looks dimmed.
+`views/auth/welcome_view.py:261` styles **Next** with a flat `ButtonStyle(bgcolor=_GB_YELLOW, color=_GB_BG0)` and
+`:378` disables it while busy; a flat colour applies to every state, so the disabled button looks unchanged.
+**Goal:** while busy, Next shows a dimmed background and label.
+
+### Notes
+- Use `{ft.ControlState.DEFAULT: ..., ft.ControlState.DISABLED: ...}` maps, like the 4 existing
+  `ControlState.DISABLED` uses. Check the other 18 `ButtonStyle(` uses for the same issue (e.g.
+  `views/title/comments_widget.py:351`, if its send button is ever disabled).
+
+## B47. Rename `master` to `main` on every forge
+
+**Added:** 2026-11-21 · Area: Repository
+**Why:** `~/.claude/memory/feedback_git_remotes.md`: the default branch is `main`. This repo's branch is `master`
+locally and on GitHub, GitLab and Codeberg (`gh repo view` reports `defaultBranchRef: master`), while
+`CONTRIBUTING.md` already tells contributors to branch from `main`.
+**Goal:** `main` everywhere, `master` gone, and every doc and script that names the branch updated.
+
+### Notes
+- Together with renar-backend (memory `feedback_renar_both_repos_always.md`).
+- GitHub: rename in settings (keeps redirects); GitLab: create `main`, make it default, move the protection, delete
+  `master`; Codeberg: `PATCH /repos/ran-n/renar-frontend` with `default_branch`.
+- Grep docs, memories and scripts (`/dbp`, release commands) for `master` first.
+
+## B48. Name the license version everywhere and give CONTRIBUTING.md its header
+
+**Added:** 2026-11-21 · Area: Docs
+**Why:** `~/.claude/memory/reference_license.md`: every license mention names its version, as
+`[PayBack License (PBL) v2.0](LICENSE)`. `README.md:223` and `CONTRIBUTING.md:99` say
+`[PayBack License (PBL)](LICENSE)`. `feedback_file_headers.md` and `reference_contributing_layout.md`:
+`CONTRIBUTING.md` is the only tracked `.md` without the metadata header.
+**Goal:** both mentions read "PayBack License (PBL) v2.0", and `CONTRIBUTING.md` has its header (`metadata -c`).
+
+### Notes
+- `landing/` and `docs/` had no license mention on 2026-11-21; grep again.
+
+## B49. Rewrite the README in the landing-page layout
+
+**Added:** 2026-11-21 · Area: Docs
+**Why:** `~/.claude/memory/reference_readme_layout.md` sets the README layout for every project: centred header
+with logo and tagline, a primary download CTA, a few badges, a hero screenshot, "Why Renar?", a closer look, a
+walk-through, a download table, privacy, FAQ, then run from source, contributing, technical details, license and
+the Breren footer. `README.md` is a developer page today (Features, Setup, Run, Mobile, Tests, Docs, License).
+**Goal:** the README reads as Renar's landing page first, with the developer material lower down, every statement
+true of the current version.
+
+### Notes
+- Screenshots from the reviewed visual baselines (B31), checked for private data.
+- The repos are private: the CTA points at the Play listing once it is public (item 25); until then a
+  `> [!NOTE]` says what's coming.
+- Footer logo: `sw\breren\public\icons\breren-logo.svg`, copied unchanged.
+- The layout is "on trial in Orin": re-read the rule when doing this.
+
+## B50. Add the user guide and the development guide
+
+**Added:** 2026-11-21 · Area: Docs
+**Why:** `~/.claude/memory/reference_readme_layout.md` ("The documents it links to"): the manual goes in
+`docs/user-guide.md` (ending with Troubleshooting and Help) and the developer docs in `docs/development.md` (clone
+URLs for every forge, repository layout, release steps), each opening with a links line. `docs/` has only
+`design-decisions.md` and `play-store-listing.md`; setup, build and test instructions live in the README.
+**Goal:** both guides exist, the README links them, and each doc in `docs/` starts with the links line.
+
+### Notes
+- Troubleshooting rows from real failure cases: images not loading (WebGL, CORS; project memory), Android
+  cleartext, stale `uv run app` processes.
+- With B49 or right after it.

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/08/15 17:37:24.635031
+Revised: 2026/11/22 01:52:34.059012
 
 Login and registration views.
 """
@@ -17,6 +17,7 @@ import flet_secure_storage as fss
 from api_client import ApiClient, ApiError, log_api_failure
 from branding import animated_logo, drawing_logo, primary_button
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
+from views.auth.consent_field import ConsentField
 from views.auth.turnstile_field import TurnstileField
 from views.ui import make_notifier, set_email_confirm_pending, set_field_error
 
@@ -396,15 +397,36 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
     register_button = primary_button(ft.Icons.APP_REGISTRATION, _("Register"), on_click=None)
     loading_ring = animated_logo(24, page=page)
     loading_overlay = ft.Container(loading_ring, alignment=ft.Alignment.CENTER, width=320, height=48, visible=False)
+    # Register stays disabled and dimmed while registration is closed or the
+    # consent box is unticked.
+    gate = {"closed": False}
+
+    def refresh_register_button():
+        blocked = gate["closed"] or not consent.accepted
+        register_button.disabled = blocked
+        register_button.opacity = 0.5 if blocked else 1
+
+    def on_consent_change():
+        refresh_register_button()
+        if consent.accepted:
+            error_text.visible = False
+        page.update()
+
+    consent = ConsentField(page, _, on_consent_change)
+    refresh_register_button()
 
     def set_busy(busy: bool):
         username.disabled = busy
         email.disabled = busy
         password.disabled = busy
         invite_code.disabled = busy
-        register_button.disabled = busy
+        consent.set_disabled(busy)
         register_button.icon_color = ft.Colors.TRANSPARENT if busy else None
-        register_button.opacity = 0.5 if busy else 1
+        if busy:
+            register_button.disabled = True
+            register_button.opacity = 0.5
+        else:
+            refresh_register_button()
         loading_overlay.visible = busy
         page.update()
 
@@ -428,8 +450,9 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
             username.disabled = True
             email.disabled = True
             password.disabled = True
-            register_button.disabled = True
-            register_button.opacity = 0.5
+            consent.set_disabled(True)
+            gate["closed"] = True
+            refresh_register_button()
             page.update()
             return
         if status.get("invite_only", False):
@@ -449,6 +472,9 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         if not turnstile.resolved:
             set_field_error(page, error_text, _("Verification not complete — try again"))
             return
+        if not consent.accepted:
+            set_field_error(page, error_text, _("Tick the box to accept the Terms and confirm your age"))
+            return
         await apply_server()
         set_busy(True)
         try:
@@ -459,6 +485,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
                 password.value,
                 invite_code.value.strip() if invite_code.visible else None,
                 turnstile.token,
+                consent.accepted,
             )
             if reg_state["email_confirmation_enabled"]:
                 # username/email/password are already in page._auth_draft
@@ -496,6 +523,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
             invite_code,
             server_field,
             turnstile.control,
+            consent.control,
             error_text,
             ft.Container(height=10),
             ft.Stack([register_button, loading_overlay]),

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/11/16 01:33:19.896254 )
+[//]: # (+ Revised: 	2026/11/23 15:27:09.505345 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -859,6 +859,23 @@ a local Python package (not a bare Flutter path dependency like
 an installed Python dependency; it is installed non-editable so that folder
 really lands in `site-packages` for `_stage_flutter_extensions()`.
 
+### The startup update notice is a banner that stays, not a SnackBar
+
+When a newer APK is published, the app shows a banner at the bottom of the
+screen (`views/update_banner.py`, in `page.overlay`) instead of the old
+8-second SnackBar that jumped to Profile. Its **Update** button downloads in
+place and the banner shows "Downloading… N%" with the spinner, as the Profile
+tile does; both use the same tap logic in `views/update_actions.py`. Only its
+✕ closes it, and closing it is what marks that version as seen (per version, in
+SharedPreferences), so it comes back at the next start until closed and again
+for every newer version.
+
+**Why:** the user wanted the notice to stay after tapping Update and show the
+download, like Profile does; a SnackBar disappears on its own and doesn't
+reliably take in-place updates once it has been on screen a while.
+`page.overlay` covers only the body above a View's navigation bar, so a 12 px
+bottom margin puts it just above the bar.
+
 ### On-device update verification uses SHA-256
 
 The phone checks the downloaded APK's size and SHA-256 (from the release
@@ -933,7 +950,21 @@ seconds after startup a worker thread imports every registered view module,
 pausing 50 ms between modules so taps keep getting a turn. The cold boot stays
 as fast, and by the time a screen is opened there is nothing left to import.
 A module that fails to import is logged and skipped; the route's own import
-raises the same error where the user sees it.
+raises the same error where the user sees it. Code: `prewarm.py`.
+
+- **Flet's own modules too:** Flet imports a control's module the first time
+  `ft.<Name>` is used, so a screen whose module was already loaded still held
+  the loop for 5.7 s on a busy disk. `prewarm.py` takes the names from each
+  app module's compiled code (no list to keep in sync, and the sources aren't
+  needed) and touches the ones Flet exports.
+- **The logo's animation frames too** (`branding.load_frame_sets`): the first
+  screen showing one read up to 2.8 MB on the loop. A device loads only its
+  own look's sets, a web server all six, and first.
+- **On web it starts with the server**, once per process: there is no cold
+  boot to keep short there. The rendered tests wait for its log line, so any
+  hold of the loop after that is a freeze and fails them.
+- **Writes follow the same rule:** the splash colour cache is written from a
+  worker thread (it held the loop for 13.7 s), and not at all on web.
 
 ### Token stored in OS keystore, not `SharedPreferences`
 
@@ -1574,6 +1605,28 @@ itself except the label — which `status_row` now calls too, passing its
 own `on_change` to move the mini-card preview in lockstep. Any future fix
 to the swatch/hex-field sync logic now only has one place to land.
 
+### Signed-out screens follow the OS light/dark until a theme is chosen
+
+The free default theme is Gruvbox soft, which is dark, so the sign-in,
+sign-up and e-mail confirmation screens used to render only dark. Every
+screen needs a light and a dark look, so on a device with no saved theme
+these screens follow the OS: Gruvbox light on a light system, Gruvbox soft
+on a dark one (`branding/themes.py`'s `match_signed_out_theme`, called by
+`main.py`'s `route_change` before each screen is built, and again when the
+OS switches while one is open). It only changes how those screens look:
+it's never saved, so the premium gate on picking Gruvbox light doesn't
+apply. Signing in brings back the default (or the saved theme). A theme
+picked on this device, built-in or custom, always wins, signed out too. The
+post-sign-up welcome tour stays Gruvbox dark, as documented in
+`welcome_view.py`, since the account is signed in by then.
+
+Tests: `tests/integration/test_e2e_signed_out_themes.py` renders sign in,
+create account and confirm e-mail (opened without an account; its code form
+isn't rendered), and every startup frame in light, with the browser asking for light and for dark, and checks
+the background matches and the title stays readable. The default Playwright
+fixture pins `color_scheme="dark"`, so other pixel checks don't depend on
+headless Chromium's default (light).
+
 ### Custom themes are frontend-only — no sync, no backend, by design
 
 Unlike the built-in `theme` picker (a `THEME_NAMES` enum value, synced via
@@ -1690,6 +1743,30 @@ names itself.
 the UI is in Spanish) is harder to scan than one where every entry is in
 its own script/spelling, which is also the universal convention other apps
 follow (a Spanish speaker looks for "Español", not a translation of it).
+
+### The legal pages open in the app language when they're translated
+
+`legal_url` (`views/profile/legal_view.py`) turns `https://renar.app/terms/`
+into `https://renar.app/es/terms/` when the app language is in
+`_TRANSLATED_LEGAL_LANGUAGES` (Spanish today); other languages open the
+English pages. Profile → Legal and the sign-up checkbox both use it.
+
+**Why:** most users are Spanish consumers, who are entitled to the terms in
+Spanish; Galician, Portuguese and Esperanto pages don't exist, and a link to
+a missing page would 404.
+
+### Sign-up records Terms acceptance and the minimum age with one checkbox
+
+Below the Turnstile check, one unticked box reads "I'm 14 or older and I
+accept the Terms of Service and the Privacy Policy", both names links
+(`views/auth/consent_field.py`). Register stays disabled and dimmed until
+it's ticked, and `api.register` sends its value as `accepts_terms`.
+
+**Why:** the Terms are accepted by ticking the box and set 14 as the minimum
+age; the server refuses an account without it. The box is never saved in
+the sign-up draft, so each sign-up is a fresh consent. The sentence is one
+translation with `{terms}` and `{privacy}` placeholders, so each language
+can put the links where its word order needs them.
 
 ## Shared UI components
 

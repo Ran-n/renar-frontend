@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:14:21.401999
-Revised: 2026/11/15 02:45:28.878493
+Revised: 2026/11/22 03:03:53.750351
 
 Contract test: every request ApiClient can issue must be a route the live
 backend actually documents in its own OpenAPI schema, under the same HTTP
@@ -204,7 +204,12 @@ def test_documented_response_schemas_match_reality(live_backend):
     username = f"ctest_{uuid.uuid4().hex[:10]}"
     r = httpx.post(
         f"{live_backend}/auth/register",
-        json={"username": username, "email": f"{username}@example.com", "password": TEST_PASSWORD},
+        json={
+            "accepts_terms": True,
+            "username": username,
+            "email": f"{username}@example.com",
+            "password": TEST_PASSWORD,
+        },
         timeout=10,
     )
     assert r.status_code == 201, f"register: {r.text}"
@@ -376,7 +381,12 @@ def test_documented_response_schemas_match_reality_batch_two(live_backend):
     username = f"ctest2_{uuid.uuid4().hex[:10]}"
     r = httpx.post(
         f"{live_backend}/auth/register",
-        json={"username": username, "email": f"{username}@example.com", "password": TEST_PASSWORD},
+        json={
+            "accepts_terms": True,
+            "username": username,
+            "email": f"{username}@example.com",
+            "password": TEST_PASSWORD,
+        },
         timeout=10,
     )
     assert r.status_code == 201, f"register: {r.text}"
@@ -644,7 +654,12 @@ def test_documented_response_schemas_match_reality_batch_two(live_backend):
     reviewer = f"ctest2r_{uuid.uuid4().hex[:10]}"
     r = httpx.post(
         f"{live_backend}/auth/register",
-        json={"username": reviewer, "email": f"{reviewer}@example.com", "password": TEST_PASSWORD},
+        json={
+            "accepts_terms": True,
+            "username": reviewer,
+            "email": f"{reviewer}@example.com",
+            "password": TEST_PASSWORD,
+        },
         timeout=10,
     )
     assert r.status_code == 201, f"register reviewer: {r.text}"
@@ -699,7 +714,12 @@ def test_documented_response_schemas_match_reality_tmdb(live_backend_with_tmdb):
     username = f"ctesttmdb_{uuid.uuid4().hex[:10]}"
     r = httpx.post(
         f"{live_backend}/auth/register",
-        json={"username": username, "email": f"{username}@example.com", "password": TEST_PASSWORD},
+        json={
+            "accepts_terms": True,
+            "username": username,
+            "email": f"{username}@example.com",
+            "password": TEST_PASSWORD,
+        },
         timeout=10,
     )
     assert r.status_code == 201, f"register: {r.text}"
@@ -815,7 +835,12 @@ def _register_account(live_backend: str, prefix: str, *, reviewer: bool = False)
     username = f"{prefix}_{uuid.uuid4().hex[:10]}"
     r = httpx.post(
         f"{live_backend}/auth/register",
-        json={"username": username, "email": f"{username}@example.com", "password": TEST_PASSWORD},
+        json={
+            "accepts_terms": True,
+            "username": username,
+            "email": f"{username}@example.com",
+            "password": TEST_PASSWORD,
+        },
         timeout=10,
     )
     assert r.status_code == 201, f"register {prefix}: {r.text}"

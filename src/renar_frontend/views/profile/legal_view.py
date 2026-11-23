@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/20 00:00:00.000000
-Revised: 2026/11/15 11:12:20.952819
+Revised: 2026/11/22 01:52:34.392866
 
 Legal view: third-party data attribution and links to our policies —
 split out of about_view.py so the brand story isn't sharing a screen
@@ -16,7 +16,7 @@ from pathlib import Path
 import flet as ft
 
 from api_client import ApiClient
-from i18n import tr
+from i18n import get_lang, tr
 from views.ui import back_button, open_url
 
 _log = logging.getLogger(__name__)
@@ -38,6 +38,19 @@ _TMDB_LOGO_B64 = _tmdb_logo_b64()
 # landing/terms/; the trailing slash skips Pages' 308 redirect.
 PRIVACY_POLICY_URL = "https://renar.app/privacy/"
 TERMS_OF_SERVICE_URL = "https://renar.app/terms/"
+_SITE = "https://renar.app/"
+# App languages the legal pages are translated into (landing/<lang>/privacy/
+# and landing/<lang>/terms/); every other language opens the English pages.
+_TRANSLATED_LEGAL_LANGUAGES = frozenset({"es"})
+
+
+def legal_url(page: ft.Page, url: str) -> str:
+    """``url`` (one of the two English page URLs above) in the app's
+    language when the page is translated into it."""
+    lang = get_lang(page)
+    if lang not in _TRANSLATED_LEGAL_LANGUAGES:
+        return url
+    return _SITE + lang + "/" + url.removeprefix(_SITE)
 
 
 def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -118,9 +131,9 @@ def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
             card(
                 _("Policies"),
                 _("Where to find our legal documents."),
-                legal_link(ft.Icons.PRIVACY_TIP_OUTLINED, _("Privacy Policy"), PRIVACY_POLICY_URL),
+                legal_link(ft.Icons.PRIVACY_TIP_OUTLINED, _("Privacy Policy"), legal_url(page, PRIVACY_POLICY_URL)),
                 section_divider(),
-                legal_link(ft.Icons.GAVEL_OUTLINED, _("Terms of Service"), TERMS_OF_SERVICE_URL),
+                legal_link(ft.Icons.GAVEL_OUTLINED, _("Terms of Service"), legal_url(page, TERMS_OF_SERVICE_URL)),
             ),
         ],
         scroll=ft.ScrollMode.AUTO,

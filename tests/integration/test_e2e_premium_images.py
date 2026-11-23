@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 17:20:26.623708
-Revised: 2026/11/15 17:59:39.755797
+Revised: 2026/11/22 01:52:35.465056
 
 E2E coverage for Premium's custom poster/backdrop/episode-still pickers
 (views/title/image_pickers.py's `open_poster_picker`/`open_backdrop_picker`/
@@ -94,7 +94,7 @@ def _fill(page, x, y, text):
 def _register_premium_and_login(page, live_web, live_backend, username):
     r = httpx.post(
         f"{live_backend}/auth/register",
-        json={"username": username, "email": f"{username}@example.com", "password": _PASSWORD},
+        json={"accepts_terms": True, "username": username, "email": f"{username}@example.com", "password": _PASSWORD},
         timeout=10,
     )
     assert r.status_code == 201, f"registration failed: HTTP {r.status_code}"

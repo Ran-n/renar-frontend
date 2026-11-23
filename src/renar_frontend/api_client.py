@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/11/15 14:45:02.569309
+Revised: 2026/11/22 01:52:33.100277
 
 HTTP client for the Renar backend API.
 """
@@ -290,8 +290,11 @@ class ApiClient:
         password: str,
         invite_code: str | None = None,
         turnstile_token: str | None = None,
+        accepts_terms: bool = False,
     ) -> dict:
-        payload = {"username": username, "email": email, "password": password}
+        """``accepts_terms`` is the sign-up consent box (Terms, Privacy
+        Policy, age 14+); the server refuses the account without it."""
+        payload = {"username": username, "email": email, "password": password, "accepts_terms": accepts_terms}
         if invite_code:
             payload["invite_code"] = invite_code
         if turnstile_token:

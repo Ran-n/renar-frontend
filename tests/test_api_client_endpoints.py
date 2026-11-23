@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/11/15 14:45:03.388661
+Revised: 2026/11/22 01:52:36.131119
 
 Endpoint-level tests for ApiClient: HTTP method/URL/body, response parsing,
 and ApiError propagation. Complements test_api_client.py which covers the
@@ -153,7 +153,14 @@ class TestRegister:
         mock_req, _ = stub(api, 200, {"id": 1})
         api.register("alice", "a@b.com", "pass")
         _, kwargs = mock_req.call_args
-        assert kwargs["json"] == {"username": "alice", "email": "a@b.com", "password": "pass"}
+        assert kwargs["json"] == {"username": "alice", "email": "a@b.com", "password": "pass", "accepts_terms": False}
+
+    def test_carries_the_terms_consent(self):
+        api = make_client()
+        mock_req, _ = stub(api, 200, {"id": 1})
+        api.register("alice", "a@b.com", "pass", accepts_terms=True)
+        _, kwargs = mock_req.call_args
+        assert kwargs["json"]["accepts_terms"] is True
 
     def test_includes_invite_code_when_given(self):
         api = make_client()

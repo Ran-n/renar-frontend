@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/09 11:43:55.422000 )
-[//]: # (+ Revised: 	2026/11/15 22:47:21.366690 )
+[//]: # (+ Revised: 	2026/11/23 16:25:54.056551 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # TODO
@@ -23,14 +23,17 @@ renar-backend's `TODO.md`. Items moved over from the old `docs/backlog.md`
 keep their original free-form text; rewrite one into the template below
 before implementing it.
 
-Next item number: 39
+| To do | Backlog |
+|:-----:|:-------:|
+| **3** | **50** |
+
+Next item number: 41
 
 ## Index
 
 - [25. Finish the Play Console setup and start the closed test](#25-finish-the-play-console-setup-and-start-the-closed-test)
 - [32. Verify in-app updates end to end on a real phone](#32-verify-in-app-updates-end-to-end-on-a-real-phone)
-- [37. Audit the whole history for leaked secrets and personal data](#37-audit-the-whole-history-for-leaked-secrets-and-personal-data)
-- [38. Check the project against the global standards and file the gaps](#38-check-the-project-against-the-global-standards-and-file-the-gaps)
+- [39. Complete Profile's About section: build, author, Breren, licenses and links](#39-complete-profiles-about-section-build-author-breren-licenses-and-links)
 
 ## Adding an item
 
@@ -47,6 +50,9 @@ Next item number: 39
   the lowest number in use) and update every reference to them.
 - Keep the Index in file order: one `- [<n>. title](#anchor)` line per item;
   update it whenever an item is added, retitled, moved or deleted.
+- Keep the count table above the Index equal to the items here and in
+  `BACKLOG.md`, in both files; update it whenever an item is added, deleted,
+  promoted or parked.
 - Screenshots go in `docs/todo/<n>-<slug>.png`, linked from the item.
 - Split anything bigger than one sitting into items that ship alone.
 
@@ -189,210 +195,119 @@ the `aab` manifest check.
       permission prompt and updated states, light and dark.
 - [ ] `aab` manifest has no `REQUEST_INSTALL_PACKAGES`.
 
-## 37. Audit the whole history for leaked secrets and personal data
+## 39. Complete Profile's About section: build, author, Breren, licenses and links
 
-**Why:** on 2026-11-15 an audit of bounty_board found, in commits already pushed: a real Clavren licence key in a
-test file (`tests/licence_fakes.py`), from where it had been copied into vitralis, a public repo; the licence key the
-user handed to an avalio-lite session, committed into its tests (whole, and half of it in another test); two
-screenshots under `docs/todo/` showing the user's own player card (full name, e-mail, phone, birth date, player ID)
-and their local stores, which gives away where they live; real names, a username, a player ID and a Telegram chat ID
-used as test data; and the Windows user folder in paths written into `TODO.md`. The leak-scan git hooks only see new
-commits, and no text scanner reads pixels, so none of this was caught. This repo has never been audited the same way.
+**[Blocking for 1.0]** · Area: Profile, legal
 
-**Goal:** no commit, tag, branch or release file of this repo, on any forge, holds a secret (key, token, password,
-private key, licence key, chat or account ID) or the user's personal data (legal name outside `CONTRIBUTORS`,
-e-mail, phone, birth date, address or anything that locates their home, player or account IDs, the Windows user
-folder name). Anything found is gone from history, rotated if it was a secret, and purged from the forges.
+**Why:** `~/.claude/memory/feedback_about_section.md` asks every app for an About section with the app's name,
+icon and one-line description; its version and which build it is; the author and contact; the publisher, Breren,
+with its original logo and a link to `https://breren.com`; the license name with its version and a way to read it,
+plus the licenses of bundled third-party code; and links to the source, releases, changelog and where to report a
+problem. Profile already has an **About** section (`views/profile/profile_view.py`, the `section(_("About"), ...)`
+block near line 824) with four rows: **About Renar** (`/about`, the brand story in
+`views/profile/about_view.py`), **Legal** (`/legal`, TMDB/TheTVDB attribution and the privacy and terms links in
+`views/profile/legal_view.py`), **App version** (`views/profile/app_update_tile.py`, the version plus the update
+button) and **Server version**. Missing: which build this is, the author, Breren, the app's license, every
+third-party license, and the links. The third-party notices are what makes this block 1.0: Renar ships Flutter,
+Flet, httpx, Pillow and dozens of other packages inside the APK/AAB, and most of their licenses (BSD, MIT, Apache
+2.0) require their notice to travel with every copy handed out, which Play's public release will be.
 
-### Behaviour
-- The audit covers every branch and tag, every file type (images and PDFs looked at by eye) and every release asset
-  built from the tree (source archives such as `.tar.gz` ship the tests).
-- A finding that is a false positive is recorded, not deleted: a gitleaks fingerprint in `.gitleaksignore` with a
-  comment saying what it is, or a `!regex` line in the ```` ```leak ```` block of
-  `~/.claude/memory/reference_leak_terms_private.md` (then `python ~/.claude/bin/secrets.py seal`) when the same
-  harmless value recurs across projects.
-- A real finding in the current files is replaced by a fake that keeps the tests meaningful: licence keys by
-  Clavren's published test vector `BRN-79YN-44XQ-W025-377Z` or `BRN-2222-3333-4444-5555`; names, usernames and IDs
-  by made-up ones (`Alba`, `Lago Abad`, `·Estrela·`, `0000123456`); e-mails by `@example.com` or `.test`
-  addresses; user paths by `~\...`; screenshots retaken with demo data.
-- A real finding in history is rewritten out (step 8), so it was never committed as far as anyone can see.
-- A leaked secret is also rotated: replaced at its service and the old one revoked. Personal data can't be rotated,
-  so the forges must purge it before the repo is (or stays) public.
-- Nothing personal of the user's is ever sent to an outside service while doing this, except the support requests
-  of step 12, which name only the repo and commit hashes.
-
-### Out of scope
-- Fixing anything that isn't a leak (other items cover code quality and standards).
-- Other repositories: each has its own copy of this item. Work inside this repo only.
-
-### Implementation
-1. Note each remote's visibility: `gh repo view Ran-n/<repo> --json visibility`, `glab api projects/Ran-n%2F<repo>`
-   (`visibility`), and Codeberg's `GET /api/v1/repos/ran-n/<repo>` (`private`; token in
-   `~/.claude/memory/reference_codeberg_token.md`). A public repo makes every finding urgent.
-2. Scan all history with the hook's own checks (its rules, the personal terms and gitleaks):
-   `python ~/.claude/bin/leak_history.py` from the repo root. It lists each distinct finding with its first
-   commit, then every image path ever committed.
-3. Scan the current files too, including uncommitted ones:
-   `gitleaks dir <folder> --config ~/.claude/hooks/gitleaks.toml --redact` for each source, test, docs and script
-   folder (not `.venv`, `build`, `target`, `node_modules`, which are ignored).
-4. Look at every image, PDF and other binary ever committed, every version: list them with
-   `git rev-list --all --objects`, write each blob out with `git cat-file blob <id> > <scratch file>` into the
-   session scratchpad, and open it. Flag real names, e-mails, phones, IDs, chat IDs, tokens, addresses, a map or a
-   list of nearby places centred on home, file paths with the user folder, and window titles or notifications
-   showing accounts. Delete the scratch copies afterwards.
-5. Grep the history for the shapes no rule knows, from the repo root:
-   `git log --all -p | grep -E "BRN-[0-9A-Z]{4}-|chat_id|user_id|bandai|@gmail|C:\\\\Users\\\\"`, and for any real key in
-   `~/.claude/memory` or `~/.claude/project-memory` (the sealed `reference_*` files), check that no part of it
-   (any two consecutive groups) appears: a test of a "mistyped" key once held half a real one.
-6. Check the release assets on every forge (`gh release download`, `glab release download`, Codeberg's release
-   API) the same way: unpack each source archive and grep it; binaries without tests need no check.
-7. Triage every finding into false positive or real, with the reason, and record the false positives as the
-   Behaviour section says. Commit nothing yet.
-8. For real findings in history: rewrite it on a copy, never in the working clone.
-   a. Ask any other Claude session working in this repo (`ListAgents`, then `SendMessage`) to pause commits and
-      pushes, and wait for its reply.
-   b. Make a fresh bare copy: `git init --bare -b main <scratch>/orig.git`, copy `.git/objects` into it
-      (`robocopy <repo>\.git\objects <scratch>\orig.git\objects /E /MT:16`, much faster than a clone on a slow
-      disk), and point `main`, the other branches to publish and every tag at the clone's values with
-      `git update-ref`. Leave tool refs such as `refs/codex/...` out. Copy it again to `<scratch>/new.git`.
-   c. In `new.git`, run `git filter-repo --replace-text <file>` (lines `<real>==><fake>`; for one line that must
-      stay, swap it to a placeholder first and back last) and/or `--strip-blobs-with-ids <file>` for images. An
-      image can sit under several names: strip it by blob id, not by path.
-   d. `python ~/.claude/bin/resign_rewritten.py <scratch>/new.git <scratch>/orig.git main [other branches]`: commits
-      the filter didn't change stay the original objects with their original signatures (even ones made with an
-      older GPG key); changed ones are re-made with the same dates and messages and signed only if they were
-      signed. Then `git -C new.git repack -a -d`, delete `new.git/objects/info/alternates`,
-      `git reflog expire --expire=now --all` and `git gc --prune=now`.
-   e. Verify before pushing: the finding is gone (`git log --all -S<value>` is empty; `git rev-list --all
-      --objects` has no stripped blob); `git log --format='%G?|%GK|%an|%ae|%ad|%cn|%ce|%cd|%B' --date=raw` is
-      identical between orig and new once hashes are masked; tags' tagger, date and message are identical;
-      `git diff --stat <orig main> <new main>` (with `GIT_ALTERNATE_OBJECT_DIRECTORIES` pointing at orig) shows only
-      the scrubbed lines; `python ~/.claude/bin/leak_history.py` inside `new.git` is clean.
-   f. Check every remote still has the `main` you copied (`git ls-remote`); if one moved, start again from b.
-   g. GitLab protects `main` against force pushes: `glab api -X PATCH projects/Ran-n%2F<repo>/protected_branches/main
-      -f allow_force_push=true`, push, then the same call with `false`. Push from `new.git` to every remote:
-      `git push --force <url> refs/heads/main 'refs/tags/*'` (the global hooks scan the push; never bypass them).
-      Check with `git ls-remote` that each forge now matches.
-   h. Move the working clone onto the new history without touching uncommitted work:
-      `git fetch <scratch>/new.git '+refs/heads/main:refs/rewritten/main' '+refs/tags/*:refs/tags/*'`,
-      `git reset --mixed <new main>`, `git checkout -- <each file the rewrite changed and you didn't edit>`, update
-      every `refs/remotes/<remote>/main`, delete `refs/rewritten/main`, then `git reflog expire --expire=now --all`
-      and `git gc --prune=now`. Tell the paused session it can resume and that every hash after the first changed
-      commit is new.
-9. Rebuild every release asset that was built from an old tree and held a finding (source archives:
-   `git archive <tag> | tar -x`, then the project's build, e.g. `uv build --sdist`), write its `.b3`, and replace
-   the file on every forge without touching the release's date or notes: `gh release upload <tag> --clobber`;
-   GitLab: upload with `curl -H "Authorization: Bearer $(glab config get token --host gitlab.com)" -F file=@...`
-   to `projects/<id>/uploads`, swap the release link, then delete the old upload
-   (`DELETE projects/<id>/uploads/<secret>/<filename>`); Codeberg: delete the asset, upload it again under the
-   same name.
-10. Rotate each leaked secret at its service (a Clavren licence key: revoke it and issue a new one in the Clavren
-    dashboard, which only the user can sign in to, so ask them) and seal the new one in this project's memory
-    (a `reference_*_keys.md` or `*_secret.md` file, sealed with `python ~/.claude/bin/secrets.py seal`).
-11. GitLab keeps the old objects: delete the scrubbed blobs with the GraphQL mutation
-    `projectBlobsRemove(input: {projectPath: "Ran-n/<repo>", blobOids: [...]})` (the ids are every blob in the old
-    history that the new one lacks), delete the pipelines of old commits
-    (`DELETE projects/<id>/pipelines/<id>`, they pin old commits), then
-    `POST projects/<id>/housekeeping?task=prune`. Check a removed blob with `GET projects/<id>/repository/blobs/<id>`;
-    if it is still served a day later, add GitLab to step 12.
-12. GitHub and Codeberg (and GitLab if needed) keep serving the old commits by hash: write a support request
-    naming the repo, its visibility, the current `main`, the old heads and the scrubbed blob ids, asking them to
-    purge cached views and unreachable objects; the user sends it from their account.
-13. Record the outcome in this project's memory (`project_history_rewrite.md`, indexed in its `MEMORY.md`): what was
-    found, where, what replaced it, the new `main`, and what is still pending.
-
-### Tests
-- No code changes, so no unit tests. Each check is evidence instead:
-  - `python ~/.claude/bin/leak_history.py` exits 0 on the final history.
-  - `gitleaks dir` reports nothing on every folder.
-  - Every committed image has been opened and noted as clean or removed.
-- If the rewrite changed test files, run the project's full test suite on the new working tree: green.
-
-### Docs
-- `CHANGELOG.md` under `[Unreleased]`, **Security**: "Removed leaked <kind> from the repository history" (no value).
-- `.gitleaksignore` comments for each false positive.
-
-### Done when
-- [ ] Every remote's visibility is noted.
-- [ ] `leak_history.py`, `gitleaks dir` and the grep of step 5 report no real finding; false positives are recorded
-      with a reason.
-- [ ] Every image and PDF ever committed was looked at.
-- [ ] Every real finding is gone from history on every forge (`git ls-remote` matches the new history) and from
-      the release assets, with dates, messages, tags and signatures as before.
-- [ ] Every leaked secret is rotated (or the user has been asked to), and the new one is sealed.
-- [ ] GitLab's old blobs are deleted or a request is written; GitHub's and Codeberg's support requests are written.
-- [ ] The working clone sits on the new history with uncommitted work intact; other sessions were told.
-- [ ] The project memory records the result.
-
-## 38. Check the project against the global standards and file the gaps
-
-**Why:** the global rules in `~/.claude/memory/` (indexed in `~/.claude/memory/MEMORY.md`) have grown: every app
-now needs an in-app updater with signed releases, an About section, a portable build and an installer for each
-platform, a README laid out as a landing page, and code that follows SOLID and the design patterns. Projects
-written before a rule existed don't follow it: Orin, for one, wasn't following the design patterns. This repo has
-not been checked against the current rules, so its gaps are unknown. Do this after item 37, so no work starts on a
-history that may still be rewritten.
-
-**Goal:** a written verdict for every global rule (follows it, not applicable and why, or a gap), and every gap
-filed as its own item in this `TODO.md`, each small enough to ship alone, ordered by importance. This item only
-audits and files; the filed items do the work.
+**Goal:** Profile → About shows, under the existing four rows: the build (e.g. "Sideloaded APK", "Google Play",
+"Built from source"), "Made by Breren" with the original Breren logo, the author with a contact, **License**
+(PayBack License (PBL) v2.0) that opens the license text, **Third-party licenses** that opens a page listing every
+bundled package with its version, license and full notice, and a way to report a problem.
 
 ### Behaviour
-- Each rule is judged against the code as it is now: read the code, run the app or the tests where that is the only
-  way to know.
-- A rule that doesn't fit this kind of project (a library has no updater, a docs or assets repo has no build) is
-  marked not applicable, with the reason.
-- When this project deliberately differs from a rule, and the project spec (`project_spec.md` in its memory) or a
-  decision records why, that is a documented exception, not a gap; when nothing records it, ask the user with
-  AskUserQuestion whether it is an exception or a gap.
-- Each gap becomes one item written by the `/todo` writing rules (Why, Goal, Behaviour, Out of scope,
-  Implementation, Tests, Docs, Done when), with the rule's file named in its Why.
+- **App version** keeps its update button; its subtitle gains the build: `0.24.1 · Sideloaded APK`. The build comes
+  from `api_client.build_channel()`: `apk` → "Sideloaded APK", `aab` → "Google Play", `web` → "Web", any other
+  stamped value → that value title-cased, `source` → "Built from source".
+- A **Made by Breren** row: the logo at 40 px (the rule's 40–56 px range; never the simplified square mark), title
+  "Made by Breren", subtitle `breren.com`; tapping opens `https://breren.com` with `views.ui.open_url`. The logo
+  uses the dark-background colours on a dark theme and the light ones on a light theme, whatever theme is active
+  (custom themes included: pick by the theme's brightness).
+- An **Author** row: "Ran#", subtitle `ran.hash@proton.me`; tapping opens a `mailto:` link.
+- A **License** row: "PayBack License (PBL) v2.0" (the version read from the LICENSE file's `Version X.Y` line,
+  never typed into code); tapping opens a page `/license` showing the LICENSE text, scrollable, with
+  `back_button(page, "/profile")`.
+- A **Third-party licenses** row opens `/licenses`: one `ExpansionTile` per package, sorted by name, in two groups,
+  "App code (Python)" and "Engine and plugins (Flutter/Dart)"; each shows name, version and license name, and
+  expanding shows the full notice. Use `views/lazy_list.py` if a group has over 50 entries.
+- **Links:** a row per public link only. Today all three forges are private (`gh repo view Ran-n/renar-frontend
+  --json visibility` says `PRIVATE`), so no source, release or changelog row is shown; **Report a problem** opens
+  `mailto:ran.hash@proton.me?subject=Renar%20<version>%20problem`. Adding public links once a repo goes public is
+  a new item.
+- Every new string is in all tables of `i18n/translations.py` (GL, PT, ES, EO; EN is derived from their keys).
+  The license name, "Breren", "Ran#" and the e-mail stay untranslated. No em dash in any UI string (renar-common
+  memory `feedback_no_emdash_ui_text.md`).
+- Offline: everything shows; the logo and both license texts are bundled files, never fetched.
 
 ### Out of scope
-- Fixing the gaps here: each filed item fixes its own.
-- Changing a global rule. If a rule looks wrong for this project, raise it with the user instead of bending it.
-- Other repositories: each has its own copy of this item.
+- The brand-story page (`about_view.py`) and the Legal page stay as they are.
+- Public source, release and changelog links (the repos are private).
+- The in-app updater's controls and how it checks for updates (whether it moves to the global updater spec is
+  still the user's decision).
 
 ### Implementation
-1. Read `~/.claude/memory/MEMORY.md` and every rule file it lists under Session Behaviour, Git & Version Control,
-   Python Projects (when this is a Python project), Repository Setup, Code Quality, API Design (when it has an
-   API) and UI (when it has a UI), plus this project's `project_spec.md`.
-2. Check the project, rule by rule, and write the verdict in a table in this item's working notes (not committed):
-   - **App standards:** `feedback_app_consistency.md`, `feedback_universal_behaviours.md` (clean shutdown on every
-     quit path), `feedback_about_section.md`, `feedback_in_app_updater.md` (GitHub + GitLab check, Ed25519 +
-     BLAKE3 proof before download, self-replace, restart, signing tool, tests, bridge from an older updater),
-     `feedback_build_matrix.md` (portable + installer per platform, names `<app>-<version>-<target>-portable|setup`,
-     `.b3` + `.sig`, tag-driven draft release, per-user installer and its test),
-     `feedback_versioned_build_filenames.md`, `feedback_releases.md`, `feedback_persist_all_settings.md`.
-   - **Repository:** `feedback_new_repo_scaffold.md`, `reference_license.md` (PayBack License, never MIT or Apache),
-     `reference_readme_layout.md`, `reference_contributing_layout.md`, `reference_contributors_layout.md`,
-     `feedback_changelog.md`, `feedback_site_organization.md`, `feedback_git_remotes.md` (`main`, all three forges
-     over SSH).
-   - **Code:** `feedback_clean_code.md` (SOLID, GoF patterns where they fit, DRY, files under about 200 lines,
-     functions under about 20; list the worst offenders with their sizes), `feedback_source_organization.md`,
-     `feedback_logging.md`, `feedback_no_silent_failure.md` (grep for bare `except`, swallowed errors),
-     `feedback_parallel_code.md`, `feedback_regression_safety.md`, `feedback_database_bcnf.md`,
-     `feedback_no_future_imports.md`, `feedback_file_headers.md`, `feedback_python_projects.md` and
-     `reference_pyproject_scaffold.md` (ruff, line length 120), `reference_preferred_stack.md`.
-   - **Tests:** `feedback_tests.md` (every type in its checklist, coverage gate), `feedback_tests_rendered_ui.md`,
-     `feedback_ui_tests_no_input_hijack.md`, `feedback_ui_tests_hidden.md`; run the suite with coverage and note
-     the figure.
-   - **UI and text:** `feedback_i18n_completeness.md`, `feedback_ui_inline_editing.md`,
-     `feedback_ui_disabled_buttons.md`, `feedback_ui_cta_hierarchy.md`.
-3. For each gap, add an item at the end of this file with `/todo` (one rule per item, or one area of the code per
-   item for a large refactor), in this order: security and data loss first, then the updater and releases, then
-   tests, then code structure, then docs and layout. Put the rule file in each item's Why.
-4. Reply to the user with the table's gaps and the new item numbers.
+1. Copy `sw\breren\public\icons\breren-logo.svg` unchanged to
+   `src/renar_frontend/assets/breren-logo.svg`. Check whether Flet's `ft.Image` (flutter_svg) applies the file's
+   `@media (prefers-color-scheme: dark)` block: render it in a dark theme in `uv run web` and screenshot it (memory
+   `renar-frontend-ui-verification-workflow.md`). If it doesn't (expected: flutter_svg ignores media queries), add
+   `breren-logo-dark.svg` (same file, only the dark colours in its `<style>`: outer `#b0a696`, middle `#a39d95`,
+   inner `#928878`, huts `#c9944f`, plus a comment saying why) and `breren-logo-light.svg` (only the light
+   colours: `#33302e`, `#4a4542`, `#635d59`, `#6b4423`), every path and circle unchanged.
+2. `src/renar_frontend/licenses.py` (new): collects the license data. `app_license(root) -> AppLicense` reads
+   `LICENSE` (name, version from its `Version X.Y` line, text). `python_licenses() -> list[Notice]` uses
+   `importlib.metadata.distributions()` for the `[project].dependencies` closure only (not the dev group): name,
+   version, `License-Expression` or `License`, and the text of the dist's license files (`dist.files` entries
+   under `licenses/` or named `LICENSE*`, `COPYING*`, `NOTICE*`). `flutter_licenses(pubspec_lock, pub_cache) ->
+   list[Notice]` reads every package and version in `build/flutter/pubspec.lock` and each package's `LICENSE`
+   from the pub cache (`%LOCALAPPDATA%\Pub\Cache\hosted\pub.dev\<name>-<version>\LICENSE`), plus the Flutter SDK's
+   own `LICENSE`. `load_licenses()` reads the stamp (step 3) when present; from a source checkout it builds the
+   app and Python parts live, returns an empty Flutter list and logs one INFO line. `build_label(channel, _)` maps
+   the channel to the strings in Behaviour.
+3. `launcher.py`: next to `_stamp_app_version()` (line ~133) add `_stamp_licenses()`, called from `build()`, that
+   writes `src/renar_frontend/_licenses.json` with the three parts of step 2. Add it to `.gitignore` next to
+   `_version.py` (line 3). `build/flutter/pubspec.lock` exists only after the first `flet build` pass; the launcher
+   already runs a second pass for the splash, so stamp the Flutter part before that pass and check with
+   `unzip -l` that the APK's bundled app holds a `_licenses.json` with a non-empty Flutter list. Stop the build
+   (`SystemExit` naming the package) when any bundled package has no license text.
+4. `views/profile/app_update_tile.py`: subtitle `"{version} · {build}"` using `build_label`; the update states stay
+   as they are.
+5. `views/profile/profile_view.py`: add the Made by Breren, Author, License, Third-party licenses and Report a
+   problem rows to the About section after Server version, through the existing `tile()` helper (line 100);
+   extend `tile()` with an optional `leading: ft.Control | None` for the logo rather than writing a second helper.
+6. `views/profile/license_view.py` (new, route `/license`) and `views/profile/third_party_licenses_view.py` (new,
+   route `/licenses`); register both in `main.py`'s `routes` dict (line ~409) the way `/legal` is, imported lazily
+   like the other views.
+7. Strings in `i18n/translations.py`, every table.
 
 ### Tests
-- None for this item: it changes no code. Each filed item lists its own tests.
+- `tests/test_licenses.py` (new): `build_label` for every channel and an unknown one; `load_licenses` reads a
+  stamp; from source it returns the app license with version `2.0` and a Python list that includes `flet` and
+  `httpx` with license text; `flutter_licenses` on a fake `pubspec.lock` and pub-cache folder in `tmp_path`; a
+  property test (hypothesis) that any channel string maps to a non-empty label.
+- `tests/test_launcher_build_tooling.py`: `_stamp_licenses()` writes valid JSON with all three parts; a package
+  with no license file stops the build with its name in the message.
+- `tests/test_profile_view.py`: the About section has the new rows in order; tapping Made by Breren and Report a
+  problem calls `open_url` with `https://breren.com` and the `mailto:` link (fake Page + `MagicMock(spec=ApiClient)`).
+- `tests/test_app_update_tile.py`: subtitle shows `version · build` for `apk`, `aab` and `source`.
+- `tests/test_license_view.py`, `tests/test_third_party_licenses_view.py` (new): text shown; list sorted and
+  grouped; expanding shows the notice.
+- `tests/test_breren_logo.py` (new): the bundled `breren-logo.svg` is byte-identical to the original in
+  `sw\breren\public\icons\` (skip when that folder is absent), and the dark and light copies differ
+  from it only in the `<style>` block.
+- `tests/integration/test_visual.py`: a baseline of Profile scrolled to the About section, dark and light.
+- `tests/test_translations.py` already fails on a key missing from any table.
 
 ### Docs
-- None for this item. Changelog: none (an audit changes nothing).
+- `docs/design-decisions.md`, Navigation: "About section rows and the third-party licenses page", with why the
+  notices are stamped at build time and why only public links are shown.
+- `README.md` Features: the About Renar bullet mentions the license pages.
+- Changelog: "Added the build, author, Breren, license and third-party licenses to Profile → About".
 
 ### Done when
-- [ ] Every rule file in the groups of step 2 has a verdict: follows, not applicable (with reason), exception (with
-      where it is recorded) or gap.
-- [ ] Every gap is filed as its own item in this `TODO.md`, in the order of step 3, with the Index updated.
-- [ ] The test suite's coverage figure is noted.
-- [ ] The user has the list of gaps and item numbers.
+- [ ] Profile → About shows every row in Behaviour, dark and light (screenshots from `uv run web`).
+- [ ] An APK from `uv run build apk --split` opens both license pages offline on the emulator, and the Flutter
+      group is not empty.
+- [ ] The build stops on a package without license text (test).
+- [ ] All new strings in every locale; full unit suite green; lint, format and headers done.

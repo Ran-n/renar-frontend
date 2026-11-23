@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/08/29
+Revised: 2026/11/23 15:27:09.309161
 
 Tests for branding/__init__.py: logo variants, badges, avatar, username
 controls, animated logo inner classes, and interactive-mark gesture
@@ -90,6 +90,18 @@ class TestFramesLazyLoad:
         first = branding._frames("SPIN_LOGO_FRAMES")
         second = branding._frames("SPIN_LOGO_FRAMES")
         assert first is second
+
+    @pytest.mark.parametrize("mode", [ft.ThemeMode.LIGHT, ft.ThemeMode.DARK])
+    def test_frame_sets_for_a_page_are_its_looks_own(self, mode):
+        names = branding.frame_sets_for(SimpleNamespace(theme_mode=mode))
+        assert len(names) == 3
+        assert all(name.endswith("_LIGHT") == (mode == ft.ThemeMode.LIGHT) for name in names)
+
+    def test_load_frame_sets_loads_exactly_the_named_ones(self):
+        for name in branding.FRAME_SETS:
+            vars(branding).pop(name, None)
+        branding.load_frame_sets(("SPIN_LOGO_FRAMES",))
+        assert [name for name in branding.FRAME_SETS if name in vars(branding)] == ["SPIN_LOGO_FRAMES"]
 
     def test_getattr_raises_attribute_error_for_unknown_name(self):
         with pytest.raises(AttributeError):

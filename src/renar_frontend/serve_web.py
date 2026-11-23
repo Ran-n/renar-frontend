@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.653291
-Revised: 2026/09/05 16:39:43.589470
+Revised: 2026/11/23 15:27:19.737338
 
 Runs the frontend as a FastAPI/uvicorn web server directly, instead of
 `flet run --web` shelling out to the Flet CLI's own web-server subprocess.
@@ -15,6 +15,7 @@ docs/design-decisions.md.
 import logging
 import os
 import sys
+import threading
 from pathlib import Path
 
 import flet as ft
@@ -59,7 +60,12 @@ class CrossOriginIsolationMiddleware(BaseHTTPMiddleware):
 
 
 def run() -> None:
-    from main import main as flet_main  # deferred: main.py sets up logging/env/branding on import
+    # deferred: main.py sets up logging/env/branding on import
+    import prewarm
+    from main import VIEW_MODULES
+    from main import main as flet_main
+
+    import branding
 
     port = int(os.environ.get("RENAR_FRONTEND_PORT", DEFAULT_PORT))
     host = os.environ.get("FLET_SERVER_IP", "0.0.0.0")
@@ -81,6 +87,12 @@ def run() -> None:
     )
     app.add_middleware(AbuseGuardMiddleware)
     app.add_middleware(CrossOriginIsolationMiddleware)
+
+    # From the start, not once somebody opens the app: a web server has no
+    # cold boot to keep short, and the first visitor would wait instead.
+    threading.Thread(
+        target=prewarm.load_screens, args=(VIEW_MODULES, branding.FRAME_SETS), name="prewarm", daemon=True
+    ).start()
 
     _log.info("Starting guarded Flet web server on %s:%s", host, port)
     # Flet keeps a persistent websocket open per connected browser tab.

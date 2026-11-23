@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:40:13.639899
-Revised: 2026/11/15 21:41:37.955157
+Revised: 2026/11/23 15:09:10.830981
 
 Fixtures for integration tests: a live renar-backend instance (isolated
 Postgres schema, real HTTP) for ApiClient-level tests, and — for `ui`-marked
@@ -36,6 +36,8 @@ _BACKEND_PYTHON = _BACKEND_DIR / ".venv" / "Scripts" / "python.exe"
 _WEB_EXE = _FRONTEND_DIR / ".venv" / "Scripts" / "web.exe"
 
 TEST_PASSWORD = "IntegrationTest123!"
+# prewarm.DONE_MESSAGE, kept equal by tests/test_prewarm.py
+_PREWARM_DONE = "screens pre-loaded"
 # Throwaway admin API token the backend test server enables through its
 # ITEST_ADMIN_API_TOKEN switch (never the real ADMIN_* values) for the
 # app-release upload `uv run build apk --publish` uses. The test server keeps
@@ -50,6 +52,14 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+def _temp_file(prefix: str, suffix: str) -> Path:
+    """A new temp file with no handle left open: Windows refuses to delete a
+    file mkstemp's own handle still holds."""
+    handle, path = tempfile.mkstemp(prefix=prefix, suffix=suffix)
+    os.close(handle)
+    return Path(path)
+
+
 def _spawn_logged(args: list[str], cwd: Path, env: dict) -> tuple[subprocess.Popen, Path, TextIO]:
     """subprocess.Popen with output going to a real file, not stdout=PIPE.
 
@@ -62,7 +72,7 @@ def _spawn_logged(args: list[str], cwd: Path, env: dict) -> tuple[subprocess.Pop
     Returns the open log file handle too: Windows won't let the caller
     unlink log_path while this process still holds it open, so the caller
     must close() it (after the process has exited) before unlinking."""
-    log_path = Path(tempfile.mkstemp(prefix="renar-itest-", suffix=".log")[1])
+    log_path = _temp_file("renar-itest-", ".log")
     log_file = log_path.open("w", encoding="utf-8")
     proc = subprocess.Popen(
         args,
@@ -76,7 +86,12 @@ def _spawn_logged(args: list[str], cwd: Path, env: dict) -> tuple[subprocess.Pop
     return proc, log_path, log_file
 
 
-def _wait_ready(proc: subprocess.Popen, url: str, log_path: Path, timeout: float = 30.0) -> None:
+# A server that dies fails at once; this only bounds a slow one. A cold start
+# on a busy disk took over 30 s here (3 s warm).
+_START_TIMEOUT_S = 120.0
+
+
+def _wait_ready(proc: subprocess.Popen, url: str, log_path: Path, timeout: float = _START_TIMEOUT_S) -> None:
     """Poll `url` until it answers, or fail fast (with captured output) the
     moment the process exits — a dead process would otherwise just make the
     poll loop retry connection-refused until the full timeout elapses."""
@@ -203,7 +218,7 @@ def register_and_login(client, live_backend: str, username: str | None = None) -
     username. Each call uses a unique username so tests don't collide —
     the schema is shared for the whole session, not reset per test."""
     username = username or f"itest_{uuid.uuid4().hex[:10]}"
-    client.register(username=username, email=f"{username}@example.com", password=TEST_PASSWORD)
+    client.register(username=username, email=f"{username}@example.com", password=TEST_PASSWORD, accepts_terms=True)
     r = httpx.post(f"{live_backend}/_itest/confirm_email/{username}", timeout=5)
     r.raise_for_status()
     assert r.json()["ok"] is True
@@ -217,12 +232,24 @@ def logged_in_client(api_client, live_backend):
     return api_client
 
 
+def _wait_prewarmed(log_path: Path, timeout: float = 120.0) -> None:
+    """Wait until the web server has loaded every screen. Before that, a first
+    visit can still wait for the disk; after it, a hold of the UI loop is a
+    freeze (see no_ui_freeze)."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if _PREWARM_DONE in log_path.read_text(encoding="utf-8", errors="replace"):
+            return
+        time.sleep(0.3)
+    pytest.fail(f"the web server didn't pre-load its screens within {timeout}s:\n{log_path.read_text()}")
+
+
 def _start_web(backend_url: str):
     if not _WEB_EXE.exists():
         pytest.skip(f"frontend web.exe not found at {_WEB_EXE} — run `uv sync` first")
 
     port = _free_port()
-    stall_log = Path(tempfile.mkstemp(prefix="renar-itest-stalls-", suffix=".jsonl")[1])
+    stall_log = _temp_file("renar-itest-stalls-", ".jsonl")
     env = {
         "RENAR_FRONTEND_PORT": str(port),
         "RENAR_API_URL": backend_url,
@@ -237,6 +264,7 @@ def _start_web(backend_url: str):
         _wait_ready(proc, base_url, log_path)
     except RuntimeError as exc:
         pytest.fail(f"web server failed to start:\n{exc}")
+    _wait_prewarmed(log_path)
     _STALL_LOGS[base_url] = stall_log
     return proc, log_path, log_file, base_url
 
@@ -347,7 +375,12 @@ def page(browser):
     # locators mostly fail (elements resolve to flt-semantics-placeholder,
     # positioned off in a hidden a11y layer). A fixed viewport keeps
     # pixel-coordinate clicks reproducible across runs/machines.
-    context = browser.new_context(viewport={"width": 1280, "height": 800})
+    # The colour scheme is pinned too: signed-out screens follow the OS
+    # light/dark (branding/themes.py), and headless Chromium reports light
+    # by default, so pixel expectations would otherwise depend on the
+    # browser's default. Tests of the light look ask for it explicitly
+    # (see test_e2e_signed_out_themes.py).
+    context = browser.new_context(viewport={"width": 1280, "height": 800}, color_scheme="dark")
     page = context.new_page()
     yield page
     context.close()

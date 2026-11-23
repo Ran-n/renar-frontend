@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/30 17:58:03.050976
-Revised: 2026/09/30 09:38:46.381388
+Revised: 2026/11/23 15:00:23.223934
 
 Tests for branding/themes.py's color helpers: _shift's hex blending and
 surface_colors' theme-driven (bgcolor, text_color) pair, used by the
@@ -16,6 +16,7 @@ import asyncio
 import json
 import os
 import tempfile
+import threading
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -23,6 +24,7 @@ import flet as ft
 
 from branding.themes import (
     DEFAULT_THEME,
+    SIGNED_OUT_LIGHT_THEME,
     THEMES,
     _contrast_on,
     _shift,
@@ -39,10 +41,12 @@ from branding.themes import (
     get_theme,
     list_custom_themes,
     load_saved_theme,
+    match_signed_out_theme,
     revert_to_last_theme,
     save_custom_theme,
     splash_colors,
     surface_colors,
+    theme_was_chosen,
 )
 
 
@@ -50,6 +54,7 @@ class FakePage(SimpleNamespace):
     """Hashable SimpleNamespace so branding's WeakKeyDictionary can hold it."""
 
     __hash__ = object.__hash__
+    web = False
 
 
 def fake_page(theme: str | None = "gruvbox") -> FakePage:
@@ -258,7 +263,9 @@ class TestSplashCachePath:
 class TestSplashColorsCaching:
     def _write_and_read(self, page) -> dict | None:
         with tempfile.TemporaryDirectory() as tmpdir, patch.dict(os.environ, {"FLET_APP_STORAGE_DATA": tmpdir}):
-            cache_splash_colors(page)
+            write = cache_splash_colors(page)
+            if write is not None:
+                write.result()
             return cached_splash_colors()
 
     def test_round_trip_stores_and_retrieves_colors(self):
@@ -303,10 +310,30 @@ class TestSplashColorsCaching:
             result = cached_splash_colors()
         assert result is None
 
-    def test_cache_splash_handles_ioerror_gracefully(self):
+    def test_cache_splash_handles_ioerror_gracefully(self, caplog):
         page = fake_page("gruvbox")
-        with patch("builtins.open", side_effect=OSError("disk full")):
-            cache_splash_colors(page)
+        with patch("builtins.open", side_effect=OSError("disk full")), caplog.at_level("WARNING"):
+            cache_splash_colors(page).result()
+        assert "could not cache splash colors" in caplog.text
+
+    def test_never_written_on_web(self):
+        """The file would be shared by every visitor of the server."""
+        page = fake_page("gruvbox")
+        page.web = True
+        assert self._write_and_read(page) is None
+
+    def test_a_slow_disk_does_not_hold_the_caller(self):
+        page = fake_page("gruvbox")
+        disk_ready = threading.Event()
+
+        def slow_write(_path, _payload):
+            assert disk_ready.wait(5)
+
+        with patch("branding.themes._write_splash_cache", side_effect=slow_write):
+            write = cache_splash_colors(page)
+            assert not write.done()
+            disk_ready.set()
+            write.result()
 
 
 # ---------- get_theme / get_custom_theme ----------
@@ -687,3 +714,131 @@ class TestLoadSavedTheme:
         ):
             name = self._run(load_saved_theme(page))
         assert name == DEFAULT_THEME
+
+
+# ---------- signed-out screens follow the OS ----------
+
+
+def _theme_patches():
+    return (
+        patch("branding.sync_logo_theme"),
+        patch("branding.themes.cache_splash_colors"),
+        patch("os.path.isfile", return_value=False),
+    )
+
+
+def _os_page(brightness: ft.Brightness, theme: str = DEFAULT_THEME, chosen: bool = False) -> FakePage:
+    page = fake_page_with_window(theme)
+    page.platform_brightness = brightness
+    page._renar_theme_chosen = chosen
+    return page
+
+
+def _match(page: FakePage, signed_in: bool) -> bool:
+    logo, cache, isfile = _theme_patches()
+    with logo, cache, isfile:
+        return match_signed_out_theme(page, signed_in=signed_in)
+
+
+class TestMatchSignedOutTheme:
+    def test_light_os_signed_out_shows_gruvbox_light(self):
+        page = _os_page(ft.Brightness.LIGHT)
+        assert _match(page, signed_in=False) is True
+        assert page._renar_theme == SIGNED_OUT_LIGHT_THEME
+        assert page.theme_mode == ft.ThemeMode.LIGHT
+
+    def test_dark_os_signed_out_keeps_the_dark_default(self):
+        page = _os_page(ft.Brightness.DARK)
+        assert _match(page, signed_in=False) is False
+        assert page._renar_theme == DEFAULT_THEME
+
+    def test_signing_in_brings_the_default_back(self):
+        page = _os_page(ft.Brightness.LIGHT, theme=SIGNED_OUT_LIGHT_THEME)
+        assert _match(page, signed_in=True) is True
+        assert page._renar_theme == DEFAULT_THEME
+        assert page.theme_mode == ft.ThemeMode.DARK
+
+    def test_a_chosen_theme_always_wins(self):
+        page = _os_page(ft.Brightness.LIGHT, theme="nord", chosen=True)
+        assert _match(page, signed_in=False) is False
+        assert page._renar_theme == "nord"
+
+    def test_no_os_brightness_counts_as_dark(self):
+        page = _os_page(None)
+        assert _match(page, signed_in=False) is False
+        assert page._renar_theme == DEFAULT_THEME
+
+    def test_never_saves_anything(self):
+        page = _os_page(ft.Brightness.LIGHT)
+        prefs = make_prefs()
+        with patch("flet.SharedPreferences", return_value=prefs):
+            _match(page, signed_in=False)
+        prefs.set.assert_not_called()
+        assert theme_was_chosen(page) is False
+
+
+class TestThemeWasChosen:
+    def _load(self, page, prefs):
+        logo, cache, isfile = _theme_patches()
+        with patch("flet.SharedPreferences", return_value=prefs), logo, cache, isfile:
+            asyncio.run(load_saved_theme(page))
+
+    def test_unset_page_counts_as_not_chosen(self):
+        assert theme_was_chosen(FakePage()) is False
+
+    def test_nothing_saved_is_not_chosen(self):
+        page = fake_page_with_window()
+        self._load(page, make_prefs(get_return=None))
+        assert theme_was_chosen(page) is False
+
+    def test_saved_built_in_theme_is_chosen(self):
+        page = fake_page_with_window()
+        prefs = make_prefs()
+        prefs.get = AsyncMock(side_effect=lambda k: "nord" if "custom" not in k else None)
+        self._load(page, prefs)
+        assert theme_was_chosen(page) is True
+
+    def test_saved_custom_theme_is_chosen(self):
+        page = fake_page_with_window()
+        spec = {"seed_color": "#ff0000", "mode": "dark", "accents": {}}
+        prefs = make_prefs()
+        prefs.get = AsyncMock(side_effect=lambda k: json.dumps(spec) if "custom" in k else None)
+        self._load(page, prefs)
+        assert theme_was_chosen(page) is True
+
+    def test_unreadable_prefs_are_not_chosen(self):
+        page = fake_page_with_window()
+        self._load(page, make_prefs(raises=True))
+        assert theme_was_chosen(page) is False
+
+    def test_picking_a_theme_marks_it_chosen(self):
+        page = fake_page_with_window()
+        logo, cache, isfile = _theme_patches()
+        with patch("flet.SharedPreferences", return_value=make_prefs()), logo, cache, isfile:
+            asyncio.run(apply_theme(page, "nord"))
+        assert theme_was_chosen(page) is True
+
+    def test_a_pick_that_fails_to_save_still_counts_this_session(self):
+        page = fake_page_with_window()
+        logo, cache, isfile = _theme_patches()
+        with patch("flet.SharedPreferences", return_value=make_prefs(raises=True)), logo, cache, isfile:
+            asyncio.run(apply_theme(page, "nord"))
+        assert theme_was_chosen(page) is True
+
+    def test_showing_without_saving_is_not_a_pick(self):
+        page = fake_page_with_window()
+        logo, cache, isfile = _theme_patches()
+        with patch("flet.SharedPreferences", return_value=make_prefs()), logo, cache, isfile:
+            asyncio.run(apply_theme(page, "nord", save=False))
+        assert theme_was_chosen(page) is False
+
+    def test_saving_a_custom_theme_marks_it_chosen(self):
+        page = fake_page_with_window()
+        spec = {"seed_color": "#ff0000", "mode": "light", "accents": {}}
+        with (
+            patch("flet.SharedPreferences", return_value=make_prefs()),
+            patch("branding.sync_logo_theme"),
+            patch("branding.themes.cache_splash_colors"),
+        ):
+            asyncio.run(apply_custom_theme(page, spec))
+        assert theme_was_chosen(page) is True

@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/11/16 11:33:20.838948 )
+[//]: # (+ Revised: 	2026/11/23 21:05:51.955908 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+
+- Sign-up asks you to confirm you're 14 or older and accept the Terms and
+  Privacy Policy: one checkbox with links to both pages, and Register
+  stays disabled until it is ticked
+- The Terms of Service and the privacy policy are available in Spanish at
+  renar.app/es/terms/ and /es/privacy/; the app opens them when its
+  language is Spanish
+- The sign-in, sign-up and e-mail confirmation screens follow your device's
+  light or dark setting until you pick a theme: Gruvbox light on a light
+  device, Gruvbox soft on a dark one
+
+### Changed
+
+- The Terms of Service and the privacy policy say who runs Renar (Breren), that
+  notes and personal links are visible only to you, and give 30 days for
+  server logs
+- The "new version available" notice at the bottom stays until you close
+  it with ✕. Its Update button downloads the update right there and shows
+  the progress, as Profile → App version does, then opens the installer
+
+### Fixed
+
+- On a light system the loading screen no longer turns dark before the
+  sign-in screen. On the web it no longer starts in the colours of whoever
+  opened the app last
+- Opening a screen for the first time no longer freezes the app while its
+  controls load, and a busy disk no longer does when the theme is applied
+
+### Security
+
+- Removed leaked LAN addresses from the repository history. The server
+  address hint on the sign-in screen now reads `http://192.168.0.50:8000`
 
 ## [0.24.1] - 2026-11-16
 

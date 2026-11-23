@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/11/16 11:17:16.800963
+Revised: 2026/11/23 15:27:08.818264
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -52,6 +52,7 @@ import flet as ft
 import flet_secure_storage as fss
 import flet_thread_safety
 import httpx
+import prewarm
 import ui_responsiveness
 
 # Views update the UI from worker threads; Flet only copes with that on its
@@ -76,8 +77,8 @@ except Exception:
 
 import app_update
 from api_client import ApiClient, ApiError, build_channel, configured_base_url, frontend_version, log_api_failure
-from branding import pulsing_logo
-from branding.themes import cached_splash_colors, load_saved_theme, splash_colors
+from branding import frame_sets_for, pulsing_logo
+from branding.themes import cached_splash_colors, load_saved_theme, match_signed_out_theme, splash_colors
 from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
 from image_disk_cache import init as init_image_disk_cache
 from share_image import init as init_share_cards
@@ -94,7 +95,7 @@ def _view(module_path: str, attr: str):
     what's imported there shrinks that unbranded gap. importlib caches the
     module after the first call, so repeat navigations to the same route
     don't re-import it."""
-    _VIEW_MODULES.append(f"views.{module_path}")
+    VIEW_MODULES.append(f"views.{module_path}")
 
     def build(page, api):
         module = importlib.import_module(f"views.{module_path}")
@@ -127,36 +128,20 @@ def _event_reloads_view(event_type: str, route: str | None, wrote_recently: bool
     return route in _EVENT_ROUTES.get(event_type, ())
 
 
-# Every module `_view` registers, for `prewarm_views` below.
-_VIEW_MODULES: list[str] = []
+# Every module `_view` registers, for prewarm.py.
+VIEW_MODULES: list[str] = []
 
-# How long after startup the background import begins, and the pause between
-# modules: the first screen gets to paint and taps keep getting a turn.
+# How long after startup the background import begins: the first screen gets to
+# paint first.
 _PREWARM_DELAY_S = 3.0
-_PREWARM_PAUSE_S = 0.05
 
 
-def _import_views() -> None:
-    for name in dict.fromkeys(_VIEW_MODULES):
-        try:
-            importlib.import_module(name)
-        except Exception:
-            # the route's own import raises this again where the user sees it
-            _log.warning("could not pre-import %s", name, exc_info=True)
-        time.sleep(_PREWARM_PAUSE_S)
-
-
-async def prewarm_views() -> None:
-    """Import the view modules in the background once the app is up.
-
-    `_view` defers each import to the first visit, and that import runs on the
-    event loop: the first tap on a screen froze the whole app for as long as
-    the module took to load (seconds on a phone). Importing them from a worker
-    thread after startup keeps the fast cold boot and leaves nothing to import
-    by the time a screen is opened.
-    """
+async def prewarm_views(page: ft.Page) -> None:
+    """Load every screen in the background once the app is up (see prewarm.py):
+    the cold boot stays fast, and no first visit to a screen holds the UI loop.
+    On web the server has already started it (serve_web.py)."""
     await asyncio.sleep(_PREWARM_DELAY_S)
-    await asyncio.to_thread(_import_views)
+    await asyncio.to_thread(prewarm.load_screens, VIEW_MODULES, frame_sets_for(page))
 
 
 login_view = _view("auth.auth_views", "login_view")
@@ -199,10 +184,11 @@ legal_view = _view("profile.legal_view", "legal_view")
 _UPDATE_ANNOUNCED_KEY = "update_announced_version"
 
 
-async def announce_update(page: ft.Page, api: ApiClient) -> None:
+async def announce_update(page: ft.Page) -> None:
     """Startup update check (sideloaded Android only): drop old downloads,
-    then show a one-time SnackBar per new version, persisted in
-    SharedPreferences so it isn't repeated on every launch."""
+    then show the bottom update banner until its ✕ is tapped. Closing it is
+    remembered per version in SharedPreferences, so a closed banner doesn't
+    come back on every launch, but the next version shows it again."""
     ctl = app_update.controller()
     if ctl is None:
         return
@@ -211,17 +197,15 @@ async def announce_update(page: ft.Page, api: ApiClient) -> None:
     if release is None:
         return
     prefs = ft.SharedPreferences()
-    version = release["version"]
-    if await prefs.get(_UPDATE_ANNOUNCED_KEY) == version:
+    if await prefs.get(_UPDATE_ANNOUNCED_KEY) == release["version"]:
         return
-    await prefs.set(_UPDATE_ANNOUNCED_KEY, version)
-    _ = tr(page)
-    make_notifier(page)(
-        _("Renar {version} is available").format(version=version),
-        duration_ms=8000,
-        action=_("Update") if api.token else None,
-        on_action=(lambda e: page.navigate("/profile")) if api.token else None,
-    )
+
+    def remember_dismissed(version: str) -> None:
+        page.run_task(prefs.set, _UPDATE_ANNOUNCED_KEY, version)
+
+    from views.update_banner import show_update_banner  # only on the rare start with an update
+
+    show_update_banner(page, make_notifier(page), tr(page), remember_dismissed)
 
 
 async def main(page: ft.Page):
@@ -269,7 +253,9 @@ async def main(page: ft.Page):
     # previous run left behind — readable synchronously, unlike the theme
     # itself — and the screen is painted right the first time. Only a
     # first-ever launch has no cache and falls back to the OS brightness.
-    _cached_splash = cached_splash_colors()
+    # Not on web: there the file sits on the server, so it holds whichever
+    # visitor's theme was applied last, not this one's.
+    _cached_splash = None if page.web else cached_splash_colors()
     if _cached_splash is not None:
         page.theme_mode = ft.ThemeMode.LIGHT if _cached_splash["light"] else ft.ThemeMode.DARK
     else:
@@ -341,6 +327,13 @@ async def main(page: ft.Page):
     # from here on.
     splash_was_light = page.theme_mode == ft.ThemeMode.LIGHT
     await load_saved_theme(page)
+    # A saved token means the first screen is most likely a signed-in one.
+    # Without this the splash was repainted in the default dark theme before
+    # a light sign-in screen, for as long as that screen took to load.
+    TOKEN_KEY = "renar.token"
+    secure_storage = fss.SecureStorage()
+    saved = await secure_storage.get(TOKEN_KEY)
+    match_signed_out_theme(page, signed_in=bool(saved))
     await load_saved_lang(page)
 
     # Correct the splash if the cache was stale or absent — normally a no-op,
@@ -403,8 +396,6 @@ async def main(page: ft.Page):
     if cache_dir and app_update.update_supported(page.platform == ft.PagePlatform.ANDROID, build_channel()):
         app_update.init_controller(api, Path(cache_dir), frontend_version())
 
-    TOKEN_KEY = "renar.token"
-    secure_storage = fss.SecureStorage()
     api.on_logout = lambda: page.run_task(secure_storage.remove, TOKEN_KEY)
 
     routes = {
@@ -479,6 +470,9 @@ async def main(page: ft.Page):
 
     def route_change(e: ft.RouteChangeEvent):
         route = page.route
+        # before building, so the new screen is built in the right theme —
+        # signed-out screens follow the OS light/dark (see themes.py)
+        match_signed_out_theme(page, signed_in=api.token is not None)
         if api.token is None:
             # /confirm-email is reachable with no token by design: right
             # after register (no login call made yet) and when /auth/login
@@ -536,6 +530,17 @@ async def main(page: ft.Page):
             page.run_task(check_remote_settings)
 
     page.on_route_change = route_change
+
+    def platform_brightness_change(e: ft.PlatformBrightnessChangeEvent):
+        # The OS switched light/dark while a signed-out screen is up: repaint
+        # it in place rather than rebuilding, so nothing typed is lost. Set
+        # from the event, since Flet doesn't promise the property is already
+        # updated when the handler runs.
+        page.platform_brightness = e.brightness
+        if api.token is None and match_signed_out_theme(page, signed_in=False):
+            page.update()
+
+    page.on_platform_brightness_change = platform_brightness_change
 
     def reload_views():
         # Re-render only the screen the user is looking at, in the new language,
@@ -711,12 +716,11 @@ async def main(page: ft.Page):
     page.on_app_lifecycle_state_change = refresh_lang_on_resume
 
     if app_update.controller() is not None:
-        page.run_task(announce_update, page, api)  # background: never blocks first paint
+        page.run_task(announce_update, page)  # background: never blocks first paint
 
-    page.run_task(prewarm_views)
+    page.run_task(prewarm_views, page)
 
     # restore a previous session so refreshes/restarts don't log the user out
-    saved = await secure_storage.get(TOKEN_KEY)
     if saved:
         api.token = saved
         try:

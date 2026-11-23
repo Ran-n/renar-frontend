@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 20:15:32.333588
-Revised: 2026/11/10 11:04:48.676670
+Revised: 2026/11/22 03:03:53.646838
 
 Full user-journey E2E test: register -> log in -> search Explore -> add a
 title -> rate it -> sign out -> log back in, driving the real Flet web
@@ -61,10 +61,12 @@ def test_register_add_rate_and_sign_out_journey(page, live_web_with_tmdb, live_b
     # ---------- register ----------
     page.mouse.click(639, 614)  # "add person" icon below the login button
     page.wait_for_timeout(1000)
-    _fill(page, 639, 395, USERNAME)
-    _fill(page, 639, 453, f"{USERNAME}@example.com")
-    _fill(page, 639, 511, PASSWORD)
-    page.mouse.click(639, 589)  # Register
+    _fill(page, 639, 371, USERNAME)
+    _fill(page, 639, 428, f"{USERNAME}@example.com")
+    _fill(page, 639, 486, PASSWORD)
+    page.mouse.click(500, 541)  # "I'm 14 or older and I accept the Terms…" box
+    page.wait_for_timeout(500)
+    page.mouse.click(639, 614)  # Register
     page.wait_for_timeout(2000)
 
     login_r = httpx.post(f"{live_backend}/auth/login", data={"username": USERNAME, "password": PASSWORD}, timeout=10)

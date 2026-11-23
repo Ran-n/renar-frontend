@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:42:04.817960
-Revised: 2026/08/19 12:15:25.824067
+Revised: 2026/11/23 16:29:24.475616
 
 ApiClient exercised against a real, running renar-backend (see
 tests/integration/conftest.py) instead of a mocked transport — catches
@@ -44,7 +44,12 @@ class TestAuth:
     def test_register_duplicate_username_raises(self, api_client, live_backend):
         username = register_and_login(api_client, live_backend)
         with pytest.raises(ApiError) as exc_info:
-            api_client.register(username=username, email=f"{uuid.uuid4().hex}@example.com", password=TEST_PASSWORD)
+            api_client.register(
+                username=username,
+                email=f"{uuid.uuid4().hex}@example.com",
+                password=TEST_PASSWORD,
+                accepts_terms=True,
+            )
         assert exc_info.value.status_code in (400, 409)
 
     def test_me_without_login_raises_401(self, api_client):

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/08/27 00:00:00.000000
+Revised: 2026/11/22 01:52:36.985565
 
 Tests for views/auth/auth_views.py.
 
@@ -694,14 +694,22 @@ class TestRegisterView:
     def _get_invite_code(self, view) -> ft.TextField:
         return self._get_form(view).controls[7]
 
-    def _get_error(self, view) -> ft.Text:
+    def _get_consent(self, view) -> ft.Row:
         return self._get_form(view).controls[10]
 
+    def _get_error(self, view) -> ft.Text:
+        return self._get_form(view).controls[11]
+
     def _get_register_button(self, view):
-        return self._get_form(view).controls[12].controls[0]
+        return self._get_form(view).controls[13].controls[0]
 
     def _get_back_button(self, view):
-        return self._get_form(view).controls[13]
+        return self._get_form(view).controls[14]
+
+    def _tick(self, view, value: bool = True) -> None:
+        checkbox = self._get_consent(view).controls[0]
+        checkbox.value = value
+        checkbox.on_change(None)
 
     def test_route_is_register(self):
         view, _, _ = self._build()
@@ -738,6 +746,7 @@ class TestRegisterView:
         self._get_username(view).value = "alice"
         self._get_email(view).value = "a@example.com"
         self._get_password(view).value = "password1"
+        self._tick(view)
         asyncio.run(self._get_register_button(view).on_click(None))
         assert self._get_error(view).visible is True
 
@@ -751,6 +760,7 @@ class TestRegisterView:
         self._get_username(view).value = "alice"
         self._get_email(view).value = "a@example.com"
         self._get_password(view).value = "password1"
+        self._tick(view)
         asyncio.run(self._get_register_button(view).on_click(None))
         assert "/confirm-email" in navigated
 
@@ -779,6 +789,7 @@ class TestRegisterView:
         self._get_username(view).value = "alice"
         self._get_email(view).value = "a@example.com"
         self._get_password(view).value = "password1"
+        self._tick(view)
         asyncio.run(self._get_register_button(view).on_click(None))
 
         api.login.assert_called_once()
@@ -793,6 +804,7 @@ class TestRegisterView:
         self._get_username(view).value = "alice"
         self._get_email(view).value = "a@example.com"
         self._get_password(view).value = "password1"
+        self._tick(view)
         asyncio.run(self._get_register_button(view).on_click(None))
         assert "Username taken" in self._get_error(view).value
 
@@ -805,6 +817,7 @@ class TestRegisterView:
         self._get_username(view).value = "alice"
         self._get_email(view).value = "a@example.com"
         self._get_password(view).value = "password1"
+        self._tick(view)
         asyncio.run(self._get_register_button(view).on_click(None))
         error = self._get_error(view)
         assert error.visible is True
@@ -886,6 +899,7 @@ class TestRegisterView:
         self._get_username(view).value = "alice"
         self._get_email(view).value = "a@example.com"
         self._get_password(view).value = "password1"
+        self._tick(view)
         asyncio.run(self._get_register_button(view).on_click(None))
         assert self._get_error(view).visible is True
 
@@ -893,3 +907,87 @@ class TestRegisterView:
         view, _, _ = self._build()
         outer_stack = view.controls[0]
         assert len(outer_stack.controls) == 2
+
+    def test_consent_starts_unticked_and_register_disabled(self):
+        view, _, _ = self._build()
+        checkbox, label = self._get_consent(view).controls
+        assert checkbox.value is False
+        button = self._get_register_button(view)
+        assert button.disabled is True and button.opacity == 0.5
+        assert [span.text for span in label.spans] == [
+            "I'm 14 or older and I accept the ",
+            "Terms of Service",
+            " and the ",
+            "Privacy Policy",
+        ]
+
+    def test_ticking_consent_enables_register_and_unticking_disables_it(self):
+        view, _, _ = self._build()
+        button = self._get_register_button(view)
+        self._tick(view)
+        assert button.disabled is False and button.opacity == 1
+        self._tick(view, False)
+        assert button.disabled is True
+
+    def test_consent_links_open_the_terms_and_privacy_pages(self, monkeypatch):
+        opened = []
+        monkeypatch.setattr("views.auth.consent_field.open_url", lambda page, url: opened.append(url))
+        view, _, _ = self._build()
+        spans = self._get_consent(view).controls[1].spans
+        spans[1].on_click(None)
+        spans[3].on_click(None)
+        assert opened == ["https://renar.app/terms/", "https://renar.app/privacy/"]
+
+    def test_register_without_consent_shows_error_and_sends_nothing(self):
+        view, _, api = self._build()
+        self._get_username(view).value = "alice"
+        self._get_email(view).value = "a@example.com"
+        self._get_password(view).value = "password1"
+        asyncio.run(self._get_register_button(view).on_click(None))
+        error = self._get_error(view)
+        assert error.visible is True
+        assert "Tick the box" in error.value
+        api.register.assert_not_called()
+
+    def test_register_sends_the_consent(self):
+        view, _, api = self._build()
+        self._get_username(view).value = "alice"
+        self._get_email(view).value = "a@example.com"
+        self._get_password(view).value = "password1"
+        self._tick(view)
+        asyncio.run(self._get_register_button(view).on_click(None))
+        assert api.register.call_args.args[-1] is True
+
+    def test_consent_is_not_saved_in_the_draft(self):
+        page = FakePage()
+        page.run_task = lambda fn, *a, **k: None
+        view = register_view(page, make_api())
+        self._tick(view)
+        rebuilt = register_view(page, make_api())
+        assert self._get_consent(rebuilt).controls[0].value is False
+
+    def test_closed_registration_keeps_register_disabled_after_ticking(self):
+        tasks: list = []
+        page = FakePage()
+        page.run_task = lambda fn, *a, **k: tasks.append((fn, a, k))
+        api = make_api()
+        api.registration_status.return_value = {"registration_open": False}
+        view = register_view(page, api)
+        fn, a, k = tasks[0]
+        asyncio.run(fn(*a, **k))
+        self._tick(view)
+        assert self._get_register_button(view).disabled is True
+        assert self._get_consent(view).controls[0].disabled is True
+
+    def test_consent_links_follow_the_app_language(self, monkeypatch):
+        opened = []
+        monkeypatch.setattr("views.auth.consent_field.open_url", lambda page, url: opened.append(url))
+        page = FakePage()
+        page.run_task = lambda fn, *a, **k: None
+        page._renar_lang = "es"
+        view = register_view(page, make_api())
+        spans = self._get_consent(view).controls[1].spans
+        assert spans[0].text == "Tengo 14 años o más y acepto los "
+        spans[1].on_click(None)
+        spans[3].on_click(None)
+        assert opened == ["https://renar.app/es/terms/", "https://renar.app/es/privacy/"]

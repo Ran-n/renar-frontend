@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/15 11:12:22.048321
+Revised: 2026/11/22 01:52:37.216853
 
 Tests for views/profile/legal_view.py.
 """
@@ -121,6 +121,22 @@ class TestPolicyLinks:
         row = _policy_rows(legal_view(page, MagicMock(spec=ApiClient)))[index]
         assert isinstance(row, ft.Container)
         assert label in _row_texts(row)
+        with patch("views.profile.legal_view.open_url") as opened:
+            row.on_click(None)
+        opened.assert_called_once_with(page, url)
+
+    @pytest.mark.parametrize(
+        ("lang", "index", "url"),
+        [
+            ("es", 0, "https://renar.app/es/privacy/"),
+            ("es", 1, "https://renar.app/es/terms/"),
+            ("gl", 1, "https://renar.app/terms/"),
+        ],
+    )
+    def test_rows_open_the_page_in_the_app_language_when_translated(self, lang, index, url):
+        page = fake_page()
+        page._renar_lang = lang
+        row = _policy_rows(legal_view(page, MagicMock(spec=ApiClient)))[index]
         with patch("views.profile.legal_view.open_url") as opened:
             row.on_click(None)
         opened.assert_called_once_with(page, url)

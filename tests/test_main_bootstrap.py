@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/11/15 14:45:03.836769
+Revised: 2026/11/23 15:27:09.409339
 
 Tests for main.py — the Flet app entry point.
 
@@ -39,6 +39,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
 import main as main_mod
+import pytest
 from main import _view
 
 
@@ -53,7 +54,7 @@ class FakePage:
         self.web = False
         self.platform = platform
         self.platform_brightness = ft.Brightness.DARK
-        self.window = SimpleNamespace(width=0, height=0, destroy=AsyncMock())
+        self.window = SimpleNamespace(width=0, height=0, destroy=AsyncMock(), parent=None)
         self.route = "/home"
         self.views = []
         self.update = MagicMock()
@@ -990,45 +991,48 @@ class TestStartupUpdateCheck:
         assert main_mod.announce_update not in scheduled
 
 
-def _announce(release, announced=None, token="t"):
+def _announce(release, dismissed=None):
+    import views.update_banner as banner_mod
+
     page = FakePage(platform=ft.PagePlatform.ANDROID)
     ctl = MagicMock()
     ctl.check.return_value = release
-    prefs = MagicMock(get=AsyncMock(return_value=announced), set=AsyncMock())
-    notify = MagicMock()
+    prefs = MagicMock(get=AsyncMock(return_value=dismissed), set=AsyncMock())
     with (
         patch.object(main_mod.app_update, "controller", return_value=ctl),
         patch.object(main_mod.ft, "SharedPreferences", return_value=prefs),
-        patch.object(main_mod, "make_notifier", return_value=notify),
+        patch.object(banner_mod, "show_update_banner") as show,
     ):
-        asyncio.run(main_mod.announce_update(page, SimpleNamespace(token=token)))
-    return ctl, prefs, notify, page
+        asyncio.run(main_mod.announce_update(page))
+    return ctl, prefs, show, page
 
 
 class TestAnnounceUpdate:
-    def test_new_version_shows_snackbar_once_and_persists(self):
-        ctl, prefs, notify, page = _announce({"version": "0.23.0"})
+    def test_new_version_shows_banner_without_marking_it_seen(self):
+        ctl, prefs, show, page = _announce({"version": "0.23.0"})
         ctl.cleanup.assert_called_once()
-        prefs.set.assert_awaited_once_with("update_announced_version", "0.23.0")
-        notify.assert_called_once()
-        assert notify.call_args.args[0] == "Renar 0.23.0 is available"
-        assert notify.call_args.kwargs["action"] == "Update"
-        notify.call_args.kwargs["on_action"](None)
-        page.navigate.assert_called_once_with("/profile")
+        show.assert_called_once()
+        prefs.set.assert_not_awaited()  # only closing it with ✕ does
 
-    def test_already_announced_version_is_silent(self):
-        _, prefs, notify, _page = _announce({"version": "0.23.0"}, announced="0.23.0")
-        notify.assert_not_called()
+    def test_closing_the_banner_remembers_the_version(self):
+        _, prefs, show, page = _announce({"version": "0.23.0"})
+        on_dismiss = show.call_args.args[3]
+        on_dismiss("0.23.0")
+        page.run_task.assert_called_once_with(prefs.set, "update_announced_version", "0.23.0")
+
+    def test_closed_version_is_silent(self):
+        _, prefs, show, _page = _announce({"version": "0.23.0"}, dismissed="0.23.0")
+        show.assert_not_called()
         prefs.set.assert_not_awaited()
 
-    def test_no_update_is_silent_but_still_cleans_up(self):
-        ctl, _, notify, _page = _announce(None)
-        ctl.cleanup.assert_called_once()
-        notify.assert_not_called()
+    def test_newer_version_than_the_closed_one_shows_again(self):
+        _, _, show, _page = _announce({"version": "0.24.0"}, dismissed="0.23.0")
+        show.assert_called_once()
 
-    def test_signed_out_snackbar_has_no_action(self):
-        _, _, notify, _page = _announce({"version": "0.23.0"}, token=None)
-        assert notify.call_args.kwargs["action"] is None
+    def test_no_update_is_silent_but_still_cleans_up(self):
+        ctl, _, show, _page = _announce(None)
+        ctl.cleanup.assert_called_once()
+        show.assert_not_called()
 
 
 class TestEventReloadsView:
@@ -1054,39 +1058,92 @@ class TestEventReloadsView:
 
 
 class TestPrewarmViews:
-    def test_imports_every_registered_view_module_once(self):
-        with (
-            patch.object(main_mod, "_VIEW_MODULES", ["views.a", "views.b", "views.a"]),
-            patch.object(main_mod.importlib, "import_module") as import_module,
-            patch.object(main_mod.time, "sleep"),
-        ):
-            main_mod._import_views()
-        assert [c.args[0] for c in import_module.call_args_list] == ["views.a", "views.b"]
-
-    def test_a_module_that_fails_to_import_does_not_stop_the_rest(self, caplog):
-        def fake_import(name):
-            if name == "views.bad":
-                raise ImportError("boom")
-
-        with (
-            patch.object(main_mod, "_VIEW_MODULES", ["views.bad", "views.good"]),
-            patch.object(main_mod.importlib, "import_module", side_effect=fake_import) as import_module,
-            patch.object(main_mod.time, "sleep"),
-            caplog.at_level("WARNING"),
-        ):
-            main_mod._import_views()
-        assert import_module.call_count == 2
-        assert "could not pre-import views.bad" in caplog.text
-
     def test_every_real_view_module_is_registered(self):
-        assert "views.library.library_view" in main_mod._VIEW_MODULES
-        assert "views.title.title_view" in main_mod._VIEW_MODULES
+        assert "views.library.library_view" in main_mod.VIEW_MODULES
+        assert "views.title.title_view" in main_mod.VIEW_MODULES
 
     def test_waits_before_importing_off_the_loop(self):
+        page = FakePage()
         with (
             patch.object(main_mod.asyncio, "sleep", new=AsyncMock()) as sleep,
             patch.object(main_mod.asyncio, "to_thread", new=AsyncMock()) as to_thread,
         ):
-            asyncio.run(main_mod.prewarm_views())
+            asyncio.run(main_mod.prewarm_views(page))
         sleep.assert_awaited_once_with(main_mod._PREWARM_DELAY_S)
-        to_thread.assert_awaited_once_with(main_mod._import_views)
+        to_thread.assert_awaited_once_with(
+            main_mod.prewarm.load_screens, main_mod.VIEW_MODULES, main_mod.frame_sets_for(page)
+        )
+
+
+class TestSignedOutTheme:
+    """route_change and the OS brightness handler hand the theme to
+    themes.match_signed_out_theme (tested in test_themes.py) at the right
+    moments."""
+
+    @pytest.mark.parametrize("saved_token", [None, "tok"])
+    def test_splash_matches_before_it_is_repainted(self, saved_token):
+        """A light sign-in screen must not be preceded by a dark splash."""
+        page = FakePage()
+        order = []
+        page.update.side_effect = lambda *_: order.append("paint")
+
+        def match(_page, signed_in):
+            order.append(("match", signed_in))
+            return False
+
+        with patch.object(main_mod, "match_signed_out_theme", side_effect=match):
+            _run_main_with_stub_views(page, saved_token=saved_token)
+        # first paint is the cached splash, before anything is awaited
+        assert order[:3] == ["paint", ("match", bool(saved_token)), "paint"]
+
+    def test_web_ignores_the_servers_splash_cache(self):
+        """On web the file belongs to whichever visitor came last."""
+        page = FakePage()
+        page.web = True
+        page.platform_brightness = ft.Brightness.LIGHT
+        _run_main_with_stub_views(page, saved_token=None)
+        assert page.theme_mode == ft.ThemeMode.LIGHT
+
+    def test_signed_out_route_matches_before_building(self):
+        page = FakePage()
+        _run_main_with_stub_views(page, saved_token=None)
+        with patch.object(main_mod, "match_signed_out_theme", return_value=False) as match:
+            page.route = "/register"
+            page.on_route_change(None)
+        match.assert_called_once_with(page, signed_in=False)
+
+    def test_signed_in_route_matches_as_signed_in(self):
+        page = FakePage()
+        _run_main_with_stub_views(page, saved_token="tok")
+        with patch.object(main_mod, "match_signed_out_theme", return_value=False) as match:
+            page.route = "/library"
+            page.on_route_change(None)
+        match.assert_called_once_with(page, signed_in=True)
+
+    def test_os_switch_while_signed_out_repaints(self):
+        page = FakePage()
+        _run_main_with_stub_views(page, saved_token=None)
+        page.update.reset_mock()
+        event = SimpleNamespace(brightness=ft.Brightness.LIGHT)
+        with patch.object(main_mod, "match_signed_out_theme", return_value=True) as match:
+            page.on_platform_brightness_change(event)
+        assert page.platform_brightness == ft.Brightness.LIGHT
+        match.assert_called_once_with(page, signed_in=False)
+        page.update.assert_called_once()
+
+    def test_os_switch_without_a_theme_change_does_not_repaint(self):
+        page = FakePage()
+        _run_main_with_stub_views(page, saved_token=None)
+        page.update.reset_mock()
+        with patch.object(main_mod, "match_signed_out_theme", return_value=False):
+            page.on_platform_brightness_change(SimpleNamespace(brightness=ft.Brightness.DARK))
+        page.update.assert_not_called()
+
+    def test_os_switch_while_signed_in_is_ignored(self):
+        page = FakePage()
+        _run_main_with_stub_views(page, saved_token="tok")
+        page.update.reset_mock()
+        with patch.object(main_mod, "match_signed_out_theme") as match:
+            page.on_platform_brightness_change(SimpleNamespace(brightness=ft.Brightness.LIGHT))
+        match.assert_not_called()
+        page.update.assert_not_called()

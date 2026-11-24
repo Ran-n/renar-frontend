@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/11/23 15:27:08.818264
+Revised: 2026/11/24 10:11:56.207586
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -531,12 +531,13 @@ async def main(page: ft.Page):
 
     page.on_route_change = route_change
 
-    def platform_brightness_change(e: ft.PlatformBrightnessChangeEvent):
+    def platform_brightness_change(e: ft.ControlEvent):
         # The OS switched light/dark while a signed-out screen is up: repaint
         # it in place rather than rebuilding, so nothing typed is lost. Set
         # from the event, since Flet doesn't promise the property is already
-        # updated when the handler runs.
-        page.platform_brightness = e.brightness
+        # updated when the handler runs. The value is the event's plain data:
+        # flet 1.1 documents a PlatformBrightnessChangeEvent but never sends one.
+        page.platform_brightness = ft.Brightness(e.data)
         if api.token is None and match_signed_out_theme(page, signed_in=False):
             page.update()
 

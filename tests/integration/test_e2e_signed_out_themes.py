@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/23 00:09:00.683621
-Revised: 2026/11/23 13:12:45.323966
+Revised: 2026/11/24 10:11:56.370002
 
 The signed-out screens (sign in, create account, confirm e-mail opened
 without an account) in both looks, in the real web app. Before sign-in
@@ -85,6 +85,17 @@ def test_confirm_email_follows_the_os_scheme(scheme_page, live_web):
     scheme, page = scheme_page
     _open(page, f"{live_web}/confirm-email")
     _check_look(page, scheme, "confirm e-mail", CONFIRM_BOX)
+
+
+def test_a_switch_while_signed_out_repaints_the_screen(scheme_page, live_web):
+    scheme, page = scheme_page
+    other = "dark" if scheme == "light" else "light"
+    _open(page, live_web)
+    _check_look(page, scheme, "sign in")
+    for wanted in (other, scheme):
+        page.emulate_media(color_scheme=wanted)
+        page.wait_for_timeout(1500)
+        _check_look(page, wanted, f"sign in, switched to {wanted},")
 
 
 def test_signed_out_screens_follow_the_os_scheme(scheme_page, live_web):

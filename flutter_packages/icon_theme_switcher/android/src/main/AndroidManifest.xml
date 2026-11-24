@@ -7,21 +7,38 @@
           Legacy activity-alias icon swap: works on every launcher (unlike the
           Android 13+ themed/monochrome icon, which only Pixel-style launchers
           read). The host app's real MainActivity is disabled as a launcher
-          entry point (it has no icon of its own once this merges); both
-          aliases below target it instead, and IconThemeSwitcherPlugin
-          enables exactly one / disables the other at runtime based on the
-          system's light/dark mode. Launching a disabled activity via an
-          enabled alias that targets it is standard, explicitly-supported
-          Android behavior.
+          entry point (it has no icon of its own once this merges), and
+          IconThemeSwitcherPlugin enables exactly one / disables the other of
+          the two icon aliases below at runtime, based on the system's
+          light/dark mode. Launching a disabled activity via an enabled alias
+          that targets it is standard, explicitly-supported Android behavior.
+
+          The icon aliases don't target MainActivity themselves: Android
+          finishes whatever was opened through an alias being disabled, which
+          closed the app at every swap. They open IconLaunchActivity, which
+          opens AppEntry, and nothing disables that one.
         -->
         <activity
             android:name="${applicationId}.MainActivity"
             android:enabled="false"
             tools:node="merge" />
 
+        <activity
+            android:name="com.breren.icon_theme_switcher.IconLaunchActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <activity-alias
+            android:name="com.breren.icon_theme_switcher.AppEntry"
+            android:targetActivity="${applicationId}.MainActivity"
+            android:exported="false" />
+
         <activity-alias
             android:name="com.breren.icon_theme_switcher.IconAliasLight"
-            android:targetActivity="${applicationId}.MainActivity"
+            android:targetActivity="com.breren.icon_theme_switcher.IconLaunchActivity"
             android:icon="@mipmap/ic_launcher_light"
             android:roundIcon="@mipmap/ic_launcher_light"
             android:enabled="false"
@@ -38,7 +55,7 @@
              a device that never launches the app keeps seeing this one. -->
         <activity-alias
             android:name="com.breren.icon_theme_switcher.IconAliasDark"
-            android:targetActivity="${applicationId}.MainActivity"
+            android:targetActivity="com.breren.icon_theme_switcher.IconLaunchActivity"
             android:icon="@mipmap/ic_launcher_dark"
             android:roundIcon="@mipmap/ic_launcher_dark"
             android:enabled="true"

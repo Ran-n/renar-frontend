@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/11/24 09:41:50.255857 )
+[//]: # (+ Revised: 	2026/11/24 10:11:55.872178 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- On Android the app closed itself a few seconds after its first start on a
+  device in light mode, and whenever the device switched between light and
+  dark while the app was open
+- Switching the device between light and dark with the app open replaced it
+  with an error page (since 0.25.0); the sign-in screens now follow the switch
 
 ## [0.25.1] - 2026-11-24
 

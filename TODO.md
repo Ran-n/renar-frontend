@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/09 11:43:55.422000 )
-[//]: # (+ Revised: 	2026/11/23 16:25:54.056551 )
+[//]: # (+ Revised: 	2026/11/24 10:11:55.790435 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # TODO
@@ -25,7 +25,7 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **3** | **50** |
+| **3** | **51** |
 
 Next item number: 41
 
@@ -121,17 +121,12 @@ publicación". Still needed, in this order:
    Renar has no chat, so re-answer the chat-moderation question No.
    Reporting comments, reviews and profiles is built too, if a question
    asks about reporting.
-3. Redeploy the site (`landing/`, Cloudflare Pages project `renar-site`)
-   together with the backend release that carries blocking, not before, so
-   the policy doesn't describe a feature prod doesn't have. Three things
-   wait in `landing/` since 2026-11-15: the privacy page's "Blocks and
-   reports" paragraph (the live <https://renar.app/privacy/> is still the
-   14 November one), the new Terms page `landing/terms/index.html`
-   (generated from renar-backend's `docs/terms-of-service.md`; set its
-   "Last updated" date, in both files, to the day it goes live), and the
-   home page's footer links to both. The app's Profile → Legal → Terms of
-   Service row already opens <https://renar.app/terms/>, so don't release
-   an app build before that page is live. Then check both URLs answer 200.
+3. Done 2026-11-23: the legal pages are live (<https://renar.app/privacy/>,
+   `/terms/`, `/es/privacy/`, `/es/terms/`, dated that day) and prod runs the
+   backend they describe (0.24.0). The home page `landing/index.html` was left
+   out because it still says `[CONTACT EMAIL]`: `renar.app/` redirects to
+   `/privacy/` until it has a real address. Once it does, deploy it with the
+   rest (Cloudflare Pages project `renar-site`).
 4. Build with `uv run build aab`, upload it to a **closed test** track, add
    at least 12 testers' Gmail addresses, and send the changes for review
    from "Resumen de publicación".

@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/11/24 10:11:55.626512
+Revised: 2026/11/24 10:11:55.626512
+
+The launcher icons of flutter_packages/icon_theme_switcher: swapping them
+must never close the app.
+"""
+
+import re
+from pathlib import Path
+from xml.etree import ElementTree
+
+_ANDROID = Path(__file__).resolve().parents[1] / "flutter_packages" / "icon_theme_switcher" / "android" / "src" / "main"
+_KOTLIN = _ANDROID / "kotlin" / "com" / "breren" / "icon_theme_switcher"
+_NS = "{http://schemas.android.com/apk/res/android}"
+_PACKAGE = "com.breren.icon_theme_switcher."
+
+
+def _application() -> ElementTree.Element:
+    application = ElementTree.parse(_ANDROID / "AndroidManifest.xml").getroot().find("application")
+    assert application is not None
+    return application
+
+
+def _aliases() -> dict[str, ElementTree.Element]:
+    return {alias.get(f"{_NS}name", ""): alias for alias in _application().iter("activity-alias")}
+
+
+def _swapped() -> set[str]:
+    plugin = (_KOTLIN / "IconThemeSwitcherPlugin.kt").read_text(encoding="utf-8")
+    return set(re.findall(r'ComponentName\(pkg, "([^"]+)"\)', plugin))
+
+
+def test_the_icons_shown_by_a_launcher_are_exactly_the_swapped_aliases():
+    icons = {name for name, alias in _aliases().items() if alias.find("intent-filter") is not None}
+    assert icons == _swapped() == {f"{_PACKAGE}IconAliasLight", f"{_PACKAGE}IconAliasDark"}
+
+
+def test_no_icon_opens_the_app_itself():
+    """Android finishes what was opened through an alias being disabled."""
+    for name in _swapped():
+        assert _aliases()[name].get(f"{_NS}targetActivity") == f"{_PACKAGE}IconLaunchActivity"
+
+
+def test_the_app_is_opened_through_an_entry_nothing_disables():
+    launch = (_KOTLIN / "IconLaunchActivity.kt").read_text(encoding="utf-8")
+    entry = re.search(r'setClassName\(packageName, "([^"]+)"\)', launch)
+    assert entry is not None
+    alias = _aliases()[entry.group(1)]
+    assert entry.group(1) not in _swapped()
+    assert alias.get(f"{_NS}targetActivity") == "${applicationId}.MainActivity"
+    assert alias.get(f"{_NS}enabled") is None
+
+
+def test_the_launch_step_is_never_seen():
+    activity = next(
+        a for a in _application().iter("activity") if a.get(f"{_NS}name") == f"{_PACKAGE}IconLaunchActivity"
+    )
+    assert activity.get(f"{_NS}theme") == "@android:style/Theme.NoDisplay"
+    assert activity.get(f"{_NS}excludeFromRecents") == "true"
+    assert activity.get(f"{_NS}exported") == "false"

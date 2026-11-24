@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/14 16:40:50.486066 )
-[//]: # (+ Revised: 	2026/11/23 16:25:54.157270 )
+[//]: # (+ Revised: 	2026/11/24 10:11:55.710886 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -14,9 +14,9 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **3** | **50** |
+| **3** | **51** |
 
-Next backlog number: 51
+Next backlog number: 52
 
 ## Index
 
@@ -70,6 +70,7 @@ Next backlog number: 51
 - [B48. Name the license version everywhere and give CONTRIBUTING.md its header](#b48-name-the-license-version-everywhere-and-give-contributingmd-its-header)
 - [B49. Rewrite the README in the landing-page layout](#b49-rewrite-the-readme-in-the-landing-page-layout)
 - [B50. Add the user guide and the development guide](#b50-add-the-user-guide-and-the-development-guide)
+- [B51. Paint the same background after a light/dark switch as after a cold start](#b51-paint-the-same-background-after-a-lightdark-switch-as-after-a-cold-start)
 
 ## Using the backlog
 
@@ -515,6 +516,13 @@ deployed. Domain split decided 2026-09-03 (see `docs/design-decisions.md`):
 `renar.app` root serves the static marketing landing page (`landing/`),
 `app.renar.app` serves this build, pointed at the production backend, not
 localhost — blocked on the HTTPS item in the backend backlog.
+
+`serve_web.py` forces CanvasKit because skwasm locks the page up in Chrome and
+Edge (0.25.1, `docs/design-decisions.md`): pass the same choice to
+`flet build web`. Both engines load from Google's CDN (`www.gstatic.com`)
+unless `no_cdn` is set, which tells Google each visitor's address: serve the
+copy in `flet_web` instead before this goes public, or name Google in the
+privacy policy.
 
 ## B20. Marketing landing page (`landing/`) not deployed
 
@@ -1078,3 +1086,17 @@ URLs for every forge, repository layout, release steps), each opening with a lin
 - Troubleshooting rows from real failure cases: images not loading (WebGL, CORS; project memory), Android
   cleartext, stale `uv run app` processes.
 - With B49 or right after it.
+
+## B51. Paint the same background after a light/dark switch as after a cold start
+
+**Added:** 2026-11-24 · Area: Themes
+**Why:** on a dark device a cold start paints the sign-in screen with the theme's seeded surface (#17130b), but
+switching the device to dark with the app open paints it #282828 (`GRUVBOX_MEDIUM["bg0"]`); going on to Create
+account is #17130b again. `show_theme()` sets `page.bgcolor`, which Flet applies to the view on screen at that
+moment, while every other view paints the theme's surface.
+**Goal:** a screen has the same background however the theme came to be on it.
+
+### Notes
+- `branding/themes.py` `show_theme`; the same happens when a theme is picked in Appearance.
+- Either give every View `bgcolor=page.bgcolor` (one helper) or stop setting it and let the surface colour rule;
+  `tests/integration/test_e2e_signup_consent.py` pins the surface colours.

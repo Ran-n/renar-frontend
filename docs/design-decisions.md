@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/11/24 09:15:47.370747 )
+[//]: # (+ Revised: 	2026/11/24 10:11:56.122918 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -848,6 +848,22 @@ read back by `api_client.build_channel()` (`"source"` when unstamped).
 **Why:** a Play (`aab`) install must only ever update through Play, and at
 runtime there is no way to tell an `aab` install from a sideloaded `apk` one.
 The stamp is what lets the in-app updater run only on sideloaded builds.
+
+### The Android launcher icons open the app through a separate entry
+
+`flutter_packages/icon_theme_switcher` has a light and a dark launcher icon
+(`activity-alias`) and keeps enabled the one that matches the device. Both
+open `IconLaunchActivity`, which draws nothing, opens the `AppEntry` alias of
+`MainActivity` and ends.
+
+**Why:** Android finishes every activity that was opened through an alias
+being disabled (`wm_finish_activity … disabled-package`, about 10 s after the
+swap; `DONT_KILL_APP` only spares the process). With the icons targeting
+`MainActivity`, as they did up to 0.25.1, the app closed itself after the first
+start on a device in light mode and at every switch between light and dark.
+`AppEntry` is never disabled, so nothing closes. `tests/test_icon_theme_switcher.py`
+checks the manifest for it; the behaviour itself needs a device: install, start
+in light mode, switch modes with the app open, and it must stay open.
 
 ### The Android package name is `app.renar`
 

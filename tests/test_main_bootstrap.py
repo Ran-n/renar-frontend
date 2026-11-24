@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/11/23 15:27:09.409339
+Revised: 2026/11/24 10:11:56.290806
 
 Tests for main.py — the Flet app entry point.
 
@@ -1075,6 +1075,11 @@ class TestPrewarmViews:
         )
 
 
+def _brightness_event(value: str) -> ft.ControlEvent:
+    """As Flet sends it: the value is the plain data, with no field of its own."""
+    return ft.ControlEvent(control=MagicMock(), name="platform_brightness_change", data=value)
+
+
 class TestSignedOutTheme:
     """route_change and the OS brightness handler hand the theme to
     themes.match_signed_out_theme (tested in test_themes.py) at the right
@@ -1124,7 +1129,7 @@ class TestSignedOutTheme:
         page = FakePage()
         _run_main_with_stub_views(page, saved_token=None)
         page.update.reset_mock()
-        event = SimpleNamespace(brightness=ft.Brightness.LIGHT)
+        event = _brightness_event("light")
         with patch.object(main_mod, "match_signed_out_theme", return_value=True) as match:
             page.on_platform_brightness_change(event)
         assert page.platform_brightness == ft.Brightness.LIGHT
@@ -1136,7 +1141,7 @@ class TestSignedOutTheme:
         _run_main_with_stub_views(page, saved_token=None)
         page.update.reset_mock()
         with patch.object(main_mod, "match_signed_out_theme", return_value=False):
-            page.on_platform_brightness_change(SimpleNamespace(brightness=ft.Brightness.DARK))
+            page.on_platform_brightness_change(_brightness_event("dark"))
         page.update.assert_not_called()
 
     def test_os_switch_while_signed_in_is_ignored(self):
@@ -1144,6 +1149,6 @@ class TestSignedOutTheme:
         _run_main_with_stub_views(page, saved_token="tok")
         page.update.reset_mock()
         with patch.object(main_mod, "match_signed_out_theme") as match:
-            page.on_platform_brightness_change(SimpleNamespace(brightness=ft.Brightness.LIGHT))
+            page.on_platform_brightness_change(_brightness_event("light"))
         match.assert_not_called()
         page.update.assert_not_called()

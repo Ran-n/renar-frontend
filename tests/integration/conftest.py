@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:40:13.639899
-Revised: 2026/11/23 15:09:10.830981
+Revised: 2026/11/24 09:15:49.545112
 
 Fixtures for integration tests: a live renar-backend instance (isolated
 Postgres schema, real HTTP) for ApiClient-level tests, and — for `ui`-marked
@@ -29,6 +29,8 @@ from typing import TextIO
 
 import httpx
 import pytest
+
+from .watched_browser import PAGE_DEADLINE_S, WatchedBrowser
 
 _FRONTEND_DIR = Path(__file__).resolve().parents[2]
 _BACKEND_DIR = _FRONTEND_DIR.parent / "renar-backend"
@@ -364,9 +366,22 @@ def browser():
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = WatchedBrowser(p.chromium.launch)
         yield browser
         browser.close()
+
+
+@pytest.fixture(autouse=True)
+def page_deadline(request):
+    """Fail a browser-driven test whose page stops answering, instead of
+    leaving the whole run waiting for it."""
+    if "browser" not in request.fixturenames:
+        yield
+        return
+    with request.getfixturevalue("browser").deadline(PAGE_DEADLINE_S) as ended:
+        yield
+    if ended.is_set():
+        pytest.fail(f"the page was still busy after {PAGE_DEADLINE_S} s, so its browser was ended")
 
 
 @pytest.fixture

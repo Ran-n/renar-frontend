@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 17:09:18.357234
-Revised: 2026/11/15 21:41:38.363867
+Revised: 2026/11/24 09:15:50.870203
 
 Responsiveness budget: using the app with a large library must never hold its
 UI loop for long.
@@ -62,6 +62,17 @@ def _seed_library(api_client) -> None:
             "genres": ["Drama"],
             **({"total_episodes": 24} if is_show else {"rating": 8}),
         })
+
+
+def test_the_page_is_drawn_without_skwasm(page, live_web):
+    """skwasm (Flet's own pick in Chrome) now and then locks the page up for
+    good while laying out text: FreeType used from two threads at once."""
+    scripts = []
+    page.on("request", lambda request: scripts.append(request.url))
+    page.goto(live_web)
+    page.wait_for_function("document.title === 'Renar'", timeout=30000)
+    assert any("canvaskit.js" in url for url in scripts)
+    assert not any("skwasm" in url for url in scripts)
 
 
 def test_large_library_never_holds_the_ui_loop(page, live_web, live_backend, api_client):

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/23 15:00:17.931999
-Revised: 2026/11/23 15:27:19.540877
+Revised: 2026/11/24 08:23:35.478369
 
 Load, in the background, everything the first visit to a screen would import.
 
@@ -34,7 +34,9 @@ DONE_MESSAGE = "screens pre-loaded"
 # Pause between screens, so taps keep getting a turn.
 _PAUSE_S = 0.05
 
-_APP_DIR = Path(__file__).resolve().parent
+# Not resolved: the modules' own `__file__` isn't either, and Android runs the
+# app from /data/user/0, a link to /data/data.
+_APP_DIR = Path(__file__).parent
 _FLET_NAMES = frozenset(ft.__all__)
 
 _started = threading.Lock()

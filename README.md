@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/07 13:28:52.220753 )
-[//]: # (+ Revised: 	2026/11/15 17:10:32.857277 )
+[//]: # (+ Revised: 	2026/11/24 09:15:46.922641 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Renar Frontend
@@ -205,7 +205,8 @@ uv run pytest -m security           # bandit (SAST) + pip-audit (needs network)
 
 Every `ui` test also fails if the app's interface was held up for more than a
 second while it ran, and `tests/integration/test_e2e_responsiveness.py` holds
-the busiest paths of a 120-title library to 400 ms. To see what holds the
+the busiest paths of a 120-title library to 400 ms. A test whose page stops
+answering is ended and fails after 10 minutes. To see what holds the
 interface up while running the app yourself, set `RENAR_STALL_LOG` to a file
 path: each hold of 250 ms or more is appended there (and always logged as a
 warning) with what the app was doing.

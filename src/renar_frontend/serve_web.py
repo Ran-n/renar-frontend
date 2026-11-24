@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.653291
-Revised: 2026/11/23 15:27:19.737338
+Revised: 2026/11/24 09:15:47.904001
 
 Runs the frontend as a FastAPI/uvicorn web server directly, instead of
 `flet run --web` shelling out to the Flet CLI's own web-server subprocess.
@@ -43,7 +43,7 @@ _log = logging.getLogger(__name__)
 
 class CrossOriginIsolationMiddleware(BaseHTTPMiddleware):
     """Flutter's skwasm (multithreaded CanvasKit, WebRenderer.AUTO's default
-    pick) needs SharedArrayBuffer, which browsers only expose to a
+    pick; see web_renderer in run()) needs SharedArrayBuffer, which browsers only expose to a
     cross-origin-isolated page. Without these headers the engine just never
     finishes booting — no console error, the loading spinner spins forever
     (caught driving this headlessly with Playwright for
@@ -84,6 +84,10 @@ def run() -> None:
         assets_dir=str(_PACKAGE_DIR / "assets"),
         upload_dir=str(_PACKAGE_DIR / "uploads"),
         export_asgi_app=True,
+        # Not AUTO: in Chrome and Edge that is skwasm, whose drawing thread
+        # and main thread use the same font data, and now and then the page
+        # locks up for good in FreeType's hinter (see design-decisions.md).
+        web_renderer=ft.WebRenderer.CANVAS_KIT,
     )
     app.add_middleware(AbuseGuardMiddleware)
     app.add_middleware(CrossOriginIsolationMiddleware)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/11/23 15:00:23.030685
+Revised: 2026/11/24 08:23:35.682479
 
 App themes. Gruvbox dark is the default.
 """
@@ -637,9 +637,13 @@ def cache_splash_colors(page: ft.Page) -> Future | None:
 
 
 def _write_splash_cache(path: str, payload: dict) -> None:
+    # Written beside it and swapped in, so an app killed mid-write never
+    # leaves a half-written file behind.
+    partial = path + ".new"
     try:
-        with open(path, "w", encoding="utf-8") as f:
+        with open(partial, "w", encoding="utf-8") as f:
             json.dump(payload, f)
+        os.replace(partial, path)
     except OSError:
         # Non-fatal: the next cold start just falls back to the generic
         # look, exactly as it did before this cache existed.

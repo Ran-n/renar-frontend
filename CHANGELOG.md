@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/11/23 21:09:51.943877 )
+[//]: # (+ Revised: 	2026/11/24 09:15:46.263815 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- On Android the first visit to a screen could still freeze the app:
+  the controls loaded in advance were never loaded there
+- The web version could lock up for good in Chrome and Edge: it is now drawn
+  with CanvasKit, the engine other browsers already used
+- An app closed in the middle of saving the loading screen's colours no
+  longer loses them
 
 ## [0.25.0] - 2026-11-23
 

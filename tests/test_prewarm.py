@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/23 15:00:22.729539
-Revised: 2026/11/23 15:27:09.187455
+Revised: 2026/11/24 08:23:35.983390
 
 prewarm.py: the background load of every screen and of the Flet controls the
 screens use, so no first visit holds the UI loop on an import.
@@ -123,6 +123,30 @@ def test_each_app_module_is_warmed_once_and_others_never():
         prewarm._warm_new_modules(warmed)
     warm.assert_called_once_with("ours", ours)
     assert warmed == {"ours"}
+
+
+def test_the_app_is_recognised_when_it_runs_from_a_linked_folder(tmp_path):
+    """Android: /data/user/0 is a link to /data/data. Modules carry the path
+    they were imported from, not the one it resolves to."""
+    real, link = tmp_path / "real", tmp_path / "link"
+    real.mkdir()
+    (real / "prewarm.py").write_text(Path(prewarm.__file__).read_text(encoding="utf-8"), encoding="utf-8")
+    (real / "some_view.py").write_text("", encoding="utf-8")
+    try:
+        link.symlink_to(real, target_is_directory=True)
+    except OSError:
+        import _winapi  # a junction needs no privilege
+
+        _winapi.CreateJunction(str(real), str(link))
+    script = f"""
+import sys
+sys.path[:0] = [{str(link)!r}, {str(_SRC)!r}]
+import prewarm, some_view
+print(prewarm._is_app_module(some_view))
+"""
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=120, check=False)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "True"
 
 
 def test_after_it_no_screen_has_a_flet_module_left_to_import():

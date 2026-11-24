@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/11/23 15:27:09.505345 )
+[//]: # (+ Revised: 	2026/11/24 09:15:47.370747 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -442,6 +442,11 @@ unnoticed:
   under the splash, which is startup, not a freeze after an action. Every
   run ends with a "UI loop holds" summary of the longest ones, so a hold
   creeping toward the limit is visible before it fails anything.
+- **A page that stops answering fails its test.** Playwright's mouse and
+  keyboard calls have no timeout, so a page caught in an endless loop once
+  held a whole run for seven hours. `tests/integration/watched_browser.py`
+  ends the browser when one test takes over 10 minutes and starts a new one
+  for the next test.
 
 **Logging runs on its own thread (`async_logging.py`).** The first real
 catch of the watchdog under test: an error logged with its traceback from
@@ -520,12 +525,31 @@ forever, with no console error, no crash, just silence. First caught while
 driving the web renderer headlessly with Playwright for
 `tests/integration/test_ui_e2e.py`.
 
+Since 0.25.1 the app no longer uses skwasm (next section), and CanvasKit
+doesn't need these headers. They stay because switching back without them is
+the silent hang above.
+
 **Why `credentialless` instead of `require-corp`:** the backend's
 `/tmdb/image` proxy and TMDB's own CDN are third-party origins that serve
 no `Cross-Origin-Resource-Policy` header, and the images carry no
 credentials. `require-corp` would block them; `credentialless` allows
 no-credentials cross-origin resources while still enabling isolation (and
 therefore `SharedArrayBuffer`) for first-party content.
+
+### The web version is drawn with CanvasKit, never skwasm
+
+`serve_web.py` passes `web_renderer=ft.WebRenderer.CANVAS_KIT`. Flet's own
+pick (`AUTO`) is skwasm in Chrome and Edge and CanvasKit everywhere else.
+
+**Why:** skwasm draws on a second thread, and now and then the page locked up
+for good. A debugger attached to the frozen page (1 run in 5 of
+`test_large_library_never_holds_the_ui_loop`, flet 1.1.2) always found it in
+the same place: `paragraph_layout` → HarfBuzz → `FT_Load_Glyph` →
+`af_glyph_hints_reload`, FreeType's auto-hinter, which must not run on two
+threads at once. Nothing on the Python side was held, so the watchdog
+saw nothing, and the tab had to be closed. CanvasKit draws on the page's only
+thread, and Flet documents it as the faster one at the byte transfers every
+update makes. `test_the_page_is_drawn_without_skwasm` keeps it that way.
 
 ### The frontend's web server runs its own scaled-down anti-abuse guard
 

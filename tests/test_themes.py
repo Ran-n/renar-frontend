@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/30 17:58:03.050976
-Revised: 2026/11/23 15:00:23.223934
+Revised: 2026/11/24 08:23:36.061553
 
 Tests for branding/themes.py's color helpers: _shift's hex blending and
 surface_colors' theme-driven (bgcolor, text_color) pair, used by the
@@ -315,6 +315,19 @@ class TestSplashColorsCaching:
         with patch("builtins.open", side_effect=OSError("disk full")), caplog.at_level("WARNING"):
             cache_splash_colors(page).result()
         assert "could not cache splash colors" in caplog.text
+
+    def test_a_write_cut_short_keeps_the_previous_colors(self):
+        def cut_short(_payload, f):
+            f.write('{"bg":')
+            raise OSError("disk full")
+
+        with tempfile.TemporaryDirectory() as tmpdir, patch.dict(os.environ, {"FLET_APP_STORAGE_DATA": tmpdir}):
+            cache_splash_colors(fake_page("gruvbox")).result()
+            before = cached_splash_colors()
+            with patch("branding.themes.json.dump", side_effect=cut_short):
+                cache_splash_colors(fake_page("nord")).result()
+            assert before is not None
+            assert cached_splash_colors() == before
 
     def test_never_written_on_web(self):
         """The file would be shared by every visitor of the server."""

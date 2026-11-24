@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.841369
-Revised: 2026/08/19 12:27:37.831890
+Revised: 2026/11/24 09:15:48.648138
 
 AbuseGuardMiddleware for the frontend's web server: a scaled-down mirror of
 renar-backend's guard (honeypots + flood/soft-limit throttling), plus
@@ -12,7 +12,9 @@ interval — see _sync_once/_sync_loop).
 """
 
 import asyncio
+from unittest.mock import MagicMock, patch
 
+import flet as ft
 import pytest
 from fastapi import FastAPI
 from starlette.testclient import TestClient
@@ -296,6 +298,21 @@ def test_periodic_sync_failure_leaves_existing_state_untouched(monkeypatch):
     asyncio.run(middleware._sync_once())
 
     assert middleware.permabanned == {"203.0.113.33"}
+
+
+# ---------- web renderer ----------
+
+
+def test_the_web_app_never_uses_the_renderer_that_locks_up():
+    import serve_web
+
+    with (
+        patch.object(serve_web.ft, "run", return_value=MagicMock()) as run,
+        patch.object(serve_web.uvicorn, "run"),
+        patch.object(serve_web.threading, "Thread"),
+    ):
+        serve_web.run()
+    assert run.call_args.kwargs["web_renderer"] is ft.WebRenderer.CANVAS_KIT
 
 
 # ---------- CrossOriginIsolationMiddleware ----------

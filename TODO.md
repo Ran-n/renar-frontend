@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/09 11:43:55.422000 )
-[//]: # (+ Revised: 	2026/11/24 10:11:55.790435 )
+[//]: # (+ Revised: 	2026/11/24 10:57:01.158482 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # TODO
@@ -25,15 +25,17 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **3** | **51** |
+| **5** | **50** |
 
-Next item number: 41
+Next item number: 43
 
 ## Index
 
 - [25. Finish the Play Console setup and start the closed test](#25-finish-the-play-console-setup-and-start-the-closed-test)
 - [32. Verify in-app updates end to end on a real phone](#32-verify-in-app-updates-end-to-end-on-a-real-phone)
 - [39. Complete Profile's About section: build, author, Breren, licenses and links](#39-complete-profiles-about-section-build-author-breren-licenses-and-links)
+- [41. Show the sign-in logo and background of the new look after a light/dark switch](#41-show-the-sign-in-logo-and-background-of-the-new-look-after-a-lightdark-switch)
+- [42. Fail a build that carries the build machine's user name](#42-fail-a-build-that-carries-the-build-machines-user-name)
 
 ## Adding an item
 
@@ -306,3 +308,99 @@ bundled package with its version, license and full notice, and a way to report a
       group is not empty.
 - [ ] The build stops on a package without license text (test).
 - [ ] All new strings in every locale; full unit suite green; lint, format and headers done.
+
+## 41. Show the sign-in logo and background of the new look after a light/dark switch
+
+**Why:** since 0.25.2 a signed-out screen follows a device that switches between light and dark while it's open,
+but two things stay behind (seen on the emulator, 2026-11-24). The logo keeps the other look's drawing
+(`branding.drawing_logo`): the pale mark on cream after a switch to light, the dark mark on grey after a switch to
+dark, where little more than the centre dot can be made out. And the background differs from a cold start's:
+#282828 after a switch to dark, #17130b on a cold start and on Create account after the switch.
+**Goal:** after a switch the sign-in, sign-up and e-mail confirmation screens look exactly as if they had been
+opened in that look.
+
+### Behaviour
+- The logo shows the new look's mark at once; a reveal in progress stops and the resting mark shows.
+- Tap and double-tap after a switch play the new look's frames.
+- The background is the theme's surface, the same on every signed-out screen, however the theme came to be on it.
+- Nothing typed is lost (the screen is not rebuilt).
+- The same holds for a theme picked in Appearance, which uses the same functions.
+
+### Out of scope
+- The About page's light and dark previews, which show a fixed ground each on purpose.
+
+### Implementation
+1. `src/renar_frontend/branding/__init__.py` `interactive_mark`: keep the mark's image and its draw and spin
+   frames on `_InteractiveMark` (`set_look(b64, draw_frames, spin_frames)`: raises `_generation` so a reveal in
+   progress ends, clears `_playing`, sets `img.src`), and read the frames from `self` instead of the closure.
+2. Same file, `drawing_logo`: when `page` is given, register the mark in a weak set next to `_page_logos`.
+3. Same file, `sync_logo_theme`: call `set_look` on every registered mark with the frames for the page's mode (the
+   choice now in `drawing_logo`, moved to one helper both use). Load the frames off the UI loop if they aren't
+   loaded yet: a device only pre-loads its own look's sets (`prewarm.py`, `branding.load_frame_sets`).
+4. `src/renar_frontend/branding/themes.py` `show_theme`: stop the background difference at its source.
+   `page.bgcolor` only reaches the view on screen, while every other view paints the theme's surface colour. Set
+   `page.bgcolor = None` in `show_theme` and `apply_theme`, give each spec's `bgcolor` to the theme's
+   `color_scheme.surface` instead, and have `cache_splash_colors` and the banner colours (`themes.py`, the two
+   readers of `page.bgcolor` / `spec["bgcolor"]`) read the spec. Check every theme on Home, Library and a title in
+   screenshots before and after: where the surface changes, take the spec's colour.
+5. `ruff format` and `ruff check` by hand, `metadata -m` on each edited file.
+
+### Tests
+- `tests/test_branding.py`: a registered mark gets the new look's image and frames; a reveal in progress ends; a
+  mark whose frames aren't loaded yet gets them without blocking.
+- `tests/test_themes.py`: `show_theme` leaves `page.bgcolor` unset; the splash colours are unchanged.
+- `tests/integration/test_e2e_signed_out_themes.py` `test_a_switch_while_signed_out_repaints_the_screen`: the
+  background after the switch equals the one of a page opened in that look, and the logo's area has contrast of at
+  least 3:1 with it.
+- `tests/integration/test_visual.py`: review the baselines the background touches.
+
+### Docs
+- `docs/design-decisions.md`, the signed-out themes section: the logo and background follow too. Changelog:
+  "After a light/dark switch the sign-in screens show the right logo and background".
+
+### Done when
+- [ ] On a device: switch both ways on sign-in and on sign-up; screenshots equal a cold start's in each look.
+- [ ] The whole suite passes.
+
+## 42. Fail a build that carries the build machine's user name
+
+**Why:** every release up to 0.24.1 carried the Windows user folder of the build machine: Python keeps each
+module's source path in its compiled code (`C:\Users\<user>\AppData\Local\Temp\serious_python_temp…`, about 700
+files per APK) and the Flutter library kept the project's path. 0.25.2 has none because it was built by hand from
+a neutral folder with `TMP` and `TEMP` pointing inside it. Nothing makes the next build do the same.
+**Goal:** `uv run build` produces files without the user's name, or fails and says which file has it.
+
+### Behaviour
+- `uv run build <target>` runs with `TMP` and `TEMP` set to the folder named by `RENAR_BUILD_TMP` in `.env`; unset,
+  it stays as today and the check below decides.
+- After the build the output is searched, zips inside zips included, for the user's folder name
+  (`Path.home().name`) in any case. A hit stops the command before `--publish` and `--tg`, naming up to five files
+  and telling to build from a folder outside the user's own with `RENAR_BUILD_TMP` set.
+- A name shorter than four characters is searched only between path separators, so short names don't match
+  ordinary words.
+- The message never prints the name itself.
+
+### Out of scope
+- Cleaning releases already published.
+- Moving the project folder by itself.
+
+### Implementation
+1. New `src/renar_frontend/build_paths.py`: `files_with_name(root, name)` (walks folders and zip members in
+   memory, returns the paths) and `neutral_temp()` (reads `RENAR_BUILD_TMP`, creates the folder). No print.
+2. `src/renar_frontend/launcher.py` `build()`: set `TMP`/`TEMP` before `_run_flet_build()`, and call the check after
+   `_verify_android_dependencies_bundled(...)`, before publishing, on `build/<target>`.
+3. `.env.example`: `RENAR_BUILD_TMP=` with one line on why.
+4. `ruff format` and `ruff check` by hand, `metadata -c` on the new file, `metadata -m` on the rest.
+
+### Tests
+- `tests/test_build_paths.py` (new): a name in a plain file, in a zip, in a zip inside a zip, in another case; no
+  hit; a short name; an unreadable zip counts as a plain file; the message doesn't contain the name.
+- `tests/test_launcher_build_tooling.py`: a hit stops before publishing; `RENAR_BUILD_TMP` reaches the build's
+  environment; unset leaves it alone.
+
+### Docs
+- `README.md` "Build": the variable and the check. Changelog: none (nothing a user sees).
+
+### Done when
+- [ ] A build from the user's own folder fails with the message; one from a neutral folder passes.
+- [ ] The whole suite passes.

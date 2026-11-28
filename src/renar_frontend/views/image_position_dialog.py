@@ -2,27 +2,29 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 00:00:00.000000
-Revised: 2026/07/17 10:14:41.891192
+Revised: 2026/11/25 10:52:58.559131
 
 Position picker: lets the user drag an oversized image within a fixed-aspect
 frame before it's uploaded, so they choose what part survives the server's
 center-crop-and-thumbnail step (avatar is square, background is an 8:3
 banner — see AVATAR_SIZE/BACKGROUND_MAX in the backend's auth router).
 
-The frontend never decodes or crops pixels itself (see image_meta.py for
-why) — it only works out, from the source image's pixel dimensions and how
+The frontend doesn't crop pixels itself, nor decode them unless the photo is
+stored turned (see image_meta.py) — it only works out, from the source image's pixel dimensions and how
 far the user panned it around inside the frame, which fractional (0..1)
 region of the original image is visible. That fraction is uploaded alongside
-the untouched original bytes and the backend crops it with Pillow, which it
+the bytes and the backend crops it with Pillow, which it
 already depends on for thumbnailing.
 """
 
 import base64
 from collections.abc import Callable
+from functools import partial
 
 import flet as ft
 
-from image_meta import image_size
+from image_meta import image_size, jpeg_orientation, upright
+from views.ui import close_dialog
 
 FRAME_WIDTH = 280
 
@@ -86,8 +88,9 @@ def open_position_dialog(
 ) -> None:
     """Show the pan dialog for `raw` image bytes, framed at `aspect` (w/h).
 
-    Calls `on_confirm(raw, crop)` with the same raw bytes and a
-    {"x", "y", "w", "h"} fractional crop box once the user saves. Skips the
+    Calls `on_confirm(raw, crop)` with the raw bytes (a photo stored turned is
+    turned upright first, see image_meta.py) and a {"x", "y", "w", "h"}
+    fractional crop box once the user saves. Skips the
     dialog entirely (calling on_confirm with crop=None) when the image's
     dimensions can't be read, or when it already fills the frame with
     nothing to pan.
@@ -103,6 +106,32 @@ def open_position_dialog(
     circle marker is drawn at the frame's center to show where the avatar
     will sit, letting the user pan busy detail out from behind it.
     """
+    show = partial(
+        _open_dialog,
+        page,
+        aspect=aspect,
+        on_confirm=on_confirm,
+        _=_,
+        circular=circular,
+        avatar_overlay=avatar_overlay,
+    )
+    if jpeg_orientation(raw) == 1:
+        show(raw=raw)
+    else:
+        # turning it decodes the whole photo: not on the UI loop
+        page.run_thread(lambda: show(raw=upright(raw)))
+
+
+def _open_dialog(
+    page: ft.Page,
+    *,
+    raw: bytes,
+    aspect: float,
+    on_confirm: Callable[[bytes, dict], None],
+    _,
+    circular: bool,
+    avatar_overlay: bool,
+) -> None:
     size = image_size(raw)
     if size is None:
         on_confirm(raw, None)
@@ -187,11 +216,11 @@ def open_position_dialog(
 
     def save(e):
         crop = _compute_crop(state["ox"], state["oy"], scale, img_w, img_h, frame_w, frame_h)
-        page.pop_dialog()
+        close_dialog(page, dialog)
         on_confirm(raw, crop)
 
     def cancel(e):
-        page.pop_dialog()
+        close_dialog(page, dialog)
 
     dialog = ft.AlertDialog(
         title=ft.Text(_("Position your photo")),

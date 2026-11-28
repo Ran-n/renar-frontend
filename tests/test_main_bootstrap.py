@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/11/24 10:11:56.290806
+Revised: 2026/11/25 14:05:23.038684
 
 Tests for main.py — the Flet app entry point.
 
@@ -22,9 +22,6 @@ Genuinely out-of-unit-test reach:
   main.py is executed as a script, never on import; no test can trigger it
   without actually exec-ing the file as __main__, which would try to start
   a real ft.run() loop.
-- `listen_for_events()` inner coroutine: requires a live SSE/httpx
-  connection to a real backend; testing would need a mock HTTP server and
-  a running asyncio loop capable of streaming. Skipped.
 - `check_remote_settings()` coroutine and the throttle / snapshot logic:
   requires a mock ApiClient.me call plus asyncio.to_thread; these can be
   tested with AsyncMock but are left for a future targeted test because
@@ -41,6 +38,8 @@ import flet as ft
 import main as main_mod
 import pytest
 from main import _view
+
+from views.auth.current_account import awaits_confirmation, open_confirm_email, remember_saved
 
 
 class FakePage:
@@ -62,7 +61,6 @@ class FakePage:
         self.show_dialog = MagicMock()
         self.run_task = MagicMock()
         self.run_thread = MagicMock()
-        self.pop_dialog = MagicMock()
         self._auth_draft = {}
         self._has_cached_splash = has_cached_splash
 
@@ -131,7 +129,6 @@ async def _run_main(page: FakePage, *, saved_token=None, me_result=None, me_erro
         patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
         patch.object(main_mod, "apply_lang", new=AsyncMock()),
         patch.object(main_mod, "set_show_original_titles", MagicMock()),
-        patch.object(main_mod, "set_email_confirm_pending", MagicMock()),
         patch.object(main_mod, "make_notifier", return_value=MagicMock()),
         patch.object(main_mod, "log_api_failure", MagicMock()),
     ):
@@ -205,6 +202,13 @@ class TestMainNoSavedToken:
         page = FakePage(platform=ft.PagePlatform.ANDROID)
         asyncio.run(_run_main(page, saved_token=None))
         page.update.assert_not_called()
+
+    def test_a_phone_browser_paints_the_splash(self):
+        # it reports ANDROID too, but nothing patched its loading page
+        page = FakePage(platform=ft.PagePlatform.ANDROID)
+        page.web = True
+        asyncio.run(_run_main(page, saved_token=None))
+        page.update.assert_called()
 
 
 class TestMainSavedToken:
@@ -507,6 +511,133 @@ class TestReloadViews:
         page.update.assert_called()
         assert page.views[-1] is top_before
 
+    def test_takes_the_bottom_bar_and_background_of_the_new_screen(self):
+        page = FakePage()
+        _run_main_with_stub_views(page, saved_token="tok")
+        page.views = [ft.View(route="/home", bgcolor="#111111", bottom_appbar=ft.BottomAppBar())]
+        page.reload_views()
+        assert page.views[-1].bottom_appbar is None
+        assert page.views[-1].bgcolor is None
+
+
+async def _main_with_listener(page, *, saved_server=None):
+    """Run main() signed in; its ApiClient and the stubbed EventsListener."""
+    api, prefs, storage = MagicMock(token="tok"), MagicMock(), _make_storage_mock("tok")
+    api.me.return_value = {"language": "en", "has_seen_welcome": True}
+    prefs.get = AsyncMock(side_effect=lambda key: saved_server if key == "renar.server" else None)
+    paths = MagicMock(get_application_cache_directory=AsyncMock(return_value="/tmp/cache"))
+    listener = MagicMock()
+    with (
+        patch.object(main_mod, "cached_splash_colors", return_value=_cached_splash_result(page)),
+        patch.object(main_mod, "load_saved_theme", new=AsyncMock()),
+        patch.object(main_mod, "load_saved_lang", new=AsyncMock()),
+        patch.object(main_mod, "splash_colors", side_effect=_splash_side_effect),
+        patch.object(main_mod, "pulsing_logo", return_value=MagicMock()),
+        patch.object(main_mod, "init_image_disk_cache", MagicMock()),
+        patch.object(main_mod, "init_share_cards", MagicMock()),
+        patch.object(main_mod, "ApiClient", return_value=api),
+        patch.object(main_mod, "EventsListener", return_value=listener) as made,
+        patch.object(main_mod.ft, "StoragePaths", return_value=paths),
+        patch.object(main_mod.ft, "SharedPreferences", return_value=prefs),
+        patch.object(main_mod.fss, "SecureStorage", return_value=storage),
+        patch.object(main_mod, "apply_lang", new=AsyncMock()),
+        patch.object(main_mod, "home_view", _stub_view("/home")),
+        patch.object(main_mod, "confirm_email_notice", return_value=ft.Text("notice")),
+    ):
+        await main_mod.main(page)
+        page.route = "/home"
+        page.on_route_change(None)
+    return api, listener, made.call_args.args[1], storage
+
+
+class TestEventsStream:
+    def test_starts_once_signed_in_and_stops_at_sign_out(self):
+        page = FakePage()
+        api, listener, _handle, storage = asyncio.run(_main_with_listener(page))
+        listener.start.assert_called_once_with(page.run_task)
+        api.on_logout()
+        listener.stop.assert_called_once_with()
+        page.run_task.assert_called_with(storage.remove, "renar.token")
+
+    def test_stops_when_the_session_closes(self):
+        page = FakePage()
+        _api, listener, _handle, _storage = asyncio.run(_main_with_listener(page))
+        page.on_close(None)
+        listener.stop.assert_called_once_with()
+
+    def test_a_data_event_rebuilds_the_screen_that_shows_it(self):
+        page = FakePage()
+        api, _listener, handle, _storage = asyncio.run(_main_with_listener(page))
+        api.wrote_recently.return_value = False
+        page.reload_views = MagicMock()
+        asyncio.run(handle("notification_changed"))
+        page.reload_views.assert_not_called()
+        asyncio.run(handle("library_changed"))
+        page.reload_views.assert_called_once_with()
+
+    def test_signing_out_leaves_nothing_to_the_next_account(self):
+        """Regression: the code screen's draft, with the address waiting to be
+        confirmed, prefilled the next account's."""
+        page = FakePage()
+        api, *_ = asyncio.run(_main_with_listener(page))
+        page._account = {"username": "alice", "email_confirmed": False}
+        open_confirm_email(page)
+        page._email_confirm_dismissed = True
+        api.on_logout()
+        assert page._auth_draft == {}
+        assert awaits_confirmation(page) is False
+        assert page._email_confirm_dismissed is False
+
+    @pytest.mark.parametrize(("route", "rebuilt"), [("/home", 1), ("/confirm-email", 0)])
+    def test_a_change_confirmed_on_another_device_takes_the_reminder_away(self, route, rebuilt):
+        page = FakePage()
+        api, _listener, handle, _storage = asyncio.run(_main_with_listener(page))
+        page.route = route
+        user = {"id": 1, "language": "", "email": "a@example.com"}
+        api.me.return_value = {**user, "email_confirmed": False, "pending_email": "b@example.com"}
+        asyncio.run(handle("settings_changed"))
+        page.reload_views = MagicMock()
+        shown = len(page.views)
+        with patch.object(main_mod, "confirm_email_notice", return_value=ft.Text("notice")) as notice:
+            api.me.return_value = {**user, "email_confirmed": True, "pending_email": None}
+            asyncio.run(handle("settings_changed"))
+        assert awaits_confirmation(page) is False
+        assert (notice.call_count, len(page.views)) == (rebuilt, shown)
+
+    def test_an_answer_overtaken_by_a_save_is_not_remembered(self):
+        page = FakePage()
+        api, _listener, handle, _storage = asyncio.run(_main_with_listener(page))
+        before = {"id": 1, "language": "", "email_confirmed": True, "pending_email": None}
+
+        def answered_late():
+            remember_saved(page, {**before, "email_confirmed": False, "pending_email": "b@example.com"})
+            return before
+
+        api.me.side_effect = answered_late
+        asyncio.run(handle("settings_changed"))
+        assert awaits_confirmation(page) is True
+
+    def test_the_next_account_is_not_compared_with_the_previous_one(self):
+        # its settings "changed", so its first screen was rebuilt for nothing
+        page = FakePage()
+        api, _listener, handle, _storage = asyncio.run(_main_with_listener(page))
+        page.reload_views = MagicMock()
+        for theme in ("nord", "dracula"):
+            api.me.return_value = {"language": "", "theme": theme}
+            asyncio.run(handle("settings_changed"))
+            api.on_logout()
+        page.reload_views.assert_not_called()
+
+
+class TestSavedServer:
+    @pytest.mark.parametrize(("web", "used"), [(False, True), (True, False)])
+    def test_only_an_installed_app_follows_it(self, web, used):
+        # on web the server would call whatever address the visitor's browser holds
+        page = FakePage()
+        page.web = web
+        api, *_ = asyncio.run(_main_with_listener(page, saved_server="http://192.168.0.1:8000"))
+        assert api.set_base_url.called is used
+
 
 class TestViewPop:
     def test_pops_and_navigates_when_multiple_views(self):
@@ -522,53 +653,39 @@ class TestViewPop:
         assert page.navigate.called
         assert len(page.views) == 1
 
-    def test_first_back_on_single_view_shows_snackbar(self):
+    @pytest.mark.regression
+    def test_a_restored_session_leaves_nothing_behind_its_first_screen(self):
+        # On phones Flet's own blank "/" view was kept under Home, and Back
+        # from Home went there (Library) instead of leaving the app.
+        page = FakePage(platform=ft.PagePlatform.ANDROID)
+        asyncio.run(_run_main(page, saved_token="tok"))
+        page.views = [ft.View(route="/")]
+        page.route = "/legal"
+        page.on_route_change(None)
+        assert [view.route for view in page.views] != ["/", "/legal"]
+        assert len(page.views) == 1
+
+    def test_the_last_view_is_not_popped(self):
         page = FakePage()
         asyncio.run(_run_main(page, saved_token=None))
-        handler = page.on_view_pop
-
         page.views = [ft.View(route="/login")]
-        asyncio.run(handler(None))
+        page.navigate.reset_mock()
 
-        page.show_dialog.assert_called_once()
+        asyncio.run(page.on_view_pop(None))
+
+        assert len(page.views) == 1
+        assert not page.navigate.called
         assert page.window.destroy.call_count == 0
 
-    def test_second_back_destroys_window(self):
-        page = FakePage()
-        asyncio.run(_run_main(page, saved_token=None))
-        handler = page.on_view_pop
-
-        page.views = [ft.View(route="/login")]
-        asyncio.run(handler(None))
-        asyncio.run(handler(None))
-
-        page.window.destroy.assert_called_once()
-
-    def test_timer_callback_clears_pending(self):
-        import threading
-
-        page = FakePage()
-        asyncio.run(_run_main(page, saved_token=None))
-        handler = page.on_view_pop
-
-        captured = {}
-
-        def fake_timer(delay, fn):
-            captured["fn"] = fn
-            timer = MagicMock()
-            timer.start = MagicMock()
-            return timer
-
-        page.views = [ft.View(route="/login")]
-        with patch.object(threading, "Timer", side_effect=fake_timer):
-            asyncio.run(handler(None))
-
-        assert "fn" in captured
-        show_count_before = page.show_dialog.call_count
-        captured["fn"]()
-        asyncio.run(handler(None))
-        assert page.show_dialog.call_count == show_count_before + 1
-        assert page.window.destroy.call_count == 0
+    @pytest.mark.parametrize("saved_token", [None, "tok"])
+    def test_the_first_screen_asks_before_the_app_closes(self, saved_token):
+        page = FakePage(platform=ft.PagePlatform.ANDROID)
+        asyncio.run(_run_main(page, saved_token=saved_token))
+        page.views = []
+        page.route = "/legal" if saved_token else "/login"
+        page.on_route_change(None)
+        assert page.views[0].can_pop is False
+        assert page.views[0].on_confirm_pop is not None
 
 
 class TestNoteOwnSettingsChange:
@@ -628,7 +745,6 @@ async def _run_main_no_cache(page, *, platform=ft.PagePlatform.WINDOWS, brightne
         patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
         patch.object(main_mod, "apply_lang", new=AsyncMock()),
         patch.object(main_mod, "set_show_original_titles", MagicMock()),
-        patch.object(main_mod, "set_email_confirm_pending", MagicMock()),
         patch.object(main_mod, "make_notifier", return_value=MagicMock()),
         patch.object(main_mod, "log_api_failure", MagicMock()),
     ):
@@ -678,7 +794,6 @@ class TestMainSplashNoCachedColors:
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
             patch.object(main_mod, "set_show_original_titles", MagicMock()),
-            patch.object(main_mod, "set_email_confirm_pending", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
         ):
@@ -721,7 +836,6 @@ class TestMainSplashCorrection:
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
             patch.object(main_mod, "set_show_original_titles", MagicMock()),
-            patch.object(main_mod, "set_email_confirm_pending", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
         ):
@@ -766,7 +880,6 @@ class TestMainSharedPreferences:
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
             patch.object(main_mod, "set_show_original_titles", MagicMock()),
-            patch.object(main_mod, "set_email_confirm_pending", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
         ):
@@ -781,7 +894,7 @@ class TestMainSharedPreferences:
             if key == "renar.confirm_code_sent_at":
                 return "1234567890"
             if key == "renar.confirm_code_email":
-                return "user@example.com"
+                return "User@Example.com "
             return None
 
         shared_prefs_mock = MagicMock()
@@ -807,7 +920,6 @@ class TestMainSharedPreferences:
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
             patch.object(main_mod, "set_show_original_titles", MagicMock()),
-            patch.object(main_mod, "set_email_confirm_pending", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
         ):
@@ -868,11 +980,7 @@ class TestMainSavedTokenExtended:
         ):
             asyncio.run(main_mod.main(page))
 
-        assert getattr(page, "_email_confirm_pending", False) is True
-        go_confirm = page._email_confirm_on_confirm
-        go_confirm(None)
-        assert page._auth_draft.get("confirm_reason") == "login_reminder"
-        page.navigate.assert_called_with("/confirm-email")
+        assert awaits_confirmation(page) is True
 
     def test_server_500_clears_token_and_goes_to_login(self):
         from api_client import ApiError
@@ -916,7 +1024,6 @@ class TestMainWebSkipsImageCache:
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
             patch.object(main_mod, "set_show_original_titles", MagicMock()),
-            patch.object(main_mod, "set_email_confirm_pending", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
         ):
@@ -949,7 +1056,6 @@ class TestMainWebSkipsImageCache:
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
             patch.object(main_mod, "set_show_original_titles", MagicMock()),
-            patch.object(main_mod, "set_email_confirm_pending", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
         ):

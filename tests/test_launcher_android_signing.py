@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:02.148048
-Revised: 2026/11/10 11:37:39.547365
+Revised: 2026/11/25 09:21:24.457569
 
 Tests for launcher.py's _patch_android_signing_config(): wires a release
 upload-key signing config into flet's generated build.gradle.kts, read from
@@ -64,7 +64,7 @@ def test_noop_when_no_env_vars_set(gradle_path, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     gradle_path.write_text(_GRADLE_TEMPLATE, encoding="utf-8")
 
-    assert _patch_android_signing_config() is False
+    assert _patch_android_signing_config("apk") is False
     assert gradle_path.read_text(encoding="utf-8") == _GRADLE_TEMPLATE
 
 
@@ -75,7 +75,7 @@ def test_noop_when_only_some_env_vars_set(gradle_path, monkeypatch):
     monkeypatch.setenv("RENAR_ANDROID_KEYSTORE_PASSWORD", "storepass")
     gradle_path.write_text(_GRADLE_TEMPLATE, encoding="utf-8")
 
-    assert _patch_android_signing_config() is False
+    assert _patch_android_signing_config("apk") is False
 
 
 def test_patches_gradle_file_when_all_env_vars_set(gradle_path, monkeypatch):
@@ -83,7 +83,7 @@ def test_patches_gradle_file_when_all_env_vars_set(gradle_path, monkeypatch):
         monkeypatch.setenv(name, value)
     gradle_path.write_text(_GRADLE_TEMPLATE, encoding="utf-8")
 
-    assert _patch_android_signing_config() is True
+    assert _patch_android_signing_config("apk") is True
 
     text = gradle_path.read_text(encoding="utf-8")
     assert 'signingConfigs.getByName("release")' in text
@@ -102,32 +102,42 @@ def test_idempotent_on_already_patched_file(gradle_path, monkeypatch):
         monkeypatch.setenv(name, value)
     gradle_path.write_text(_GRADLE_TEMPLATE, encoding="utf-8")
 
-    assert _patch_android_signing_config() is True
+    assert _patch_android_signing_config("apk") is True
     patched_once = gradle_path.read_text(encoding="utf-8")
 
-    assert _patch_android_signing_config() is False
+    assert _patch_android_signing_config("apk") is False
     assert gradle_path.read_text(encoding="utf-8") == patched_once
 
 
-def test_noop_when_gradle_file_does_not_exist(gradle_path, monkeypatch):
+@pytest.fixture
+def signing_env(monkeypatch):
     for name, value in _ENV_VARS.items():
         monkeypatch.setenv(name, value)
-    # gradle_path's parent dirs exist (the fixture creates them) but the
-    # file itself was never written — matches a fresh checkout before the
-    # first-ever `flet build` has generated anything under build/flutter.
-    assert _patch_android_signing_config() is False
 
 
-def test_noop_when_signing_marker_not_found(gradle_path, monkeypatch):
-    # Defensive path: all env vars set, file exists, not already patched, but
-    # neither the "// flet: android_signing \n" block marker nor the
-    # getByName("debug") marker is present (e.g. a future flet template that
-    # dropped those extension points). Both replace() calls are no-ops so
-    # patched == text and False is returned without writing.
-    for name, value in _ENV_VARS.items():
-        monkeypatch.setenv(name, value)
-    gradle_path.write_text(
-        "android {\n    buildTypes { release { /* no signing here */ } }\n}\n",
-        encoding="utf-8",
-    )
-    assert _patch_android_signing_config() is False
+def test_some_env_vars_set_warns_that_the_build_is_debug_signed(gradle_path, monkeypatch, caplog):
+    for name in _ENV_VARS:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("RENAR_ANDROID_KEY_ALIAS", "upload")
+    assert _patch_android_signing_config("aab") is False
+    assert "debug-signed: RENAR_ANDROID_KEYSTORE_PATH" in caplog.text
+    assert "RENAR_ANDROID_KEY_ALIAS" not in caplog.text
+
+
+def test_another_platform_has_nothing_to_sign(gradle_path, signing_env):
+    assert _patch_android_signing_config("windows") is False
+
+
+def test_a_missing_gradle_file_stops_an_android_build(gradle_path, signing_env):
+    # after `flet build apk` it always exists; without it nothing was signed
+    with pytest.raises(SystemExit, match="debug-signed"):
+        _patch_android_signing_config("apk")
+
+
+@pytest.mark.parametrize("lost", ["// flet: android_signing \n", 'signingConfigs.getByName("debug")'])
+def test_a_template_without_the_markers_stops_the_build(gradle_path, signing_env, lost):
+    # it went on and shipped a debug-signed package, which no installed app
+    # accepts as an update
+    gradle_path.write_text(_GRADLE_TEMPLATE.replace(lost, ""), encoding="utf-8")
+    with pytest.raises(SystemExit, match="debug-signed"):
+        _patch_android_signing_config("aab")

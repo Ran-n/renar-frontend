@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/11/15 17:10:29.390754
+Revised: 2026/11/25 14:05:21.930066
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -27,7 +27,9 @@ from branding.themes import (
     get_theme,
 )
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
+from media_labels import format_moment_day
 from share_prefs import load_share_own_rating, save_share_own_rating
+from views.auth.current_account import open_confirm_email, refresh_account
 from views.library.page_size import (
     DEFAULT_PAGE_SIZE,
     PAGE_SIZES,
@@ -41,7 +43,7 @@ from views.profile.blocked_users_view import BLOCKED_USERS_ICON
 from views.profile.blocked_users_view import ROUTE as BLOCKED_USERS_ROUTE
 from views.stats.stats_shared import format_watch_time
 from views.ui import (
-    clear_email_confirm_pending,
+    close_dialog,
     handle_401,
     home_button,
     loading_row,
@@ -52,6 +54,23 @@ from views.ui import (
 )
 
 _log = logging.getLogger(__name__)
+
+
+# The server's answer to a mistyped current password: a 401, like an expired
+# session, so only the text tells them apart.
+_WRONG_CURRENT_PASSWORD = "Current password is incorrect"
+
+
+def change_password(api: ApiClient, current: str, new: str) -> None:
+    """`api.change_password`, with a mistyped current password raised as a
+    plain refusal: as a 401, `run_action` would take it for an expired session
+    and sign the user out."""
+    try:
+        api.change_password(current, new)
+    except ApiError as err:
+        if err.status_code == 401 and err.detail == _WRONG_CURRENT_PASSWORD:
+            raise ApiError(403, err.detail) from err
+        raise
 
 
 def _count_col(value: str, label: str) -> ft.Column:
@@ -257,7 +276,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         mode_filter = {"value": "all"}
 
         def choose(name: str):
-            page.pop_dialog()
+            close_dialog(page, dialog)
             if name == current:
                 return
 
@@ -292,7 +311,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             )
 
         def unlock(e):
-            page.pop_dialog()
+            close_dialog(page, dialog)
             page.navigate("/premium")
 
         def theme_row(key: str, spec: dict) -> ft.Control:
@@ -422,7 +441,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                     ft.IconButton(
                         ft.Icons.CLOSE,
                         tooltip=_("Close"),
-                        on_click=lambda e: page.pop_dialog(),
+                        on_click=lambda e: close_dialog(page, dialog),
                         icon_size=18,
                         style=ft.ButtonStyle(padding=0),
                     ),
@@ -442,14 +461,16 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         current = get_lang(page)
 
         async def choose(code: str):
-            page.pop_dialog()
+            close_dialog(page, dialog)
             if code != current:
                 await apply_lang(page, code, api.user_id)
+                synced = False
                 try:
                     # must complete before we move on: the server is the source of
                     # truth on next cold start (see main.py), so a language change
                     # that isn't confirmed saved here can silently revert on relaunch
                     await asyncio.to_thread(api.update_profile, language=code)
+                    synced = True
                 except Exception:
                     log_api_failure(_log, "could not sync language to backend")
                 # rebuild the whole stack in the new language. page.navigate("/profile")
@@ -460,6 +481,9 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                     reload()
                 else:
                     page.navigate("/profile")
+                if not synced:
+                    # the next sign-in would bring the old language back
+                    notify(tr(page)("Could not save this setting"), error=True)
 
         def lang_row(code: str, name: str) -> ft.Control:
             selected = code == current
@@ -491,7 +515,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                     ft.IconButton(
                         ft.Icons.CLOSE,
                         tooltip=_("Close"),
-                        on_click=lambda e: page.pop_dialog(),
+                        on_click=lambda e: close_dialog(page, dialog),
                         icon_size=18,
                         style=ft.ButtonStyle(padding=0),
                     ),
@@ -519,14 +543,14 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             # persist it or a restart would try the dead one and force a
             # needless re-login.
             page.run_task(fss.SecureStorage().set, "renar.token", api.token)
-            page.pop_dialog()
+            close_dialog(page, dialog)
             notify(_("Password changed"))
 
         def save(e):
             run_action(
                 page,
                 api,
-                lambda: api.change_password(current_tf.value or "", new_tf.value or ""),
+                lambda: change_password(api, current_tf.value or "", new_tf.value or ""),
                 on_error=lambda msg: set_field_error(page, err_text, msg),
                 unreachable_msg=_("Cannot reach server"),
                 on_success=on_saved,
@@ -538,7 +562,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             title=ft.Text(_("Change password")),
             content=ft.Column([current_tf, new_tf, err_text], tight=True, width=320),
             actions=[
-                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: page.pop_dialog()),
+                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: close_dialog(page, dialog)),
                 save_btn,
             ],
         )
@@ -660,12 +684,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             # Registered while confirmation wasn't required (see models.py's
             # User.email_confirmation_bypassed) — nothing is gated on this,
             # so the tile below only ever offers it, never demands it.
-            page._auth_draft = {
-                "username": user.get("username", ""),
-                "email": user.get("email", ""),
-                "confirm_reason": "voluntary",
-            }
-            page.navigate("/confirm-email")
+            open_confirm_email(page, "voluntary")
 
         account_tiles = [
             tile(
@@ -735,8 +754,8 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                         _("Premium"),
                         lambda e: page.navigate("/premium"),
                         subtitle=(
-                            _("Active until {date}").format(date=(user.get("premium_until") or "")[:10])
-                            if user.get("is_premium")
+                            _("Active until {date}").format(date=format_moment_day(user["premium_until"], _))
+                            if user.get("is_premium") and user.get("premium_until")
                             else _("Badge, colors and custom posters")
                         ),
                     ),
@@ -816,7 +835,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                     tile(
                         ft.Icons.LOGOUT,
                         _("Sign out"),
-                        lambda e: (clear_email_confirm_pending(page), api.logout(), page.navigate("/login")),
+                        lambda e: (api.logout(), page.navigate("/login")),
                         trailing_chevron=False,
                     ),
                 ],
@@ -862,13 +881,16 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         # social lookup needs the user id; it's known after any earlier me()
         # (login / session restore), else it waits for this one's.
         known_id = api.user_id
-        me_future, stats_future, server_future = submit_all(api.me, api.stats, api.server_info)
+        me_future, stats_future, server_future = submit_all(
+            lambda: refresh_account(page, api), api.stats, api.server_info
+        )
         social_future = submit_all(lambda: api.get_user(known_id))[0] if known_id is not None else None
         try:
             user = me_future.result()
         except ApiError as err:
             if handle_401(page, api, err):
                 return
+            log_api_failure(_log, "profile load refused")
         except Exception:
             # fill() shows "Could not load profile" for whatever stayed None
             log_api_failure(_log, "profile load failed")

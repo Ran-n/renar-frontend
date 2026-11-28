@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/08/27 00:00:00.000000
+Revised: 2026/11/25 10:53:01.886209
 
 Unit tests for views/title/relink_dialog.py — covers open_relink_dialog:
 initial auto-search on open, empty-query early return, results rendering
@@ -16,13 +16,13 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.title.relink_dialog import open_relink_dialog
 
 
 def fake_page() -> SimpleNamespace:
-    dialogs: list = []
     page = SimpleNamespace()
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
@@ -31,9 +31,7 @@ def fake_page() -> SimpleNamespace:
     page.run_task = lambda fn, *a, **k: None
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None))
     page.navigate = lambda route: None
-    page._dialogs = dialogs
-    page.show_dialog = lambda d: dialogs.append(d)
-    page.pop_dialog = lambda: dialogs.pop() if dialogs else None
+    add_dialogs(page)
     return page
 
 
@@ -94,7 +92,7 @@ class TestRelinkDialogConstruction:
 
     def test_auto_search_runs_on_open(self):
         _, _, api, _ = _open(initial_query="Heat")
-        api.tmdb_search.assert_called_once_with("Heat", "film")
+        api.tmdb_search.assert_called_once_with("Heat", "film", "en")
 
     def test_empty_initial_query_does_not_search(self):
         _, _, api, _ = _open(initial_query="")
@@ -146,7 +144,7 @@ class TestRelinkDialogSearch:
         qf = _query_field(dialog)
         qf.value = "Blade Runner"
         qf.on_submit(None)
-        api.tmdb_search.assert_called_once_with("Blade Runner", "film")
+        api.tmdb_search.assert_called_once_with("Blade Runner", "film", "en")
 
     def test_search_button_click_calls_tmdb_search(self):
         page, dialog, api, _ = _open(initial_query="")
@@ -154,7 +152,7 @@ class TestRelinkDialogSearch:
         qf.value = "Alien"
         sb = _search_button(dialog)
         sb.on_click(None)
-        api.tmdb_search.assert_called_once_with("Alien", "film")
+        api.tmdb_search.assert_called_once_with("Alien", "film", "en")
 
     def test_search_with_empty_field_does_not_call_api(self):
         page, dialog, api, _ = _open(initial_query="")
@@ -251,3 +249,27 @@ class TestRelinkDialogSearch401:
         on_relinked = MagicMock()
         open_relink_dialog(page, api, item_id=1, media_type="film", initial_query="X", on_relinked=on_relinked)
         api.logout.assert_called_once()
+
+
+class TestRelinkDialogLatestSearchWins:
+    def test_an_older_search_answering_late_is_dropped(self):
+        page, dialog, api, _ = _open(initial_query="")
+        field = _query_field(dialog)
+
+        def slow(*args):
+            api.tmdb_search.side_effect = lambda *a: []
+            field.on_submit(None)
+            return [{"tmdb_id": 1, "title": "Old", "year": None, "poster_url": None}]
+
+        api.tmdb_search.side_effect = slow
+        field.value = "Alien"
+        field.on_submit(None)
+        assert _results_col(dialog).controls[0].value == "No matches found"
+
+    def test_titles_are_searched_in_the_users_language(self):
+        """Regression: results came back in English whatever the app said."""
+        page = fake_page()
+        page._renar_lang = "gl"
+        api = make_api()
+        open_relink_dialog(page, api, item_id=1, media_type="film", initial_query="X", on_relinked=MagicMock())
+        api.tmdb_search.assert_called_once_with("X", "film", "gl")

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/11/15 14:45:01.040555
+Revised: 2026/11/25 09:42:24.188794
 
 Explore view: trending/popular films & shows (TMDB), one-tap add.
 """
@@ -204,14 +204,11 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
                 btn.disabled = True
                 btn.on_click = None
                 update_with_row(page, btn)
-        except ApiError as err:
-            notify(err.detail, error=True)
-            if btn is not None:
-                btn.icon = ft.Icons.ADD_CIRCLE_OUTLINE
-                btn.disabled = False
-                update_with_row(page, btn)
-        except Exception:
-            notify(_("Cannot reach server"), error=True)
+        except Exception as err:
+            log_api_failure(_log, "could not add tmdb_id=%r to the library", r.get("tmdb_id"))
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
+            notify(err.detail if isinstance(err, ApiError) else _("Cannot reach server"), error=True)
             if btn is not None:
                 btn.icon = ft.Icons.ADD_CIRCLE_OUTLINE
                 btn.disabled = False
@@ -299,13 +296,18 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             ),
         )
 
+    def show_hint(text: str | None) -> None:
+        """What to read where the results would be, when there are none."""
+        empty_hint.content.value = text or ""
+        empty_hint.visible = bool(text)
+
     def cache_key() -> str:
         query = (search_field.value or "").strip()
         return f"explore:{state['media_type']}:{state['feed']}:{query}"
 
     def render(results: list[dict]) -> None:
         loading.visible = False
-        empty_hint.visible = False
+        show_hint(None if results else _("No matches found"))
         # progressive: paints the first chunk instead of blocking on the
         # whole batch (up to 60 for "All")
         fill_chunked(
@@ -339,7 +341,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             results.extend(items)
         return results
 
-    def _load_renar_ratings(results: list[dict]) -> dict:
+    def _load_renar_ratings(results: list[dict], searched_type: str) -> dict:
         """{(media_type, tmdb_id): {"average", "count"}} for every result
         that has a tmdb_id, one batched request per media_type present
         instead of one /media/ratings call per card."""
@@ -347,7 +349,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         for r in results:
             tmdb_id = r.get("tmdb_id")
             if tmdb_id:
-                by_type.setdefault(r.get("media_type", state["media_type"]), []).append(tmdb_id)
+                by_type.setdefault(r.get("media_type", searched_type), []).append(tmdb_id)
         ratings: dict[tuple[str, int], dict] = {}
         for media_type, tmdb_ids in by_type.items():
             try:
@@ -366,6 +368,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
     def load():
         token = latest["token"] = object()
         key = cache_key()
+        searched_type = state["media_type"]
         cached = api.cache_get(key)
         # if the keys aren't loaded yet (fresh view, e.g. just navigated back
         # from a title page), this instant-paint necessarily renders every
@@ -378,6 +381,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             render(cached)  # paint the last-known results instantly, then refresh below
         else:
             loading.visible = True
+            show_hint(None)
             grid.controls.clear()
             page.update()
         # fetched once per view visit, not on every tab switch/search keystroke —
@@ -429,6 +433,8 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
                 return  # a newer click superseded this fetch
             loading.visible = False
             notify(err.detail, error=True)
+            if cached is None:
+                show_hint(err.detail)
             if keys_stale_at_instant_paint and cached is not None:
                 render(cached)
             else:
@@ -442,13 +448,16 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
                 return
             loading.visible = False
             notify(_("Cannot reach server"), error=True)
+            if cached is None:
+                show_hint(_("Cannot reach server"))
             if keys_stale_at_instant_paint and cached is not None:
                 render(cached)
             else:
                 page.update()
             return
+        ratings: dict = {}
         renar_ratings_thread = threading.Thread(
-            target=lambda: state.update(renar_ratings=_load_renar_ratings(results)), daemon=True
+            target=lambda: ratings.update(_load_renar_ratings(results, searched_type)), daemon=True
         )
         renar_ratings_thread.start()
         if key_load_thread is not None:
@@ -457,6 +466,10 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         changed = api.cache_set_changed(key, results)
         if latest["token"] is not token:
             return  # a newer click superseded this fetch — its own render wins
+        # merged only now, and never in place of the others': cards still
+        # being built on scroll read it, and a superseded search must not
+        # take the ratings away from the one on screen
+        state["renar_ratings"].update(ratings)
         if changed or cached is None or keys_stale_at_instant_paint:
             # cached is None means we never painted anything for this key yet
             # (grid was cleared to the loading state) — a concurrent duplicate

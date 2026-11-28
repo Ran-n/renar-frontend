@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/16 09:21:34.634563
-Revised: 2026/07/19 03:43:55.832527
+Revised: 2026/11/25 11:34:46.133693
 
 First-login welcome tour: a handful of steps introducing the app's main
 sections, shown once (has_seen_welcome flips server-side so it doesn't
@@ -271,26 +271,28 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
         expand=True,
         padding=24,
         alignment=ft.Alignment.CENTER,
-        content=ft.Column(
-            [
-                ft.Container(expand=True),
-                intro_logo,
-                ft.Container(height=16),
-                title_text,
-                ft.Container(height=8),
-                desc_text,
-                ft.Container(height=10),
-                hint_text,
-                ft.Container(height=24),
-                dots,
-                ft.Container(expand=True),
-                ft.Row(
-                    [ft.Row([prev_button, skip_button], spacing=4), next_button],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                ),
-            ],
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            expand=True,
+        content=ft.SafeArea(
+            ft.Column(
+                [
+                    ft.Container(expand=True),
+                    intro_logo,
+                    ft.Container(height=16),
+                    title_text,
+                    ft.Container(height=8),
+                    desc_text,
+                    ft.Container(height=10),
+                    hint_text,
+                    ft.Container(height=24),
+                    dots,
+                    ft.Container(expand=True),
+                    ft.Row(
+                        [ft.Row([prev_button, skip_button], spacing=4), next_button],
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    ),
+                ],
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                expand=True,
+            )
         ),
     )
     root_stack = ft.Stack([chrome_layer, spotlight_layer, content_layer], expand=True)
@@ -347,13 +349,13 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
             _set_spotlight(None)
         elif kind == "home":
             intro_logo.height = 0
-            chrome_layer.controls = [_mock_top_bar(page, "Home", None), _mock_home_bottom_bar(_, go_next)]
+            chrome_layer.controls = [_mock_top_bar(page, _("Home"), None), _mock_home_bottom_bar(_, go_next)]
             hint_text.value = _("Tap the highlighted logo above to continue")
             _set_spotlight((32, _TOP_BAR_HEIGHT / 2))
         else:
             intro_logo.height = 0
             chrome_layer.controls = [
-                _mock_top_bar(page, _TAB_APPBAR_TITLES[tab_index], go_next),
+                _mock_top_bar(page, _(_TAB_APPBAR_TITLES[tab_index]), go_next),
                 _mock_bottom_tabs(tab_index, _, go_next),
             ]
             hint_text.value = _("Tap the highlighted tab below to continue")

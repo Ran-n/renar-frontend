@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.478655
-Revised: 2026/08/21 14:16:36.135469
+Revised: 2026/11/25 09:21:15.391911
 
 Scaled-down copy of renar-backend's AbuseGuardMiddleware for this web
 server (a raw Flet/FastAPI app on its own port, scanned independently of
@@ -124,12 +124,14 @@ def _report_permaban(ip: str, reason: str) -> None:
         _log.warning("RENAR_INTERNAL_SECRET not set — permaban for %s not shared with backend", ip)
         return
     try:
-        httpx.post(
+        resp = httpx.post(
             f"{BACKEND_URL}/svc/bans",
             json={"ip": ip, "reason": reason},
             headers={"X-Internal-Secret": INTERNAL_SECRET},
             timeout=5,
         )
+        # a refusal (a wrong secret, a 500) means the ban isn't shared either
+        resp.raise_for_status()
     except Exception:
         log_api_failure(_log, "could not report permaban for %s to backend", ip)
 
@@ -174,12 +176,20 @@ def _report_strike(ip: str, reason: str) -> dict | None:
         return None
 
 
+def _refused(status_code: int, detail: str, headers: dict[str, str] | None = None) -> JSONResponse:
+    return JSONResponse({"detail": detail}, status_code=status_code, headers=headers)
+
+
+def _throttled(retry_after: int | None = None) -> JSONResponse:
+    return _refused(429, "Too many requests", {"Retry-After": str(retry_after)} if retry_after is not None else None)
+
+
 class AbuseGuardMiddleware(BaseHTTPMiddleware):
     def __init__(self, app):
         super().__init__(app)
         self.permabanned, self.banned_until = _load_shared_state()
         self.hits: dict[str, deque[float]] = defaultdict(deque)
-        self._sync_task: asyncio.Task | None = None
+        self._background: list[asyncio.Task] = []
 
     def _client_ip(self, request: Request) -> str:
         return request.client.host if request.client else "unknown"
@@ -199,6 +209,27 @@ class AbuseGuardMiddleware(BaseHTTPMiddleware):
             await asyncio.sleep(SYNC_INTERVAL_SECONDS)
             await self._sync_once()
 
+    def _forget_idle(self, now: float) -> None:
+        """Drop the hit records of IPs silent for the last minute, and bans
+        that ran out: without this every address that ever visited keeps an
+        entry for as long as the server runs."""
+        for ip, hits in list(self.hits.items()):
+            _prune(hits, now - _MINUTE)
+            if not hits:
+                del self.hits[ip]
+        for ip, until in list(self.banned_until.items()):
+            if until <= now:
+                del self.banned_until[ip]
+
+    async def _forget_loop(self) -> None:
+        while True:
+            await asyncio.sleep(_MINUTE)
+            self._forget_idle(time.time())
+
+    def _start_background(self) -> None:
+        if not self._background:
+            self._background = [asyncio.create_task(self._sync_loop()), asyncio.create_task(self._forget_loop())]
+
     async def _permaban(self, ip: str, reason: str) -> None:
         self.permabanned.add(ip)
         _log.warning("PERMABANNED %s: %s", ip, reason)
@@ -208,52 +239,56 @@ class AbuseGuardMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         if not ENABLED:
             return await call_next(request)
-
-        if self._sync_task is None:
-            self._sync_task = asyncio.create_task(self._sync_loop())
-
+        self._start_background()
         ip = self._client_ip(request)
         if ip in EXEMPT_IPS:
             return await call_next(request)
-        if ip in self.permabanned:
-            return JSONResponse({"detail": "Forbidden"}, status_code=403)
+        refusal = await self._refusal(ip, request.url.path)
+        return refusal if refusal is not None else await call_next(request)
 
+    async def _refusal(self, ip: str, path: str) -> Response | None:
+        """The answer for a request that must not reach the app, else None."""
         now = time.time()
-        until = self.banned_until.get(ip)
-        if until is not None:
-            if now < until:
-                return JSONResponse(
-                    {"detail": "Too many requests"},
-                    status_code=429,
-                    headers={"Retry-After": str(int(until - now) + 1)},
-                )
-            del self.banned_until[ip]
-
-        path = request.url.path
+        standing = self._standing_ban(ip, now)
+        if standing is not None:
+            return standing
         if _is_honeypot(path):
             await self._permaban(ip, f"honeypot hit: {path}")
             # look like any other missing path; don't reveal the trap
-            return JSONResponse({"detail": "Not Found"}, status_code=404)
-
+            return _refused(404, "Not Found")
         hits = self.hits[ip]
         _prune(hits, now - _MINUTE)
         hits.append(now)
         if len(hits) > FLOOD_BAN_PER_MINUTE:
-            reason = f"flood: >{FLOOD_BAN_PER_MINUTE} req/min"
-            result = await asyncio.to_thread(_report_strike, ip, reason)
-            if result is None:
-                self.banned_until[ip] = now + BAN_MINUTES * _MINUTE
-                _log.warning("BANNED %s temporarily (local only): %s", ip, reason)
-            elif result["permanent"]:
-                self.permabanned.add(ip)
-                _log.warning("PERMABANNED %s: repeated %s", ip, reason)
-            else:
-                self.banned_until[ip] = result["banned_until"]
-                _log.warning("BANNED %s temporarily (persisted): %s", ip, reason)
-            return JSONResponse({"detail": "Too many requests"}, status_code=429)
-        if len(hits) > RATE_LIMIT_PER_MINUTE:
-            # over the soft limit: throttle, never ban — could be a busy
-            # office or CGNAT pool, not necessarily an attack
-            return JSONResponse({"detail": "Too many requests"}, status_code=429)
+            await self._ban_flood(ip, now)
+            return _throttled()
+        # over the soft limit: throttle, never ban — could be a busy office or
+        # CGNAT pool, not necessarily an attack
+        return _throttled() if len(hits) > RATE_LIMIT_PER_MINUTE else None
 
-        return await call_next(request)
+    def _standing_ban(self, ip: str, now: float) -> Response | None:
+        if ip in self.permabanned:
+            return _refused(403, "Forbidden")
+        until = self.banned_until.get(ip)
+        if until is None:
+            return None
+        if now < until:
+            return _throttled(int(until - now) + 1)
+        del self.banned_until[ip]
+        return None
+
+    async def _ban_flood(self, ip: str, now: float) -> None:
+        reason = f"flood: >{FLOOD_BAN_PER_MINUTE} req/min"
+        # Banned before the report is awaited: the flood's other requests keep
+        # arriving meanwhile, and each would report a strike of its own, which
+        # the backend counts up to a permanent ban for one single flood.
+        self.banned_until[ip] = now + BAN_MINUTES * _MINUTE
+        result = await asyncio.to_thread(_report_strike, ip, reason)
+        if result is None:
+            _log.warning("BANNED %s temporarily (local only): %s", ip, reason)
+        elif result["permanent"]:
+            self.permabanned.add(ip)
+            _log.warning("PERMABANNED %s: repeated %s", ip, reason)
+        else:
+            self.banned_until[ip] = result["banned_until"]
+            _log.warning("BANNED %s temporarily (persisted): %s", ip, reason)

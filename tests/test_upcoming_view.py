@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/11/10 09:48:06.529084
+Revised: 2026/11/25 10:53:02.381104
 
 Tests for views/home/upcoming_view.py.
 
@@ -15,8 +15,10 @@ Covers:
   are left to integration tests.
 """
 
+import threading
+import time
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import flet as ft
 import pytest
@@ -1837,24 +1839,6 @@ def test_history_size_change_evt_set_unreachable():
     raise AssertionError("dead code — on_history_size_change requires Flutter layout events")
 
 
-# ---------------------------------------------------------------------------
-# xfail: superseded load returns (lines 662, 692) and False branch (665->691)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.xfail(
-    reason=(
-        "Lines 662, 692 (`return` inside `if latest['token'] is not token:`) "
-        "and branch 665->691 (False branch of `if not history['initial_fetched']:` "
-        "on a second load without reset_history) require either concurrent async "
-        "loads or a second synchronous load without reset_history() — both are "
-        "not achievable in the current synchronous test harness."
-    )
-)
-def test_superseded_load_and_second_load_unreachable():
-    raise AssertionError
-
-
 class TestUpcomingParallelFetch:
     def test_upcoming_starts_alongside_me(self, overlap):
         from unittest.mock import patch as _patch
@@ -1872,3 +1856,222 @@ class TestUpcomingParallelFetch:
             page.run_thread = lambda fn, *a, **k: fn(*a, **k)
             view.controls[0].content.on_change(SimpleNamespace(control=SimpleNamespace(selected_index=0)))
         assert overlap.overlapped == [True]
+
+
+class _Screen:
+    """The real view with a fake page whose worker threads can be held."""
+
+    def __init__(self, initial_limit=100):
+        self.api = MagicMock(spec=ApiClient)
+        self.api.user_id = 1
+        self.cache: dict = {}
+        self.api.cache_get.side_effect = self.cache.get
+        self.api.cache_set_changed.side_effect = self._cache_set
+        self.api.me.return_value = {"is_premium": False}
+        self.api.upcoming.return_value = []
+        self.api.upcoming_history.return_value = []
+        self.page = fake_page()
+        self.held: list | None = None
+        self.page.run_thread = self._run_thread
+        self.page.run_task = self._run_task
+        self.notices: list = []
+        self._patches = [
+            patch("views.lazy_list._commit", lambda pg, mutate: mutate()),
+            patch("views.home.upcoming_view._INITIAL_HISTORY_LIMIT", initial_limit),
+            patch(
+                "views.home.upcoming_view.make_notifier",
+                return_value=lambda text, error=False: self.notices.append((text, error)),
+            ),
+        ]
+
+    def __enter__(self):
+        for each in self._patches:
+            each.start()
+        self.view = upcoming_view(self.page, self.api)
+        return self
+
+    def __exit__(self, *exc):
+        for each in self._patches:
+            each.stop()
+
+    def _cache_set(self, key, value):
+        changed = self.cache.get(key) != value
+        self.cache[key] = value
+        return changed
+
+    def _run_thread(self, fn, *args):
+        if self.held is None:
+            fn(*args)
+        else:
+            self.held.append(lambda: fn(*args))
+
+    def _run_task(self, fn, *args):
+        if fn.__name__ == "_apply_history_insert_hidden":
+            args[0]()  # the insertion, without its fades
+            self._cell(fn, "render_load_older_row")()
+            self._cell(fn, "history")["transition_active"] = False
+
+    @staticmethod
+    def _cell(fn, name):
+        return fn.__closure__[fn.__code__.co_freevars.index(name)].cell_contents
+
+    def pick(self, index):
+        self.view.controls[0].content.on_change(SimpleNamespace(control=SimpleNamespace(selected_index=index)))
+
+    @property
+    def rows(self):
+        return self.view.controls[2].controls[0].controls
+
+    def load_older(self):
+        items = self.view.controls[2].controls[0]
+        items.on_scroll(SimpleNamespace(pixels=0.0))
+        self.rows[0].on_click(None)
+
+    def titles(self, controls=None):
+        return [
+            row.content.controls[1].controls[0].value
+            for row in (self.rows if controls is None else controls)
+            if isinstance(getattr(row, "content", None), ft.Row)
+            and len(row.content.controls) == 3
+            and isinstance(row.content.controls[1], ft.Column)
+        ]
+
+    def history_titles(self):
+        return self.titles(self.rows[1].controls)
+
+
+class TestLatestFilterWins:
+    def test_rows_another_load_already_cached_are_still_painted(self):
+        """Regression: going back to a filter whose first load had filled the
+        cache without painting found "nothing changed" and kept the spinner."""
+        rows = [_base_entry(title="Mine")]
+        with _Screen() as screen:
+            cache_read = threading.Event()
+
+            def cache_get(key):
+                cache_read.set()
+                return screen.cache.get(key)
+
+            def upcoming(**k):
+                assert cache_read.wait(5)
+                screen.cache["upcoming:watching:film"] = rows
+                return rows
+
+            screen.api.cache_get.side_effect = cache_get
+            screen.api.upcoming.side_effect = upcoming
+            screen.pick(1)
+            assert screen.titles() == ["Mine"]
+
+    def test_rows_are_filed_under_the_filter_they_were_asked_for(self):
+        """Regression: the key was read after waiting, so film rows landed in
+        the cache of the filter picked meanwhile."""
+        with _Screen() as screen:
+            screen.held = []
+            screen.api.upcoming.return_value = [_base_entry(title="Film")]
+            screen.pick(1)
+            work = screen.held.pop()
+
+            def me():
+                screen.pick(2)
+                return {"is_premium": False}
+
+            screen.api.me.side_effect = me
+            work()
+            assert "upcoming:watching:tv_show" not in screen.cache
+
+
+class TestHistoryPaging:
+    def test_a_page_of_the_filter_left_behind_is_dropped(self):
+        """Regression: it was spliced into the new filter's list, and its date
+        became that list's cursor."""
+        with _Screen(initial_limit=0) as screen:
+            screen.pick(1)
+            screen.held = []
+            screen.load_older()
+            fetch = screen.held.pop()
+            screen.api.upcoming_history.return_value = [_base_entry(title="Film", date="2025-01-01")]
+            screen.held = None
+            screen.api.upcoming_history.side_effect = lambda **k: (
+                screen.pick(2) if k["media_type"] == "film" else None,
+                [_base_entry(title="Film", date="2025-01-01")] if k["media_type"] == "film" else [],
+            )[1]
+            fetch()
+            assert screen.history_titles() == []
+
+    def test_a_day_cut_in_two_by_the_server_loses_no_row(self):
+        day = "2025-05-05"
+        first = [_base_entry(item_id=1, title="One", date=day)]
+        second = [_base_entry(item_id=2, title="Two", date=day), _base_entry(item_id=1, title="One", date=day)]
+        with _Screen(initial_limit=0) as screen:
+            screen.pick(1)
+            screen.api.upcoming_history.side_effect = [first, second]
+            screen.load_older()
+            screen.load_older()
+            assert sorted(screen.history_titles()) == ["One", "Two"]
+            assert screen.api.upcoming_history.call_args.kwargs["before"] == "2025-05-06"
+
+    def test_history_being_read_is_not_replaced(self):
+        """Regression: the first window arriving reset the rows shown from the
+        cache and the place the next page starts from."""
+        with _Screen(initial_limit=1) as screen:
+            screen.cache["upcoming:watching:film"] = [_base_entry(title="Next")]
+            screen.cache["upcoming_history:watching:film"] = [_base_entry(title="Cached", date="2025-05-05")]
+
+            def upcoming(**k):
+                deadline = time.monotonic() + 5
+                while "Next" not in screen.titles() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                screen.load_older()  # the user opens the history meanwhile
+                return [_base_entry(title="Next")]
+
+            screen.api.upcoming.side_effect = upcoming
+            screen.pick(1)
+            assert screen.history_titles() == ["Cached"]
+            screen.api.upcoming_history.assert_not_called()
+            screen.api.upcoming_history.return_value = [_base_entry(title="Older", date="2025-04-04")]
+            screen.load_older()
+            assert screen.history_titles() == ["Older", "Cached"]
+
+    def test_a_failed_page_says_so_and_can_be_asked_again(self):
+        with _Screen(initial_limit=0) as screen:
+            screen.pick(1)
+            screen.api.upcoming_history.side_effect = ConnectionError("down")
+            screen.load_older()
+            assert screen.notices == [("Cannot reach server", True)]
+            screen.api.upcoming_history.side_effect = [[_base_entry(title="Old", date="2025-05-05")]]
+            screen.load_older()
+            assert screen.history_titles() == ["Old"]
+
+
+def test_a_row_shows_its_date_written_out():
+    with _Screen() as screen:
+        screen.api.upcoming.return_value = [_base_entry(date="2026-03-05")]
+        screen.pick(1)
+        assert screen.titles()
+        tile = next(row for row in screen.rows if screen.titles([row]))
+        assert tile.content.controls[1].controls[2].value == "05 Mar 2026"
+
+
+@pytest.mark.parametrize("outcome", [[], ConnectionError("down")])
+def test_load_older_never_stays_on_loading(outcome):
+    """Regression: the row scrolled into view while the first window was on its
+    way said "Loading…" for good when that changed nothing, or failed."""
+    with _Screen(initial_limit=0) as screen:
+        screen.cache["upcoming:watching:film"] = rows = [_base_entry(title="Next")]
+        screen.cache["upcoming_history:watching:film"] = []
+        screen.api.upcoming.return_value = rows
+        seen = []
+
+        def history(**k):
+            screen.rows[0].visible = False
+            screen.view.controls[2].controls[0].on_scroll(SimpleNamespace(pixels=0.0))
+            seen.append(screen.rows[0].content.controls[1].value)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+
+        screen.api.upcoming_history.side_effect = history
+        screen.pick(1)
+        assert seen == ["Loading…"]
+        assert screen.rows[0].content.controls[1].value == "Load older"
+        assert screen.rows[0].on_click is not None

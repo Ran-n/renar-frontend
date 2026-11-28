@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/11/10 09:48:05.863465
+Revised: 2026/11/25 11:34:46.635380
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -22,7 +22,8 @@ from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, DEFAULT_PROGRESS_STYLE,
 from i18n import tr
 from media_labels import TYPE_ICONS
 from views.nav import build_home_bottom_bar
-from views.ui import handle_401, home_button, loading_row, make_notifier, poster_image, run_action
+from views.next_episode import is_caught_up, mark_next_episode_watched
+from views.ui import halo_style, handle_401, home_button, loading_row, make_notifier, poster_image, run_action
 
 _log = logging.getLogger(__name__)
 
@@ -198,8 +199,14 @@ def _chip(text: str, color: str) -> ft.Container:
     return ft.Container(
         content=ft.Row(
             [
-                ft.Container(width=6, height=6, border_radius=3, bgcolor=color),
-                ft.Text(text, size=10, weight=ft.FontWeight.W_800, color=color),
+                ft.Container(
+                    width=6,
+                    height=6,
+                    border_radius=3,
+                    bgcolor=color,
+                    border=ft.Border.all(1, ft.Colors.with_opacity(0.4, ft.Colors.ON_SURFACE)) if neutral else None,
+                ),
+                ft.Text(text, size=10, weight=ft.FontWeight.W_800, color=color, style=halo_style(color)),
             ],
             spacing=5,
             tight=True,
@@ -246,7 +253,6 @@ def render_hero_card(
     api: ApiClient,
     _,
     *,
-    page: ft.Page | None = None,
     title: str,
     meta_bits: list[str],
     backdrop_url: str | None,
@@ -285,11 +291,8 @@ def render_hero_card(
         size="w780",
         icon_size=40,
         expand=True,
-        page=page,
     )
-    corner_poster = poster_image(
-        api, poster_url, TYPE_ICONS.get(media_type, ft.Icons.APPS), width=64, height=96, page=page
-    )
+    corner_poster = poster_image(api, poster_url, TYPE_ICONS.get(media_type, ft.Icons.APPS), width=64, height=96)
     progress_ctrl = progress_control(style, season_progress, show_progress, season_color, series_color, context="hero")
     # "rings" is a compact badge that sits over the empty backdrop space
     # beside the corner poster; capsule/chips are full-width strips that
@@ -447,7 +450,6 @@ def render_hero_card(
 def render_continuing_row(
     api: ApiClient,
     *,
-    page: ft.Page | None = None,
     title: str,
     meta: str,
     poster_url: str | None,
@@ -467,9 +469,7 @@ def render_continuing_row(
     this is module-level and how the `on_*` defaults double as the
     non-interactive preview mode."""
     art = ft.Container(
-        content=poster_image(
-            api, poster_url, TYPE_ICONS.get(media_type, ft.Icons.APPS), width=40, height=60, page=page
-        ),
+        content=poster_image(api, poster_url, TYPE_ICONS.get(media_type, ft.Icons.APPS), width=40, height=60),
         border_radius=6,
         clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         on_click=on_poster_click,
@@ -586,25 +586,27 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
             open_detail(item["id"])
 
     def watch_next_episode(item: dict, on_done):
-        # A film has no episode rows at all, so "mark watched" for one IS a
-        # direct status change — episodes_watched/total_episodes below are
-        # TV-only fields the backend now rejects on a film (see media.py).
-        if item["media_type"] == "film":
-            payload = {"status": "completed"}
-        else:
-            eps = (item.get("episodes_watched") or 0) + 1
-            payload = {"episodes_watched": eps}
-            if item.get("status") in ("want_to_watch", "paused"):
-                payload["status"] = "watching"
-            if item.get("total_episodes") and eps >= item["total_episodes"]:
-                payload["status"] = "completed"
+        stored: dict = {}
+
+        def mark():
+            # a film has no episodes: marking it watched is its status change
+            if item["media_type"] == "film":
+                api.update_media(item["id"], {"status": "completed"})
+            else:
+                stored.update(mark_next_episode_watched(api, item))
+
+        def marked():
+            if is_caught_up(stored):
+                notify(_("That was the last episode known so far"))
+            on_done()
+
         run_action(
             page,
             api,
-            lambda: api.update_media(item["id"], payload),
+            mark,
             on_error=lambda msg: notify(msg, error=True),
             unreachable_msg=_("Cannot reach server"),
-            on_success=on_done,
+            on_success=marked,
         )
 
     def hero_card(item: dict, on_watched) -> ft.Container:
@@ -622,7 +624,6 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         return render_hero_card(
             api,
             _,
-            page=page,
             title=item["title"],
             meta_bits=[b for b in (se, item.get("next_episode_name")) if b],
             backdrop_url=item.get("backdrop_url"),
@@ -655,7 +656,6 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         return render_continuing_row(
             api,
-            page=page,
             title=item["title"],
             meta=" · ".join(b for b in (se, item.get("next_episode_name")) if b),
             poster_url=item.get("poster_url"),
@@ -771,8 +771,8 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
     # connection right as the app starts) and nothing has ever painted,
     # refresh() below used to just give up — the spinner stays up forever
     # until the user notices and manually navigates away and back. Retried
-    # a few times with backoff instead, same shape as listen_for_events'
-    # own reconnect loop; a no-op once something has rendered (`loaded[0]`)
+    # a few times with backoff instead, same shape as
+    # events_stream.py's reconnect loop; a no-op once something has rendered (`loaded[0]`)
     # or the user has left this screen.
     _RETRY_BACKOFFS_S = (2.0, 5.0, 10.0)
     _retry = {"attempt": 0}

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.841369
-Revised: 2026/11/24 09:15:48.648138
+Revised: 2026/11/28 18:17:31.580636
 
 AbuseGuardMiddleware for the frontend's web server: a scaled-down mirror of
 renar-backend's guard (honeypots + flood/soft-limit throttling), plus
@@ -12,6 +12,7 @@ interval — see _sync_once/_sync_loop).
 """
 
 import asyncio
+import time
 from unittest.mock import MagicMock, patch
 
 import flet as ft
@@ -348,3 +349,44 @@ def test_cross_origin_isolation_middleware_does_not_block_any_response():
     r = client.get("/resource")
     assert r.status_code == 200
     assert r.json() == {"data": "hello"}
+
+
+def test_one_flood_reports_one_strike_however_many_requests_arrive(monkeypatch):
+    # every request that arrived while the first one's strike was being
+    # reported used to report another: one flood became a permanent ban
+    strikes = []
+
+    def slow_report(ip, reason):
+        strikes.append(ip)
+        time.sleep(0.2)
+        return {"permanent": False, "banned_until": time.time() + 60}
+
+    monkeypatch.setattr(anti_abuse, "_report_strike", slow_report)
+
+    async def flood():
+        guard = AbuseGuardMiddleware(MagicMock())
+        for _ in range(40):
+            await guard._refusal("9.9.9.9", "/")
+        return await asyncio.gather(*(guard._refusal("9.9.9.9", "/") for _ in range(10)))
+
+    answers = asyncio.run(flood())
+    assert strikes == ["9.9.9.9"]
+    assert {a.status_code for a in answers} == {429}
+
+
+def test_idle_visitors_and_ended_bans_are_forgotten():
+    guard = AbuseGuardMiddleware(MagicMock())
+    guard.hits["203.0.113.1"].append(1000.0)
+    guard.hits["203.0.113.2"].append(1055.0)
+    guard.banned_until = {"203.0.113.3": 1050.0, "203.0.113.4": 2000.0}
+    guard._forget_idle(1061.0)
+    assert set(guard.hits) == {"203.0.113.2"}
+    assert guard.banned_until == {"203.0.113.4": 2000.0}
+
+
+def test_a_permaban_the_backend_refuses_is_logged(monkeypatch, caplog):
+    monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "wrong")
+    request = anti_abuse.httpx.Request("POST", "http://backend/svc/bans")
+    monkeypatch.setattr(anti_abuse.httpx, "post", lambda *a, **kw: anti_abuse.httpx.Response(403, request=request))
+    anti_abuse._report_permaban("203.0.113.5", "honeypot")
+    assert "could not report permaban for 203.0.113.5" in caplog.text

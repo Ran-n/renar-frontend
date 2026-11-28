@@ -252,7 +252,7 @@ ignore = []
 
 # flet is not packaged with an app prefix: these top-level modules are ours
 [tool.ruff.lint.isort]
-known-first-party = ["_version", "anti_abuse", "api_client", "app_update", "branding", "gen_logo", "gen_logo_draw", "i18n", "image_disk_cache", "image_meta", "launcher", "logo_video", "media_labels", "serve_web", "share", "share_image", "share_prefs", "views"]
+known-first-party = ["_version", "android_restart", "anti_abuse", "api_client", "app_update", "branding", "events_stream", "exit_guard", "gen_logo", "gen_logo_draw", "i18n", "image_disk_cache", "image_meta", "launcher", "logo_video", "media_labels", "serve_web", "share", "share_image", "share_prefs", "views", "web_disconnect"]
 
 # main.py must configure logging/env/warnings and brand flet_web assets
 # before flet and the views are imported

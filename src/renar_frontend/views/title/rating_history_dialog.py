@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 21:43:47.125358
-Revised: 2026/08/21 21:43:47.125358
+Revised: 2026/11/25 09:42:32.449634
 
 Per-rewatch rating history dialog.
 
@@ -15,17 +15,12 @@ DRY; mirrors open_rewatch_history_dialog's list/refresh/error pattern for
 consistency.
 """
 
-import logging
-
 import flet as ft
 
-from api_client import log_api_failure
 from i18n import tr
+from media_labels import format_moment
 from views.title.rating_dialog import open_rating_dialog
-from views.title.rewatch_widget import format_watched_at
-from views.ui import make_notifier
-
-_log = logging.getLogger(__name__)
+from views.title.watch_events_dialog import WatchEventsDialog, WatchScope
 
 
 def open_rating_history_dialog(
@@ -41,75 +36,44 @@ def open_rating_history_dialog(
     Lists every rewatch event with its per-watch-through rating, and an edit
     button that opens the shared rating gauge dialog for that specific event.
 
-    on_changed(summary: dict) is called after any rating change so the caller
-    can refresh its own copy of the item/summary the same way
+    on_changed(summary: dict) is called after any rating change, on a worker
+    thread, so the caller can refresh its own copy of the item/summary the same way
     open_rewatch_history_dialog's on_changed callers already do.
     """
     _ = tr(page)
-    notify = make_notifier(page)
-    list_column = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO, tight=True)
-
-    def refresh():
-        try:
-            events = api.list_rewatch_events(item_id, season, episode)
-        except Exception:
-            log_api_failure(_log, "could not load rewatch events for rating history, item_id=%r", item_id)
-            list_column.controls = [
-                ft.Text(_("Could not load rating history"), size=13, color=ft.Colors.ON_SURFACE_VARIANT)
-            ]
-            page.update()
-            return
-
-        if not events:
-            list_column.controls = [ft.Text(_("No rewatches yet"), size=13, color=ft.Colors.ON_SURFACE_VARIANT)]
-        else:
-            list_column.controls = [
-                ft.Row(
-                    [
-                        ft.Text(format_watched_at(ev["watched_at"]), size=13, expand=True),
-                        ft.Text(
-                            str(ev["rating"]) if ev.get("rating") is not None else _("Unrated"),
-                            size=13,
-                            color=ft.Colors.PRIMARY if ev.get("rating") is not None else ft.Colors.ON_SURFACE_VARIANT,
-                            width=36,
-                            text_align=ft.TextAlign.RIGHT,
-                        ),
-                        ft.IconButton(
-                            ft.Icons.EDIT_OUTLINED,
-                            icon_size=18,
-                            tooltip=_("Rate"),
-                            on_click=lambda e, ev=ev: open_rating_dialog(
-                                page,
-                                format_watched_at(ev["watched_at"]),
-                                ev.get("rating"),
-                                lambda v, eid=ev["id"]: rate(eid, v),
-                            ),
-                        ),
-                    ],
-                    alignment=ft.MainAxisAlignment.START,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                )
-                for ev in events
-            ]
-        page.update()
+    dialog = WatchEventsDialog(page, api, WatchScope(item_id, season, episode), on_changed)
 
     def rate(event_id: int, value: int | None):
-        try:
-            summary = api.rate_watch_event(item_id, event_id, value)
-        except Exception:
-            log_api_failure(_log, "could not rate rewatch event_id=%r", event_id)
-            notify(_("Could not save rating — please try again."), error=True)
-            return
-        on_changed(summary)
-        refresh()
+        dialog.change(
+            lambda: api.rate_watch_event(item_id, event_id, value),
+            _("Could not save rating — please try again."),
+        )
 
-    refresh()
+    dialog.load_failed = _("Could not load rating history")
+    dialog.row = lambda event: _rating_row(page, event, lambda value: rate(event["id"], value))
+    dialog.open(_("Rating history"), 300)
 
-    dialog = ft.AlertDialog(
-        title=ft.Row([
-            ft.Text(_("Rating history"), size=16, weight=ft.FontWeight.W_600, expand=True),
-            ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: page.pop_dialog()),
-        ]),
-        content=ft.Container(content=list_column, width=300, height=200),
+
+def _rating_row(page: ft.Page, event: dict, on_rated) -> ft.Row:
+    _ = tr(page)
+    when = format_moment(event["watched_at"], _)
+    rating = event.get("rating")
+    return ft.Row(
+        [
+            ft.Text(when, size=13, expand=True),
+            ft.Text(
+                str(rating) if rating is not None else _("Unrated"),
+                size=13,
+                color=ft.Colors.PRIMARY if rating is not None else ft.Colors.ON_SURFACE_VARIANT,
+                text_align=ft.TextAlign.RIGHT,
+            ),
+            ft.IconButton(
+                ft.Icons.EDIT_OUTLINED,
+                icon_size=18,
+                tooltip=_("Rate"),
+                on_click=lambda e: open_rating_dialog(page, when, rating, on_rated),
+            ),
+        ],
+        alignment=ft.MainAxisAlignment.START,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
-    page.show_dialog(dialog)

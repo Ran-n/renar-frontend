@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:45.184916
-Revised: 2026/11/14 11:59:52.983419
+Revised: 2026/11/25 10:53:01.064040
 
 Tests for the configurable library page size: the stored preference
 (views/library/page_size.py), the Library paging with it, and the Profile
@@ -128,7 +128,6 @@ def _library_page() -> SimpleNamespace:
     page.session = SimpleNamespace(store=SimpleNamespace(set=session.__setitem__, get=session.get))
     page.navigate = lambda route: None
     page.show_dialog = lambda d: None
-    page.pop_dialog = lambda: None
     return page
 
 
@@ -255,7 +254,6 @@ def _profile_page() -> SimpleNamespace:
     page.navigate = page.navigated.append
     page.dialogs = []
     page.show_dialog = page.dialogs.append
-    page.pop_dialog = lambda: None
     page.views = []
     page.session = SimpleNamespace(store=SimpleNamespace(set=session.__setitem__, get=session.get))
     return page

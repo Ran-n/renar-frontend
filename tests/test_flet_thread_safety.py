@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/10 22:29:06.929782
-Revised: 2026/11/10 22:29:12.804988
+Revised: 2026/11/25 10:53:00.430116
 
 Tests for flet_thread_safety.py: Flet session writes made from worker threads
 run on the session's event loop, one at a time, and the caller still sees the
@@ -15,6 +15,7 @@ diff compares against during that encoding.
 """
 
 import asyncio
+import concurrent.futures
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import MagicMock
@@ -26,7 +27,7 @@ import pytest
 from flet.controls.base_control import BaseControl
 from flet.messaging.protocol import configure_encode_object_for_msgpack
 from flet.messaging.session import Session
-from flet_thread_safety import install, run_on_loop
+from flet_thread_safety import install, run_on_loop, wait_for
 
 
 @pytest.fixture
@@ -196,3 +197,24 @@ class TestRunOnLoop:
                 run_on_loop(idle, lambda: None)
         finally:
             idle.close()
+
+
+def test_a_call_ending_right_after_the_wait_is_no_timeout():
+    """Regression: a future that completed between the wait timing out and the
+    check raised that wait's TimeoutError instead of its own result."""
+
+    class _JustLate(concurrent.futures.Future):
+        def result(self, timeout=None):
+            if timeout is not None:
+                self.set_result("done")
+                raise concurrent.futures.TimeoutError
+            return super().result()
+
+    assert wait_for(_JustLate(), None) == "done"
+
+
+def test_a_calls_own_timeout_error_is_raised():
+    future = concurrent.futures.Future()
+    future.set_exception(TimeoutError("its own"))
+    with pytest.raises(TimeoutError, match="its own"):
+        wait_for(future, None)

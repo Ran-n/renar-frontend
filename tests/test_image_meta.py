@@ -2,16 +2,20 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 00:00:00.000000
-Revised: 2026/07/17 10:03:29.728795
+Revised: 2026/11/25 09:21:21.331787
 
 Tests for image_meta.image_size — pure header-only dimension parsing for PNG,
 JPEG, and WebP. No Pillow, no file I/O: all fixtures are minimal valid headers
 constructed from scratch.
 """
 
+import io
 import struct
 
-from image_meta import image_size
+import pytest
+from PIL import Image
+
+from image_meta import image_size, jpeg_orientation, upright
 
 # ---------------------------------------------------------------------------
 # Helpers to build minimal valid image headers
@@ -184,3 +188,59 @@ def test_webp_sig_dispatches_correctly():
     assert raw[:4] == b"RIFF"
     assert raw[8:12] == b"WEBP"
     assert image_size(raw) == (50, 50)
+
+
+# ---------- photos stored turned (EXIF orientation) ----------
+
+
+def _photo(orientation: int | None, byteorder: str = "<") -> bytes:
+    """40x20 JPEG, left half red and right half blue as stored."""
+    img = Image.new("RGB", (40, 20), (255, 0, 0))
+    img.paste((0, 0, 255), (20, 0, 40, 20))
+    out = io.BytesIO()
+    if orientation is None:
+        img.save(out, "JPEG", quality=95)
+    else:
+        exif = Image.Exif()
+        exif.endian = byteorder
+        exif[0x0112] = orientation
+        img.save(out, "JPEG", quality=95, exif=exif)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("byteorder", ["<", ">"])
+@pytest.mark.parametrize("orientation", range(1, 9))
+def test_orientation_is_read(orientation, byteorder):
+    assert jpeg_orientation(_photo(orientation, byteorder)) == orientation
+
+
+@pytest.mark.parametrize("raw", [_photo(None), b"", b"\x89PNG\r\n\x1a\n", _make_jpeg_sof(10, 20), _photo(6)[:20]])
+def test_without_an_orientation_it_is_as_stored(raw):
+    assert jpeg_orientation(raw) == 1
+
+
+@pytest.mark.parametrize("cut", range(2, 80, 3))
+def test_a_truncated_photo_never_raises(cut):
+    jpeg_orientation(_photo(6)[:cut])
+    image_size(_photo(6)[:cut])
+
+
+@pytest.mark.parametrize(("orientation", "size"), [(1, (40, 20)), (3, (40, 20)), (6, (20, 40)), (8, (20, 40))])
+def test_size_is_the_shown_one(orientation, size):
+    # a portrait photo from a phone measured landscape, so the position picker
+    # stretched its preview and its crop missed
+    assert image_size(_photo(orientation)) == size
+
+
+def test_upright_turns_the_pixels_and_drops_the_orientation():
+    turned = upright(_photo(6))  # a quarter clockwise: the stored left ends up on top
+    assert jpeg_orientation(turned) == 1
+    with Image.open(io.BytesIO(turned)) as img:
+        assert img.size == (20, 40)
+        red, _g, blue = img.getpixel((10, 5))
+        assert red > 200 > blue
+
+
+def test_upright_gives_back_what_it_cannot_decode(caplog):
+    assert upright(b"\xff\xd8broken") == b"\xff\xd8broken"
+    assert "could not turn a photo upright" in caplog.text

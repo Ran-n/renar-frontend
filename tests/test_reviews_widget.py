@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:02.401865
-Revised: 2026/11/15 02:45:26.081792
+Revised: 2026/11/25 10:53:01.982841
 
 Unit tests for views/title/reviews_widget.py — composer visibility gated on
 can_review, own-review edit/delete menu, and non-owner read-only rendering.
@@ -15,13 +15,13 @@ from unittest.mock import MagicMock, patch
 
 import flet as ft
 import tests_support_social as social
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.title.reviews_widget import build_reviews
 
 
 def fake_page() -> SimpleNamespace:
-    dialogs: list = []
     page = SimpleNamespace()
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
@@ -29,9 +29,7 @@ def fake_page() -> SimpleNamespace:
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None))
     page.navigate = lambda route: None
-    page.show_dialog = lambda d: dialogs.append(d)
-    page.pop_dialog = lambda: dialogs.pop() if dialogs else None
-    page._dialogs = dialogs
+    add_dialogs(page)
     return page
 
 
@@ -48,7 +46,7 @@ def make_review(**overrides) -> dict:
         "is_reviewer": False,
         "text": "A genuine masterpiece.",
         "rating": 95,
-        "created_at": "2026-08-24T00:00:00",
+        "created_at": "2026-08-24T12:00:00",
         "updated_at": "2026-08-24T00:00:00",
         "mine": False,
         "likes": 0,
@@ -134,15 +132,32 @@ class TestOwnReviewMenu:
 
 
 class TestDeleteAction:
-    def test_clicking_delete_calls_delete_review_and_reloads(self):
-        section, api, notify, _page = build([make_review(mine=True, id=42)], can_review=True)
-        menu = tile_menu(section)
-        delete_btn = menu.controls[1]
+    def test_delete_asks_first(self):
+        """Regression: one tap on the bin erased the review for good."""
+        section, api, _notify, page = build([make_review(mine=True, id=42)], can_review=True)
+        tile_menu(section).controls[1].on_click(None)
+        dialog = page._dialogs[-1]
+        assert dialog.title.value == "Delete your review?"
+        dialog.actions[0].on_click(None)
+        api.delete_review.assert_not_called()
+
+    def test_confirming_calls_delete_review_and_reloads(self):
+        section, api, notify, page = build([make_review(mine=True, id=42)], can_review=True)
         assert api.reviews.call_count == 1
-        delete_btn.on_click(None)
+        tile_menu(section).controls[1].on_click(None)
+        page._dialogs[-1].actions[1].on_click(None)
         api.delete_review.assert_called_once_with(42)
         assert api.reviews.call_count == 2
         notify.assert_not_called()
+
+    def test_a_failed_reload_keeps_the_list(self):
+        """Regression: one failed refresh replaced the reviews by an error."""
+        section, api, notify, page = build([make_review(mine=True, id=42)], can_review=True)
+        tile_menu(section).controls[1].on_click(None)
+        api.reviews.side_effect = RuntimeError("down")
+        page._dialogs[-1].actions[1].on_click(None)
+        assert tile_menu(section) is not None
+        notify.assert_called_once_with("Could not load reviews", error=True)
 
 
 class TestReviewerBadge:
@@ -216,6 +231,13 @@ class TestOwnReviewComposerActions:
         text_field.value = "   "
         save_btn.on_click(None)
         api.update_review.assert_not_called()
+
+    def test_a_retry_after_an_error_closes_the_composer(self):
+        """Regression: it closed the error's SnackBar and stayed open."""
+        page, dialog, api = self._open_composer_for_existing()
+        page.show_dialog(ft.SnackBar(ft.Text("Cannot reach server")))
+        dialog.actions[0].on_click(None)
+        assert dialog.open is False
 
     def test_composer_close_button_pops_dialog(self):
         page, dialog, api = self._open_composer_for_existing()
@@ -337,7 +359,7 @@ class TestShare:
             author_name_color="#ff0000",
             author_badge="premium",
             author_rating=95,
-            created_at="2026-08-24",
+            created_at="24 Aug 2026",
             likes=3,
             dislikes=1,
             kind="Film · Review",

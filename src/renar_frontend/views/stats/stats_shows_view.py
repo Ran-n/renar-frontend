@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:59.189700
-Revised: 2026/09/17 10:04:59.189700
+Revised: 2026/11/25 11:34:47.783270
 
 Stats detail: full most-watched shows ranking.
 """
@@ -12,6 +12,7 @@ import flet as ft
 from api_client import ApiClient
 from branding.themes import accents
 from i18n import tr
+from media_labels import episodes_text
 from views.stats.stats_shared import format_watch_time, load_stats, stats_content_column
 from views.ui import back_button, loading_row, poster_image
 
@@ -35,6 +36,7 @@ def stats_shows_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         medals = {1: acc["yellow"], 2: acc["gray"], 3: acc["orange"]}
         for i, show in enumerate(shows, start=1):
+            watched = f"{episodes_text(show['episodes'], _)} · {format_watch_time(show['minutes'], _)}"
             content.controls.append(
                 ft.Container(
                     content=ft.Row(
@@ -52,10 +54,7 @@ def stats_shows_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 [
                                     ft.Text(show["title"], weight=ft.FontWeight.W_500),
                                     ft.Text(
-                                        _("{episodes} episodes · {time}").format(
-                                            episodes=show["episodes"],
-                                            time=format_watch_time(show["minutes"], _),
-                                        ),
+                                        watched,
                                         size=12,
                                         color=ft.Colors.ON_SURFACE_VARIANT,
                                     ),

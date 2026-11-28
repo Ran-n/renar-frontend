@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/30 17:58:03.050976
-Revised: 2026/11/24 08:23:36.061553
+Revised: 2026/11/25 09:21:22.880034
 
 Tests for branding/themes.py's color helpers: _shift's hex blending and
 surface_colors' theme-driven (bgcolor, text_color) pair, used by the
@@ -21,6 +21,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
+import pytest
 
 from branding.themes import (
     DEFAULT_THEME,
@@ -152,14 +153,24 @@ class TestSurfaceColors:
         page = FakePage()
         page._renar_custom_theme = {"seed_color": "#ff0000", "mode": "dark"}
         bg, fg = surface_colors(page)
-        assert bg.startswith("#") and len(bg) == 7
-        assert fg == "#ffffff"
+        assert (bg, fg) == ("#ff3333", "#ffffff")
 
-    def test_custom_theme_light_returns_black_text(self):
+    @pytest.mark.parametrize(
+        ("seed", "mode", "text"),
+        [
+            ("#000000", "light", "#ffffff"),
+            ("#ffffff", "light", "#000000"),
+            ("#000000", "dark", "#ffffff"),
+            ("#ffffff", "dark", "#000000"),
+            ("#f5d442", "dark", "#000000"),
+        ],
+    )
+    def test_custom_theme_text_is_readable_whatever_the_seed(self, seed, mode, text):
+        # the text followed the mode alone: black on black for a black seed
         page = FakePage()
-        page._renar_custom_theme = {"seed_color": "#ff0000", "mode": "light"}
-        bg, fg = surface_colors(page)
-        assert fg == "#000000"
+        page._renar_custom_theme = {"seed_color": seed, "mode": mode}
+        _bg, fg = surface_colors(page)
+        assert fg == text
 
     def test_seed_only_theme_uses_shifted_bgcolor(self):
         bg, fg = surface_colors(fake_page("midnight"))
@@ -309,6 +320,28 @@ class TestSplashColorsCaching:
             cache_splash_colors(page)
             result = cached_splash_colors()
         assert result is None
+
+    def test_a_theme_it_cannot_paint_drops_the_previous_colors(self):
+        # they stayed, and every start after painted the theme left behind
+        page = FakePage()
+        page._renar_theme = "midnight"
+        page._renar_custom_theme = None
+        page.theme_mode = ft.ThemeMode.DARK
+        page.bgcolor = None
+        with tempfile.TemporaryDirectory() as tmpdir, patch.dict(os.environ, {"FLET_APP_STORAGE_DATA": tmpdir}):
+            cache_splash_colors(fake_page("gruvbox")).result()
+            assert cached_splash_colors() is not None
+            cache_splash_colors(page).result()
+            assert cached_splash_colors() is None
+            assert os.listdir(tmpdir) == []
+
+    def test_colors_that_cannot_be_deleted_are_logged(self, caplog):
+        page = FakePage()
+        page._renar_theme, page._renar_custom_theme = "midnight", None
+        page.theme_mode, page.bgcolor = ft.ThemeMode.DARK, None
+        with patch("branding.themes.os.remove", side_effect=PermissionError), caplog.at_level("WARNING"):
+            cache_splash_colors(page).result()
+        assert "could not delete the cached splash colors" in caplog.text
 
     def test_cache_splash_handles_ioerror_gracefully(self, caplog):
         page = fake_page("gruvbox")
@@ -679,6 +712,21 @@ class TestDeleteCustomTheme:
             self._run(delete_custom_theme(99))
         saved = json.loads(prefs.set.call_args[0][1])
         assert len(saved) == 1
+
+
+class TestUnreadableCustomThemes:
+    """A failed read was taken for "no themes", and the write that followed
+    deleted every one the user had built."""
+
+    @pytest.mark.parametrize(
+        "change", [lambda: save_custom_theme({"seed_color": "#ff0000"}), lambda: delete_custom_theme(1)]
+    )
+    @pytest.mark.parametrize("get", [AsyncMock(side_effect=RuntimeError("busy")), AsyncMock(return_value="broken{")])
+    def test_nothing_is_written_over_them(self, change, get):
+        prefs = AsyncMock(get=get)
+        with patch("flet.SharedPreferences", return_value=prefs), pytest.raises((RuntimeError, ValueError)):
+            asyncio.run(change())
+        prefs.set.assert_not_called()
 
 
 # ---------- load_saved_theme ----------

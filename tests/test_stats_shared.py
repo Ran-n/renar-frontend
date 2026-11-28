@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:59:17.259435
-Revised: 2026/08/29 17:17:05.738088
+Revised: 2026/11/25 09:42:48.178402
 
 Tests for the pure formatting helpers in views/stats/stats_shared.py.
 """
@@ -118,6 +118,14 @@ class TestLoadStats:
         with patch("views.stats.stats_shared.handle_401", return_value=False):
             load_stats(page, api, content, calls.append)
         assert calls == [None]
+
+    def test_a_server_error_is_logged(self, caplog):
+        api = MagicMock(spec=ApiClient)
+        api.cache_get.return_value = None
+        api.stats.side_effect = ApiError(503, "unavailable")
+        with caplog.at_level("WARNING"):
+            load_stats(_fake_page(), api, ft.Column(), lambda stats: None)
+        assert "could not load stats" in caplog.text
 
     def test_general_exception_sets_s_none_and_renders(self):
         page = _fake_page()

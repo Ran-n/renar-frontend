@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/08/27 00:00:00.000000
+Revised: 2026/11/25 10:53:00.750308
 
 Unit tests for views/title/image_pickers.py — covers the three picker
 openers (poster, backdrop, episode still) and the _encode_image helper.
@@ -36,7 +36,6 @@ def fake_page() -> SimpleNamespace:
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None))
     page.navigate = lambda route: None
     page.show_dialog = lambda d: None
-    page.pop_dialog = lambda: None
     return page
 
 

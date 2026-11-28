@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/15 17:38:22.479575
-Revised: 2026/11/14 00:22:58.207443
+Revised: 2026/11/25 09:21:23.346397
 
 Tests for share_image.py pure utility functions: colour helpers, text-wrap
 logic and the score-band mapper. These functions have no Flet or network
@@ -11,6 +11,7 @@ dependency, so they run cheaply in the test suite without Pillow installed
 """
 
 import base64
+import os
 from io import BytesIO
 from unittest.mock import MagicMock, patch
 
@@ -1056,3 +1057,40 @@ class TestSeasonCardGrade:
         from PIL import ImageChops
 
         assert ImageChops.difference(self._card(tmp_path, rating=10), self._card(tmp_path, rating=95)).getbbox()
+
+
+class TestCardFiles:
+    def test_two_cards_never_share_a_file(self, tmp_path):
+        with (
+            patch.object(share_image, "_cache_dir", tmp_path),
+            patch.object(share_image.time, "time", return_value=1.0),
+        ):
+            assert share_image._new_card_path("grid") != share_image._new_card_path("grid")
+
+    def test_old_cards_are_deleted_and_recent_ones_kept(self, tmp_path):
+        old, recent = tmp_path / "title-1.png", tmp_path / "title-2.png"
+        for card in (old, recent):
+            card.write_bytes(b"png")
+        os.utime(old, (1, 1))
+        with patch.object(share_image, "_cache_dir", tmp_path):
+            share_image._new_card_path("title")
+        assert not old.exists() and recent.exists()
+
+    def test_a_card_that_cannot_be_deleted_is_logged(self, tmp_path, caplog):
+        card = tmp_path / "title-1.png"
+        card.write_bytes(b"png")
+        os.utime(card, (1, 1))
+        with patch.object(share_image.Path, "unlink", side_effect=PermissionError):
+            share_image._delete_old_cards(tmp_path)
+        assert "could not delete the old share card" in caplog.text
+
+
+class TestNeutralAvatarRing:
+    def _ring_edge(self, ring_color):
+        canvas, _ = _make_canvas(200, 200)
+        share_image._draw_avatar(canvas, MagicMock(), None, "A", 100, 100, 50, ring_color)
+        return max(min(canvas.getpixel((x, 100))[:3]) for x in range(50, 53))
+
+    def test_a_black_ring_is_outlined_on_the_dark_card(self):
+        assert self._ring_edge("#000000") > 90
+        assert self._ring_edge("#d65d0e") < 60

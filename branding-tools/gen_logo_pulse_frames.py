@@ -2,25 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/23 00:00:00.000000
-Revised: 2026/07/23 09:33:21.927603
+Revised: 2026/11/25 09:21:19.958191
 
 Generates the pulsating-mark loading indicator as a packed frame sequence
 (same format gen_logo_spin_frames/gen_logo_draw_frames pack — see
 branding._load_frames' docstring for why frame-by-frame beats an embedded
 animated GIF/WebP here).
 
-Not the primary pulse implementation — branding.pulsing_logo() drives a live
-client-side scale/opacity animation instead, since Flutter interpolating a
-transform locally beats pushing ~13 image swaps/sec over the socket (see that
-function's docstring). This asset is the fallback in reserve, mirroring the
-draw/spin frame sequences, in case the live transform ever turns out as
-unreliable here as the plain `ft.Rotate` + `on_animation_end` loop did for
-the spin indicator.
-
-The whole mark (rings, spiral, dot) breathes as one unit around the shared
-center — every STANDARD fraction scaled together each frame, the same trick
-`gen_logo.py`'s maskable-icon jobs already use for a uniform shrink — rather
-than only the mark rotating like the spin frames do.
+These frames are what branding.pulsing_logo() plays (see its docstring for why
+frames and not a live transform); the splash screens show it.
 """
 
 import io

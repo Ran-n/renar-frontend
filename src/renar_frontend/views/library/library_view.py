@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/11/15 14:45:01.783768
+Revised: 2026/11/25 11:34:47.462741
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -23,8 +23,9 @@ from views.lazy_list import fill_chunked, replace_row
 from views.library.lists_view import open_add_to_list_dialog
 from views.library.page_size import DEFAULT_PAGE_SIZE, effective_page_size, load_page_size
 from views.nav import build_navbar
+from views.next_episode import is_caught_up, mark_next_episode_watched
 from views.status_chips import build_status_chip_bar
-from views.ui import handle_401, home_button, make_notifier, open_url, poster_image, run_action
+from views.ui import close_dialog, handle_401, home_button, make_notifier, open_url, poster_image, run_action
 
 _log = logging.getLogger(__name__)
 
@@ -281,17 +282,17 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         if empty_overlay.visible:
             filtered = bool(selected_type[0]) or bool(selected_status[0]) or favorites_only[0]
             if filtered:
-                empty_icon.name = ft.Icons.FILTER_ALT_OFF
+                empty_icon.icon = ft.Icons.FILTER_ALT_OFF
                 empty_title.value = _("No matches for this filter")
                 empty_subtitle.value = _("Try a different tab, or clear the filters to see your whole library.")
-                empty_action.text = _("Clear filters")
+                empty_action.content = _("Clear filters")
                 empty_action.icon = ft.Icons.FILTER_ALT_OFF
                 empty_action.on_click = clear_filters
             else:
-                empty_icon.name = ft.Icons.VIDEO_LIBRARY_OUTLINED
+                empty_icon.icon = ft.Icons.VIDEO_LIBRARY_OUTLINED
                 empty_title.value = _("Your library is empty")
                 empty_subtitle.value = _("Explore to find movies and shows to track.")
-                empty_action.text = _("Explore")
+                empty_action.content = _("Explore")
                 empty_action.icon = ft.Icons.TRAVEL_EXPLORE
                 empty_action.on_click = lambda e: page.navigate("/explore")
 
@@ -323,7 +324,12 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     # the fetch_more closure bound to the currently-rendered page, so a local
     # patch (apply_local_update below) can re-render without losing the
     # ability to load further pages — it's only ever (re)built by refresh()
-    pagination_state: dict = {"fetch_more": None}
+    pagination_state: dict = {"fetch_more": None, "loaded": {"offset": 0}}
+
+    def row_left_list() -> None:
+        """One row less on the server's side too: the next page starts one
+        row earlier, or a title would be skipped."""
+        pagination_state["loaded"]["offset"] -= 1
 
     # first page paints immediately — no filter (including "All") blocks the
     # first render on the whole matching set anymore. Further pages are only
@@ -365,6 +371,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             show_error(err.detail, cached)
             return
         except Exception:
+            log_api_failure(_log, "could not load the library")
             if latest["token"] is not token:
                 return
             show_error(_("Cannot reach server"), cached)
@@ -402,6 +409,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         # extends this same list in place as the user scrolls, so already-rendered
         # rows never get rebuilt — new pages just become available for the next chunk
         pagination_state["fetch_more"] = fetch_more if state["has_more"] else None
+        pagination_state["loaded"] = state
         render(items, token, load_more=pagination_state["fetch_more"])
 
     def matches_active_filters(item: dict) -> bool:
@@ -436,6 +444,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                     kept_at = i
                 else:
                     data.pop(i)
+                    row_left_list()
                 break
         api.cache_set_changed(cache_key(), list(data))
         # One tile changed: swap that tile alone. Re-rendering the grid for it
@@ -448,6 +457,8 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         if latest["token"] is not token:
             return
         data = [it for it in last_items["data"] if it.get("id") != item_id]
+        if len(data) < len(last_items["data"]):
+            row_left_list()
         last_items["data"] = data
         api.cache_set_changed(cache_key(), list(data))
         render(data, token, load_more=pagination_state["fetch_more"])
@@ -465,22 +476,21 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
 
     def watch_next_episode(item: dict):
-        eps = (item.get("episodes_watched") or 0) + 1
-        payload = {"episodes_watched": eps}
-        if item.get("status") in ("want_to_watch", "paused"):
-            payload["status"] = "watching"
-        # finished the show? mark completed
-        if item.get("total_episodes") and eps >= item["total_episodes"]:
-            payload["status"] = "completed"
         token = latest["token"]
         result: dict = {}
+
+        def marked():
+            apply_local_update(token, result.get("item"))
+            if is_caught_up(result.get("item") or {}):
+                notify(_("That was the last episode known so far"))
+
         run_action(
             page,
             api,
-            lambda: result.update(item=api.update_media(item["id"], payload)),
+            lambda: result.update(item=mark_next_episode_watched(api, item)),
             on_error=lambda msg: notify(msg, error=True),
             unreachable_msg=_("Cannot reach server"),
-            on_success=lambda: apply_local_update(token, result.get("item")),
+            on_success=marked,
         )
 
     def go_to_explore(query: str) -> None:
@@ -632,7 +642,6 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             size="w342",
             icon_size=32,
             expand=True,
-            page=page,
         )
 
         # sub-label under the title: season×episode for a TV show mid-watch,
@@ -685,6 +694,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             corner_scrim(
                 ft.PopupMenuButton(
                     icon=ft.Icons.MORE_VERT,
+                    tooltip=_("More options"),
                     icon_color=ft.Colors.WHITE,
                     icon_size=16,
                     padding=0,
@@ -770,7 +780,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         remove_btn = ft.IconButton(ft.Icons.DELETE_FOREVER, icon_color=ft.Colors.ERROR, tooltip=_("Remove"))
 
         def do_remove(e):
-            page.pop_dialog()
+            close_dialog(page, dialog)
             token = latest["token"]
             run_action(
                 page,
@@ -792,7 +802,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             title=ft.Text(_('Remove "{title}"?').format(title=shown_title(page, item))),
             content=ft.Text(warning, color=ft.Colors.ERROR) if warning else None,
             actions=[
-                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: page.pop_dialog()),
+                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: close_dialog(page, dialog)),
                 remove_btn,
             ],
         )
@@ -865,7 +875,10 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         ),
         navigation_bar=build_navbar(page, 0),
         controls=[
-            ft.Row([search_field, ft.IconButton(ft.Icons.REFRESH, on_click=lambda e: page.run_thread(refresh))]),
+            ft.Row([
+                search_field,
+                ft.IconButton(ft.Icons.REFRESH, tooltip=_("Refresh"), on_click=lambda e: page.run_thread(refresh)),
+            ]),
             tabs,
             ft.Container(height=4),
             status_chips_holder,

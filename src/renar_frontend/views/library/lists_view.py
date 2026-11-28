@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:01.902083
-Revised: 2026/08/24 12:40:01.902083
+Revised: 2026/11/25 10:52:58.737117
 
 Custom lists: "My Lists" overview (create/rename/delete) and a single
 list's browse screen (remove item, reorder via up/down). Independent of
@@ -11,17 +11,25 @@ user's lists regardless of whether/how they're tracking it.
 """
 
 import logging
+from collections.abc import Callable
 
 import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
 from i18n import tr
-from views.ui import back_button, handle_401, loading_row, make_notifier, poster_image, run_action
+from views.confirm_dialog import Confirmation, open_confirm_dialog
+from views.single_action import SingleAction
+from views.ui import back_button, close_dialog, handle_401, loading_row, make_notifier, poster_image, run_action
 
 _log = logging.getLogger(__name__)
 
+_LIST_ROW_PX = 56  # a one-line ListTile
+_LIST_PICKER_MAX_PX = 360
 
-def _name_dialog(page: ft.Page, _, title: str, initial: str, on_submit) -> None:
+
+def _name_dialog(page: ft.Page, title: str, initial: str, on_submit) -> None:
+    """`on_submit(name, save_button, close)` runs for every accepted tap."""
+    _ = tr(page)
     name_field = ft.TextField(label=_("Name"), value=initial, autofocus=True, max_length=100)
     err_text = ft.Text(color=ft.Colors.ERROR, visible=False, size=12)
     save_btn = ft.TextButton(_("Save"))
@@ -33,20 +41,22 @@ def _name_dialog(page: ft.Page, _, title: str, initial: str, on_submit) -> None:
             err_text.visible = True
             page.update()
             return
-        on_submit(name)
+        on_submit(name, save_btn, lambda: close_dialog(page, dialog))
 
     save_btn.on_click = do_submit
     name_field.on_submit = do_submit
-    page.show_dialog(
-        ft.AlertDialog(
-            title=ft.Row(
-                [ft.Text(title), ft.IconButton(ft.Icons.CLOSE, on_click=lambda e: page.pop_dialog())],
-                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-            ),
-            content=ft.Column([name_field, err_text], tight=True, width=320),
-            actions=[save_btn],
-        )
+    dialog = ft.AlertDialog(
+        title=ft.Row(
+            [
+                ft.Text(title),
+                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: close_dialog(page, dialog)),
+            ],
+            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        ),
+        content=ft.Column([name_field, err_text], tight=True, width=320),
+        actions=[save_btn],
     )
+    page.show_dialog(dialog)
 
 
 def open_add_to_list_dialog(
@@ -61,50 +71,44 @@ def open_add_to_list_dialog(
     inline "new list" option — called from both the library grid's per-item
     menu and the title page's action row."""
     _ = tr(page)
+    saving = SingleAction(page, api, lambda msg: notify(msg, error=True))
+
+    def on_added(list_name: str, close: Callable[[], None]):
+        close()
+        notify(_('Added to "{name}"').format(name=list_name))
 
     def add_to(list_id: int, list_name: str):
-        def action():
-            return api.add_list_item(list_id, media_type, tmdb_id, title)
-
-        run_action(
-            page,
-            api,
-            action,
-            on_error=lambda msg: notify(msg, error=True),
-            unreachable_msg=_("Cannot reach server"),
-            on_success=lambda: (
-                page.pop_dialog(),
-                notify(_('Added to "{name}"').format(name=list_name)),
-            ),
+        saving.run(
+            lambda: api.add_list_item(list_id, media_type, tmdb_id, title),
+            lambda: on_added(list_name, lambda: close_dialog(page, dialog)),
         )
 
     def open_new_list(e):
-        page.pop_dialog()
+        close_dialog(page, dialog)
+        # the list made by a first try whose second half failed: trying again
+        # must fill that one, not make another
+        created: dict = {}
 
-        def submit(name):
+        def submit(name, save_btn, close):
             def action():
-                lst = api.create_list(name)
-                api.add_list_item(lst["id"], media_type, tmdb_id, title)
-                return lst
+                if not created:
+                    created.update(id=api.create_list(name)["id"], name=name)
+                elif created["name"] != name:
+                    api.rename_list(created["id"], name)
+                    created["name"] = name
+                api.add_list_item(created["id"], media_type, tmdb_id, title)
 
-            run_action(
-                page,
-                api,
-                action,
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=lambda: (
-                    page.pop_dialog(),
-                    notify(_('Added to "{name}"').format(name=name)),
-                ),
-            )
+            saving.run(action, lambda: on_added(name, close), busy_control=save_btn)
 
-        _name_dialog(page, _, _("New list"), "", submit)
+        _name_dialog(page, _("New list"), "", submit)
 
-    body = ft.Column([loading_row(page)], tight=True, width=320, height=80)
+    body = ft.Column([loading_row(page)], tight=True, width=320, height=80, scroll=ft.ScrollMode.AUTO)
     dialog = ft.AlertDialog(
         title=ft.Row(
-            [ft.Text(_("Add to list")), ft.IconButton(ft.Icons.CLOSE, on_click=lambda e: page.pop_dialog())],
+            [
+                ft.Text(_("Add to list")),
+                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: close_dialog(page, dialog)),
+            ],
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
         ),
         content=body,
@@ -114,8 +118,10 @@ def open_add_to_list_dialog(
     def load():
         try:
             lists = api.lists()
-        except Exception:
+        except Exception as err:
             log_api_failure(_log, "could not load lists for add-to-list picker")
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
             body.controls = [ft.Text(_("Could not load lists"), color=ft.Colors.ERROR)]
             page.update()
             return
@@ -135,7 +141,9 @@ def open_add_to_list_dialog(
             )
         )
         body.controls = rows
-        body.height = None
+        # as tall as its rows up to a limit: a longer list scrolls inside
+        # instead of running off the dialog, "New list…" out of reach
+        body.height = min(len(rows) * _LIST_ROW_PX, _LIST_PICKER_MAX_PX)
         page.update()
 
     page.run_thread(load)
@@ -144,6 +152,7 @@ def open_add_to_list_dialog(
 def lists_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     notify = make_notifier(page)
+    saving = SingleAction(page, api, lambda msg: notify(msg, error=True))
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=8)
 
     def open_list(lst: dict):
@@ -152,44 +161,22 @@ def lists_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def list_tile(lst: dict) -> ft.Container:
         def do_rename(e):
-            def submit(name):
-                def action():
-                    return api.rename_list(lst["id"], name)
-
-                run_action(
-                    page,
-                    api,
-                    action,
-                    on_error=lambda msg: notify(msg, error=True),
-                    unreachable_msg=_("Cannot reach server"),
-                    on_success=lambda: (page.pop_dialog(), load()),
+            def submit(name, save_btn, close):
+                saving.run(
+                    lambda: api.rename_list(lst["id"], name),
+                    lambda: (close(), load()),
+                    busy_control=save_btn,
                 )
 
-            _name_dialog(page, _, _("Rename list"), lst["name"], submit)
+            _name_dialog(page, _("Rename list"), lst["name"], submit)
 
         def do_delete(e):
-            def confirm(e):
-                run_action(
-                    page,
-                    api,
-                    lambda: api.delete_list(lst["id"]),
-                    on_error=lambda msg: notify(msg, error=True),
-                    unreachable_msg=_("Cannot reach server"),
-                    on_success=lambda: (page.pop_dialog(), load()),
-                )
-
-            page.show_dialog(
-                ft.AlertDialog(
-                    title=ft.Text(_("Delete list?")),
-                    content=ft.Text(
-                        _('This removes "{name}" — the titles in it stay in your library.').format(name=lst["name"])
-                    ),
-                    actions=[
-                        ft.TextButton(_("Cancel"), on_click=lambda e: page.pop_dialog()),
-                        ft.TextButton(_("Delete"), style=ft.ButtonStyle(color=ft.Colors.ERROR), on_click=confirm),
-                    ],
-                )
+            words = Confirmation(
+                _("Delete list?"),
+                _('This removes "{name}" — the titles in it stay in your library.').format(name=lst["name"]),
+                _("Delete"),
             )
+            open_confirm_dialog(page, words, lambda: saving.run(lambda: api.delete_list(lst["id"]), load))
 
         return ft.Container(
             content=ft.ListTile(
@@ -202,6 +189,7 @@ def lists_view(page: ft.Page, api: ApiClient) -> ft.View:
                 ),
                 trailing=ft.PopupMenuButton(
                     icon=ft.Icons.MORE_VERT,
+                    tooltip=_("More options"),
                     items=[
                         ft.PopupMenuItem(content=ft.Text(_("Rename")), icon=ft.Icons.EDIT_OUTLINED, on_click=do_rename),
                         ft.PopupMenuItem(
@@ -217,17 +205,10 @@ def lists_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
 
     def open_create_dialog(e):
-        def submit(name):
-            run_action(
-                page,
-                api,
-                lambda: api.create_list(name),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=lambda: (page.pop_dialog(), load()),
-            )
+        def submit(name, save_btn, close):
+            saving.run(lambda: api.create_list(name), lambda: (close(), load()), busy_control=save_btn)
 
-        _name_dialog(page, _, _("New list"), "", submit)
+        _name_dialog(page, _("New list"), "", submit)
 
     def load():
         try:
@@ -285,38 +266,55 @@ def list_detail_view(page: ft.Page, api: ApiClient) -> ft.View:
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=4)
     list_id = page.session.store.get("list_id")
     state: dict = {"list": None}
+    saving = SingleAction(page, api, lambda msg: notify(msg, error=True))
+
+    # the moves are shown at once and sent one request at a time, always the
+    # order as it is by then: rapid taps each build on the one before
+    order = {"sending": False, "changed": False}
+
+    def send_order():
+        order["changed"] = True
+        if order["sending"]:
+            return
+        order["sending"] = True
+
+        def send():
+            while order["changed"]:
+                order["changed"] = False
+                api.reorder_list_items(list_id, [it["id"] for it in state["list"]["items"]])
+
+        def done():
+            order["sending"] = False
+            if order["changed"]:
+                send_order()
+
+        def failed(message: str):
+            order["sending"] = False
+            notify(message, error=True)
+            load()  # back to the order the server has
+
+        run_action(
+            page,
+            api,
+            send,
+            on_error=failed,
+            unreachable_msg=_("Cannot reach server"),
+            on_success=done,
+        )
 
     def item_row(item: dict, index: int, total: int) -> ft.Container:
         def do_remove(e):
-            run_action(
-                page,
-                api,
-                lambda: api.remove_list_item(list_id, item["id"]),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=load,
-            )
+            saving.run(lambda: api.remove_list_item(list_id, item["id"]), load)
 
         def move(delta: int):
             items = state["list"]["items"]
-            order = [i["id"] for i in items]
-            pos = order.index(item["id"])
+            pos = next(i for i, it in enumerate(items) if it["id"] == item["id"])
             new_pos = pos + delta
-            if not (0 <= new_pos < len(order)):
+            if not (0 <= new_pos < len(items)):
                 return
-            order[pos], order[new_pos] = order[new_pos], order[pos]
-
-            def action():
-                return api.reorder_list_items(list_id, order)
-
-            run_action(
-                page,
-                api,
-                action,
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=load,
-            )
+            items[pos], items[new_pos] = items[new_pos], items[pos]
+            paint()
+            send_order()
 
         return ft.Container(
             content=ft.Row(
@@ -331,6 +329,7 @@ def list_detail_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 width=28,
                                 height=22,
                                 disabled=index == 0,
+                                tooltip=_("Move up"),
                                 on_click=lambda e: move(-1),
                             ),
                             ft.IconButton(
@@ -339,6 +338,7 @@ def list_detail_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 width=28,
                                 height=22,
                                 disabled=index == total - 1,
+                                tooltip=_("Move down"),
                                 on_click=lambda e: move(1),
                             ),
                         ],
@@ -373,7 +373,10 @@ def list_detail_view(page: ft.Page, api: ApiClient) -> ft.View:
             return
 
         state["list"] = lst
-        items = lst["items"]
+        paint()
+
+    def paint():
+        items = state["list"]["items"]
         if not items:
             content.controls = [
                 ft.Text(_("This list is empty"), color=ft.Colors.ON_SURFACE_VARIANT),

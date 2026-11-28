@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/11/23 15:27:09.094346
+Revised: 2026/11/25 09:21:17.647454
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -122,6 +122,19 @@ def frame_sets_for(page) -> tuple[str, ...]:
     return tuple(name for name in FRAME_SETS if name.endswith("_LIGHT") == light)
 
 
+def draw_frames_for(page) -> list[tuple[str, int]] | None:
+    """The reveal's frames in the look `page` shows."""
+    return _frames_in_look("DRAW_LOGO_FRAMES", page)
+
+
+def _frames_in_look(dark_set: str, page):
+    """`dark_set` or its light counterpart, loading only the one shown."""
+    import flet as ft
+
+    on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
+    return (_frames(f"{dark_set}_LIGHT") if on_light else None) or _frames(dark_set)
+
+
 def load_frame_sets(names: tuple[str, ...]) -> None:
     """Load the named frame sets now. Blocking: call it from a worker thread."""
     for name in names:
@@ -190,9 +203,8 @@ def interactive_mark(
     b64: str | None, draw_frames, spin_frames, size: int, *, auto_draw: bool = False, on_tap=None
 ) -> object:
     """Tap replays the self-drawing reveal; double-tap spins the mark one
-    full turn. The reveal settles back on the plain static mark (`b64`)
-    rather than holding on a draw frame, so a tap always leaves the control
-    on the same resting image regardless of how the last reveal ended.
+    full turn. Until the first reveal the plain static mark (`b64`) shows;
+    a reveal ends holding its last frame, which draws the same mark.
 
     `on_tap`, when given, fires alongside every tap (e.g. `home_button`'s
     navigation) — the draw reveal is the tap's visual feedback, not a
@@ -335,12 +347,8 @@ def drawing_logo(size: int, page=None) -> object:
     import flet as ft
 
     on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
-    draw_frames = (_frames("DRAW_LOGO_FRAMES_LIGHT") if on_light else _frames("DRAW_LOGO_FRAMES")) or _frames(
-        "DRAW_LOGO_FRAMES"
-    )
-    spin_frames = (_frames("SPIN_LOGO_FRAMES_LIGHT") if on_light else _frames("SPIN_LOGO_FRAMES")) or _frames(
-        "SPIN_LOGO_FRAMES"
-    )
+    draw_frames = draw_frames_for(page)
+    spin_frames = _frames_in_look("SPIN_LOGO_FRAMES", page)
     if not draw_frames:
         return logo(size, page=page)
     b64 = (LOGO_LIGHT_B64 if on_light else LOGO_B64) or LOGO_B64
@@ -370,10 +378,7 @@ def animated_logo(size: int, page=None) -> object:
 
     import flet as ft
 
-    on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
-    frames = (_frames("SPIN_LOGO_FRAMES_LIGHT") if on_light else _frames("SPIN_LOGO_FRAMES")) or _frames(
-        "SPIN_LOGO_FRAMES"
-    )
+    frames = _frames_in_look("SPIN_LOGO_FRAMES", page)
     if not frames:
         return logo(size, page=page)
 
@@ -452,10 +457,7 @@ def pulsing_logo(size: int, page=None) -> object:
 
     import flet as ft
 
-    on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
-    frames = (_frames("PULSE_LOGO_FRAMES_LIGHT") if on_light else _frames("PULSE_LOGO_FRAMES")) or _frames(
-        "PULSE_LOGO_FRAMES"
-    )
+    frames = _frames_in_look("PULSE_LOGO_FRAMES", page)
     if not frames:
         return logo(size, page=page)
 
@@ -544,10 +546,11 @@ def primary_button(icon, tooltip: str, on_click=None, width: int = 320) -> objec
 def avatar(user: dict, radius: int, api=None) -> object:
     """Round profile picture, or an initial when the user has none.
 
-    `user["avatar"]` is a backend URL path (/images/<hash>); the bytes are
-    fetched server-side through the api client and embedded base64.
+    `user["avatar"]` is a backend URL path (/images/<hash>), shown from its
+    URL or, once cached, from the image disk cache.
     Premium users with a ring_color (already blanked server-side when
-    premium lapses) get a colored ring around it.
+    premium lapses) get a colored ring around it, outlined when it could
+    vanish into the surface (see `needs_halo`).
     """
     import flet as ft
 
@@ -586,7 +589,17 @@ def avatar(user: dict, radius: int, api=None) -> object:
         padding=max(1, radius // 12),
         border=ft.Border.all(max(2, radius // 10), ring),
         border_radius=radius * 2,
+        shadow=_ring_halo() if needs_halo(ring) else None,
     )
+
+
+def _ring_halo():
+    """A hairline glow outside a ring of a neutral color: white on a light
+    surface or black on a dark one had no visible edge."""
+    import flet as ft
+
+    color = ft.Colors.with_opacity(0.5, ft.Colors.ON_SURFACE)
+    return ft.BoxShadow(spread_radius=1, blur_radius=2, color=color, blur_style=ft.BlurStyle.OUTER)
 
 
 # Badges are fixed brand artwork, not theme colors: the same gold and blue
@@ -820,9 +833,12 @@ _HALO_OFFSETS = [(-1, -1), (1, -1), (-1, 1), (1, 1)]
 
 # Saturated palette accents (red, blue, teal, ...) already read as color on
 # both the light and dark theme, per premium.PALETTE's own design intent —
-# only the true neutrals (black/white/grey) risk vanishing into a same-toned
-# surface, so only those get the halo treatment.
+# only the neutrals (black/white/grey) and the near-black or near-white of any
+# hue risk vanishing into a same-toned surface, so only those get the halo
+# treatment.
 _NEUTRAL_SATURATION_THRESHOLD = 0.15
+_DARKEST_LIGHTNESS = 0.15
+_LIGHTEST_LIGHTNESS = 0.9
 
 
 def needs_halo(name_color: str) -> bool:
@@ -832,8 +848,8 @@ def needs_halo(name_color: str) -> bool:
     if len(hex_color) != 6:
         return False
     r, g, b = (int(hex_color[i : i + 2], 16) / 255 for i in (0, 2, 4))
-    _, _, saturation = colorsys.rgb_to_hls(r, g, b)
-    return saturation < _NEUTRAL_SATURATION_THRESHOLD
+    _, lightness, saturation = colorsys.rgb_to_hls(r, g, b)
+    return saturation < _NEUTRAL_SATURATION_THRESHOLD or not _DARKEST_LIGHTNESS <= lightness <= _LIGHTEST_LIGHTNESS
 
 
 def _name_halo():

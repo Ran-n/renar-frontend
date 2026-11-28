@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.773908
-Revised: 2026/11/14 00:22:58.474382
+Revised: 2026/11/25 09:42:48.324156
 
 Unit tests for views/stats/stats_view.py.
 Tests the two module-level pure(-ish) helpers _fill_rank_badge and _ranking_row
@@ -10,11 +10,12 @@ directly, and the full view-construction path via the real stats_view() function
 """
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import flet as ft
 
 from api_client import ApiClient, ApiError
+from views.stats import stats_view as sview
 from views.stats.stats_view import _fill_rank_badge, _ranking_row, stats_view
 
 
@@ -236,3 +237,17 @@ class TestDiaryLink:
         assert [t.value for t in col.controls] == ["Diary", "Everything you watched, day by day"]
         diary_row.on_click(None)
         assert visited == ["/stats/diary"]
+
+
+class TestRankingFailures:
+    def test_a_failed_ranking_is_logged(self, caplog):
+        """Regression: a server error on the ranking left no trace."""
+        with caplog.at_level("WARNING"):
+            stats_view(fake_page(), make_api(stats=MINIMAL_STATS, ranking_error=ApiError(500, "boom")))
+        assert "ranking fetch failed" in caplog.text
+
+    def test_an_expired_session_signs_out(self):
+        api = make_api(stats=MINIMAL_STATS, ranking_error=ApiError(401, "Could not validate credentials"))
+        with patch.object(sview, "handle_401") as handle:
+            stats_view(fake_page(), api)
+        assert handle.call_args.args[1] is api

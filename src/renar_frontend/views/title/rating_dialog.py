@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 18:07:57.524679
-Revised: 2026/08/05 13:39:05.530612
+Revised: 2026/11/25 10:52:59.261884
 
 Shared 1-100 semicircle gauge rating dialog, used by the title and episode pages.
 """
@@ -11,6 +11,7 @@ import flet as ft
 
 from i18n import tr
 from views.title.rating_widget import build_rating_gauge
+from views.ui import close_dialog
 
 
 def open_rating_dialog(page: ft.Page, title: str, current: int | None, on_save):
@@ -26,14 +27,14 @@ def open_rating_dialog(page: ft.Page, title: str, current: int | None, on_save):
     gauge = build_rating_gauge(page, current, on_change)
 
     def save(e):
-        page.pop_dialog()
+        close_dialog(page, dialog)
         on_save(state["value"])
 
     def clear(e):
-        page.pop_dialog()
+        close_dialog(page, dialog)
         on_save(None)
 
-    actions = [ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: page.pop_dialog())]
+    actions = [ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: close_dialog(page, dialog))]
     if current is not None:
         # Only offered once a rating actually exists to remove — nothing to
         # clear on a fresh, never-rated dialog.

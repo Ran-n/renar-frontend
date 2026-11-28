@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/08/28 16:45:50.247279
+Revised: 2026/11/25 10:53:01.795554
 
 Unit tests for views/title/rating_history_dialog.py — covers
 open_rating_history_dialog: initial load (events, no-events, API error),
@@ -15,13 +15,13 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient
 from views.title.rating_history_dialog import open_rating_history_dialog
 
 
 def fake_page() -> SimpleNamespace:
-    dialogs: list = []
     page = SimpleNamespace()
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
@@ -29,9 +29,7 @@ def fake_page() -> SimpleNamespace:
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None))
     page.navigate = lambda route: None
-    page._dialogs = dialogs
-    page.show_dialog = lambda d: dialogs.append(d)
-    page.pop_dialog = lambda: dialogs.pop() if dialogs else None
+    add_dialogs(page)
     return page
 
 

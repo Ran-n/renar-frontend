@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 20:13:20.315287
-Revised: 2026/11/14 22:43:32.314605
+Revised: 2026/11/25 11:47:10.285142
 
 E2E coverage for the comment thread's post/delete/like/reply round trips,
 driving the real Flet web renderer with Playwright the same way
@@ -112,13 +112,17 @@ def test_post_and_delete_own_comment(page, live_web, live_backend, api_client):
     assert posted[0]["mine"] is True
 
     # ---------- delete it via the own-comment delete icon button ----------
-    # (comments_widget.py:225-231 — a direct IconButton, not a PopupMenuButton
-    # with a single "Delete" entry; no confirmation step, fires on click)
-    page.mouse.click(1248, 618)
-    page.wait_for_timeout(1500)
+    # A direct IconButton, not a menu with a single "Delete" entry. It asks
+    # first: "Delete this comment?", Cancel (650,448), Delete (724,448).
+    def comments_left_after(x: int, y: int) -> list:
+        page.mouse.click(1248, 618)
+        page.wait_for_timeout(1000)
+        page.mouse.click(x, y)
+        page.wait_for_timeout(1500)
+        return api_client.comments(media_type="film", tmdb_id=None, title=DELETE_TITLE)
 
-    remaining = api_client.comments(media_type="film", tmdb_id=None, title=DELETE_TITLE)
-    assert remaining == [], "the delete icon button didn't remove the comment"
+    assert len(comments_left_after(650, 448)) == 1, "Cancel deleted the comment"
+    assert comments_left_after(724, 448) == [], "the confirmed delete didn't remove the comment"
 
 
 def test_like_comment_reflects_in_backend(page, live_web, live_backend, api_client):

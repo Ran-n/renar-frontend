@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.507483
-Revised: 2026/11/10 09:48:05.933803
+Revised: 2026/11/25 11:34:47.253558
 
 Upcoming view: countdowns to next episodes and film releases (TV Time
 style). Future items load up front; a generous window of aired episodes /
@@ -31,10 +31,12 @@ from api_client import ApiClient, ApiError, log_api_failure, submit_all
 from branding import animated_logo
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label
 from i18n import tr
+from media_labels import format_air_date
+from views.home.upcoming_history import HistoryPages
 from views.lazy_list import fill_chunked
 from views.nav import build_navbar
 from views.status_chips import build_status_chip_bar
-from views.ui import countdown_pill, handle_401, home_button, loading_row, poster_image
+from views.ui import countdown_pill, handle_401, home_button, loading_row, make_notifier, poster_image
 
 _log = logging.getLogger(__name__)
 
@@ -159,6 +161,7 @@ def _countdown(days: int, _, colors: dict[str, str] | None = None) -> tuple[str,
 
 def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
+    notify = make_notifier(page)
     selected_status: list[str | None] = ["watching"]
     selected_media_type: list[str | None] = [None]
     # ALWAYS (not AUTO): AUTO only enables scroll physics once content already
@@ -196,7 +199,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
     # the premium per-tier countdown-pill colors
     countdown_colors_state: dict = {"colors": None, "rendered": None}
     history: dict = {
-        "before": None,
+        "pages": HistoryPages(),
         "loading": False,
         "exhausted": False,
         "controls": [],
@@ -307,7 +310,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         # same 40x60 poster box as home's continuing_row, in a plain Row
         # rather than a ListTile — matches the rest of the app's list style
         # (full poster art, not cropped to an arbitrary tile-leading box).
-        leading = poster_image(api, entry.get("poster_url"), ft.Icons.MOVIE, width=40, height=60, page=page)
+        leading = poster_image(api, entry.get("poster_url"), ft.Icons.MOVIE, width=40, height=60)
         if entry["media_type"] == "tv_show":
             what = format_episode_label(episode_style_state["style"], entry["season"], entry["episode"], page) + (
                 f" · {entry['episode_name']}" if entry.get("episode_name") else ""
@@ -377,7 +380,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
                             # cut off.
                             ft.Text(entry["title"], weight=ft.FontWeight.W_500),
                             ft.Text(what, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                            ft.Text(entry["date"], size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                            ft.Text(format_air_date(entry["date"], _), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                         ],
                         spacing=4,
                         expand=True,
@@ -409,7 +412,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         return f"upcoming_history:{selected_status[0]}:{selected_media_type[0]}"
 
     def reset_history() -> None:
-        history["before"] = None
+        history["pages"] = HistoryPages()  # a fetch still out for the old ones is dropped
         history["loading"] = False
         history["exhausted"] = False
         history["controls"] = []
@@ -454,25 +457,26 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         # runs on a background thread (dispatched from on_load_older_click)
         # once the prefetched initial window is already revealed and
         # exhausted — pages in the next batch beyond it
+        pages = history["pages"]
+        status, media_type = selected_status[0], selected_media_type[0]
+
+        def fetch(before: str | None) -> list[dict]:
+            return api.upcoming_history(status_filter=status, media_type=media_type, before=before, limit=_HISTORY_PAGE)
+
         try:
-            entries = api.upcoming_history(
-                status_filter=selected_status[0],
-                media_type=selected_media_type[0],
-                before=history["before"],
-                limit=_HISTORY_PAGE,
-            )
-        except ApiError as err:
-            history["loading"] = False
-            render_load_older_row()
-            page.update()
-            handle_401(page, api, err)
-            return
-        except Exception:
+            entries = pages.older(fetch)
+        except Exception as err:
             log_api_failure(_log, "could not load older upcoming history")
-            history["loading"] = False
-            render_load_older_row()
-            page.update()
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
+            if history["pages"] is pages:
+                history["loading"] = False
+                render_load_older_row()
+                page.update()
+                notify(err.detail if isinstance(err, ApiError) else _("Cannot reach server"), error=True)
             return
+        if history["pages"] is not pages:
+            return  # the filters changed meanwhile: these are another list's rows
         if not entries:
             history["loading"] = False
             history["exhausted"] = True
@@ -484,7 +488,6 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         # list stays chronological (oldest at the very top).
         new_tiles = [tile(e) for e in reversed(entries)]
         history["controls"] = new_tiles + history["controls"]
-        history["before"] = entries[-1]["date"]
         was_revealed = history["revealed"]
         history["revealed"] = True
         if len(history["controls"]) >= _MAX_HISTORY_ITEMS:
@@ -610,10 +613,14 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def load():
         token = latest["token"] = object()
+        # read now: by the time /auth/me answers, the user may have moved on
+        # to another filter, and these rows must not be filed under that one
+        status, media_type = selected_status[0], selected_media_type[0]
+        key, hkey = cache_key(), history_cache_key()
         # the (slow) upcoming fetch starts alongside /auth/me instead of after it
         me_future, entries_future = submit_all(
             api.me,
-            lambda: api.upcoming(status_filter=selected_status[0], media_type=selected_media_type[0]),
+            lambda: api.upcoming(status_filter=status, media_type=media_type),
         )
         try:
             user = me_future.result()
@@ -625,14 +632,12 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
             countdown_colors_state["colors"] = user.get("countdown_colors") if user.get("is_premium") else None
         except Exception:
             log_api_failure(_log, "could not refresh episode label style — using free default")
-        key = cache_key()
-        hkey = history_cache_key()
+        if latest["token"] is not token:
+            return  # a newer click superseded this load
         cached = api.cache_get(key)
         cached_history = api.cache_get(hkey)
         if cached_history is not None and not history["controls"]:
-            history["controls"] = [tile(e) for e in reversed(cached_history)]
-            if cached_history:
-                history["before"] = cached_history[-1]["date"]
+            history["controls"] = [tile(e) for e in reversed(history["pages"].take(cached_history))]
             history["exhausted"] = len(cached_history) < _INITIAL_HISTORY_LIMIT
         if cached is not None:
             # the backend computation behind this endpoint can take well over
@@ -662,47 +667,49 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         episode_style_state["rendered"] = episode_style_state["style"]
         colors_changed = countdown_colors_state["colors"] != countdown_colors_state["rendered"]
         countdown_colors_state["rendered"] = countdown_colors_state["colors"]
-        changed = api.cache_set_changed(key, entries) or style_changed or colors_changed
+        api.cache_set_changed(key, entries)
+        # against what this load painted, not against the cache: another load
+        # of the same filter may have refreshed the cache without painting
+        changed = entries != cached or style_changed or colors_changed
         if latest["token"] is not token:
             return  # a newer click superseded this fetch — its own render wins
 
-        history_changed = False
-        if not history["initial_fetched"]:
+        # not once the user is reading it (shown from the cache): replacing
+        # the rows under them would lose the pages loaded since
+        if not history["initial_fetched"] and not history["revealed"] and not history["loading"]:
             # lock the "Load older" button out while the automatic initial
             # window is in flight — a tap racing this fetch would splice its
             # own page in with `before=None` too, duplicating entries
             history["loading"] = True
             try:
                 history_entries = api.upcoming_history(
-                    status_filter=selected_status[0],
-                    media_type=selected_media_type[0],
-                    limit=_INITIAL_HISTORY_LIMIT,
+                    status_filter=status, media_type=media_type, limit=_INITIAL_HISTORY_LIMIT
                 )
-            except ApiError as err:
-                history_entries = None
-                handle_401(page, api, err)
-            except Exception:
+            except Exception as err:
+                # "Load older" asks again
                 log_api_failure(_log, "could not load initial upcoming history window")
+                if isinstance(err, ApiError) and handle_401(page, api, err):
+                    return
                 history_entries = None
-            history["loading"] = False
-            if history_entries is not None and latest["token"] is token:
+            if latest["token"] is token:
+                history["loading"] = False
+            if history_entries is not None and latest["token"] is token and not history["revealed"]:
                 history["initial_fetched"] = True
-                history_changed = api.cache_set_changed(hkey, history_entries)
-                history["controls"] = [tile(e) for e in reversed(history_entries)]
-                if history_entries:
-                    history["before"] = history_entries[-1]["date"]
+                api.cache_set_changed(hkey, history_entries)
+                history["pages"] = HistoryPages()
+                history["controls"] = [tile(e) for e in reversed(history["pages"].take(history_entries))]
                 history["exhausted"] = len(history_entries) < _INITIAL_HISTORY_LIMIT
 
         if latest["token"] is not token:
             return  # a newer click superseded this fetch — its own render wins
         if changed:
             render(entries)  # unchanged data keeps the rows already on screen
-        elif history_changed:
-            # history isn't shown until revealed, so a full rebuild would
-            # only cost a flicker for no visible change — just refresh the
-            # load-older row's exhausted/loading state
-            render_load_older_row()
-            page.update()
+            return
+        # history isn't shown until revealed, so a full rebuild would only
+        # cost a flicker. The load-older row may say "Loading…", though: it is
+        # redrawn however the request ended
+        render_load_older_row()
+        page.update()
 
     def on_status_change(v):
         page.run_task(save_upcoming_filters, api, selected_media_type[0], selected_status[0])
@@ -738,7 +745,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
                 # jump could get silently overwritten by that other one,
                 # looking like the button did nothing until it settles.
                 # Bounded so a stuck transition can't hang this forever.
-                for _ in range(20):  # ~1s max
+                for _attempt in range(20):  # ~1s max
                     if not history["transition_active"]:
                         break
                     await asyncio.sleep(0.05)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.941965
-Revised: 2026/11/15 02:45:22.041481
+Revised: 2026/11/25 09:42:31.895137
 
 Shared comment thread, used by both the title page and the episode page.
 
@@ -18,14 +18,17 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient, log_api_failure
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import avatar, username_controls
 from i18n import tr
+from media_labels import format_moment_day
 from share import share_comment_card
+from views.confirm_dialog import Confirmation, open_confirm_dialog
+from views.single_action import SingleAction
 from views.social.block_action import block_menu_item, confirm_block
 from views.social.report_action import ReportCalls, report_menu_item, toggle_report
 from views.title.reactions import ReactionCalls, action_button, build_reaction_pills
-from views.ui import loading_row, open_user_profile, run_action
+from views.ui import handle_401, loading_row, open_user_profile
 
 _log = logging.getLogger(__name__)
 
@@ -79,6 +82,10 @@ def build_comments(
     # repaint from it directly (see rerender_comments) instead of re-issuing
     # `GET /comments` and rebuilding the whole tree just to flip one flag
     latest_cms: list = []
+    # what the reader opened, by comment id: repainting the thread rebuilds
+    # every tile, and must not fold a thread or lose a half-typed reply
+    opened: dict = {"drafts": {}, "threads": set()}
+    single = SingleAction(page, api, lambda msg: notify(msg, error=True))
     sort_state = {"sort": SORT_NEWEST}
     reactions = ReactionCalls(api.like_comment, api.unlike_comment, api.dislike_comment, api.undislike_comment)
     report_calls = ReportCalls(api.report_comment, api.unreport_comment, _("Comment reported"))
@@ -88,14 +95,8 @@ def build_comments(
             open_user_profile(page, cm["user_id"])
 
         def delete(e, cm=cm):
-            run_action(
-                page,
-                api,
-                lambda: api.delete_comment(cm["id"]),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=load_comments,
-            )
+            words = Confirmation(_("Delete this comment?"), _("This can't be undone."), _("Delete"))
+            open_confirm_dialog(page, words, lambda: single.run(lambda: api.delete_comment(cm["id"]), load_comments))
 
         def report(e, cm=cm):
             toggle_report(page, api, notify, _, report_calls, cm, on_changed=rerender_comments)
@@ -119,7 +120,7 @@ def build_comments(
                 author_badge=cm.get("badge"),
                 author_seen=cm.get("seen_by_author") or False,
                 author_rating=cm.get("author_rating"),
-                created_at=cm["created_at"][:10],
+                created_at=format_moment_day(cm["created_at"], _),
                 likes=cm.get("likes") or 0,
                 dislikes=cm.get("dislikes") or 0,
                 kind=kind,
@@ -133,30 +134,41 @@ def build_comments(
             text = (field.value or "").strip()
             if not text:
                 return
-            run_action(
-                page,
-                api,
+
+            def on_sent():
+                opened["drafts"].pop(cm["id"], None)
+                load_comments()
+
+            single.run(
                 lambda: api.post_comment(media_type, tmdb_id, title, text, season, episode, parent_id=cm["id"]),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=load_comments,
+                on_sent,
             )
+
+        def show_reply_field():
+            field = ft.TextField(
+                value=opened["drafts"][cm["id"]],
+                hint_text=_("Write a reply…"),
+                expand=True,
+                border_radius=12,
+                dense=True,
+                autofocus=True,
+                on_change=lambda e: opened["drafts"].update({cm["id"]: e.control.value or ""}),
+                on_submit=lambda e: send_reply(field),
+            )
+            send = action_button(icon=ft.Icons.SEND, tooltip=_("Post"), on_click=lambda e: send_reply(field))
+            reply_holder.controls = [ft.Row([field, send])]
 
         def toggle_reply(e):
             if reply_holder.controls:
+                opened["drafts"].pop(cm["id"], None)
                 reply_holder.controls.clear()
             else:
-                field = ft.TextField(
-                    hint_text=_("Write a reply…"), expand=True, border_radius=12, dense=True, autofocus=True
-                )
-                field.on_submit = lambda e, f=field: send_reply(f)
-                reply_holder.controls.append(
-                    ft.Row([
-                        field,
-                        action_button(icon=ft.Icons.SEND, on_click=lambda e, f=field: send_reply(f)),
-                    ])
-                )
+                opened["drafts"][cm["id"]] = ""
+                show_reply_field()
             page.update()
+
+        if cm["id"] in opened["drafts"]:
+            show_reply_field()
 
         if cm["mine"]:
             more_menu = action_button(
@@ -171,6 +183,7 @@ def build_comments(
                 icon=ft.Icons.MORE_VERT,
                 icon_color=ft.Colors.ERROR if reported else ft.Colors.ON_SURFACE_VARIANT,
                 icon_size=18,
+                tooltip=_("More options"),
                 items=[report_menu_item(_, cm, report), block_menu_item(_("Block author"), block_author)],
             )
         like_pill, dislike_pill = build_reaction_pills(page, api, notify, _, cm, reactions, rerender_comments)
@@ -202,7 +215,7 @@ def build_comments(
                         on_click=open_author,
                     ),
                     ft.Container(expand=True),
-                    ft.Text(cm["created_at"][:10], size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ft.Text(format_moment_day(cm["created_at"], _), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
                 ],
                 spacing=8,
             ),
@@ -213,25 +226,22 @@ def build_comments(
         replies = cm.get("replies", [])
         if replies:
             replies_key = ft.ScrollKey(f"replies-{cm['id']}")
-            replies_col = ft.Column(
-                [comment_tile(r, depth + 1) for r in replies], spacing=0, visible=False, key=replies_key
-            )
+            replies_col = ft.Column([comment_tile(r, depth + 1) for r in replies], spacing=0, key=replies_key)
             chevron = ft.Icon(ft.Icons.KEYBOARD_ARROW_RIGHT, size=16, color=ft.Colors.PRIMARY)
-            label = ft.Text(
-                _("1 reply") if len(replies) == 1 else _("{n} replies").format(n=len(replies)),
-                size=12,
-                color=ft.Colors.PRIMARY,
-                weight=ft.FontWeight.W_600,
-            )
+            label = ft.Text(size=12, color=ft.Colors.PRIMARY, weight=ft.FontWeight.W_600)
+
+            def paint_replies():
+                shown = cm["id"] in opened["threads"]
+                replies_col.visible = shown
+                chevron.icon = ft.Icons.KEYBOARD_ARROW_DOWN if shown else ft.Icons.KEYBOARD_ARROW_RIGHT
+                count = _("1 reply") if len(replies) == 1 else _("{n} replies").format(n=len(replies))
+                label.value = _("Hide replies") if shown else count
+
+            paint_replies()
 
             async def toggle_replies(e):
-                replies_col.visible = not replies_col.visible
-                chevron.icon = ft.Icons.KEYBOARD_ARROW_DOWN if replies_col.visible else ft.Icons.KEYBOARD_ARROW_RIGHT
-                label.value = (
-                    _("Hide replies")
-                    if replies_col.visible
-                    else (_("1 reply") if len(replies) == 1 else _("{n} replies").format(n=len(replies)))
-                )
+                opened["threads"] ^= {cm["id"]}
+                paint_replies()
                 page.update()
                 # scroll_to does the Flutter "ensureVisible" minimal-scroll
                 # thing: targeting the toggle (already on-screen — the user
@@ -289,10 +299,15 @@ def build_comments(
         sort = sort_state["sort"]
         try:
             cms = api.comments(media_type, tmdb_id, title, season, episode, sort=sort)
-        except Exception:
+        except Exception as err:
             log_api_failure(_log, "could not load comments for tmdb_id=%r", tmdb_id)
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
             if sort != sort_state["sort"]:
                 return  # the newer order's own load reports for itself
+            if latest_cms:
+                notify(_("Could not load comments"), error=True)  # the thread on screen stays
+                return
             comments_column.controls = [ft.Text(_("Could not load comments"))]
             page.update()
             return
@@ -334,14 +349,7 @@ def build_comments(
             comment_input.value = ""
             load_comments()
 
-        run_action(
-            page,
-            api,
-            lambda: api.post_comment(media_type, tmdb_id, title, text, season, episode),
-            on_error=lambda msg: notify(msg, error=True),
-            unreachable_msg=_("Cannot reach server"),
-            on_success=on_sent,
-        )
+        single.run(lambda: api.post_comment(media_type, tmdb_id, title, text, season, episode), on_sent)
 
     comment_input.on_submit = lambda e: send_comment()
 

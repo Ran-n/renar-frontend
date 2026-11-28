@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.866443
-Revised: 2026/11/15 02:45:26.865268
+Revised: 2026/11/25 14:05:22.541591
 
 Unit tests for views/profile/profile_view.py.
 Tests the _count_col pure helper directly, and the full view-construction
@@ -17,13 +17,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
 import pytest
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.profile.profile_view import _count_col, profile_view
 
 
 def fake_page() -> SimpleNamespace:
-    dialogs: list = []
     session_store: dict = {}
     page = SimpleNamespace()
     page._renar_lang = "en"
@@ -32,9 +32,7 @@ def fake_page() -> SimpleNamespace:
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.run_task = lambda fn, *a, **k: None
     page.navigate = lambda route: None
-    page.show_dialog = lambda d: dialogs.append(d)
-    page.pop_dialog = lambda: dialogs.pop() if dialogs else None
-    page._dialogs = dialogs
+    add_dialogs(page)
     page.views = []
     page.session = SimpleNamespace(
         store=SimpleNamespace(
@@ -519,6 +517,29 @@ class TestProfileViewDialogs:
         save_btn.on_click(SimpleNamespace(control=save_btn))
         api.change_password.assert_called_with("oldpass", "newpass123")
 
+    def _change_password_failing(self, error):
+        page = fake_page()
+        api = make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+        api.change_password.side_effect = error
+        view = profile_view(page, api)
+        tile = _find_tile(view, "Change password")
+        tile.on_click(SimpleNamespace(control=tile))
+        dialog = page._dialogs[-1]
+        save_btn = dialog.actions[1]
+        save_btn.on_click(SimpleNamespace(control=save_btn))
+        return api, dialog
+
+    def test_a_mistyped_current_password_is_said_and_keeps_the_session(self):
+        """Regression: the server's 401 signed the user out."""
+        api, dialog = self._change_password_failing(ApiError(401, "Current password is incorrect"))
+        api.logout.assert_not_called()
+        assert dialog.content.controls[2].value == "Current password is incorrect"
+        assert dialog.content.controls[2].visible is True
+
+    def test_an_expired_session_still_signs_out(self):
+        api, _dialog = self._change_password_failing(ApiError(401, "Could not validate credentials"))
+        api.logout.assert_called_once()
+
     def test_verify_email_tile_on_click_navigates(self):
         navigated = []
         page = fake_page()
@@ -530,6 +551,17 @@ class TestProfileViewDialogs:
         assert tile is not None
         tile.on_click(SimpleNamespace(control=tile))
         assert any("/confirm-email" in r for r in navigated)
+        assert page._auth_draft["confirm_reason"] == "voluntary"
+
+    def test_verify_email_with_a_change_waiting_is_about_the_change(self):
+        page = fake_page()
+        user = {**MINIMAL_USER, "email_confirmation_bypassed": True, "pending_email": "new@example.com"}
+        tile = _find_tile(
+            profile_view(page, make_api(user, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)), "Verify email"
+        )
+        tile.on_click(SimpleNamespace(control=tile))
+        assert page._auth_draft["confirm_reason"] == "login_reminder"
+        assert page._auth_draft["pending_email"] == "new@example.com"
 
 
 class TestProfileViewLoadPaths:
@@ -1027,3 +1059,37 @@ class TestBlockedUsersTile:
     def test_blocked_users_icon_is_used_by_no_other_tile(self):
         icons = [t.leading.icon for t in _all_tiles(_full_view()) if isinstance(t.leading, ft.Icon)]
         assert icons.count(ft.Icons.PERSON_OFF_OUTLINED) == 1
+
+
+@pytest.mark.parametrize(("error", "told"), [(RuntimeError("down"), True), (None, False)])
+def test_a_language_the_server_did_not_take_is_said(error, told):
+    """Regression: the next sign-in brought the old language back, unannounced."""
+    page = fake_page()
+    page.run_task = lambda fn, *a, **k: asyncio.run(fn(*a, **k)) if fn.__name__ == "choose" else None
+    page.reload_views = lambda: None
+    api = make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+    view = profile_view(page, api)
+    api.update_profile.side_effect = error
+    with patch("views.profile.profile_view.apply_lang", new_callable=AsyncMock):
+        tile = _find_tile(view, "Language")
+        tile.on_click(SimpleNamespace(control=tile))
+        row = page._dialogs[-1].content.controls[1]
+        row.on_click(SimpleNamespace(control=row))
+    shown = [d.content.value for d in page._dialogs if isinstance(d, ft.SnackBar)]
+    assert ("Could not save this setting" in shown) is told
+
+
+def test_premium_end_date_is_written_out():
+    """Regression: the raw "2027-01-15" was shown."""
+    user = {**MINIMAL_USER, "is_premium": True, "premium_until": "2027-01-15T12:00:00Z"}
+    view = profile_view(fake_page(), make_api(user, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER))
+    assert _find_tile(view, "Premium").subtitle.value == "Active until 15 Jan 2027"
+
+
+def test_a_refused_profile_load_is_logged(caplog):
+    """Regression: a server error on the profile left no trace."""
+    api = make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+    api.me.side_effect = ApiError(500, "boom")
+    with caplog.at_level("WARNING", logger="views.profile.profile_view"):
+        profile_view(fake_page(), api)
+    assert "profile load refused" in caplog.text

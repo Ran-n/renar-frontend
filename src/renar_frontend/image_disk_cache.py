@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/18 21:00:00.000000
-Revised: 2026/08/18 10:36:53.330037
+Revised: 2026/11/25 10:52:58.078204
 
 Persistent on-device cache for poster/avatar images.
 
@@ -17,9 +17,11 @@ going over the network again, even though the server would answer fast.
 """
 
 import hashlib
+import itertools
 import logging
 import os
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -42,6 +44,13 @@ _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="poster-warm")
 _client = httpx.Client(timeout=15, follow_redirects=True)
 
 
+# About 5,000 posters. Pruned at every start and every _PRUNE_EVERY images.
+_MAX_CACHE_BYTES = 200 * 1024 * 1024
+_PRUNE_EVERY = 200
+_LEFTOVER_AGE_S = 600.0  # a .tmp file this old belongs to a write that died
+_saved_count = itertools.count(1)
+
+
 def init(path: str | None) -> None:
     """Call once at startup with `StoragePaths.get_application_cache_directory()`
     (or leave unset on web, where this cache is a no-op — the browser already
@@ -52,6 +61,44 @@ def init(path: str | None) -> None:
     directory = Path(path) / "posters"
     directory.mkdir(parents=True, exist_ok=True)
     _cache_dir = directory
+    _executor.submit(_prune, directory)
+
+
+def _prune(directory: Path) -> None:
+    """Delete half-written leftovers, then the oldest images over
+    `_MAX_CACHE_BYTES` (each is simply fetched again if it's needed)."""
+    try:
+        files = list(directory.iterdir())
+    except OSError:
+        _log.warning("could not prune the image disk cache %s", directory, exc_info=True)
+        return
+    known = [(stat, file) for file in files if (stat := _stat(file)) is not None]
+    kept = 0
+    for stat, file in sorted(known, key=lambda pair: pair[0].st_mtime, reverse=True):
+        leftover = file.suffix == ".tmp" and time.time() - stat.st_mtime > _LEFTOVER_AGE_S
+        if leftover or kept + stat.st_size > _MAX_CACHE_BYTES:
+            _delete(file)
+        else:
+            kept += stat.st_size
+
+
+def _stat(file: Path) -> os.stat_result | None:
+    """None for a file that is gone (a finished write renames its .tmp) or
+    can't be read: it must not stop the others from being pruned."""
+    try:
+        return file.stat()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        _log.warning("could not read the cached image %s", file, exc_info=True)
+        return None
+
+
+def _delete(file: Path) -> None:
+    try:
+        file.unlink(missing_ok=True)
+    except OSError:
+        _log.warning("could not delete the cached image %s", file, exc_info=True)
 
 
 def _key(src: str) -> str:
@@ -88,22 +135,7 @@ def warm(src: str) -> None:
 
     def _fetch() -> None:
         try:
-            resp = _client.get(src)
-            if resp.status_code == 200:
-                # Write to a sibling temp file, then atomically rename it into
-                # place. `Path.write_bytes` alone creates/truncates the target
-                # at open() time, before the bytes land — a concurrent reader
-                # (e.g. the same poster shown on a second card, or another
-                # `warm()` call racing this one) that calls `cached_path()` in
-                # that window sees a real, `is_file()`-true but incomplete
-                # file, and Image decoding fails on it as a broken image. The
-                # rename is atomic on both POSIX and Windows, so any reader
-                # only ever sees the old (missing) path or the fully-written
-                # new one, never a partial file.
-                final_path = _cache_dir / _key(src)
-                tmp_path = _cache_dir / f".{final_path.name}.{uuid.uuid4().hex}.tmp"
-                tmp_path.write_bytes(resp.content)
-                os.replace(tmp_path, final_path)
+            _fetch_and_save(src, _cache_dir / _key(src))
         except Exception:
             _log.warning("could not warm image disk cache for %s", src, exc_info=True)
         finally:
@@ -111,3 +143,34 @@ def warm(src: str) -> None:
                 _inflight.discard(src)
 
     _executor.submit(_fetch)
+
+
+def _fetch_and_save(src: str, final_path: Path) -> None:
+    resp = _client.get(src)
+    content_type = resp.headers.get("content-type", "")
+    if resp.status_code != 200 or not content_type.startswith("image/"):
+        # an error, or a Wi-Fi sign-in page answering 200 for everything:
+        # saved under the image's name it would be a broken image for good
+        _log.info("not caching %s: HTTP %s, %s", src, resp.status_code, content_type or "no content type")
+        return
+    _save(final_path, resp.content)
+    if next(_saved_count) % _PRUNE_EVERY == 0:
+        _prune(final_path.parent)
+
+
+def _save(final_path: Path, content: bytes) -> None:
+    """Write to a sibling temp file, then atomically rename it into place.
+
+    `Path.write_bytes` alone creates/truncates the target at open() time,
+    before the bytes land — a concurrent reader (e.g. the same poster shown on
+    a second card, or another `warm()` call racing this one) that calls
+    `cached_path()` in that window sees a real, `is_file()`-true but incomplete
+    file, and Image decoding fails on it as a broken image. The rename is
+    atomic on both POSIX and Windows, so any reader only ever sees the old
+    (missing) path or the fully-written new one, never a partial file."""
+    tmp_path = final_path.parent / f".{final_path.name}.{uuid.uuid4().hex}.tmp"
+    try:
+        tmp_path.write_bytes(content)
+        os.replace(tmp_path, final_path)
+    finally:
+        tmp_path.unlink(missing_ok=True)

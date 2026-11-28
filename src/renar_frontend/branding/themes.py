@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/11/24 08:23:35.682479
+Revised: 2026/11/25 09:21:17.892708
 
 App themes. Gruvbox dark is the default.
 """
@@ -621,8 +621,8 @@ _splash_writer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="splash-ca
 def cache_splash_colors(page: ft.Page) -> Future | None:
     """Record what the splash should paint on the next cold start. Called on
     every theme apply, so the cache tracks the theme rather than going stale
-    the first time the user changes it. Returns the pending write, or None
-    when there is nothing to write. Never on web: every visitor would share
+    the first time the user changes it. Returns the pending write (or
+    delete, for a theme the splash can't paint). None and no file on web: every visitor would share
     the file, so main.py doesn't read it there either."""
     if page.web:
         return None
@@ -630,8 +630,9 @@ def cache_splash_colors(page: ft.Page) -> Future | None:
     if not (isinstance(bg, str) and bg.startswith("#")) or not (isinstance(accent, str) and accent.startswith("#")):
         # ft.Colors enums are str subclasses but their values ("amber400",
         # "primary", …) are not hex literals — Dart can't paint them.
-        # Only cache when both sides are proper hex colors.
-        return None
+        # Only cache when both sides are proper hex colors; the file of the
+        # previous theme goes, or the next start would paint that one.
+        return _splash_writer.submit(_delete_splash_cache, _splash_cache_path())
     payload = {"bg": bg, "accent": accent, "light": page.theme_mode == ft.ThemeMode.LIGHT}
     return _splash_writer.submit(_write_splash_cache, _splash_cache_path(), payload)
 
@@ -648,6 +649,15 @@ def _write_splash_cache(path: str, payload: dict) -> None:
         # Non-fatal: the next cold start just falls back to the generic
         # look, exactly as it did before this cache existed.
         _log.warning("could not cache splash colors — next cold start falls back to defaults", exc_info=True)
+
+
+def _delete_splash_cache(path: str) -> None:
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        _log.debug("no cached splash colors to delete")
+    except OSError:
+        _log.warning("could not delete the cached splash colors of the previous theme", exc_info=True)
 
 
 def cached_splash_colors() -> dict | None:
@@ -692,7 +702,9 @@ def surface_colors(page: ft.Page) -> tuple[str, str]:
         # this always falls through to the computed-shift branch below
         light = custom["mode"] == "light"
         bg = _shift(custom["seed_color"], "#000000" if light else "#ffffff", 0.2)
-        return bg, ("#000000" if light else "#ffffff")
+        # the seed can be any color: a black-seeded light theme or a
+        # white-seeded dark one needs the other text color
+        return bg, _contrast_on(bg)
     spec = THEMES.get(get_theme(page)) or THEMES[DEFAULT_THEME]
     scheme = spec["theme"].color_scheme
     if scheme is not None and scheme.primary_container and scheme.on_primary_container:
@@ -839,12 +851,18 @@ async def list_custom_themes() -> list[dict]:
     load() used to) must never see an unhandled exception here, since that
     silently kills the coroutine and leaves the page stuck on its spinner."""
     try:
-        prefs = ft.SharedPreferences()
-        raw = await prefs.get(CUSTOM_THEMES_LIST_KEY)
-        return json.loads(raw) if raw else []
+        return await _read_custom_themes_list()
     except Exception:
         _log.warning("could not read custom themes list", exc_info=True)
         return []
+
+
+async def _read_custom_themes_list() -> list[dict]:
+    """Like list_custom_themes(), but raises: what adds to the list and writes
+    it back must not take a failed read for an empty list, which would delete
+    every theme the user built."""
+    raw = await ft.SharedPreferences().get(CUSTOM_THEMES_LIST_KEY)
+    return json.loads(raw) if raw else []
 
 
 async def _write_custom_themes_list(themes: list[dict]) -> None:
@@ -858,7 +876,7 @@ async def save_custom_theme(spec: dict) -> dict:
     the caller always sends the complete spec); without one, it's a new
     theme and gets the next free local id, inserted at the front to match
     the old server ordering (newest first)."""
-    themes = await list_custom_themes()
+    themes = await _read_custom_themes_list()
     if spec.get("id") is not None:
         theme = dict(spec)
         themes = [theme if t["id"] == theme["id"] else t for t in themes]
@@ -870,7 +888,7 @@ async def save_custom_theme(spec: dict) -> dict:
 
 
 async def delete_custom_theme(theme_id: int) -> None:
-    themes = [t for t in await list_custom_themes() if t["id"] != theme_id]
+    themes = [t for t in await _read_custom_themes_list() if t["id"] != theme_id]
     await _write_custom_themes_list(themes)
 
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.590881
-Revised: 2026/09/17 10:13:09.919888
+Revised: 2026/11/25 09:42:48.009221
 
 Unit tests for views/stats/stats_activity_view.py.
 """
@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
 import flet as ft
 
 from api_client import ApiClient
+from i18n.translations import TRANSLATIONS
 from views.stats.stats_activity_view import WEEKDAY_SHORT, WEEKDAYS, stats_activity_view
 
 
@@ -132,3 +133,19 @@ class TestStatsActivityViewFill:
         friday_row = bar_col.controls[4]
         bar_rect = friday_row.controls[1]
         assert bar_rect.bgcolor == ft.Colors.PRIMARY
+
+
+def test_days_and_streaks_are_in_the_users_language():
+    """Regression: weekday names and the streak's "d" were always English."""
+    page = fake_page()
+    page._renar_lang = "pt"
+    stats = {**MINIMAL_STATS, "most_active_day": "Friday", "activity_by_weekday": {"Friday": 3}}
+    controls = _content(stats_activity_view(page, make_api(stats))).controls
+    assert any(isinstance(c, ft.Text) and "sexta-feira" in c.value for c in controls)
+    assert [row.controls[0].value for row in controls[-1].controls] == ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
+
+
+def test_every_weekday_the_server_names_is_translated():
+    for lang, table in TRANSLATIONS.items():
+        missing = {*WEEKDAYS, *WEEKDAY_SHORT} - set(table)
+        assert not missing, f"[{lang}] {missing}"

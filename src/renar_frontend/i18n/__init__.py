@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:41:58.707051
-Revised: 2026/07/17 14:34:46.395916
+Revised: 2026/11/25 09:21:19.094581
 
 UI languages. English is the default; translation tables live in
 translations.py and use the English source string as the key, so an
@@ -102,6 +102,7 @@ def _flag_b64(code: str) -> str | None:
     try:
         return base64.b64encode((_FLAGS_DIR / f"{code}.png").read_bytes()).decode()
     except OSError:
+        _log.warning("no flag image for the language %s: showing its code", code, exc_info=True)
         return None
 
 

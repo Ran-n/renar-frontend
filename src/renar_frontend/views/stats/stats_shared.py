@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/16 09:21:34.561040
-Revised: 2026/09/02 10:57:02.321108
+Revised: 2026/11/25 09:42:29.695283
 
 Shared helpers for the stats overview page and its drill-down detail pages.
 """
@@ -115,6 +115,7 @@ def load_stats(
     except ApiError as err:
         if handle_401(page, api, err):
             return
+        log_api_failure(_log, "could not load stats")
         s = None
     except Exception:
         log_api_failure(_log, "could not load stats")

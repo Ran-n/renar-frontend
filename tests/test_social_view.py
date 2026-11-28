@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/08/28 16:45:49.695036
+Revised: 2026/11/25 09:42:47.782401
 
 Tests for views/social/social_view.py.
 """
@@ -412,13 +412,81 @@ class TestFetchMoreFollowing:
         result = fetch_more()
         assert result == []
 
-    def test_fetch_more_exception_sets_has_more_false(self):
-        """Lines 214-217: Exception in fetch_page → has_more=False, return []."""
+    def test_a_failed_page_is_not_the_end_of_the_list(self):
+        """Regression: one lost request ended the list for good."""
         fetch_more, api = self._capture_fetch_more()
-        if fetch_more is None:
-            pytest.skip("fetch_more not captured — has_more was False")
         api.following.side_effect = RuntimeError("net fail")
-        result = fetch_more()
-        assert result == []
-        result2 = fetch_more()
-        assert result2 == []
+        with pytest.raises(RuntimeError):
+            fetch_more()
+        api.following.side_effect = None
+        api.following.return_value = [MINIMAL_USER] * 5
+        assert len(fetch_more()) == 5
+
+    def test_an_expired_session_signs_out(self):
+        fetch_more, api = self._capture_fetch_more()
+        api.following.side_effect = ApiError(401, "Could not validate credentials")
+        assert fetch_more() == []
+        api.logout.assert_called_once()
+
+
+class TestLatestSearchWins:
+    """Regression: the search that answered last was shown, whatever the
+    field said by then."""
+
+    def _find(self, api):
+        view, api, page = build_view(api)
+        with patch(_COMMIT_PATCH, lambda pg, mutate: mutate()):
+            view.controls[0].on_change(SimpleNamespace(control=SimpleNamespace(selected_index=1)))
+        find_tab = view.controls[1].content
+        field, button = find_tab.controls[0].controls
+        return field, button, find_tab.controls[1]
+
+    def test_an_older_search_answering_late_is_dropped(self):
+        api = make_api()
+        field, button, results = self._find(api)
+
+        def slow(query):
+            api.search_users.side_effect = lambda q: [MINIMAL_USER]
+            button.on_click(None)
+            return []
+
+        api.search_users.side_effect = slow
+        field.value = "alice"
+        button.on_click(None)
+        assert isinstance(results.controls[0], ft.ListTile)
+
+    def test_an_older_search_failing_late_says_nothing(self):
+        api = make_api()
+        field, button, results = self._find(api)
+
+        def slow(query):
+            api.search_users.side_effect = lambda q: [MINIMAL_USER]
+            button.on_click(None)
+            raise RuntimeError("down")
+
+        api.search_users.side_effect = slow
+        field.value = "alice"
+        button.on_click(None)
+        assert isinstance(results.controls[0], ft.ListTile)
+
+    def test_the_search_button_says_what_it_does(self):
+        assert self._find(make_api())[1].tooltip == "Search"
+
+
+def test_following_shows_that_it_is_loading():
+    """Regression: the tab stayed blank until the server answered."""
+    view, _api, page = build_view(make_api())
+    page.run_thread = lambda fn, *a, **k: None
+    view.controls[0].on_change(SimpleNamespace(control=SimpleNamespace(selected_index=2)))
+    assert view.controls[1].content.controls[0].controls
+
+
+def test_a_name_color_that_could_vanish_gets_its_halo():
+    """Regression: a white name was invisible in the light feed."""
+    entry = {**MINIMAL_ENTRY, "username": "ana", "name_color": "#ffffff"}
+    with patch(_COMMIT_PATCH, lambda pg, mutate: mutate()):
+        view, _api, _page = build_view(make_api(feed=[entry]))
+    card = view.controls[1].content.controls[0].controls[0]
+    name = card.content.title.controls[0]
+    assert name.value == "ana"
+    assert name.style.shadow

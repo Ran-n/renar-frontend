@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 15:55:35.920893
-Revised: 2026/07/22 16:09:28.033321
+Revised: 2026/11/25 10:52:59.177800
 
 Confirmation dialogs for episode-marking gaps, in both directions: marking
 an episode watched that skips over earlier unwatched ones (in the same
@@ -14,13 +14,14 @@ to unmark those too.
 import flet as ft
 
 from i18n import tr
+from views.ui import close_dialog
 
 
 def open_mark_earlier_dialog(page: ft.Page, count: int, on_confirm):
     _ = tr(page)
 
     def confirm(e):
-        page.pop_dialog()
+        close_dialog(page, dialog)
         on_confirm()
 
     dialog = ft.AlertDialog(
@@ -31,7 +32,9 @@ def open_mark_earlier_dialog(page: ft.Page, count: int, on_confirm):
             )
         ),
         actions=[
-            ft.IconButton(ft.Icons.CLOSE, tooltip=_("No, just this one"), on_click=lambda e: page.pop_dialog()),
+            ft.IconButton(
+                ft.Icons.CLOSE, tooltip=_("No, just this one"), on_click=lambda e: close_dialog(page, dialog)
+            ),
             ft.IconButton(ft.Icons.CHECK, tooltip=_("Mark them too"), on_click=confirm),
         ],
     )
@@ -44,7 +47,7 @@ def open_unmark_later_dialog(page: ft.Page, count: int, on_confirm):
     _ = tr(page)
 
     def confirm(e):
-        page.pop_dialog()
+        close_dialog(page, dialog)
         on_confirm()
 
     dialog = ft.AlertDialog(
@@ -53,7 +56,9 @@ def open_unmark_later_dialog(page: ft.Page, count: int, on_confirm):
             _("{count} later episode(s) are still marked watched. Unmark them as well?").format(count=count)
         ),
         actions=[
-            ft.IconButton(ft.Icons.CLOSE, tooltip=_("No, just this one"), on_click=lambda e: page.pop_dialog()),
+            ft.IconButton(
+                ft.Icons.CLOSE, tooltip=_("No, just this one"), on_click=lambda e: close_dialog(page, dialog)
+            ),
             ft.IconButton(ft.Icons.CHECK, tooltip=_("Unmark them too"), on_click=confirm),
         ],
     )

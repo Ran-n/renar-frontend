@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:07:52.624156
-Revised: 2026/11/10 09:48:06.238026
+Revised: 2026/11/25 15:03:09.500842
 
 Tests for ApiClient's non-network logic: the per-view result cache with
 change detection, poster/image URL building, and TMDB URL resizing. No
@@ -10,11 +10,12 @@ backend needed.
 """
 
 import logging
+from unittest.mock import MagicMock
 
 import httpx
 import pytest
 
-from api_client import ApiClient, _tmdb_resize, log_api_failure
+from api_client import ApiClient, ApiError, StaleSessionError, _tmdb_resize, log_api_failure
 
 pytestmark = pytest.mark.regression
 
@@ -196,3 +197,184 @@ def test_connect_timeout_is_shorter_than_read_timeout():
         assert timeout.read == 15
     finally:
         client._client.close()
+
+
+# ---------- answers of an ended session ----------
+
+
+def _answer(status: int, body: object) -> MagicMock:
+    resp = MagicMock(status_code=status, text="")
+    resp.json.return_value = body
+    return resp
+
+
+def test_an_answer_that_lands_after_sign_out_is_dropped():
+    # it used to refill the result cache the sign-out had just emptied, and
+    # the next account's first paint showed the previous one's library
+    api = make_client()
+    api.token = "a"
+
+    def sign_out_meanwhile(*args, **kwargs):
+        api.logout()
+        return _answer(200, [{"title": "A's film"}])
+
+    api._client.request = sign_out_meanwhile
+    with pytest.raises(StaleSessionError):
+        api.list_media()
+
+
+def _replaces_the_token(api, answers):
+    """Answers in turn; the first request sees the token replaced meanwhile."""
+    sent = []
+
+    def request(*args, headers, **kwargs):
+        sent.append(headers["Authorization"])
+        api.token = "b"
+        return answers[len(sent) - 1]
+
+    api._client.request = request
+    return sent
+
+
+def test_a_request_caught_by_a_token_change_is_sent_again():
+    """Regression: a load on its way while the password changed was dropped as
+    another session's, and its screen kept loading."""
+    api = make_client()
+    api.token = "a"
+    sent = _replaces_the_token(api, [_answer(401, {"detail": "expired"}), _answer(200, {"id": 3})])
+    assert api.me() == {"id": 3}
+    assert sent == ["Bearer a", "Bearer b"]
+
+
+def test_it_is_sent_again_only_once():
+    api = make_client()
+    api.token = "a"
+    sent = _replaces_the_token(api, [_answer(401, {"detail": "expired"})] * 3)
+    with pytest.raises(ApiError) as exc_info:
+        api.me()
+    assert exc_info.value.status_code == 401 and not isinstance(exc_info.value, StaleSessionError)
+    assert len(sent) == 2
+
+
+@pytest.mark.parametrize("end", [lambda api: api.logout(), lambda api: setattr(api, "token", None)])
+def test_a_401_of_an_ended_session_is_not_sent_again(end):
+    api = make_client()
+    api.token = "a"
+    sent = []
+
+    def ended_meanwhile(*args, **kwargs):
+        sent.append(1)
+        end(api)
+        return _answer(401, {"detail": "expired"})
+
+    api._client.request = ended_meanwhile
+    with pytest.raises(StaleSessionError) as exc_info:
+        api.me()
+    assert exc_info.value.status_code != 401
+    assert sent == [1]
+
+
+def test_signing_in_over_a_leftover_token_ends_what_was_asked_with_it():
+    """One kept because the server was unreachable at start, of another account."""
+    api = make_client()
+    api.token, api.user_id = "a", 3
+    api.cache_set_changed("profile", "A's")
+
+    def signed_in_meanwhile(method, path, **kwargs):
+        if path == "/auth/login":
+            return _answer(200, {"access_token": "b"})
+        api.login("bob", "pw")
+        return _answer(200, {"id": 3})
+
+    api._client.request = signed_in_meanwhile
+    with pytest.raises(StaleSessionError):
+        api.me()
+    assert (api.token, api.user_id, api.cache_get("profile")) == ("b", None, None)
+
+
+def test_a_plain_sign_in_ends_nothing():
+    api = make_client()
+
+    def signed_in_meanwhile(method, path, **kwargs):
+        if path == "/auth/login":
+            return _answer(200, {"access_token": "b"})
+        api.login("bob", "pw")
+        return _answer(200, {"version": "1"})
+
+    api._client.request = signed_in_meanwhile
+    assert api.server_info() == {"version": "1"}
+
+
+def test_a_sign_out_while_it_is_sent_again_is_stale():
+    api = make_client()
+    api.token = "a"
+    answers = iter([_answer(401, {"detail": "expired"}), _answer(200, {"id": 3})])
+    sent = []
+
+    def request(*args, **kwargs):
+        sent.append(1)
+        if len(sent) == 1:
+            api.token = "b"
+        else:
+            api.logout()
+        return next(answers)
+
+    api._client.request = request
+    with pytest.raises(StaleSessionError):
+        api.list_media()
+
+
+def test_a_401_of_the_current_token_is_a_401():
+    api = make_client()
+    api.token = "a"
+    api._client.request = lambda *a, **kw: _answer(401, {"detail": "expired"})
+    with pytest.raises(ApiError) as exc_info:
+        api.me()
+    assert exc_info.value.status_code == 401 and not isinstance(exc_info.value, StaleSessionError)
+
+
+@pytest.mark.parametrize("call", [lambda a: a.import_data(b"x", "f.zip"), lambda a: a.download_export()])
+def test_uploads_and_downloads_are_dropped_after_sign_out_too(call):
+    api = make_client()
+    api.token = "a"
+
+    def sign_out_meanwhile(*args, **kwargs):
+        api.logout()
+        return _answer(200, {})
+
+    api._client.request = sign_out_meanwhile
+    with pytest.raises(StaleSessionError):
+        call(api)
+
+
+def test_an_import_counts_as_this_sessions_own_write():
+    api = make_client()
+    api._client.request = lambda *a, **kw: _answer(200, {})
+    api.import_data(b"x", "f.zip")
+    assert api.wrote_recently()
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ({"detail": [{"msg": "too short"}, "plain"]}, "too short; plain"),
+        ({"detail": "no"}, "no"),
+        ([1], "raw"),
+        ({}, "raw"),
+    ],
+)
+def test_error_detail_of_any_shape(body, expected):
+    api = make_client()
+    api._client.request = lambda *a, **kw: MagicMock(status_code=422, text="raw", json=lambda: body)
+    with pytest.raises(ApiError) as exc_info:
+        api.me()
+    assert exc_info.value.detail == expected
+
+
+def test_stale_session_is_logged_in_one_line(caplog):
+    with caplog.at_level(logging.INFO):
+        try:
+            raise StaleSessionError
+        except StaleSessionError:
+            log_api_failure(logging.getLogger("t"), "could not load %s", "home")
+    assert "could not load home" in caplog.text and "Traceback" not in caplog.text

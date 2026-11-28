@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/11/16 01:33:19.261974
+Revised: 2026/11/25 09:21:18.817923
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -14,6 +14,7 @@ through, e.g.: uv run app --web
 """
 
 import base64
+import html
 import io
 import json
 import logging
@@ -191,6 +192,19 @@ _STARTUP_SCREEN_PATCHES = {
 }
 
 
+def _read_generated(path: Path) -> str | None:
+    """The text of a file `flet build` generates, or None when this build has
+    none. One that is there but can't be read stops the build: it would ship
+    without the patch."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        _log.info("%s does not exist: nothing to patch there", path)
+        return None
+    except OSError as exc:
+        raise SystemExit(f"could not read {path}, so it can't be patched: {exc}") from exc
+
+
 def _patch_startup_screen() -> bool:
     """Flip Flet's boot/startup screen constants on in the checked-out
     Flutter template. Returns whether anything changed — False both when
@@ -204,13 +218,14 @@ def _patch_startup_screen() -> bool:
     wipes the template — not on every single build.
     """
     main_dart = Path("build") / "flutter" / "lib" / "main.dart"
-    try:
-        text = main_dart.read_text(encoding="utf-8")
-    except OSError:
+    text = _read_generated(main_dart)
+    if text is None:
         return False
     patched = text
     for old, new in _STARTUP_SCREEN_PATCHES.items():
         patched = patched.replace(old, new)
+        if new not in patched:
+            _log.warning("%s has no %r: Flet's template changed, its startup screen stays", main_dart, old)
     if patched == text:
         return False
     main_dart.write_text(patched, encoding="utf-8")
@@ -243,14 +258,12 @@ def _patch_android_manifest() -> bool:
     applied, with nothing in a normal build log pointing at why.
     """
     manifest = Path("build") / "flutter" / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
-    try:
-        text = manifest.read_text(encoding="utf-8")
-    except OSError:
-        return False
-    if "usesCleartextTraffic" in text:
+    text = _read_generated(manifest)
+    if text is None or "usesCleartextTraffic" in text:
         return False
     patched = text.replace("<application\n", '<application\n        android:usesCleartextTraffic="true"\n', 1)
     if patched == text:
+        _log.warning("%s has no <application> line to patch: http:// pages won't load in the app", manifest)
         return False
     manifest.write_text(patched, encoding="utf-8")
     return True
@@ -275,9 +288,8 @@ def _patch_install_permission(target_platform: str | None) -> bool:
     rebuild-trigger contract as _patch_android_manifest() above.
     """
     manifest = Path("build") / "flutter" / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
-    try:
-        text = manifest.read_text(encoding="utf-8")
-    except OSError:
+    text = _read_generated(manifest)
+    if text is None:
         return False
     patched = text.replace(_INSTALL_PERMISSION_REMOVAL, "")
     if target_platform == "aab":
@@ -302,15 +314,42 @@ _ANDROID_KEYSTORE_PATH_ENV = "RENAR_ANDROID_KEYSTORE_PATH"
 _ANDROID_KEYSTORE_PASSWORD_ENV = "RENAR_ANDROID_KEYSTORE_PASSWORD"
 _ANDROID_KEY_ALIAS_ENV = "RENAR_ANDROID_KEY_ALIAS"
 _ANDROID_KEY_PASSWORD_ENV = "RENAR_ANDROID_KEY_PASSWORD"
+_ANDROID_SIGNING_ENV = (
+    _ANDROID_KEYSTORE_PATH_ENV,
+    _ANDROID_KEYSTORE_PASSWORD_ENV,
+    _ANDROID_KEY_ALIAS_ENV,
+    _ANDROID_KEY_PASSWORD_ENV,
+)
+_ANDROID_TARGETS = frozenset({"apk", "aab"})
+_SIGNING_MARKER = "// flet: android_signing \n"
+_DEBUG_SIGNING = 'signingConfig = signingConfigs.getByName("debug")'
+_RELEASE_SIGNING = 'signingConfig = signingConfigs.getByName("release")'
+_SIGNING_CONFIGS_BLOCK = f"""
+    signingConfigs {{
+        create("release") {{
+            storeFile = System.getenv("{_ANDROID_KEYSTORE_PATH_ENV}")?.let {{ file(it) }}
+            storePassword = System.getenv("{_ANDROID_KEYSTORE_PASSWORD_ENV}")
+            keyAlias = System.getenv("{_ANDROID_KEY_ALIAS_ENV}")
+            keyPassword = System.getenv("{_ANDROID_KEY_PASSWORD_ENV}")
+        }}
+    }}
+"""
 
 
-def _patch_android_signing_config() -> bool:
+def _missing_signing_env() -> list[str]:
+    return [name for name in _ANDROID_SIGNING_ENV if not os.environ.get(name)]
+
+
+def _patch_android_signing_config(target_platform: str | None) -> bool:
     """Wire a release upload-key signing config into the generated Gradle
     build script, read from the four RENAR_ANDROID_* env vars above — same
     "empty = disabled" convention as brevo_api_key/ONESIGNAL_*. A no-op
     (returns False, build stays debug-signed like every ad-hoc .apk today)
-    when any of the four is unset, so a checkout with no keystore configured
-    keeps building exactly as before.
+    when none of the four is set, so a checkout with no keystore configured
+    keeps building exactly as before (some set and some not is a warning: the
+    build isn't signed as asked). With all four set, an Android build that
+    can't be wired stops: it would come out debug-signed, which neither Play
+    nor an installed app accepts as an update.
 
     Same idempotent-rebuild-trigger contract as _patch_android_manifest()
     above, and the same reason this can't be a one-off manual edit: `flet
@@ -326,46 +365,22 @@ def _patch_android_signing_config() -> bool:
     generated signingConfigs block, so no secret ever touches disk under
     build/flutter (wiped/regenerated freely) or anywhere else in the repo.
     """
-    if not all(
-        os.environ.get(name)
-        for name in (
-            _ANDROID_KEYSTORE_PATH_ENV,
-            _ANDROID_KEYSTORE_PASSWORD_ENV,
-            _ANDROID_KEY_ALIAS_ENV,
-            _ANDROID_KEY_PASSWORD_ENV,
-        )
-    ):
+    missing = _missing_signing_env()
+    if target_platform not in _ANDROID_TARGETS or missing:
+        if 0 < len(missing) < len(_ANDROID_SIGNING_ENV):
+            _log.warning("this build is debug-signed: %s not set", ", ".join(missing))
         return False
     gradle_file = Path("build") / "flutter" / "android" / "app" / "build.gradle.kts"
-    try:
-        text = gradle_file.read_text(encoding="utf-8")
-    except OSError:
-        return False
+    text = _read_generated(gradle_file) or ""
     if 'signingConfigs.getByName("release")' in text:
         return False  # already patched
-
-    signing_configs_block = (
-        "\n    signingConfigs {\n"
-        '        create("release") {\n'
-        f'            storeFile = System.getenv("{_ANDROID_KEYSTORE_PATH_ENV}")?.let {{ file(it) }}\n'
-        f'            storePassword = System.getenv("{_ANDROID_KEYSTORE_PASSWORD_ENV}")\n'
-        f'            keyAlias = System.getenv("{_ANDROID_KEY_ALIAS_ENV}")\n'
-        f'            keyPassword = System.getenv("{_ANDROID_KEY_PASSWORD_ENV}")\n'
-        "        }\n"
-        "    }\n"
-    )
-    patched = text.replace(
-        "// flet: android_signing \n",
-        f"// flet: android_signing {signing_configs_block}",
-        1,
-    )
-    patched = patched.replace(
-        'signingConfig = signingConfigs.getByName("debug")',
-        'signingConfig = signingConfigs.getByName("release")',
-    )
-    if patched == text:
-        return False
-    gradle_file.write_text(patched, encoding="utf-8")
+    if _SIGNING_MARKER not in text or _DEBUG_SIGNING not in text:
+        raise SystemExit(
+            f"{gradle_file} doesn't have the signing markers of Flet's template, so this build would be "
+            "debug-signed. Update _patch_android_signing_config() for the new template."
+        )
+    patched = text.replace(_SIGNING_MARKER, f"// flet: android_signing {_SIGNING_CONFIGS_BLOCK}", 1)
+    gradle_file.write_text(patched.replace(_DEBUG_SIGNING, _RELEASE_SIGNING), encoding="utf-8")
     return True
 
 
@@ -377,11 +392,10 @@ def _resolve_flet_package_dir() -> Path | None:
     of hardcoding a pub-cache location, so `_patch_loading_page()` finds the
     right copy on any machine."""
     config_path = Path("build") / "flutter" / ".dart_tool" / "package_config.json"
-    try:
-        config = json.loads(config_path.read_text(encoding="utf-8"))
-    except OSError:
+    text = _read_generated(config_path)
+    if text is None:
         return None
-    for pkg in config.get("packages", []):
+    for pkg in json.loads(text).get("packages", []):
         if pkg.get("name") == "flet":
             return Path(url2pathname(urlparse(pkg["rootUri"]).path))
     return None
@@ -731,11 +745,12 @@ def _patch_loading_page() -> bool:
     """
     package_dir = _resolve_flet_package_dir()
     if package_dir is None:
+        _log.warning("the flet Flutter package was not found: this build keeps Flet's own loading screen")
         return False
     target = package_dir / "lib" / "src" / "widgets" / "loading_page.dart"
-    try:
-        current = target.read_text(encoding="utf-8")
-    except OSError:
+    current = _read_generated(target)
+    if current is None:
+        _log.warning("%s is missing: this build keeps Flet's own loading screen", target)
         return False
     desired = _branded_loading_page_dart()
     if current == desired:
@@ -839,6 +854,16 @@ def _verify_android_dependencies_bundled(target_platform: str, requested_archs: 
                         )
 
 
+def _process_listing(command: list[str]) -> str | None:
+    """The output of a Windows process-listing command; None (logged) when it
+    can't run or hangs. Never a reason not to start the app."""
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=10).stdout
+    except OSError, subprocess.TimeoutExpired:
+        _log.warning("could not look for leftover dev processes: %s failed", command[0], exc_info=True)
+        return None
+
+
 def _kill_stale_dev_processes() -> None:
     """`flet run`'s file-watcher supervisor (flet_cli/commands/run.py) never
     verifies its own child app process actually started, and never exits
@@ -872,32 +897,25 @@ def _kill_stale_dev_processes() -> None:
     """
     if platform.system() != "Windows":
         return
-    try:
-        flet_windows = subprocess.run(
-            ["tasklist", "/FI", "IMAGENAME eq flet.exe", "/NH"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-    except OSError:
-        return
-    if "flet.exe" in flet_windows.stdout:
-        return  # a real window is open — nothing here is provably orphaned
+    windows = _process_listing(["tasklist", "/FI", "IMAGENAME eq flet.exe", "/NH"])
+    if windows is None or "flet.exe" in windows:
+        return  # a real window is open (or may be) — nothing here is provably orphaned
 
     own_pid = os.getpid()
     app_marker = str(Path(sys.executable).resolve().parent / "app.exe").lower()
-    try:
-        procs = subprocess.run(
-            ["wmic", "process", "where", "name='python.exe'", "get", "ProcessId,ParentProcessId,CommandLine"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-    except OSError:
+    procs = _process_listing([
+        "wmic",
+        "process",
+        "where",
+        "name='python.exe'",
+        "get",
+        "ProcessId,ParentProcessId,CommandLine",
+    ])
+    if procs is None:
         return
     candidates: list[tuple[int, str]] = []
     parent_of: dict[int, int] = {}
-    for line in procs.stdout.splitlines():
+    for line in procs.splitlines():
         line = line.strip()
         if not line:
             continue
@@ -958,12 +976,16 @@ _TELEGRAM_MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # Bot API sendDocument hard limit
 _TELEGRAM_KEYRING_SERVICE = "renar-frontend-telegram"
 
 
+_UNKNOWN_VERSION = "unknown"
+
+
 def _project_version(pyproject_path: Path) -> str:
     try:
         with pyproject_path.open("rb") as f:
             return tomllib.load(f)["project"]["version"]
-    except (OSError, KeyError):
-        return "unknown"
+    except OSError, KeyError:
+        _log.warning("could not read the project version from %s", pyproject_path, exc_info=True)
+        return _UNKNOWN_VERSION
 
 
 def _send_apk_to_telegram(message: str | None) -> None:
@@ -1000,7 +1022,7 @@ def _send_apk_to_telegram(message: str | None) -> None:
     backend_version = _project_version(Path(__file__).resolve().parents[3] / "renar-backend" / "pyproject.toml")
     caption = f"📦 <b>Renar</b>\n<b>Frontend:</b> v{frontend_version}\n<b>Backend:</b> v{backend_version}"
     if message:
-        caption = f"{caption}\n\n{message}"
+        caption = f"{caption}\n\n{html.escape(message)}"
     with apk_path.open("rb") as f:
         response = httpx.post(
             f"https://api.telegram.org/bot{token}/sendDocument",
@@ -1085,18 +1107,18 @@ def _publish_credentials(target_platform: str | None, args: list[str]) -> Publis
         raise SystemExit("--publish is only supported for `uv run build apk`")
     if "--split-per-abi" not in args:
         raise SystemExit("--publish needs --split (one APK per ABI)")
-    signing_env = (
-        _ANDROID_KEYSTORE_PATH_ENV,
-        _ANDROID_KEYSTORE_PASSWORD_ENV,
-        _ANDROID_KEY_ALIAS_ENV,
-        _ANDROID_KEY_PASSWORD_ENV,
-    )
-    if not all(os.environ.get(name) for name in signing_env):
+    if "--arch" in args:
+        # The upload takes every ABI from build/apk: the ones this build
+        # leaves out would be an earlier build's files under its version.
+        raise SystemExit("--publish builds every ABI; leave out --arch")
+    if _project_version(Path("pyproject.toml")) == _UNKNOWN_VERSION:
+        raise SystemExit("--publish: pyproject.toml has no readable version")
+    if _missing_signing_env():
         # Android refuses an update signed with a different key, so a
         # debug-signed upload would give every phone a failed install.
         raise SystemExit(
             "--publish needs release signing; a debug-signed APK can't update a release-signed install "
-            f"(missing: {', '.join(signing_env)})"
+            f"(missing: {', '.join(_missing_signing_env())})"
         )
     import keyring
 
@@ -1213,6 +1235,8 @@ def build() -> None:
     if not logging.getLogger().handlers:
         # So the launcher's own status lines (published/sent) reach the console.
         logging.basicConfig(level=logging.INFO, format="%(message)s")
+    # httpx logs every request's URL, and Telegram's carries the bot token
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     load_dotenv(find_dotenv(usecwd=True))
     _clear_app_pycache()
     _stamp_app_version()
@@ -1255,7 +1279,7 @@ def build() -> None:
     loading_page_patched = _patch_loading_page()
     manifest_patched = _patch_android_manifest()
     install_permission_patched = _patch_install_permission(target_platform)
-    signing_patched = _patch_android_signing_config()
+    signing_patched = _patch_android_signing_config(target_platform)
     if (
         startup_screen_patched
         or loading_page_patched

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:58:28.633479
-Revised: 2026/08/27 00:00:00.000000
+Revised: 2026/11/25 09:42:43.756927
 
 Tests for the pure geometry/color math in views/title/rating_widget.py —
 the arc gauge's coordinate conversions and the score-to-color banding. Also
@@ -265,6 +265,21 @@ class TestBuildRatingGauge:
             gesture = gauge.controls[0]
             gesture.on_tap(SimpleNamespace(local_position=SimpleNamespace(x=300, y=128)))
         assert len(received) > 0
+
+    def test_the_number_counts_while_it_is_typed(self):
+        """Regression: it only counted on blur or submit, so on a phone Save
+        stored the old rating."""
+        from unittest.mock import patch
+
+        received = []
+        with patch("flet.controls.base_control.BaseControl.update"):
+            gauge = build_rating_gauge(fake_page(), 70, received.append)
+            vf = self._value_field(gauge)
+            for typed in ("", "8", "85", "850", "x"):
+                vf.value = typed
+                vf.on_change(SimpleNamespace(control=vf))
+                assert vf.value == typed, "the text is left alone while typing"
+        assert received == [8, 85, 100]
 
     def test_on_blur_also_fires_on_change(self):
         from unittest.mock import patch

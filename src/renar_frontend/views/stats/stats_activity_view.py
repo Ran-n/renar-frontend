@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:58.235121
-Revised: 2026/09/17 10:04:58.235121
+Revised: 2026/11/25 09:42:29.048870
 
 Stats detail: recent activity, streaks, and weekday breakdown.
 """
@@ -55,13 +55,13 @@ def stats_activity_view(page: ft.Page, api: ApiClient) -> ft.View:
             ft.Row(
                 [
                     stat_card(
-                        f"{s.get('current_streak_days', 0)}d",
+                        f"{s.get('current_streak_days', 0)}{_('d')}",
                         _("Current streak"),
                         ft.Icons.LOCAL_FIRE_DEPARTMENT,
                         acc["orange"],
                     ),
                     stat_card(
-                        f"{s.get('longest_streak_days', 0)}d",
+                        f"{s.get('longest_streak_days', 0)}{_('d')}",
                         _("Longest streak"),
                         ft.Icons.EMOJI_EVENTS,
                         acc["yellow"],
@@ -73,7 +73,7 @@ def stats_activity_view(page: ft.Page, api: ApiClient) -> ft.View:
         if s.get("most_active_day"):
             content.controls.append(
                 ft.Text(
-                    _("Most active day: {day}").format(day=s["most_active_day"]),
+                    _("Most active day: {day}").format(day=_(s["most_active_day"])),
                     size=14,
                     color=ft.Colors.ON_SURFACE_VARIANT,
                 )
@@ -89,7 +89,7 @@ def stats_activity_view(page: ft.Page, api: ApiClient) -> ft.View:
                 bars.append(
                     ft.Row(
                         [
-                            ft.Text(short, size=12, width=36),
+                            ft.Text(_(short), size=12, width=36),
                             ft.Container(
                                 width=max(4, 220 * count / max_count) if count and max_count else 2,
                                 height=10,

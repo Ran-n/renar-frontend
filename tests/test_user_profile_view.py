@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/15 02:45:26.464283
+Revised: 2026/11/25 09:42:49.405045
 
 Tests for views/profile/user_profile_view.py.
 """
@@ -178,6 +178,7 @@ class TestOverflowMenu:
         view, _, _ = build_view()
         menu = overflow_menu(view)
         assert isinstance(menu, ft.PopupMenuButton)
+        assert menu.tooltip == "More options"
         assert social.menu_labels(menu) == ["Report", "Block"]
         assert [item.icon for item in menu.items] == [ft.Icons.FLAG_OUTLINED, ft.Icons.BLOCK]
 

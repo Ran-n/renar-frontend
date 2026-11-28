@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/01 20:05:00.000000
-Revised: 2026/11/09 15:59:26.689967
+Revised: 2026/11/25 09:42:25.149389
 
 Build a custom theme: one seed color (fed to Flet/Material's own scheme
 derivation, same as Nord/Dracula/etc. — see branding.themes.
@@ -366,7 +366,7 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
             state["seed_color"] = color
             big_swatch.bgcolor = color
             seed_hex_field.value = color.removeprefix("#")
-            seed_hex_field.error_text = None
+            seed_hex_field.error = None
             refresh_seed_swatches()
             refresh_rainbow_swatches()
 
@@ -490,9 +490,10 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
         def do_save(e):
             spec = current_spec()
             if not spec["label"].strip():
-                label_field.error_text = _("Required")
+                label_field.error = _("Required")
                 page.update()
                 return
+            label_field.error = None
             if not is_valid_hex_color(spec["seed_color"]):
                 notify(_("Fix the seed color first"), error=True)
                 return

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/10 18:25:42.810938
-Revised: 2026/11/10 09:48:06.004072
+Revised: 2026/11/25 09:42:24.991603
 
 Premium settings: subscription status, live style preview, the ring/name
 color pickers (palette comes from the server) and the verified-badge
@@ -20,6 +20,7 @@ import flet as ft
 from api_client import ApiClient, ApiError, log_api_failure, submit_all
 from branding import avatar, badge_icon, display_user, premium_icon, username_controls
 from i18n import tr
+from media_labels import format_moment_day
 from views.image_position_dialog import open_position_dialog
 from views.ui import (
     back_button,
@@ -140,7 +141,7 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         # ---- status ----
         if premium:
-            status_text = _("Active until {date}").format(date=(user.get("premium_until") or "")[:10])
+            status_text = _("Active until {date}").format(date=format_moment_day(user["premium_until"], _))
             status_icon = badge_icon({"badge": "premium"}, size=22, _=_)
         else:
             status_text = _("Not active")

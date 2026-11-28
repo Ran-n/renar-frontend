@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/10 22:29:06.847342
-Revised: 2026/11/10 22:29:12.723743
+Revised: 2026/11/25 10:52:57.900729
 
 Run Flet's session writes on the session's own event loop, whatever thread asks.
 
@@ -69,13 +69,22 @@ def run_on_loop(loop: asyncio.AbstractEventLoop, fn, *args, **kwargs):
             future.set_exception(exc)
 
     loop.call_soon_threadsafe(run)  # RuntimeError if the loop is closed
+    return wait_for(future, loop)
+
+
+def wait_for(future: concurrent.futures.Future, loop: asyncio.AbstractEventLoop | None):
+    """The result of `future`, which `loop` has to run. Raises RuntimeError if
+    the loop stops first (None: not known, waits for as long as it takes)."""
     while True:
         try:
             return future.result(timeout=_POLL_S)
         except concurrent.futures.TimeoutError:
-            if loop.is_closed() or not loop.is_running():
+            if future.done():
+                # the call's own TimeoutError, or it ended right after this wait
+                return future.result()
+            if loop is not None and (loop.is_closed() or not loop.is_running()):
                 future.cancel()
-                raise RuntimeError(f"event loop stopped before running {fn.__qualname__}") from None
+                raise RuntimeError("the event loop stopped before running the call") from None
 
 
 def _loop_bound(method):

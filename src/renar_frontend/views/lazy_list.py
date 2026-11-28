@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/11/15 17:10:28.794605
+Revised: 2026/11/25 09:21:17.026244
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -17,6 +17,7 @@ import threading
 from contextlib import suppress
 
 import flet as ft
+from flet_thread_safety import wait_for
 
 from branding import animated_logo
 from i18n import tr
@@ -102,7 +103,9 @@ def _commit(page: ft.Page, mutate) -> None:
     whatever tile/end-of-list state a later cycle correctly settled into.
 
     Called on the loop itself, `mutate` just runs: waiting there for a task
-    the same loop has to run would never return.
+    the same loop has to run would never return. If the loop stops meanwhile
+    (the app is quitting) the wait ends with a RuntimeError: a worker left
+    waiting would keep the process from exiting.
     """
     try:
         asyncio.get_running_loop()
@@ -115,7 +118,12 @@ def _commit(page: ft.Page, mutate) -> None:
     async def _run():
         mutate()
 
-    page.run_task(_run).result()
+    wait_for(page.run_task(_run), _page_loop(page))
+
+
+def _page_loop(page: ft.Page) -> asyncio.AbstractEventLoop | None:
+    connection = getattr(getattr(page, "session", None), "connection", None)
+    return getattr(connection, "loop", None)
 
 
 def cancel_fill(column: ft.Column | ft.GridView) -> None:
@@ -329,6 +337,16 @@ def _end_tile_row(page: ft.Page, columns: int) -> list[ft.Control]:
     ]
 
 
+def _build_row(row_builder, item: dict) -> ft.Control:
+    """`row_builder(item)`, or an empty row when it raises: every item keeps
+    its place, so `replace_row` still finds the row of any other one."""
+    try:
+        return isolate(row_builder(item))
+    except Exception:
+        _log.error("row_builder raised for item %r", item, exc_info=True)
+        return isolate(ft.Container(height=0))
+
+
 def fill_chunked(
     page: ft.Page,
     column: ft.Column | ft.GridView,
@@ -449,13 +467,7 @@ def fill_chunked(
 
             rows = []
             if batch:
-                # build before advancing: if a row builder raises, the batch
-                # is not marked consumed and the next scroll retries it
-                for it in batch:
-                    try:
-                        rows.append(isolate(row_builder(it)))
-                    except Exception:
-                        _log.error("row_builder raised for item %r", it, exc_info=True)
+                rows = [_build_row(row_builder, it) for it in batch]
                 if column._lazy_generation != generation:
                     return  # a newer fill replaced the list while we built
                 next_index[0] += len(batch)

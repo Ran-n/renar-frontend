@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:02:45.563935
-Revised: 2026/11/10 09:48:06.319307
+Revised: 2026/11/25 10:53:00.532118
 
 Tests for views/home/home_view.py.
 
@@ -28,6 +28,7 @@ from unittest.mock import MagicMock
 
 import flet as ft
 import pytest
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.home.home_view import (
@@ -325,41 +326,6 @@ class TestRenderHeroCard:
     def test_meta_bits_empty_skips_meta_text(self):
         self._card(meta_bits=[])  # should construct without error even with no meta
 
-    def test_page_threads_through_to_poster_image_watchdog(self, monkeypatch):
-        # a network-bound poster (unlike the None-url default used by other
-        # tests here) should arm poster_image's stale-fetch watchdog when a
-        # page is passed — this is the wiring that lets a hung fetch on
-        # Home's featured card degrade to the fallback icon instead of
-        # staying blank forever (see views/ui.py's poster_image).
-        import views.ui as ui_mod
-
-        monkeypatch.setattr(ui_mod, "cached_path", lambda src: None)
-        monkeypatch.setattr(ui_mod, "warm", lambda src: None)
-        api = make_api_mock()
-        api.poster_src.return_value = "http://cdn/img.jpg"
-        tasks = []
-        page = fake_page()
-        page.run_task = lambda coro: tasks.append(coro)
-        kwargs = dict(
-            title="Breaking Bad",
-            meta_bits=[],
-            backdrop_url=None,
-            poster_url="/img/poster.jpg",
-            media_type="tv_show",
-            is_favorite=False,
-            style="rings",
-            season_progress=0.5,
-            show_progress=0.3,
-            season_color=RED,
-            series_color=RED,
-            status_color="#FFCC00",
-            watch_label="Mark next episode watched",
-        )
-        render_hero_card(api, lambda s: s, page=page, **kwargs)
-        # two poster_image() calls in render_hero_card: the backdrop/art and
-        # the corner poster, both network-bound here
-        assert len(tasks) == 2
-
     def test_favorite_flag_places_heart_in_badge_row(self):
         card = self._card(is_favorite=True)
         # card is a Stack; walk to find the row with CONTINUE badge
@@ -446,33 +412,6 @@ class TestRenderContinuingRow:
 
     def test_no_on_click_means_no_ink(self):
         assert not self._row().ink
-
-    def test_page_threads_through_to_poster_image_watchdog(self, monkeypatch):
-        import views.ui as ui_mod
-
-        monkeypatch.setattr(ui_mod, "cached_path", lambda src: None)
-        monkeypatch.setattr(ui_mod, "warm", lambda src: None)
-        api = make_api_mock()
-        api.poster_src.return_value = "http://cdn/img.jpg"
-        tasks = []
-        page = fake_page()
-        page.run_task = lambda coro: tasks.append(coro)
-        render_continuing_row(
-            api,
-            page=page,
-            title="Better Call Saul",
-            meta="2×03 · Amarillo",
-            poster_url="/img/poster.jpg",
-            media_type="tv_show",
-            is_favorite=False,
-            style="rings",
-            season_progress=0.4,
-            show_progress=0.25,
-            season_color=RED,
-            series_color=RED,
-            watch_tooltip="Mark next episode watched",
-        )
-        assert len(tasks) == 1
 
     def test_on_click_wired_enables_ink(self):
         assert self._row(on_click=lambda e: None).ink
@@ -849,59 +788,42 @@ class TestHomeViewCallbacks:
         watch_btn.on_click(SimpleNamespace())
         api.update_media.assert_called_once_with(FILM_ITEM["id"], {"status": "completed"})
 
-    def test_watch_next_episode_tv_want_to_watch_sets_status_watching(self):
-        paused_item = {**TV_ITEM, "status": "want_to_watch", "episodes_watched": 0}
-        page = fake_full_page()
-        api = make_home_api(items=[paused_item])
-        api.update_media.return_value = paused_item
+    @staticmethod
+    def _tap_watch_button(page, api):
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
         view = home_view(page, api)
-        body = view.controls[0].content
-        hero = body.controls[0]
-        stack = hero.content
-        bottom_col_container = stack.controls[5]
-        watch_row = bottom_col_container.content.controls[3]
-        watch_btn = watch_row.controls[0]
-        watch_btn.on_click(SimpleNamespace())
-        call_args = api.update_media.call_args
-        payload = call_args[0][1]
-        assert payload.get("status") == "watching"
+        hero = view.controls[0].content.controls[0]
+        hero.content.controls[5].content.controls[3].controls[0].on_click(SimpleNamespace())
 
-    def test_watch_next_episode_tv_last_episode_sets_completed(self):
-        almost_done = {**TV_ITEM, "episodes_watched": 61, "total_episodes": 62}
+    def test_watch_next_episode_marks_the_episode_itself(self):
+        """Regression: the tap only raised a counter, so the episode had no
+        watch and the last one finished a show that was still airing."""
+        item = {**TV_ITEM, "episodes_watched": 61, "total_episodes": 62, "next_season": 5, "next_episode": 16}
         page = fake_full_page()
-        api = make_home_api(items=[almost_done])
-        api.update_media.return_value = almost_done
-        page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-        view = home_view(page, api)
-        body = view.controls[0].content
-        hero = body.controls[0]
-        stack = hero.content
-        bottom_col_container = stack.controls[5]
-        watch_row = bottom_col_container.content.controls[3]
-        watch_btn = watch_row.controls[0]
-        watch_btn.on_click(SimpleNamespace())
-        call_args = api.update_media.call_args
-        payload = call_args[0][1]
-        assert payload.get("status") == "completed"
+        api = make_home_api(items=[item])
+        api.set_episode.return_value = {"item_status": "watching", "item_episodes_watched": 62}
+        self._tap_watch_button(page, api)
+        api.set_episode.assert_called_once_with(item["id"], 5, 16, watched=True)
+        api.update_media.assert_not_called()
 
-    def test_watch_next_episode_tv_increments_episodes_watched(self):
+    def test_watch_next_episode_without_a_known_one_raises_the_counter(self):
+        item = {**TV_ITEM, "next_season": None, "next_episode": None, "status": "want_to_watch"}
         page = fake_full_page()
-        api = make_home_api(items=[TV_ITEM])
-        api.update_media.return_value = TV_ITEM
-        page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-        view = home_view(page, api)
-        body = view.controls[0].content
-        hero = body.controls[0]
-        stack = hero.content
-        bottom_col_container = stack.controls[5]
-        watch_row = bottom_col_container.content.controls[3]
-        watch_btn = watch_row.controls[0]
-        watch_btn.on_click(SimpleNamespace())
-        call_args = api.update_media.call_args
-        payload = call_args[0][1]
-        assert "episodes_watched" in payload
-        assert payload["episodes_watched"] == (TV_ITEM["episodes_watched"] or 0) + 1
+        api = make_home_api(items=[item])
+        self._tap_watch_button(page, api)
+        api.update_media.assert_called_once_with(item["id"], {"episodes_watched": 29, "status": "watching"})
+
+    @pytest.mark.parametrize(("status", "told"), [("watching", True), ("completed", False)])
+    def test_reaching_the_last_known_episode_is_said(self, status, told):
+        """Regression: marking another one did nothing, without a word."""
+        item = {**TV_ITEM, "next_season": None, "next_episode": None, "episodes_watched": 61, "total_episodes": 62}
+        page = fake_full_page()
+        dialogs = add_dialogs(page)
+        api = make_home_api(items=[item])
+        api.update_media.return_value = {**item, "episodes_watched": 62, "status": status}
+        self._tap_watch_button(page, api)
+        notes = [d.content.value for d in dialogs if isinstance(d, ft.SnackBar)]
+        assert ("That was the last episode known so far" in notes) is told
 
 
 class TestHomeViewParallelFetch:
@@ -944,3 +866,13 @@ class TestHomeViewParallelFetch:
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
         home_view(page, make_home_api(error=RuntimeError("down")))
         assert timers and all(t.daemon for t in timers)
+
+
+@pytest.mark.parametrize(
+    ("color", "haloed"), [("#ffffff", True), ("#000000", True), ("#808080", True), ("#ff0000", False)]
+)
+def test_a_chip_color_that_could_vanish_gets_its_halo(color, haloed):
+    """Regression: a white or black percentage was invisible in one theme."""
+    dot, text = _chip("40%", color).content.controls
+    assert bool(text.style and text.style.shadow) is haloed
+    assert bool(dot.border) is haloed

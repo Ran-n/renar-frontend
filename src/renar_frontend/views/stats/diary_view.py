@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.533851
-Revised: 2026/11/14 22:43:30.912187
+Revised: 2026/11/25 11:34:47.681957
 
 Diary: everything the user has watched, newest first, grouped by day.
 
@@ -165,7 +165,7 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:
         row = ft.Container(
             content=ft.Row(
                 [
-                    poster_image(api, entry.get("poster_url"), TYPE_ICONS[entry["media_type"]], page=page),
+                    poster_image(api, entry.get("poster_url"), TYPE_ICONS[entry["media_type"]]),
                     ft.Column(
                         [
                             ft.Text(

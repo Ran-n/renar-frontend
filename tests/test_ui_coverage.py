@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/11/14 11:59:52.725748
+Revised: 2026/11/25 14:05:22.773384
 
 Comprehensive tests for views/ui.py pushing branch coverage toward 90%+.
 Covers: image_file_picker callbacks, hex_color_field/hex_field_with_swatch
@@ -13,6 +13,7 @@ make_follow_button callbacks, and open_alternate_image_picker internals.
 """
 
 import asyncio
+import inspect
 import os
 import tempfile
 from pathlib import Path
@@ -20,6 +21,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
+import pytest
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.ui import (
@@ -27,6 +30,7 @@ from views.ui import (
     backdrop_banner,
     color_swatch_row,
     confirm_email_notice,
+    countdown_pill,
     hex_color_field,
     hex_field_with_swatch,
     image_file_picker,
@@ -42,7 +46,6 @@ from views.ui import (
 
 
 def fake_page() -> SimpleNamespace:
-    dialogs: list = []
     session_store: dict = {}
     page = SimpleNamespace()
     page._renar_lang = "en"
@@ -51,9 +54,7 @@ def fake_page() -> SimpleNamespace:
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.run_task = lambda coro: None
     page.navigate = lambda route: None
-    page.show_dialog = lambda d: dialogs.append(d)
-    page.pop_dialog = lambda: dialogs.pop() if dialogs else None
-    page._dialogs = dialogs
+    add_dialogs(page)
     page.views = []
     page.get_upload_url = lambda name, t: f"http://fake/{name}"
     page.session = SimpleNamespace(
@@ -62,9 +63,6 @@ def fake_page() -> SimpleNamespace:
             get=lambda k: session_store.get(k),
         )
     )
-    page._email_confirm_pending = False
-    page._email_confirm_dismissed = False
-    page._email_confirm_on_confirm = None
     return page
 
 
@@ -209,28 +207,28 @@ class TestHexColorField:
         field, _, picks = self._build("#aabbcc")
         field.value = ""
         field.on_change(None)
-        assert field.error_text is None
+        assert field.error is None
         assert picks == []
 
     def test_on_change_valid_hex_fires_on_pick(self):
         field, _, picks = self._build()
         field.value = "aabbcc"
         field.on_change(None)
-        assert field.error_text is None
+        assert field.error is None
         assert picks == ["#aabbcc"]
 
     def test_on_change_invalid_digits_sets_error(self):
         field, _, picks = self._build()
         field.value = "zzzzzz"
         field.on_change(None)
-        assert field.error_text is not None
+        assert field.error is not None
         assert picks == []
 
     def test_on_change_partial_input_sets_error(self):
         field, _, picks = self._build()
         field.value = "abc"
         field.on_change(None)
-        assert field.error_text is not None
+        assert field.error is not None
 
     def test_clear_field_empties_value_and_triggers_on_change(self):
         field, _, picks = self._build("#aabbcc")
@@ -311,14 +309,14 @@ class TestHexFieldWithSwatch:
 class TestConfirmEmailNotice:
     def test_not_pending_returns_zero_height_container(self):
         page = fake_page()
-        page._email_confirm_pending = False
+        page._account = {"email_confirmed": True}
         result = confirm_email_notice(page)
         assert isinstance(result, ft.Container)
         assert result.height == 0
 
     def test_dismissed_returns_zero_height_container(self):
         page = fake_page()
-        page._email_confirm_pending = True
+        page._account = {"email_confirmed": False}
         page._email_confirm_dismissed = True
         result = confirm_email_notice(page)
         assert isinstance(result, ft.Container)
@@ -326,9 +324,8 @@ class TestConfirmEmailNotice:
 
     def test_pending_returns_real_notice_card(self):
         page = fake_page()
-        page._email_confirm_pending = True
+        page._account = {"email_confirmed": False}
         page._email_confirm_dismissed = False
-        page._email_confirm_on_confirm = lambda: None
         tasks = []
         page.run_task = lambda coro: tasks.append(coro)
         result = confirm_email_notice(page)
@@ -337,9 +334,8 @@ class TestConfirmEmailNotice:
 
     def _build_pending(self):
         page = fake_page()
-        page._email_confirm_pending = True
+        page._account = {"email_confirmed": False}
         page._email_confirm_dismissed = False
-        page._email_confirm_on_confirm = lambda: None
         tasks = []
         page.run_task = lambda coro: tasks.append(coro)
         card = confirm_email_notice(page)
@@ -391,74 +387,40 @@ class TestPosterImage:
         assert isinstance(result, ft.Container)
         assert isinstance(result.content, ft.Icon)
 
-    def test_cache_hit_uses_local_path(self, monkeypatch):
-        import views.ui as ui_mod
-
-        monkeypatch.setattr(ui_mod, "cached_path", lambda src: Path("/cached/img.jpg"))
-        monkeypatch.setattr(ui_mod, "warm", lambda src: None)
-        api = make_api()
-        api.poster_src.return_value = "http://cdn/img.jpg"
-        result = poster_image(api, "/img/poster.jpg", ft.Icons.MOVIE)
-        assert isinstance(result.content, ft.Image)
-        assert result.content.src == str(Path("/cached/img.jpg"))
-
-    def test_cache_miss_warms_and_returns_image_container(self, monkeypatch):
+    def _tile(self, monkeypatch, *, cached: Path | None, **kwargs):
         import views.ui as ui_mod
 
         warmed = []
-        monkeypatch.setattr(ui_mod, "cached_path", lambda src: None)
-        monkeypatch.setattr(ui_mod, "warm", lambda src: warmed.append(src))
+        monkeypatch.setattr(ui_mod, "cached_path", lambda src: cached)
+        monkeypatch.setattr(ui_mod, "warm", warmed.append)
         api = make_api()
         api.poster_src.return_value = "http://cdn/img.jpg"
-        result = poster_image(api, "/img/poster.jpg", ft.Icons.MOVIE)
+        tile = poster_image(api, "/img/poster.jpg", ft.Icons.MOVIE, **kwargs)
+        behind, image = tile.content.controls
+        return behind, image, warmed
+
+    def test_cache_hit_uses_local_path(self, monkeypatch):
+        _behind, image, warmed = self._tile(monkeypatch, cached=Path("/cached/img.jpg"))
+        assert image.src == str(Path("/cached/img.jpg"))
+        assert warmed == []
+
+    def test_cache_miss_shows_the_url_and_warms_the_cache(self, monkeypatch):
+        _behind, image, warmed = self._tile(monkeypatch, cached=None)
+        assert image.src == "http://cdn/img.jpg"
         assert warmed == ["http://cdn/img.jpg"]
-        assert isinstance(result.content, ft.Image)
 
-    def test_no_page_skips_stale_fetch_watchdog(self, monkeypatch):
-        # backward compatibility: callers that don't pass `page` (most of
-        # them) get the exact old behavior, no watchdog armed at all
-        import views.ui as ui_mod
+    def test_the_icon_waits_behind_the_image(self, monkeypatch):
+        behind, image, _warmed = self._tile(monkeypatch, cached=None)
+        assert behind.content.icon == ft.Icons.MOVIE
+        assert (behind.left, behind.top, behind.right, behind.bottom) == (0, 0, 0, 0)
+        # a failed image draws nothing over it, rather than a second icon
+        assert isinstance(image.error_content, ft.Container) and image.error_content.content is None
 
-        monkeypatch.setattr(ui_mod, "cached_path", lambda src: None)
-        monkeypatch.setattr(ui_mod, "warm", lambda src: None)
-        api = make_api()
-        api.poster_src.return_value = "http://cdn/img.jpg"
-        result = poster_image(api, "/img/poster.jpg", ft.Icons.MOVIE)
-        assert isinstance(result.content, ft.Image)
-
-    def test_stale_network_fetch_falls_back_after_timeout(self, monkeypatch):
-        # a fetch that never resolves (the >1min Upcoming hang this guards
-        # against) must degrade to the fallback icon instead of staying
-        # blank forever
-        import views.ui as ui_mod
-
-        monkeypatch.setattr(ui_mod, "cached_path", lambda src: None)
-        monkeypatch.setattr(ui_mod, "warm", lambda src: None)
-        monkeypatch.setattr(ui_mod.asyncio, "sleep", AsyncMock(return_value=None))
-        api = make_api()
-        api.poster_src.return_value = "http://cdn/img.jpg"
-        tasks = []
-        page = fake_page()
-        page.run_task = lambda coro: tasks.append(coro)
-        result = poster_image(api, "/img/poster.jpg", ft.Icons.MOVIE, page=page)
-        assert isinstance(result.content, ft.Image)
-        assert len(tasks) == 1
-        asyncio.run(tasks[0]())
-        assert isinstance(result.content, ft.Icon)
-
-    def test_cache_hit_never_arms_watchdog(self, monkeypatch):
-        # a cache hit renders instantly and can't hang — no watchdog needed
-        import views.ui as ui_mod
-
-        monkeypatch.setattr(ui_mod, "cached_path", lambda src: Path("/cached/img.jpg"))
-        monkeypatch.setattr(ui_mod, "warm", lambda src: None)
-        api = make_api()
-        api.poster_src.return_value = "http://cdn/img.jpg"
-        tasks = []
-        page = fake_page()
-        page.run_task = lambda coro: tasks.append(coro)
-        poster_image(api, "/img/poster.jpg", ft.Icons.MOVIE, page=page)
-        assert tasks == []
+    def test_the_image_is_never_taken_away(self):
+        # a timer swapped it for the icon after 15 s: every poster that had
+        # loaded fine lost its art then, the image having no load event.
+        # Without a page there is nothing to run one on.
+        assert "page" not in inspect.signature(poster_image).parameters
 
 
 class TestOpenZoomDialog:
@@ -604,62 +566,46 @@ class TestImageFilePicker:
 
         return pick, captured, status_log, bytes_log
 
-    def test_on_upload_error_calls_set_status_with_error(self):
-        _, captured, status_log, _ = self._setup_picker()
-        e = SimpleNamespace(error="Upload failed", progress=0)
-        captured["on_upload"](e)
-        assert any(err for _, err in status_log)
+    def _start_web_upload(self, name="web.jpg"):
+        pick, captured, status_log, bytes_log = self._setup_picker()
+        captured["picker"].pick_files = AsyncMock(return_value=[SimpleNamespace(path=None, name=name, size=5)])
+        asyncio.run(pick())
+        return captured, status_log, bytes_log
+
+    def test_a_finished_upload_hands_over_the_bytes(self, tmp_path):
+        page = fake_page()
+        page.get_upload_url = lambda name, _ttl: name
+        with patch("views.ui.UPLOAD_DIR", tmp_path):
+            pick, captured, _status_log, bytes_log = self._setup_picker(page)
+        captured["picker"].pick_files = AsyncMock(return_value=[SimpleNamespace(path=None, name="web.jpg", size=5)])
+        asyncio.run(pick())
+        uploaded = captured["picker"].upload.call_args.args[0][0]
+        (tmp_path / uploaded.upload_url).write_bytes(b"fake_image")
+        captured["on_upload"](SimpleNamespace(error=None, progress=1.0, file_name="web.jpg"))
+        assert bytes_log == [b"fake_image"]
 
     def test_on_upload_error_shows_a_plain_message_and_logs_flets_text(self, caplog):
         """Regression: Flet's raw English error text used to be pasted
         into the status line, in every UI language."""
-        _, captured, status_log, _ = self._setup_picker()
-        with caplog.at_level("WARNING", logger="views.ui"):
-            captured["on_upload"](SimpleNamespace(error="HTTP 413 Payload Too Large", progress=0))
-        assert status_log == [("Upload failed", True)]
+        captured, status_log, _bytes = self._start_web_upload()
+        with caplog.at_level("WARNING", logger="views.file_intake"):
+            captured["on_upload"](
+                SimpleNamespace(error="HTTP 413 Payload Too Large", progress=None, file_name="web.jpg")
+            )
+        assert status_log[-1] == ("Upload failed", True)
         assert "HTTP 413 Payload Too Large" in caplog.text
 
-    def test_on_upload_progress_not_one_is_noop(self):
-        _, captured, status_log, bytes_log = self._setup_picker()
-        e = SimpleNamespace(error=None, progress=0.5, file_name="x.jpg")
-        captured["on_upload"](e)
-        assert status_log == []
-        assert bytes_log == []
-
-    def test_on_upload_progress_one_reads_file_bytes(self):
-        _, captured, status_log, bytes_log = self._setup_picker()
-        tmp = UPLOAD_DIR / "test_upload.jpg"
-        tmp.write_bytes(b"fake_image")
+    def test_a_file_this_picker_never_asked_for_is_not_read(self):
+        """Regression: the browser's file name was used as a path."""
+        _, captured, _status, bytes_log = self._setup_picker()
+        stranger = UPLOAD_DIR / "someone-elses.jpg"
+        stranger.write_bytes(b"theirs")
         try:
-            e = SimpleNamespace(error=None, progress=1.0, file_name="test_upload.jpg")
-            captured["on_upload"](e)
-            assert bytes_log == [b"fake_image"]
+            captured["on_upload"](SimpleNamespace(error=None, progress=1.0, file_name="someone-elses.jpg"))
+            assert bytes_log == []
+            assert stranger.exists()
         finally:
-            if tmp.exists():
-                tmp.unlink()
-
-    def test_on_upload_progress_one_read_oserror_calls_set_status(self, caplog):
-        _, captured, status_log, bytes_log = self._setup_picker()
-        e = SimpleNamespace(error=None, progress=1.0, file_name="nonexistent_file_xyz.jpg")
-        with caplog.at_level("WARNING", logger="views.ui"):
-            captured["on_upload"](e)
-        # the OSError (path and errno) is logged, not shown
-        assert status_log == [("Could not read that file", True)]
-        assert "could not read uploaded file" in caplog.text
-        assert bytes_log == []
-
-    def test_on_upload_unlink_failure_is_logged_not_raised(self):
-        _, captured, status_log, bytes_log = self._setup_picker()
-        tmp = UPLOAD_DIR / "test_unlink.jpg"
-        tmp.write_bytes(b"data")
-        try:
-            with patch.object(Path, "unlink", side_effect=OSError("permission denied")):
-                e = SimpleNamespace(error=None, progress=1.0, file_name="test_unlink.jpg")
-                captured["on_upload"](e)
-            assert bytes_log == [b"data"]
-        finally:
-            if tmp.exists():
-                tmp.unlink()
+            stranger.unlink(missing_ok=True)
 
     def test_pick_no_files_returned_calls_set_status(self):
         pick, captured, status_log, _ = self._setup_picker()
@@ -690,7 +636,7 @@ class TestImageFilePicker:
     def test_pick_web_no_path_uploads_file(self):
         page = fake_page()
         pick, captured, status_log, _ = self._setup_picker(page)
-        captured["picker"].pick_files = AsyncMock(return_value=[SimpleNamespace(path=None, name="web.jpg")])
+        captured["picker"].pick_files = AsyncMock(return_value=[SimpleNamespace(path=None, name="web.jpg", size=5)])
         captured["picker"].upload = AsyncMock()
         asyncio.run(pick())
         captured["picker"].upload.assert_called_once()
@@ -698,9 +644,9 @@ class TestImageFilePicker:
     def test_pick_web_upload_exception_calls_set_status(self, caplog):
         page = fake_page()
         pick, captured, status_log, _ = self._setup_picker(page)
-        captured["picker"].pick_files = AsyncMock(return_value=[SimpleNamespace(path=None, name="web.jpg")])
+        captured["picker"].pick_files = AsyncMock(return_value=[SimpleNamespace(path=None, name="web.jpg", size=5)])
         captured["picker"].upload = AsyncMock(side_effect=Exception("network error"))
-        with caplog.at_level("WARNING", logger="views.ui"):
+        with caplog.at_level("WARNING", logger="views.file_intake"):
             asyncio.run(pick())
         # "Uploading…" first, then the plain failure; the exception text only in the log
         assert status_log[-1] == ("Upload failed", True)
@@ -1021,7 +967,7 @@ class TestOpenAlternateImagePickerRemainingBranches:
             mock_picker = MagicMock()
 
             def fake_fp_cls(**kwargs):
-                mock_picker.pick_files = AsyncMock(return_value=[SimpleNamespace(path=None, name="test.jpg")])
+                mock_picker.pick_files = AsyncMock(return_value=[SimpleNamespace(path=None, name="test.jpg", size=5)])
                 mock_picker.upload = AsyncMock()
                 mock_picker._kwargs = kwargs
                 return mock_picker
@@ -1066,3 +1012,12 @@ class TestOpenAlternateImagePickerRemainingBranches:
                 upload_btn2 = top_row2.controls[0]
                 asyncio.run(upload_btn2.on_click(None))
                 assert len(changed2) == 1
+
+
+@pytest.mark.parametrize(
+    ("color", "haloed"), [("#ffffff", True), ("#000000", True), ("#ff0000", False), ("primary", False)]
+)
+def test_a_countdown_color_that_could_vanish_gets_its_halo(color, haloed):
+    """Regression: a white or black countdown was invisible in one theme."""
+    text = countdown_pill("TODAY", color).content
+    assert bool(text.style and text.style.shadow) is haloed

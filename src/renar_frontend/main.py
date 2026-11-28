@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/11/24 10:11:56.207586
+Revised: 2026/11/25 14:05:22.107869
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -12,7 +12,6 @@ import importlib
 import logging
 import os
 import secrets
-import threading
 import time
 import warnings
 from pathlib import Path
@@ -51,9 +50,10 @@ warnings.filterwarnings(
 import flet as ft
 import flet_secure_storage as fss
 import flet_thread_safety
-import httpx
 import prewarm
 import ui_responsiveness
+
+import android_restart
 
 # Views update the UI from worker threads; Flet only copes with that on its
 # own loop. Must run before the first session is created.
@@ -61,6 +61,9 @@ flet_thread_safety.install()
 
 # Scroll and drag events must not each trigger a whole-page update.
 ui_responsiveness.install()
+
+# Android reopens the app in the process it kept. Must run before ft.run().
+android_restart.install()
 
 # Replace flet_web's default favicon/PWA icons/splash with ours on every
 # start, so a flet upgrade or fresh venv can't bring the Flet logo back.
@@ -71,7 +74,7 @@ try:
     brand()
 except ModuleNotFoundError:
     # Desktop runs install flet-desktop, not flet-web — nothing to brand.
-    pass
+    _log.debug("no flet_web installed: no assets to brand")
 except Exception:
     _log.warning("could not brand flet_web assets — Flet defaults stay", exc_info=True)
 
@@ -79,11 +82,15 @@ import app_update
 from api_client import ApiClient, ApiError, build_channel, configured_base_url, frontend_version, log_api_failure
 from branding import frame_sets_for, pulsing_logo
 from branding.themes import cached_splash_colors, load_saved_theme, match_signed_out_theme, splash_colors
+from events_stream import EventsListener
+from exit_guard import ExitGuard
 from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
 from image_disk_cache import init as init_image_disk_cache
 from share_image import init as init_share_cards
+from views.auth.confirm_code import restore_code_sent
+from views.auth.current_account import awaits_confirmation, forget_account, refresh_account
 from views.nav import ROUTES as TAB_ROUTES
-from views.ui import confirm_email_notice, make_notifier, set_email_confirm_pending
+from views.ui import confirm_email_notice, make_notifier
 
 
 def _view(module_path: str, attr: str):
@@ -127,6 +134,11 @@ def _event_reloads_view(event_type: str, route: str | None, wrote_recently: bool
         return False
     return route in _EVENT_ROUTES.get(event_type, ())
 
+
+# Screens the first signed-in one replaces, so Back can't return to them. None
+# is the splash; "/" is the blank view Flet itself starts with, still there on
+# phones, where nothing of ours is painted before the first screen.
+_NOT_IN_HISTORY = (None, "/", "/login", "/register", "/confirm-email", "/welcome")
 
 # Every module `_view` registers, for prewarm.py.
 VIEW_MODULES: list[str] = []
@@ -231,7 +243,8 @@ async def main(page: ft.Page):
     # a prebuilt client whose loading_page.dart is Flet's own — so there the
     # splash below is still what covers the wait, and skipping it would leave
     # a genuinely blank screen.
-    paints_own_splash = page.platform not in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS)
+    # A phone's browser is web too: `page.platform` says ANDROID/IOS there.
+    paints_own_splash = page.web or page.platform not in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS)
     #
     # Nothing may be awaited before that splash paints. Flet drops its own
     # loading screen the moment the client registers, which happens before
@@ -374,29 +387,19 @@ async def main(page: ft.Page):
 
     api = ApiClient(base_url=os.environ.get("RENAR_API_URL", configured_base_url()))
 
-    # a previously saved server address (phone pointing at the PC) wins
+    # a previously saved server address (phone pointing at the PC) wins. Not
+    # on web: there it is this server that would connect to it, whatever
+    # address a visitor's browser had saved.
     saved_server = await ft.SharedPreferences().get("renar.server")
-    if saved_server:
+    if saved_server and not page.web:
         api.set_base_url(saved_server)
 
-    # A confirmation code sent on a previous run of the app is still good
-    # for up to confirm_email_view's _CODE_TTL_MINUTES — page._auth_draft is
-    # purely in-memory and gone the moment the process exits, so without
-    # this a code sent seconds before quitting would show as stale the
-    # instant the app relaunches. Read once here (confirm_email_view can
-    # only run synchronously) and gate on the email matching, so a stamp
-    # left behind by one account is never applied to a different one that
-    # confirms next. See confirm_email_view.py's arm_expiry_watch for the
-    # writer side.
-    _persisted_sent_at = await ft.SharedPreferences().get("renar.confirm_code_sent_at")
-    _persisted_email = await ft.SharedPreferences().get("renar.confirm_code_email")
-    if _persisted_sent_at is not None and _persisted_email:
-        page._persisted_confirm_code = {"sent_at": _persisted_sent_at, "email": _persisted_email}
+    # A confirmation code sent on a previous run of the app is still good for
+    # up to confirm_email_view's _CODE_TTL_MINUTES.
+    await restore_code_sent(page)
 
     if cache_dir and app_update.update_supported(page.platform == ft.PagePlatform.ANDROID, build_channel()):
         app_update.init_controller(api, Path(cache_dir), frontend_version())
-
-    api.on_logout = lambda: page.run_task(secure_storage.remove, TOKEN_KEY)
 
     routes = {
         # only consulted by reload_views() for these three — route_change()
@@ -468,6 +471,8 @@ async def main(page: ft.Page):
             view.controls = [*view.controls, confirm_email_notice(page)]
         return view
 
+    exit_guard = ExitGuard(page)
+
     def route_change(e: ft.RouteChangeEvent):
         route = page.route
         # before building, so the new screen is built in the right theme —
@@ -485,6 +490,7 @@ async def main(page: ft.Page):
                 page.views.append(confirm_email_view(page, api))
             else:
                 page.views.append(login_view(page, api))
+            exit_guard.protect()
             page.update()
             return
 
@@ -492,7 +498,7 @@ async def main(page: ft.Page):
         if page.views and page.views[-1].route == route:
             # replaying the same screen (e.g. after view_pop navigated here)
             page.views[-1] = view
-        elif not page.views or page.views[-1].route in (None, "/login", "/register", "/confirm-email", "/welcome"):
+        elif not page.views or page.views[-1].route in _NOT_IN_HISTORY:
             # first authenticated screen after login — start a fresh history
             # (also leaving /welcome once finished, so back can't return to it)
             page.views.clear()
@@ -511,6 +517,7 @@ async def main(page: ft.Page):
         else:
             # normal forward navigation — keep history so back can return to it
             page.views.append(view)
+        exit_guard.protect()
         page.update()
         if api.token is not None:
             # Start (or no-op if already running) the persistent events
@@ -518,7 +525,7 @@ async def main(page: ft.Page):
             # lazily kicked off here since this fires on both the first
             # post-login navigation and every session-restore, without
             # needing a separate hook into the login view.
-            page.run_task(listen_for_events)
+            events.start(page.run_task)
             # Fire-and-forget, throttled: a fallback in case the events
             # stream above is down (proxy/firewall blocking SSE, backend
             # restart) — catches account-setting changes made on another
@@ -560,30 +567,18 @@ async def main(page: ft.Page):
         top.appbar = fresh.appbar
         top.navigation_bar = fresh.navigation_bar
         top.floating_action_button = fresh.floating_action_button
+        top.bottom_appbar = fresh.bottom_appbar
+        top.bgcolor = fresh.bgcolor
         page.update()
 
     page.reload_views = reload_views
 
-    # Android hardware back button: pop to the previous screen like a normal
-    # app instead of exiting immediately; require a second press within a
-    # couple seconds to actually leave the app once there's nowhere to go back to.
-    back_confirm = {"pending": False}
-
+    # Android's back button: the previous screen, like any app. On the last one
+    # left Flet doesn't send this event (see exit_guard.py).
     async def view_pop(e: ft.ViewPopEvent):
         if len(page.views) > 1:
             page.views.pop()
             page.navigate(page.views[-1].route)
-            return
-        if back_confirm["pending"]:
-            await page.window.destroy()
-            return
-        back_confirm["pending"] = True
-        page.show_dialog(ft.SnackBar(ft.Text(tr(page)("Press back again to exit")), duration=2000))
-
-        def clear_pending():
-            back_confirm["pending"] = False
-
-        threading.Timer(2.0, clear_pending).start()
 
     page.on_view_pop = view_pop
 
@@ -624,8 +619,9 @@ async def main(page: ft.Page):
         if not force and now - _lang_check["last"] < _LANG_CHECK_MIN_INTERVAL_S:
             return
         _lang_check["in_flight"] = True
+        reminded = awaits_confirmation(page)
         try:
-            user = await asyncio.to_thread(api.me)
+            user = await asyncio.to_thread(refresh_account, page, api)
         except Exception:
             log_api_failure(_log, "could not refresh account settings from server")
             return
@@ -639,7 +635,10 @@ async def main(page: ft.Page):
         previous, _lang_check["seen"] = _lang_check["seen"], snapshot
         # previous is None on the very first check (nothing to compare against
         # yet — the just-built startup view already reflects this snapshot)
-        if previous is not None and snapshot != previous:
+        settings_changed = previous is not None and snapshot != previous
+        # the address was confirmed, or its change started, on another device
+        reminder_changed = awaits_confirmation(page) is not reminded and page.route in _EMAIL_NOTICE_ROUTES
+        if settings_changed or reminder_changed:
             reload_views()
 
     def note_own_settings_change(user: dict) -> None:
@@ -661,51 +660,29 @@ async def main(page: ft.Page):
     page.note_own_settings_change = note_own_settings_change
 
     # Primary sync mechanism: a long-lived SSE connection to the backend's
-    # `GET /events` (see renar-backend's routers/events.py). Any other
-    # session that changes a rendering-affecting setting causes the backend
-    # to push a `settings_changed` event to every open session on the same
-    # account, which triggers an immediate (unthrottled) check_remote_settings
-    # — no navigation or app-resume needed on the receiving end. SSE over
-    # plain httpx rather than a WebSocket: the `websockets` package has no
-    # prebuilt wheels for this app's Android/iOS build targets (see the
-    # flet-web dependency-group comment above), while httpx is already a
-    # hard dependency and streams a chunked response the same way.
-    _events_listener = {"running": False}
+    # `GET /events` (see events_stream.py and renar-backend's
+    # routers/events.py). Any other session that changes a rendering-affecting
+    # setting causes the backend to push a `settings_changed` event to every
+    # open session on the same account, which triggers an immediate
+    # (unthrottled) check_remote_settings — no navigation or app-resume needed
+    # on the receiving end.
+    async def handle_event(event_type: str):
+        if event_type == "settings_changed":
+            await check_remote_settings(force=True)
+        elif _event_reloads_view(event_type, page.route, api.wrote_recently()):
+            page.reload_views()
 
-    async def listen_for_events():
-        if _events_listener["running"] or api.token is None:
-            return
-        _events_listener["running"] = True
-        backoff = 2.0
-        try:
-            while api.token is not None:
-                try:
-                    async with (
-                        httpx.AsyncClient(
-                            base_url=api.base_url,
-                            timeout=httpx.Timeout(connect=10, read=None, write=10, pool=10),
-                        ) as client,
-                        client.stream("GET", "/events", headers={"Authorization": f"Bearer {api.token}"}) as resp,
-                    ):
-                        if resp.status_code != 200:
-                            raise ApiError(resp.status_code, "could not open events stream")
-                        backoff = 2.0
-                        async for line in resp.aiter_lines():
-                            if not line.startswith("event:"):
-                                continue  # blank separator lines and ": heartbeat" comments
-                            event_type = line[len("event:") :].strip()
-                            if event_type == "settings_changed":
-                                await check_remote_settings(force=True)
-                            elif _event_reloads_view(event_type, page.route, api.wrote_recently()):
-                                page.reload_views()
-                except Exception:
-                    _log.info("events stream disconnected, retrying in %.0fs", backoff)
-                if api.token is None:
-                    break
-                await asyncio.sleep(backoff)
-                backoff = min(backoff * 2, 60.0)
-        finally:
-            _events_listener["running"] = False
+    events = EventsListener(api, handle_event)
+
+    def end_session():
+        events.stop()
+        # the next account's settings are nothing to compare with this one's
+        _lang_check.update(last=0.0, seen=None)
+        forget_account(page)
+        page.run_task(secure_storage.remove, TOKEN_KEY)
+
+    api.on_logout = end_session
+    page.on_close = lambda e: events.stop()
 
     # Phone unlocked / window refocused: mobile OSes reliably fire RESUME on
     # this; desktop window managers don't always, so this alone isn't enough
@@ -725,29 +702,11 @@ async def main(page: ft.Page):
     if saved:
         api.token = saved
         try:
-            user = await asyncio.to_thread(api.me)
+            user = await asyncio.to_thread(refresh_account, page, api)
             # server is the source of truth for language — it follows the
             # account across devices, unlike shared_preferences
             await apply_lang(page, user["language"], api.user_id)
             set_show_original_titles(page, bool(user.get("show_original_titles", False)))
-            if not user.get("email_confirmed", True):
-                # same soft nudge complete_login shows after a manual login —
-                # session-restore skips do_login entirely, so it has to be
-                # repeated here or a restored user would never see it. The
-                # token is already valid (that's how restore got this far),
-                # so confirm_email_view's session mode handles this without
-                # asking for the password again — see confirm_email_session
-                # on the backend.
-                def _go_confirm(e):
-                    page._auth_draft = {
-                        "username": user.get("username", ""),
-                        "email": user.get("email", ""),
-                        "confirm_reason": "login_reminder",
-                        "grace_days_remaining": user.get("grace_days_remaining"),
-                    }
-                    page.navigate("/confirm-email")
-
-                set_email_confirm_pending(page, _go_confirm)
             if user.get("has_seen_welcome", False):
                 page.navigate("/home" if user.get("home_on_launch", True) else "/library")
             else:

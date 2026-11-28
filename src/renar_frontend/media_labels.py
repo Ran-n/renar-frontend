@@ -2,15 +2,18 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.671344
-Revised: 2026/11/14 11:59:50.927288
+Revised: 2026/11/25 11:34:45.594510
 
 Status wording. Labels are type-neutral ("Planned", "In progress") so the
 same word works for films and shows alike.
 """
 
-from datetime import date
+import logging
+from datetime import UTC, date, datetime
 
 import flet as ft
+
+_log = logging.getLogger(__name__)
 
 _LABELS = {
     "want_to_watch": "Planned",
@@ -32,6 +35,30 @@ def format_date(day: date, _) -> str:
     follows the process locale, which is never the language the user
     picked in the app, so every language used to get English months."""
     return f"{day.day:02d} {_(_MONTHS[day.month - 1])} {day.year}"
+
+
+def _local_moment(iso_ts: str) -> datetime:
+    """The server's timestamps are UTC; people read their own clock. Some
+    platforms' clocks have no years before 1970 or after 3000 (premium granted
+    for good ends in 9999): those stay in UTC."""
+    moment = datetime.fromisoformat(iso_ts)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    try:
+        return moment.astimezone()
+    except (OSError, OverflowError):
+        _log.debug("%s is outside the local clock, shown in UTC", iso_ts)
+        return moment
+
+
+def format_moment_day(iso_ts: str, _) -> str:
+    """ "05 Jan 2010" for a server timestamp, the day it was locally."""
+    return format_date(_local_moment(iso_ts).date(), _)
+
+
+def format_moment(iso_ts: str, _) -> str:
+    """ "05 Jan 2010 14:30" for a server timestamp, in local time."""
+    return f"{format_moment_day(iso_ts, _)} {_local_moment(iso_ts):%H:%M}"
 
 
 # valid forward transitions out of each status. "completed" and "dropped" are
@@ -239,6 +266,14 @@ def show_years_fact(data: dict, _) -> str | None:
     return _("{start}–present").format(start=start)
 
 
+def seasons_text(count: int, _) -> str:
+    return _("1 season") if count == 1 else _("{seasons} seasons").format(seasons=count)
+
+
+def episodes_text(count: int, _) -> str:
+    return _("1 episode") if count == 1 else _("{n} episodes").format(n=count)
+
+
 def show_facts(data: dict, _) -> tuple[list[str], bool | None]:
     """Season/episode count + ongoing/ended status (+ end year, once
     ended) — the compact "what kind of thing is this, is it still going"
@@ -255,17 +290,13 @@ def show_facts(data: dict, _) -> tuple[list[str], bool | None]:
     season/episode fact for the status fact just because it happens to be
     last when there's no status to show."""
     facts = []
-    if data.get("total_seasons") and data.get("total_episodes"):
-        facts.append(
-            _("{seasons} seasons · {episodes} episodes").format(
-                seasons=data["total_seasons"], episodes=data["total_episodes"]
-            )
-        )
-    elif data.get("total_seasons"):
+    if data.get("total_seasons"):
+        counts = [seasons_text(data["total_seasons"], _)]
         # total_episodes is independently nullable (tmdb_store.py) — TMDB
         # occasionally has a season count without an episode count yet.
-        # Never format episodes=None into a literal "None episodes".
-        facts.append(_("{seasons} seasons").format(seasons=data["total_seasons"]))
+        if data.get("total_episodes"):
+            counts.append(episodes_text(data["total_episodes"], _))
+        facts.append(" · ".join(counts))
     status_text, status_ended = show_status_fact(data, _)
     if status_text:
         facts.append(status_text)

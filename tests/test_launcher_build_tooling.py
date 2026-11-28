@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/11/16 01:33:19.573258
+Revised: 2026/11/25 09:23:43.055632
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
@@ -18,6 +18,8 @@ and build.
 
 import io
 import json
+import logging
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -1594,3 +1596,79 @@ class TestBuildChannel:
         monkeypatch.syspath_prepend(str(tmp_path))
         assert api_client.build_channel() == "apk"
         sys.modules.pop("_build_channel", None)
+
+
+class TestNothingFailsSilently:
+    def test_the_bot_token_never_reaches_the_console(self, monkeypatch):
+        # httpx logged the whole request URL, which carries it
+        httpx_log = logging.getLogger("httpx")
+        monkeypatch.setattr(httpx_log, "level", logging.INFO)
+        TestBuild()._run_build_mocked(monkeypatch, argv=["build", "apk"])
+        assert httpx_log.level == logging.WARNING
+
+    def test_the_telegram_note_is_text_not_markup(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        apk = tmp_path / "build" / "apk" / "app-arm64-v8a-release.apk"
+        apk.parent.mkdir(parents=True)
+        apk.write_bytes(b"apk")
+        keyring = MagicMock()
+        keyring.get_password.return_value = "x"
+        with (
+            patch.dict("sys.modules", {"keyring": keyring}),
+            patch("httpx.post", return_value=MagicMock(status_code=200)) as post,
+        ):
+            launcher_mod._send_apk_to_telegram("a < b & c")
+        assert "a &lt; b &amp; c" in post.call_args.kwargs["data"]["caption"]
+
+    @pytest.mark.parametrize("error", [OSError("gone"), subprocess.TimeoutExpired("tasklist", 10)])
+    def test_a_process_listing_that_fails_never_stops_the_app(self, caplog, error):
+        with (
+            patch.object(launcher_mod.platform, "system", return_value="Windows"),
+            patch.object(launcher_mod.subprocess, "run", side_effect=error),
+        ):
+            launcher_mod._kill_stale_dev_processes()
+        assert "leftover dev processes" in caplog.text
+
+    def test_a_generated_file_that_cannot_be_read_stops_the_build(self, tmp_path):
+        with pytest.raises(SystemExit, match="can't be patched"):
+            launcher_mod._read_generated(tmp_path)  # a folder
+
+    def test_a_changed_startup_template_is_logged(self, tmp_path, monkeypatch, caplog):
+        monkeypatch.chdir(tmp_path)
+        main_dart = tmp_path / "build" / "flutter" / "lib" / "main.dart"
+        main_dart.parent.mkdir(parents=True)
+        main_dart.write_text("void main() {}", encoding="utf-8")
+        assert launcher_mod._patch_startup_screen() is False
+        assert "Flet's template changed" in caplog.text
+
+    def test_a_manifest_without_the_application_line_is_logged(self, tmp_path, monkeypatch, caplog):
+        monkeypatch.chdir(tmp_path)
+        manifest = tmp_path / "build/flutter/android/app/src/main/AndroidManifest.xml"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text("<manifest/>", encoding="utf-8")
+        assert launcher_mod._patch_android_manifest() is False
+        assert "no <application> line" in caplog.text
+
+    def test_an_unpatched_loading_screen_is_logged(self, tmp_path, caplog):
+        for package in (None, tmp_path):
+            caplog.clear()
+            with patch.object(launcher_mod, "_resolve_flet_package_dir", return_value=package):
+                assert launcher_mod._patch_loading_page() is False
+            assert "Flet's own loading screen" in caplog.text
+
+
+class TestPublishWhatWasBuilt:
+    def _credentials(self, monkeypatch, *args):
+        for name, value in _SIGNING_ENV.items():
+            monkeypatch.setenv(name, value)
+        return launcher_mod._publish_credentials("apk", ["apk", "--split-per-abi", *args])
+
+    def test_some_architectures_only_are_refused(self, monkeypatch):
+        # the others' APKs, left by an earlier build, went up as this version
+        with pytest.raises(SystemExit, match="leave out --arch"):
+            self._credentials(monkeypatch, "--arch", "arm64-v8a")
+
+    def test_an_unknown_version_is_refused(self, monkeypatch, tmp_path):
+        monkeypatch.chdir(tmp_path)
+        with pytest.raises(SystemExit, match="no readable version"):
+            self._credentials(monkeypatch)

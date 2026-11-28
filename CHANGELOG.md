@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/11/24 10:26:26.255404 )
+[//]: # (+ Revised: 	2026/11/28 18:12:55.123755 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Changelog
@@ -11,6 +11,90 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+
+- A confirmation before deleting comments, reviews, lists, all notifications
+  or a rewatch, and before unmarking a whole season or show
+- Loading and error states with "Try again" in import sources, episodes,
+  Explore and the people you follow
+- Tooltips on icon-only buttons, the back arrow and color swatches, in every
+  language
+- A size limit for uploads on the web version (`FLET_MAX_UPLOAD_SIZE`)
+
+### Changed
+
+- Dates are written out in the app's language and in local time; weekdays,
+  units and large numbers follow the language too
+- Relinking a title searches in the app's language
+- Posters show their icon until the image arrives
+- The image cache is capped at 200 MB and only keeps images; old share cards
+  are deleted
+- `--publish` refuses `--arch` and an unreadable version, and a signed Android
+  build stops if it would come out debug-signed
+- The landing page describes films and shows only, with 1-100 ratings
+
+### Removed
+
+- 92 translations nothing used
+
+### Fixed
+
+- On Android, leaving the app with the back button and opening it again showed
+  a Home screen that never finished loading
+- On Android, opening the app again after Android had closed it in the
+  background showed a Home screen that never finished loading
+- On Android, back closed the app at once instead of asking for a second press
+- On Android, back from Home opened Library when the app had started already
+  signed in
+- Posters that had loaded turned into icons after 15 seconds
+- "Next episode watched" from Home or Library left no watch behind, and could
+  finish a show that is still airing
+- A mistyped current password signed you out
+- The code screen didn't take a code sent from another screen or an earlier
+  run, and Edit profile showed an old address while a change waited for its
+  codes
+- On the web version, a browser that left while it was being sent something,
+  or before it finished connecting, kept its session in memory for good
+- Sign-up could not be retried after a failure, and the human check never
+  recovered from an error or a timeout
+- Marking or rating an episode and then swiping changed the next one
+- Late answers replaced newer seasons, filters or searches, and Upcoming's
+  history skipped or repeated rows
+- After signing out, a late answer could show one account's data to the next
+  one or sign it out, and live updates kept the previous account's connection
+- A failed read of the saved custom themes could erase all of them
+- Rewatch and rating history froze the app while they loaded
+- A grade typed and saved without leaving the field was not the one saved
+- An update could be installed as the wrong version, stay stuck downloading,
+  or be deleted by starting offline
+- A double tap could send an action twice
+- The export status spun forever before the first export
+- Rankings with several metrics crashed
+- Hex color and name errors, import stages and the library's empty state never
+  showed
+- Lists skipped items after a removal, ended after a failed page, lost quick
+  reorderings, and long list dialogs didn't scroll
+- Emptying a profile field said "Saved" without saving, and a new photo
+  discarded unsaved text
+- A like rebuilt the comments and lost a half-typed reply
+- Portrait photos were framed wrong in the position picker
+- White, black, grey and near-black or near-white custom colors, and the
+  notices of themes that use them, could not be read on some backgrounds
+- The splash kept the previous theme's colors
+- Phone browsers started on a blank screen
+- Quitting could hang on a list still filling
+- Failed status and language changes, and several other errors, were silent
+- "1 seasons" and "1 episodes"
+
+### Security
+
+- Web uploads could read or delete other files of the server, or reach another
+  visitor
+- Web visitors could point the server at another address
+- Build logs printed the Telegram bot token and the admin path
+- A ban report the backend refuses no longer counts as sent, and one flood
+  counts as one strike
 
 ## [0.25.2] - 2026-11-24
 

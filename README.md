@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/07 13:28:52.220753 )
-[//]: # (+ Revised: 	2026/11/24 09:15:46.922641 )
+[//]: # (+ Revised: 	2026/11/25 09:21:25.537278 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Renar Frontend
@@ -78,6 +78,9 @@ cp .env.example .env   # adjust RENAR_FRONTEND_PORT / RENAR_API_URL
 `RENAR_BUILD_API_URL` is a separate setting for packaged builds (APK/IPA):
 `uv run build` stamps it into the app since packaged builds have no runtime
 `.env` — set it to your PC's LAN IP before building an APK for phone testing.
+
+`FLET_MAX_UPLOAD_SIZE` (bytes) caps what a browser can upload to `uv run web`
+(profile pictures, imports); keep it set on any public server.
 
 `FLET_SERVER_IP` controls which interface `uv run web` binds to (default
 `0.0.0.0`; set to `127.0.0.1` when running behind a reverse proxy).

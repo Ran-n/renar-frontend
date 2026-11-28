@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.787609
-Revised: 2026/09/17 09:59:04.671473
+Revised: 2026/11/25 09:42:28.041465
 
 Notification center: new-episode alerts for tracked shows.
 """
@@ -13,6 +13,8 @@ import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
 from i18n import tr
+from views.confirm_dialog import Confirmation, open_confirm_dialog
+from views.single_action import SingleAction
 from views.ui import back_button, handle_401, loading_row, make_notifier, navigate_safe, run_action
 
 _log = logging.getLogger(__name__)
@@ -23,6 +25,7 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
     items_column = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO, expand=True)
 
     notify = make_notifier(page)
+    deleting = SingleAction(page, api, lambda msg: notify(msg, error=True))
 
     # the last fetched list, so mark-read/delete/mark-all/delete-all can
     # repaint from it directly instead of re-issuing `GET /notifications`
@@ -170,14 +173,8 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
             latest_notifs.clear()
             render_notifs()
 
-        run_action(
-            page,
-            api,
-            api.delete_all_notifications,
-            on_error=lambda msg: notify(msg, error=True),
-            unreachable_msg=_("Cannot reach server"),
-            on_success=on_deleted,
-        )
+        words = Confirmation(_("Delete all notifications?"), _("This can't be undone."), _("Delete all"))
+        open_confirm_dialog(page, words, lambda: deleting.run(api.delete_all_notifications, on_deleted))
 
     view = ft.View(
         route="/notifications",

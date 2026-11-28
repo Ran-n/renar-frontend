@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 00:00:00.000000
-Revised: 2026/08/29 17:18:36.948003
+Revised: 2026/11/25 10:53:00.854270
 
 Tests for pure arithmetic helpers in image_position_dialog:
   _clamp, _compute_display, _compute_crop.
@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 
 import flet as ft
 import pytest
+from tests_support_dialogs import add_dialogs
 
 from views.image_position_dialog import FRAME_WIDTH, _clamp, _compute_crop, _compute_display, open_position_dialog
 
@@ -224,12 +225,9 @@ def test_compute_crop_backdrop_aspect():
 
 
 def _fake_page():
-    dialogs = []
     p = SimpleNamespace()
     p._renar_lang = "en"
-    p._dialogs = dialogs
-    p.show_dialog = lambda d: dialogs.append(d)
-    p.pop_dialog = lambda: dialogs.pop() if dialogs else None
+    add_dialogs(p)
     return p
 
 
@@ -352,3 +350,32 @@ class TestOpenPositionDialogConstruction:
         gesture = frame.content
         event = SimpleNamespace(local_delta=None)
         gesture.on_pan_update(event)
+
+
+class TestTurnedPhoto:
+    """A photo stored turned is turned upright before it is shown and uploaded."""
+
+    def _open(self, orientation: int):
+        threaded = []
+        page = SimpleNamespace(run_thread=threaded.append, show_dialog=MagicMock())
+        with (
+            patch("views.image_position_dialog.jpeg_orientation", return_value=orientation),
+            patch("views.image_position_dialog.upright", return_value=b"upright") as turn,
+            patch("views.image_position_dialog.image_size", return_value=None),
+        ):
+            confirmed = MagicMock()
+            open_position_dialog(page, b"stored", 1.0, confirmed, lambda s: s)
+            before = turn.called
+            for work in threaded:
+                work()
+        return confirmed, threaded, before
+
+    def test_turned_off_the_ui_loop_then_opened(self):
+        confirmed, threaded, turned_on_the_loop = self._open(6)
+        assert len(threaded) == 1 and not turned_on_the_loop
+        confirmed.assert_called_once_with(b"upright", None)
+
+    def test_a_photo_that_is_already_upright_opens_at_once(self):
+        confirmed, threaded, _ = self._open(1)
+        assert threaded == []
+        confirmed.assert_called_once_with(b"stored", None)

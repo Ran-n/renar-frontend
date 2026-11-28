@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/11/22 01:52:36.985565
+Revised: 2026/11/28 18:17:33.550835
 
 Tests for views/auth/auth_views.py.
 
@@ -19,17 +19,23 @@ from unittest.mock import MagicMock
 
 import flet as ft
 import flet_secure_storage as fss
+import pytest
+from tests_support_account import Question
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.auth.auth_views import (
     _language_selector,
     _save_draft,
     _secret_server_field,
-    _set_confirm_reason,
     complete_login,
     login_view,
     register_view,
 )
+from views.auth.confirm_code import normalized
+from views.auth.current_account import awaits_confirmation, open_confirm_email
+
+_TYPED_PASSWORD = "password"  # what the test types into the field
 
 
 class FakePage:
@@ -47,7 +53,6 @@ class FakePage:
         self.run_task = lambda fn, *a, **k: None
         self.navigate = lambda route: None
         self.show_dialog = lambda d: None
-        self.pop_dialog = lambda: None
         self.push_route = lambda route: None
         self._auth_draft = {}
         self.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None, get=lambda *a, **k: None))
@@ -105,13 +110,6 @@ class TestSaveDraft:
         page._auth_draft = {"username": "old"}
         _save_draft(page, "username", "new")
         assert page._auth_draft["username"] == "new"
-
-
-class TestSetConfirmReason:
-    def test_stores_reason_in_draft(self):
-        page = FakePage()
-        _set_confirm_reason(page, "register")
-        assert page._auth_draft.get("confirm_reason") == "register"
 
 
 class TestSecretServerField:
@@ -173,6 +171,19 @@ class TestSecretServerField:
         name_tapped(None)
         assert server_field.visible is False
 
+    def test_on_web_it_never_opens_nor_changes_the_server(self):
+        # the calls are made by the web server: any visitor could have pointed
+        # it at an address inside its own network
+        page, api = FakePage(), make_api()
+        page.web = True
+        server_field, name_tapped, apply_server = _secret_server_field(page, api)
+        for _ in range(10):
+            name_tapped(None)
+        assert server_field.visible is False
+        server_field.value = "http://10.0.0.1"
+        asyncio.run(apply_server())
+        api.set_base_url.assert_not_called()
+
     def test_apply_server_noop_when_url_unchanged(self):
         page = FakePage()
         api = make_api()
@@ -228,18 +239,15 @@ class TestLanguageSelector:
         assert isinstance(dialog.content, ft.Column)
         assert len(dialog.content.controls) > 0
 
-    def test_dialog_close_button_calls_pop_dialog(self):
+    def test_dialog_close_button_closes_it(self):
         page = FakePage()
-        dialogs: list = []
-        page.show_dialog = dialogs.append
-        popped: list = []
-        page.pop_dialog = lambda: popped.append(1)
+        dialogs = add_dialogs(page)
         ctrl = _language_selector(page)
         ctrl.on_click(None)
         dialog = dialogs[0]
         close_btn = dialog.title.controls[1]
         close_btn.on_click(None)
-        assert popped
+        assert dialogs == []
 
     def test_lang_row_click_schedules_choose_task(self):
         page = FakePage()
@@ -259,7 +267,6 @@ class TestLanguageSelector:
         Picks the second language row (gl/Galego, index=1) which is not the current en."""
         page = FakePage()
         page._renar_lang = "en"
-        page.pop_dialog = lambda: None
         reloaded: list = []
         page.reload_views = lambda: reloaded.append(1)
 
@@ -274,8 +281,8 @@ class TestLanguageSelector:
             gl_row = dialogs[0].content.controls[1]
             gl_row.on_click(None)
             assert tasks
-            fn, (code,) = tasks[0]
-            await fn(code)
+            fn, args = tasks[0]
+            await fn(*args)
 
         asyncio.run(_run())
         assert reloaded
@@ -284,7 +291,6 @@ class TestLanguageSelector:
         """choose() with a different lang but no reload_views set — covers 121→exit branch."""
         page = FakePage()
         page._renar_lang = "en"
-        page.pop_dialog = lambda: None
 
         async def _run():
             tasks: list = []
@@ -295,32 +301,29 @@ class TestLanguageSelector:
             ctrl.on_click(None)
             gl_row = dialogs[0].content.controls[1]
             gl_row.on_click(None)
-            fn, (code,) = tasks[0]
-            await fn(code)
+            fn, args = tasks[0]
+            await fn(*args)
 
         asyncio.run(_run())
 
     def test_choose_same_language_pops_dialog_only(self):
         """choose() with the current code pops dialog and returns early (118→exit branch)."""
-        popped: list = []
         page = FakePage()
         page._renar_lang = "en"
-        page.pop_dialog = lambda: popped.append(1)
+        dialogs = add_dialogs(page)
 
         async def _run():
             tasks: list = []
             page.run_task = lambda fn, *a, **k: tasks.append((fn, a))
-            dialogs: list = []
-            page.show_dialog = dialogs.append
             ctrl = _language_selector(page)
             ctrl.on_click(None)
             en_row = dialogs[0].content.controls[0]
             en_row.on_click(None)
-            fn, (code,) = tasks[0]
-            await fn(code)
+            fn, args = tasks[0]
+            await fn(*args)
 
         asyncio.run(_run())
-        assert popped
+        assert dialogs == []
 
 
 class TestCompleteLogin:
@@ -388,9 +391,9 @@ class TestCompleteLogin:
             "grace_days_remaining": 5,
             "email": "u@example.com",
         }
-        page._auth_draft = {"username": "alice", "password": "pw", "code_sent_at": None}
+        page._auth_draft = {"username": "alice", "password": "pw"}
         asyncio.run(complete_login(page, api))
-        assert getattr(page, "_email_confirm_pending", False) is True
+        assert awaits_confirmation(page) is True
 
     def test_language_mismatch_calls_update_profile(self, monkeypatch):
         monkeypatch.setattr(fss, "SecureStorage", _MockSecureStorage)
@@ -433,29 +436,64 @@ class TestCompleteLogin:
         asyncio.run(complete_login(page, api))
         assert page._auth_draft == {}
 
-    def test_go_confirm_callback_navigates_to_confirm_email(self, monkeypatch):
-        """_go_confirm (lines 219-227) sets the auth draft and navigates."""
+    REMINDED = {
+        "id": 3,
+        "username": "alice",
+        "language": "en",
+        "email": "old@example.com",
+        "email_confirmed": False,
+        "grace_days_remaining": 5,
+        "has_seen_welcome": True,
+    }
+
+    def _signed_in(self, monkeypatch, user, page=None):
         monkeypatch.setattr(fss, "SecureStorage", _MockSecureStorage)
-        navigated: list = []
-        page = FakePage()
-        page.navigate = navigated.append
-        page._auth_draft = {"username": "alice", "password": "pw", "code_sent_at": None}
+        page = page or FakePage()
+        page._auth_draft = {"username": "alice", "password": "pw"}
         api = make_api()
-        api.me.return_value = {
-            "language": "en",
-            "email_confirmed": False,
-            "has_seen_welcome": True,
-            "home_on_launch": True,
-            "show_original_titles": False,
-            "grace_days_remaining": 5,
-            "email": "alice@example.com",
-        }
+        api.me.return_value = user
         asyncio.run(complete_login(page, api))
-        go_confirm = getattr(page, "_email_confirm_on_confirm", None)
-        assert go_confirm is not None
-        go_confirm(None)
-        assert "/confirm-email" in navigated
-        assert page._auth_draft.get("confirm_reason") == "login_reminder"
+        return page
+
+    def test_the_reminder_opens_the_code_screen_without_the_password(self, monkeypatch):
+        page, navigated = self._signed_in(monkeypatch, self.REMINDED), []
+        page.navigate = navigated.append
+        open_confirm_email(page)
+        assert navigated == ["/confirm-email"]
+        assert page._auth_draft == {
+            "username": "alice",
+            "email": "old@example.com",
+            "confirm_reason": "login_reminder",
+            "grace_days_remaining": 5,
+            "pending_email": None,
+        }
+
+    def test_an_older_servers_change_survives_signing_in_again(self, monkeypatch):
+        page = FakePage()
+        page._pending_email_change = {"user_id": 3, "email": "new@example.com"}
+        open_confirm_email(self._signed_in(monkeypatch, self.REMINDED, page))
+        assert page._auth_draft["pending_email"] == "new@example.com"
+
+    def test_what_was_asked_before_signing_in_is_not_remembered(self, monkeypatch):
+        """With a leftover token, perhaps of another account."""
+        page, api, other = FakePage(), make_api(), {"id": 9, "email_confirmed": False}
+        signing_in = Question(page, other)
+
+        class _Storage:
+            async def set(self, key, value):
+                signing_in.answer()
+
+        monkeypatch.setattr(fss, "SecureStorage", _Storage)
+        api.me.side_effect = ApiError(500, "no")
+        with pytest.raises(ApiError):
+            asyncio.run(complete_login(page, api))
+        assert awaits_confirmation(page) is False
+
+    def test_the_reminder_goes_once_confirmed(self, monkeypatch):
+        """Regression: confirming with a session left it up until the next start."""
+        page = self._signed_in(monkeypatch, self.REMINDED)
+        self._signed_in(monkeypatch, {**self.REMINDED, "email_confirmed": True}, page)
+        assert awaits_confirmation(page) is False
 
 
 class TestLoginView:
@@ -467,7 +505,7 @@ class TestLoginView:
         return view, page, api
 
     def _get_form(self, view) -> ft.Column:
-        return view.controls[0].controls[0].content
+        return view.controls[0].content.controls[0].content
 
     def _get_username(self, view) -> ft.TextField:
         return self._get_form(view).controls[4]
@@ -534,6 +572,33 @@ class TestLoginView:
         self._get_password(view).value = "password"
         asyncio.run(self._get_login_button(view).on_click(None))
         assert "/confirm-email" in navigated
+
+    @pytest.mark.parametrize(("typed", "email"), [("alice", ""), ("a@example.com", "a@example.com")])
+    def test_a_blocked_login_takes_no_address_from_the_register_form(self, typed, email):
+        page = FakePage()
+        page._auth_draft = {"username": "other", "email": "other@example.com", "pending_email": "x@example.com"}
+        api = make_api()
+        api.login.side_effect = ApiError(403, "email_not_confirmed")
+        view = login_view(page, api)
+        self._get_username(view).value = typed
+        self._get_password(view).value = _TYPED_PASSWORD
+        asyncio.run(self._get_login_button(view).on_click(None))
+        assert page._auth_draft == {
+            "confirm_reason": "login_blocked",
+            "username": typed,
+            "password": _TYPED_PASSWORD,
+            "email": email,
+        }
+
+    def test_a_mistyped_password_keeps_what_was_typed(self):
+        page = FakePage()
+        page._auth_draft = {"username": "alice", "password": "wrong"}
+        api = make_api()
+        api.login.side_effect = ApiError(401, "Incorrect username or password")
+        view = login_view(page, api)
+        asyncio.run(self._get_login_button(view).on_click(None))
+        assert page._auth_draft == {"username": "alice", "password": "wrong"}
+        api.logout.assert_not_called()
 
     def test_do_login_429_shows_rate_limit_error(self, monkeypatch):
         page = FakePage()
@@ -660,7 +725,7 @@ class TestLoginView:
 
     def test_language_selector_rendered_in_overlay(self):
         view, _, _ = self._build()
-        outer_stack = view.controls[0]
+        outer_stack = view.controls[0].content
         assert len(outer_stack.controls) == 2
 
     def test_name_tapped_gesture_detector_wired(self):
@@ -680,7 +745,7 @@ class TestRegisterView:
         return view, page, api
 
     def _get_form(self, view) -> ft.Column:
-        return view.controls[0].controls[0].content
+        return view.controls[0].content.controls[0].content
 
     def _get_username(self, view) -> ft.TextField:
         return self._get_form(view).controls[4]
@@ -750,6 +815,37 @@ class TestRegisterView:
         asyncio.run(self._get_register_button(view).on_click(None))
         assert self._get_error(view).visible is True
 
+    @pytest.mark.parametrize("failure", [ApiError(400, "Username already taken"), RuntimeError("down")])
+    def test_a_failed_sign_up_renews_the_verification(self, monkeypatch, failure):
+        """Regression: the spent single-use token was sent again, so every
+        further attempt was refused until the screen was reopened."""
+        renewed = []
+
+        class _Turnstile:
+            resolved = True
+            token = "spent"
+            control = ft.Container(visible=False)
+
+            def __init__(self, *a, **k):
+                pass
+
+            async def renew(self):
+                renewed.append(True)
+
+        monkeypatch.setattr("views.auth.auth_views.TurnstileField", _Turnstile)
+        page = FakePage()
+        page.run_task = lambda fn, *a, **k: None
+        api = make_api()
+        api.register.side_effect = failure
+        view = register_view(page, api)
+        self._get_username(view).value = "alice"
+        self._get_email(view).value = "a@example.com"
+        self._get_password(view).value = "password1"
+        self._tick(view)
+        asyncio.run(self._get_register_button(view).on_click(None))
+        assert renewed == [True]
+        assert self._get_error(view).visible is True
+
     def test_do_register_success_with_confirmation_navigates(self, monkeypatch):
         navigated = []
         page = FakePage()
@@ -763,6 +859,8 @@ class TestRegisterView:
         self._tick(view)
         asyncio.run(self._get_register_button(view).on_click(None))
         assert "/confirm-email" in navigated
+        assert page._persisted_confirm_code["email"] == normalized(self._get_email(view).value)
+        assert page._auth_draft["confirm_reason"] == "register"
 
     def test_do_register_success_without_confirmation_completes_login(self, monkeypatch):
         """email_confirmation_enabled=False → api.login then complete_login (lines 475-476)."""
@@ -905,7 +1003,7 @@ class TestRegisterView:
 
     def test_language_selector_in_overlay(self):
         view, _, _ = self._build()
-        outer_stack = view.controls[0]
+        outer_stack = view.controls[0].content
         assert len(outer_stack.controls) == 2
 
     def test_consent_starts_unticked_and_register_disabled(self):
@@ -991,3 +1089,14 @@ class TestRegisterView:
         spans[1].on_click(None)
         spans[3].on_click(None)
         assert opened == ["https://renar.app/es/terms/", "https://renar.app/es/privacy/"]
+
+
+@pytest.mark.parametrize("build", [login_view, register_view])
+def test_signed_out_screens_keep_clear_of_the_system_bars(build):
+    """Regression: the language button lay under Android's status bar."""
+    page = FakePage()
+    page.run_task = lambda fn, *a, **k: None
+    safe = build(page, make_api()).controls[0]
+    assert isinstance(safe, ft.SafeArea)
+    assert safe.expand is True and safe.content.expand is True
+    assert safe.avoid_intrusions_top and safe.avoid_intrusions_bottom

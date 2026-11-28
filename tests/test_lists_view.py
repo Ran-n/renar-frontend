@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:02.278231
-Revised: 2026/08/24 12:40:02.278231
+Revised: 2026/11/25 10:53:01.258119
 
 Unit tests for views/library/lists_view.py — the "My Lists" overview,
 single-list browse screen, and the shared "Add to list…" picker dialog.
@@ -14,13 +14,14 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.library.lists_view import list_detail_view, lists_view, open_add_to_list_dialog
+from views.ui import make_notifier
 
 
 def fake_page() -> SimpleNamespace:
-    dialogs: list = []
     session_store: dict = {}
     page = SimpleNamespace()
     page._renar_lang = "en"
@@ -32,9 +33,7 @@ def fake_page() -> SimpleNamespace:
     )
     page.navigate = lambda route: None
     page.views = []
-    page.show_dialog = lambda d: dialogs.append(d)
-    page.pop_dialog = lambda: dialogs.pop() if dialogs else None
-    page._dialogs = dialogs
+    add_dialogs(page)
     return page
 
 
@@ -169,7 +168,103 @@ class TestListDetailView:
         api.reorder_list_items.assert_called_once_with(1, [2, 1])
 
 
+class TestRapidMoves:
+    def _view(self):
+        api = MagicMock(spec=ApiClient)
+        api.get_list.side_effect = lambda _id: make_list(
+            id=1, items=[make_item(id=n, title=t) for n, t in ((1, "A"), (2, "B"), (3, "C"))]
+        )
+        page = fake_page()
+        page.session.store.set("list_id", 1)
+        return list_detail_view(page, api), api, page
+
+    @staticmethod
+    def _arrow(view, title, which):
+        row = next(c.content for c in view.controls[0].controls if c.content.controls[1].value == title)
+        return row.controls[2].controls[which]
+
+    @staticmethod
+    def _titles(view):
+        return [c.content.controls[1].value for c in view.controls[0].controls]
+
+    def test_a_second_move_builds_on_the_first(self):
+        """Regression: it started from the order before the first one, which
+        was undone."""
+        view, api, page = self._view()
+        held = []
+        page.run_thread = lambda fn, *a, **k: held.append(fn)
+        self._arrow(view, "C", 0).on_click(None)
+        self._arrow(view, "C", 0).on_click(None)
+        assert self._titles(view) == ["C", "A", "B"]
+        assert len(held) == 1
+        held.pop()()
+        api.reorder_list_items.assert_called_once_with(1, [3, 1, 2])
+
+    def test_a_move_during_the_request_is_sent_after_it(self):
+        view, api, _page = self._view()
+        taps = [lambda: self._arrow(view, "C", 0).on_click(None)]
+        api.reorder_list_items.side_effect = lambda *a: taps.pop()() if taps else None
+        self._arrow(view, "C", 0).on_click(None)
+        assert [call.args[1] for call in api.reorder_list_items.call_args_list] == [[1, 3, 2], [3, 1, 2]]
+
+    def test_a_refused_move_goes_back(self):
+        view, api, _page = self._view()
+        api.reorder_list_items.side_effect = RuntimeError("down")
+        self._arrow(view, "C", 0).on_click(None)
+        assert self._titles(view) == ["A", "B", "C"]
+
+    def test_the_arrows_say_what_they_do(self):
+        view, _api, _page = self._view()
+        assert self._arrow(view, "B", 0).tooltip == "Move up"
+        assert self._arrow(view, "B", 1).tooltip == "Move down"
+
+
 class TestAddToListDialog:
+    def test_a_failed_second_half_does_not_make_the_list_twice(self):
+        """Regression: creating the list worked, adding to it didn't, and
+        trying again made a second list of the same name."""
+        page, api, notify = self._open([])
+        api.create_list.return_value = make_list(id=9, name="Rewatch")
+        api.add_list_item.side_effect = [RuntimeError("down"), None]
+        page._dialogs[-1].content.controls[-1].on_click(None)
+        dialog = page._dialogs[-1]
+        dialog.content.controls[0].value = "Rewatch"
+        dialog.actions[0].on_click(None)
+        dialog.actions[0].on_click(None)
+        api.create_list.assert_called_once_with("Rewatch")
+        notify.assert_called_with('Added to "Rewatch"')
+
+    def test_a_name_changed_before_trying_again_is_kept(self):
+        page, api, _notify = self._open([])
+        api.create_list.return_value = make_list(id=9, name="Rewatch")
+        api.add_list_item.side_effect = [RuntimeError("down"), None]
+        page._dialogs[-1].content.controls[-1].on_click(None)
+        dialog = page._dialogs[-1]
+        dialog.content.controls[0].value = "Rewatch"
+        dialog.actions[0].on_click(None)
+        dialog.content.controls[0].value = "Again"
+        dialog.actions[0].on_click(None)
+        api.rename_list.assert_called_once_with(9, "Again")
+
+    def test_two_taps_make_one_list(self):
+        page, api, _notify = self._open([])
+        api.create_list.return_value = make_list(id=9, name="Rewatch")
+        page._dialogs[-1].content.controls[-1].on_click(None)
+        dialog = page._dialogs[-1]
+        dialog.content.controls[0].value = "Rewatch"
+        held = []
+        page.run_thread = lambda fn, *a, **k: held.append(fn)
+        dialog.actions[0].on_click(None)
+        dialog.content.controls[0].on_submit(None)
+        assert len(held) == 1
+
+    def test_many_lists_scroll_inside_the_dialog(self):
+        """Regression: they ran off the dialog, "New list…" out of reach."""
+        page, _api, _notify = self._open([make_list(id=n) for n in range(40)])
+        body = page._dialogs[-1].content
+        assert body.scroll == ft.ScrollMode.AUTO
+        assert body.height < 40 * 56
+
     def _open(self, lists):
         api = MagicMock(spec=ApiClient)
         api.lists.return_value = lists
@@ -306,3 +401,60 @@ class TestListDetailViewErrors:
         page.session.store.set("list_id", 1)
         list_detail_view(page, api)
         api.logout.assert_called_once()
+
+
+def _lists_api() -> MagicMock:
+    api = MagicMock(spec=ApiClient)
+    api.lists.return_value = []
+    return api
+
+
+class TestRetryAfterAFailedSave:
+    """Regression: the retry closed the error's SnackBar and left the dialog
+    open, so saving again made a second list."""
+
+    @staticmethod
+    def _save_twice(page, name="Mine"):
+        dialog = page._dialogs[-1]
+        dialog.content.controls[0].value = name
+        dialog.actions[0].on_click(None)
+        assert dialog.open is True
+        dialog.actions[0].on_click(None)
+        assert dialog.open is False
+
+    def test_creating_a_list(self):
+        page, api = fake_page(), _lists_api()
+        view = lists_view(page, api)
+        api.create_list.side_effect = [RuntimeError("down"), {"id": 1}]
+        view.appbar.actions[0].on_click(None)
+        self._save_twice(page)
+
+    def test_renaming_a_list(self):
+        page, api = fake_page(), _lists_api()
+        api.lists.return_value = [{"id": 1, "name": "Mine", "item_count": 0}]
+        view = lists_view(page, api)
+        api.rename_list.side_effect = [RuntimeError("down"), {}]
+        tile = view.controls[0].controls[0].content
+        tile.trailing.items[0].on_click(None)
+        self._save_twice(page)
+
+    def test_adding_to_a_list(self):
+        page, api = fake_page(), _lists_api()
+        api.lists.return_value = [{"id": 1, "name": "Mine", "item_count": 0}]
+        notify = make_notifier(page)
+        open_add_to_list_dialog(page, api, notify, "film", 5, "Alien")
+        picker = page._dialogs[-1]
+        api.add_list_item.side_effect = [RuntimeError("down"), {}]
+        picker.content.controls[0].on_click(None)
+        assert picker.open is True
+        picker.content.controls[0].on_click(None)
+        assert picker.open is False
+
+    def test_adding_to_a_new_list(self):
+        page, api = fake_page(), _lists_api()
+        open_add_to_list_dialog(page, api, make_notifier(page), "film", 5, "Alien")
+        page._dialogs[-1].content.controls[-1].on_click(None)
+        api.create_list.return_value = {"id": 9}
+        api.add_list_item.side_effect = [RuntimeError("down"), {}]
+        self._save_twice(page)
+        api.create_list.assert_called_once()

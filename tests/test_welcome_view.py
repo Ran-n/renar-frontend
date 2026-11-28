@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:03:13.966228
-Revised: 2026/08/18 18:03:13.966228
+Revised: 2026/11/25 11:34:48.932461
 
 Tests for views/auth/welcome_view.py: the pixel-to-Alignment-fraction
 conversion and the full onboarding tour (view construction, per-step
@@ -16,6 +16,7 @@ import flet as ft
 import pytest
 
 from api_client import ApiClient
+from i18n.translations import TRANSLATIONS
 from views.auth.welcome_view import (
     _mock_bottom_tabs,
     _mock_home_bottom_bar,
@@ -60,7 +61,7 @@ def _get_content_layer(view: ft.View) -> ft.Container:
 
 
 def _get_col(view: ft.View) -> ft.Column:
-    return _get_content_layer(view).content
+    return _get_content_layer(view).content.content
 
 
 def _get_nav_row(view: ft.View) -> ft.Row:
@@ -395,3 +396,37 @@ class TestWelcomeViewDots:
         for _ in range(6):
             next_btn.on_click(None)
         assert next_btn.content.value == "Get Started"
+
+
+def test_mock_bar_titles_are_in_the_users_language():
+    """Regression: the tour named the tabs in English in every language."""
+    page = FakePage()
+    page._renar_lang = "gl"
+    view = welcome_view(page, make_api())
+    titles = set()
+    for _step in range(5):
+        _get_next_button(view).on_click(None)
+        titles.update(_texts(_get_root_stack(view).controls[0]))
+    assert TRANSLATIONS["gl"]["Home"] in titles
+    assert TRANSLATIONS["gl"]["Stats"] in titles
+    assert not titles & {"Home", "Stats", "Explore", "Library"}
+
+
+def _texts(control):
+    if isinstance(control, ft.Text):
+        yield control.value
+    for child in [
+        getattr(control, "content", None),
+        getattr(control, "title", None),
+        *(getattr(control, "controls", None) or []),
+    ]:
+        if isinstance(child, ft.Control):
+            yield from _texts(child)
+
+
+def test_the_text_and_buttons_keep_clear_of_the_system_bars():
+    """The mock bars behind them stay edge to edge."""
+    view = welcome_view(FakePage(), make_api())
+    assert isinstance(_get_content_layer(view).content, ft.SafeArea)
+    chrome, spotlight = _get_root_stack(view).controls[:2]
+    assert not isinstance(chrome, ft.SafeArea) and not isinstance(spotlight, ft.SafeArea)

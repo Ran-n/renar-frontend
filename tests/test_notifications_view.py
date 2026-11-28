@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/08/28 16:45:49.867068
+Revised: 2026/11/25 10:53:01.528369
 
 Tests for views/social/notifications_view.py.
 """
@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.social.notifications_view import notifications_view
@@ -18,7 +19,6 @@ from views.social.notifications_view import notifications_view
 
 def fake_page() -> SimpleNamespace:
     session_store: dict = {}
-    dialogs: list = []
     page = SimpleNamespace()
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
@@ -33,9 +33,7 @@ def fake_page() -> SimpleNamespace:
             get=lambda k: session_store.get(k),
         )
     )
-    page.show_dialog = lambda d: dialogs.append(d)
-    page.pop_dialog = lambda: dialogs.pop() if dialogs else None
-    page._dialogs = dialogs
+    add_dialogs(page)
     return page
 
 
@@ -175,7 +173,12 @@ class TestNotificationsViewBulkActions:
         view = notifications_view(page, api)
         delete_all_btn = view.appbar.actions[1]
         delete_all_btn.on_click(SimpleNamespace(control=delete_all_btn))
-        api.delete_all_notifications.assert_called()
+        # Regression: one tap deleted them all
+        api.delete_all_notifications.assert_not_called()
+        dialog = page._dialogs[-1]
+        assert dialog.title.value == "Delete all notifications?"
+        dialog.actions[1].on_click(None)
+        api.delete_all_notifications.assert_called_once_with()
 
 
 class TestNotificationMarkReadException:

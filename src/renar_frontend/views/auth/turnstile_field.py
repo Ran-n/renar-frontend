@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/19 00:00:00.000000
-Revised: 2026/08/21 13:07:20.924430
+Revised: 2026/11/25 09:42:23.848070
 
 Cloudflare Turnstile widget for register_view(). Styled as one more outlined
 field (same border/radius as the TextFields around it) wrapping a WebView
@@ -96,7 +96,11 @@ class TurnstileField:
             session = await asyncio.to_thread(self.api.create_turnstile_session)
         except Exception:
             log_api_failure(_log, "could not create turnstile session")
-            return  # stays resolved=True — a signup blocked on a down endpoint is worse than an unchecked one
+            if self.control.visible:
+                self._show_retry(_("Cannot reach server"))
+            # never shown: stays resolved=True — a signup blocked on a down
+            # endpoint is worse than an unchecked one
+            return
 
         theme = "light" if self.page.theme_mode == ft.ThemeMode.LIGHT else "dark"
         webview: WebView | None = None
@@ -151,6 +155,29 @@ class TurnstileField:
         self._poll_generation += 1
         self.page.run_task(self._poll_for_token, session["session_id"], self._poll_generation)
 
+    async def renew(self) -> None:
+        """Start over with a new check, after a sign-up that failed: Cloudflare
+        accepts each token once, so the one just sent is spent whatever the
+        answer was. Does nothing when the check isn't in use."""
+        if self.control.visible:
+            await self.configure()
+
+    def _show_retry(self, reason: str) -> None:
+        """No token is coming anymore: say so and offer a new check."""
+        _ = self._
+        self.token = None
+        self.resolved = False
+        self._slot.controls = [
+            ft.OutlinedButton(
+                _("Try again"),
+                icon=ft.Icons.REFRESH,
+                on_click=lambda e: self.page.run_task(self.configure),
+            )
+        ]
+        self._status_text.value = reason
+        self._status_text.visible = True
+        self.page.update()
+
     async def _poll_for_token(self, session_id: str, generation: int) -> None:
         elapsed = 0.0
         while elapsed < _POLL_TIMEOUT_SECONDS:
@@ -159,13 +186,17 @@ class TurnstileField:
             try:
                 token = await asyncio.to_thread(self.api.turnstile_token, session_id)
             except Exception:
+                # one lost request must not end the check: the next poll
+                # can still find the token the user already earned
                 log_api_failure(_log, "turnstile token poll failed")
-                return
+                token = None
             if token:
                 self._mark_resolved(token)
                 return
             await asyncio.sleep(_POLL_INTERVAL_SECONDS)
             elapsed += _POLL_INTERVAL_SECONDS
+        if generation == self._poll_generation:
+            self._show_retry(self._("The verification took too long"))
 
     def _mark_resolved(self, token: str) -> None:
         _ = self._

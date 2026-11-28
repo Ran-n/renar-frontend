@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.091201
-Revised: 2026/09/17 10:03:25.035581
+Revised: 2026/11/25 09:42:28.338519
 
 Social view: activity feed of followed users, user search, following list.
 """
@@ -13,9 +13,9 @@ import threading
 import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
-from branding import avatar, badge_icon, username_controls
+from branding import avatar, username_controls
 from i18n import tr
-from media_labels import status_verb
+from media_labels import format_moment_day, status_verb
 from views.lazy_list import fill_chunked
 from views.title.rating_widget import mini_arc_badge
 from views.ui import (
@@ -54,7 +54,6 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             total = f"/{entry['total_episodes']}" if entry.get("total_episodes") else ""
             text_parts.append(_("{eps}{total} eps").format(eps=entry["episodes_watched"], total=total))
         leading = poster_image(api, entry.get("poster_url"), ft.Icons.MOVIE, width=40, height=60, border_radius=4)
-        badge = badge_icon(entry, size=14, _=_)
 
         # Build subtitle: text parts + optional arc rating badge + date fallback.
         sub_controls: list[ft.Control] = []
@@ -65,7 +64,9 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
                 sub_controls.append(ft.Text(" · ", size=12, color=ft.Colors.ON_SURFACE_VARIANT))
             sub_controls.append(mini_arc_badge(page, entry["rating"]))
         if not sub_controls:
-            sub_controls.append(ft.Text(entry["updated_at"][:10], size=12, color=ft.Colors.ON_SURFACE_VARIANT))
+            sub_controls.append(
+                ft.Text(format_moment_day(entry["updated_at"], _), size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+            )
         subtitle_widget = ft.Row(sub_controls, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER)
 
         return ft.Card(
@@ -77,13 +78,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
                         # TextSpan can't hold a widget, so the badge sits in a
                         # Row right after the username and the rest wraps in
                         # its own expanding Text.
-                        ft.Text(
-                            entry["username"],
-                            size=14,
-                            weight=ft.FontWeight.W_600,
-                            color=entry.get("name_color"),
-                        ),
-                        *([badge] if badge is not None else []),
+                        *username_controls(entry, size=14, _=_),
                         ft.Text(f" {verb} {entry['title']}", size=14, weight=ft.FontWeight.W_500, expand=True),
                     ],
                 ),
@@ -142,20 +137,24 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             on_click=lambda e, uid=u["id"]: open_user_profile(page, uid),
         )
 
+    latest_search: dict = {"token": None}
+
     def do_search():
         q = (search_field.value or "").strip()
         if not q:
             return
+        token = latest_search["token"] = object()
         try:
             users = api.search_users(q)
-        except ApiError as err:
-            if not handle_401(page, api, err):
-                notify(err.detail, error=True)
-            return
-        except Exception:
+        except Exception as err:
             log_api_failure(_log, "user search failed")
-            notify(_("Cannot reach server"), error=True)
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
+            if latest_search["token"] is token:
+                notify(err.detail if isinstance(err, ApiError) else _("Cannot reach server"), error=True)
             return
+        if latest_search["token"] is not token:
+            return  # a newer search is on its way: its results win
         search_results.controls = [user_tile(u, do_search) for u in users] if users else [ft.Text(_("No users found"))]
         page.update()
 
@@ -219,10 +218,11 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
                     return []
                 try:
                     more = fetch_page(state["offset"])
-                except Exception:
+                except Exception as err:
                     log_api_failure(_log, "following fetch_more failed at offset %d", state["offset"])
-                    state["has_more"] = False
-                    return []
+                    if isinstance(err, ApiError) and handle_401(page, api, err):
+                        return []
+                    raise  # a later scroll tries again: the list hasn't ended
                 state["offset"] += len(more)
                 state["has_more"] = len(more) == _FOLLOWING_PAGE_SIZE
                 return more
@@ -237,7 +237,10 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
     feed_tab = ft.Column([feed_column], expand=True)
     find_tab = ft.Column(
         [
-            ft.Row([search_field, ft.IconButton(ft.Icons.SEARCH, on_click=lambda e: page.run_thread(do_search))]),
+            ft.Row([
+                search_field,
+                ft.IconButton(ft.Icons.SEARCH, tooltip=_("Search"), on_click=lambda e: page.run_thread(do_search)),
+            ]),
             search_results,
         ],
         expand=True,
@@ -250,6 +253,8 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
         if idx == 0:
             page.run_thread(load_feed)
         elif idx == 2:
+            if not following_column.controls:
+                following_column.controls = [loading_row(page)]
             page.run_thread(load_following)
         page.update()
 

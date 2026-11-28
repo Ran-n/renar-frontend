@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/11/15 17:10:29.091342
+Revised: 2026/11/25 11:34:47.889077
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -19,6 +19,7 @@ from api_client import ApiClient, ApiError, log_api_failure
 from branding.themes import accents
 from i18n import get_lang, tr
 from media_labels import (
+    episodes_text,
     format_air_date,
     is_future_episode,
     season_run_fact,
@@ -28,8 +29,10 @@ from media_labels import (
     upcoming_fact,
 )
 from share import share_episode_grid_card, share_season_card, share_title_card
+from views.confirm_dialog import Confirmation, open_confirm_dialog
 from views.lazy_list import PROGRESSIVE_FIRST, cancel_fill, fill_progressively, isolate, update_with_row
 from views.library.lists_view import open_add_to_list_dialog
+from views.single_action import SingleAction
 from views.title.backdrop_picker import open_backdrop_picker
 from views.title.comments_widget import build_comments
 from views.title.episode_grid import SOURCE_OWN, SOURCE_RENAR, SOURCE_TMDB, load_episode_grid
@@ -91,6 +94,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         "credits": {},
         "ratings": {},
         "rewatch_count": 0,
+        "details_failed": False,
     }
 
     body = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=18)
@@ -235,11 +239,15 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 api.cache_invalidate("home")
             build()
 
+        def on_refused(msg: str):
+            notify(msg, error=True)
+            build()  # the controls go back to what is stored
+
         run_action(
             page,
             api,
             do_patch,
-            on_error=lambda msg: notify(msg, error=True),
+            on_error=on_refused,
             unreachable_msg=_("Cannot reach server"),
             on_success=on_patched,
         )
@@ -370,6 +378,14 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             return
         seasons = state["details"].get("seasons") or []
         if not seasons:
+            if state["details_failed"]:
+                episodes_section.controls = [
+                    section(_("Episodes")),
+                    ft.Row([
+                        ft.Text(_("Could not load episodes"), color=ft.Colors.ERROR, expand=True),
+                        ft.IconButton(ft.Icons.REFRESH, tooltip=_("Try again"), on_click=reload),
+                    ]),
+                ]
             return
 
         def pick_default_season() -> int:
@@ -582,7 +598,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     show_title=show_title,
                     show_status=show_status,
                     season_title=info["name"],
-                    meta=_("{n} episodes").format(n=info.get("episode_count") or 0),
+                    meta=episodes_text(info.get("episode_count") or 0, _),
                     backdrop_url=source.get("backdrop_url") or details.get("backdrop_url"),
                     poster_url=source.get("poster_url") or details.get("poster_url"),
                     extra_meta=[bit for bit in (date_range, season_status_text) if bit],
@@ -594,8 +610,12 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         season_share_btn.on_click = share_season
 
+        latest_season: dict = {"token": None}
+
         def load_season(season_num: int, *, sync: bool = False):
             item = state["item"]
+            # latest pick wins: an earlier season still loading is dropped
+            token = latest_season["token"] = object()
             if sync:
                 # called from load()'s own background thread during the
                 # initial page build — run inline so build() (called right
@@ -604,22 +624,46 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 # overlapping parts of `body` and updating concurrently is
                 # how the page ends up with the header/overview/comments
                 # block rendered twice.
-                load_season_work(item, season_num)
+                load_season_work(item, season_num, token)
                 return
             cancel_fill(episode_list)
             episode_list.controls = [loading_row(page)]
             page.update()
-            page.run_thread(lambda: load_season_work(item, season_num))
+            page.run_thread(lambda: load_season_work(item, season_num, token))
 
-        def load_season_work(item, season_num: int):
+        def reload_season():
+            """The season on screen by now, not the one a write was started from."""
+            load_season(int(season_dd.value))
+
+        def load_season_work(item, season_num: int, token: object):
             try:
                 eps = api.tmdb_season(tmdb_id(), season_num, language=get_lang(page))
-            except Exception:
+            except Exception as err:
                 log_api_failure(_log, "could not load season %d episodes", season_num)
+                if isinstance(err, ApiError) and handle_401(page, api, err):
+                    return
+                if latest_season["token"] is not token:
+                    return
                 cancel_fill(episode_list)
                 episode_list.controls = [ft.Text(_("Could not load episodes"))]
                 page.update()
                 return
+            watched_data = {}
+            history_known = True
+            if item:
+                try:
+                    watched_data = api.list_episodes(item["id"])
+                except Exception as err:
+                    log_api_failure(_log, "could not load watched episodes")
+                    if isinstance(err, ApiError) and handle_401(page, api, err):
+                        return
+                    # No watch buttons without it: everything would look
+                    # unwatched, and marking an episode again wipes its rating.
+                    history_known = False
+                    notify(_("Could not load what you have watched"), error=True)
+            if latest_season["token"] is not token:
+                return
+            can_mark = bool(item) and history_known
             date_range, _season_status_label, season_status_kind = season_run_fact(eps, _)
             if season_status_kind == "unaired":
                 season_status_text.value = f"{_('Unaired')} · {date_range}" if date_range else _("Unaired")
@@ -627,19 +671,11 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 season_status_text.visible = True
             else:
                 season_status_text.visible = False
-            watched = {}
-            if item:
-                try:
-                    watched_data = api.list_episodes(item["id"])
-                    apply_summary(watched_data)
-                    watched = {(w["season"], w["episode"]): w for w in watched_data["watched"]}
-                    season_grades["ratings"] = {
-                        r["season"]: r["rating"] for r in watched_data.get("season_ratings") or []
-                    }
-                    season_grades["completed"] = set(watched_data.get("completed_seasons") or [])
-                except Exception:
-                    # checkboxes render unchecked; toggling still works
-                    log_api_failure(_log, "could not load watched episodes")
+            watched = {(w["season"], w["episode"]): w for w in watched_data.get("watched") or []}
+            if can_mark:
+                apply_summary(watched_data)
+                season_grades["ratings"] = {r["season"]: r["rating"] for r in watched_data.get("season_ratings") or []}
+                season_grades["completed"] = set(watched_data.get("completed_seasons") or [])
 
             def episode_row(ep: dict) -> ft.Container:
                 key = (ep["season"], ep["episode"])
@@ -649,9 +685,11 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 # rewatch (badge shows the count) — a leftover shortcut kept
                 # for muscle memory; rewatch_btn below is the discoverable
                 # entry point, mirroring the title page's own rewatch button.
-                check_btn = ft.IconButton(icon_size=24, visible=bool(item), tooltip=_("Mark watched"))
-                rate_btn = rating_icon_button(None, visible=bool(item), tooltip=_("Rate"))
-                rewatch_btn = rewatch_icon_button(0, visible=bool(item), tooltip=_("Rewatch"))
+                check_btn = ft.IconButton(icon_size=24, visible=can_mark, tooltip=_("Mark watched"))
+                rate_btn = rating_icon_button(None, visible=can_mark, tooltip=_("Rate"))
+                rewatch_btn = rewatch_icon_button(0, visible=can_mark, tooltip=_("Rewatch"))
+                # a second tap must not undo two rewatches or ask twice
+                saving = SingleAction(page, api, lambda msg: notify(msg, error=True))
                 # Plain episode number, no "E" prefix — the badge itself
                 # already reads as "this is the episode index" from its
                 # shape/position, so the letter was redundant. Doubles (with
@@ -704,6 +742,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     rate_btn.content.shapes = make_rating_arc_shapes(rating)
                     rate_btn.tooltip = _("Your rating: {rating}/100").format(rating=rating) if rating else _("Rate")
                     rate_btn.disabled = w is None
+                    rate_btn.opacity = 1.0 if w else 0.4
                     # Enable per-rewatch rating history on long-press once the
                     # episode has been rewatched (at least 2 watch-throughs).
                     # open_ep_rating_history is defined later in episode_row but
@@ -794,7 +833,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
                         def on_done():
                             refresh_summary()
-                            load_season(season_num)
+                            reload_season()
                             refresh_item_status()
                             if errors:
                                 notify(_("Could not mark all earlier episodes — please try again"), error=True)
@@ -842,7 +881,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
                         def on_done():
                             refresh_summary()
-                            load_season(season_num)
+                            reload_season()
                             refresh_item_status()
                             if errors:
                                 notify(_("Could not unmark all later episodes — please try again"), error=True)
@@ -881,13 +920,9 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                             if holder["s"].get("rating_cleared"):
                                 notify(_("Rating removed"))
 
-                        run_action(
-                            page,
-                            api,
+                        saving.run(
                             lambda: holder.__setitem__("s", api.undo_rewatch(item["id"], ep["season"], ep["episode"])),
-                            on_error=lambda msg: notify(msg, error=True),
-                            unreachable_msg=_("Cannot reach server"),
-                            on_success=on_undone,
+                            on_undone,
                         )
                         return
 
@@ -930,15 +965,11 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         else:
                             mark_later_gap()
 
-                    run_action(
-                        page,
-                        api,
+                    saving.run(
                         lambda: holder.__setitem__(
                             "s", api.set_episode(item["id"], ep["season"], ep["episode"], watched=now_watched)
                         ),
-                        on_error=lambda msg: notify(msg, error=True),
-                        unreachable_msg=_("Cannot reach server"),
-                        on_success=on_toggled,
+                        on_toggled,
                     )
 
                 def rate(e):
@@ -988,13 +1019,9 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         push()
                         apply_item_status(holder["s"])
 
-                    run_action(
-                        page,
-                        api,
+                    saving.run(
                         lambda: holder.__setitem__("s", api.rewatch(item["id"], ep["season"], ep["episode"])),
-                        on_error=lambda msg: notify(msg, error=True),
-                        unreachable_msg=_("Cannot reach server"),
-                        on_success=on_rewatched,
+                        on_rewatched,
                     )
 
                 def on_check_long_press(e):
@@ -1085,7 +1112,11 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         weight=ft.FontWeight.W_600,
                     )
                     if is_future_episode(ep.get("air_date"))
-                    else ft.Text(ep.get("air_date") or "", size=11, color=ft.Colors.ON_SURFACE_VARIANT)
+                    else ft.Text(
+                        format_air_date(ep["air_date"], _) if ep.get("air_date") else "",
+                        size=11,
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                    )
                 )
                 row_container.content = ft.Row(
                     [
@@ -1118,7 +1149,15 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 all_watched = bool(eps) and all((ep["season"], ep["episode"]) in watched for ep in eps)
                 mark_all_btn.icon = ft.Icons.CHECK_CIRCLE if all_watched else ft.Icons.CHECK_CIRCLE_OUTLINE
                 mark_all_btn.tooltip = _("Unmark season as watched") if all_watched else _("Mark season watched")
-                mark_all_btn.on_click = lambda e: mark_all(not all_watched)
+                mark_all_btn.on_click = lambda e: ask_unmark_season() if all_watched else mark_all(True)
+
+            def ask_unmark_season():
+                words = Confirmation(
+                    _("Unmark the whole season?"),
+                    _("Its episodes lose their watch dates, ratings and rewatches."),
+                    _("Unmark"),
+                )
+                open_confirm_dialog(page, words, lambda: mark_all(False))
 
             def mark_all(watched_value: bool):
                 holder: dict = {}
@@ -1135,12 +1174,12 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 def on_marked():
                     apply_summary(holder["s"])
                     note_episode_write(holder["s"], season_num)
-                    load_season(season_num)
+                    reload_season()
                     refresh_item_status()
 
                 def on_mark_error(msg: str):
                     notify(msg, error=True)
-                    load_season(season_num)
+                    reload_season()
 
                 run_action(
                     page,
@@ -1152,6 +1191,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     on_error=on_mark_error,
                     unreachable_msg=_("Cannot reach server"),
                     on_success=on_marked,
+                    busy_control=mark_all_btn,
                 )
 
             def render_mark_show():
@@ -1168,7 +1208,15 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 mark_show_btn.tooltip = (
                     _("Unmark whole show as watched") if all_watched else _("Mark whole show watched")
                 )
-                mark_show_btn.on_click = lambda e: mark_whole_show(not all_watched)
+                mark_show_btn.on_click = lambda e: ask_unmark_show() if all_watched else mark_whole_show(True)
+
+            def ask_unmark_show():
+                words = Confirmation(
+                    _("Unmark the whole show?"),
+                    _("Its episodes lose their watch dates, ratings and rewatches."),
+                    _("Unmark"),
+                )
+                open_confirm_dialog(page, words, lambda: mark_whole_show(False))
 
             def mark_whole_show(watched_value: bool):
                 seasons_now = state["details"].get("seasons") or []
@@ -1221,7 +1269,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     # reload — reversed, mark_show_btn would render one step
                     # stale until the next season switch.
                     refresh_item_status()
-                    load_season(int(season_dd.value))
+                    reload_season()
                     if failed_seasons:
                         seasons_str = ", ".join(str(s) for s in sorted(failed_seasons))
                         notify(
@@ -1232,7 +1280,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 def on_mark_error(msg: str):
                     notify(msg, error=True)
                     refresh_item_status()
-                    load_season(int(season_dd.value))
+                    reload_season()
 
                 run_action(
                     page,
@@ -1241,11 +1289,13 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     on_error=on_mark_error,
                     unreachable_msg=_("Cannot reach server"),
                     on_success=on_marked,
+                    busy_control=mark_show_btn,
                 )
 
-            mark_all_btn.visible = bool(item)
+            mark_all_btn.visible = can_mark
+            mark_show_btn.visible = False
             render_season_rate()
-            if item:
+            if can_mark:
                 render_mark_all()
                 render_mark_show()
             # Coming back from an episode restores the scroll offset right
@@ -1467,7 +1517,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         # folded into facts_text with the rest — see body.controls below.
         runtime = details.get("runtime_minutes") or source.get("runtime_minutes")
         runtime_text = ft.Text(
-            f"{runtime} min" if media_type() == "film" else f"~{runtime} min/ep" if runtime else "",
+            (_("{n} min") if media_type() == "film" else _("~{n} min/ep")).format(n=runtime) if runtime else "",
             size=13,
             color=ft.Colors.ON_SURFACE_VARIANT,
             visible=bool(runtime),
@@ -1596,7 +1646,11 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 value=pr, color=ft.Colors.PRIMARY, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST
                             ),
                             ft.Text(
-                                _("{eps}/{total} episodes · {pct}%").format(eps=eps, total=total, pct=round(pr * 100)),
+                                (
+                                    _("{eps}/{total} episode · {pct}%")
+                                    if total == 1
+                                    else _("{eps}/{total} episodes · {pct}%")
+                                ).format(eps=eps, total=total, pct=round(pr * 100)),
                                 size=11,
                                 color=ft.Colors.ON_SURFACE_VARIANT,
                             ),
@@ -1814,14 +1868,19 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         if media_type() in ("film", "tv_show") and tmdb_id():
             fetches["details"] = lambda: api.tmdb_details(media_type(), tmdb_id(), language=get_lang(page))
             fetches["credits"] = lambda: api.tmdb_credits(media_type(), tmdb_id())
+        failed: set[str] = set()
         with ThreadPoolExecutor(max_workers=len(fetches)) as pool:
             futures = {key: pool.submit(fn) for key, fn in fetches.items()}
             for key, future in futures.items():
                 try:
                     state[key] = future.result()
-                except Exception:
+                except Exception as err:
                     log_api_failure(_log, "could not load %s", key)
+                    if isinstance(err, ApiError) and handle_401(page, api, err):
+                        return
                     state[key] = {}
+                    failed.add(key)
+        state["details_failed"] = "details" in failed
 
         # for tracked shows with seasons, load_season (via build_episodes)
         # fetches the watched list and applies the summary itself — a separate
@@ -1833,6 +1892,11 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             refresh_summary()
         build_episodes(initial=True)
         build()
+
+    def reload(e=None):
+        body.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
 
     view = ft.View(
         route="/title",

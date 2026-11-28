@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.642563
-Revised: 2026/11/15 02:45:19.978802
+Revised: 2026/11/25 09:42:27.509948
 
 Public profile of another user: info, follow button, their library, and
 an overflow menu to report or block them.
@@ -70,6 +70,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         appbar.actions = [
             ft.PopupMenuButton(
                 icon=ft.Icons.MORE_VERT,
+                tooltip=_("More options"),
                 items=[report_menu_item(_, user, report), block_menu_item(_("Block"), block)],
             )
         ]

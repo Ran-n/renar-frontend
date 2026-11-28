@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:02.025136
-Revised: 2026/11/15 02:45:22.456565
+Revised: 2026/11/25 10:52:59.437506
 
 Reviews section for the title page: longer, considered write-ups distinct
 from the casual Comments thread. The composer is only shown to whitelisted
@@ -16,15 +16,18 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient, log_api_failure
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import avatar, username_controls
 from i18n import tr
+from media_labels import format_moment_day
 from share import share_comment_card
+from views.confirm_dialog import Confirmation, open_confirm_dialog
+from views.single_action import SingleAction
 from views.social.block_action import block_menu_item, confirm_block
 from views.social.report_action import ReportCalls, report_menu_item, toggle_report
 from views.title.rating_widget import build_rating_gauge
 from views.title.reactions import ReactionCalls, action_button, build_reaction_pills
-from views.ui import loading_row, open_user_profile, run_action
+from views.ui import close_dialog, handle_401, loading_row, open_user_profile
 
 _log = logging.getLogger(__name__)
 
@@ -40,6 +43,7 @@ def _open_composer(
     existing: dict | None = None,
 ) -> None:
     _ = tr(page)
+    single = SingleAction(page, api, lambda msg: notify(msg, error=True))
     state = {"rating": (existing or {}).get("rating") or 70}
     gauge = build_rating_gauge(page, state["rating"], lambda v: state.__setitem__("rating", v))
     text_field = ft.TextField(
@@ -62,36 +66,27 @@ def _open_composer(
                 return api.update_review(existing["id"], text, state["rating"])
             return api.create_review(media_type, tmdb_id, title, text, state["rating"])
 
-        run_action(
-            page,
-            api,
-            action,
-            on_error=lambda msg: notify(msg, error=True),
-            unreachable_msg=_("Cannot reach server"),
-            on_success=lambda: (page.pop_dialog(), on_saved()),
-            busy_control=save_btn,
-        )
+        single.run(action, lambda: (close_dialog(page, dialog), on_saved()), busy_control=save_btn)
 
     save_btn.on_click = save
-    page.show_dialog(
-        ft.AlertDialog(
-            title=ft.Row(
-                [
-                    ft.Text(_("Edit review") if existing else _("Write a review")),
-                    ft.IconButton(ft.Icons.CLOSE, on_click=lambda e: page.pop_dialog()),
-                ],
-                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-            ),
-            content=ft.Column(
-                [gauge, text_field],
-                tight=True,
-                width=340,
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
-            actions=[save_btn],
-        )
+    dialog = ft.AlertDialog(
+        title=ft.Row(
+            [
+                ft.Text(_("Edit review") if existing else _("Write a review")),
+                ft.IconButton(ft.Icons.CLOSE, tooltip=_("Close"), on_click=lambda e: close_dialog(page, dialog)),
+            ],
+            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+        ),
+        content=ft.Column(
+            [gauge, text_field],
+            tight=True,
+            width=340,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=8,
+        ),
+        actions=[save_btn],
     )
+    page.show_dialog(dialog)
 
 
 def build_reviews(
@@ -109,6 +104,7 @@ def build_reviews(
     _ = tr(page)
     reactions = ReactionCalls(api.like_review, api.unlike_review, api.dislike_review, api.undislike_review)
     report_calls = ReportCalls(api.report_review, api.unreport_review, _("Review reported"))
+    single = SingleAction(page, api, lambda msg: notify(msg, error=True))
     reviews_column = ft.Column(spacing=0)
     latest_reviews: list = []
     composer_row = ft.Row(visible=False)
@@ -118,14 +114,8 @@ def build_reviews(
             open_user_profile(page, rv["user_id"])
 
         def do_delete(e, rv=rv):
-            run_action(
-                page,
-                api,
-                lambda: api.delete_review(rv["id"]),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=load_reviews,
-            )
+            words = Confirmation(_("Delete your review?"), _("This can't be undone."), _("Delete"))
+            open_confirm_dialog(page, words, lambda: single.run(lambda: api.delete_review(rv["id"]), load_reviews))
 
         def do_edit(e, rv=rv):
             _open_composer(page, api, notify, media_type, tmdb_id, title, load_reviews, existing=rv)
@@ -152,7 +142,7 @@ def build_reviews(
                 author_name_color=rv.get("name_color"),
                 author_badge=rv.get("badge"),
                 author_rating=rv.get("rating"),
-                created_at=rv["created_at"][:10],
+                created_at=format_moment_day(rv["created_at"], _),
                 likes=rv.get("likes") or 0,
                 dislikes=rv.get("dislikes") or 0,
                 kind=f"{kind} · {_('Review')}" if kind else _("Review"),
@@ -188,6 +178,7 @@ def build_reviews(
                 icon=ft.Icons.MORE_VERT,
                 icon_color=ft.Colors.ERROR if reported else ft.Colors.ON_SURFACE_VARIANT,
                 icon_size=18,
+                tooltip=_("More options"),
                 items=[report_menu_item(_, rv, report), block_menu_item(_("Block author"), block_author)],
             )
 
@@ -205,7 +196,7 @@ def build_reviews(
                         padding=ft.Padding.symmetric(vertical=2, horizontal=8),
                     ),
                     ft.Container(expand=True),
-                    ft.Text(rv["created_at"][:10], size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ft.Text(format_moment_day(rv["created_at"], _), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
                     menu,
                 ],
                 spacing=8,
@@ -239,8 +230,13 @@ def build_reviews(
     def load_reviews():
         try:
             rvs = api.reviews(media_type, tmdb_id, title)
-        except Exception:
+        except Exception as err:
             log_api_failure(_log, "could not load reviews for tmdb_id=%r", tmdb_id)
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
+            if latest_reviews:
+                notify(_("Could not load reviews"), error=True)  # the list on screen stays
+                return
             reviews_column.controls = [ft.Text(_("Could not load reviews"))]
             page.update()
             return

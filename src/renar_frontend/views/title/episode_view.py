@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/11/14 11:59:51.021942
+Revised: 2026/11/25 09:42:32.255478
 
 Episode detail page: still image, synopsis, guest cast and comments.
 
@@ -15,11 +15,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 import flet as ft
 
-from api_client import ApiClient, log_api_failure
+from api_client import ApiClient, ApiError, log_api_failure
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, accents, format_episode_label
 from i18n import get_lang, tr
 from media_labels import episode_air_status_fact, format_air_date, is_future_episode
 from share import share_title_card
+from views.single_action import SingleAction
 from views.title.comments_widget import build_comments
 from views.title.episode_still_picker import open_episode_still_picker
 from views.title.mark_earlier_dialog import open_mark_earlier_dialog, open_unmark_later_dialog
@@ -28,7 +29,15 @@ from views.title.rating_dialog import open_rating_dialog
 from views.title.rating_history_dialog import open_rating_history_dialog
 from views.title.rating_widget import clamp_rating, rating_badges_row, rating_icon_button
 from views.title.rewatch_widget import open_rewatch_history_dialog, rewatch_icon_button
-from views.ui import back_button, backdrop_banner, corner_edit_button, loading_row, make_notifier, run_action
+from views.ui import (
+    back_button,
+    backdrop_banner,
+    corner_edit_button,
+    handle_401,
+    loading_row,
+    make_notifier,
+    run_action,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -54,6 +63,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         "custom_still_source_url": None,
         "episode_style": DEFAULT_EPISODE_LABEL_STYLE,
         "ep_ratings": {"average": None, "count": 0},
+        "history_failed": False,
         "busy": False,
     }
     body = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=18)
@@ -89,7 +99,26 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
     def section(label: str) -> ft.Text:
         return ft.Text(label, size=16, weight=ft.FontWeight.W_600)
 
+    def set_watch(where: tuple[int, int], watch: dict | None):
+        """Record what is now known of one episode's watch, whether or not it
+        is still the one on screen."""
+        if watch is None:
+            state["watched_all"].pop(where, None)
+        else:
+            state["watched_all"][where] = watch
+        if where == (season, episode):
+            state["watch"] = watch
+
+    def repaint():
+        # while the next episode is on its way, its own load() repaints
+        if not state["busy"]:
+            build()
+
     def build():
+        # The handlers below may finish after the viewer moved on to another
+        # episode: they act on the episode they were drawn for, never on
+        # whichever one is on screen by then.
+        here = here_season, here_episode = season, episode
         ep = state["ep"]
         if ep is None:
             body.controls = [ft.Text(_("Episode not found"), color=ft.Colors.ERROR)]
@@ -104,9 +133,11 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         if item_id:
 
             def on_still_changed(updated: dict):
+                if here != (season, episode):
+                    return  # the viewer moved on; that episode's load reads its own still
                 state["custom_still_url"] = updated["still_url"]
                 state["custom_still_source_url"] = updated.get("still_source_url")
-                build()
+                repaint()
 
             still_edit_button = corner_edit_button(
                 ft.Icons.IMAGE_OUTLINED,
@@ -116,8 +147,8 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                     api,
                     item_id,
                     tmdb_id,
-                    season,
-                    episode,
+                    here_season,
+                    here_episode,
                     state["custom_still_url"],
                     state["custom_still_source_url"],
                     ep.get("still_url"),
@@ -132,9 +163,10 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         # viewer would notice at a glance (see TODO.md's
         # "Not-yet-released content" item).
         unaired_ep = is_future_episode(ep.get("air_date"))
+        aired_on = format_air_date(ep["air_date"], _) if ep.get("air_date") else ""
         muted_color = ft.Colors.WHITE_70 if still_url else ft.Colors.ON_SURFACE_VARIANT
         air_date_banner_text = ft.Text(
-            f"{_('Unaired')} · {format_air_date(ep['air_date'], _)}" if unaired_ep else (ep.get("air_date") or ""),
+            f"{_('Unaired')} · {aired_on}" if unaired_ep else aired_on,
             size=13,
             color=accents(page)["yellow"] if unaired_ep else muted_color,
             weight=ft.FontWeight.W_600 if unaired_ep else None,
@@ -202,7 +234,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             title=ep["name"],
             poster_url=show_poster_url,
             backdrop_url=still_url,
-            air_date=ep.get("air_date") or None,
+            air_date=aired_on or None,
             rating=overall_rating,
             rating_source=overall_source,
             # the viewer's own grade for this episode, used instead when they
@@ -235,7 +267,15 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         if scores_row.visible:
             controls.append(scores_row)
 
-        if item_id:
+        if item_id and state["history_failed"]:
+            # no watch buttons: marking from a guess could wipe a saved rating
+            controls.append(
+                ft.Row([
+                    ft.Text(_("Could not load what you have watched"), color=ft.Colors.ERROR, expand=True),
+                    ft.IconButton(ft.Icons.REFRESH, tooltip=_("Try again"), on_click=reload),
+                ])
+            )
+        elif item_id:
 
             def mark_earlier_gap():
                 # Offer to catch up any unwatched episodes before this one —
@@ -248,16 +288,16 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                 current_gap = [
                     prev
                     for prev in eps
-                    if prev["episode"] < episode
-                    and (season, prev["episode"]) not in state["watched_all"]
+                    if prev["episode"] < here_episode
+                    and (here_season, prev["episode"]) not in state["watched_all"]
                     and not is_future_episode(prev.get("air_date"))
                 ]
 
                 earlier_gap: dict[int, list[int]] = {}
-                if season > 1:
+                if here_season > 1:
                     with ThreadPoolExecutor(max_workers=4) as pool:
                         futures = {
-                            s: pool.submit(api.tmdb_season, tmdb_id, s, get_lang(page)) for s in range(1, season)
+                            s: pool.submit(api.tmdb_season, tmdb_id, s, get_lang(page)) for s in range(1, here_season)
                         }
                         for s, fut in futures.items():
                             try:
@@ -280,7 +320,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 earlier_gap[s] = missing
 
                 total_gap = len(current_gap) + sum(len(v) for v in earlier_gap.values())
-                if total_gap == 0:
+                if total_gap == 0 or here != (season, episode):
                     return
 
                 def on_confirm():
@@ -296,11 +336,13 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                         if current_gap:
                             try:
                                 api.bulk_episodes(
-                                    item_id, season, [prev["episode"] for prev in current_gap], watched=True
+                                    item_id, here_season, [prev["episode"] for prev in current_gap], watched=True
                                 )
                             except Exception:
-                                log_api_failure(_log, "could not bulk-mark season %d for item_id=%r", season, item_id)
-                                errors.append(season)
+                                log_api_failure(
+                                    _log, "could not bulk-mark season %d for item_id=%r", here_season, item_id
+                                )
+                                errors.append(here_season)
                         # Refresh from the server rather than reconstructing
                         # state by hand — with several sequential requests in
                         # flight, a partial failure must never leave the UI
@@ -311,7 +353,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                         state["watch"] = state["watched_all"].get((season, episode))
 
                     def on_done():
-                        build()
+                        repaint()
                         if errors:
                             notify(_("Could not mark all earlier episodes — please try again"), error=True)
 
@@ -337,7 +379,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                 later = [
                     (s, e)
                     for (s, e) in state["watched_all"]
-                    if (s, e) != (season, episode) and (s > season or (s == season and e > episode))
+                    if (s, e) != here and (s > here_season or (s == here_season and e > here_episode))
                 ]
                 if not later:
                     return
@@ -363,7 +405,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                         state["watch"] = state["watched_all"].get((season, episode))
 
                     def on_done():
-                        build()
+                        repaint()
                         if errors:
                             notify(_("Could not unmark all later episodes — please try again"), error=True)
 
@@ -377,6 +419,9 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                     )
 
                 open_unmark_later_dialog(page, len(later), on_confirm)
+
+            # a second tap must not undo two rewatches or ask twice
+            saving = SingleAction(page, api, lambda msg: notify(msg, error=True))
 
             def toggle(e):
                 w = state["watch"]
@@ -392,19 +437,14 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                     holder: dict = {}
 
                     def on_undone():
-                        state["watch"] = {**w, "rewatch_count": rw - 1, "rating": None}
-                        state["watched_all"][(season, episode)] = state["watch"]
-                        build()
+                        set_watch(here, {**w, "rewatch_count": rw - 1, "rating": None})
+                        repaint()
                         if holder["s"].get("rating_cleared"):
                             notify(_("Rating removed"))
 
-                    run_action(
-                        page,
-                        api,
-                        lambda: holder.__setitem__("s", api.undo_rewatch(item_id, season, episode)),
-                        on_error=lambda msg: notify(msg, error=True),
-                        unreachable_msg=_("Cannot reach server"),
-                        on_success=on_undone,
+                    saving.run(
+                        lambda: holder.__setitem__("s", api.undo_rewatch(item_id, here_season, here_episode)),
+                        on_undone,
                     )
                     return
 
@@ -416,48 +456,31 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                     return
 
                 def on_toggled():
-                    state["watch"] = (
-                        {"season": season, "episode": episode, "rating": None, "rewatch_count": 0}
-                        if now_watched
-                        else None
-                    )
-                    if state["watch"] is None:
-                        state["watched_all"].pop((season, episode), None)
-                    else:
-                        state["watched_all"][(season, episode)] = state["watch"]
-                    build()
+                    new_watch = {"season": here_season, "episode": here_episode, "rating": None, "rewatch_count": 0}
+                    set_watch(here, new_watch if now_watched else None)
+                    repaint()
+                    if here != (season, episode):
+                        return  # no questions about an episode no longer on screen
                     if now_watched:
                         mark_earlier_gap()
                     else:
                         mark_later_gap()
 
-                run_action(
-                    page,
-                    api,
-                    lambda: api.set_episode(item_id, season, episode, watched=now_watched),
-                    on_error=lambda msg: notify(msg, error=True),
-                    unreachable_msg=_("Cannot reach server"),
-                    on_success=on_toggled,
-                )
+                saving.run(lambda: api.set_episode(item_id, here_season, here_episode, watched=now_watched), on_toggled)
 
             def rate(e):
                 def save(value: int | None):
                     def on_rated():
-                        state["watch"] = {
-                            **(state["watch"] or {}),
-                            "season": season,
-                            "episode": episode,
-                            "rating": value,
-                        }
-                        refresh_ep_ratings()
-                        if cached["comments"] is not None:
-                            cached["comments"].refresh_my_rating(value)
-                        build()
+                        known = state["watched_all"].get(here) or {}
+                        set_watch(here, {**known, "season": here_season, "episode": here_episode, "rating": value})
+                        refresh_ep_ratings(here)
+                        comments.refresh_my_rating(value)
+                        repaint()
 
                     run_action(
                         page,
                         api,
-                        lambda: api.set_episode(item_id, season, episode, watched=True, rating=value),
+                        lambda: api.set_episode(item_id, here_season, here_episode, watched=True, rating=value),
                         on_error=lambda msg: notify(msg, error=True),
                         unreachable_msg=_("Cannot reach server"),
                         on_success=on_rated,
@@ -472,19 +495,12 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
 
             def do_rewatch(e):
                 def on_rewatched():
-                    w = state["watch"] or {"season": season, "episode": episode, "rating": None}
-                    w["rewatch_count"] = (w.get("rewatch_count") or 0) + 1
-                    state["watch"] = w
-                    build()
+                    w = state["watched_all"].get(here)
+                    w = w or {"season": here_season, "episode": here_episode, "rating": None}
+                    set_watch(here, {**w, "rewatch_count": (w.get("rewatch_count") or 0) + 1})
+                    repaint()
 
-                run_action(
-                    page,
-                    api,
-                    lambda: api.rewatch(item_id, season, episode),
-                    on_error=lambda msg: notify(msg, error=True),
-                    unreachable_msg=_("Cannot reach server"),
-                    on_success=on_rewatched,
-                )
+                saving.run(lambda: api.rewatch(item_id, here_season, here_episode), on_rewatched)
 
             def _refresh_watch_after_history_change():
                 # _ratings_summary (the dict rate_watch_event/delete_rewatch_event
@@ -493,34 +509,27 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                 # watch-through is now latest, same as title_view.py's analog.
                 try:
                     episodes_data = api.list_episodes(item_id)
-                    state["watch"] = next(
-                        (
-                            w
-                            for w in episodes_data.get("watched", [])
-                            if w["season"] == season and w["episode"] == episode
-                        ),
-                        None,
-                    )
+                    watched = {(w["season"], w["episode"]): w for w in episodes_data.get("watched", [])}
+                    set_watch(here, watched.get(here))
                 except Exception:
                     log_api_failure(_log, "could not refresh episode after history change")
 
             def open_ep_rating_history(e):
                 def on_changed(summary: dict):
                     _refresh_watch_after_history_change()
-                    refresh_ep_ratings()
-                    if cached["comments"] is not None:
-                        cached["comments"].refresh_my_rating((state["watch"] or {}).get("rating"))
-                    build()
+                    refresh_ep_ratings(here)
+                    comments.refresh_my_rating((state["watched_all"].get(here) or {}).get("rating"))
+                    repaint()
 
-                open_rating_history_dialog(page, api, item_id, ep["name"], season, episode, on_changed)
+                open_rating_history_dialog(page, api, item_id, ep["name"], here_season, here_episode, on_changed)
 
             def open_ep_rewatch_history(e):
                 def on_changed(summary: dict):
                     _refresh_watch_after_history_change()
-                    refresh_ep_ratings()
-                    build()
+                    refresh_ep_ratings(here)
+                    repaint()
 
-                open_rewatch_history_dialog(page, api, item_id, ep["name"], season, episode, on_changed)
+                open_rewatch_history_dialog(page, api, item_id, ep["name"], here_season, here_episode, on_changed)
 
             rating = clamp_rating((watch or {}).get("rating"))
             rewatch_count = (watch or {}).get("rewatch_count") or 0
@@ -619,12 +628,13 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                 show_title=show_title,
                 episode_label=format_episode_label(state["episode_style"], season, episode, page),
             )
-        controls += [section(_("Comments")), cached["comments"]]
+        comments = cached["comments"]
+        controls += [section(_("Comments")), comments]
 
         body.controls = controls
         page.update()
 
-    def refresh_ep_ratings():
+    def refresh_ep_ratings(where: tuple[int, int]):
         # state["ep_ratings"] (this episode's Renar community average) is
         # only ever fetched in load() — grading/clearing this episode's own
         # rating shifts that average, so without this the scores_row badge
@@ -634,9 +644,12 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
         # as cheap: episode_ratings is a single indexed AVG/COUNT query, not
         # a per-rating row fetch.
         try:
-            state["ep_ratings"] = api.episode_ratings(tmdb_id, season, episode)
+            ratings = api.episode_ratings(tmdb_id, *where)
         except Exception:
-            log_api_failure(_log, "could not refresh episode ratings for %d×%02d", season, episode)
+            log_api_failure(_log, "could not refresh episode ratings for %d×%02d", *where)
+            return
+        if where == (season, episode):
+            state["ep_ratings"] = ratings
 
     def load():
         # comments/guest cast are cached per-episode below; a fresh load()
@@ -659,17 +672,20 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             ratings_future = pool.submit(api.episode_ratings, tmdb_id, season, episode)
             try:
                 eps = eps_future.result()
-            except Exception:
+            except Exception as err:
                 log_api_failure(_log, "could not load episode %d×%02d for tmdb_id=%r", season, episode, tmdb_id)
+                state["busy"] = False
+                if isinstance(err, ApiError) and handle_401(page, api, err):
+                    return
                 body.controls = [ft.Text(_("Could not load this episode"), color=ft.Colors.ERROR)]
                 page.update()
-                state["busy"] = False
                 return
             state["eps"] = eps
             state["ep"] = next((e for e in eps if e["episode"] == episode), None)
 
             state["custom_still_url"] = None
             state["custom_still_source_url"] = None
+            state["history_failed"] = False
             if watched_future is not None:
                 try:
                     watched_data = watched_future.result()
@@ -690,6 +706,7 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
                     log_api_failure(_log, "could not load watch history for item_id=%r", item_id)
                     state["watch"] = None
                     state["watched_all"] = {}
+                    state["history_failed"] = True
 
             try:
                 user = me_future.result()
@@ -736,17 +753,33 @@ def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
             return
         try:
             adj_eps = api.tmdb_season(tmdb_id, target_season, language=get_lang(page))
-        except Exception:
+        except Exception as err:
             log_api_failure(_log, "could not load adjacent season %d for tmdb_id=%r", target_season, tmdb_id)
-            adj_eps = None
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
+            if isinstance(err, ApiError) and err.status_code == 404:
+                notify(_("No more episodes"))  # the show has no such season
+            else:
+                notify(_("Could not load episodes"), error=True)
+            build()  # see the target_season < 1 branch above
+            state["busy"] = False
+            return
         if not adj_eps:
             notify(_("No more episodes"))
-            build()  # see the target_season < 1 branch above
+            build()
             state["busy"] = False
             return
         season = target_season
         episode = adj_eps[0]["episode"] if direction > 0 else adj_eps[-1]["episode"]
         load()
+
+    def reload(e=None):
+        if state["busy"]:
+            return
+        state["busy"] = True
+        body.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
 
     def nav_click(direction: int):
         def handler(e):

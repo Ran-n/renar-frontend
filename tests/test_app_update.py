@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:55.033984
-Revised: 2026/11/09 23:36:49.477407
+Revised: 2026/11/25 09:43:59.993594
 
 app_update.py: ABI mapping, version comparison, the check/download/verify/
 cleanup controller and the native installer's answer mapping.
@@ -105,6 +105,24 @@ def test_is_newer(candidate, current, newer):
 )
 def test_update_supported_only_for_sideloaded_android(android, channel, supported):
     assert app_update.update_supported(android, channel) is supported
+
+
+def test_a_reopened_session_keeps_the_controller(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_update, "_controller", None)
+    heard = []
+    first = app_update.init_controller(FakeApi(), tmp_path, "0.22.0", machine="aarch64")
+    first.subscribe(heard.append)  # a screen of the session that ended
+    api = FakeApi()
+    assert app_update.init_controller(api, tmp_path, "0.22.0", machine="aarch64") is first
+    assert first._api is api
+    first._emit()
+    assert heard == []
+
+
+def test_another_installed_version_gets_its_own_controller(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_update, "_controller", None)
+    first = app_update.init_controller(FakeApi(), tmp_path, "0.22.0", machine="aarch64")
+    assert app_update.init_controller(FakeApi(), tmp_path, "0.23.0", machine="aarch64") is not first
 
 
 def test_init_controller_skips_unknown_abi(tmp_path, caplog):
@@ -277,3 +295,87 @@ def test_listener_errors_are_logged_not_raised(tmp_path, caplog):
 )
 def test_install_outcome_mapping(raw, outcome, message):
     assert app_update.install_outcome(raw) == (outcome, message)
+
+
+# ---------- a release that changes or breaks ----------
+
+
+def test_a_newer_release_found_mid_download_waits_for_the_download(tmp_path):
+    # it used to reset the state to AVAILABLE, and the running download then
+    # handed the older APK to the installer as if it were the newer one
+    started, go_on = threading.Event(), threading.Event()
+
+    def handler(request):
+        started.set()
+        go_on.wait(10)
+        return httpx.Response(200, content=APK)
+
+    api = FakeApi(release())
+    ctl = make(tmp_path, api, handler=handler)
+    ctl.check()
+    done = threading.Event()
+    ctl.start_download(on_done=lambda r: done.set())
+    assert started.wait(10)
+    api.result = release("0.24.0")
+    ctl.check(force=True)
+    assert ctl.snapshot().state is State.DOWNLOADING
+    go_on.set()
+    assert done.wait(10)
+    snap = ctl.snapshot()
+    assert (snap.state, snap.release["version"]) == (State.READY, "0.23.0")
+    ctl.check(force=True)
+    assert (ctl.snapshot().state, ctl.snapshot().release["version"]) == (State.AVAILABLE, "0.24.0")
+
+
+@pytest.mark.parametrize("bad", [{"size_bytes": None}, {"size_bytes": "big"}, {"sha256": None}, {"download_url": ""}])
+def test_a_malformed_release_is_logged_and_never_offered(tmp_path, caplog, bad):
+    ctl = make(tmp_path, FakeApi(release(**bad)))
+    assert ctl.check() is None
+    assert ctl.snapshot().state is State.IDLE
+    assert "malformed" in caplog.text
+
+
+def test_any_download_error_leaves_the_update_offered_again(tmp_path, caplog):
+    def handler(request):
+        raise httpx.InvalidURL("not an HTTPError")
+
+    ctl = make(tmp_path, FakeApi(release()), handler=handler)
+    ctl.check()
+    assert download_sync(ctl) is DownloadResult.FAILED
+    assert ctl.snapshot().state is State.AVAILABLE
+    assert "downloading update 0.23.0 failed" in caplog.text
+
+
+def test_a_download_longer_than_announced_is_cut_short(tmp_path):
+    read = []
+
+    class Endless(httpx.SyncByteStream):
+        def __iter__(self):
+            for _ in range(1000):
+                read.append(1)
+                yield APK
+
+    ctl = make(tmp_path, FakeApi(release()), handler=lambda request: httpx.Response(200, stream=Endless()))
+    ctl.check()
+    assert download_sync(ctl) is DownloadResult.DAMAGED
+    assert len(read) < 10
+
+
+def test_a_ready_apk_that_vanished_is_offered_for_download_again(tmp_path):
+    ctl = make(tmp_path, FakeApi(release()))
+    ctl.check()
+    assert download_sync(ctl) is DownloadResult.OK
+    ctl.snapshot().apk_path.unlink()
+    ctl.check(force=True)
+    assert ctl.snapshot().state is State.AVAILABLE
+
+
+def test_cleanup_after_a_failed_check_keeps_the_downloaded_apk(tmp_path):
+    updates = tmp_path / "updates"
+    updates.mkdir()
+    apk = updates / "renar-0.23.0-arm64-v8a.apk"
+    apk.write_bytes(APK)
+    ctl = make(tmp_path, FakeApi(error=httpx.ConnectError("offline")))
+    ctl.check()
+    ctl.cleanup()
+    assert apk.exists()

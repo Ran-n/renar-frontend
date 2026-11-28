@@ -2,12 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:58.101951
-Revised: 2026/11/14 11:59:52.463267
+Revised: 2026/11/25 09:42:39.121829
 
 media_labels: status labels, per-type feed verbs and show production status.
 """
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -19,6 +19,8 @@ from media_labels import (
     episode_air_status_fact,
     format_air_date,
     format_date,
+    format_moment,
+    format_moment_day,
     season_run_fact,
     show_facts,
     show_is_airing,
@@ -158,6 +160,20 @@ def test_show_facts_seasons_and_episodes():
     assert facts[-1] == "Airing"
 
 
+@pytest.mark.parametrize(
+    ("seasons", "episodes", "expected"),
+    [
+        (1, 8, "1 season · 8 episodes"),
+        (1, 1, "1 season · 1 episode"),
+        (3, 30, "3 seasons · 30 episodes"),
+        (1, None, "1 season"),
+    ],
+)
+def test_show_facts_one_is_singular(seasons, episodes, expected):
+    facts, _status = show_facts({"total_seasons": seasons, "total_episodes": episodes}, _id)
+    assert facts == [expected]
+
+
 def test_show_facts_seasons_only_no_episodes():
     # total_episodes not set (nullable per docstring)
     data = {"total_seasons": 2, "show_status": "Ended", "last_air_year": 2021}
@@ -281,3 +297,35 @@ def test_labels_and_verbs_are_translated_everywhere():
     for lang, table in TRANSLATIONS.items():
         missing = dynamic - set(table)
         assert not missing, f"[{lang}] missing keys: {sorted(missing)}"
+
+
+class _MadridDatetime(datetime):
+    """A device two hours ahead of UTC."""
+
+    def astimezone(self, tz=None):
+        return super().astimezone(tz or timezone(timedelta(hours=2)))
+
+
+@pytest.fixture
+def madrid(monkeypatch):
+    monkeypatch.setattr("media_labels.datetime", _MadridDatetime)
+
+
+@pytest.mark.parametrize(
+    ("iso", "expected"),
+    [
+        ("2026-08-18T14:33:20.294880+00:00", "18 Aug 2026 16:33"),
+        ("2026-08-18T23:30:00Z", "19 Aug 2026 01:30"),
+        ("2026-08-18T14:33:20", "18 Aug 2026 16:33"),  # no zone: the server's UTC
+    ],
+)
+def test_moments_are_shown_on_the_local_clock(madrid, iso, expected):
+    assert format_moment(iso, str) == expected
+    assert format_moment_day(iso, str) == expected[:11]
+
+
+@pytest.mark.parametrize(("iso", "year"), [("9999-06-01T00:00:00Z", "9999"), ("1960-06-01T00:00:00Z", "1960")])
+def test_a_moment_outside_the_platforms_clock_is_still_shown(iso, year):
+    """Regression: Windows raises for these, and premium for good is one."""
+    assert format_moment_day(iso, str) == f"01 Jun {year}"
+    assert format_moment(iso, str).startswith(f"01 Jun {year} ")

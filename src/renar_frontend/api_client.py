@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/11/22 01:52:33.100277
+Revised: 2026/11/25 15:03:09.182017
 
 HTTP client for the Renar backend API.
 """
@@ -21,6 +21,8 @@ from importlib.metadata import version as _pkg_version
 from pathlib import Path
 
 import httpx
+
+_log = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"
 
@@ -47,13 +49,13 @@ def frontend_version() -> str:
     try:
         return _pkg_version("renar-frontend")
     except PackageNotFoundError:
-        pass
+        _log.debug("no dist metadata for renar-frontend: trying pyproject.toml")
     pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
     try:
         with pyproject.open("rb") as f:
             return tomllib.load(f)["project"]["version"]
-    except (OSError, KeyError):
-        pass
+    except OSError, KeyError:
+        _log.debug("no version in %s: trying the _version.py stamp", pyproject)
     try:
         from _version import version
 
@@ -89,10 +91,9 @@ def configured_base_url() -> str:
 
         return api_url
     except ImportError:
+        _log.debug("no _api_url.py stamp: using %s", DEFAULT_BASE_URL)
         return DEFAULT_BASE_URL
 
-
-_log = logging.getLogger(__name__)
 
 _TMDB_PREFIX = "https://image.tmdb.org/t/p/"
 
@@ -122,6 +123,28 @@ class ApiError(Exception):
         super().__init__(f"{status_code}: {detail}")
 
 
+class StaleSessionError(ApiError):
+    """The answer to a request sent before a sign-out. It belongs to a session that is over: showing or caching it
+    would put one account's data in front of the next one, and treating its
+    401 as a sign-out would end the new session. `views.ui.handle_401` drops
+    it silently."""
+
+    def __init__(self):
+        super().__init__(0, "the session this request belonged to has ended")
+
+
+def _error_detail(resp: httpx.Response) -> str:
+    """The server's message in an error answer, or its raw text."""
+    try:
+        detail = resp.json()["detail"]
+    except ValueError, KeyError, TypeError:
+        _log.debug("error answer (HTTP %s) carries no detail", resp.status_code)
+        return resp.text
+    if isinstance(detail, list):  # pydantic validation errors
+        return "; ".join(str(e.get("msg", e)) if isinstance(e, dict) else str(e) for e in detail)
+    return str(detail)
+
+
 def log_api_failure(log: logging.Logger, msg: str, *args: object) -> None:
     """Log a failed API call from an `except` block: a full traceback for
     genuinely unexpected errors, but just one concise line for plain
@@ -131,6 +154,8 @@ def log_api_failure(log: logging.Logger, msg: str, *args: object) -> None:
     exc = sys.exception()
     if isinstance(exc, httpx.TransportError):
         log.warning(f"{msg} — server unreachable: %s", *args, exc)
+    elif isinstance(exc, StaleSessionError):
+        log.info(f"{msg} — %s", *args, exc.detail)
     else:
         log.warning(msg, *args, exc_info=True)
 
@@ -151,6 +176,7 @@ class ApiClient:
         self.token: str | None = None
         self.user_id: int | None = None  # populated by me(); scopes per-account shared_preferences keys (e.g. language)
         self.on_logout = None  # optional callback (e.g. clear stored token)
+        self._session = 0  # counts sign-outs: tells an answer of an ended session (see _send)
         # one pooled client — avoids a new TCP+TLS handshake per call
         self._client = self._new_client()
 
@@ -242,26 +268,31 @@ class ApiClient:
 
     def _handle(self, resp: httpx.Response):
         if resp.status_code >= 400:
-            try:
-                detail = resp.json().get("detail", resp.text)
-            except Exception:
-                detail = resp.text
-            if isinstance(detail, list):  # pydantic validation errors
-                detail = "; ".join(e.get("msg", str(e)) for e in detail)
-            raise ApiError(resp.status_code, str(detail))
+            raise ApiError(resp.status_code, _error_detail(resp))
         if resp.status_code == 204:
             return None
         return resp.json()
 
+    def _send(self, method: str, path: str, **kwargs) -> httpx.Response:
+        """One request with this session's token, sent again if that token was
+        replaced meanwhile (a password change). Raises StaleSessionError when
+        the session ended while it was in flight."""
+        session, token = self._session, self.token
+        resp = self._client.request(method, path, headers=self._headers(), **kwargs)
+        if resp.status_code == 401 and session == self._session and self.token not in (None, token):
+            token = self.token
+            resp = self._client.request(method, path, headers=self._headers(), **kwargs)
+        if session != self._session or (resp.status_code == 401 and token != self.token):
+            raise StaleSessionError
+        return resp
+
     def _request(self, method: str, path: str, **kwargs):
         if method.upper() == "GET":
-            resp = self._client.request(method, path, headers=self._headers(), **kwargs)
-            return self._handle(resp)
+            return self._handle(self._send(method, path, **kwargs))
         with self._write_lock:
             self._writes_in_flight += 1
         try:
-            resp = self._client.request(method, path, headers=self._headers(), **kwargs)
-            return self._handle(resp)
+            return self._handle(self._send(method, path, **kwargs))
         finally:
             with self._write_lock:
                 self._writes_in_flight -= 1
@@ -337,6 +368,10 @@ class ApiClient:
             "/auth/login",
             data={"username": username, "password": password},
         )
+        if self.token is not None:
+            # a saved one the server couldn't be asked about at start, perhaps
+            # of another account: what was asked with it is over
+            self._start_over()
         self.token = data["access_token"]
 
     def confirm_email(self, username: str, password: str, code: str) -> dict:
@@ -383,11 +418,15 @@ class ApiClient:
         Returns {"email": "<normalized>"}."""
         return self._request("POST", "/auth/change-unconfirmed-email-session", json={"email": email})
 
-    def logout(self) -> None:
+    def _start_over(self) -> None:
+        self._session += 1
         self.token = None
         self.user_id = None
         with self._result_cache_lock:
             self._result_cache.clear()
+
+    def logout(self) -> None:
+        self._start_over()
         if self.on_logout:
             self.on_logout()
 
@@ -631,14 +670,13 @@ class ApiClient:
         """`claimed_kind` is the source the user picked; the backend cross-
         checks it against what the file's contents actually detect as and
         rejects a mismatch instead of trusting or silently overriding it."""
-        resp = self._client.post(
+        return self._request(
+            "POST",
             "/import",
             data={"claimed_kind": claimed_kind} if claimed_kind else None,
             files={"file": (filename, file_bytes, "application/octet-stream")},
-            headers=self._headers(),
             timeout=300,  # big uploads
         )
-        return self._handle(resp)
 
     def import_status(self) -> dict:
         return self._request("GET", "/import/status")
@@ -657,13 +695,9 @@ class ApiClient:
         file. The filename (with its build timestamp) comes from the
         server's Content-Disposition header rather than being hardcoded here,
         since only the backend knows when the export was actually built."""
-        resp = self._client.get("/export/data/download", headers=self._headers())
+        resp = self._send("GET", "/export/data/download")
         if resp.status_code >= 400:
-            try:
-                detail = resp.json().get("detail", resp.text)
-            except Exception:
-                detail = resp.text
-            raise ApiError(resp.status_code, str(detail))
+            raise ApiError(resp.status_code, _error_detail(resp))
         filename = resp.headers.get("content-disposition", "").split("filename=")[-1].strip('"') or "renar-export.7z"
         return filename, resp.content
 

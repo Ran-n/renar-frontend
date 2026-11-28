@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/01 20:00:00.000000
-Revised: 2026/09/17 10:03:28.191886
+Revised: 2026/11/25 10:52:58.826358
 
 List of the user's saved custom themes: apply / share (export) / delete,
 plus the import entry point (paste a share code or pick a .json file). One
@@ -40,7 +40,7 @@ from branding.themes import (
     save_custom_theme,
 )
 from i18n import tr
-from views.ui import back_button, handle_401, loading_row, make_notifier
+from views.ui import back_button, close_dialog, handle_401, loading_row, make_notifier
 
 _log = logging.getLogger(__name__)
 _HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -172,7 +172,7 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         def do_delete(e):
             def confirm(e2):
-                page.pop_dialog()
+                close_dialog(page, dialog)
 
                 async def do_delete_and_refresh():
                     try:
@@ -188,19 +188,18 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
 
                 page.run_task(do_delete_and_refresh)
 
-            page.show_dialog(
-                ft.AlertDialog(
-                    title=ft.Text(_("Delete this theme?")),
-                    content=ft.Text(theme["label"]),
-                    actions=[
-                        ft.TextButton(_("Cancel"), on_click=lambda e2: page.pop_dialog()),
-                        ft.TextButton(
-                            content=ft.Text(_("Delete"), color=ft.Colors.ERROR),
-                            on_click=confirm,
-                        ),
-                    ],
-                )
+            dialog = ft.AlertDialog(
+                title=ft.Text(_("Delete this theme?")),
+                content=ft.Text(theme["label"]),
+                actions=[
+                    ft.TextButton(_("Cancel"), on_click=lambda e2: close_dialog(page, dialog)),
+                    ft.TextButton(
+                        content=ft.Text(_("Delete"), color=ft.Colors.ERROR),
+                        on_click=confirm,
+                    ),
+                ],
             )
+            page.show_dialog(dialog)
 
         return ft.Container(
             content=ft.Row(
@@ -212,6 +211,7 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
                     else ft.Icon(ft.Icons.RADIO_BUTTON_UNCHECKED, size=20, color=ft.Colors.ON_SURFACE_VARIANT),
                     ft.PopupMenuButton(
                         icon=ft.Icons.MORE_VERT,
+                        tooltip=_("More options"),
                         items=[
                             ft.PopupMenuItem(content=ft.Text(_("Edit")), icon=ft.Icons.EDIT_OUTLINED, on_click=do_edit),
                             ft.PopupMenuItem(content=ft.Text(_("Share")), icon=ft.Icons.IOS_SHARE, on_click=do_share),
@@ -273,62 +273,63 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
             color=ft.Colors.AMBER_600 if theme["mode"] == "light" else ft.Colors.INDIGO_300,
         )
 
-        page.show_dialog(
-            ft.AlertDialog(
-                # X top-right to dismiss, not a bottom "Close" button — the
-                # consistent dialog-dismiss pattern across this app (see
-                # profile_view.py's Theme dialog).
-                title=ft.Row(
-                    [
-                        ft.Text(_('Share "{label}"').format(label=theme["label"]), expand=True),
-                        ft.IconButton(
-                            ft.Icons.CLOSE,
-                            tooltip=_("Close"),
-                            on_click=lambda e: page.pop_dialog(),
-                            icon_size=18,
-                            style=ft.ButtonStyle(padding=0),
-                        ),
-                    ],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                ),
-                content=ft.Column(
-                    [
-                        ft.Row(
-                            [
-                                mini_preview(theme),
-                                ft.Column(
-                                    [
-                                        ft.Text(
-                                            _("Anyone can import this code to get an identical theme."),
-                                            size=12,
-                                            color=ft.Colors.ON_SURFACE_VARIANT,
-                                        ),
-                                        ft.Row([mode_icon, ft.Text(_(theme["mode"].capitalize()), size=11)], spacing=4),
-                                    ],
-                                    spacing=4,
-                                    expand=True,
-                                ),
-                            ],
-                            spacing=12,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        ),
-                        code_field,
-                        # stacked full-width, not side-by-side — "Download
-                        # .json" wraps ugly when squeezed into half a 340px
-                        # dialog alongside "Copy code".
-                        ft.FilledTonalButton(
-                            _("Copy code"), icon=ft.Icons.COPY_OUTLINED, on_click=copy, width=float("inf")
-                        ),
-                        ft.OutlinedButton(
-                            _("Download .json"), icon=ft.Icons.DOWNLOAD_OUTLINED, on_click=download, width=float("inf")
-                        ),
-                    ],
-                    tight=True,
-                    spacing=14,
-                    width=340,
-                ),
-            )
+        dialog = ft.AlertDialog(
+            # X top-right to dismiss, not a bottom "Close" button — the
+            # consistent dialog-dismiss pattern across this app (see
+            # profile_view.py's Theme dialog).
+            title=ft.Row(
+                [
+                    ft.Text(_('Share "{label}"').format(label=theme["label"]), expand=True),
+                    ft.IconButton(
+                        ft.Icons.CLOSE,
+                        tooltip=_("Close"),
+                        on_click=lambda e: close_dialog(page, dialog),
+                        icon_size=18,
+                        style=ft.ButtonStyle(padding=0),
+                    ),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
+            content=ft.Column(
+                [
+                    ft.Row(
+                        [
+                            mini_preview(theme),
+                            ft.Column(
+                                [
+                                    ft.Text(
+                                        _("Anyone can import this code to get an identical theme."),
+                                        size=12,
+                                        color=ft.Colors.ON_SURFACE_VARIANT,
+                                    ),
+                                    ft.Row([mode_icon, ft.Text(_(theme["mode"].capitalize()), size=11)], spacing=4),
+                                ],
+                                spacing=4,
+                                expand=True,
+                            ),
+                        ],
+                        spacing=12,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    code_field,
+                    # stacked full-width, not side-by-side — "Download
+                    # .json" wraps ugly when squeezed into half a 340px
+                    # dialog alongside "Copy code".
+                    ft.FilledTonalButton(
+                        _("Copy code"), icon=ft.Icons.COPY_OUTLINED, on_click=copy, width=float("inf")
+                    ),
+                    ft.OutlinedButton(
+                        _("Download .json"), icon=ft.Icons.DOWNLOAD_OUTLINED, on_click=download, width=float("inf")
+                    ),
+                ],
+                tight=True,
+                spacing=14,
+                width=340,
+            ),
         )
+        page.show_dialog(dialog)
+
+    import_dialog: dict = {"open": None}
 
     def do_import(payload: dict) -> None:
         async def import_and_refresh():
@@ -344,7 +345,7 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
                 log_api_failure(_log, "failed to import custom theme")
                 notify(_("Could not import this theme"), error=True)
                 return
-            page.pop_dialog()
+            close_dialog(page, import_dialog["open"])
             notify(_("Theme imported"))
             import_field.value = ""
             await load()
@@ -384,7 +385,7 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             payload = _decode_share_code(text)
         except Exception:
-            payload = None
+            _log.debug("no preview for what is in the import field yet", exc_info=True)
         valid = (
             isinstance(payload, dict)
             and isinstance(payload.get("seed_color"), str)
@@ -432,60 +433,59 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
         import_field.value = ""
         import_preview.visible = False
         import_code_btn.disabled = True
-        page.show_dialog(
-            ft.AlertDialog(
-                title=ft.Row(
-                    [
-                        ft.Text(_("Import a theme"), expand=True),
-                        ft.IconButton(
-                            ft.Icons.CLOSE,
-                            tooltip=_("Close"),
-                            on_click=lambda e2: page.pop_dialog(),
-                            icon_size=18,
-                            style=ft.ButtonStyle(padding=0),
-                        ),
-                    ],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                ),
-                content=ft.Column(
-                    [
-                        ft.Row(
-                            [
-                                ft.Icon(ft.Icons.MOVE_TO_INBOX, size=26, color=ft.Colors.PRIMARY),
-                                ft.Text(
-                                    _("Paste a code someone shared with you, or pick an exported .json file."),
-                                    size=12,
-                                    color=ft.Colors.ON_SURFACE_VARIANT,
-                                    expand=True,
-                                ),
-                            ],
-                            spacing=12,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        ),
-                        import_field,
-                        import_preview,
-                        import_code_btn,
-                        ft.Row(
-                            [
-                                ft.Container(ft.Divider(height=1, color=ft.Colors.OUTLINE_VARIANT), expand=True),
-                                ft.Text(_("or"), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
-                                ft.Container(ft.Divider(height=1, color=ft.Colors.OUTLINE_VARIANT), expand=True),
-                            ],
-                            spacing=8,
-                        ),
-                        ft.OutlinedButton(
-                            _("Pick .json file"),
-                            icon=ft.Icons.UPLOAD_FILE,
-                            on_click=pick_import_file,
-                            width=float("inf"),
-                        ),
-                    ],
-                    tight=True,
-                    spacing=14,
-                    width=340,
-                ),
-            )
+        dialog = import_dialog["open"] = ft.AlertDialog(
+            title=ft.Row(
+                [
+                    ft.Text(_("Import a theme"), expand=True),
+                    ft.IconButton(
+                        ft.Icons.CLOSE,
+                        tooltip=_("Close"),
+                        on_click=lambda e2: close_dialog(page, dialog),
+                        icon_size=18,
+                        style=ft.ButtonStyle(padding=0),
+                    ),
+                ],
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            ),
+            content=ft.Column(
+                [
+                    ft.Row(
+                        [
+                            ft.Icon(ft.Icons.MOVE_TO_INBOX, size=26, color=ft.Colors.PRIMARY),
+                            ft.Text(
+                                _("Paste a code someone shared with you, or pick an exported .json file."),
+                                size=12,
+                                color=ft.Colors.ON_SURFACE_VARIANT,
+                                expand=True,
+                            ),
+                        ],
+                        spacing=12,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    import_field,
+                    import_preview,
+                    import_code_btn,
+                    ft.Row(
+                        [
+                            ft.Container(ft.Divider(height=1, color=ft.Colors.OUTLINE_VARIANT), expand=True),
+                            ft.Text(_("or"), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+                            ft.Container(ft.Divider(height=1, color=ft.Colors.OUTLINE_VARIANT), expand=True),
+                        ],
+                        spacing=8,
+                    ),
+                    ft.OutlinedButton(
+                        _("Pick .json file"),
+                        icon=ft.Icons.UPLOAD_FILE,
+                        on_click=pick_import_file,
+                        width=float("inf"),
+                    ),
+                ],
+                tight=True,
+                spacing=14,
+                width=340,
+            ),
         )
+        page.show_dialog(dialog)
 
     def do_unselect_active(e):
         async def unselect_and_refresh():

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:59.517635
-Revised: 2026/09/17 10:04:59.517635
+Revised: 2026/11/25 09:42:28.585626
 
 Stats detail: full ranking / leaderboard standing.
 
@@ -74,9 +74,10 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
             keys = [m["key"] for m in metrics]
             content.controls.append(
                 ft.Tabs(
+                    length=len(keys),
                     selected_index=keys.index(metric),
-                    tabs=[ft.Tab(label=m["label"]) for m in metrics],
                     on_change=lambda e: page.run_thread(load, keys[e.control.selected_index]),
+                    content=ft.TabBar(tabs=[ft.Tab(label=_(m["label"])) for m in metrics]),
                 )
             )
 
@@ -85,7 +86,7 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
             ft.Container(
                 content=ft.Column(
                     [
-                        *([ft.Text(r["label"], size=13, weight=ft.FontWeight.W_600)] if len(metrics) <= 1 else []),
+                        *([ft.Text(_(r["label"]), size=13, weight=ft.FontWeight.W_600)] if len(metrics) <= 1 else []),
                         ft.Text(f"#{r['rank']}", size=48, weight=ft.FontWeight.BOLD),
                         ft.Text(
                             _("of {total} · {standing}").format(total=r["total_users"], standing=standing)
@@ -115,7 +116,10 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         page.update()
 
+    latest = {"token": None}  # latest tab wins
+
     def load(metric: str | None = None):
+        token = latest["token"] = object()
         content.controls.clear()
         content.controls.append(loading_row(page))
         page.update()
@@ -127,17 +131,24 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
                 return
             if handle_401(page, api, err):
                 return
+            log_api_failure(_log, "could not load ranking data for metric %r", metric)
+            if latest["token"] is not token:
+                return
             content.controls.clear()
             content.controls.append(ft.Text(_("Could not load ranking"), color=ft.Colors.ERROR))
             page.update()
             return
         except Exception:
             log_api_failure(_log, "could not load ranking data for metric %r", metric)
+            if latest["token"] is not token:
+                return
             content.controls.clear()
             content.controls.append(ft.Text(_("Could not load ranking"), color=ft.Colors.ERROR))
             page.update()
             return
 
+        if latest["token"] is not token:
+            return  # a newer tab superseded this one
         render_ranking(r["metrics"], r["metric"], r)
 
     view = ft.View(

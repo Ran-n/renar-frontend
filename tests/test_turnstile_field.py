@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/20 18:39:13.964548
-Revised: 2026/08/21 12:07:16.337177
+Revised: 2026/11/25 09:42:48.457033
 
 Tests for TurnstileField.configure()'s platform branching: inline WebView on
 Android/iOS/macOS/Web vs. the system-browser fallback on Windows/Linux
@@ -218,21 +218,27 @@ class TestPollForToken:
 
         assert field.resolved is True
 
-    def test_returns_on_api_failure(self, monkeypatch):
-        """Exception from turnstile_token poll → log and return without resolving."""
-        monkeypatch.setattr("views.auth.turnstile_field._POLL_TIMEOUT_SECONDS", 9999.0)
+    def test_one_failed_poll_does_not_end_the_check(self, monkeypatch):
+        """Regression: a single lost request ended the polling for good, with
+        Register refusing every sign-up from then on and nothing said why."""
+        monkeypatch.setattr("views.auth.turnstile_field._POLL_INTERVAL_SECONDS", 0)
+        answers = [RuntimeError("backend down"), "cf-token"]
+
+        def _token(session_id):
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
 
         api = FakeApi()
-
-        def _fail_token(session_id):
-            raise RuntimeError("backend down")
-
-        api.turnstile_token = _fail_token
-        page = FakePage(ft.PagePlatform.WINDOWS, web=False)
+        api.turnstile_token = _token
+        page = FakePage(ft.PagePlatform.ANDROID, web=False)
         field = TurnstileField(page, _identity_translate, api)
+        asyncio.run(field.configure())
 
         asyncio.run(field._poll_for_token("sess", field._poll_generation))
 
+        assert field.token == "cf-token"
         assert field.resolved is True
 
     def test_calls_mark_resolved_when_token_returned(self, monkeypatch):
@@ -273,6 +279,65 @@ class TestPollForToken:
         asyncio.run(field._poll_for_token("sess", field._poll_generation))
 
         assert slept, "sleep was never called"
+        # Regression: the check ended without a word
+        assert field.resolved is False
+        assert field._status_text.value == "The verification took too long"
+        assert field._slot.controls[0].content == "Try again"
+
+
+class TestTryAgain:
+    def _timed_out(self, monkeypatch):
+        monkeypatch.setattr("views.auth.turnstile_field._POLL_TIMEOUT_SECONDS", 0)
+        page = FakePage(ft.PagePlatform.ANDROID, web=False)
+        field = TurnstileField(page, _identity_translate, FakeApi())
+        asyncio.run(field.configure())
+        asyncio.run(field._poll_for_token("sess", field._poll_generation))
+        return field, page
+
+    def test_the_button_starts_a_new_check(self, monkeypatch):
+        field, page = self._timed_out(monkeypatch)
+        page.ran_tasks.clear()
+        field._slot.controls[0].on_click(None)
+        retry, args = page.ran_tasks.pop()
+        asyncio.run(retry(*args))
+        assert isinstance(field._slot.controls[0], WebView)
+        assert page.ran_tasks, "the new check is polled"
+
+    def test_a_retry_that_fails_stays_retryable(self, monkeypatch):
+        field, _page = self._timed_out(monkeypatch)
+
+        def _down():
+            raise RuntimeError("down")
+
+        field.api.create_turnstile_session = _down
+        asyncio.run(field.configure())
+        assert field._status_text.value == "Cannot reach server"
+        assert field._slot.controls[0].content == "Try again"
+        assert field.resolved is False
+
+    def test_a_replaced_check_does_not_time_the_new_one_out(self, monkeypatch):
+        field, _page = self._timed_out(monkeypatch)
+        stale = field._poll_generation
+        asyncio.run(field.configure())
+        asyncio.run(field._poll_for_token("sess", stale))
+        assert isinstance(field._slot.controls[0], WebView)
+
+
+class TestRenew:
+    def test_drops_the_spent_token_and_starts_a_new_check(self):
+        page = FakePage(ft.PagePlatform.ANDROID, web=False)
+        field = TurnstileField(page, _identity_translate, FakeApi())
+        asyncio.run(field.configure())
+        field._mark_resolved("spent")
+        asyncio.run(field.renew())
+        assert field.token is None
+        assert field.resolved is False
+
+    def test_does_nothing_when_the_check_is_not_in_use(self):
+        page = FakePage(ft.PagePlatform.ANDROID, web=False)
+        field = TurnstileField(page, _identity_translate, FakeApi())
+        asyncio.run(field.renew())
+        assert field.control.visible is False
         assert field.resolved is True
 
 

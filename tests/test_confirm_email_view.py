@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/08/27 00:00:00.000000
+Revised: 2026/11/25 15:34:13.639222
 
 Tests for views/auth/confirm_email_view.py.
 
@@ -16,14 +16,17 @@ do_edit_email dialog, and back/identity row navigation.
 import asyncio
 import time
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
 import flet_secure_storage as fss
 import pytest
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
+from views.auth.confirm_code import code_sent_at, forget_code, normalized, stamp_code_sent
 from views.auth.confirm_email_view import confirm_email_view
+from views.auth.current_account import open_confirm_email
 
 
 class FakePage:
@@ -39,7 +42,6 @@ class FakePage:
         self.run_task = lambda fn, *a, **k: None
         self.navigate = lambda route: None
         self.show_dialog = lambda d: None
-        self.pop_dialog = lambda: None
         self._auth_draft = {}
         self._persisted_confirm_code = None
         self.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None, get=lambda *a, **k: None))
@@ -71,6 +73,12 @@ def make_api(token: str | None = None) -> MagicMock:
     return api
 
 
+def _stamp(page: FakePage, age: float = 0.0) -> None:
+    """A code sent `age` seconds ago, as the screen that sent it leaves it."""
+    owner = page._auth_draft.get("email") or page._auth_draft["username"]
+    page._persisted_confirm_code = {"sent_at": time.time() - age, "email": normalized(owner)}
+
+
 def _build(
     page: FakePage | None = None,
     token: str | None = None,
@@ -88,12 +96,14 @@ def _build(
             "confirm_reason": confirm_reason,
         }
     page._auth_draft = draft
+    if draft.get("confirm_reason") == "register" and page._persisted_confirm_code is None:
+        _stamp(page)  # creating the account sent it
     view = confirm_email_view(page, api)
     return view, page, api
 
 
 def _get_form(view: ft.View) -> ft.Column:
-    return view.controls[0].content
+    return view.controls[0].content.content
 
 
 def _get_code(view: ft.View) -> ft.TextField:
@@ -139,7 +149,7 @@ class TestLostStateFallback:
         api = make_api(token=None)
         view = confirm_email_view(page, api)
         assert view.route == "/confirm-email"
-        col = view.controls[0].content
+        col = view.controls[0].content.content
         assert any(isinstance(c, ft.TextButton) for c in col.controls)
 
     def test_lost_state_back_button_navigates_to_login(self):
@@ -149,7 +159,7 @@ class TestLostStateFallback:
         page.navigate = navigated.append
         api = make_api(token=None)
         view = confirm_email_view(page, api)
-        col = view.controls[0].content
+        col = view.controls[0].content.content
         back_btn = next(c for c in col.controls if isinstance(c, ft.TextButton))
         back_btn.on_click(None)
         assert "/login" in navigated
@@ -176,6 +186,19 @@ class TestViewConstruction:
         view, _, _ = _build(draft=draft)
         account_state = _get_form(view).controls[3]
         assert account_state.visible is True
+
+    def test_a_pending_change_shows_no_deadline(self):
+        draft = {
+            "username": "alice",
+            "password": "pw",
+            "email": "alice@example.com",
+            "confirm_reason": "login_reminder",
+            "pending_email": "new@example.com",
+        }
+        view, _, _ = _build(draft=draft)
+        text = repr(_get_form(view).controls[3])
+        assert "new@example.com" in text
+        assert "days left" not in text
 
     def test_confirm_reason_login_blocked_shows_warning(self):
         view, _, _ = _build(confirm_reason="login_blocked")
@@ -227,19 +250,16 @@ class TestViewConstruction:
 
 
 class TestExpiryWatchBranches:
-    def test_register_with_no_sent_at_arms_fresh_expiry(self):
-        """confirm_reason=register and no code_sent_at → arm_expiry_watch() (fresh)."""
-        tasks: list = []
+    def test_registering_without_a_code_in_force_offers_to_send_one(self):
+        """The account's code was used up: a rebuilt screen must not ask for it."""
         page = FakePage()
-        page.run_task = lambda fn, *a, **k: tasks.append((fn, a, k))
         page._auth_draft = {
             "username": "alice",
             "password": "pw",
             "email": "alice@example.com",
             "confirm_reason": "register",
         }
-        confirm_email_view(page, make_api())
-        assert tasks
+        assert _get_stale_notice(confirm_email_view(page, make_api())).visible is True
 
     def test_sent_at_still_valid_resumes_expiry(self):
         """code_sent_at recent → arm_expiry_watch with remaining_seconds."""
@@ -251,8 +271,8 @@ class TestExpiryWatchBranches:
             "password": "pw",
             "email": "alice@example.com",
             "confirm_reason": "login_reminder",
-            "code_sent_at": time.time() - 60,
         }
+        _stamp(page, 60)
         confirm_email_view(page, make_api())
         assert tasks
 
@@ -266,7 +286,6 @@ class TestExpiryWatchBranches:
             "password": "pw",
             "email": "alice@example.com",
             "confirm_reason": "login_reminder",
-            "code_sent_at": 0.0,
         }
         view = confirm_email_view(page, make_api())
         assert _get_stale_notice(view).visible is True
@@ -308,7 +327,7 @@ class TestExpiryWatchBranches:
 
     def test_expiry_watch_fires_set_stale_when_timeout_elapses(self, monkeypatch):
         """watch() coroutine: after sleep elapses, calls set_stale if not already stale.
-        Tasks are captured in order: tasks[0]=_save, tasks[1]=watch, tasks[2]=tick."""
+        Tasks are captured in order: tasks[0]=watch, tasks[1]=tick."""
         tasks: list = []
         page = FakePage()
         page.run_task = lambda fn, *a, **k: tasks.append((fn, a, k))
@@ -318,13 +337,14 @@ class TestExpiryWatchBranches:
             "email": "alice@example.com",
             "confirm_reason": "register",
         }
+        _stamp(page)
         view = confirm_email_view(page, make_api())
 
         async def _fast_sleep(_):
             pass
 
         monkeypatch.setattr("asyncio.sleep", _fast_sleep)
-        watch_fn, watch_a, watch_k = tasks[1]
+        watch_fn, watch_a, watch_k = tasks[0]
         asyncio.run(watch_fn(*watch_a, **watch_k))
         assert _get_stale_notice(view).visible is True
 
@@ -339,6 +359,7 @@ class TestExpiryWatchBranches:
             "email": "alice@example.com",
             "confirm_reason": "register",
         }
+        _stamp(page)
         view = confirm_email_view(page, make_api())
         _get_stale_notice(view).visible = True
 
@@ -346,7 +367,7 @@ class TestExpiryWatchBranches:
             pass
 
         monkeypatch.setattr("asyncio.sleep", _fast_sleep)
-        watch_fn, watch_a, watch_k = tasks[1]
+        watch_fn, watch_a, watch_k = tasks[0]
         asyncio.run(watch_fn(*watch_a, **watch_k))
         assert _get_stale_notice(view).visible is True
 
@@ -363,6 +384,7 @@ class TestResendCooldown:
             "email": "alice@example.com",
             "confirm_reason": "register",
         }
+        _stamp(page)
         confirm_email_view(page, make_api())
 
         slept: list = []
@@ -389,8 +411,8 @@ class TestResendCooldown:
             "password": "pw",
             "email": "alice@example.com",
             "confirm_reason": "register",
-            "code_sent_at": 0.0,
         }
+        _stamp(page, 120)
         view = confirm_email_view(page, make_api())
 
         async def _fast_sleep(_):
@@ -448,7 +470,6 @@ class TestSetStale:
             "password": "pw",
             "email": "alice@example.com",
             "confirm_reason": "login_reminder",
-            "code_sent_at": 0.0,
         }
         view = confirm_email_view(page, make_api())
         assert _get_stale_notice(view).visible is True
@@ -490,19 +511,20 @@ class TestResendCooldownDetail:
             "email": "alice@example.com",
             "confirm_reason": "register",
         }
+        _stamp(page)
         view = confirm_email_view(page, make_api())
         return view, page, tasks
 
     def test_cooldown_ui_active_disables_resend_link(self, monkeypatch):
         """_set_resend_cooldown_ui(remaining>0) disables resend_link."""
         view, page, tasks = self._make_captured_view()
-        assert len(tasks) == 3
+        assert len(tasks) == 2
 
         async def _raise_cancelled(n):
             raise asyncio.CancelledError
 
         monkeypatch.setattr("asyncio.sleep", _raise_cancelled)
-        tick_fn, tick_a, tick_k = tasks[2]
+        tick_fn, tick_a, tick_k = tasks[1]
         import contextlib
 
         with contextlib.suppress(asyncio.CancelledError, Exception):
@@ -518,7 +540,7 @@ class TestResendCooldownDetail:
             raise asyncio.CancelledError
 
         monkeypatch.setattr("asyncio.sleep", _raise_cancelled)
-        tick_fn, tick_a, tick_k = tasks[2]
+        tick_fn, tick_a, tick_k = tasks[1]
         import contextlib
 
         with contextlib.suppress(asyncio.CancelledError, Exception):
@@ -531,7 +553,7 @@ class TestResendCooldownDetail:
 
         original_now = time.time()
         monkeypatch.setattr("time.time", lambda: original_now + 70)
-        tick_fn, tick_a, tick_k = tasks[2]
+        tick_fn, tick_a, tick_k = tasks[1]
         asyncio.run(tick_fn(*tick_a, **tick_k))
         assert _get_resend_link(view).disabled is not True
 
@@ -552,7 +574,7 @@ class TestResendCooldownDetail:
 
 class TestPersistCodeSentAt:
     def test_save_coroutine_stores_preferences(self, monkeypatch):
-        """_persist_code_sent_at's _save coroutine (lines 280-282) writes to SharedPreferences."""
+        """stamp_code_sent's _save coroutine writes to SharedPreferences."""
         written: dict = {}
 
         class _MockPrefs:
@@ -564,17 +586,35 @@ class TestPersistCodeSentAt:
         tasks: list = []
         page = FakePage()
         page.run_task = lambda fn, *a, **k: tasks.append((fn, a, k))
-        page._auth_draft = {
-            "username": "alice",
-            "password": "pw",
-            "email": "alice@example.com",
-            "confirm_reason": "register",
-        }
-        confirm_email_view(page, make_api())
+        stamp_code_sent(page, "alice@example.com")
         save_fn, save_a, save_k = tasks[0]
         asyncio.run(save_fn(*save_a, **save_k))
         assert "renar.confirm_code_sent_at" in written
         assert "renar.confirm_code_email" in written
+
+    @staticmethod
+    def _forget():
+        page, tasks = FakePage(), []
+        page.run_task = tasks.append
+        page._persisted_confirm_code = {"sent_at": 1.0, "email": "alice@example.com"}
+        forget_code(page)
+        forget_code(page)
+        assert page._persisted_confirm_code is None
+        assert len(tasks) == 1
+        asyncio.run(tasks[0]())
+
+    def test_a_forgotten_code_is_not_left_for_the_next_start(self, monkeypatch):
+        prefs = MagicMock(remove=AsyncMock())
+        monkeypatch.setattr("flet.SharedPreferences", lambda: prefs)
+        self._forget()
+        removed = {call.args[0] for call in prefs.remove.await_args_list}
+        assert removed == {"renar.confirm_code_sent_at", "renar.confirm_code_email"}
+
+    def test_a_code_that_could_not_be_forgotten_is_logged(self, monkeypatch, caplog):
+        prefs = MagicMock(remove=AsyncMock(side_effect=RuntimeError("no storage")))
+        monkeypatch.setattr("flet.SharedPreferences", lambda: prefs)
+        self._forget()
+        assert "could not forget the last confirmation code" in caplog.text
 
 
 class TestDoConfirm:
@@ -603,8 +643,8 @@ class TestDoConfirm:
             "username": "alice",
             "email": "a@example.com",
             "confirm_reason": "login_reminder",
-            "code_sent_at": time.time() - 60,
         }
+        _stamp(page, 60)
         api = make_api(token="tok")
         view = confirm_email_view(page, api)
         _get_code(view).value = "123456"
@@ -672,7 +712,6 @@ class TestDoResend:
             "password": "pw",
             "email": "alice@example.com",
             "confirm_reason": "login_reminder",
-            "code_sent_at": 0.0,
         }
         view = confirm_email_view(page, make_api())
         assert _get_stale_notice(view).visible is True
@@ -687,7 +726,6 @@ class TestDoResend:
             "username": "alice",
             "email": "a@example.com",
             "confirm_reason": "login_reminder",
-            "code_sent_at": 0.0,
         }
         api = make_api(token="tok")
         view = confirm_email_view(page, api)
@@ -707,6 +745,7 @@ class TestDoResend:
             "email": "alice@example.com",
             "confirm_reason": "register",
         }
+        _stamp(page)
         api = make_api()
         view = confirm_email_view(page, api)
         tasks.clear()
@@ -726,7 +765,6 @@ class TestDoResend:
             "password": "pw",
             "email": "alice@example.com",
             "confirm_reason": "login_reminder",
-            "code_sent_at": 0.0,
         }
         api = make_api()
         api.resend_confirmation.side_effect = ApiError(429, "Too many resends")
@@ -744,7 +782,6 @@ class TestDoResend:
             "password": "pw",
             "email": "alice@example.com",
             "confirm_reason": "login_reminder",
-            "code_sent_at": 0.0,
         }
         api = make_api()
         api.resend_confirmation.side_effect = RuntimeError("network down")
@@ -854,8 +891,6 @@ class TestDoEditEmail:
 
     def test_edit_email_cancel_closes_dialog(self):
         view, page, api = _build()
-        popped: list = []
-        page.pop_dialog = lambda: popped.append(1)
         dialogs: list = []
         page.show_dialog = dialogs.append
         tasks: list = []
@@ -865,8 +900,9 @@ class TestDoEditEmail:
         asyncio.run(fn(*a, **k))
         dialog = dialogs[-1]
         cancel_btn = dialog.actions[0]
+        dialog.open = True
         cancel_btn.on_click(None)
-        assert popped
+        assert dialog.open is False
 
     def test_edit_email_session_mode_uses_session_endpoint(self):
         page = FakePage()
@@ -939,3 +975,432 @@ class TestBackAndIdentityRow:
         _get_identity_row(view).on_click(None)
         api.logout.assert_called_once()
         assert "/login" in navigated
+
+    def _session_view(self, monkeypatch, error=None):
+        monkeypatch.setattr(fss, "SecureStorage", _MockSecureStorage)
+        page = FakePage()
+        page._auth_draft = {"username": "alice", "email": "a@example.com", "confirm_reason": "login_reminder"}
+        api = make_api(token="tok")
+        api.me.side_effect = error
+        view = confirm_email_view(page, api)
+        tasks: list = []
+        page.run_task = lambda fn, *a, **k: tasks.append(fn)
+        return view, api, tasks
+
+    @pytest.mark.parametrize("error", [ApiError(500, "boom"), RuntimeError("down")])
+    def test_a_failed_back_says_so_and_can_be_tried_again(self, monkeypatch, error):
+        """Regression: the failure went nowhere and the button looked dead."""
+        view, _api, tasks = self._session_view(monkeypatch)
+        monkeypatch.setattr("views.auth.confirm_email_view.complete_login", _raising(error))
+        _get_back_button(view).on_click(None)
+        asyncio.run(tasks[0]())
+        assert _get_error(view).visible is True
+        assert not _get_back_button(view).disabled
+
+    def test_a_second_back_while_the_first_runs_is_ignored(self, monkeypatch):
+        view, _api, tasks = self._session_view(monkeypatch)
+        calls = []
+
+        async def complete_login(page, api):
+            calls.append(1)
+            await tasks[0]()
+
+        monkeypatch.setattr("views.auth.confirm_email_view.complete_login", complete_login)
+        _get_back_button(view).on_click(None)
+        asyncio.run(tasks[0]())
+        assert calls == [1]
+
+
+def _raising(error):
+    async def raise_it(*args):
+        raise error
+
+    return raise_it
+
+
+class TestEditEmailLeavesAWorkingScreen:
+    def _open(self):
+        view, page, api = _build(confirm_reason="login_blocked")
+        dialogs: list = []
+        page.show_dialog = dialogs.append
+        page.run_task = (
+            lambda fn, *a, **k: asyncio.run(fn(*a, **k)) if fn.__name__ in ("do_edit_email", "save") else None
+        )
+        _get_edit_email_button(view).on_click(None)
+        dialogs[-1].content.controls[0].value = "new@example.com"
+        return view, api, dialogs[-1]
+
+    def test_confirm_works_again_after_the_cooldown_had_disabled_it(self):
+        """Regression: the resend cooldown left Confirm disabled for good."""
+        view, _api, dialog = self._open()
+        _get_confirm_button(view).disabled = True
+        dialog.actions[1].on_click(None)
+        assert _get_confirm_button(view).disabled is False
+
+    def test_two_taps_send_one_code(self):
+        """Regression: every tap on Save sent one more code."""
+        _view, api, dialog = self._open()
+        on_click = dialog.actions[1].on_click
+        save = next(c.cell_contents for c in on_click.__closure__ if getattr(c.cell_contents, "__name__", "") == "save")
+
+        async def tap_twice():
+            await asyncio.gather(save(None), save(None))
+
+        with patch("views.auth.confirm_email_view.asyncio.to_thread", _inline):
+            asyncio.run(tap_twice())
+        api.change_unconfirmed_email.assert_called_once()
+
+
+async def _inline(fn, *args):
+    await asyncio.sleep(0)
+    return fn(*args)
+
+
+def test_a_timer_that_outlives_its_session_is_logged_quietly(caplog):
+    page = FakePage()
+    tasks: list = []
+    page.run_task = lambda fn, *a, **k: tasks.append((fn, a))
+    _build(page)
+    tick = next(fn for fn, _a in tasks if fn.__name__ == "tick")
+
+    def closed():
+        raise RuntimeError("session closed")
+
+    page.update = closed
+    with (
+        caplog.at_level("DEBUG", logger="views.auth.confirm_email_view"),
+        patch("views.auth.confirm_email_view._RESEND_COOLDOWN_SECONDS", -1),
+    ):
+        asyncio.run(tick())
+    assert "after the session closed" in caplog.text
+
+
+async def view_resend(page, view):
+    """Tap Resend code."""
+    tasks: list = []
+    page.run_task = lambda fn, *a, **k: tasks.append((fn, a))
+    _get_resend_link(view).on_click(None)
+    page.run_task = lambda fn, *a, **k: None
+    fn, args = tasks[0]
+    await fn(*args)
+
+
+class TestLoggedInByAddress:
+    """A blocked login typed as an e-mail: that address is the credential."""
+
+    OLD, NEW = "alice@example.com", "new@example.com"
+    SAID = "Your email is changed. Log in with the new one."
+
+    def _open(self, username=OLD):
+        page, api = FakePage(), make_api()
+        add_dialogs(page)
+        page.navigated = []
+        page.navigate = page.navigated.append
+        page._auth_draft = {
+            "username": username,
+            "password": "pw",
+            "email": self.OLD,
+            "confirm_reason": "login_blocked",
+        }
+        _stamp(page)
+        return confirm_email_view(page, api), page, api
+
+    @staticmethod
+    def _tap(page, button):
+        tasks: list = []
+        page.run_task = lambda fn, *a, **k: tasks.append((fn, a))
+        button.on_click(None)
+        fn, args = tasks[0]
+        page.run_task = lambda fn, *a, **k: None
+        asyncio.run(fn(*args))
+
+    def _corrected(self, username=OLD):
+        view, page, api = self._open(username)
+        self._tap(page, _get_edit_email_button(view))
+        dialog = page._dialogs[-1]
+        dialog.content.controls[0].value = self.NEW
+        self._tap(page, dialog.actions[1])
+        return view, page, api
+
+    @staticmethod
+    def _confirm(view):
+        _get_code(view).value = "123456"
+        asyncio.run(_get_confirm_button(view).on_click(None))
+
+    @pytest.mark.parametrize(("typed", "after"), [(OLD, NEW), (" Alice@Example.com", NEW), ("alice", "alice")])
+    def test_a_corrected_address_is_the_credential_from_then_on(self, typed, after):
+        """Regression: the old one answered "Incorrect username or password"."""
+        view, page, api = self._corrected(typed)
+        api.confirm_email.side_effect = ApiError(400, "Incorrect code")
+        self._confirm(view)
+        api.confirm_email.assert_called_once_with(after, "pw", "123456")
+        self._tap(page, _get_resend_link(view))
+        api.resend_confirmation.assert_called_once_with(after, "pw")
+        assert page._auth_draft["username"] == after
+        assert _get_code(confirm_email_view(page, api)).visible is True
+
+    def test_it_is_the_one_edited_again(self):
+        view, page, api = self._corrected()
+        self._tap(page, _get_edit_email_button(view))
+        dialog = page._dialogs[-1]
+        dialog.content.controls[0].value = "third@example.com"
+        self._tap(page, dialog.actions[1])
+        assert api.change_unconfirmed_email.call_args.args == (self.NEW, "pw", "third@example.com")
+
+    def _changed(self, username=OLD, error=None):
+        view, page, api = self._open(username)
+        api.confirm_email.side_effect = [{"status": "change_pending_new_email"}, {"status": "confirmed"}]
+        api.login.side_effect = error or ApiError(401, "Incorrect username or password")
+        self._confirm(view)
+        self._confirm(view)
+        return view, page, api
+
+    def test_once_changed_it_is_asked_for_the_new_one(self):
+        """Regression: "Incorrect username or password", though the change worked."""
+        _view, page, _api = self._changed()
+        assert page.navigated == ["/login"]
+        assert page._auth_draft == {"username": "", "password": "pw"}
+        assert page._dialogs[-1].content.value == self.SAID
+
+    @pytest.mark.parametrize(
+        ("username", "error"),
+        [("alice", ApiError(401, "Incorrect username or password")), (OLD, ApiError(403, "Access blocked"))],
+    )
+    def test_any_other_refusal_is_shown(self, username, error):
+        view, page, _api = self._changed(username, error)
+        assert page.navigated == []
+        assert _get_error(view).value == error.detail
+
+    def test_a_login_that_did_not_get_through_is_all_that_is_tried_again(self):
+        view, page, api = self._changed(error=RuntimeError("no connection"))
+        api.login.side_effect = ApiError(401, "Incorrect username or password")
+        self._confirm(view)
+        assert api.confirm_email.call_count == 2
+        assert page.navigated == ["/login"]
+
+
+class TestWhoseSession:
+    @pytest.mark.parametrize("reason", ["register", "login_blocked"])
+    def test_a_saved_session_is_not_used_for_another_accounts_code(self, reason):
+        """A token kept because the server was unreachable at start."""
+        page = FakePage()
+        page._auth_draft = {"username": "alice", "password": "pw", "email": "alice@example.com"}
+        _stamp(page)
+        view, _page, api = _build(page, "someone else's", confirm_reason=reason)
+        _get_code(view).value = "123456"
+        api.confirm_email.side_effect = ApiError(400, "Incorrect code")
+        asyncio.run(_get_confirm_button(view).on_click(None))
+        api.confirm_email.assert_called_once_with("alice", "pw", "123456")
+        api.confirm_email_session.assert_not_called()
+
+    def _session(self):
+        view, page, api = _build(token="tok", confirm_reason="login_reminder")
+        api.logout.side_effect = lambda: setattr(api, "token", None)
+        page.tasks = []
+        page.run_task = lambda fn, *a, **k: page.tasks.append(fn)
+        return view, page, api
+
+    @pytest.mark.parametrize("action", ["confirm", "resend", "resume"])
+    def test_an_expired_session_signs_out(self, action, monkeypatch):
+        """Regression: only its text was shown, over a screen that can't work."""
+        view, _page, api = self._session()
+        expired = ApiError(401, "Could not validate credentials")
+        api.confirm_email_session.side_effect = api.resend_confirmation_session.side_effect = expired
+        monkeypatch.setattr("views.auth.confirm_email_view.complete_login", AsyncMock(side_effect=expired))
+        if action == "confirm":
+            _get_code(view).value = "123456"
+            asyncio.run(self._do_confirm(view))
+        elif action == "resend":
+            asyncio.run(_get_confirm_button(view).on_click(None))
+        else:
+            _get_back_button(view).on_click(None)
+            asyncio.run(_page.tasks[-1]())
+        api.logout.assert_called_once()
+
+    @staticmethod
+    async def _do_confirm(view):
+        await _get_code(view).on_submit(None)
+
+    def test_a_wrong_password_signs_nobody_out(self):
+        view, _page, api = _build(confirm_reason="register")
+        api.confirm_email.side_effect = ApiError(401, "Incorrect username or password")
+        _get_code(view).value = "123456"
+        asyncio.run(_get_confirm_button(view).on_click(None))
+        api.logout.assert_not_called()
+        assert _get_error(view).value == "Incorrect username or password"
+
+    def test_a_corrected_address_is_the_accounts(self):
+        page = FakePage()
+        page._account = {"id": 1, "username": "alice", "email": "alice@example.com", "email_confirmed": False}
+        page._auth_draft = {"username": "alice", "email": "alice@example.com", "confirm_reason": "login_reminder"}
+        tasks: list = []
+        page.run_task = lambda fn, *a, **k: tasks.append((fn, a))
+        add_dialogs(page)
+        view = confirm_email_view(page, make_api(token="tok"))
+        tasks.clear()
+        _get_edit_email_button(view).on_click(None)
+        fn, args = tasks.pop()
+        asyncio.run(fn(*args))
+        dialog = page._dialogs[-1]
+        dialog.content.controls[0].value = "new@example.com"
+        dialog.actions[1].on_click(None)
+        fn, args = tasks.pop()
+        asyncio.run(fn(*args))
+        open_confirm_email(page)
+        assert page._auth_draft["email"] == "new@example.com"
+
+    def test_a_bypassed_address_is_changed_in_edit_profile(self):
+        view, *_ = _build(token="tok", confirm_reason="voluntary")
+        assert _get_edit_email_button(view).visible is False
+
+
+class TestWhereTheCodeWent:
+    """Regression: a pending change opened without its code's send, and named
+    the current address even after the new one was asked."""
+
+    DRAFT = {
+        "username": "alice",
+        "email": "alice@example.com",
+        "confirm_reason": "login_reminder",
+        "pending_email": "new@example.com",
+    }
+
+    def _open(self, stamped_for=None):
+        page = FakePage()
+        page.run_task = lambda fn, *a, **k: None
+        page._auth_draft = dict(self.DRAFT)
+        if stamped_for:
+            page._persisted_confirm_code = {"sent_at": time.time() - 60, "email": stamped_for}
+        api = make_api(token="tok")
+        return confirm_email_view(page, api), page, api
+
+    @staticmethod
+    def _line(view):
+        return "".join(c.value for c in _get_email_line(view).controls[0].controls)
+
+    @pytest.mark.parametrize("address", ["alice@example.com", "new@example.com"])
+    def test_a_code_in_force_is_asked_for_under_its_own_address(self, address):
+        view, _page, _api = self._open(stamped_for=address)
+        assert self._line(view) == f"We sent a code to {address}"
+        assert _get_code(view).visible is True
+
+    def test_authorizing_the_change_moves_on_to_the_new_address(self):
+        view, page, api = self._open(stamped_for="alice@example.com")
+        api.confirm_email_session.return_value = {"status": "change_pending_new_email"}
+        _get_code(view).value = "123456"
+        asyncio.run(_get_confirm_button(view).on_click(None))
+        assert self._line(view) == "We sent a code to new@example.com"
+        reopened = confirm_email_view(page, api)
+        assert self._line(reopened) == "We sent a code to new@example.com"
+        assert _get_code(reopened).visible is True
+
+    def test_an_address_stamped_as_typed_is_the_servers(self):
+        """Regression: the server answers it in small letters."""
+        view, page, api = self._open()
+        stamp_code_sent(page, " Alice@Example.com")
+        assert _get_code(confirm_email_view(page, api)).visible is True
+
+    @pytest.mark.parametrize(
+        "error", [ApiError(400, "Too many attempts — request a new code"), ApiError(409, "Email already taken")]
+    )
+    def test_a_spent_code_is_not_taken_up_again(self, error):
+        """The next one goes to the current address again."""
+        _view, page, api = self._open(stamped_for="new@example.com")
+        view = confirm_email_view(page, api)
+        api.confirm_email_session.side_effect = error
+        _get_code(view).value = "123456"
+        asyncio.run(_get_confirm_button(view).on_click(None))
+        assert page._persisted_confirm_code is None
+        assert self._line(view) == "We sent a code to alice@example.com"
+        assert _get_stale_notice(confirm_email_view(page, api)).visible is True
+
+    @pytest.mark.parametrize("detail", ["Code has expired — request a new one", "Incorrect code"])
+    def test_an_expired_or_mistyped_code_still_tells_where_the_next_one_goes(self, detail):
+        view, page, api = self._open(stamped_for="new@example.com")
+        api.confirm_email_session.side_effect = ApiError(400, detail)
+        _get_code(view).value = "123456"
+        asyncio.run(_get_confirm_button(view).on_click(None))
+        assert self._line(view) == "We sent a code to new@example.com"
+        assert code_sent_at(page, "new@example.com") is not None
+
+    def test_confirming_takes_the_code_away(self, monkeypatch):
+        monkeypatch.setattr("views.auth.confirm_email_view.complete_login", AsyncMock())
+        view, page, _api = self._open(stamped_for="new@example.com")
+        _get_code(view).value = "123456"
+        asyncio.run(_get_confirm_button(view).on_click(None))
+        assert page._persisted_confirm_code is None
+
+    @pytest.mark.parametrize(("days", "said"), [(None, "keep using your current one"), (4, "You have 4 days left")])
+    def test_an_account_never_confirmed_still_sees_its_deadline(self, days, said):
+        page = FakePage()
+        page._auth_draft = {**self.DRAFT, "grace_days_remaining": days}
+        view = confirm_email_view(page, make_api(token="tok"))
+        assert said in _get_form(view).controls[3].content.controls[1].value
+
+    # how the screen is opened where the new address isn't known
+    BLOCKED = {"username": "alice", "password": "pw", "email": "", "confirm_reason": "login_blocked"}
+    BLOCKED_BY_EMAIL = {**BLOCKED, "username": "alice@example.com", "email": "alice@example.com"}
+    OLD_SERVER = {"username": "alice", "email": "alice@example.com", "confirm_reason": "login_reminder"}
+
+    @staticmethod
+    def _authorized(draft, token):
+        page, api = FakePage(), make_api(token=token)
+        page._auth_draft = dict(draft)
+        _stamp(page)
+        view = confirm_email_view(page, api)
+        status = {"status": "change_pending_new_email"}
+        api.confirm_email.return_value = api.confirm_email_session.return_value = status
+        _get_code(view).value = "123456"
+        asyncio.run(_get_confirm_button(view).on_click(None))
+        return view, page, api
+
+    @pytest.mark.parametrize(("draft", "token"), [(BLOCKED, None), (BLOCKED_BY_EMAIL, None), (OLD_SERVER, "tok")])
+    def test_a_second_step_is_taken_up_without_naming_the_old_address(self, draft, token):
+        """Regression: opened again (the draft is built anew), it hid the field for
+        the live code or named the old address, and Send code voided it."""
+        first, page, api = self._authorized(draft, token)
+        page._auth_draft = dict(draft)
+        for view in (first, confirm_email_view(page, api)):
+            assert _get_code(view).visible is True
+            assert _get_edit_email_button(view).visible is False
+            assert self._line(view) == "Now check your new email address for another code."
+
+    def test_a_second_step_spent_goes_back_to_the_first(self):
+        view, page, api = self._authorized(self.OLD_SERVER, "tok")
+        api.confirm_email_session.side_effect = ApiError(400, "Too many attempts — request a new code")
+        _get_code(view).value = "123456"
+        asyncio.run(_get_confirm_button(view).on_click(None))
+        assert self._line(view) == "We sent a code to alice@example.com"
+        asyncio.run(_get_confirm_button(view).on_click(None))
+        assert code_sent_at(page, "alice@example.com") is not None
+
+    def test_a_second_step_resent_is_still_one(self):
+        view, page, api = self._authorized(self.BLOCKED, None)
+        asyncio.run(view_resend(page, view))
+        assert self._line(confirm_email_view(page, api)) == "Now check your new email address for another code."
+
+    def test_another_accounts_second_step_is_not_taken_up(self):
+        _view, page, api = self._authorized(self.BLOCKED, None)
+        page._auth_draft = {**self.BLOCKED, "username": "bob"}
+        assert _get_stale_notice(confirm_email_view(page, api)).visible is True
+
+    def test_a_named_second_step_is_found_once_its_address_is_forgotten(self):
+        """An older server's change, after a restart of the app."""
+        _view, page, api = self._authorized(self.DRAFT, "tok")
+        page._auth_draft = dict(self.OLD_SERVER)
+        assert _get_code(confirm_email_view(page, api)).visible is True
+
+    def test_the_address_cannot_be_edited_here(self):
+        view, _page, _api = self._open()
+        assert _get_edit_email_button(view).visible is False
+
+
+@pytest.mark.parametrize("draft", [{}, {"username": "alice", "password": "pw", "email": "a@example.com"}])
+def test_both_bodies_keep_clear_of_the_system_bars(draft):
+    page = FakePage()
+    page.run_task = lambda fn, *a, **k: None
+    page._auth_draft = draft
+    safe = confirm_email_view(page, make_api(token=None)).controls[0]
+    assert isinstance(safe, ft.SafeArea)
+    assert safe.expand is True
+    assert safe.content.alignment == ft.Alignment.CENTER

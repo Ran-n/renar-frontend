@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/11/15 14:45:04.170761
+Revised: 2026/11/25 10:53:01.161931
 
 Tests for views/library/library_view.py.
 
@@ -27,6 +27,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
 import pytest
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.library.library_view import (
@@ -37,13 +38,13 @@ from views.library.library_view import (
     season_episode_label,
     shown_title,
 )
+from views.library.page_size import DEFAULT_PAGE_SIZE
 
 _PAGE_SIZE = 60
 
 
 def fake_page() -> SimpleNamespace:
     session_store: dict = {}
-    dialogs: list = []
     page = SimpleNamespace()
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
@@ -59,9 +60,7 @@ def fake_page() -> SimpleNamespace:
         )
     )
     page.navigate = lambda route: None
-    page.show_dialog = lambda d: dialogs.append(d)
-    page.pop_dialog = lambda: dialogs.pop() if dialogs else None
-    page._dialogs = dialogs
+    add_dialogs(page)
     return page
 
 
@@ -191,8 +190,6 @@ class TestPageSizeConstant:
     def test_page_size_is_60(self):
         """The default page size; see test_library_page_size.py for the
         premium setting that changes it."""
-        from views.library.page_size import DEFAULT_PAGE_SIZE
-
         assert _PAGE_SIZE == DEFAULT_PAGE_SIZE == 60
 
 
@@ -715,24 +712,31 @@ class TestMediaTileActions:
                 status_item.on_click(None)
             api.update_media.assert_called()
 
-    def test_watch_next_episode_calls_update_media(self):
-        item = make_item(id=9, media_type="tv_show", status="watching", episodes_watched=2, total_episodes=12)
+    def _tap_plus_one(self, item, summary, stored):
         view, api, _ = self._build_with_item(item)
-        menu_items = self._get_menu_items(view)
-        plus_one = next(i for i in menu_items if i.icon == ft.Icons.PLUS_ONE)
+        api.set_episode.return_value = summary
+        api.get_media.return_value = stored
+        plus_one = next(i for i in self._get_menu_items(view) if i.icon == ft.Icons.PLUS_ONE)
         with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
             plus_one.on_click(None)
-        api.update_media.assert_called_with(9, {"episodes_watched": 3})
+        return view, api
 
-    def test_watch_next_episode_marks_completed_when_last(self):
-        item = make_item(id=10, media_type="tv_show", status="watching", episodes_watched=9, total_episodes=10)
-        view, api, _ = self._build_with_item(item)
-        menu_items = self._get_menu_items(view)
-        plus_one = next(i for i in menu_items if i.icon == ft.Icons.PLUS_ONE)
-        with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
-            plus_one.on_click(None)
-        call_args = api.update_media.call_args
-        assert call_args[0][1].get("status") == "completed"
+    def test_watch_next_episode_marks_the_episode_itself(self):
+        """Regression: it only raised a counter, and sent "completed" for the
+        last episode even while the show was still airing."""
+        item = make_item(
+            id=9,
+            media_type="tv_show",
+            status="watching",
+            episodes_watched=9,
+            total_episodes=10,
+            next_season=1,
+            next_episode=10,
+        )
+        summary = {"item_status": "watching", "item_episodes_watched": 10}
+        _view, api = self._tap_plus_one(item, summary, {**item, "episodes_watched": 10})
+        api.set_episode.assert_called_once_with(9, 1, 10, watched=True)
+        api.update_media.assert_not_called()
 
     def test_watch_next_episode_want_to_watch_promotes_to_watching(self):
         item = make_item(id=11, media_type="tv_show", status="want_to_watch", episodes_watched=0, total_episodes=10)
@@ -874,7 +878,11 @@ class TestFilterCallbacks:
 
         empty_overlay = view.controls[4].controls[2]
         assert empty_overlay.visible is True
-        empty_action = empty_overlay.content.controls[3]
+        # Regression: the words and icons went to attributes Flet 1 doesn't
+        # draw, so a filtered-out list said the library was empty
+        icon, _title, _subtitle, empty_action = empty_overlay.content.controls
+        assert icon.icon == ft.Icons.FILTER_ALT_OFF
+        assert empty_action.content == "Clear filters"
         with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
             empty_action.on_click(None)  # clear_filters
         assert fav_btn.icon == ft.Icons.FAVORITE_BORDER
@@ -1452,3 +1460,87 @@ class TestFetchMoreLibrary:
 )
 def test_library_token_mismatch_guards_unreachable():
     raise AssertionError("dead code — concurrent token race not reproducible synchronously")
+
+
+class TestPagingAfterARemoval:
+    """Regression: the next page started where it would have before a row
+    left the list, so one title was never shown."""
+
+    def _open_first_page(self):
+        items = [make_item(id=n, is_favorite=True) for n in range(1, DEFAULT_PAGE_SIZE + 1)]
+        view, api, page = build_view_with_items(items)
+        calls = []
+        with patch("views.library.library_view.fill_chunked", lambda *a, **k: calls.append((a, k))):
+            view.appbar.actions[1].on_click(None)  # favorites only
+        _args, kwargs = calls[-1]
+        return api, _args[3], kwargs["load_more"]
+
+    @staticmethod
+    def _menu(tile):
+        return get_tile_stack(tile).controls[2].content.controls[-1].content.items
+
+    def test_a_removed_title_moves_the_next_page_back_one_row(self):
+        api, media_tile, load_more = self._open_first_page()
+        with (
+            patch("views.library.library_view.fill_chunked"),
+            patch(
+                "views.library.library_view.run_action", lambda page, api, action, **k: (action(), k["on_success"]())
+            ),
+        ):
+            unfavorite = next(
+                i for i in self._menu(media_tile(make_item(id=3, is_favorite=True))) if i.content == "Unfavorite"
+            )
+            api.update_media.return_value = make_item(id=3, is_favorite=False)
+            unfavorite.on_click(None)
+        load_more()
+        assert api.list_media.call_args.kwargs["offset"] == DEFAULT_PAGE_SIZE - 1
+
+    def test_a_title_that_stays_moves_nothing(self):
+        api, media_tile, load_more = self._open_first_page()
+        with (
+            patch("views.library.library_view.fill_chunked"),
+            patch(
+                "views.library.library_view.run_action", lambda page, api, action, **k: (action(), k["on_success"]())
+            ),
+        ):
+            item = make_item(id=3, is_favorite=True)
+            api.update_media.return_value = {**item, "status": "completed"}
+            with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
+                next(i for i in self._menu(media_tile(item)) if i.icon == ft.Icons.SKIP_NEXT).on_click(None)
+        load_more()
+        assert api.list_media.call_args.kwargs["offset"] == DEFAULT_PAGE_SIZE
+
+
+def test_icon_only_buttons_say_what_they_do():
+    """Regression: a screen reader had only an icon to go by."""
+    view, _api, _page = build_view_with_items([make_item()])
+    assert view.controls[0].controls[1].tooltip == "Refresh"
+    menu = next(c for c in _walk(get_grid(view).controls[0]) if isinstance(c, ft.PopupMenuButton))
+    assert menu.tooltip == "More options"
+
+
+def _walk(control):
+    yield control
+    for child in [getattr(control, "content", None), *(getattr(control, "controls", None) or [])]:
+        if isinstance(child, ft.Control):
+            yield from _walk(child)
+
+
+@pytest.mark.parametrize(("status", "told"), [("watching", True), ("completed", False)])
+def test_reaching_the_last_known_episode_is_said(status, told):
+    """Regression: marking another one did nothing, without a word."""
+    show = make_item(
+        media_type="tv_show",
+        status="watching",
+        episodes_watched=9,
+        total_episodes=10,
+        next_season=None,
+        next_episode=None,
+    )
+    view, api, page = build_view_with_items([show])
+    api.update_media.return_value = {**show, "episodes_watched": 10, "status": status}
+    menu = next(c for c in _walk(get_grid(view).controls[0]) if isinstance(c, ft.PopupMenuButton))
+    with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
+        next(i for i in menu.items if i.icon == ft.Icons.PLUS_ONE).on_click(None)
+    notes = [d.content.value for d in page._dialogs if isinstance(d, ft.SnackBar)]
+    assert ("That was the last episode known so far" in notes) is told

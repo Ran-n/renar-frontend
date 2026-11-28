@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 20:30:00.000000
-Revised: 2026/11/15 02:45:25.680406
+Revised: 2026/11/25 10:52:59.783323
 
 Unit tests for the own-comment "more" menu in views/title/comments_widget.py
 — covers the rework from a single-item PopupMenuButton into a direct delete
@@ -24,6 +24,7 @@ from unittest.mock import MagicMock
 import flet as ft
 import pytest
 import tests_support_social as social
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.title import comments_widget
@@ -50,6 +51,11 @@ def memory_prefs(monkeypatch):
     return _MemoryPrefs.store
 
 
+def _run_task(fn, *args):
+    if fn.__name__ != "_go":  # a navigation: there is no real page to push on
+        asyncio.run(fn(*args))
+
+
 def fake_page() -> SimpleNamespace:
     page = SimpleNamespace()
     page._renar_lang = "en"
@@ -60,9 +66,10 @@ def fake_page() -> SimpleNamespace:
     # and deterministic instead of racing a real background thread.
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     # same idea for coroutines (the saved sort order is read/written async)
-    page.run_task = lambda fn, *a, **k: asyncio.run(fn(*a, **k))
+    page.run_task = _run_task
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None))
     page.navigate = lambda route: None
+    page.dialogs = add_dialogs(page)
     return page
 
 
@@ -105,6 +112,7 @@ def build(comment: dict):
     notify = MagicMock()
     page = fake_page()
     section = build_comments(page, api, notify, "film", None, "Some Title")
+    section.dialogs = page.dialogs
     return section, api, notify
 
 
@@ -176,23 +184,37 @@ class TestOwnCommentMenu:
         assert menu.items[0].content.value == "Unreport"
 
 
+def _tap_delete(section):
+    """Tap the bin; answers the confirmation it opened."""
+    more_menu_of(section).on_click(None)
+    return section.dialogs[-1]
+
+
 class TestDeleteAction:
-    def test_clicking_delete_calls_delete_comment_with_the_right_id(self):
+    def test_delete_asks_first(self):
+        """Regression: one tap on the bin erased the comment for good."""
+        section, api, _notify = build(make_comment(mine=True, id=42))
+        dialog = _tap_delete(section)
+        assert dialog.title.value == "Delete this comment?"
+        dialog.actions[0].on_click(None)
+        api.delete_comment.assert_not_called()
+
+    def test_confirming_calls_delete_comment_with_the_right_id(self):
         section, api, notify = build(make_comment(mine=True, id=42))
-        more_menu_of(section).on_click(None)
+        _tap_delete(section).actions[1].on_click(None)
         api.delete_comment.assert_called_once_with(42)
         notify.assert_not_called()
 
     def test_successful_delete_reloads_the_thread(self):
         section, api, _notify = build(make_comment(mine=True, id=42))
         assert api.comments.call_count == 1  # the initial background load
-        more_menu_of(section).on_click(None)
+        _tap_delete(section).actions[1].on_click(None)
         assert api.comments.call_count == 2  # delete's on_success reload
 
     def test_failed_delete_notifies_the_error_instead_of_reloading(self):
         section, api, notify = build(make_comment(mine=True, id=42))
         api.delete_comment.side_effect = ApiError(500, "boom")
-        more_menu_of(section).on_click(None)
+        _tap_delete(section).actions[1].on_click(None)
         notify.assert_called_once_with("boom", error=True)
         assert api.comments.call_count == 1  # no reload after a failed delete
 
@@ -707,3 +729,70 @@ class TestSortToggle:
             asyncio.run(save_comments_sort(api, "asc"))
         assert "could not read the saved comments sort order" in caplog.text
         assert "could not save the comments sort order" in caplog.text
+
+
+class TestARepaintKeepsWhatTheReaderOpened:
+    """Regression: every repaint (a like, a rating, a sent comment) rebuilt
+    the thread, losing the half-typed reply and folding the open replies."""
+
+    def _section(self):
+        return build(make_comment(id=3, replies=[make_comment(id=4, parent_id=3)]))[0]
+
+    @staticmethod
+    def _body(section):
+        return section.controls[1].content.controls[0].content.controls[1]
+
+    def test_a_half_typed_reply_survives(self):
+        section, api, _notify = build(make_comment(id=3, mine=True))
+        _actions_row_of(section).controls[2].on_click(None)
+        field = self._body(section).controls[3].controls[0].controls[0]
+        field.value = "I was about to"
+        field.on_change(SimpleNamespace(control=field))
+        section.refresh_my_rating(80)
+        kept = self._body(section).controls[3].controls[0].controls[0]
+        assert kept is not field
+        assert kept.value == "I was about to"
+
+    def test_a_sent_reply_closes_its_field(self):
+        section, api, _notify = build(make_comment(id=3))
+        _actions_row_of(section).controls[2].on_click(None)
+        field = self._body(section).controls[3].controls[0].controls[0]
+        field.value = "Yes"
+        field.on_submit(None)
+        assert self._body(section).controls[3].controls == []
+
+    def test_open_replies_stay_open(self):
+        section = build(make_comment(id=3, mine=True, replies=[make_comment(id=4, parent_id=3)]))[0]
+        toggle = self._body(section).controls[4]
+        asyncio.run(toggle.on_click(None))
+        section.refresh_my_rating(80)
+        assert self._body(section).controls[5].visible is True
+
+    def test_a_failed_refresh_keeps_the_thread_on_screen(self):
+        section, api, notify = build(make_comment(id=3, text="still here"))
+        api.comments.side_effect = RuntimeError("down")
+        section.controls[0].controls[0].value = "new"
+        section.controls[0].controls[0].on_submit(None)
+        assert self._body(section).controls[1].value == "still here"
+        notify.assert_called_once_with("Could not load comments", error=True)
+
+    def test_an_expired_session_signs_out(self):
+        section, api, _notify = build(make_comment(id=3))
+        api.comments.side_effect = ApiError(401, "Could not validate credentials")
+        section.controls[0].controls[0].value = "new"
+        section.controls[0].controls[0].on_submit(None)
+        api.logout.assert_called_once()
+
+    def test_two_taps_post_one_comment(self):
+        section, api, _notify = build(make_comment(id=3))
+        field = section.controls[0].controls[0]
+        field.value = "once"
+        api.post_comment.side_effect = lambda *a, **k: field.on_submit(None)
+        field.on_submit(None)
+        api.post_comment.assert_called_once()
+
+
+def test_the_date_is_written_out():
+    section = build(make_comment(created_at="2026-08-21T12:00:00+00:00"))[0]
+    header = section.controls[1].content.controls[0].content.controls[1].controls[0]
+    assert header.controls[-1].value == "21 Aug 2026"

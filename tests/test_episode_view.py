@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:59.607035
-Revised: 2026/09/30 09:38:46.175670
+Revised: 2026/11/25 10:53:00.218139
 
 Unit tests for views/title/episode_view.py — covers view construction (route,
 appbar), load() API wiring, go_to() within-season and cross-season navigation,
@@ -13,10 +13,11 @@ silently returning a stub.
 """
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import flet as ft
 import pytest
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.title.episode_view import episode_view
@@ -43,16 +44,13 @@ class _Page:
 
 
 def fake_page(ctx: dict | None = None) -> _Page:
-    dialogs: list = []
     page = _Page()
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
     page.update = lambda: None
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.run_task = MagicMock()
-    page.show_dialog = MagicMock(side_effect=lambda d: dialogs.append(d))
-    page.pop_dialog = MagicMock(side_effect=lambda: dialogs.pop() if dialogs else None)
-    page._dialogs = dialogs
+    add_dialogs(page)
     page.navigate = MagicMock()
     page.views = []
     page.session = SimpleNamespace(store=_make_store(ctx))
@@ -564,7 +562,6 @@ class TestEpisodeViewRefreshRatings:
             "back": "/title",
         }
         page = fake_page(ctx)
-        page.pop_dialog = MagicMock()
         api = make_api()
         api.list_episodes.return_value = {
             "watched": [{"season": 1, "episode": 1, "rating": None, "rewatch_count": 0}],
@@ -696,13 +693,45 @@ class TestEpisodeViewLoadFailures:
         api = make_api()
         api.list_episodes.side_effect = RuntimeError("history unavailable")
         view = episode_view(page, api)
-        assert isinstance(view, ft.View)
+        # Regression: everything looked unwatched, and marking it again wiped
+        # the rating it had
+        failed = next(
+            c
+            for c in _body(view).controls
+            if isinstance(c, ft.Row) and c.controls and getattr(c.controls[0], "value", "").startswith("Could not load")
+        )
+        assert not any(isinstance(c, ft.IconButton) and c.tooltip == "Mark watched" for c in _all_controls(view))
 
-    def test_adjacent_season_exception_does_not_crash_navigation(self):
-        view, page, api = build_view(season=1, episode=2)
-        api.tmdb_season.side_effect = RuntimeError("network error")
+        api.list_episodes.side_effect = None
+        failed.controls[1].on_click(None)
+        assert any(isinstance(c, ft.IconButton) and c.tooltip == "Mark watched" for c in _all_controls(view))
+
+    @pytest.mark.parametrize(
+        ("error", "message", "is_error"),
+        [
+            (RuntimeError("network error"), "Could not load episodes", True),
+            (ApiError(502, "Could not reach TMDB"), "Could not load episodes", True),
+            (ApiError(404, "Not found on TMDB"), "No more episodes", False),
+        ],
+    )
+    def test_a_failed_next_season_is_told_apart_from_the_end(self, error, message, is_error):
+        """Regression: a server error read "No more episodes"."""
+        notices = []
+        with patch(
+            "views.title.episode_view.make_notifier",
+            return_value=lambda text, error=False: notices.append((text, error)),
+        ):
+            view, _page, api = build_view(season=1, episode=2)
+        api.tmdb_season.side_effect = error
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(-300.0))
-        assert isinstance(view, ft.View)
+        assert notices == [(message, is_error)]
+
+    def test_an_expired_session_signs_out(self):
+        _view, page, api = build_view(season=1, episode=2)
+        page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+        api.tmdb_season.side_effect = ApiError(401, "Could not validate credentials")
+        _swipe_area(_view).on_horizontal_drag_end(_fake_drag_end(-300.0))
+        api.logout.assert_called()
 
 
 class TestEpisodeViewBothRatingsOverall:
@@ -842,6 +871,71 @@ class TestEpisodeViewRatingHistory:
         rewatch_btn = action_row.controls[2]
         rewatch_btn.on_long_press(None)
         page.show_dialog.assert_called()
+
+
+class TestMovedOnWhileSaving:
+    """Regression: the handlers read the season and episode on screen when
+    they finished, so an answer for episode 1 marked episode 2 on screen."""
+
+    def _tracked(self, **watch):
+        view, page, api = build_view(
+            item_id=55,
+            list_episodes={
+                "watched": [{"season": 1, "episode": 1, "rating": None, "rewatch_count": 0, **watch}] if watch else [],
+                "custom_stills": [],
+            },
+        )
+        row = next(
+            c
+            for c in _body(view).controls
+            if isinstance(c, ft.Row) and c.controls and isinstance(c.controls[0], ft.IconButton)
+        )
+        return view, page, api, row
+
+    @staticmethod
+    def _next_episode(view):
+        _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(-300.0))
+
+    @staticmethod
+    def _check_icon(view):
+        return next(
+            c.controls[0].icon
+            for c in _body(view).controls
+            if isinstance(c, ft.Row) and c.controls and isinstance(c.controls[0], ft.IconButton)
+        )
+
+    def test_marking_an_episode_never_marks_the_next_one_on_screen(self):
+        view, page, api, row = self._tracked()
+        api.set_episode.side_effect = lambda *a, **k: self._next_episode(view)
+        row.controls[0].on_click(None)
+        api.set_episode.assert_called_once_with(55, 1, 1, watched=True)
+        assert self._check_icon(view) == ft.Icons.RADIO_BUTTON_UNCHECKED
+        page.show_dialog.assert_not_called()
+
+    def test_rating_an_episode_never_rates_the_next_one_on_screen(self):
+        view, page, api, row = self._tracked(rating=None)
+        row.controls[1].on_click(None)
+        dialog = page.show_dialog.call_args[0][0]
+        self._next_episode(view)
+        dialog.actions[-1].on_click(None)
+        assert api.set_episode.call_args.args == (55, 1, 1)
+        assert self._check_icon(view) == ft.Icons.RADIO_BUTTON_UNCHECKED
+
+    def test_a_rewatch_is_not_shown_on_the_next_episode(self):
+        view, _page, api, row = self._tracked(rating=None)
+        api.rewatch.side_effect = lambda *a, **k: self._next_episode(view)
+        row.controls[2].on_click(None)
+        api.rewatch.assert_called_once_with(55, 1, 1)
+        assert self._check_icon(view) == ft.Icons.RADIO_BUTTON_UNCHECKED
+
+    def test_ratings_of_the_episode_left_behind_are_dropped(self):
+        view, page, api, row = self._tracked(rating=None)
+        row.controls[1].on_click(None)
+        dialog = page.show_dialog.call_args[0][0]
+        self._next_episode(view)
+        api.episode_ratings.reset_mock()
+        dialog.actions[-1].on_click(None)
+        assert api.episode_ratings.call_args.args[1:] == (1, 1)
 
 
 class TestEpisodeViewNavBusyGuard:
@@ -1478,16 +1572,3 @@ class TestEpisodeViewMarkAllAndShowButtonForEpisode:
         count_before = len(pending)
         swipe.on_horizontal_drag_end(_fake_drag_end(-300.0))
         assert len(pending) == count_before
-
-
-@pytest.mark.xfail(
-    reason=(
-        "Lines 450->452 and 508->510 are the False branches of `if cached['comments'] is not None:` "
-        "in on_rated() and on_changed() callbacks. cached['comments'] is set to None in state at "
-        "line 641, but build() always sets it before any on_rated/on_changed fires (build() is called "
-        "during load() before the first interactive event). There is no synchronous code path that "
-        "triggers on_rated or on_changed before the first build() — dead code in practice."
-    )
-)
-def test_episode_view_comments_none_before_callback_unreachable():
-    raise AssertionError("dead code — cached['comments'] is always non-None when callbacks fire")

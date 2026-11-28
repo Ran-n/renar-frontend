@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/10 09:48:06.459987
+Revised: 2026/11/25 09:42:40.255968
 
 Tests for views/premium/premium_view.py.
 """
@@ -50,7 +50,7 @@ FREE_USER = {
 PREMIUM_USER = {
     **FREE_USER,
     "is_premium": True,
-    "premium_until": "2027-01-01T00:00:00",
+    "premium_until": "2027-01-15T12:00:00",
     "verified": False,
     "verification_requested": False,
 }
@@ -152,7 +152,7 @@ class TestPremiumPremiumUser:
     def test_premium_status_shows_active_date(self):
         view = premium_view(fake_page(), make_api(PREMIUM_USER))
         texts = collect_texts(view.controls[0])
-        assert any("2027-01-01" in t for t in texts)
+        assert any("15 Jan 2027" in t for t in texts)
 
     def test_premium_user_has_info_button_in_status(self):
         view = premium_view(fake_page(), make_api(PREMIUM_USER))

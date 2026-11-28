@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 00:00:00.000000
-Revised: 2026/09/17 10:03:28.808713
+Revised: 2026/11/25 09:42:25.840589
 
 Export your personal data (GDPR Art. 20 — the right to data portability).
 Available to every account regardless of premium status: premium only
@@ -209,6 +209,7 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
             try:
                 Path(path).write_bytes(content)
             except OSError:
+                _log.warning("could not write the export to %s", path, exc_info=True)
                 notify(_("Could not save the file"), error=True)
         _finish_download()
 
@@ -259,6 +260,8 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
         elif state == "failed":
             _set_action(ft.Icons.DOWNLOAD_OUTLINED, _("Retry export"), request_export)
             set_status(_("Export failed: {error}").format(error=st.get("error") or ""), state="failed")
+        else:  # never_requested: nothing to report
+            status_card.visible = False
         page.update()
 
     body = ft.Column(

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/11/22 03:03:53.919713
+Revised: 2026/11/25 15:34:13.519856
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -16,6 +16,53 @@ the other tables' keys — see EN's definition).
 """
 
 GL = {
+    "That file is empty": "Ese ficheiro está baleiro",
+    "{eps}/{total} episode · {pct}%": "{eps}/{total} episodio · {pct}%",
+    "That was the last episode known so far": "Ese era o último episodio coñecido ata agora",
+    # library
+    "Refresh": "Recargar",
+    # days of the week
+    "Monday": "luns",
+    "Tuesday": "martes",
+    "Wednesday": "mércores",
+    "Thursday": "xoves",
+    "Friday": "venres",
+    "Saturday": "sábado",
+    "Sunday": "domingo",
+    "Mon": "lun",
+    "Tue": "mar",
+    "Wed": "mér",
+    "Thu": "xov",
+    "Fri": "ven",
+    "Sat": "sáb",
+    "Sun": "dom",
+    # lists and notifications
+    "Delete all notifications?": "Eliminar todas as notificacións?",
+    "Move up": "Subir",
+    "Move down": "Baixar",
+    # comments and menus
+    "Delete this comment?": "Eliminar este comentario?",
+    "Delete your review?": "Eliminar a túa recensión?",
+    "This can't be undone.": "Isto non se pode desfacer.",
+    "More options": "Máis opcións",
+    # stats
+    "Total watch time": "Tempo total de visionado",
+    # confirmations and title screen
+    "Unmark the whole season?": "Desmarcar toda a tempada?",
+    "Unmark the whole show?": "Desmarcar toda a serie?",
+    "Its episodes lose their watch dates, ratings and rewatches.": (
+        "Os seus episodios perden as datas de visionado, as puntuacións e as repeticións."
+    ),
+    "Unmark": "Desmarcar",
+    "{n} min": "{n} min",
+    "~{n} min/ep": "~{n} min/ep.",
+    # rewatch history
+    "Remove this rewatch?": "Eliminar esta repetición?",
+    # episode screen
+    "Could not load what you have watched": "Non se puido cargar o que xa viches",
+    # sign-up verification
+    "Try again": "Tentar de novo",
+    "The verification took too long": "A verificación tardou demasiado",
     # reviews
     "Could not load reviews": "Non se puideron cargar as recensións",
     "Edit review": "Editar recensión",
@@ -64,7 +111,6 @@ GL = {
     "No account? Register": "Non tes conta? Rexístrate",
     "{n} more taps to reveal server settings": "{n} toques máis para mostrar a configuración do servidor",
     "{n} more taps to hide server settings": "{n} toques máis para ocultar a configuración do servidor",
-    "Server address": "Enderezo do servidor",
     "Username": "Nome de usuario",
     "Email": "Correo electrónico",
     "Password (min 8 chars)": "Contrasinal (mín. 8 caracteres)",
@@ -94,6 +140,7 @@ GL = {
     "Enter the 6-digit code": "Introduce o código de 6 díxitos",
     "Now check your new email address for another code.": "Agora comproba o teu novo correo para outro código.",
     "A new code was sent to your new email address": "Enviouse un novo código ao teu novo correo electrónico",
+    "Your email is changed. Log in with the new one.": "O teu correo xa está cambiado. Inicia sesión co novo.",
     "A new code has been sent": "Enviouse un novo código",
     "Resend code": "Reenviar código",
     "Resend code ({seconds}s)": "Reenviar código ({seconds}s)",
@@ -102,8 +149,6 @@ GL = {
     "Not {username}? Sign out": "¿Non es {username}? Pechar sesión",
     "Confirm your email": "Confirma o teu correo",
     "Confirm": "Confirmar",
-    "Please confirm your email address": "Confirma o teu enderezo de correo electrónico",
-    "Confirm now": "Confirmar agora",
     "We sent a code to {email}": "Enviámosche un código a {email}",
     "This code is no longer valid. Send a new one below.": (
         "Este código xa non é válido. Envía un novo a continuación."
@@ -162,8 +207,6 @@ GL = {
     "paused": "pausou",
     "finished": "rematou",
     "dropped": "abandonou",
-    "wants to read": "quere ler",
-    "is reading": "está a ler",
     # show production status
     "Airing": "En emisión",
     "Ended": "Rematada",
@@ -182,10 +225,6 @@ GL = {
     "Films": "Filmes",
     "TV Shows": "Series",
     "Status": "Estado",
-    "Rating": "Valoración",
-    "Notes": "Notas",
-    "Title": "Título",
-    "Year": "Ano",
     "Notifications": "Notificacións",
     # library
     "Search your library…": "Busca na túa biblioteca…",
@@ -199,29 +238,15 @@ GL = {
     "Clear filters": "Limpar filtros",
     "Clear search": "Limpar a busca",
     'Search Explore for "{query}"': 'Buscar "{query}" en Explorar',
-    "From Explore": "Desde Explorar",
-    "No matches on Explore either": "Tampouco hai resultados en Explorar",
-    "Already added": "Xa engadido",
-    "{eps}/{total} eps": "{eps}/{total} ep.",
-    "{eps} eps": "{eps} ep.",
     "Favorite": "Favorito",
     "Unfavorite": "Quitar de favoritos",
     "Edit": "Editar",
     "Open link": "Abrir ligazón",
-    "{views} views": "{views} visualizacións",
-    "Back to channel search": "Volver á busca de canles",
     "Already in your library": "Xa está na túa biblioteca",
-    "Could not load trending channels": "Non se puideron cargar as canles en tendencia",
-    'No channels found for "{query}"': 'Non se atoparon canles para "{query}"',
-    "No videos found on this channel": "Non se atoparon vídeos nesta canle",
-    "Load more": "Cargar máis",
     "Delete": "Eliminar",
     "Watched next episode": "Vin o seguinte episodio",
-    'Delete "{title}"?': 'Eliminar "{title}"?',
-    'Edit "{title}"': 'Editar "{title}"',
     "Episodes watched": "Episodios vistos",
     "Show favorites only": "Mostrar só favoritos",
-    "Refresh": "Actualizar",
     # explore
     'Added "{title}" to your library': 'Engadiuse "{title}" á túa biblioteca',
     "Add to library": "Engadir á biblioteca",
@@ -253,9 +278,6 @@ GL = {
     "Shows completed": "Series rematadas",
     "Watching now": "Vendo agora",
     "Avg rating": "Valoración media",
-    "Pages read": "Páxinas lidas",
-    "Favorites": "Favoritos",
-    "Total saved": "Total gardado",
     "Activity": "Actividade",
     "Eps · 7 days": "Ep. · 7 días",
     "Eps · 30 days": "Ep. · 30 días",
@@ -263,15 +285,10 @@ GL = {
     "Longest streak": "Mellor racha",
     "Most active day: {day}": "Día máis activo: {day}",
     "Most watched shows": "Series máis vistas",
-    "{episodes} episodes · {time}": "{episodes} episodios · {time}",
-    "Your ratings": "As túas valoracións",
-    "Top genres": "Xéneros principais",
     # title & episode pages
     "Details": "Detalles",
-    "Your grade {rating}/100": "A túa nota {rating}/100",
     "Episodes {avg}/100 ({n} rated)": "Episodios {avg}/100 ({n} valorados)",
     "Combined: {score}": "Combinada: {score}",
-    "Rewatched {n}×": "Revisto {n}×",
     'Marked "{title}" as rewatched': 'Marcouse "{title}" como revisto',
     "Tap to log a rewatch · long-press to see/remove past rewatches": (
         "Toca para rexistrar unha repetición · manteño premido para ver/eliminar repeticións pasadas"
@@ -295,19 +312,16 @@ GL = {
     "Season": "Tempada",
     "{name} · {n} eps": "{name} · {n} ep.",
     "{n} episodes": "{n} episodios",
+    "1 episode": "1 episodio",
+    "1 season": "1 tempada",
     "Could not load episodes": "Non se puideron cargar os episodios",
     "Mark watched": "Marcar como visto",
-    "Mark unwatched": "Marcar como non visto",
     "Tap to unmark · long-press to log a rewatch": (
         "Toca para desmarcar · mantén premido para rexistrar unha repetición"
     ),
     "Tap to undo last rewatch · long-press to log another": (
         "Toca para desfacer a última repetición · mantén premido para rexistrar outra"
     ),
-    "Tap to log a rewatch · long-press to undo the last one": (
-        "Toca para rexistrar unha repetición · mantén premido para desfacer a última"
-    ),
-    'Undid the last rewatch of "{title}"': 'Desfíxose a última repetición de "{title}"',
     "Rate": "Valorar",
     "Rating removed": "Valoración eliminada",
     "Your rating": "A túa valoración",
@@ -340,13 +354,10 @@ GL = {
     "Cast & crew": "Reparto e equipo",
     "Director": "Director",
     "Creator": "Creador",
-    "Directed by": "Dirixida por",
     "Created by": "Creada por",
     "Comments": "Comentarios",
     "{eps}/{total} episodes · {pct}%": "{eps}/{total} episodios · {pct}%",
     "Could not load this title": "Non se puido cargar este título",
-    "{pages} pages": "{pages} páxinas",
-    "{seasons} seasons · {episodes} episodes": "{seasons} tempadas · {episodes} episodios",
     "{seasons} seasons": "{seasons} tempadas",
     "{start}–present": "{start}–presente",
     "{count} ratings": "{count} valoracións",
@@ -474,8 +485,6 @@ GL = {
     "Edit profile": "Editar o perfil",
     "Name, email and photo": "Nome, correo e foto",
     "Change password": "Cambiar o contrasinal",
-    "Import from TV Time": "Importar de TV Time",
-    "Upload your GDPR export zip": "Sobe o zip da exportación GDPR",
     "Activity feed": "Fío de actividade",
     "Appearance": "Aparencia",
     "Theme": "Tema",
@@ -519,94 +528,44 @@ GL = {
     'Type "{username}" to confirm': 'Escribe "{username}" para confirmar',
     "Username does not match": "O nome de usuario non coincide",
     "Delete account?": "Eliminar a conta?",
-    ("This permanently removes your account, library, episode history, comments and follows. There is no undo."): (
-        "Isto elimina permanentemente a túa conta, biblioteca, historial de episodios, "
-        "comentarios e seguimentos. Non se pode desfacer."
+    (
+        "Your account, library, episode history, comments and follows will be deleted "
+        "after a waiting period. Until it ends, you can cancel from your profile."
+    ): (
+        "A túa conta, a biblioteca, o historial de episodios, os comentarios e os seguimentos "
+        "eliminaranse tras un período de espera. Ata que remate, podes cancelalo desde o teu perfil."
     ),
     "Delete forever": "Eliminar para sempre",
     "Profile saved": "Perfil gardado",
+    "Your email changes to {email} once you enter the codes we sent.": (
+        "O teu correo cambia a {email} cando introduzas os códigos que che enviamos."
+    ),
+    "Enter the code": "Introducir o código",
+    "Cancel the change": "Cancelar o cambio",
+    "Email change cancelled": "Cambio de correo cancelado",
+    "Your email change to {email} isn't confirmed yet. Until then you keep using your current one.": (
+        "O cambio do teu correo a {email} aínda non está confirmado. Mentres tanto segues usando o actual."
+    ),
     "Profile settings": "Preferencias de perfil",
     "Save changes": "Gardar os cambios",
-    "Change photo": "Cambiar a foto",
     "Delete account…": "Eliminar a conta…",
     # import
     "Import": "Importar",
-    "Migrate from TV Time": "Migrar desde TV Time",
-    (
-        "Upload the GDPR export zip you downloaded from TV Time.\n"
-        "Your shows, full episode history, movies, favorites,\n"
-        "ratings, comments and rewatches will be matched and\n"
-        "added to your library. Already-saved titles are skipped, so re-running is safe."
-    ): (
-        "Sobe o zip da exportación GDPR que descargaches de TV Time.\n"
-        "As túas series, o historial completo de episodios, os filmes,\n"
-        "os favoritos, as valoracións, os comentarios e as repeticións\n"
-        "emparellaranse e engadiranse á túa biblioteca. Os títulos xa gardados omítense: repetir é seguro."
-    ),
-    "Choose TV Time zip": "Escoller o zip de TV Time",
     "Overall progress": "Progreso total",
     "Import failed: {error}": "Fallou a importación: {error}",
-    "Import complete ✓": "Importación completada ✓",
     "Import complete": "Importación completada",
-    "{n} shows": "{n} series",
-    "{n} watched episodes": "{n} episodios vistos",
-    "{n} movies": "{n} filmes",
-    "{n} comments": "{n} comentarios",
     "{n} updated with new data": "{n} actualizados con novos datos",
     "{n} already in your library": "{n} xa na túa biblioteca",
-    "{n} failed due to a server error — try re-running the import": (
-        "{n} fallaron por un erro do servidor — proba a executar a importación de novo"
-    ),
     "Go to library": "Ir á biblioteca",
     "Matching shows": "Emparellando series",
     "Importing episode history": "Importando o historial de episodios",
     "Matching movies": "Emparellando filmes",
     "Importing comments": "Importando comentarios",
     "Importing rewatches": "Importando repeticións",
-    "Shows": "Series",
-    "Movies": "Filmes",
-    "Rewatches": "Repeticións",
     "Couldn't match ({n})": "Non se puideron emparellar ({n})",
     "These may not be on TMDB yet, or the title didn't match closely enough. Try re-running the import later.": (
         "Pode que aínda non estean en TMDB, ou que o título non coincidise o suficiente. "
         "Proba a repetir a importación máis tarde."
-    ),
-    "{n} rewatches": "{n} repeticións",
-    "What gets imported?": "Que se importa?",
-    "Imported ({n})": "Importado ({n})",
-    "Not imported ({n})": "Non importado ({n})",
-    "Watch history": "Historial de visionado",
-    "No matching feature in Renar yet": "Renar aínda non ten esta función",
-    "Can't be reconstructed from your export": "Non se pode reconstruír a partir da túa exportación",
-    "Not imported by design": "Non se importa intencionadamente",
-    "Shows you tracked, and whether each is a favorite": "As series que seguías, e se son favoritas",
-    "Follow/archived status (mapped to watching / dropped)": (
-        "Estado de seguimento/arquivado (pasa a vendo / abandonado)"
-    ),
-    'Your "watch later" list': 'A túa lista de "ver máis tarde"',
-    "Show ratings": "Valoracións das series",
-    "Full per-episode watch history": "Historial completo de episodios vistos",
-    "Movies you watched or want to watch": "Filmes que viches ou queres ver",
-    "Your show and episode comments (including replies to your own comments)": (
-        "Os teus comentarios de series e episodios (incluídas as respostas aos teus propios comentarios)"
-    ),
-    "Rewatch counts, per episode": "Número de repeticións, por episodio",
-    "Per-episode emotion reactions and star votes": "Reaccións e valoracións por estrelas por episodio",
-    "Renar only stores one rating per show, not one per episode": (
-        "Renar só garda unha valoración por serie, non unha por episodio"
-    ),
-    "Custom poster/fanart picks": "Carteis/fanart personalizados",
-    "Your TV Time lists": "As túas listas de TV Time",
-    "Friends and followers": "Amigos e seguidores",
-    "Badges": "Insignias",
-    "Replies to other people's comments": "Respostas a comentarios doutras persoas",
-    ("The export only contains your own comments, so a reply's original parent usually isn't available to link to"): (
-        "A exportación só contén os teus propios comentarios, así que adoita non estar dispoñible o comentario "
-        "orixinal ao que respondías"
-    ),
-    "Account, device, session and login data": "Datos de conta, dispositivo, sesión e inicio de sesión",
-    "Not watch history, and not something we import from someone else's export": (
-        "Non é historial de visionado, e non importamos iso desde a exportación doutra persoa"
     ),
     # export
     "Export your data": "Exportar os teus datos",
@@ -632,22 +591,8 @@ GL = {
         "Dispoñible para todas as contas. Pódese pedir unha exportación nova cada 7 días "
         "(1 día para premium). Premium nunca cambia se podes exportar, só a frecuencia e a rapidez."
     ),
-    (
-        "Download everything Renar stores about your account: profile\n"
-        "settings, your library (ratings, notes, favorites, watch\n"
-        "history), comments, and your followers/following. Available to\n"
-        "every account — premium only affects how quickly a request is\n"
-        "picked up, never whether you can export at all."
-    ): (
-        "Descarga todo o que Renar garda da túa conta: preferencias de\n"
-        "perfil, a túa biblioteca (valoracións, notas, favoritos,\n"
-        "historial de visionado), comentarios e os teus seguidores/seguidos.\n"
-        "Dispoñible para toda conta — premium só afecta á rapidez coa que\n"
-        "se atende unha solicitude, nunca a se podes exportar ou non."
-    ),
     # import (unified: backend auto-detects the origin)
     "Restore a Renar export, or migrate from TV Time": "Restaura unha exportación de Renar ou migra desde TV Time",
-    "Import from:": "Importar desde:",
     "Choose export file": "Escolle o ficheiro de exportación",
     "Restoring profile settings": "Restaurando as preferencias de perfil",
     "Importing library": "Importando a biblioteca",
@@ -658,18 +603,6 @@ GL = {
     "{n} entries already in your library": "{n} xa estaban na túa biblioteca",
     "{n} follows already in place": "{n} seguidos xa estaban activos",
     "{n} comments couldn't be reattached": "{n} comentarios non puideron religarse",
-    (
-        "Upload an export and Renar will recognize it automatically — no need to "
-        'pick a format yourself. Use a Renar export (.7z, from "Export your data") '
-        "to restore or migrate an account, or a TV Time GDPR export (.zip) to bring "
-        "in your shows, watch history, and comments from that app."
-    ): (
-        "Sube unha exportación e Renar recoñeceraa automaticamente: non fai falta "
-        "escoller o formato ti mesmo. Usa unha exportación de Renar (.7z, desde "
-        '"Exportar os teus datos") para restaurar ou migrar unha conta, ou unha '
-        "exportación GDPR de TV Time (.zip) para traer as túas series, historial de "
-        "visionado e comentarios desde esa aplicación."
-    ),
     "Source": "Orixe",
     "Choose a source above first": "Escolle primeiro unha orixe arriba",
     "{n} failed due to a server error, try re-running the import": (
@@ -689,9 +622,6 @@ GL = {
     "Reviewer": "Revisor",
     "Active until {date}": "Activo ata {date}",
     "Not active": "Non activo",
-    "Premium unlocks a badge next to your name, profile colors and custom posters.": (
-        "Premium desbloquea unha insignia ao lado do teu nome, cores de perfil e carteis personalizados."
-    ),
     "Ask the server admin to activate premium on your account.": (
         "Pídelle á administración do servidor que active premium na túa conta."
     ),
@@ -754,7 +684,6 @@ GL = {
     "Back to today": "Volver a hoxe",
     # ranking, ratings, genres, premium, avatar/background pickers
     "#{rank}": "#{rank}",
-    "#{rank} of {total} · top {pct}%": "#{rank} de {total} · top {pct}%",
     "Avg {avg} · {count} rated": "Media {avg} · {count} valoradas",
     "By day of week": "Por día da semana",
     "Could not load ranking": "Non se puido cargar a clasificación",
@@ -790,7 +719,6 @@ GL = {
         "A túa foto de perfil está no círculo — arrastra para escoller que se ve detrás"
     ),
     "of {total}": "de {total}",
-    "of {total} · top {pct}%": "de {total} · top {pct}%",
     "of {total} · {standing}": "de {total} · {standing}",
     "#{rank} of {total}": "#{rank} de {total}",
     "#{rank} of {total} · {standing}": "#{rank} de {total} · {standing}",
@@ -820,8 +748,6 @@ GL = {
     # home progress style
     "Home progress style": "Estilo de progreso de Inicio",
     "Colors & styles": "Cores e estilos",
-    "Progress style": "Estilo de progreso",
-    "Unlock custom colors & styles with Premium": "Desbloquea cores e estilos personalizados con Premium",
     "Unlock custom colors with Premium": "Desbloquea cores personalizadas con Premium",
     "Choose how season and series progress show up on Home.": (
         "Escolle como se mostra o progreso de tempada e serie en Inicio."
@@ -1089,13 +1015,8 @@ GL = {
     "Could not apply this theme": "Non se puido aplicar este tema",
     "Saved, but could not refresh the live theme": "Gardado, pero non se puido actualizar o tema en vivo",
     "Name": "Nome",
-    "Mode": "Modo",
     "Dark": "Escuro",
-    "Seed color": "Cor base",
-    "Seed color (#rrggbb)": "Cor base (#rrggbb)",
-    "Must be #rrggbb": "Debe ser #rrggbb",
     "Fix the seed color first": "Corrixe primeiro a cor base",
-    "Accent colors (optional)": "Cores de acento (opcional)",
     "Left unset, an accent falls back to the default theme's.": (
         "Se non se define, un acento usa o do tema por defecto."
     ),
@@ -1110,8 +1031,6 @@ GL = {
     "Sample text on this theme.": "Texto de exemplo neste tema.",
     "Save theme": "Gardar tema",
     "Required": "Obrigatorio",
-    "My custom themes": "Os meus temas personalizados",
-    "Build or import a theme": "Crear ou importar un tema",
     "Building custom themes is a Premium feature.": "Crear temas personalizados é unha función Premium.",
     "Or enter a custom hex color": "Ou introduce unha cor hexadecimal personalizada",
     "Edit theme": "Editar tema",
@@ -1141,6 +1060,53 @@ GL = {
 }
 
 PT = {
+    "That file is empty": "Esse ficheiro está vazio",
+    "{eps}/{total} episode · {pct}%": "{eps}/{total} episódio · {pct}%",
+    "That was the last episode known so far": "Esse era o último episódio conhecido até agora",
+    # library
+    "Refresh": "Recarregar",
+    # days of the week
+    "Monday": "segunda-feira",
+    "Tuesday": "terça-feira",
+    "Wednesday": "quarta-feira",
+    "Thursday": "quinta-feira",
+    "Friday": "sexta-feira",
+    "Saturday": "sábado",
+    "Sunday": "domingo",
+    "Mon": "seg",
+    "Tue": "ter",
+    "Wed": "qua",
+    "Thu": "qui",
+    "Fri": "sex",
+    "Sat": "sáb",
+    "Sun": "dom",
+    # lists and notifications
+    "Delete all notifications?": "Eliminar todas as notificações?",
+    "Move up": "Mover para cima",
+    "Move down": "Mover para baixo",
+    # comments and menus
+    "Delete this comment?": "Eliminar este comentário?",
+    "Delete your review?": "Eliminar a sua crítica?",
+    "This can't be undone.": "Isto não pode ser desfeito.",
+    "More options": "Mais opções",
+    # stats
+    "Total watch time": "Tempo total de visualização",
+    # confirmations and title screen
+    "Unmark the whole season?": "Desmarcar toda a temporada?",
+    "Unmark the whole show?": "Desmarcar toda a série?",
+    "Its episodes lose their watch dates, ratings and rewatches.": (
+        "Os seus episódios perdem as datas de visualização, as classificações e as repetições."
+    ),
+    "Unmark": "Desmarcar",
+    "{n} min": "{n} min",
+    "~{n} min/ep": "~{n} min/ep.",
+    # rewatch history
+    "Remove this rewatch?": "Remover esta repetição?",
+    # episode screen
+    "Could not load what you have watched": "Não foi possível carregar o que já viu",
+    # sign-up verification
+    "Try again": "Tentar novamente",
+    "The verification took too long": "A verificação demorou demasiado",
     # reviews
     "Could not load reviews": "Não foi possível carregar as críticas",
     "Edit review": "Editar crítica",
@@ -1191,7 +1157,6 @@ PT = {
     "No account? Register": "Não tem conta? Registe-se",
     "{n} more taps to reveal server settings": "{n} toques para mostrar as definições do servidor",
     "{n} more taps to hide server settings": "{n} toques para ocultar as definições do servidor",
-    "Server address": "Endereço do servidor",
     "Username": "Nome de utilizador",
     "Email": "Email",
     "Password (min 8 chars)": "Palavra-passe (mín. 8 caracteres)",
@@ -1221,6 +1186,7 @@ PT = {
     "Enter the 6-digit code": "Introduza o código de 6 dígitos",
     "Now check your new email address for another code.": "Agora verifique o seu novo email para outro código.",
     "A new code was sent to your new email address": "Foi enviado um novo código para o seu novo endereço de email",
+    "Your email is changed. Log in with the new one.": "O teu email já foi alterado. Inicia sessão com o novo.",
     "A new code has been sent": "Foi enviado um novo código",
     "Resend code": "Reenviar código",
     "Resend code ({seconds}s)": "Reenviar código ({seconds}s)",
@@ -1229,8 +1195,6 @@ PT = {
     "Not {username}? Sign out": "Não é {username}? Terminar sessão",
     "Confirm your email": "Confirme o seu email",
     "Confirm": "Confirmar",
-    "Please confirm your email address": "Confirme o seu endereço de email",
-    "Confirm now": "Confirmar agora",
     "We sent a code to {email}": "Enviámos um código para {email}",
     "This code is no longer valid. Send a new one below.": ("Este código já não é válido. Envie um novo abaixo."),
     "Request a new code below to confirm your email.": ("Solicite um novo código abaixo para confirmar o seu email."),
@@ -1285,8 +1249,6 @@ PT = {
     "paused": "pausou",
     "finished": "terminou",
     "dropped": "abandonou",
-    "wants to read": "quer ler",
-    "is reading": "está a ler",
     # show production status
     "Airing": "Em exibição",
     "Ended": "Terminada",
@@ -1305,10 +1267,6 @@ PT = {
     "Films": "Filmes",
     "TV Shows": "Séries",
     "Status": "Estado",
-    "Rating": "Classificação",
-    "Notes": "Notas",
-    "Title": "Título",
-    "Year": "Ano",
     "Notifications": "Notificações",
     # library
     "Search your library…": "Pesquisar na sua biblioteca…",
@@ -1322,29 +1280,15 @@ PT = {
     "Clear filters": "Limpar filtros",
     "Clear search": "Limpar pesquisa",
     'Search Explore for "{query}"': 'Buscar "{query}" em Explorar',
-    "From Explore": "De Explorar",
-    "No matches on Explore either": "Também não há resultados em Explorar",
-    "Already added": "Já adicionado",
-    "{eps}/{total} eps": "{eps}/{total} ep.",
-    "{eps} eps": "{eps} ep.",
     "Favorite": "Favorito",
     "Unfavorite": "Remover dos favoritos",
     "Edit": "Editar",
     "Open link": "Abrir ligação",
-    "{views} views": "{views} visualizações",
-    "Back to channel search": "Voltar à pesquisa de canais",
     "Already in your library": "Já está na sua biblioteca",
-    "Could not load trending channels": "Não foi possível carregar os canais em alta",
-    'No channels found for "{query}"': 'Nenhum canal encontrado para "{query}"',
-    "No videos found on this channel": "Nenhum vídeo encontrado neste canal",
-    "Load more": "Carregar mais",
     "Delete": "Eliminar",
     "Watched next episode": "Vi o próximo episódio",
-    'Delete "{title}"?': 'Eliminar "{title}"?',
-    'Edit "{title}"': 'Editar "{title}"',
     "Episodes watched": "Episódios vistos",
     "Show favorites only": "Mostrar apenas favoritos",
-    "Refresh": "Atualizar",
     # explore
     'Added "{title}" to your library': '"{title}" foi adicionado à sua biblioteca',
     "Add to library": "Adicionar à biblioteca",
@@ -1376,9 +1320,6 @@ PT = {
     "Shows completed": "Séries terminadas",
     "Watching now": "A ver agora",
     "Avg rating": "Classificação média",
-    "Pages read": "Páginas lidas",
-    "Favorites": "Favoritos",
-    "Total saved": "Total guardado",
     "Activity": "Atividade",
     "Eps · 7 days": "Ep. · 7 dias",
     "Eps · 30 days": "Ep. · 30 dias",
@@ -1386,15 +1327,10 @@ PT = {
     "Longest streak": "Maior sequência",
     "Most active day: {day}": "Dia mais ativo: {day}",
     "Most watched shows": "Séries mais vistas",
-    "{episodes} episodes · {time}": "{episodes} episódios · {time}",
-    "Your ratings": "As suas classificações",
-    "Top genres": "Géneros principais",
     # title & episode pages
     "Details": "Detalhes",
-    "Your grade {rating}/100": "A sua nota {rating}/100",
     "Episodes {avg}/100 ({n} rated)": "Episódios {avg}/100 ({n} classificados)",
     "Combined: {score}": "Combinada: {score}",
-    "Rewatched {n}×": "Revisto {n}×",
     'Marked "{title}" as rewatched': '"{title}" marcado como revisto',
     "Tap to log a rewatch · long-press to see/remove past rewatches": (
         "Toque para registar uma repetição · mantenha premido para ver/remover repetições passadas"
@@ -1418,17 +1354,14 @@ PT = {
     "Season": "Temporada",
     "{name} · {n} eps": "{name} · {n} ep.",
     "{n} episodes": "{n} episódios",
+    "1 episode": "1 episódio",
+    "1 season": "1 temporada",
     "Could not load episodes": "Não foi possível carregar os episódios",
     "Mark watched": "Marcar como visto",
-    "Mark unwatched": "Marcar como não visto",
     "Tap to unmark · long-press to log a rewatch": "Toque para desmarcar · toque e segure para registrar uma repetição",
     "Tap to undo last rewatch · long-press to log another": (
         "Toque para desfazer a última repetição · toque e segure para registrar outra"
     ),
-    "Tap to log a rewatch · long-press to undo the last one": (
-        "Toque para registrar uma repetição · toque e segure para desfazer a última"
-    ),
-    'Undid the last rewatch of "{title}"': 'A última repetição de "{title}" foi desfeita',
     "Rate": "Classificar",
     "Rating removed": "Classificação removida",
     "Your rating": "A sua classificação",
@@ -1461,13 +1394,10 @@ PT = {
     "Cast & crew": "Elenco e equipa",
     "Director": "Diretor",
     "Creator": "Criador",
-    "Directed by": "Realizado por",
     "Created by": "Criado por",
     "Comments": "Comentários",
     "{eps}/{total} episodes · {pct}%": "{eps}/{total} episódios · {pct}%",
     "Could not load this title": "Não foi possível carregar este título",
-    "{pages} pages": "{pages} páginas",
-    "{seasons} seasons · {episodes} episodes": "{seasons} temporadas · {episodes} episódios",
     "{seasons} seasons": "{seasons} temporadas",
     "{start}–present": "{start}–presente",
     "{count} ratings": "{count} classificações",
@@ -1597,8 +1527,6 @@ PT = {
     "Edit profile": "Editar perfil",
     "Name, email and photo": "Nome, email e foto",
     "Change password": "Alterar palavra-passe",
-    "Import from TV Time": "Importar do TV Time",
-    "Upload your GDPR export zip": "Carregue o zip da exportação RGPD",
     "Activity feed": "Feed de atividade",
     "Appearance": "Aparência",
     "Theme": "Tema",
@@ -1642,94 +1570,44 @@ PT = {
     'Type "{username}" to confirm': 'Escreva "{username}" para confirmar',
     "Username does not match": "O nome de utilizador não corresponde",
     "Delete account?": "Eliminar conta?",
-    ("This permanently removes your account, library, episode history, comments and follows. There is no undo."): (
-        "Isto remove permanentemente a sua conta, biblioteca, histórico de episódios, "
-        "comentários e seguimentos. Não há como desfazer."
+    (
+        "Your account, library, episode history, comments and follows will be deleted "
+        "after a waiting period. Until it ends, you can cancel from your profile."
+    ): (
+        "A sua conta, biblioteca, histórico de episódios, comentários e seguimentos serão eliminados "
+        "após um período de espera. Até ao fim dele, pode cancelar no seu perfil."
     ),
     "Delete forever": "Eliminar para sempre",
     "Profile saved": "Perfil guardado",
+    "Your email changes to {email} once you enter the codes we sent.": (
+        "O teu email muda para {email} quando introduzires os códigos que te enviámos."
+    ),
+    "Enter the code": "Introduzir o código",
+    "Cancel the change": "Cancelar a alteração",
+    "Email change cancelled": "Alteração de email cancelada",
+    "Your email change to {email} isn't confirmed yet. Until then you keep using your current one.": (
+        "A alteração do teu email para {email} ainda não está confirmada. Até lá continuas a usar o atual."
+    ),
     "Profile settings": "Definições de perfil",
     "Save changes": "Guardar alterações",
-    "Change photo": "Alterar foto",
     "Delete account…": "Eliminar conta…",
     # import
     "Import": "Importar",
-    "Migrate from TV Time": "Migrar do TV Time",
-    (
-        "Upload the GDPR export zip you downloaded from TV Time.\n"
-        "Your shows, full episode history, movies, favorites,\n"
-        "ratings, comments and rewatches will be matched and\n"
-        "added to your library. Already-saved titles are skipped, so re-running is safe."
-    ): (
-        "Carregue o zip da exportação RGPD que descarregou do TV Time.\n"
-        "As suas séries, o histórico completo de episódios, os filmes,\n"
-        "os favoritos, as classificações, os comentários e as repetições\n"
-        "serão correspondidos e adicionados à sua biblioteca. Títulos já guardados são ignorados: repetir é seguro."
-    ),
-    "Choose TV Time zip": "Escolher o zip do TV Time",
     "Overall progress": "Progresso geral",
     "Import failed: {error}": "Falha na importação: {error}",
-    "Import complete ✓": "Importação concluída ✓",
     "Import complete": "Importação concluída",
-    "{n} shows": "{n} séries",
-    "{n} watched episodes": "{n} episódios vistos",
-    "{n} movies": "{n} filmes",
-    "{n} comments": "{n} comentários",
     "{n} updated with new data": "{n} atualizados com novos dados",
     "{n} already in your library": "{n} já na sua biblioteca",
-    "{n} failed due to a server error — try re-running the import": (
-        "{n} falharam por um erro do servidor — tente executar a importação novamente"
-    ),
     "Go to library": "Ir para a biblioteca",
     "Matching shows": "A corresponder séries",
     "Importing episode history": "A importar o histórico de episódios",
     "Matching movies": "A corresponder filmes",
     "Importing comments": "A importar comentários",
     "Importing rewatches": "A importar revisões",
-    "Shows": "Séries",
-    "Movies": "Filmes",
-    "Rewatches": "Revisões",
     "Couldn't match ({n})": "Não foi possível corresponder ({n})",
     "These may not be on TMDB yet, or the title didn't match closely enough. Try re-running the import later.": (
         "Podem ainda não estar no TMDB, ou o título pode não ter correspondido o suficiente. "
         "Tente executar a importação novamente mais tarde."
-    ),
-    "{n} rewatches": "{n} revisões",
-    "What gets imported?": "O que é importado?",
-    "Imported ({n})": "Importado ({n})",
-    "Not imported ({n})": "Não importado ({n})",
-    "Watch history": "Histórico de visualização",
-    "No matching feature in Renar yet": "O Renar ainda não tem esta função",
-    "Can't be reconstructed from your export": "Não pode ser reconstruído a partir da sua exportação",
-    "Not imported by design": "Não é importado propositadamente",
-    "Shows you tracked, and whether each is a favorite": "As séries que acompanhava, e se cada uma é favorita",
-    "Follow/archived status (mapped to watching / dropped)": (
-        "Estado de seguimento/arquivado (convertido em a ver / abandonado)"
-    ),
-    'Your "watch later" list': 'A sua lista de "ver mais tarde"',
-    "Show ratings": "Classificações das séries",
-    "Full per-episode watch history": "Histórico completo de episódios vistos",
-    "Movies you watched or want to watch": "Filmes que viu ou quer ver",
-    "Your show and episode comments (including replies to your own comments)": (
-        "Os seus comentários de séries e episódios (incluindo respostas aos seus próprios comentários)"
-    ),
-    "Rewatch counts, per episode": "Número de revisões, por episódio",
-    "Per-episode emotion reactions and star votes": "Reações e votos por estrelas por episódio",
-    "Renar only stores one rating per show, not one per episode": (
-        "O Renar só guarda uma classificação por série, não uma por episódio"
-    ),
-    "Custom poster/fanart picks": "Cartazes/fanart personalizados",
-    "Your TV Time lists": "As suas listas do TV Time",
-    "Friends and followers": "Amigos e seguidores",
-    "Badges": "Emblemas",
-    "Replies to other people's comments": "Respostas a comentários de outras pessoas",
-    ("The export only contains your own comments, so a reply's original parent usually isn't available to link to"): (
-        "A exportação só contém os seus próprios comentários, por isso o comentário original a que respondia "
-        "normalmente não está disponível"
-    ),
-    "Account, device, session and login data": "Dados de conta, dispositivo, sessão e início de sessão",
-    "Not watch history, and not something we import from someone else's export": (
-        "Não é histórico de visualização, e não importamos isso da exportação de outra pessoa"
     ),
     # export
     "Export your data": "Exportar os seus dados",
@@ -1755,22 +1633,8 @@ PT = {
         "Disponível para todas as contas. Uma nova exportação pode ser pedida a cada 7 dias "
         "(1 dia para premium). Premium nunca muda se pode exportar, apenas com que frequência e rapidez."
     ),
-    (
-        "Download everything Renar stores about your account: profile\n"
-        "settings, your library (ratings, notes, favorites, watch\n"
-        "history), comments, and your followers/following. Available to\n"
-        "every account — premium only affects how quickly a request is\n"
-        "picked up, never whether you can export at all."
-    ): (
-        "Baixe tudo o que o Renar guarda da sua conta: preferências de\n"
-        "perfil, a sua biblioteca (avaliações, notas, favoritos, histórico\n"
-        "de visualização), comentários e seus seguidores/seguidos.\n"
-        "Disponível para toda conta — premium só afeta a rapidez com que\n"
-        "um pedido é atendido, nunca se você pode exportar ou não."
-    ),
     # import (unified: backend auto-detects the origin)
     "Restore a Renar export, or migrate from TV Time": "Restaure uma exportação do Renar ou migre do TV Time",
-    "Import from:": "Importar de:",
     "Choose export file": "Escolher ficheiro de exportação",
     "Restoring profile settings": "A restaurar as definições de perfil",
     "Importing library": "A importar a biblioteca",
@@ -1781,18 +1645,6 @@ PT = {
     "{n} entries already in your library": "{n} já estavam na sua biblioteca",
     "{n} follows already in place": "{n} seguimentos já estavam em vigor",
     "{n} comments couldn't be reattached": "{n} comentários não puderam ser reanexados",
-    (
-        "Upload an export and Renar will recognize it automatically — no need to "
-        'pick a format yourself. Use a Renar export (.7z, from "Export your data") '
-        "to restore or migrate an account, or a TV Time GDPR export (.zip) to bring "
-        "in your shows, watch history, and comments from that app."
-    ): (
-        "Carregue uma exportação e o Renar vai reconhecê-la automaticamente: não é "
-        "preciso escolher o formato você mesmo. Use uma exportação do Renar (.7z, de "
-        '"Exportar os seus dados") para restaurar ou migrar uma conta, ou uma '
-        "exportação GDPR do TV Time (.zip) para trazer as suas séries, histórico de "
-        "visualização e comentários dessa aplicação."
-    ),
     "Source": "Origem",
     "Choose a source above first": "Escolha primeiro uma origem acima",
     "{n} failed due to a server error, try re-running the import": (
@@ -1813,9 +1665,6 @@ PT = {
     "Reviewer": "Revisor",
     "Active until {date}": "Ativo até {date}",
     "Not active": "Não ativo",
-    "Premium unlocks a badge next to your name, profile colors and custom posters.": (
-        "O premium desbloqueia um emblema ao lado do seu nome, cores de perfil e cartazes personalizados."
-    ),
     "Ask the server admin to activate premium on your account.": (
         "Peça à administração do servidor para ativar o premium na sua conta."
     ),
@@ -1878,7 +1727,6 @@ PT = {
     "Back to today": "Voltar a hoje",
     # ranking, ratings, genres, premium, avatar/background pickers
     "#{rank}": "#{rank}",
-    "#{rank} of {total} · top {pct}%": "#{rank} de {total} · top {pct}%",
     "Avg {avg} · {count} rated": "Média {avg} · {count} avaliadas",
     "By day of week": "Por dia da semana",
     "Could not load ranking": "Não foi possível carregar o ranking",
@@ -1914,7 +1762,6 @@ PT = {
         "A sua foto de perfil está no círculo — arraste para escolher o que aparece atrás"
     ),
     "of {total}": "de {total}",
-    "of {total} · top {pct}%": "de {total} · top {pct}%",
     "of {total} · {standing}": "de {total} · {standing}",
     "#{rank} of {total}": "#{rank} de {total}",
     "#{rank} of {total} · {standing}": "#{rank} de {total} · {standing}",
@@ -1944,8 +1791,6 @@ PT = {
     # home progress style
     "Home progress style": "Estilo de progresso de Início",
     "Colors & styles": "Cores e estilos",
-    "Progress style": "Estilo de progresso",
-    "Unlock custom colors & styles with Premium": "Desbloqueie cores e estilos personalizados com Premium",
     "Unlock custom colors with Premium": "Desbloqueie cores personalizadas com Premium",
     "Choose how season and series progress show up on Home.": (
         "Escolha como o progresso de temporada e série aparece em Início."
@@ -2215,13 +2060,8 @@ PT = {
     "Could not apply this theme": "Não foi possível aplicar este tema",
     "Saved, but could not refresh the live theme": "Guardado, mas não foi possível atualizar o tema ativo",
     "Name": "Nome",
-    "Mode": "Modo",
     "Dark": "Escuro",
-    "Seed color": "Cor base",
-    "Seed color (#rrggbb)": "Cor base (#rrggbb)",
-    "Must be #rrggbb": "Deve ser #rrggbb",
     "Fix the seed color first": "Corrija primeiro a cor base",
-    "Accent colors (optional)": "Cores de destaque (opcional)",
     "Left unset, an accent falls back to the default theme's.": (
         "Se não for definido, um destaque usa o do tema padrão."
     ),
@@ -2236,8 +2076,6 @@ PT = {
     "Sample text on this theme.": "Texto de exemplo neste tema.",
     "Save theme": "Guardar tema",
     "Required": "Obrigatório",
-    "My custom themes": "Os meus temas personalizados",
-    "Build or import a theme": "Criar ou importar um tema",
     "Building custom themes is a Premium feature.": "Criar temas personalizados é um recurso Premium.",
     "Or enter a custom hex color": "Ou insira uma cor hexadecimal personalizada",
     "Edit theme": "Editar tema",
@@ -2267,6 +2105,53 @@ PT = {
 }
 
 ES = {
+    "That file is empty": "Ese archivo está vacío",
+    "{eps}/{total} episode · {pct}%": "{eps}/{total} episodio · {pct}%",
+    "That was the last episode known so far": "Ese era el último episodio conocido hasta ahora",
+    # library
+    "Refresh": "Recargar",
+    # days of the week
+    "Monday": "lunes",
+    "Tuesday": "martes",
+    "Wednesday": "miércoles",
+    "Thursday": "jueves",
+    "Friday": "viernes",
+    "Saturday": "sábado",
+    "Sunday": "domingo",
+    "Mon": "lun",
+    "Tue": "mar",
+    "Wed": "mié",
+    "Thu": "jue",
+    "Fri": "vie",
+    "Sat": "sáb",
+    "Sun": "dom",
+    # lists and notifications
+    "Delete all notifications?": "¿Eliminar todas las notificaciones?",
+    "Move up": "Subir",
+    "Move down": "Bajar",
+    # comments and menus
+    "Delete this comment?": "¿Eliminar este comentario?",
+    "Delete your review?": "¿Eliminar tu reseña?",
+    "This can't be undone.": "Esto no se puede deshacer.",
+    "More options": "Más opciones",
+    # stats
+    "Total watch time": "Tiempo total de visionado",
+    # confirmations and title screen
+    "Unmark the whole season?": "¿Desmarcar toda la temporada?",
+    "Unmark the whole show?": "¿Desmarcar toda la serie?",
+    "Its episodes lose their watch dates, ratings and rewatches.": (
+        "Sus episodios pierden las fechas de visionado, las puntuaciones y las repeticiones."
+    ),
+    "Unmark": "Desmarcar",
+    "{n} min": "{n} min",
+    "~{n} min/ep": "~{n} min/ep.",
+    # rewatch history
+    "Remove this rewatch?": "¿Eliminar esta repetición?",
+    # episode screen
+    "Could not load what you have watched": "No se ha podido cargar lo que ya has visto",
+    # sign-up verification
+    "Try again": "Reintentar",
+    "The verification took too long": "La verificación ha tardado demasiado",
     # reviews
     "Could not load reviews": "No se pudieron cargar las reseñas",
     "Edit review": "Editar reseña",
@@ -2317,7 +2202,6 @@ ES = {
     "No account? Register": "¿No tienes cuenta? Regístrate",
     "{n} more taps to reveal server settings": "{n} toques más para mostrar la configuración del servidor",
     "{n} more taps to hide server settings": "{n} toques más para ocultar la configuración del servidor",
-    "Server address": "Dirección del servidor",
     "Username": "Nombre de usuario",
     "Email": "Correo electrónico",
     "Password (min 8 chars)": "Contraseña (mín. 8 caracteres)",
@@ -2349,6 +2233,7 @@ ES = {
     "Enter the 6-digit code": "Introduce el código de 6 dígitos",
     "Now check your new email address for another code.": "Ahora revisa tu nuevo correo para otro código.",
     "A new code was sent to your new email address": "Se ha enviado un nuevo código a tu nuevo correo electrónico",
+    "Your email is changed. Log in with the new one.": "Tu correo ya está cambiado. Inicia sesión con el nuevo.",
     "A new code has been sent": "Se ha enviado un nuevo código",
     "Resend code": "Reenviar código",
     "Resend code ({seconds}s)": "Reenviar código ({seconds}s)",
@@ -2357,8 +2242,6 @@ ES = {
     "Not {username}? Sign out": "¿No eres {username}? Cerrar sesión",
     "Confirm your email": "Confirma tu correo",
     "Confirm": "Confirmar",
-    "Please confirm your email address": "Confirma tu dirección de correo electrónico",
-    "Confirm now": "Confirmar ahora",
     "We sent a code to {email}": "Te hemos enviado un código a {email}",
     "This code is no longer valid. Send a new one below.": (
         "Este código ya no es válido. Envía uno nuevo a continuación."
@@ -2417,8 +2300,6 @@ ES = {
     "paused": "pausó",
     "finished": "terminó",
     "dropped": "abandonó",
-    "wants to read": "quiere leer",
-    "is reading": "está leyendo",
     # show production status
     "Airing": "En emisión",
     "Ended": "Finalizada",
@@ -2437,10 +2318,6 @@ ES = {
     "Films": "Películas",
     "TV Shows": "Series",
     "Status": "Estado",
-    "Rating": "Valoración",
-    "Notes": "Notas",
-    "Title": "Título",
-    "Year": "Año",
     "Notifications": "Notificaciones",
     # library
     "Search your library…": "Busca en tu biblioteca…",
@@ -2454,29 +2331,15 @@ ES = {
     "Clear filters": "Borrar filtros",
     "Clear search": "Borrar búsqueda",
     'Search Explore for "{query}"': 'Buscar "{query}" en Explorar',
-    "From Explore": "Desde Explorar",
-    "No matches on Explore either": "Tampoco hay resultados en Explorar",
-    "Already added": "Ya añadido",
-    "{eps}/{total} eps": "{eps}/{total} ep.",
-    "{eps} eps": "{eps} ep.",
     "Favorite": "Favorito",
     "Unfavorite": "Quitar de favoritos",
     "Edit": "Editar",
     "Open link": "Abrir enlace",
-    "{views} views": "{views} visualizaciones",
-    "Back to channel search": "Volver a la búsqueda de canales",
     "Already in your library": "Ya está en tu biblioteca",
-    "Could not load trending channels": "No se pudieron cargar los canales en tendencia",
-    'No channels found for "{query}"': 'No se encontraron canales para "{query}"',
-    "No videos found on this channel": "No se encontraron vídeos en este canal",
-    "Load more": "Cargar más",
     "Delete": "Eliminar",
     "Watched next episode": "Visto el siguiente episodio",
-    'Delete "{title}"?': '¿Eliminar "{title}"?',
-    'Edit "{title}"': 'Editar "{title}"',
     "Episodes watched": "Episodios vistos",
     "Show favorites only": "Mostrar solo favoritos",
-    "Refresh": "Actualizar",
     # explore
     'Added "{title}" to your library': 'Se añadió "{title}" a tu biblioteca',
     "Add to library": "Añadir a la biblioteca",
@@ -2508,9 +2371,6 @@ ES = {
     "Shows completed": "Series terminadas",
     "Watching now": "Viendo ahora",
     "Avg rating": "Valoración media",
-    "Pages read": "Páginas leídas",
-    "Favorites": "Favoritos",
-    "Total saved": "Total guardado",
     "Activity": "Actividad",
     "Eps · 7 days": "Ep. · 7 días",
     "Eps · 30 days": "Ep. · 30 días",
@@ -2518,15 +2378,10 @@ ES = {
     "Longest streak": "Mejor racha",
     "Most active day: {day}": "Día más activo: {day}",
     "Most watched shows": "Series más vistas",
-    "{episodes} episodes · {time}": "{episodes} episodios · {time}",
-    "Your ratings": "Tus valoraciones",
-    "Top genres": "Géneros principales",
     # title & episode pages
     "Details": "Detalles",
-    "Your grade {rating}/100": "Tu nota {rating}/100",
     "Episodes {avg}/100 ({n} rated)": "Episodios {avg}/100 ({n} valorados)",
     "Combined: {score}": "Combinada: {score}",
-    "Rewatched {n}×": "Revisto {n}×",
     'Marked "{title}" as rewatched': '"{title}" marcado como revisto',
     "Tap to log a rewatch · long-press to see/remove past rewatches": (
         "Toca para registrar una repetición · mantén pulsado para ver/eliminar repeticiones pasadas"
@@ -2550,17 +2405,14 @@ ES = {
     "Season": "Temporada",
     "{name} · {n} eps": "{name} · {n} ep.",
     "{n} episodes": "{n} episodios",
+    "1 episode": "1 episodio",
+    "1 season": "1 temporada",
     "Could not load episodes": "No se pudieron cargar los episodios",
     "Mark watched": "Marcar como visto",
-    "Mark unwatched": "Marcar como no visto",
     "Tap to unmark · long-press to log a rewatch": "Toca para desmarcar · mantén pulsado para registrar una repetición",
     "Tap to undo last rewatch · long-press to log another": (
         "Toca para deshacer la última repetición · mantén pulsado para registrar otra"
     ),
-    "Tap to log a rewatch · long-press to undo the last one": (
-        "Toca para registrar una repetición · mantén pulsado para deshacer la última"
-    ),
-    'Undid the last rewatch of "{title}"': 'Se deshizo la última repetición de "{title}"',
     "Rate": "Valorar",
     "Rating removed": "Valoración eliminada",
     "Your rating": "Tu valoración",
@@ -2593,13 +2445,10 @@ ES = {
     "Cast & crew": "Reparto y equipo",
     "Director": "Director",
     "Creator": "Creador",
-    "Directed by": "Dirigida por",
     "Created by": "Creada por",
     "Comments": "Comentarios",
     "{eps}/{total} episodes · {pct}%": "{eps}/{total} episodios · {pct}%",
     "Could not load this title": "No se pudo cargar este título",
-    "{pages} pages": "{pages} páginas",
-    "{seasons} seasons · {episodes} episodes": "{seasons} temporadas · {episodes} episodios",
     "{seasons} seasons": "{seasons} temporadas",
     "{start}–present": "{start}–presente",
     "{count} ratings": "{count} valoraciones",
@@ -2727,8 +2576,6 @@ ES = {
     "Edit profile": "Editar perfil",
     "Name, email and photo": "Nombre, correo y foto",
     "Change password": "Cambiar la contraseña",
-    "Import from TV Time": "Importar de TV Time",
-    "Upload your GDPR export zip": "Sube el zip de la exportación RGPD",
     "Activity feed": "Actividad",
     "Appearance": "Apariencia",
     "Theme": "Tema",
@@ -2772,94 +2619,44 @@ ES = {
     'Type "{username}" to confirm': 'Escribe "{username}" para confirmar',
     "Username does not match": "El nombre de usuario no coincide",
     "Delete account?": "¿Eliminar la cuenta?",
-    ("This permanently removes your account, library, episode history, comments and follows. There is no undo."): (
-        "Esto elimina permanentemente tu cuenta, biblioteca, historial de episodios, "
-        "comentarios y seguimientos. No se puede deshacer."
+    (
+        "Your account, library, episode history, comments and follows will be deleted "
+        "after a waiting period. Until it ends, you can cancel from your profile."
+    ): (
+        "Tu cuenta, biblioteca, historial de episodios, comentarios y seguimientos se eliminarán tras "
+        "un período de espera. Hasta que termine, puedes cancelarlo desde tu perfil."
     ),
     "Delete forever": "Eliminar para siempre",
     "Profile saved": "Perfil guardado",
+    "Your email changes to {email} once you enter the codes we sent.": (
+        "Tu correo cambia a {email} cuando introduzcas los códigos que te enviamos."
+    ),
+    "Enter the code": "Introducir el código",
+    "Cancel the change": "Cancelar el cambio",
+    "Email change cancelled": "Cambio de correo cancelado",
+    "Your email change to {email} isn't confirmed yet. Until then you keep using your current one.": (
+        "El cambio de tu correo a {email} aún no está confirmado. Mientras tanto sigues usando el actual."
+    ),
     "Profile settings": "Ajustes de perfil",
     "Save changes": "Guardar cambios",
-    "Change photo": "Cambiar la foto",
     "Delete account…": "Eliminar cuenta…",
     # import
     "Import": "Importar",
-    "Migrate from TV Time": "Migrar desde TV Time",
-    (
-        "Upload the GDPR export zip you downloaded from TV Time.\n"
-        "Your shows, full episode history, movies, favorites,\n"
-        "ratings, comments and rewatches will be matched and\n"
-        "added to your library. Already-saved titles are skipped, so re-running is safe."
-    ): (
-        "Sube el zip de la exportación RGPD que descargaste de TV Time.\n"
-        "Tus series, el historial completo de episodios, las películas,\n"
-        "los favoritos, las valoraciones, los comentarios y las\n"
-        "repeticiones se emparejarán y añadirán a tu biblioteca. Los títulos ya guardados se omiten: repetir es seguro."
-    ),
-    "Choose TV Time zip": "Elegir el zip de TV Time",
     "Overall progress": "Progreso total",
     "Import failed: {error}": "Falló la importación: {error}",
-    "Import complete ✓": "Importación completada ✓",
     "Import complete": "Importación completada",
-    "{n} shows": "{n} series",
-    "{n} watched episodes": "{n} episodios vistos",
-    "{n} movies": "{n} películas",
-    "{n} comments": "{n} comentarios",
     "{n} updated with new data": "{n} actualizados con nuevos datos",
     "{n} already in your library": "{n} ya en tu biblioteca",
-    "{n} failed due to a server error — try re-running the import": (
-        "{n} fallaron por un error del servidor — prueba a ejecutar la importación de nuevo"
-    ),
     "Go to library": "Ir a la biblioteca",
     "Matching shows": "Emparejando series",
     "Importing episode history": "Importando el historial de episodios",
     "Matching movies": "Emparejando películas",
     "Importing comments": "Importando comentarios",
     "Importing rewatches": "Importando repeticiones",
-    "Shows": "Series",
-    "Movies": "Películas",
-    "Rewatches": "Repeticiones",
     "Couldn't match ({n})": "No se pudieron emparejar ({n})",
     "These may not be on TMDB yet, or the title didn't match closely enough. Try re-running the import later.": (
         "Puede que aún no estén en TMDB, o que el título no coincidiera lo suficiente. "
         "Prueba a repetir la importación más tarde."
-    ),
-    "{n} rewatches": "{n} repeticiones",
-    "What gets imported?": "¿Qué se importa?",
-    "Imported ({n})": "Importado ({n})",
-    "Not imported ({n})": "No importado ({n})",
-    "Watch history": "Historial de visionado",
-    "No matching feature in Renar yet": "Renar aún no tiene esta función",
-    "Can't be reconstructed from your export": "No se puede reconstruir a partir de tu exportación",
-    "Not imported by design": "No se importa a propósito",
-    "Shows you tracked, and whether each is a favorite": "Las series que seguías, y si cada una es favorita",
-    "Follow/archived status (mapped to watching / dropped)": (
-        "Estado de seguimiento/archivado (se convierte en viendo / abandonada)"
-    ),
-    'Your "watch later" list': 'Tu lista de "ver más tarde"',
-    "Show ratings": "Valoraciones de las series",
-    "Full per-episode watch history": "Historial completo de episodios vistos",
-    "Movies you watched or want to watch": "Películas que viste o quieres ver",
-    "Your show and episode comments (including replies to your own comments)": (
-        "Tus comentarios de series y episodios (incluidas las respuestas a tus propios comentarios)"
-    ),
-    "Rewatch counts, per episode": "Número de repeticiones, por episodio",
-    "Per-episode emotion reactions and star votes": "Reacciones y votos por estrellas por episodio",
-    "Renar only stores one rating per show, not one per episode": (
-        "Renar solo guarda una valoración por serie, no una por episodio"
-    ),
-    "Custom poster/fanart picks": "Carteles/fanart personalizados",
-    "Your TV Time lists": "Tus listas de TV Time",
-    "Friends and followers": "Amigos y seguidores",
-    "Badges": "Insignias",
-    "Replies to other people's comments": "Respuestas a comentarios de otras personas",
-    ("The export only contains your own comments, so a reply's original parent usually isn't available to link to"): (
-        "La exportación solo contiene tus propios comentarios, así que el comentario original al que respondías "
-        "normalmente no está disponible"
-    ),
-    "Account, device, session and login data": "Datos de cuenta, dispositivo, sesión e inicio de sesión",
-    "Not watch history, and not something we import from someone else's export": (
-        "No es historial de visionado, y no lo importamos desde la exportación de otra persona"
     ),
     # export
     "Export your data": "Exportar tus datos",
@@ -2885,22 +2682,8 @@ ES = {
         "Disponible para todas las cuentas. Se puede pedir una exportación nueva cada 7 días "
         "(1 día para premium). Premium nunca cambia si puedes exportar, solo la frecuencia y la rapidez."
     ),
-    (
-        "Download everything Renar stores about your account: profile\n"
-        "settings, your library (ratings, notes, favorites, watch\n"
-        "history), comments, and your followers/following. Available to\n"
-        "every account — premium only affects how quickly a request is\n"
-        "picked up, never whether you can export at all."
-    ): (
-        "Descarga todo lo que Renar guarda de tu cuenta: preferencias de\n"
-        "perfil, tu biblioteca (valoraciones, notas, favoritos, historial\n"
-        "de visionado), comentarios y tus seguidores/seguidos. Disponible\n"
-        "para toda cuenta — premium solo afecta a la rapidez con la que se\n"
-        "atiende una solicitud, nunca a si puedes exportar o no."
-    ),
     # import (unified: backend auto-detects the origin)
     "Restore a Renar export, or migrate from TV Time": "Restaura una exportación de Renar o migra desde TV Time",
-    "Import from:": "Importar desde:",
     "Choose export file": "Elegir archivo de exportación",
     "Restoring profile settings": "Restaurando los ajustes de perfil",
     "Importing library": "Importando la biblioteca",
@@ -2911,18 +2694,6 @@ ES = {
     "{n} entries already in your library": "{n} ya estaban en tu biblioteca",
     "{n} follows already in place": "{n} seguidos ya estaban activos",
     "{n} comments couldn't be reattached": "{n} comentarios no se pudieron reenlazar",
-    (
-        "Upload an export and Renar will recognize it automatically — no need to "
-        'pick a format yourself. Use a Renar export (.7z, from "Export your data") '
-        "to restore or migrate an account, or a TV Time GDPR export (.zip) to bring "
-        "in your shows, watch history, and comments from that app."
-    ): (
-        "Sube una exportación y Renar la reconocerá automáticamente: no hace falta "
-        "elegir el formato tú mismo. Usa una exportación de Renar (.7z, desde "
-        '"Exportar tus datos") para restaurar o migrar una cuenta, o una '
-        "exportación GDPR de TV Time (.zip) para traer tus series, historial de "
-        "visualización y comentarios desde esa aplicación."
-    ),
     "Source": "Origen",
     "Choose a source above first": "Elige primero un origen arriba",
     "{n} failed due to a server error, try re-running the import": (
@@ -2942,9 +2713,6 @@ ES = {
     "Reviewer": "Revisor",
     "Active until {date}": "Activo hasta {date}",
     "Not active": "No activo",
-    "Premium unlocks a badge next to your name, profile colors and custom posters.": (
-        "Premium desbloquea una insignia junto a tu nombre, colores de perfil y pósteres personalizados."
-    ),
     "Ask the server admin to activate premium on your account.": (
         "Pide a la administración del servidor que active premium en tu cuenta."
     ),
@@ -3007,7 +2775,6 @@ ES = {
     "Back to today": "Volver a hoy",
     # ranking, ratings, genres, premium, avatar/background pickers
     "#{rank}": "#{rank}",
-    "#{rank} of {total} · top {pct}%": "#{rank} de {total} · top {pct}%",
     "Avg {avg} · {count} rated": "Media {avg} · {count} valoradas",
     "By day of week": "Por día de la semana",
     "Could not load ranking": "No se pudo cargar la clasificación",
@@ -3043,7 +2810,6 @@ ES = {
         "Tu foto de perfil está en el círculo — arrastra para elegir qué se ve detrás"
     ),
     "of {total}": "de {total}",
-    "of {total} · top {pct}%": "de {total} · top {pct}%",
     "of {total} · {standing}": "de {total} · {standing}",
     "#{rank} of {total}": "#{rank} de {total}",
     "#{rank} of {total} · {standing}": "#{rank} de {total} · {standing}",
@@ -3073,8 +2839,6 @@ ES = {
     # home progress style
     "Home progress style": "Estilo de progreso de Inicio",
     "Colors & styles": "Colores y estilos",
-    "Progress style": "Estilo de progreso",
-    "Unlock custom colors & styles with Premium": "Desbloquea colores y estilos personalizados con Premium",
     "Unlock custom colors with Premium": "Desbloquea colores personalizados con Premium",
     "Choose how season and series progress show up on Home.": (
         "Elige cómo se muestra el progreso de temporada y serie en Inicio."
@@ -3349,13 +3113,8 @@ ES = {
     "Could not apply this theme": "No se pudo aplicar este tema",
     "Saved, but could not refresh the live theme": "Guardado, pero no se pudo actualizar el tema activo",
     "Name": "Nombre",
-    "Mode": "Modo",
     "Dark": "Oscuro",
-    "Seed color": "Color base",
-    "Seed color (#rrggbb)": "Color base (#rrggbb)",
-    "Must be #rrggbb": "Debe ser #rrggbb",
     "Fix the seed color first": "Corrige primero el color base",
-    "Accent colors (optional)": "Colores de acento (opcional)",
     "Left unset, an accent falls back to the default theme's.": (
         "Si no se define, un acento usa el del tema predeterminado."
     ),
@@ -3370,8 +3129,6 @@ ES = {
     "Sample text on this theme.": "Texto de ejemplo en este tema.",
     "Save theme": "Guardar tema",
     "Required": "Obligatorio",
-    "My custom themes": "Mis temas personalizados",
-    "Build or import a theme": "Crear o importar un tema",
     "Building custom themes is a Premium feature.": "Crear temas personalizados es una función Premium.",
     "Or enter a custom hex color": "O introduce un color hexadecimal personalizado",
     "Edit theme": "Editar tema",
@@ -3401,6 +3158,53 @@ ES = {
 }
 
 EO = {
+    "That file is empty": "Tiu dosiero estas malplena",
+    "{eps}/{total} episode · {pct}%": "{eps}/{total} epizodo · {pct}%",
+    "That was the last episode known so far": "Tio estis la lasta ĝis nun konata epizodo",
+    # library
+    "Refresh": "Reŝargi",
+    # days of the week
+    "Monday": "lundo",
+    "Tuesday": "mardo",
+    "Wednesday": "merkredo",
+    "Thursday": "ĵaŭdo",
+    "Friday": "vendredo",
+    "Saturday": "sabato",
+    "Sunday": "dimanĉo",
+    "Mon": "lun",
+    "Tue": "mar",
+    "Wed": "mer",
+    "Thu": "ĵaŭ",
+    "Fri": "ven",
+    "Sat": "sab",
+    "Sun": "dim",
+    # lists and notifications
+    "Delete all notifications?": "Ĉu forigi ĉiujn sciigojn?",
+    "Move up": "Movi supren",
+    "Move down": "Movi malsupren",
+    # comments and menus
+    "Delete this comment?": "Ĉu forigi ĉi tiun komenton?",
+    "Delete your review?": "Ĉu forigi vian recenzon?",
+    "This can't be undone.": "Tio ne estas malfarebla.",
+    "More options": "Pliaj opcioj",
+    # stats
+    "Total watch time": "Tuta spektotempo",
+    # confirmations and title screen
+    "Unmark the whole season?": "Ĉu malmarki la tutan sezonon?",
+    "Unmark the whole show?": "Ĉu malmarki la tutan serion?",
+    "Its episodes lose their watch dates, ratings and rewatches.": (
+        "Ĝiaj epizodoj perdas siajn spektodatojn, taksojn kaj rerigardojn."
+    ),
+    "Unmark": "Malmarki",
+    "{n} min": "{n} min",
+    "~{n} min/ep": "~{n} min/ep.",
+    # rewatch history
+    "Remove this rewatch?": "Ĉu forigi ĉi tiun rerigardon?",
+    # episode screen
+    "Could not load what you have watched": "Ne eblis ŝargi tion, kion vi jam spektis",
+    # sign-up verification
+    "Try again": "Provi denove",
+    "The verification took too long": "La kontrolo daŭris tro longe",
     # reviews
     "Could not load reviews": "Ne eblis ŝargi la recenzojn",
     "Edit review": "Redakti recenzon",
@@ -3449,7 +3253,6 @@ EO = {
     "No account? Register": "Ĉu sen konto? Registriĝu",
     "{n} more taps to reveal server settings": "{n} pliaj tuŝoj por montri la servilajn agordojn",
     "{n} more taps to hide server settings": "{n} pliaj tuŝoj por kaŝi la servilajn agordojn",
-    "Server address": "Servila adreso",
     "Username": "Uzantnomo",
     "Email": "Retpoŝto",
     "Password (min 8 chars)": "Pasvorto (almenaŭ 8 signoj)",
@@ -3479,6 +3282,7 @@ EO = {
     "Enter the 6-digit code": "Enigu la 6-ciferan kodon",
     "Now check your new email address for another code.": "Nun kontrolu vian novan retpoŝtadreson por alia kodo.",
     "A new code was sent to your new email address": "Nova kodo estis sendita al via nova retpoŝtadreso",
+    "Your email is changed. Log in with the new one.": "Via retpoŝtadreso estas ŝanĝita. Ensalutu per la nova.",
     "A new code has been sent": "Nova kodo estis sendita",
     "Resend code": "Resendi kodon",
     "Resend code ({seconds}s)": "Resendi kodon ({seconds}s)",
@@ -3487,8 +3291,6 @@ EO = {
     "Not {username}? Sign out": "Ne {username}? Elsaluti",
     "Confirm your email": "Konfirmu vian retpoŝton",
     "Confirm": "Konfirmi",
-    "Please confirm your email address": "Bonvolu konfirmi vian retpoŝtadreson",
-    "Confirm now": "Konfirmi nun",
     "We sent a code to {email}": "Ni sendis kodon al {email}",
     "This code is no longer valid. Send a new one below.": ("Ĉi tiu kodo ne plu validas. Sendu novan malsupre."),
     "Request a new code below to confirm your email.": ("Petu novan kodon malsupre por konfirmi vian retpoŝtadreson."),
@@ -3542,8 +3344,6 @@ EO = {
     "paused": "paŭzigis",
     "finished": "finis",
     "dropped": "forlasis",
-    "wants to read": "volas legi",
-    "is reading": "legas",
     # show production status
     "Airing": "Elsendata",
     "Ended": "Finiĝinta",
@@ -3562,10 +3362,6 @@ EO = {
     "Films": "Filmoj",
     "TV Shows": "Serioj",
     "Status": "Stato",
-    "Rating": "Takso",
-    "Notes": "Notoj",
-    "Title": "Titolo",
-    "Year": "Jaro",
     "Notifications": "Sciigoj",
     # library
     "Search your library…": "Serĉu en via biblioteko…",
@@ -3579,29 +3375,15 @@ EO = {
     "Clear filters": "Forigi filtrilojn",
     "Clear search": "Forigi serĉon",
     'Search Explore for "{query}"': 'Serĉi "{query}" en Esplori',
-    "From Explore": "El Esplori",
-    "No matches on Explore either": "Ankaŭ neniuj rezultoj en Esplori",
-    "Already added": "Jam aldonita",
-    "{eps}/{total} eps": "{eps}/{total} ep.",
-    "{eps} eps": "{eps} ep.",
     "Favorite": "Ŝatata",
     "Unfavorite": "Forigi el ŝatataj",
     "Edit": "Redakti",
     "Open link": "Malfermi ligilon",
-    "{views} views": "{views} spektoj",
-    "Back to channel search": "Reveni al kanal-serĉo",
     "Already in your library": "Jam en via biblioteko",
-    "Could not load trending channels": "Ne eblis ŝargi la furorajn kanalojn",
-    'No channels found for "{query}"': 'Neniuj kanaloj trovitaj por "{query}"',
-    "No videos found on this channel": "Neniuj video trovitaj en ĉi tiu kanalo",
-    "Load more": "Ŝargi pli",
     "Delete": "Forigi",
     "Watched next episode": "Spektis la sekvan epizodon",
-    'Delete "{title}"?': 'Ĉu forigi "{title}"?',
-    'Edit "{title}"': 'Redakti "{title}"',
     "Episodes watched": "Spektitaj epizodoj",
     "Show favorites only": "Montri nur ŝatatajn",
-    "Refresh": "Aktualigi",
     # explore
     'Added "{title}" to your library': '"{title}" aldonita al via biblioteko',
     "Add to library": "Aldoni al la biblioteko",
@@ -3633,9 +3415,6 @@ EO = {
     "Shows completed": "Finitaj serioj",
     "Watching now": "Nun spektataj",
     "Avg rating": "Meza takso",
-    "Pages read": "Legitaj paĝoj",
-    "Favorites": "Ŝatataj",
-    "Total saved": "Entute konservitaj",
     "Activity": "Agado",
     "Eps · 7 days": "Ep. · 7 tagoj",
     "Eps · 30 days": "Ep. · 30 tagoj",
@@ -3643,15 +3422,10 @@ EO = {
     "Longest streak": "Plej longa sinsekvo",
     "Most active day: {day}": "Plej aktiva tago: {day}",
     "Most watched shows": "Plej spektataj serioj",
-    "{episodes} episodes · {time}": "{episodes} epizodoj · {time}",
-    "Your ratings": "Viaj taksoj",
-    "Top genres": "Ĉefaj ĝenroj",
     # title & episode pages
     "Details": "Detaloj",
-    "Your grade {rating}/100": "Via noto {rating}/100",
     "Episodes {avg}/100 ({n} rated)": "Epizodoj {avg}/100 ({n} taksitaj)",
     "Combined: {score}": "Kombinita: {score}",
-    "Rewatched {n}×": "Respektita {n}×",
     'Marked "{title}" as rewatched': '"{title}" markita kiel respektita',
     "Tap to log a rewatch · long-press to see/remove past rewatches": (
         "Tuŝu por registri rerigardon · premu longe por vidi/forigi pasintajn rerigardojn"
@@ -3675,17 +3449,14 @@ EO = {
     "Season": "Sezono",
     "{name} · {n} eps": "{name} · {n} ep.",
     "{n} episodes": "{n} epizodoj",
+    "1 episode": "1 epizodo",
+    "1 season": "1 sezono",
     "Could not load episodes": "Ne eblis ŝargi la epizodojn",
     "Mark watched": "Marki kiel spektita",
-    "Mark unwatched": "Marki kiel nespektita",
     "Tap to unmark · long-press to log a rewatch": "Tuŝu por malmarki · premu longe por registri rerigardon",
     "Tap to undo last rewatch · long-press to log another": (
         "Tuŝu por malfari la lastan rerigardon · premu longe por registri alian"
     ),
-    "Tap to log a rewatch · long-press to undo the last one": (
-        "Tuŝu por registri rerigardon · premu longe por malfari la lastan"
-    ),
-    'Undid the last rewatch of "{title}"': 'La lasta rerigardo de "{title}" estis malfarita',
     "Rate": "Taksi",
     "Rating removed": "Takso forigita",
     "Your rating": "Via takso",
@@ -3718,13 +3489,10 @@ EO = {
     "Cast & crew": "Aktoraro kaj skipo",
     "Director": "Reĝisoro",
     "Creator": "Kreinto",
-    "Directed by": "Reĝisorita de",
     "Created by": "Kreita de",
     "Comments": "Komentoj",
     "{eps}/{total} episodes · {pct}%": "{eps}/{total} epizodoj · {pct}%",
     "Could not load this title": "Ne eblis ŝargi ĉi tiun titolon",
-    "{pages} pages": "{pages} paĝoj",
-    "{seasons} seasons · {episodes} episodes": "{seasons} sezonoj · {episodes} epizodoj",
     "{seasons} seasons": "{seasons} sezonoj",
     "{start}–present": "{start}–nun",
     "{count} ratings": "{count} taksoj",
@@ -3850,8 +3618,6 @@ EO = {
     "Edit profile": "Redakti profilon",
     "Name, email and photo": "Nomo, retpoŝto kaj foto",
     "Change password": "Ŝanĝi pasvorton",
-    "Import from TV Time": "Importi el TV Time",
-    "Upload your GDPR export zip": "Alŝutu vian GDPR-eksportan zip-dosieron",
     "Activity feed": "Aktivaĵa fluo",
     "Appearance": "Aspekto",
     "Theme": "Etoso",
@@ -3895,92 +3661,43 @@ EO = {
     'Type "{username}" to confirm': 'Tajpu "{username}" por konfirmi',
     "Username does not match": "La uzantnomo ne kongruas",
     "Delete account?": "Ĉu forigi la konton?",
-    ("This permanently removes your account, library, episode history, comments and follows. There is no undo."): (
-        "Ĉi tio porĉiame forigas vian konton, bibliotekon, epizodan historion, komentojn kaj sekvojn. Ne eblas malfari."
+    (
+        "Your account, library, episode history, comments and follows will be deleted "
+        "after a waiting period. Until it ends, you can cancel from your profile."
+    ): (
+        "Viaj konto, biblioteko, epizoda historio, komentoj kaj sekvoj estos forigitaj post "
+        "atendoperiodo. Ĝis ĝia fino vi povas nuligi tion en via profilo."
     ),
     "Delete forever": "Forigi por ĉiam",
     "Profile saved": "Profilo konservita",
+    "Your email changes to {email} once you enter the codes we sent.": (
+        "Via retpoŝto ŝanĝiĝas al {email}, kiam vi enigos la kodojn, kiujn ni sendis."
+    ),
+    "Enter the code": "Enigi la kodon",
+    "Cancel the change": "Nuligi la ŝanĝon",
+    "Email change cancelled": "Ŝanĝo de retpoŝto nuligita",
+    "Your email change to {email} isn't confirmed yet. Until then you keep using your current one.": (
+        "La ŝanĝo de via retpoŝto al {email} ankoraŭ ne estas konfirmita. Ĝis tiam vi uzas la nunan."
+    ),
     "Profile settings": "Profilaj agordoj",
     "Save changes": "Konservi ŝanĝojn",
-    "Change photo": "Ŝanĝi foton",
     "Delete account…": "Forigi konton…",
     # import
     "Import": "Importi",
-    "Migrate from TV Time": "Migri el TV Time",
-    (
-        "Upload the GDPR export zip you downloaded from TV Time.\n"
-        "Your shows, full episode history, movies, favorites,\n"
-        "ratings, comments and rewatches will be matched and\n"
-        "added to your library. Already-saved titles are skipped, so re-running is safe."
-    ): (
-        "Alŝutu la GDPR-eksportan zip-dosieron elŝutitan el TV Time.\n"
-        "Viaj serioj, la kompleta epizoda historio, filmoj, ŝatataĵoj,\n"
-        "taksoj, komentoj kaj rerigardoj estos kongruigitaj kaj\n"
-        "aldonitaj al via biblioteko. Jam konservitaj titoloj estas preterlasitaj: ripeti estas sekure."
-    ),
-    "Choose TV Time zip": "Elekti TV Time-zip-dosieron",
     "Overall progress": "Ĝenerala progreso",
     "Import failed: {error}": "Importo malsukcesis: {error}",
-    "Import complete ✓": "Importo finita ✓",
     "Import complete": "Importo kompletita",
-    "{n} shows": "{n} serioj",
-    "{n} watched episodes": "{n} spektitaj epizodoj",
-    "{n} movies": "{n} filmoj",
-    "{n} comments": "{n} komentoj",
     "{n} updated with new data": "{n} ĝisdatigitaj kun novaj datumoj",
     "{n} already in your library": "{n} jam en via biblioteko",
-    "{n} failed due to a server error — try re-running the import": (
-        "{n} malsukcesis pro servila eraro — provu reruli la importon"
-    ),
     "Go to library": "Iri al la biblioteko",
     "Matching shows": "Kongruigante seriojn",
     "Importing episode history": "Importante epizodan historion",
     "Matching movies": "Kongruigante filmojn",
     "Importing comments": "Importante komentojn",
     "Importing rewatches": "Importante rerigardojn",
-    "Shows": "Serioj",
-    "Movies": "Filmoj",
-    "Rewatches": "Rerigardoj",
     "Couldn't match ({n})": "Ne eblis kongrui ({n})",
     "These may not be on TMDB yet, or the title didn't match closely enough. Try re-running the import later.": (
         "Eblas, ke ili ankoraŭ ne estas en TMDB, aŭ ke la titolo ne sufiĉe kongruis. Provu ree ruli la importon poste."
-    ),
-    "{n} rewatches": "{n} rerigardoj",
-    "What gets imported?": "Kio estas importata?",
-    "Imported ({n})": "Importata ({n})",
-    "Not imported ({n})": "Ne importata ({n})",
-    "Watch history": "Spekta historio",
-    "No matching feature in Renar yet": "Renar ankoraŭ ne havas ĉi tiun funkcion",
-    "Can't be reconstructed from your export": "Ne rekonstrueblas el via eksporto",
-    "Not imported by design": "Intence ne importata",
-    "Shows you tracked, and whether each is a favorite": "La serioj, kiujn vi spuris, kaj ĉu ĉiu estas ŝatataĵo",
-    "Follow/archived status (mapped to watching / dropped)": (
-        "Sekva/arkivita stato (konvertita al spektante / forlasita)"
-    ),
-    'Your "watch later" list': 'Via listo "spekti poste"',
-    "Show ratings": "Taksoj de serioj",
-    "Full per-episode watch history": "Kompleta epizoda spekta historio",
-    "Movies you watched or want to watch": "Filmoj, kiujn vi spektis aŭ volas spekti",
-    "Your show and episode comments (including replies to your own comments)": (
-        "Viaj komentoj pri serioj kaj epizodoj (inkluzive de respondoj al viaj propraj komentoj)"
-    ),
-    "Rewatch counts, per episode": "Nombro da rerigardoj, po epizodo",
-    "Per-episode emotion reactions and star votes": "Emociaj reagoj kaj stelaj voĉdonoj po epizodo",
-    "Renar only stores one rating per show, not one per episode": (
-        "Renar konservas nur unu takson po serio, ne unu po epizodo"
-    ),
-    "Custom poster/fanart picks": "Propraj afiŝoj/fanartaj bildoj",
-    "Your TV Time lists": "Viaj listoj de TV Time",
-    "Friends and followers": "Amikoj kaj sekvantoj",
-    "Badges": "Insignoj",
-    "Replies to other people's comments": "Respondoj al komentoj de aliaj homoj",
-    ("The export only contains your own comments, so a reply's original parent usually isn't available to link to"): (
-        "La eksporto enhavas nur viajn proprajn komentojn, do la originala komento, al kiu vi respondis, "
-        "kutime ne disponeblas"
-    ),
-    "Account, device, session and login data": "Datumoj pri konto, aparato, seanco kaj ensaluto",
-    "Not watch history, and not something we import from someone else's export": (
-        "Tio ne estas spekta historio, kaj ni ne importas ĝin el la eksporto de iu alia"
     ),
     # export
     "Export your data": "Eksportu viajn datumojn",
@@ -4006,22 +3723,8 @@ EO = {
         "Disponebla por ĉiu konto. Nova eksporto povas esti petita ĉiujn 7 tagojn "
         "(1 tagon por altkvalitkontoj). Altkvalitkonto neniam ŝanĝas ĉu vi povas eksporti, nur kiom ofte kaj rapide."
     ),
-    (
-        "Download everything Renar stores about your account: profile\n"
-        "settings, your library (ratings, notes, favorites, watch\n"
-        "history), comments, and your followers/following. Available to\n"
-        "every account — premium only affects how quickly a request is\n"
-        "picked up, never whether you can export at all."
-    ): (
-        "Elŝutu ĉion, kion Renar konservas pri via konto: profilaj agordoj,\n"
-        "via biblioteko (taksoj, notoj, favoritaj, spekta historio),\n"
-        "komentoj, kaj viaj sekvantoj/sekvatoj. Disponebla por ĉiu konto —\n"
-        "premio nur influas kiom rapide peto estas traktata, neniam ĉu vi\n"
-        "povas eksporti aŭ ne."
-    ),
     # import (unified: backend auto-detects the origin)
     "Restore a Renar export, or migrate from TV Time": "Restarigu eksportaĵon de Renar, aŭ migru el TV Time",
-    "Import from:": "Importi de:",
     "Choose export file": "Elekti eksportan dosieron",
     "Restoring profile settings": "Restarigante profilajn agordojn",
     "Importing library": "Importante la bibliotekon",
@@ -4032,17 +3735,6 @@ EO = {
     "{n} entries already in your library": "{n} jam estis en via biblioteko",
     "{n} follows already in place": "{n} sekvatoj jam estis aktivaj",
     "{n} comments couldn't be reattached": "{n} komentoj ne povis esti rekunligitaj",
-    (
-        "Upload an export and Renar will recognize it automatically — no need to "
-        'pick a format yourself. Use a Renar export (.7z, from "Export your data") '
-        "to restore or migrate an account, or a TV Time GDPR export (.zip) to bring "
-        "in your shows, watch history, and comments from that app."
-    ): (
-        "Alŝutu eksportaĵon kaj Renar rekonos ĝin aŭtomate: vi ne devas mem elekti "
-        'la formaton. Uzu eksportaĵon de Renar (.7z, de "Eksportu viajn datumojn") '
-        "por restarigi aŭ migri konton, aŭ GDPR-eksportaĵon de TV Time (.zip) por "
-        "alporti viajn spektaĵojn, spektohistorion kaj komentojn de tiu aplikaĵo."
-    ),
     "Source": "Fonto",
     "Choose a source above first": "Unue elektu fonton supre",
     "{n} failed due to a server error, try re-running the import": (
@@ -4062,9 +3754,6 @@ EO = {
     "Reviewer": "Recenzanto",
     "Active until {date}": "Aktiva ĝis {date}",
     "Not active": "Ne aktiva",
-    "Premium unlocks a badge next to your name, profile colors and custom posters.": (
-        "Altkvalita konto malŝlosas insignon apud via nomo, profilkolorojn kaj proprajn afiŝojn."
-    ),
     "Ask the server admin to activate premium on your account.": (
         "Petu la serviladministranton aktivigi altkvalitan konton por vi."
     ),
@@ -4125,7 +3814,6 @@ EO = {
     "Back to today": "Reen al hodiaŭ",
     # ranking, ratings, genres, premium, avatar/background pickers
     "#{rank}": "#{rank}",
-    "#{rank} of {total} · top {pct}%": "#{rank} el {total} · supraj {pct}%",
     "Avg {avg} · {count} rated": "Meznombro {avg} · {count} taksitaj",
     "By day of week": "Laŭ tago de semajno",
     "Could not load ranking": "Ne eblis ŝargi la rangon",
@@ -4161,7 +3849,6 @@ EO = {
         "Via profila foto estas en la cirklo — trenu por elekti kio montriĝas malantaŭe"
     ),
     "of {total}": "el {total}",
-    "of {total} · top {pct}%": "el {total} · supraj {pct}%",
     "of {total} · {standing}": "el {total} · {standing}",
     "#{rank} of {total}": "#{rank} el {total}",
     "#{rank} of {total} · {standing}": "#{rank} el {total} · {standing}",
@@ -4191,8 +3878,6 @@ EO = {
     # home progress style
     "Home progress style": "Stilo de progreso de Hejmo",
     "Colors & styles": "Koloroj kaj stiloj",
-    "Progress style": "Stilo de progreso",
-    "Unlock custom colors & styles with Premium": "Malŝlosu proprajn kolorojn kaj stilojn per Premio",
     "Unlock custom colors with Premium": "Malŝlosu proprajn kolorojn per Premio",
     "Choose how season and series progress show up on Home.": (
         "Elektu kiel montriĝas la progreson de sezono kaj serio en Hejmo."
@@ -4461,13 +4146,8 @@ EO = {
     "Could not apply this theme": "Ne eblis apliki ĉi tiun etoson",
     "Saved, but could not refresh the live theme": "Konservita, sed ne eblis aktualigi la vivan etoson",
     "Name": "Nomo",
-    "Mode": "Reĝimo",
     "Dark": "Malluma",
-    "Seed color": "Baza koloro",
-    "Seed color (#rrggbb)": "Baza koloro (#rrggbb)",
-    "Must be #rrggbb": "Devas esti #rrggbb",
     "Fix the seed color first": "Unue korektu la bazan koloron",
-    "Accent colors (optional)": "Emfazkoloroj (nedeviga)",
     "Left unset, an accent falls back to the default theme's.": (
         "Se ne agordita, emfazkoloro uzas tiun de la defaŭlta etoso."
     ),
@@ -4482,8 +4162,6 @@ EO = {
     "Sample text on this theme.": "Ekzempla teksto en ĉi tiu etoso.",
     "Save theme": "Konservi etoson",
     "Required": "Deviga",
-    "My custom themes": "Miaj propraj etosoj",
-    "Build or import a theme": "Krei aŭ importi etoson",
     "Building custom themes is a Premium feature.": "Krei proprajn etosojn estas Premium-eblo.",
     "Or enter a custom hex color": "Aŭ enigu propran deksesuman koloron",
     "Edit theme": "Redakti etoson",

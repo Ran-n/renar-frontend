@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.653291
-Revised: 2026/11/24 09:15:47.904001
+Revised: 2026/11/25 13:49:55.631539
 
 Runs the frontend as a FastAPI/uvicorn web server directly, instead of
 `flet run --web` shelling out to the Flet CLI's own web-server subprocess.
@@ -66,7 +66,9 @@ def run() -> None:
     from main import main as flet_main
 
     import branding
+    import web_disconnect
 
+    web_disconnect.install()
     port = int(os.environ.get("RENAR_FRONTEND_PORT", DEFAULT_PORT))
     host = os.environ.get("FLET_SERVER_IP", "0.0.0.0")
 

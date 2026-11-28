@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/11/22 01:52:34.059012
+Revised: 2026/11/25 15:03:09.014156
 
 Login and registration views.
 """
@@ -17,9 +17,11 @@ import flet_secure_storage as fss
 from api_client import ApiClient, ApiError, log_api_failure
 from branding import animated_logo, drawing_logo, primary_button
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
+from views.auth.confirm_code import normalized, stamp_code_sent
 from views.auth.consent_field import ConsentField
+from views.auth.current_account import outdate_answers, refresh_account
 from views.auth.turnstile_field import TurnstileField
-from views.ui import make_notifier, set_email_confirm_pending, set_field_error
+from views.ui import close_dialog, make_notifier, set_field_error
 
 _log = logging.getLogger(__name__)
 
@@ -39,11 +41,12 @@ def _save_draft(page: ft.Page, key: str, value: str) -> None:
     draft[key] = value
 
 
-def _set_confirm_reason(page: ft.Page, reason: str) -> None:
-    # confirm_email_view reads this to tell an account-just-created user
-    # apart from one whose login grace period already expired — the two
-    # need different framing (see confirm_email_view.py's ACCOUNT_STATE_TEXT).
-    _save_draft(page, "confirm_reason", reason)
+def _open_confirm_email(page: ft.Page, **draft: str) -> None:
+    """Open the code screen without a session, so with the credentials:
+    /auth/confirm-email is credential-based, not token-based (registering
+    doesn't log in, and a blocked login gives no token)."""
+    page._auth_draft = draft
+    page.navigate("/confirm-email")
 
 
 def _secret_server_field(page: ft.Page, api: ApiClient) -> tuple[ft.TextField, callable, callable]:
@@ -53,6 +56,9 @@ def _secret_server_field(page: ft.Page, api: ApiClient) -> tuple[ft.TextField, c
     visible toggle button. Unlike Android's developer-options easter egg,
     there's no "you are now a developer" reveal message — just a quiet
     countdown hint for the last few taps.
+
+    On web neither does anything: there the calls come from this server, so
+    the field would let any visitor point it at any address it can reach.
 
     Returns (server_field, name_tapped, apply_server) for the caller to wire
     into its own layout/gesture detector/submit flow.
@@ -76,6 +82,8 @@ def _secret_server_field(page: ft.Page, api: ApiClient) -> tuple[ft.TextField, c
     _secret_tap_state = {"count": 0, "last": 0.0}
 
     def name_tapped(e):
+        if page.web:
+            return
         now = time.monotonic()
         if now - _secret_tap_state["last"] > _SECRET_TAP_WINDOW:
             _secret_tap_state["count"] = 0
@@ -99,7 +107,7 @@ def _secret_server_field(page: ft.Page, api: ApiClient) -> tuple[ft.TextField, c
 
     async def apply_server():
         url = (server_field.value or "").strip()
-        if url and url != api.base_url:
+        if url and url != api.base_url and not page.web:
             api.set_base_url(url)
             await ft.SharedPreferences().set("renar.server", api.base_url)
 
@@ -114,15 +122,15 @@ def _language_selector(page: ft.Page) -> ft.Control:
     _ = tr(page)
     current = get_lang(page)
 
-    async def choose(code: str):
-        page.pop_dialog()
+    async def choose(dialog: ft.AlertDialog, code: str):
+        close_dialog(page, dialog)
         if code != current:
             await apply_lang(page, code)
             reload = getattr(page, "reload_views", None)
             if reload:
                 reload()
 
-    def lang_row(code: str, name: str) -> ft.Control:
+    def lang_row(dialog: ft.AlertDialog, code: str, name: str) -> ft.Control:
         selected = code == current
         return ft.Container(
             content=ft.Row(
@@ -139,7 +147,7 @@ def _language_selector(page: ft.Page) -> ft.Control:
                 ],
                 spacing=14,
             ),
-            on_click=lambda e, c=code: page.run_task(choose, c),
+            on_click=lambda e, c=code: page.run_task(choose, dialog, c),
             ink=True,
             border_radius=8,
             padding=ft.Padding(left=8, right=8, top=10, bottom=10),
@@ -153,19 +161,19 @@ def _language_selector(page: ft.Page) -> ft.Control:
                     ft.IconButton(
                         ft.Icons.CLOSE,
                         tooltip=_("Close"),
-                        on_click=lambda e: page.pop_dialog(),
+                        on_click=lambda e: close_dialog(page, dialog),
                         icon_size=18,
                         style=ft.ButtonStyle(padding=0),
                     ),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             ),
-            content=ft.Column(
-                [lang_row(code, name) for code, name in LANGUAGES.items()],
-                tight=True,
-                width=300,
-                spacing=2,
-            ),
+        )
+        dialog.content = ft.Column(
+            [lang_row(dialog, code, name) for code, name in LANGUAGES.items()],
+            tight=True,
+            width=300,
+            spacing=2,
         )
         page.show_dialog(dialog)
 
@@ -186,8 +194,9 @@ async def complete_login(page: ft.Page, api: ApiClient) -> None:
     post-confirm login (see views/auth/confirm_email_view.py) — both reach
     this the same way, an authenticated token in hand with nowhere to go
     yet."""
+    outdate_answers(page)
     await fss.SecureStorage().set("renar.token", api.token)
-    user = await asyncio.to_thread(api.me)
+    user = await asyncio.to_thread(refresh_account, page, api)
     # whatever language was picked (or left default) on the pre-login screens
     # wins and becomes the account's language on any device, not just
     # whatever was last saved server-side
@@ -199,35 +208,6 @@ async def complete_login(page: ft.Page, api: ApiClient) -> None:
             log_api_failure(_log, "could not sync selected language to backend")
     await apply_lang(page, selected_lang, api.user_id)
     set_show_original_titles(page, bool(user.get("show_original_titles", False)))
-    if not user.get("email_confirmed", True):
-        # still inside the login grace period (routers/auth.py's login would
-        # have 403'd otherwise) — a soft nudge, not a block. The action
-        # re-navigates through /confirm-email, which needs the draft's
-        # username/password — grab _ and clear the draft after, not before.
-        username_for_confirm = getattr(page, "_auth_draft", {}).get("username", "")
-        password_for_confirm = getattr(page, "_auth_draft", {}).get("password", "")
-        # confirm_email_view stamps this on its own draft whenever it sends a
-        # code, so a code sent on an earlier visit stays valid across this
-        # function's own draft reset below — e.g. session mode's back button
-        # is complete_login itself, so "send code, go back" re-enters here
-        # and would otherwise wipe the stamp before the user gets a chance to
-        # click the banner back to /confirm-email.
-        code_sent_at_for_confirm = getattr(page, "_auth_draft", {}).get("code_sent_at")
-
-        email_for_confirm = user.get("email", "")
-
-        def _go_confirm(e):
-            page._auth_draft = {
-                "username": username_for_confirm,
-                "password": password_for_confirm,
-                "email": email_for_confirm,
-                "confirm_reason": "login_reminder",
-                "code_sent_at": code_sent_at_for_confirm,
-                "grace_days_remaining": user.get("grace_days_remaining"),
-            }
-            page.navigate("/confirm-email")
-
-        set_email_confirm_pending(page, _go_confirm)
     page._auth_draft = {}
     if user.get("has_seen_welcome", False):
         page.navigate("/home" if user.get("home_on_launch", True) else "/library")
@@ -282,11 +262,17 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if err.detail == "email_not_confirmed":
                 # the grace period expired — the account can't get a token
-                # at all until it confirms; the draft still has username/
-                # password, which confirm_email_view reads (and needs, since
-                # /auth/confirm-email is credential- not token-based).
-                _set_confirm_reason(page, "login_blocked")
-                page.navigate("/confirm-email")
+                # at all until it confirms. Its address is only known if it
+                # is what was typed: one left over from the register form
+                # can be another account's.
+                typed = username.value.strip()
+                _open_confirm_email(
+                    page,
+                    confirm_reason="login_blocked",
+                    username=typed,
+                    password=password.value,
+                    email=typed if "@" in typed else "",
+                )
             elif err.status_code == 429:
                 set_field_error(page, error_text, _("Too many attempts — please wait a moment and try again"))
             elif err.status_code == 403:
@@ -348,11 +334,14 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
     return ft.View(
         route="/login",
         controls=[
-            ft.Stack(
-                [
-                    ft.Container(content=form, expand=True, alignment=ft.Alignment.CENTER),
-                    ft.Container(content=_language_selector(page), top=12, right=12),
-                ],
+            ft.SafeArea(
+                ft.Stack(
+                    [
+                        ft.Container(content=form, expand=True, alignment=ft.Alignment.CENTER),
+                        ft.Container(content=_language_selector(page), top=12, right=12),
+                    ],
+                    expand=True,
+                ),
                 expand=True,
             ),
         ],
@@ -488,13 +477,15 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
                 consent.accepted,
             )
             if reg_state["email_confirmation_enabled"]:
-                # username/email/password are already in page._auth_draft
-                # (each field's on_change saves it) — confirm_email_view
-                # reads them from there, since /auth/confirm-email is
-                # credential-based, not token-based (there's no token yet:
-                # register doesn't log in).
-                _set_confirm_reason(page, "register")
-                page.navigate("/confirm-email")
+                # creating the account sent its code
+                stamp_code_sent(page, email.value)
+                _open_confirm_email(
+                    page,
+                    confirm_reason="register",
+                    username=username.value.strip(),
+                    password=password.value,
+                    email=normalized(email.value),
+                )
             else:
                 # admin has the feature off (site_settings.email_confirmation_enabled)
                 # — the account came back already confirmed, no code was
@@ -503,9 +494,11 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
                 await complete_login(page, api)
         except ApiError as err:
             set_field_error(page, error_text, err.detail)
+            await turnstile.renew()
         except Exception:
             log_api_failure(_log, "register request failed")
             set_field_error(page, error_text, _("Cannot reach server — is the backend running?"))
+            await turnstile.renew()
         finally:
             set_busy(False)
 
@@ -538,11 +531,14 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
     return ft.View(
         route="/register",
         controls=[
-            ft.Stack(
-                [
-                    ft.Container(content=form, expand=True, alignment=ft.Alignment.CENTER),
-                    ft.Container(content=_language_selector(page), top=12, right=12),
-                ],
+            ft.SafeArea(
+                ft.Stack(
+                    [
+                        ft.Container(content=form, expand=True, alignment=ft.Alignment.CENTER),
+                        ft.Container(content=_language_selector(page), top=12, right=12),
+                    ],
+                    expand=True,
+                ),
                 expand=True,
             ),
         ],

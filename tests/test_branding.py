@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/11/23 15:27:09.309161
+Revised: 2026/11/25 09:21:23.093229
 
 Tests for branding/__init__.py: logo variants, badges, avatar, username
 controls, animated logo inner classes, and interactive-mark gesture
@@ -667,3 +667,40 @@ class TestUsernameControls:
     def test_expand_sets_text_expand(self):
         controls = branding.username_controls(self._user(), expand=True)
         assert controls[0].expand is True
+
+
+class TestColorsThatCouldVanish:
+    @pytest.mark.parametrize("color", ["#0a0012", "#1a0000", "#fff5f5", "#f0f0ff"])
+    def test_near_black_and_near_white_of_any_hue_need_the_halo(self, color):
+        # saturation alone called them colors: full saturation, no contrast
+        assert branding.needs_halo(color) is True
+
+    @pytest.mark.parametrize("color", ["#d65d0e", "#0090ff", "#46a758", "#8b0000"])
+    def test_a_readable_color_does_not(self, color):
+        assert branding.needs_halo(color) is False
+
+    @pytest.mark.parametrize("color", ["#ffffff", "#000000", "#808080"])
+    def test_a_neutral_ring_is_outlined(self, color):
+        ring = branding.avatar({"username": "x", "ring_color": color}, 20)
+        assert "onsurface" in ring.shadow.color.lower()
+
+    def test_a_colored_ring_is_not(self):
+        assert branding.avatar({"username": "x", "ring_color": "#ff0000"}, 20).shadow is None
+
+
+class TestFramesOfOneLook:
+    @pytest.mark.parametrize(
+        ("mode", "wanted"),
+        [(ft.ThemeMode.LIGHT, "DRAW_LOGO_FRAMES_LIGHT"), (ft.ThemeMode.DARK, "DRAW_LOGO_FRAMES")],
+    )
+    def test_only_the_shown_look_is_loaded(self, mode, wanted):
+        # the home button of every tab loaded both, a few MB each
+        loaded = []
+        with patch.object(branding, "_frames", side_effect=lambda name: loaded.append(name) or [("src", 1)]):
+            assert branding.draw_frames_for(SimpleNamespace(theme_mode=mode)) == [("src", 1)]
+        assert loaded == [wanted]
+
+    def test_a_missing_light_set_falls_back_to_the_dark_one(self):
+        page = SimpleNamespace(theme_mode=ft.ThemeMode.LIGHT)
+        with patch.object(branding, "_frames", side_effect=lambda name: None if "LIGHT" in name else [("d", 1)]):
+            assert branding.draw_frames_for(page) == [("d", 1)]

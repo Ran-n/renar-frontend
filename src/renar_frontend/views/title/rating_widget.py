@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/03 00:00:00.000000
-Revised: 2026/11/14 22:43:31.091186
+Revised: 2026/11/25 09:42:32.591973
 
 Shared rating gauge controls: draggable semicircle gauge (input) and compact
 read-only arc badges (display).
@@ -165,6 +165,21 @@ def build_rating_gauge(page: ft.Page, initial_value: int | None, on_change) -> f
         value_field.value = str(state["value"])
         value_field.update()
 
+    def track_typing(e: ft.ControlEvent) -> None:
+        """Follow the number as it is typed: where the keyboard never takes
+        the focus away, Save is tapped with neither a blur nor a submit, and
+        the typed rating was lost. The text stays as typed until then."""
+        raw = (e.control.value or "").strip()
+        if not raw.isdigit():
+            return
+        typed = max(1, min(100, int(raw)))
+        if typed == state["value"]:
+            return
+        state["value"] = typed
+        on_change(typed)
+        arc_canvas.shapes = _arc_shapes(CX, CY, R, TRACK_W, typed, with_handle=True, handle_r=HANDLE_R)
+        arc_canvas.update()
+
     value_field = ft.TextField(
         value=str(state["value"]),
         text_align=ft.TextAlign.CENTER,
@@ -176,6 +191,7 @@ def build_rating_gauge(page: ft.Page, initial_value: int | None, on_change) -> f
         text_style=ft.TextStyle(size=42, weight=ft.FontWeight.BOLD, color=ft.Colors.PRIMARY),
         cursor_color=ft.Colors.PRIMARY,
         width=110,
+        on_change=track_typing,
         on_submit=apply_typed,
         on_blur=apply_typed,
     )

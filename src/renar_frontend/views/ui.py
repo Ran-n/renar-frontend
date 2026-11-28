@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/11/15 14:45:00.665722
+Revised: 2026/11/25 14:05:22.017739
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -12,13 +12,16 @@ import asyncio
 import logging
 import re
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import ApiClient, ApiError, StaleSessionError, log_api_failure
 from i18n import tr
 from image_disk_cache import cached_path, warm
+from views.auth.current_account import awaits_confirmation, open_confirm_email
+from views.file_intake import FileIntake
 from views.lazy_list import update_with_row
 
 _log = logging.getLogger(__name__)
@@ -29,49 +32,13 @@ UPLOAD_DIR.mkdir(exist_ok=True)  # flet won't create it, and uploads fail withou
 
 def image_file_picker(page: ft.Page, on_bytes: Callable[[bytes], None], set_status: Callable[..., None], _) -> Callable:
     """FilePicker wired for a single image file; returns the async pick()
-    entry point. Desktop reads the file directly; web uploads through the
-    flet server first (browsers cannot hand over a path). Shared by the
-    avatar picker and the premium custom-poster picker."""
-
-    def on_upload(e: ft.FilePickerUploadEvent):
-        if e.error:
-            # Flet's own English text: for the log, not for the screen
-            _log.warning("image upload failed: %s", e.error)
-            set_status(_("Upload failed"), error=True)
-            return
-        if e.progress == 1:
-            path = UPLOAD_DIR / e.file_name
-            try:
-                on_bytes(path.read_bytes())
-            except OSError:
-                _log.warning("could not read uploaded file %s", path, exc_info=True)
-                set_status(_("Could not read that file"), error=True)
-            finally:
-                try:
-                    path.unlink()
-                except OSError:
-                    _log.warning("could not delete uploaded temp file %s", path, exc_info=True)
-
-    picker = ft.FilePicker(on_upload=on_upload)
+    entry point. Shared by the avatar picker and the premium custom-poster
+    picker. `on_bytes` runs on a worker thread (see FileIntake)."""
+    intake = FileIntake(page, UPLOAD_DIR, lambda data, name: on_bytes(data), set_status)
 
     async def pick(e=None):
-        files = await picker.pick_files(allow_multiple=False, allowed_extensions=["png", "jpg", "jpeg", "webp"])
-        if not files:
+        if not await intake.pick(["png", "jpg", "jpeg", "webp"]):
             set_status(_("No file selected"))
-            return
-        f = files[0]
-        if f.path:  # desktop
-            try:
-                on_bytes(Path(f.path).read_bytes())
-            except OSError:
-                set_status(_("Could not read that file"), error=True)
-        else:  # web: upload to the flet server first
-            set_status(_("Uploading…"))
-            try:
-                await picker.upload([ft.FilePickerUploadFile(upload_url=page.get_upload_url(f.name, 600), name=f.name)])
-            except Exception:
-                _log.warning("could not upload %s", f.name, exc_info=True)
-                set_status(_("Upload failed"), error=True)
 
     return pick
 
@@ -98,10 +65,13 @@ def handle_401(page: ft.Page, api: ApiClient, err: ApiError) -> bool:
     """Expired/invalid session: drop the token and bounce to /login.
 
     Returns True when the error was a 401 and was handled — the caller
-    should simply return; any other ApiError is the caller's to render.
+    should simply return; any other ApiError is the caller's to render. Also
+    True for the answer to a request of a session that already ended: nothing
+    on the screen of the next one should show it.
     """
+    if isinstance(err, StaleSessionError):
+        return True
     if err.status_code == 401:
-        clear_email_confirm_pending(page)
         api.logout()
         navigate_safe(page, "/login")
         return True
@@ -131,7 +101,7 @@ def go_back(page: ft.Page, fallback: str) -> None:
 
 def back_button(page: ft.Page, fallback: str) -> ft.IconButton:
     """AppBar back arrow: see `go_back`."""
-    return ft.IconButton(ft.Icons.ARROW_BACK, on_click=lambda e: go_back(page, fallback))
+    return ft.IconButton(ft.Icons.ARROW_BACK, tooltip=tr(page)("Back"), on_click=lambda e: go_back(page, fallback))
 
 
 def home_button(page: ft.Page, tooltip: str | None = None, *, auto_draw: bool = False) -> ft.Container:
@@ -149,13 +119,14 @@ def home_button(page: ft.Page, tooltip: str | None = None, *, auto_draw: bool = 
     lands on screen as "opens while drawing" for every route that leads to
     Home, tap-triggered or not.
     """
-    from branding import DRAW_LOGO_FRAMES, DRAW_LOGO_FRAMES_LIGHT, LOGO_B64, LOGO_LIGHT_B64, interactive_mark
+    from branding import LOGO_B64, LOGO_LIGHT_B64, draw_frames_for, interactive_mark
 
     on_light = page.theme_mode == ft.ThemeMode.LIGHT
-    draw_frames = (DRAW_LOGO_FRAMES_LIGHT if on_light else DRAW_LOGO_FRAMES) or DRAW_LOGO_FRAMES
     b64 = (LOGO_LIGHT_B64 if on_light else LOGO_B64) or LOGO_B64
 
-    mark = interactive_mark(b64, draw_frames, None, 46, auto_draw=auto_draw, on_tap=lambda e: page.navigate("/home"))
+    mark = interactive_mark(
+        b64, draw_frames_for(page), None, 46, auto_draw=auto_draw, on_tap=lambda e: page.navigate("/home")
+    )
 
     return ft.Container(
         content=mark,
@@ -199,12 +170,28 @@ def make_notifier(page: ft.Page) -> Callable[..., None]:
     return notify
 
 
+def close_dialog(page: ft.Page, dialog: ft.AlertDialog) -> None:
+    """Close this dialog, whatever opened after it. Never `page.pop_dialog`: it
+    closes what opened last, and a SnackBar counts, so a message shown over the
+    dialog was closed in its place. Closing one already dismissed is harmless."""
+    dialog.open = False
+    page.update()
+
+
+def halo_style(color: str | None) -> ft.TextStyle | None:
+    """The glow behind text in a user-picked color that could vanish into the
+    surface (white on light, black on dark): the same one usernames get."""
+    from branding import _name_halo, needs_halo
+
+    return _name_halo() if color and needs_halo(color) else None
+
+
 def countdown_pill(label: str, color: str) -> ft.Container:
     """Tinted pill for a countdown/label badge — shared by upcoming_view's
     rows and appearance_colors_view's preview of the same premium color, so
     the two never drift apart."""
     return ft.Container(
-        content=ft.Text(label, size=12, weight=ft.FontWeight.BOLD, color=color),
+        content=ft.Text(label, size=12, weight=ft.FontWeight.BOLD, color=color, style=halo_style(color)),
         padding=ft.Padding(10, 6, 10, 6),
         border_radius=20,
         bgcolor=ft.Colors.with_opacity(0.12, color),
@@ -270,6 +257,7 @@ def color_swatch(
         on_click=lambda e, c=color: on_pick(c),
         opacity=opacity,
         ink=True,
+        tooltip=color,
         key=key,
     )
 
@@ -421,12 +409,12 @@ def hex_color_field(
         digits = field.value or ""
         value = f"#{digits}"
         if digits == "":
-            field.error_text = None
+            field.error = None
         elif _HEX_COLOR_RE.fullmatch(value):
-            field.error_text = None
+            field.error = None
             on_pick(value)
         else:
-            field.error_text = _("Must be 6 hex digits")
+            field.error = _("Must be 6 hex digits")
         # Always flushed, even on the valid-digits branch (previously only
         # the empty/invalid branches called this) — `hex_field_with_swatch`
         # wraps this `on_change` to also move its own dot's color/opacity
@@ -692,6 +680,8 @@ def synced_color_swatch_row(
         default_color=default_color,
         key_prefix=key_prefix,
     )
+    if allow_clear:
+        swatch_row.controls[0].tooltip = tr(page)("Default")
     set_swatch_current = swatch_row.data["set_current"]
     set_hex_active(state["value"] is not None and state["value"] not in palette)
 
@@ -843,30 +833,6 @@ def notice_card(
     )
 
 
-def set_email_confirm_pending(page: ft.Page, on_confirm: Callable) -> None:
-    """Arm the persistent "please confirm your email" nudge for an account
-    still inside its grace period — called after login/session-restore (see
-    main.py and auth_views.py's complete_login). confirm_email_notice()
-    below reads this state to decide whether to render on qualifying
-    screens; see its docstring for why this is an in-layout control instead
-    of a SnackBar. Resets `_dismissed` so a fresh sign-in always gets a
-    chance to show it again, even if a previous session's notice was
-    dismissed without ever being confirmed."""
-    page._email_confirm_pending = True
-    page._email_confirm_dismissed = False
-    page._email_confirm_on_confirm = on_confirm
-
-
-def clear_email_confirm_pending(page: ft.Page) -> None:
-    """Confirmed, signed out, or 401'd — nothing left to nudge about. Must
-    run before a sign-out/401 redirect reaches /login, or a stale
-    on_confirm closure (still holding the previous account's username/
-    password) could fire for whoever logs in next."""
-    page._email_confirm_pending = False
-    page._email_confirm_dismissed = False
-    page._email_confirm_on_confirm = None
-
-
 def confirm_email_notice(page: ft.Page) -> ft.Control:
     """The in-layout "please confirm your email" nudge, spliced into the
     top of qualifying screens (see main.py's _EMAIL_NOTICE_ROUTES) instead
@@ -886,10 +852,9 @@ def confirm_email_notice(page: ft.Page) -> ft.Control:
     Always returns a control — a zero-height one when there's nothing to
     show — so callers can splice it into their layout unconditionally.
     """
-    if not getattr(page, "_email_confirm_pending", False) or getattr(page, "_email_confirm_dismissed", False):
+    if not awaits_confirmation(page) or getattr(page, "_email_confirm_dismissed", False):
         return ft.Container(height=0)
     _ = tr(page)
-    on_confirm = getattr(page, "_email_confirm_on_confirm", None)
     # Populated right after `card` is built below — the dismiss handler
     # needs a reference to this exact mounted control to animate it out in
     # place; a plain closure over `card` isn't possible since `card` doesn't
@@ -936,7 +901,7 @@ def confirm_email_notice(page: ft.Page) -> ft.Control:
         # nudge like this.
         ft.Colors.SECONDARY,
         _("Confirm your email address"),
-        on_click=on_confirm,
+        on_click=lambda e: open_confirm_email(page),
         # A small round badge echoing the leading icon's own badge (same
         # size, same tint), not a bare chevron floating in space — reads as
         # a matched bookend pair (info in, action out) instead of an
@@ -1059,36 +1024,45 @@ def run_action(
 ) -> None:
     """Run a blocking `action` (an ApiClient call) off the UI thread.
 
-    Guards against double-clicks by disabling `busy_control` for the duration,
-    routes an ApiError's message (or a generic "server unreachable" message on
-    any other exception) to `on_error`, and calls `on_success` afterwards.
-    A 401 logs the user out and redirects to /login instead of calling either
-    callback.
+    While it runs `busy_control` is disabled, and a second call with the same
+    control is dropped: a double tap sends its second event before the client
+    has drawn the first one's disabling. Routes an ApiError's message (or a
+    generic "server unreachable" message on any other exception) to
+    `on_error`, and calls `on_success` afterwards. A 401 logs the user out and
+    redirects to /login instead of calling either callback.
     """
+    if busy_control is not None:
+        if getattr(busy_control, "_renar_busy", False):
+            return
+        busy_control._renar_busy = True
 
-    def work():
-        if busy_control is not None:
-            busy_control.disabled = True
-            update_with_row(page, busy_control)
+    def outcome() -> Callable[[], None] | None:
         try:
             action()
         except ApiError as err:
-            if handle_401(page, api, err):
-                return
-            on_error(err.detail)
-            return
+            return None if handle_401(page, api, err) else partial(on_error, err.detail)
         except Exception:
             log_api_failure(_log, "action failed")
-            on_error(unreachable_msg)
-            return
+            return partial(on_error, unreachable_msg)
+        return on_success
+
+    def work():
+        _set_busy(page, busy_control, True)
+        try:
+            callback = outcome()
         finally:
-            if busy_control is not None:
-                busy_control.disabled = False
-                update_with_row(page, busy_control)
-        if on_success:
-            on_success()
+            _set_busy(page, busy_control, False)
+        if callback:
+            callback()
 
     page.run_thread(work)
+
+
+def _set_busy(page: ft.Page, control: ft.Control | None, busy: bool) -> None:
+    if control is None:
+        return
+    control._renar_busy = control.disabled = busy
+    update_with_row(page, control)
 
 
 def set_field_error(page: ft.Page, error_text: ft.Text, msg: str) -> None:
@@ -1118,19 +1092,6 @@ def loading_row(page: ft.Page | None = None) -> ft.Row:
     return ft.Row([animated_logo(40, page=page)], alignment=ft.MainAxisAlignment.CENTER)
 
 
-#  a stuck/late fetch (server-side stall, dead connection, ...) leaves Flet's
-# Image sitting blank forever — it has no on-load/on-error event, only a
-# static `error_content` that only fires once Flutter's own network layer
-# gives up on its own, which can take a very long time or never happen at
-# all (see the "unacceptable" >1min Upcoming hang this was written to guard
-# against). This is *not* a fix for a slow backend — it's a display-layer
-# backstop so a hung fetch degrades to the fallback icon instead of staying
-# blank indefinitely; the actual latency fix lives server-side (see
-# renar-backend's routers/tmdb.py _image_limiter and routers/upcoming.py's
-# sync budget).
-_POSTER_LOAD_TIMEOUT_S = 15.0
-
-
 def poster_image(
     api: ApiClient,
     poster_url: str | None,
@@ -1141,14 +1102,12 @@ def poster_image(
     border_radius: int = 6,
     icon_size: int = 20,
     expand: bool = False,
-    page: ft.Page | None = None,
 ) -> ft.Container:
-    """`page`, when passed, arms the stale-fetch backstop above — optional
-    and backward compatible: callers that don't pass it just skip it, same
-    as before."""
+    """A poster tile: the image over `fallback_icon`, which shows until the
+    image is painted and stays for one that never loads (Flet's Image has no
+    load event to wait for, and shows nothing until then)."""
     src = api.poster_src(poster_url, size=size) if poster_url else None
-    fallback_content = ft.Icon(fallback_icon, size=icon_size)
-    is_network_fetch = False
+    fallback = ft.Icon(fallback_icon, size=icon_size)
     if src:
         # on desktop/mobile a previously-seen image is served from the local
         # disk cache instead of the network (survives app restarts, unlike
@@ -1158,7 +1117,6 @@ def poster_image(
         if local is not None:
             src = str(local)
         else:
-            is_network_fetch = True
             warm(src)
     if not src:
         return ft.Container(
@@ -1166,22 +1124,20 @@ def poster_image(
             height=height,
             border_radius=border_radius,
             bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-            content=fallback_content,
+            content=fallback,
             alignment=ft.Alignment.CENTER,
             expand=expand,
         )
-    # the surface-colored Container paints on the very first frame — the
-    # network image loads and fetches in the background over it, so a slow
-    # connection shows a themed placeholder tile instead of a black/blank
-    # gap (Flet's Image shows nothing at all while `src` is a still-loading
-    # URL, unlike the old base64 approach where bytes were already in hand)
-    image = ft.Image(
-        src=src,
-        fit=ft.BoxFit.COVER,
-        error_content=fallback_content,
-        expand=True,
+    # The icon behind is positioned, so only the image sizes the Stack, and
+    # PASS_THROUGH hands it the tile's own constraints (see `alignment` below).
+    layers = ft.Stack(
+        [
+            ft.Container(content=fallback, alignment=ft.Alignment.CENTER, left=0, top=0, right=0, bottom=0),
+            ft.Image(src=src, fit=ft.BoxFit.COVER, error_content=ft.Container()),
+        ],
+        fit=ft.StackFit.PASS_THROUGH,
     )
-    tile = ft.Container(
+    return ft.Container(
         width=width,
         height=height,
         border_radius=border_radius,
@@ -1193,30 +1149,9 @@ def poster_image(
         # its own natural pixel dimensions and just get centered, leaving the
         # bgcolor above showing as bars on the sides instead of BoxFit.COVER
         # actually cropping to fill.
-        content=image,
+        content=layers,
         expand=expand,
     )
-    if page is not None and is_network_fetch:
-
-        async def _fallback_if_stuck():
-            await asyncio.sleep(_POSTER_LOAD_TIMEOUT_S)
-            # still showing the (never-resolved) Image after the timeout —
-            # swap to the fallback icon rather than leave the tile blank
-            # forever. A genuinely slow-but-eventually-successful fetch
-            # loses its poster this once; that's the accepted tradeoff for
-            # never getting stuck, and the next visit re-fetches from
-            # scratch anyway.
-            if tile.content is image:
-                tile.content = fallback_content
-                try:
-                    tile.update()
-                except Exception:
-                    # tile no longer on the page (view navigated away) —
-                    # nothing to fix, but not silent either
-                    _log.debug("poster fallback swap skipped — tile unmounted", exc_info=True)
-
-        page.run_task(_fallback_if_stuck)
-    return tile
 
 
 def open_zoom_dialog(page: ft.Page, api: ApiClient, src: str | None, width: int, size: str = "w1280") -> None:
@@ -1468,7 +1403,7 @@ def open_alternate_image_picker(
                     ft.IconButton(
                         ft.Icons.CLOSE,
                         tooltip=_("Close"),
-                        on_click=lambda e: page.pop_dialog(),
+                        on_click=lambda e: close_dialog(page, dialog),
                         icon_size=18,
                         style=ft.ButtonStyle(padding=0),
                     ),
@@ -1480,7 +1415,7 @@ def open_alternate_image_picker(
                 ft.TextButton(
                     _("About premium"),
                     icon=premium_icon(size=18),
-                    on_click=lambda e: (page.pop_dialog(), page.navigate("/premium")),
+                    on_click=lambda e: (close_dialog(page, dialog), page.navigate("/premium")),
                 ),
             ],
         )
@@ -1505,7 +1440,7 @@ def open_alternate_image_picker(
         close_button = ft.IconButton(
             ft.Icons.CLOSE,
             tooltip=_("Close"),
-            on_click=lambda e: page.pop_dialog(),
+            on_click=lambda e: close_dialog(page, dialog),
             icon_size=18,
             style=ft.ButtonStyle(padding=0),
         )
@@ -1533,7 +1468,7 @@ def open_alternate_image_picker(
             page.update()
 
         def finish():
-            page.pop_dialog()
+            close_dialog(page, dialog)
             notify(success_text)
             on_changed(holder["item"])
 
@@ -1570,7 +1505,9 @@ def open_alternate_image_picker(
         def load_alternates():
             try:
                 alternates = tmdb_alternates()
-            except Exception:
+            except Exception as err:
+                if isinstance(err, ApiError) and handle_401(page, api, err):
+                    return
                 log_api_failure(_log, "could not load alternate images")
                 grid_holder.controls = [ft.Text(load_error_label, color=ft.Colors.ERROR)]
                 page.update()
@@ -1678,7 +1615,9 @@ def open_alternate_image_picker(
     def check_premium():
         try:
             me = api.me()
-        except Exception:
+        except Exception as err:
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
             log_api_failure(_log, "could not check premium state")
             notify(_("Cannot reach server"), error=True)
             return

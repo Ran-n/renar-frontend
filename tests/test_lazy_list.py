@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:04:39.895120
-Revised: 2026/11/15 17:10:30.296441
+Revised: 2026/11/25 09:21:21.764341
 
 Tests for views/lazy_list.py's row/grid padding math: how many filler
 cells a partial row needs, how many columns a GridView is currently
@@ -10,12 +10,14 @@ rendering, and how the end-of-list tile gets centered.
 """
 
 import asyncio
+import concurrent.futures
 import threading
 import weakref
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import flet as ft
+import pytest
 
 from views.lazy_list import (
     _MIN_ROW_PX,
@@ -738,3 +740,43 @@ class TestChunkSize:
         # sending a step holds the event loop; 30 tiles took 70 ms on a desktop
         assert CHUNK_SIZE <= 15
         assert PROGRESSIVE_STEP <= 20
+
+
+class TestCommitWhenTheAppQuits:
+    def test_a_stopped_loop_ends_the_wait(self, monkeypatch):
+        # the worker used to wait forever for a loop that was gone, and the
+        # process could not exit
+        monkeypatch.setattr("flet_thread_safety._POLL_S", 0.01)
+        loop = asyncio.new_event_loop()
+        loop.close()
+        never = concurrent.futures.Future()
+        page = SimpleNamespace(
+            run_task=lambda fn: never, session=SimpleNamespace(connection=SimpleNamespace(loop=loop))
+        )
+        with pytest.raises(RuntimeError, match="stopped"):
+            _commit(page, lambda: None)
+        assert never.cancelled()
+
+    def test_a_timeout_the_change_itself_raises_is_passed_on(self, monkeypatch):
+        failed = concurrent.futures.Future()
+        failed.set_exception(TimeoutError("its own"))
+        page = SimpleNamespace(run_task=lambda fn: failed)
+        with pytest.raises(TimeoutError, match="its own"):
+            _commit(page, lambda: None)
+
+
+class TestRowThatCannotBeBuilt:
+    def test_it_keeps_its_place_so_the_next_rows_are_found(self, caplog):
+        def build(item):
+            if item["id"] == 1 and "fixed" not in item:
+                raise ValueError("bad row")
+            return ft.Text(item.get("label", str(item["id"])))
+
+        page, col = _make_page(), ft.Column()
+        items = [{"id": i} for i in range(4)]
+        with _COMMIT_SYNC:
+            fill_chunked(page, col, items, build)
+            assert replace_row(page, col, 2, {"id": 2, "label": "new"})
+        texts = [c.value for c in col.controls[:4] if isinstance(c, ft.Text)]
+        assert texts == ["0", "new", "3"]
+        assert "row_builder raised" in caplog.text

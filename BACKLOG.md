@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/11/14 16:40:50.486066 )
-[//]: # (+ Revised: 	2026/11/24 10:57:01.244076 )
+[//]: # (+ Revised: 	2026/11/25 09:45:21.048164 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Backlog
@@ -14,9 +14,9 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **5** | **50** |
+| **16** | **56** |
 
-Next backlog number: 52
+Next backlog number: 59
 
 ## Index
 
@@ -43,7 +43,6 @@ Next backlog number: 52
 - [B21. Cover the diary, season grades and review reactions in the live-backend tests](#b21-cover-the-diary-season-grades-and-review-reactions-in-the-live-backend-tests)
 - [B22. Library filter: only what my streaming services have where I am](#b22-library-filter-only-what-my-streaming-services-have-where-i-am)
 - [B23. Stop every thread and client cleanly on every quit path](#b23-stop-every-thread-and-client-cleanly-on-every-quit-path)
-- [B24. Surface the errors that are still swallowed](#b24-surface-the-errors-that-are-still-swallowed)
 - [B25. Make `uv run build` write versioned file names and `.b3` files](#b25-make-uv-run-build-write-versioned-file-names-and-b3-files)
 - [B26. Title releases `Renar X.Y.Z` and attach the web build](#b26-title-releases-renar-xyz-and-attach-the-web-build)
 - [B27. Build and draft releases from the tag in CI](#b27-build-and-draft-releases-from-the-tag-in-ci)
@@ -70,6 +69,13 @@ Next backlog number: 52
 - [B48. Name the license version everywhere and give CONTRIBUTING.md its header](#b48-name-the-license-version-everywhere-and-give-contributingmd-its-header)
 - [B49. Rewrite the README in the landing-page layout](#b49-rewrite-the-readme-in-the-landing-page-layout)
 - [B50. Add the user guide and the development guide](#b50-add-the-user-guide-and-the-development-guide)
+- [B52. Windows installer and signed release files](#b52-windows-installer-and-signed-release-files)
+- [B53. No pause on the first visit to a screen in the app's first seconds](#b53-no-pause-on-the-first-visit-to-a-screen-in-the-apps-first-seconds)
+- [B54. Crop and shrink images on the device before uploading](#b54-crop-and-shrink-images-on-the-device-before-uploading)
+- [B55. Compute personal statistics on the device](#b55-compute-personal-statistics-on-the-device)
+- [B56. Search and filter the library on a local copy](#b56-search-and-filter-the-library-on-a-local-copy)
+- [B57. Unpack and filter import files on the device](#b57-unpack-and-filter-import-files-on-the-device)
+- [B58. Load posters straight from TMDB](#b58-load-posters-straight-from-tmdb)
 
 ## Using the backlog
 
@@ -694,24 +700,8 @@ logs one INFO line.
 - `app_update.UpdateController` needs a cancel flag checked between chunks so a quit mid-download deletes the file.
 - Tests (`feedback_tests.md`, "Shutdown/lifecycle"): parametrize over each handler and assert the threads ended,
   the pools shut down and the clients closed.
-
-## B24. Surface the errors that are still swallowed
-
-**Added:** 2026-11-21 · Area: Error handling
-**Why:** `~/.claude/memory/feedback_no_silent_failure.md`: no error path may do nothing. An AST scan of `src/` on
-2026-11-21 found that almost every handler logs (`log_api_failure`) or shows a message, but four don't:
-`views/home/upcoming_view.py:464` and `:681` catch `ApiError`, call `handle_401` and drop every other status (no
-log, no message: a 500 on Upcoming's history just shows nothing); `views/auth/confirm_email_view.py:251` and
-`:300` wrap `page.update()` in `contextlib.suppress(Exception)`.
-**Goal:** a non-401 error on Upcoming's history is logged and shown as the usual plain sentence; the two
-`page.update()` calls catch only the exception a closed page raises, and log it at DEBUG.
-
-### Notes
-- Pattern to copy: the `except ApiError` / `except Exception: log_api_failure(...)` pair in
-  `views/social/social_view.py:114-121`.
-- Check which exception `page.update()` raises on a closed session in Flet 1.1 before narrowing (probably
-  `RuntimeError`, as `views/lazy_list.py:109` catches).
-- Each fix gets a `regression` test with `caplog`.
+- Seen on the emulator (2026-11-24): after Android destroys the activity, the Python side runs on and logs
+  `Dart_PostCObject_DL failed` about ten times a second. Once the Flutter side is gone, it has to stop too.
 
 ## B25. Make `uv run build` write versioned file names and `.b3` files
 
@@ -1085,3 +1075,109 @@ URLs for every forge, repository layout, release steps), each opening with a lin
 - Troubleshooting rows from real failure cases: images not loading (WebGL, CORS; project memory), Android
   cleartext, stale `uv run app` processes.
 - With B49 or right after it.
+
+## B52. Windows installer and signed release files
+
+**Added:** 2026-11-24 · Area: Releases
+**Why:** the release rules ask for a portable and an installer build for each platform, and a `.minisig` signature
+next to each file. Renar's releases carry a Windows zip only, and `.b3` checksums without signatures.
+**Goal:** a release has a per-user Windows installer, and each of its files has a signature that can be checked with
+a key published in the README.
+
+### Notes
+- `~/.claude/memory/feedback_build_matrix.md` and `feedback_in_app_updater.md`. After B25 (file names).
+- The open choice is the updater's source (the backend, as now, or the forges); it decides where the app checks the
+  signature. B27 names the same choice.
+- The admin app's item in the backend (53) plans a minisign key of its own.
+
+## B53. No pause on the first visit to a screen in the app's first seconds
+
+**Added:** 2026-11-24 · Area: Start-up
+**Why:** screens are loaded in the background after the start (`prewarm.py`). Someone who opens a screen before its
+turn still waits for it to load, and the UI can pause meanwhile, most on a cold disk or a slow phone.
+**Goal:** opening any screen in the first seconds shows a loading state at once and never freezes.
+
+### Notes
+- `prewarm.load_screens` goes in a fixed order; a route asked for could jump the queue and load off the UI loop.
+- The rendered tests wait for `prewarm.DONE_MESSAGE` before checking for freezes, so they don't see it: the fix needs
+  a test that doesn't wait.
+
+## B54. Crop and shrink images on the device before uploading
+
+**Added:** 2026-11-25 · Area: Device-side work
+**Why:** avatars, backgrounds, posters, backdrops and stills are uploaded as picked, as base64, and the server decodes
+up to 50 megapixels, crops and shrinks them (`media/image_utils.py` in renar-backend). A phone photo costs the server
+its memory and CPU, and the user several MB, for a much smaller picture.
+**Goal:** the app sends a cropped JPEG at its final size; uploads are faster and the server only re-checks a small file.
+
+### Notes
+- The server must keep decoding and re-encoding everything: it removes metadata and can't trust a client.
+- `image_meta.py` already turns photos upright with Pillow; `image_position_dialog.py` has the crop.
+  `edit_profile_view.py`, `premium_view.py` and `title/image_pickers.py` upload.
+- Limits: `POSTER_MAX` 800x1200, `BACKDROP_MAX` 1280x720 in `routers/media.py`; the avatar's are in `routers/auth.py`.
+  Grep them when promoting; the app shouldn't hold a second copy that can drift.
+- No gain in the web app, where the app's Python runs on a server. Off the UI loop; an unreadable photo is sent as is.
+- Measure first: how many uploads, and the server's time and memory for each. Nothing here was measured.
+
+## B55. Compute personal statistics on the device
+
+**Added:** 2026-11-25 · Area: Device-side work
+**Why:** `GET /stats` loads the whole library and every watch date of the user on each visit (`routers/stats.py` in
+renar-backend) and counts in Python.
+**Goal:** Stats is computed by the app from data it has, works offline, and costs the server nothing.
+
+### Notes
+- Needs the whole watch history on the device: do it with or after B56's local copy, otherwise it downloads more than it
+  saves.
+- Must give the same numbers as the server, which still needs them for profiles and ranking: shared test cases for both.
+- Ranking, community ratings and other users' numbers stay on the server: a client could make them up.
+- The cheaper alternative is SQL aggregates instead of Python loops in `get_stats`; measure both.
+- Local days: item 51 and renar-backend's items 59 and 61 first.
+
+## B56. Search and filter the library on a local copy
+
+**Added:** 2026-11-25 · Area: Device-side work
+**Why:** every library page, filter and search is a request; search runs `ILIKE` over titles and over JSON in
+`tmdb_cache` for each one (`list_media` in renar-backend).
+**Goal:** the app keeps the account's library in a local database, searches and filters it at once and offline, and only
+asks the server for what changed.
+
+### Notes
+- Probably the biggest saving and the most work: sync by `updated_at`, deletions (there is no record of them today),
+  translated titles, several accounts on a device, sign-out erasing the copy, a schema version.
+- `GET /events` already announces `library_changed`; `GET /media/keys` is the one full, light list.
+- The web app has no per-visitor disk: it keeps using the server.
+- Related: renar-backend's item 45 (page size caps) must leave a way to sync.
+- Where it lives in the source tree waits for B33.
+
+## B57. Unpack and filter import files on the device
+
+**Added:** 2026-11-25 · Area: Device-side work
+**Why:** an import uploads the whole export (up to 200 MB) and the server holds it in memory, unpacks it and reads it
+(`routers/imports.py`, `users/tvtime_import.py` in renar-backend), with at most 5 uploads at once on a machine with 1 GB.
+A TV Time export is mostly files Renar never reads: addresses, devices, tokens, notifications.
+**Goal:** the app reads the file and sends only the rows the import needs; uploads are small and the rest never leaves
+the device.
+
+### Notes
+- A privacy gain too: the policy could say the rest of the file isn't sent.
+- The eleven files used are listed in `tvtime_import.py`; a Renar export is `.7z` (`py7zr`, native parts: check Android).
+- Matching against TMDB stays on the server: the API key and the shared catalog are there.
+- The server keeps validating every row and its limits, and keeps taking whole files for the web app and older versions.
+- Needs an endpoint for rows, so a backend half too.
+
+## B58. Load posters straight from TMDB
+
+**Added:** 2026-11-25 · Area: Device-side work
+**Why:** every TMDB poster goes through the server's `/tmdb/image/` proxy, which fetches, stores and serves it:
+bandwidth, disk and up to 40 threads.
+**Goal:** the owner has decided, and if yes, the app loads TMDB's images from `image.tmdb.org` and the proxy stays only
+as the fallback.
+
+### Notes
+- **Not recommended:** TMDB would see each user's IP address and what they look at, and the privacy policy says "images
+  are fetched by our server, so your device doesn't contact them". It would need new legal texts and telling users.
+- The proxy also gives one address for the web app, which avoids cross-origin trouble (`serve_web.py`).
+- Images are immutable and sent with a one-year cache: check first how many requests Cloudflare answers without
+  reaching the server, and let it cache more. That may give the saving without the cost.
+- `ApiClient.poster_src` is the one place that builds the addresses.

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:53.996038
-Revised: 2026/11/09 23:36:49.161539
+Revised: 2026/11/25 09:43:59.489643
 
 In-app updates for sideloaded Android builds (no Flet controls here, so all of
 it is unit testable; the Profile tile and the startup SnackBar render what
@@ -55,8 +55,8 @@ def abi_for_machine(machine: str) -> str | None:
 def _version_tuple(version: str) -> tuple[int, ...] | None:
     try:
         return tuple(int(part) for part in version.split("."))
-    except (AttributeError, ValueError):
-        return None
+    except AttributeError, ValueError:
+        return None  # is_newer() logs it, with the other version beside it
 
 
 def is_newer(candidate: str, current: str) -> bool:
@@ -71,6 +71,18 @@ def is_newer(candidate: str, current: str) -> bool:
 
 def apk_filename(version: str, abi: str) -> str:
     return f"renar-{version}-{abi}.apk"
+
+
+def usable_release(release: dict | None, current: str) -> dict | None:
+    """`release` when it is newer than `current` and carries all a download
+    needs, else None (a malformed one is logged)."""
+    if not release or not is_newer(release.get("version", ""), current):
+        return None
+    size, sha = release.get("size_bytes"), release.get("sha256")
+    if not isinstance(size, int) or not isinstance(sha, str) or not release.get("download_url"):
+        _log.error("the server's release %s is malformed; ignoring it", release.get("version"))
+        return None
+    return release
 
 
 class State(enum.StrEnum):
@@ -141,6 +153,10 @@ class UpdateController:
         self._percent = 0
         self._apk_path: Path | None = None
 
+    def serves(self, cache_dir: Path, current_version: str, abi: str) -> bool:
+        """Whether this controller is the one for that installed app."""
+        return (self._dir, self._current, self._abi) == (Path(cache_dir) / UPDATES_DIRNAME, current_version, abi)
+
     @property
     def platform_name(self) -> str:
         return f"android-{self._abi}"
@@ -152,6 +168,13 @@ class UpdateController:
     def subscribe(self, listener: Callable[[Snapshot], None]) -> None:
         with self._lock:
             self._listeners.append(listener)
+
+    def reattach(self, api) -> None:
+        """Serve a new session of the same run: the old one's screens are gone,
+        a download in progress goes on."""
+        with self._lock:
+            self._api = api
+            self._listeners.clear()
 
     def unsubscribe(self, listener: Callable[[Snapshot], None]) -> None:
         with self._lock:
@@ -185,13 +208,15 @@ class UpdateController:
             status = getattr(exc, "status_code", None)
             _log.warning("update check for %s failed (status %s): %s", self.platform_name, status, exc)
             return self.snapshot().release
-        newer = release if release and is_newer(release.get("version", ""), self._current) else None
+        newer = usable_release(release, self._current)
         # A verified download left by an earlier run goes straight to READY.
         on_disk = self._verified_file(newer) if newer else None
         with self._lock:
             self._checked_at = self._clock()
-            if self._state in (State.DOWNLOADING, State.READY) and newer == self._release:
-                return newer
+            if self._state is State.DOWNLOADING:
+                # the download running is for this release; the next check
+                # after it ends picks up whatever is newer by then
+                return self._release
             self._release = newer
             self._state = State.READY if on_disk else State.AVAILABLE if newer else State.IDLE
             self._percent = 100 if on_disk else 0
@@ -241,50 +266,63 @@ class UpdateController:
     def _download(self, release: dict) -> DownloadResult:
         final = self._dir / apk_filename(release["version"], self._abi)
         part = final.with_name(final.name + ".part")
-        expected_size = int(release["size_bytes"])
-        url = self._api.app_release_download_url(release)
         try:
-            self._dir.mkdir(parents=True, exist_ok=True)
-            sha, written, last_percent = hashlib.sha256(), 0, -1
-            with self._client_factory() as client, client.stream("GET", url) as response:
-                response.raise_for_status()
-                with part.open("wb") as out:
-                    for chunk in response.iter_bytes(_CHUNK):
-                        out.write(chunk)
-                        sha.update(chunk)
-                        written += len(chunk)
-                        percent = min(99, written * 100 // max(expected_size, 1))
-                        if percent != last_percent:
-                            last_percent = percent
-                            with self._lock:
-                                self._percent = percent
-                            self._emit()
-        except (httpx.HTTPError, OSError):
-            _log.error("downloading update %s from %s failed", release.get("version"), url, exc_info=True)
-            part.unlink(missing_ok=True)
-            return self._back_to_available(DownloadResult.FAILED)
-        if written != expected_size or sha.hexdigest() != release["sha256"]:
-            _log.error(
-                "downloaded update %s is damaged: %d of %d bytes, sha256 %s (expected %s)",
-                release.get("version"),
-                written,
-                expected_size,
-                sha.hexdigest(),
-                release["sha256"],
-            )
-            part.unlink(missing_ok=True)
-            return self._back_to_available(DownloadResult.DAMAGED)
-        try:
-            part.replace(final)
-        except OSError:
-            _log.error("could not move the downloaded update into place at %s", final, exc_info=True)
-            part.unlink(missing_ok=True)
-            return self._back_to_available(DownloadResult.FAILED)
+            intact = self._fetch(release, part)
+            if intact:
+                part.replace(final)
+        except Exception:
+            # whatever it was, the state must leave DOWNLOADING: nothing else
+            # would, and the Update button would stay a spinner until restart
+            _log.exception("downloading update %s failed", release["version"])
+            return self._give_up(part, DownloadResult.FAILED)
+        if not intact:
+            return self._give_up(part, DownloadResult.DAMAGED)
         _log.info("update %s downloaded and verified at %s", release["version"], final)
         with self._lock:
             self._state, self._percent, self._apk_path = State.READY, 100, final
         self._emit()
         return DownloadResult.OK
+
+    def _fetch(self, release: dict, part: Path) -> bool:
+        """Stream the APK into `part`; whether its size and SHA-256 are the
+        announced ones. Stops at the first byte past the announced size."""
+        expected, sha, written = release["size_bytes"], hashlib.sha256(), 0
+        self._dir.mkdir(parents=True, exist_ok=True)
+        url = self._api.app_release_download_url(release)
+        with self._client_factory() as client, client.stream("GET", url) as response, part.open("wb") as out:
+            response.raise_for_status()
+            for chunk in response.iter_bytes(_CHUNK):
+                out.write(chunk)
+                sha.update(chunk)
+                written += len(chunk)
+                if written > expected:
+                    break
+                self._set_percent(min(99, written * 100 // max(expected, 1)))
+        intact = written == expected and sha.hexdigest() == release["sha256"]
+        if not intact:
+            _log.error(
+                "downloaded update %s is damaged: %d of %d bytes, sha256 %s (expected %s)",
+                release["version"],
+                written,
+                expected,
+                sha.hexdigest(),
+                release["sha256"],
+            )
+        return intact
+
+    def _set_percent(self, percent: int) -> None:
+        with self._lock:
+            if percent == self._percent:
+                return
+            self._percent = percent
+        self._emit()
+
+    def _give_up(self, part: Path, result: DownloadResult) -> DownloadResult:
+        try:
+            part.unlink(missing_ok=True)
+        except OSError:
+            _log.warning("could not delete the unfinished download %s", part, exc_info=True)
+        return self._back_to_available(result)
 
     def _back_to_available(self, result: DownloadResult) -> DownloadResult:
         with self._lock:
@@ -294,20 +332,28 @@ class UpdateController:
 
     def cleanup(self) -> None:
         """Delete every file in ``updates/`` except the newest release's APK,
-        so old downloads don't pile up."""
-        keep = None
-        release = self.snapshot().release
-        if release is not None:
-            keep = apk_filename(release["version"], self._abi)
+        so old downloads don't pile up. Does nothing until a check succeeded:
+        offline, no release is known, and the verified APK waiting to be
+        installed would go too."""
+        with self._lock:
+            if self._checked_at is None:
+                return
+            keep = self._files_in_use()
         if not self._dir.is_dir():
             return
         for path in self._dir.iterdir():
-            if path.name == keep:
+            if path.name in keep:
                 continue
             try:
                 path.unlink()
             except OSError:
                 _log.warning("could not delete old update file %s", path, exc_info=True)
+
+    def _files_in_use(self) -> set[str]:
+        if self._release is None:
+            return set()
+        apk = apk_filename(self._release["version"], self._abi)
+        return {apk, f"{apk}.part"} if self._state is State.DOWNLOADING else {apk}
 
 
 def update_supported(is_android: bool, channel: str) -> bool:
@@ -319,7 +365,11 @@ _controller: UpdateController | None = None
 
 
 def init_controller(api, cache_dir: Path, current_version: str, machine: str | None = None) -> UpdateController | None:
-    """Create the run's controller; None (and a WARNING) on an unknown ABI."""
+    """The run's controller; None (and a WARNING) on an unknown ABI.
+
+    Android reopens the app in the process it kept: the second call keeps the
+    controller, so it can't delete the file the first one is downloading.
+    """
     global _controller
     machine = machine if machine is not None else _platform.machine()
     abi = abi_for_machine(machine)
@@ -327,7 +377,10 @@ def init_controller(api, cache_dir: Path, current_version: str, machine: str | N
         _log.warning("no update channel for CPU %r; in-app updates disabled", machine)
         _controller = None
         return None
-    _controller = UpdateController(api, cache_dir, current_version, abi)
+    if _controller is not None and _controller.serves(cache_dir, current_version, abi):
+        _controller.reattach(api)
+    else:
+        _controller = UpdateController(api, cache_dir, current_version, abi)
     return _controller
 
 

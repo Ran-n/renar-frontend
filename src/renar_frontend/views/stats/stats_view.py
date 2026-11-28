@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.234829
-Revised: 2026/11/14 00:22:54.504755
+Revised: 2026/11/25 09:42:31.070399
 
 Stats overview: watch time at a glance, with links into detail pages.
 """
@@ -25,7 +25,7 @@ from views.stats.stats_shared import (
     stat_card,
     stats_content_column,
 )
-from views.ui import home_button, loading_row
+from views.ui import handle_401, home_button, loading_row
 
 _log = logging.getLogger(__name__)
 
@@ -128,7 +128,11 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             return api.stats_ranking()  # no metric -> backend picks the one the user ranks best on
         except ApiError as err:
-            return None if err.status_code == 403 else _SKIP  # 403 = not premium, show locked teaser
+            if err.status_code == 403:
+                return None  # not premium: show the locked teaser
+            log_api_failure(_log, "ranking fetch failed")
+            handle_401(page, api, err)
+            return _SKIP
         except Exception:
             log_api_failure(_log, "ranking fetch failed")
             return _SKIP

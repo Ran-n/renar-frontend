@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 00:00:00.000000
-Revised: 2026/08/19 12:15:17.615192
+Revised: 2026/11/25 10:52:59.347534
 
 "Link to catalog" dialog for an entry that came out of an import with no
 TMDB match (Title.tmdb_id is None — no poster, no episode tracking).
@@ -14,8 +14,8 @@ import logging
 import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
-from i18n import tr
-from views.ui import handle_401, loading_row, make_notifier, poster_image, run_action
+from i18n import get_lang, tr
+from views.ui import close_dialog, handle_401, loading_row, make_notifier, poster_image, run_action
 
 _log = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ def open_relink_dialog(
     close_button = ft.IconButton(
         ft.Icons.CLOSE,
         tooltip=_("Close"),
-        on_click=lambda e: page.pop_dialog(),
+        on_click=lambda e: close_dialog(page, dialog),
         icon_size=18,
         style=ft.ButtonStyle(padding=0),
     )
@@ -80,7 +80,7 @@ def open_relink_dialog(
             set_status(msg, error=True)
 
         def on_success():
-            page.pop_dialog()
+            close_dialog(page, dialog)
             notify(_('Linked to "{title}"').format(title=result["title"]))
             on_relinked()
 
@@ -120,6 +120,8 @@ def open_relink_dialog(
         results_col.controls = rows
         page.update()
 
+    latest: dict = {"token": None}
+
     def do_search(e=None):
         query = (query_field.value or "").strip()
         if not query:
@@ -128,21 +130,22 @@ def open_relink_dialog(
         results_col.controls = [loading_row(page)]
         page.update()
 
+        token = latest["token"] = object()
+
         def work():
             try:
-                results = api.tmdb_search(query, media_type)
-            except ApiError as err:
-                if handle_401(page, api, err):
-                    return
-                results_col.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
-                page.update()
-                return
-            except Exception:
+                results = api.tmdb_search(query, media_type, get_lang(page))
+            except Exception as err:
                 log_api_failure(_log, "tmdb search failed")
-                results_col.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
-                page.update()
+                if isinstance(err, ApiError) and handle_401(page, api, err):
+                    return
+                if latest["token"] is token:
+                    reason = err.detail if isinstance(err, ApiError) else _("Cannot reach server")
+                    results_col.controls = [ft.Text(reason, color=ft.Colors.ERROR)]
+                    page.update()
                 return
-            render_results(results)
+            if latest["token"] is token:  # a newer search's results win
+                render_results(results)
 
         page.run_thread(work)
 

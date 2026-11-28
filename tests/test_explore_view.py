@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/08/27 00:00:00.000000
+Revised: 2026/11/25 09:42:36.438655
 
 Tests for views/home/explore_view.py.
 
@@ -1330,3 +1330,93 @@ def test_sharedprefs_functions_unreachable():
 )
 def test_add_item_btn_none_branches_unreachable():
     raise AssertionError("dead code — btn is always a real IconButton at call-site")
+
+
+class _Screen:
+    """The view with its worker threads run inline and real rows."""
+
+    def __init__(self):
+        self.api = MagicMock(spec=ApiClient)
+        self.api.user_id = 1
+        self.api.cache_get.return_value = None
+        self.api.cache_set_changed.return_value = True
+        self.api.list_media_keys.return_value = []
+        self.api.title_ratings_batch.return_value = {}
+        self.api.image_src.return_value = None
+        self.page = fake_page()
+        self.view = explore_view(self.page, self.api)
+        self.page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+
+    def pick(self, index):
+        tabs = self.view.controls[1]
+        with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
+            tabs.on_change(SimpleNamespace(control=SimpleNamespace(selected_index=index)))
+
+    @property
+    def hint(self):
+        container = self.view.controls[3]
+        return container.content.value if container.visible else None
+
+    def badge_tooltips(self):
+        return [card.content.controls[2].controls[0].tooltip for card in self._cards()]
+
+    def _cards(self):
+        return [c for c in self.view.controls[4].controls if isinstance(c.content, ft.Column)]
+
+
+class TestNothingToShow:
+    """Regression: no results, or none because the server failed, was a blank
+    screen: the hint was there but nothing ever filled it."""
+
+    def test_no_results_say_so(self):
+        screen = _Screen()
+        screen.api.tmdb_trending.return_value = []
+        screen.pick(1)
+        assert screen.hint == "No matches found"
+
+    def test_results_hide_the_hint(self):
+        screen = _Screen()
+        screen.api.tmdb_trending.side_effect = [[], [make_result()]]
+        screen.pick(1)
+        screen.pick(1)
+        assert screen.hint is None
+
+    @pytest.mark.parametrize(
+        ("error", "text"),
+        [(ApiError(502, "Could not reach TMDB"), "Could not reach TMDB"), (RuntimeError("x"), "Cannot reach server")],
+    )
+    def test_a_failed_first_load_stays_readable(self, error, text):
+        screen = _Screen()
+        screen.page.show_dialog = lambda d: None
+        screen.api.tmdb_trending.side_effect = error
+        screen.pick(1)
+        assert screen.hint == text
+
+
+class TestRenarRatingsOfASupersededLoad:
+    def test_they_never_replace_those_of_the_results_on_screen(self):
+        """Regression: the slow first search came back last and took the
+        ratings away from the cards of the second."""
+        screen = _Screen()
+        screen.api.tmdb_trending.side_effect = lambda media_type, **k: [
+            make_result(media_type=media_type, tmdb_id=1 if media_type == "film" else 2)
+        ]
+
+        def ratings(media_type, ids):
+            if media_type == "film":
+                screen.pick(2)  # the user moves on while the first is out
+            return {str(ids[0]): {"average": 90, "count": 3}}
+
+        screen.api.title_ratings_batch.side_effect = ratings
+        screen.pick(1)
+        assert screen.badge_tooltips() == ["Renar · 3 ratings"]
+
+
+def test_adding_with_an_expired_session_signs_out():
+    screen = _Screen()
+    screen.api.tmdb_trending.return_value = [make_result()]
+    screen.pick(1)
+    screen.api.tmdb_details.side_effect = ApiError(401, "Could not validate credentials")
+    button = screen.view.controls[4].controls[0].content.controls[2].controls[1]
+    button.on_click(None)
+    screen.api.logout.assert_called_once()

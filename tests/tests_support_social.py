@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:30:45.606685
-Revised: 2026/11/15 02:45:24.167818
+Revised: 2026/11/25 10:53:02.479476
 
 Shared fakes for the block/report tests: a synchronous fake Page that
 records dialogs and snackbars, and helpers to read them back.
@@ -45,15 +45,16 @@ def fake_page(view_routes: tuple[str, ...] = ()) -> FakePage:
     page.open_dialogs = []
 
     def show_dialog(dialog):
+        dialog.open = True
         page.shown.append(dialog)
         if not isinstance(dialog, ft.SnackBar):
             page.open_dialogs.append(dialog)
 
-    def pop_dialog():
-        return page.open_dialogs.pop() if page.open_dialogs else None
+    def update(*args):
+        page.open_dialogs[:] = [dialog for dialog in page.open_dialogs if dialog.open]
 
     page.show_dialog = show_dialog
-    page.pop_dialog = pop_dialog
+    page.update = update
     return page
 
 

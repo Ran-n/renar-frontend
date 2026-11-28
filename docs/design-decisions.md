@@ -1,7 +1,7 @@
 [//]: # ( ---------------------------------------------------------------------- )
 [//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
 [//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/11/24 10:11:56.122918 )
+[//]: # (+ Revised: 	2026/11/25 14:22:08.540952 )
 [//]: # ( ---------------------------------------------------------------------- )
 
 # Design decisions
@@ -230,26 +230,18 @@ through the same-origin proxy instead of TMDB's own domain keeps the
 original base64 approach's main benefit (no third-party-domain CORS/ad-block
 exposure) without paying the transport/decode cost on every chunk.
 
-### A poster's stale-fetch watchdog is a display-layer backstop, not a latency fix
+### A poster's icon waits behind its image
 
-`ft.Image` exposes only a static `error_content` (shown once Flutter's own
-network layer gives up) and no on-load/on-error *event* — there's no hook
-to detect "still loading" from Python. `poster_image()` (`views/ui.py`)
-optionally takes `page`; when passed, a network-bound fetch (not a
-disk-cache hit — those render instantly and can't hang) arms a 15s
-`page.run_task` timer that swaps the tile to its fallback icon if the
-`ft.Image` is still showing by then. Wired into Home, Upcoming, and
-Library — the views actually affected by the incident this guards
-against, not every `poster_image()` call site.
+`ft.Image` shows nothing while its URL loads and has no on-load event.
+`poster_image()` (`views/ui.py`) draws the fallback icon under the image in a
+`Stack`, so a slow, stuck or failed fetch shows the icon, and the image covers
+it whenever it arrives. The icon is positioned and the `Stack` passes its
+constraints through, so the image still fills the tile exactly as if it were
+its only child.
 
-**Why 15s, and why this isn't "the fix":** this exists purely so a hung
-fetch degrades to a fallback icon instead of staying blank forever — it
-was added alongside (not instead of) the actual latency fix, which lives
-server-side (see renar-backend's design-decisions.md: `/tmdb/image/*`'s
-isolated thread-pool limiter and `/upcoming/history`'s sync budget). A
-genuinely slow-but-eventually-successful fetch loses its poster this one
-time under the watchdog; that's the accepted tradeoff for a screen never
-getting stuck, and the next visit re-fetches from scratch anyway.
+**Why not a timer:** one used to swap the image for the icon 15 s after a
+network fetch began. With no load event it couldn't tell a stuck fetch from a
+finished one, so posters that had loaded fine turned into icons.
 
 ### Latest click wins: stale fetch responses never render
 
@@ -263,7 +255,66 @@ can complete out of order — without the guard, a slow stale response
 repaints *over* the newer one, which looks like the app "remembering" the
 previous click and applying both. This complements `fill_chunked`'s
 generation counter, which protects chunk appends within one fill but not
-two competing fills.
+two competing fills. Searches (Social, relinking a title) follow the same
+rule, failures included. A failed later page is not the end of a list: the
+next scroll asks again.
+
+Upcoming's history (`views/home/upcoming_history.py`) also drops rows it
+already has, and asks for the oldest day again: a server that cuts a page in
+the middle of a day would otherwise lose the rest of it.
+
+### One tap sends one request (`views/single_action.py`)
+
+A control that creates something (a comment, a review, a list, a rewatch)
+runs through `SingleAction`, which ignores a call while the previous one is
+still running.
+
+**Why:** disabling the button isn't enough: the second tap is already on its
+way when the first is handled, and it posted everything twice.
+
+### A dialog is closed by name (`views/ui.py: close_dialog`)
+
+No view calls `page.pop_dialog()`: each closes its own dialog (a test checks
+it).
+
+**Why:** Flet keeps dialogs and SnackBars in one list and `pop_dialog` closes
+the last one open. A failed save shows its error over the dialog, so the retry
+that worked closed the error and left the dialog open, and saving once more
+made a second list.
+
+### Deleting for good asks first (`views/confirm_dialog.py`)
+
+Deleting a comment, a review, a list or every notification, and unmarking a
+whole season or show, opens the same question, closed by its first answer. Removing one watch from its history asks
+inside its own row, as it is already in a dialog.
+
+**Why:** none of these can be undone, and their buttons sit next to harmless
+ones.
+
+### The next episode is marked, not counted (`views/next_episode.py`)
+
+Home's card and the library's menu mark the episode itself (`set_episode`),
+then read the show back. The server alone finishes a show, with one exception:
+a count kept by hand (the episodes aren't known, or weren't marked one by one),
+whose reaching the total of a show that has ended sends `completed`. On one that
+may go on, a message says that was the last episode known so far.
+
+**Why:** they used to send only the counter, so the watch had no history row,
+counted in no statistic, and a still-airing show turned "Finished". The
+server's recount only knows marked episodes, so a counter typed in by hand is
+sent back when it would fall, and a paused show goes back to watching.
+
+### An ended session's answers are dropped
+
+Every request remembers the session it was sent in (`ApiClient._send`). When
+the account signed out meanwhile it raises `StaleSessionError` instead of
+answering; `handle_401` swallows that one silently. A 401 for a token replaced
+meanwhile in the same session (a password change) is sent again once, with the
+new token.
+
+**Why:** a slow answer that landed after signing out refilled the result cache
+the sign-out had emptied, so the next account's first paint showed the
+previous one's data, and a late 401 of the old token signed the new one out.
 
 ### Comment threads load after the embedding page paints
 
@@ -342,7 +393,14 @@ process killed mid-write (or a concurrent `cached_path()` read) could see
 or later load a zero-byte/partial poster file. Writing to a
 `.<name>.<uuid>.tmp` sibling and renaming into place is atomic on both
 POSIX and Windows, so a reader only ever sees the old file or the
-complete new one, never a partial one.
+complete new one, never a partial one. The temp file is deleted if the write
+fails.
+
+**What is kept:** only a `200` answer whose content type is an image. A Wi-Fi
+sign-in page also answers `200` and would stay as a broken image for good. The
+folder is capped at 200 MB (about 5,000 posters): at start and every 200 saved
+images `_prune` deletes the oldest files over the cap, and temp files older
+than ten minutes left by a process that died.
 
 ### Logo animations use frame-by-frame PNG playback, not embedded animated GIF/WebP
 
@@ -487,6 +545,33 @@ A direct stress test against unpatched Flet showed hundreds of overlapping
 sends; `tests/test_flet_thread_safety.py` pins the patched behaviour. Revisit
 on a Flet upgrade: drop the patch once Flet makes `update()` thread-safe.
 
+### A browser may leave the web server at any moment (`web_disconnect.py`)
+
+`serve_web.run()` calls `web_disconnect.install()`, which replaces `FletApp`'s
+send loop (a browser gone mid-send ends it quietly, and its session is marked
+as disconnected like any other) and stops it for a browser that never
+registered. Mid-send departures used to keep the whole session in memory, log a
+traceback and give the returning browser a new session; the other kind left a
+task waiting for good. `tests/test_web_disconnect.py` drives Flet's own class.
+Revisit on a Flet upgrade.
+
+### Reopening the app in the process Android kept (`android_restart.py`)
+
+Back on the first screen closes Android's window, not the process; so does
+Android itself to an app in the background when it wants the memory. Opening the
+app again starts a new Flutter client, and Flet swaps its bridge server and
+runs `main()` again. `android_restart.install()` gives each of those servers
+its own thread pool.
+
+**Why:** Flet 1.1 builds them all with one pool and shuts it down when it
+closes the old server, so in the reopened app every `page.run_thread` raised
+"cannot schedule new futures after shutdown" and Home kept loading for good.
+`tests/test_android_restart.py` drives Flet's own swap, with and without the
+patch; the second test fails when Flet fixes it, and the module goes then.
+State that outlives a session has to survive the second `main()`:
+`app_update.init_controller` keeps the controller, so a reopened app can't
+delete the file the first one is downloading.
+
 ### `launcher.py` bridges `.env`'s port setting to Flet's `--port` flag
 
 The `flet` CLI only accepts a port via `-p`/`--port` — it ignores
@@ -577,6 +662,43 @@ or struck on either surface is blocked on both. If the secret is unset, or
 the backend is unreachable at the moment of a ban, the guard falls back to a
 local, in-memory-only ban so the defense still works — it just isn't
 persisted or shared until connectivity is back.
+
+A report to the backend that is refused (any HTTP error) counts as a failed
+one, like an unreachable backend.
+
+### On web, the server address can't be changed
+
+The sign-in screens' hidden Server field and the saved `renar.server` address
+only work in installed apps. On web the API calls come from the web server
+itself, so the field let any visitor make it connect to any address it can
+reach, including ones inside its own network. `RENAR_API_URL` sets it there.
+
+### Web uploads are size-limited
+
+`FLET_MAX_UPLOAD_SIZE` (bytes, read by Flet's web server) caps what a browser
+can upload before the app sees it; `.env.example` sets it to the backend's own
+200 MB import limit. Without it one visitor can fill the server's disk.
+
+### The signed-out screens and the tour keep clear of the system bars
+
+Login, register, the code screen and the tour's text have no app bar, so their
+content is in a `SafeArea`. The tour's mock bars stay edge to edge.
+
+### A picked file is stored under a name the server chose, and read off the UI loop
+
+`views/file_intake.py` (`FileIntake`) is the only way a view takes a file:
+image pickers and imports both use it. On the web each upload lands under a
+random name drawn on the server; the name in the browser's upload event is
+only compared with the uploads that picker started, never used as a path, and
+the file is deleted once read. Reading happens on a worker thread.
+
+**Why:** the upload folder is shared by every visitor and the event comes from
+the browser, so a forged name could otherwise read and delete any file the
+server can reach, and two visitors' equal names would collide. An export can
+be many megabytes: reading it on the event loop froze the app.
+
+An empty file is refused before its upload: Flet's client counts progress in
+the chunks it reads, so one without any never reports that it finished.
 
 ### `launcher.py` deletes `build/<platform>/` before every dev run
 
@@ -727,7 +849,10 @@ does that hooking, in the same build-then-patch-then-rebuild-if-changed
 pass as `_patch_startup_screen()`/`_patch_loading_page()`/
 `_patch_android_manifest()` — idempotent, so a no-op on every build after
 the first one that needed it, and a no-op *entirely* (build stays
-debug-signed) when the four `RENAR_ANDROID_*` env vars below aren't all set.
+debug-signed) when the four `RENAR_ANDROID_*` env vars below aren't all set
+(some set and some not logs a warning). With all four set, an `apk` or `aab`
+build whose Gradle file lacks Flet's markers stops with an error: carrying on
+would hand over a debug-signed package no installed app accepts as an update.
 
 **Why env vars, not a `key.properties` file:** the upload keystore is a
 real, irreplaceable credential — losing it blocks all future updates to the
@@ -924,6 +1049,13 @@ hash.
 
 **Why:** Python's stdlib `hashlib` is always there on Android; `blake3` has
 no published wheel for the Android targets this app ships to.
+
+A release record without a usable size, hash and link is logged and not
+offered. A download stops at the first byte past the announced size, and a
+newer release found while one downloads waits for it: the file being written
+belongs to the release it was started for. Old downloads are only cleaned up
+after a check that succeeded, so starting offline never deletes the verified
+APK waiting to be installed.
 
 ### `--publish` authenticates with the backend's API token, keyed by host
 
@@ -1317,6 +1449,10 @@ wedge the whole page: every further tap and scroll callback silently does
 nothing, with no traceback or error. The same hazard exists for `page.navigate`
 and is handled the same way by `views/ui.py`'s `navigate_safe`.
 
+The worker waits for the commit with `flet_thread_safety.wait_for`, which
+gives up once the loop has stopped: a worker blocked forever would keep a
+quitting app from exiting.
+
 ### `branding/__init__.py` loads frame sets lazily via PEP 562 `__getattr__`
 
 `DRAW_LOGO_FRAMES`, `SPIN_LOGO_FRAMES`, `PULSE_LOGO_FRAMES` and their
@@ -1414,6 +1550,22 @@ boundary — without clearing `page.views` on login, the Android back button
 would let a user navigate back into an authenticated session's history
 after logging in fresh, or back to a stale login screen after already
 being authenticated.
+
+### Leaving the app takes two presses of Android's back button (`exit_guard.py`)
+
+The first view of the stack has `can_pop=False` and an `on_confirm_pop` that
+shows "Press back again to exit" and lets go on a second press within 2 s.
+Android app only.
+
+**Why:** `page.on_view_pop` never fires for the last view, and
+`page.window.destroy()` does nothing on phones, so the check that used to be
+there never ran: one press closed the app.
+
+Flet starts every page with a blank `/` view. On phones nothing is painted
+before the first screen, so that view was still there, and a restored session
+put Home on top of it: Back went to `/`, which showed Library.
+`main.py`'s `_NOT_IN_HISTORY` lists the routes the first signed-in screen
+replaces, `/` included.
 
 ### All AppBar back buttons use the history-aware `back_button` helper
 
@@ -1528,15 +1680,22 @@ receiving end.
 **How:** the backend (`renar-backend`'s `routers/events.py` +
 `events.py`) exposes `GET /events`, a Server-Sent-Events stream per
 session; `PATCH /auth/profile` and `PATCH /premium/style` publish a
-`settings_changed` event to it after committing. `main.py`'s
-`listen_for_events()` keeps one such stream open for the lifetime of the
-session (auto-reconnecting with backoff if it drops) and, on receiving the
+`settings_changed` event to it after committing. `events_stream.py`'s
+`EventsListener` keeps one such stream open for as long as the account is
+signed in (auto-reconnecting with backoff if it drops) and, on receiving the
 event, calls `check_remote_settings(force=True)` immediately: it re-fetches
 the profile, applies the language if it changed, and compares a snapshot of
 every rendering field listed above against the last-seen one — if *any*
 differ, it calls `reload_views()` to rebuild the screen currently on
 screen. `SharedPreferences` only caches the language for the pre-login
 screens and offline starts.
+
+Signing out closes the stream and the next sign-in opens its own, with its own
+token. A refused token (401) ends it instead of retrying forever. The server
+sends a heartbeat every 25 s, so 60 s without a byte means a dead connection
+(a phone that slept, a network change) and it reconnects; with no read timeout
+such a stream looked open for good. A failure while handling an event is
+logged as that and doesn't drop the connection.
 
 A throttled fallback (`check_remote_settings(force=False)` from
 `route_change`, at most once per 15s) stays in place for when the SSE
@@ -1593,7 +1752,7 @@ full `reload_views()`/re-render of their own accord (the language dialog
 above) don't need to.
 
 **The same echo for data events:** `library_changed` and `comment_changed`
-come back to the session that caused them too, and `listen_for_events`
+come back to the session that caused them too, and the events listener
 answered with `reload_views()`. Every Library or Home action (favorite,
 status, next episode) and every comment or like on a title therefore rebuilt
 and refetched the whole screen right after the screen had applied the change
@@ -1690,6 +1849,10 @@ garbage-collect. Sharing (share code / `.json` export-import) is unchanged
 — it was always a client-side encode/decode of the theme spec, not a
 server feature.
 
+**A failed read is not an empty list:** saving and deleting read the stored
+list first and stop with the error when that fails. Only the screen that
+lists them falls back to showing none.
+
 **Consequence:** a custom theme doesn't follow the account to a second
 device or a fresh install; each install builds and saves its own. This is
 an accepted trade-off, not an oversight.
@@ -1760,6 +1923,10 @@ device's (or the web server's), never the language picked in the app, so
 every language showed English months. Setting the process locale instead is
 global, not per session: on the web build one process serves users in
 different languages.
+
+A server timestamp goes through `format_moment_day` / `format_moment`, on the
+local clock: cutting the text at ten characters showed the UTC day, which near
+midnight is the wrong one. On the web that is the web server's clock.
 
 ### Error messages on screen are plain sentences; the technical text is logged
 
@@ -1897,10 +2064,9 @@ longer a SnackBar. As of 2026-08-01, `views/ui.py`'s
 replaced by `confirm_email_notice()`, a regular in-layout `ft.Container`
 (built via the new shared `notice_card()` helper — see below) spliced onto
 qualifying screens in `main.py`'s `build_view()` via `_EMAIL_NOTICE_ROUTES
-= {"/home", *TAB_ROUTES}`. `set_email_confirm_pending(page, on_confirm)` /
-`clear_email_confirm_pending(page)` carry the pending state across route
-changes so every qualifying screen can splice in the same widget without
-each view needing its own copy of the pending-flag check.
+= {"/home", *TAB_ROUTES}`. It shows while `views/auth/current_account.py`'s
+account waits to be confirmed, so every qualifying screen can splice in the
+same widget without each view needing its own copy of that check.
 
 **Why a SnackBar was wrong for this:** Material's SnackBar is designed
 for transient confirmations (file saved, link copied — things that auto-
@@ -1967,36 +2133,22 @@ button, which round-trips through `complete_login`), and returning showed
 the "code is stale, send a new one" state again even though the code sent
 seconds earlier was still perfectly valid for another 15 minutes.
 
-The fix stamps `time.time()` (wall-clock, not `time.monotonic()` — it has
-to stay meaningful across a process restart, not just across this view's
-own teardown/rebuild) into three places whenever `arm_expiry_watch()` sees
-a fresh send:
+`views/auth/confirm_code.py` stamps `time.time()` (wall-clock, not
+`time.monotonic()`: it has to stay meaningful across a process restart) and the
+address, as the server stores it (no spaces around, small letters), whenever a
+code goes out: creating the account, Resend, editing the address, saving a new
+one in Edit profile, or authorizing a change. `page._persisted_confirm_code`
+holds it for the run and `SharedPreferences` (`renar.confirm_code_sent_at` /
+`renar.confirm_code_email`) for the next one, which `main.py` reads at startup,
+since `confirm_email_view` is built without being able to wait. Nothing else
+keeps a copy: a second one, in the draft the screen is opened with, used to
+outlive the code and the account it was about.
 
-1. `page._auth_draft["code_sent_at"]` — covers same-run navigation, since
-   that dict outlives the view (survives until something explicitly
-   rebuilds it).
-2. `page._persisted_confirm_code` (`{"sent_at", "email"}`) — a page-level
-   cache updated synchronously, so it stays authoritative for the rest of
-   the running session even through the two places that rebuild
-   `page._auth_draft` from scratch without knowing to carry the stamp
-   forward themselves (`main.py`'s and `profile_view.py`'s own
-   confirm-email entry points). `complete_login` (`auth_views.py`) also
-   carries the stamp through its own draft reset directly, as a second,
-   more direct line of defense for the path the back button actually
-   uses.
-3. `SharedPreferences` (`renar.confirm_code_sent_at` /
-   `renar.confirm_code_email`) — the only one of the three that survives
-   the process itself exiting. `main.py` reads it once at startup into
-   `page._persisted_confirm_code`, since `confirm_email_view` can only run
-   synchronously and can't `await` a fresh read at mount time.
-
-At mount, `confirm_email_view` checks the in-memory draft first, then
-falls back to `page._persisted_confirm_code` — gated on the email
-matching, so a stamp left behind by one account is never read as "still
-valid" while confirming a different one — and resumes the remaining TTL
-window (or resend cooldown, same stamp) if it hasn't actually expired yet,
-instead of unconditionally treating every non-`register` mount as having
-"no idea how long ago the last code was sent" the way it originally did.
+At mount the screen resumes the remaining window (and the resend cooldown, same
+stamp) of a code stamped for its own address, and offers only "Send code"
+without one. The stamp goes away once the code can't be entered anymore: used,
+refused as used up, or voided by a change that ended. An expired one stays: it
+still tells where the next code goes.
 
 **Why not skip the SharedPreferences leg and just accept that a full app
 restart re-shows the stale state:** the same-process fix alone still left
@@ -2010,6 +2162,47 @@ in `confirm_email_view.py`) rather than tracking its own: it's the same
 question — "how long ago did a code last go out" — so a second timestamp
 would just be this one, duplicated, with its own chance to drift out of
 sync across the same navigate-away/app-restart cases above.
+
+The stamp's address also tells which step an address change is at: the current
+address authorizes it first, then the new one confirms it, and the screen names
+the one the code went to. A blocked login with a username doesn't know the
+address, so its code is stamped under the username. Typed as an e-mail, that
+address is also the credential: it follows "Wrong email? Edit", and once a change
+is complete the login that follows may be refused, so the login screen then asks
+for the new one. The second step is also
+stamped with a mark of the account: a blocked login, or an older server after a
+restart, doesn't know the new address, and the mark is how the screen finds the
+code again without taking it for one sent to the old address. The stamp goes
+when the server answers that no change is waiting.
+
+### The account waiting to be confirmed is kept in one place
+
+`views/auth/current_account.py` holds the signed-in account as the server last
+answered it (login, start, `check_remote_settings`, Profile, and every save in
+Edit profile). The reminder on the main screens, Edit profile's notice and the
+draft of `/confirm-email` are all read from it when shown or tapped. Each used
+to keep the account of the moment it was set up, so replacing or cancelling a
+change left the others on the old address.
+
+- Each question to `/auth/me` is numbered when asked. Its answer is dropped only
+  if a save, a sign-in or sign-out, or the answer to a later question came
+  meanwhile.
+- Signing in over a leftover token ends what was asked with it, as a sign-out
+  does.
+- A save doesn't answer `grace_days_remaining`: the last ones known stay. On a
+  server that keeps the change to itself they are asked for: it starts counting
+  for a confirmed account too.
+- Every sign-out goes through `end_session`, which forgets the account and the
+  draft. The code stamp stays: it is only read for its own address.
+- The code screen uses the session only when opened from one. Registering and a
+  blocked login use the credentials even if a saved token is there (kept when
+  the server was unreachable at start): it may be another account's.
+- The deadline shows whenever the server counts days, change waiting or not:
+  only an account that confirmed an address before has none.
+- A server that doesn't answer `pending_email` only answers the old address. The
+  change is then remembered here until the account is confirmed again or its
+  address is the new one, and can't be cancelled. It is kept per account id, so
+  it survives signing out and in, but not closing the app.
 
 ### A 403/429 on session restore doesn't clear the saved token
 
@@ -2428,21 +2621,24 @@ there's no timer to reason about, and it's still one tap to actually set a
 style — just a different, deliberately distinct one from the tap that only
 previews.
 
-### Image position picker computes a crop region without decoding pixels client-side
+### Image position picker computes a crop region; the server crops
 
 `image_meta.py` reads only the header bytes of a PNG, JPEG, or WebP to
-extract pixel dimensions (no Pillow, no full decode). `views/image_position_dialog.py`
-uses those dimensions to let the user drag an oversized image inside a
-fixed-aspect frame and computes the visible fractional region (0–1 offsets,
-sent to the backend alongside the untouched original bytes). The backend
-crops with Pillow, which is already a dependency there.
+extract the dimensions it is shown at. `views/image_position_dialog.py` uses
+them to let the user drag an oversized image inside a fixed-aspect frame and
+computes the visible fractional region (0–1 offsets, sent to the backend
+alongside the image bytes). The backend crops with Pillow.
 
-**Why no client-side crop:** `flet build` packages the app for Android and
-iOS and pip-resolves against `pypi.flet.dev` — C-extension packages like
-Pillow have no prebuilt wheels there, so including Pillow as a project
-dependency would break every mobile build. Delegating the actual crop to
-the server removes the dependency entirely from the client while still
-giving users a live visual preview of what they'll get.
+**Why no client-side crop:** the server has to decode, check and re-encode
+every upload anyway, so the crop happens once, there.
+
+**Photos stored turned:** phones store a portrait photo as landscape pixels
+plus an EXIF orientation. Flutter shows it turned and a server without
+`exif_transpose` crops it as stored, so the picked region landed elsewhere.
+Such a photo (`jpeg_orientation` other than 1) is turned upright with Pillow
+before the dialog opens, on a worker thread because that decodes it, and
+those bytes are what is uploaded: they frame the same on every server version.
+Every other image is uploaded untouched.
 
 ## Stats
 
@@ -2904,6 +3100,9 @@ not vary session to session.
 carrying a link — either baked into the image or passed alongside it via
 `share_files(..., text=...)`/`share_text()`. Until then, don't add one:
 a dead link is worse than no link.
+
+Every card gets a file name of its own, and making one deletes the cards older
+than an hour: whatever app a card was shared to has read it long before.
 
 ### Share cards bundle Poppins rather than using Pillow's default font
 

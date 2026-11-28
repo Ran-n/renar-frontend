@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.683445
-Revised: 2026/09/17 10:13:09.593484
+Revised: 2026/11/25 09:42:42.883317
 
 Unit tests for views/stats/ranking_view.py.
 Covers the _format_value pure function directly, and the full view-construction
@@ -13,7 +13,6 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
-import pytest
 
 from api_client import ApiClient, ApiError
 from views.stats.ranking_view import _format_value, ranking_view
@@ -109,20 +108,48 @@ class TestRankingViewHappyPath:
         assert not any(isinstance(c, ft.Tabs) for c in controls)
         assert any(isinstance(c, ft.Container) for c in controls)
 
-    @pytest.mark.xfail(reason="ft.Tabs API changed in installed Flet: 'tabs' kwarg removed; multi-metric path broken")
     def test_multiple_metrics_renders_tabs(self):
         view = ranking_view(fake_page(), make_api(MULTI_METRIC_RANKING))
         controls = _content(view).controls
         tabs = [c for c in controls if isinstance(c, ft.Tabs)]
         assert len(tabs) == 1
 
-    @pytest.mark.xfail(reason="ft.Tabs API changed in installed Flet: 'tabs' kwarg removed; multi-metric path broken")
     def test_multiple_metrics_tab_count_matches_metrics(self):
         view = ranking_view(fake_page(), make_api(MULTI_METRIC_RANKING))
         tabs = next(c for c in _content(view).controls if isinstance(c, ft.Tabs))
-        assert len(tabs.tabs) == 2
+        assert tabs.length == 2
+        assert [tab.label for tab in tabs.content.tabs] == [m["label"] for m in MULTI_METRIC_RANKING["metrics"]]
 
-    @pytest.mark.xfail(reason="ft.Tabs API changed in installed Flet: 'tabs' kwarg removed; multi-metric path broken")
+    def test_picking_a_tab_loads_that_metric(self):
+        api = make_api(MULTI_METRIC_RANKING)
+        view = ranking_view(fake_page(), api)
+        tabs = next(c for c in _content(view).controls if isinstance(c, ft.Tabs))
+        tabs.selected_index = 1
+        tabs.on_change(SimpleNamespace(control=tabs))
+        api.stats_ranking.assert_called_with(MULTI_METRIC_RANKING["metrics"][1]["key"])
+
+    def test_an_older_tab_answering_late_is_dropped(self):
+        page = fake_page()
+        api = make_api(MULTI_METRIC_RANKING)
+        view = ranking_view(page, api)
+        tabs = next(c for c in _content(view).controls if isinstance(c, ft.Tabs))
+
+        def slow(metric):
+            api.stats_ranking.side_effect = lambda m: MULTI_METRIC_RANKING
+            tabs.on_change(SimpleNamespace(control=tabs))
+            return {**MULTI_METRIC_RANKING, "rank": 987}
+
+        api.stats_ranking.side_effect = slow
+        tabs.on_change(SimpleNamespace(control=tabs))
+        assert "#987" not in str(_content(view).controls[-1].content.controls)
+
+    def test_the_metric_is_named_in_the_users_language(self):
+        page = fake_page()
+        page._renar_lang = "gl"
+        view = ranking_view(page, make_api({**SINGLE_METRIC_RANKING, "label": "Total watch time"}))
+        label = _content(view).controls[0].content.controls[0].value
+        assert label == "Tempo total de visionado"
+
     def test_multiple_metrics_selected_tab_index_matches_current_metric(self):
         view = ranking_view(fake_page(), make_api(MULTI_METRIC_RANKING))
         tabs = next(c for c in _content(view).controls if isinstance(c, ft.Tabs))

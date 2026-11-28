@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/11/22 01:52:36.131119
+Revised: 2026/11/25 09:21:20.626089
 
 Endpoint-level tests for ApiClient: HTTP method/URL/body, response parsing,
 and ApiError propagation. Complements test_api_client.py which covers the
@@ -46,7 +46,7 @@ def stub(api: ApiClient, status_code: int = 200, body=None, text: str = "err"):
 
 
 def stub_post(api: ApiClient, status_code: int = 200, body=None, text: str = "err"):
-    """Swap api._client.post with a stub (used by import_data)."""
+    """`stub` for an upload (import_data)."""
     mock_resp = MagicMock()
     mock_resp.status_code = status_code
     mock_resp.text = text
@@ -55,12 +55,12 @@ def stub_post(api: ApiClient, status_code: int = 200, body=None, text: str = "er
     else:
         mock_resp.json.side_effect = ValueError("no body")
     mock_post = MagicMock(return_value=mock_resp)
-    api._client.post = mock_post
+    api._client.request = mock_post
     return mock_post, mock_resp
 
 
 def stub_get(api: ApiClient, status_code: int = 200, body=None, text: str = "err", content: bytes = b"data"):
-    """Swap api._client.get with a stub (used by download_export)."""
+    """`stub` for a raw download (download_export)."""
     mock_resp = MagicMock()
     mock_resp.status_code = status_code
     mock_resp.text = text
@@ -70,7 +70,7 @@ def stub_get(api: ApiClient, status_code: int = 200, body=None, text: str = "err
     else:
         mock_resp.json.side_effect = ValueError("no body")
     mock_get = MagicMock(return_value=mock_resp)
-    api._client.get = mock_get
+    api._client.request = mock_get
     return mock_get, mock_resp
 
 

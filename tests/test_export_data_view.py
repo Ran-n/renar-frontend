@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:22:00.000000
-Revised: 2026/11/14 22:43:31.952876
+Revised: 2026/11/25 10:53:00.324753
 
 Tests for views/profile/export_data_view.py.
 
@@ -35,7 +35,6 @@ def _fake_page():
     page.web = False
     page.platform = SimpleNamespace(is_mobile=lambda: False)
     page.show_dialog = lambda d: None
-    page.pop_dialog = lambda: None
     return page
 
 
@@ -71,16 +70,14 @@ class TestExportDataViewConstruction:
 
 
 class TestExportDataViewLoadStates:
-    def test_load_never_requested_keeps_status_card_visible(self):
-        # load() has no explicit else-branch for never_requested: the card stays
-        # visible=True with the loading_row placeholder until the WIP poll path
-        # eventually hides it (that path is exercised in TestPollStatus).
+    def test_load_never_requested_hides_the_status_card(self):
+        # Regression: the card kept its loading spinner forever
         api = _make_api("never_requested")
         page = _fake_page()
         view = export_data_view(page, api)
         body = view.controls[0]
         status_card = next(c for c in body.controls if isinstance(c, ft.Container) and getattr(c, "border", None))
-        assert status_card.visible is True
+        assert status_card.visible is False
 
     def test_load_queued_sets_action_disabled(self):
         api = _make_api("queued")

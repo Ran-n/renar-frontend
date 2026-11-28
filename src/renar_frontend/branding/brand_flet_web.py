@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.256058
-Revised: 2026/07/21 09:51:26.605979
+Revised: 2026/11/25 09:21:18.111955
 
 Copy the app icons over flet_web's defaults (favicon, PWA icons, splash).
 
@@ -62,6 +62,7 @@ def _same_bytes(a: str, b: str) -> bool:
         with open(a, "rb") as fa, open(b, "rb") as fb:
             return fa.read() == fb.read()
     except OSError:
+        _log.info("could not compare %s with %s: copying it", a, b, exc_info=True)
         return False
 
 

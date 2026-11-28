@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/27 00:00:00.000000
-Revised: 2026/11/15 02:45:21.610842
+Revised: 2026/11/25 09:42:26.399857
 
 One upload button for every import origin Renar understands (a Renar
 export, a TV Time GDPR export, and whatever gets added later) — the backend
@@ -36,10 +36,11 @@ from pathlib import Path
 
 import flet as ft
 
-from api_client import ApiClient, log_api_failure
+from api_client import ApiClient, ApiError, log_api_failure
 from branding import logo, primary_button
-from i18n import tr
-from views.ui import UPLOAD_DIR, back_button, loading_row, run_action, tag_pill
+from i18n import get_lang, tr
+from views.file_intake import FileIntake
+from views.ui import UPLOAD_DIR, back_button, handle_401, loading_row, run_action, tag_pill
 
 _log = logging.getLogger(__name__)
 
@@ -214,7 +215,16 @@ def _source_card(mark: ft.Control, label: str, selected: bool, on_click, mark_si
     )
 
 
-def _recap_row(icon, label: str, value: int) -> ft.Container:
+# between every three digits, as each language writes it (a no-break space
+# in Esperanto, so the number never wraps)
+_THOUSANDS = {"en": ",", "gl": ".", "pt": ".", "es": ".", "eo": "\u00a0"}
+
+
+def _grouped(value: int, lang: str) -> str:
+    return f"{value:,}".replace(",", _THOUSANDS.get(lang, ","))
+
+
+def _recap_row(icon, label: str, value: str) -> ft.Container:
     return ft.Container(
         padding=ft.Padding.symmetric(vertical=10),
         content=ft.Row(
@@ -228,7 +238,7 @@ def _recap_row(icon, label: str, value: int) -> ft.Container:
                     alignment=ft.Alignment.CENTER,
                 ),
                 ft.Text(label, size=13, expand=True),
-                ft.Text(f"{value:,}", size=16, weight=ft.FontWeight.BOLD),
+                ft.Text(value, size=16, weight=ft.FontWeight.BOLD),
             ],
             spacing=12,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -346,7 +356,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
         for i, (icon, label, field) in enumerate(KIND_RECAP.get(kind, [])):
             if i:
                 recap_children.append(ft.Divider(height=1, thickness=1, color=ft.Colors.OUTLINE_VARIANT))
-            recap_children.append(_recap_row(icon, _(label), s.get(field, 0)))
+            recap_children.append(_recap_row(icon, _(label), _grouped(s.get(field, 0), get_lang(page))))
 
         recap_card = ft.Container(
             bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
@@ -451,8 +461,10 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
         while view in page.views:
             try:
                 st = api.import_status()
-            except Exception:
+            except Exception as err:
                 log_api_failure(_log, "import status poll failed — retrying")
+                if isinstance(err, ApiError) and handle_401(page, api, err):
+                    return
                 time.sleep(3)
                 continue
 
@@ -472,14 +484,14 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
 
             for i, s in enumerate(stage_rows):
                 if finished or i < idx_current:
-                    s["icon"].name = ft.Icons.CHECK_CIRCLE
+                    s["icon"].icon = ft.Icons.CHECK_CIRCLE
                     s["icon"].color = ft.Colors.PRIMARY
                     s["label"].color = ft.Colors.ON_SURFACE
                     s["label"].weight = None
                     s["bar"].visible = False
                     s["detail"].value = ""
                 elif i == idx_current:
-                    s["icon"].name = s["_icon_name"]
+                    s["icon"].icon = s["_icon_name"]
                     s["icon"].color = ft.Colors.PRIMARY
                     s["label"].color = ft.Colors.ON_SURFACE
                     s["label"].weight = ft.FontWeight.BOLD
@@ -487,7 +499,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
                     s["bar"].value = (done / total) if total else None
                     s["detail"].value = f"{done}/{total}" if total else ""
                 else:
-                    s["icon"].name = ft.Icons.RADIO_BUTTON_UNCHECKED
+                    s["icon"].icon = ft.Icons.RADIO_BUTTON_UNCHECKED
                     s["icon"].color = ft.Colors.ON_SURFACE_VARIANT
                     s["label"].color = ft.Colors.ON_SURFACE_VARIANT
                     s["label"].weight = None
@@ -565,62 +577,37 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
             on_success=poll_status,
         )
 
-    def on_upload(e: ft.FilePickerUploadEvent):
-        if e.error:
-            # Flet's own English text: for the log, not for the screen
-            _log.warning("import upload failed: %s", e.error)
-            set_stage(_("Upload failed"), error=True)
-            return
-        if e.progress == 1:
-            path = UPLOAD_DIR / e.file_name
-            try:
-                start_import(path.read_bytes(), e.file_name)
-            except OSError:
-                _log.warning("could not read uploaded file %s", path, exc_info=True)
-                set_stage(_("Could not read that file"), error=True)
-            finally:
-                try:
-                    path.unlink()
-                except OSError:
-                    _log.warning("could not delete uploaded temp file %s", path, exc_info=True)
-
-    picker = ft.FilePicker(on_upload=on_upload)
+    intake = FileIntake(page, UPLOAD_DIR, start_import, set_stage)
 
     async def pick_file(e):
-        files = await picker.pick_files(allow_multiple=False, allowed_extensions=["7z", "zip"])
-        if not files:
-            return
-        f = files[0]
-        if f.path:  # desktop
-            try:
-                start_import(Path(f.path).read_bytes(), f.name)
-            except OSError:
-                set_stage(_("Could not read that file"), error=True)
-        else:  # web upload
-            set_stage(_("Uploading…"))
-            try:
-                await picker.upload([ft.FilePickerUploadFile(upload_url=page.get_upload_url(f.name, 600), name=f.name)])
-            except Exception:
-                _log.warning("could not upload %s", f.name, exc_info=True)
-                set_stage(_("Upload failed"), error=True)
+        await intake.pick(["7z", "zip"])
 
     pick_btn.on_click = pick_file
 
+    def show_load_failed():
+        """Where the sources would be: without them there is nothing to pick."""
+        sources_row.controls = [
+            ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR),
+            ft.IconButton(ft.Icons.REFRESH, tooltip=_("Try again"), on_click=reload),
+        ]
+        page.update()
+
+    def reload(e):
+        sources_row.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
     def load():
         try:
-            sources = api.import_sources()
-        except Exception:
-            log_api_failure(_log, "import sources load failed")
-            sources = []
-        loaded_sources[:] = sources
-        rebuild_source_cards()
-
-        try:
+            loaded_sources[:] = api.import_sources()
             st = api.import_status()
-        except Exception:
-            log_api_failure(_log, "import status load failed")
-            page.update()
+        except Exception as err:
+            log_api_failure(_log, "import sources or status load failed")
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
+            show_load_failed()
             return
+        rebuild_source_cards()
         if st.get("kind") and not st.get("finished", True):
             pick_btn.disabled = True
             sources_section.visible = False

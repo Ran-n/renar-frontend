@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/08/28 16:45:50.595733
+Revised: 2026/11/25 09:42:34.305861
 
 Tests for views/profile/custom_theme_builder_view.py.
 The async load() is exercised via page.run_task which we run synchronously
@@ -182,16 +182,15 @@ class TestBuilderCallbacks:
                 c.on_click(SimpleNamespace(control=c))
 
     def test_do_save_with_empty_label_sets_error(self):
+        """Regression: the message went to `error_text`, which Flet 1 no
+        longer draws, so Save looked dead."""
         view, _, _ = build_view()
         content = view.controls[0]
         label_field = self._get_label_field(view)
-        if label_field:
-            label_field.value = ""
-        save_btns = [c for c in content.controls if isinstance(c, ft.FilledButton)]
-        if save_btns and save_btns[0].on_click:
-            save_btns[0].on_click(SimpleNamespace(control=save_btns[0]))
-            if label_field:
-                assert label_field.error_text is not None
+        label_field.value = ""
+        save_btn = next(c for c in content.controls if isinstance(c, ft.FilledButton))
+        save_btn.on_click(SimpleNamespace(control=save_btn))
+        assert label_field.error == "Required"
 
     def test_do_save_with_valid_label_calls_save(self):
         with (

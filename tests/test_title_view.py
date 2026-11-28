@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:10:31.365310
-Revised: 2026/11/15 17:10:30.606632
+Revised: 2026/11/25 11:34:48.714989
 
 Unit tests for views/title/title_view.py — covers view construction (route,
 appbar, fav_button visibility), load() API wiring for both tracked and untracked
@@ -17,6 +17,8 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import flet as ft
+import pytest
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.title.title_view import title_view
@@ -44,16 +46,13 @@ def fake_page(title_ctx: dict | None = None) -> _Page:
         store_data["title_ctx"] = title_ctx
     store_data["title_episode_return"] = None
 
-    dialogs: list = []
     page = _Page()
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
     page.update = MagicMock()
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.run_task = MagicMock()
-    page.show_dialog = MagicMock(side_effect=lambda d: dialogs.append(d))
-    page.pop_dialog = MagicMock(side_effect=lambda: dialogs.pop() if dialogs else None)
-    page._dialogs = dialogs
+    add_dialogs(page)
     page.navigate = MagicMock()
     page.views = []
     page.session = SimpleNamespace(store=_make_store(store_data))
@@ -609,7 +608,6 @@ class TestTitleViewReturningFromEpisode:
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
         page.run_task = MagicMock()
         page.show_dialog = MagicMock()
-        page.pop_dialog = MagicMock()
         page.navigate = MagicMock()
         page.views = []
         page.session = SimpleNamespace(store=_make_store(store_data))
@@ -631,7 +629,6 @@ class TestTitleViewReturningFromEpisode:
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
         page.run_task = MagicMock()
         page.show_dialog = MagicMock()
-        page.pop_dialog = MagicMock()
         page.navigate = MagicMock()
         page.views = []
         page.session = SimpleNamespace(store=_make_store(store_data))
@@ -1174,7 +1171,6 @@ class TestTitleViewPickDefaultSeason:
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
         page.run_task = MagicMock()
         page.show_dialog = MagicMock()
-        page.pop_dialog = MagicMock()
         page.navigate = MagicMock()
         page.views = []
         page.session = SimpleNamespace(store=_make_store(store_data))
@@ -1597,7 +1593,6 @@ class TestTitleViewScrollRestore:
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
         page.run_task = MagicMock()
         page.show_dialog = MagicMock()
-        page.pop_dialog = MagicMock()
         page.navigate = MagicMock()
         page.views = []
         page.session = SimpleNamespace(store=_make_store(store_data))
@@ -3375,3 +3370,24 @@ class TestSeasonRating:
         with patch("views.title.title_view.share_season_card") as share:
             _season_header(view).controls[4].on_click(None)
         assert share.call_args.kwargs["rating"] is None
+
+
+@pytest.mark.parametrize(("count", "meta"), [(1, "1 episode"), (2, "2 episodes"), (None, "0 episodes")])
+def test_a_shared_season_of_one_episode_is_singular(count, meta):
+    """Regression: "1 episodes"."""
+    details = make_show_details(seasons=[{"season": 1, "name": "Season 1", "episode_count": count}])
+    with patch(f"{__name__}.make_show_details", lambda **overrides: details):
+        view, _page, _api, _notify = _build_show({"completed_seasons": [], "season_ratings": []})
+    with patch("views.title.title_view.share_season_card") as share:
+        _season_header(view).controls[4].on_click(None)
+    assert share.call_args.kwargs["meta"] == meta
+
+
+@pytest.mark.parametrize(("total", "text"), [(1, "1/1 episode · 100%"), (2, "1/2 episodes · 50%")])
+def test_the_progress_of_a_one_episode_show_is_singular(total, text):
+    page, api = fake_page({"item_id": 43, "back": "/library"}), make_api()
+    api.get_media.return_value = make_show_item(id=43, tmdb_id=202, total_episodes=total, episodes_watched=1)
+    api.tmdb_details.return_value = make_show_details(total_episodes=total)
+    api.tmdb_season.return_value = []
+    view = title_view(page, api)
+    assert text in [c.value for c in _all_controls(_body(view)) if isinstance(c, ft.Text)]

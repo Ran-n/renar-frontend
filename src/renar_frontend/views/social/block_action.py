@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:29:05.040294
-Revised: 2026/11/15 02:45:23.108183
+Revised: 2026/11/25 10:52:59.091511
 
 Blocking a user: the confirmation dialog, the API call, the snackbar and
 the error handling, in one place so the profile, comment and review screens
@@ -19,7 +19,7 @@ import flet as ft
 
 from api_client import ApiClient
 from i18n import tr
-from views.ui import make_notifier, run_action
+from views.ui import close_dialog, make_notifier, run_action
 
 BLOCK_ICON = ft.Icons.BLOCK
 
@@ -40,12 +40,12 @@ def confirm_block(page: ft.Page, api: ApiClient, user_id: int, username: str, on
     block_button = ft.TextButton(_("Block"), style=ft.ButtonStyle(color=ft.Colors.ERROR))
 
     def on_blocked():
-        page.pop_dialog()
+        close_dialog(page, dialog)
         notify(_("{username} blocked").format(username=username))
         on_done()
 
     def on_error(msg: str):
-        page.pop_dialog()
+        close_dialog(page, dialog)
         notify(msg, error=True)
 
     def confirm(e):
@@ -60,15 +60,14 @@ def confirm_block(page: ft.Page, api: ApiClient, user_id: int, username: str, on
         )
 
     block_button.on_click = confirm
-    page.show_dialog(
-        ft.AlertDialog(
-            title=ft.Text(_("Block {username}?").format(username=username)),
-            content=ft.Text(
-                _("You won't see each other's comments, reviews or profile, and you'll stop following each other.")
-            ),
-            actions=[
-                ft.TextButton(_("Cancel"), on_click=lambda e: page.pop_dialog()),
-                block_button,
-            ],
-        )
+    dialog = ft.AlertDialog(
+        title=ft.Text(_("Block {username}?").format(username=username)),
+        content=ft.Text(
+            _("You won't see each other's comments, reviews or profile, and you'll stop following each other.")
+        ),
+        actions=[
+            ft.TextButton(_("Cancel"), on_click=lambda e: close_dialog(page, dialog)),
+            block_button,
+        ],
     )
+    page.show_dialog(dialog)

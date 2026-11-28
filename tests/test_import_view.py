@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/30 00:00:00.000000
-Revised: 2026/11/15 02:45:28.457990
+Revised: 2026/11/25 11:34:48.429609
 
 Tests for views/profile/import_view.py.
 
@@ -15,15 +15,18 @@ exception retry, safe_update RuntimeError).
 """
 
 import asyncio
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
+import pytest
 
 import views.profile.import_view as iview
-from api_client import ApiClient
+from api_client import ApiClient, ApiError
 from views.profile.import_view import (
     KIND_RECAP,
     KIND_STAGES,
+    _grouped,
     _recap_row,
     _source_card,
     _source_mark,
@@ -56,13 +59,13 @@ class _FakePage:
     def run_task(self, coro, *a):
         pass
 
+    def get_upload_url(self, name, ttl):
+        return f"http://server/{name}"
+
     def navigate(self, route):
         pass
 
     def show_dialog(self, d):
-        pass
-
-    def pop_dialog(self):
         pass
 
 
@@ -173,18 +176,18 @@ class TestSourceCard:
 
 class TestRecapRow:
     def test_returns_container(self):
-        row = _recap_row(ft.Icons.VIDEO_LIBRARY_OUTLINED, "Library entries", 42)
+        row = _recap_row(ft.Icons.VIDEO_LIBRARY_OUTLINED, "Library entries", "42")
         assert isinstance(row, ft.Container)
 
-    def test_value_formatted_with_comma(self):
-        row = _recap_row(ft.Icons.PLAY_CIRCLE_OUTLINE, "Episodes", 1234)
-        inner_row = row.content
-        value_text = inner_row.controls[2]
-        assert isinstance(value_text, ft.Text)
-        assert value_text.value == "1,234"
+    @pytest.mark.parametrize(
+        ("lang", "text"),
+        [("en", "1,234,567"), ("gl", "1.234.567"), ("pt", "1.234.567"), ("es", "1.234.567"), ("eo", "1\xa0234\xa0567")],
+    )
+    def test_big_numbers_are_grouped_as_the_language_does(self, lang, text):
+        assert _grouped(1234567, lang) == text
 
     def test_label_text_is_correct(self):
-        row = _recap_row(ft.Icons.CHAT_BUBBLE_OUTLINE, "Comments imported", 5)
+        row = _recap_row(ft.Icons.CHAT_BUBBLE_OUTLINE, "Comments imported", "5")
         inner_row = row.content
         label_text = inner_row.controls[1]
         assert isinstance(label_text, ft.Text)
@@ -535,25 +538,20 @@ def _view_with_captured_picker(api=None):
 
 
 class TestFilePickerCallbacks:
-    def test_on_upload_error_branch_sets_error_stage(self):
-        page, view, on_upload_cb, _ = _view_with_captured_picker()
-        event = MagicMock()
-        event.error = "Upload failed"
-        on_upload_cb(event)
-
-    def test_on_upload_complete_calls_start_import(self, tmp_path):
-        page, view, on_upload_cb, _ = _view_with_captured_picker()
-        fake_file = tmp_path / "test.zip"
-        fake_file.write_bytes(b"fake content")
-        with (
-            patch("views.profile.import_view.UPLOAD_DIR", tmp_path),
-            patch("views.profile.import_view.run_action", lambda *a, on_error, **kw: on_error("err")),
-        ):
-            event = MagicMock()
-            event.error = None
-            event.progress = 1.0
-            event.file_name = "test.zip"
-            on_upload_cb(event)
+    def test_a_finished_web_upload_starts_the_import(self, tmp_path):
+        with patch("views.profile.import_view.UPLOAD_DIR", tmp_path):
+            page, view, on_upload_cb, picker = _view_with_captured_picker()
+        page.get_upload_url = lambda name, _ttl: name
+        picker.pick_files = AsyncMock(return_value=[SimpleNamespace(path=None, name="test.zip", size=5)])
+        picker.upload = AsyncMock()
+        pick_btn = next(c for c in view.controls[0].controls if isinstance(c, ft.IconButton))
+        asyncio.run(pick_btn.on_click(None))
+        (tmp_path / picker.upload.call_args.args[0][0].upload_url).write_bytes(b"fake content")
+        started = []
+        with patch("views.profile.import_view.run_action", lambda *a, **kw: started.append(a)):
+            on_upload_cb(SimpleNamespace(error=None, progress=1.0, file_name="test.zip"))
+        assert len(started) == 1
+        assert list(tmp_path.iterdir()) == []
 
     def test_pick_file_returns_early_when_no_files_selected(self):
         page, view, _, mock_instance = _view_with_captured_picker()
@@ -596,28 +594,11 @@ class TestUploadErrorsArePlain:
 
     def test_flet_upload_error_shows_plain_message_and_is_logged(self, caplog):
         _page, view, on_upload_cb, _ = _view_with_captured_picker()
-        event = MagicMock()
-        event.error = "HTTP 413 Payload Too Large"
-        with caplog.at_level("WARNING", logger="views.profile.import_view"):
-            on_upload_cb(event)
+        with caplog.at_level("WARNING", logger="views.file_intake"):
+            on_upload_cb(SimpleNamespace(error="HTTP 413 Payload Too Large", progress=None, file_name="x.zip"))
         assert ("Upload failed", ft.Colors.ERROR) in _status_texts(view.controls[0])
         assert not any("413" in (value or "") for value, _color in _status_texts(view.controls[0]))
         assert "HTTP 413 Payload Too Large" in caplog.text
-
-    def test_unreadable_uploaded_file_shows_plain_message_and_is_logged(self, tmp_path, caplog):
-        """Used to raise out of the upload callback with nothing shown."""
-        _page, view, on_upload_cb, _ = _view_with_captured_picker()
-        event = MagicMock()
-        event.error = None
-        event.progress = 1.0
-        event.file_name = "never-arrived.zip"
-        with (
-            patch("views.profile.import_view.UPLOAD_DIR", tmp_path),
-            caplog.at_level("WARNING", logger="views.profile.import_view"),
-        ):
-            on_upload_cb(event)
-        assert ("Could not read that file", ft.Colors.ERROR) in _status_texts(view.controls[0])
-        assert "could not read uploaded file" in caplog.text
 
     def test_web_upload_exception_shows_plain_message_and_is_logged(self, caplog):
         _page, view, _, mock_instance = _view_with_captured_picker()
@@ -628,7 +609,7 @@ class TestUploadErrorsArePlain:
         f.name = "export.zip"
         mock_instance.pick_files = AsyncMock(return_value=[f])
         mock_instance.upload = AsyncMock(side_effect=RuntimeError("socket closed"))
-        with caplog.at_level("WARNING", logger="views.profile.import_view"):
+        with caplog.at_level("WARNING", logger="views.file_intake"):
             asyncio.run(pick_btn.on_click(None))
         shown = _status_texts(body)
         assert ("Upload failed", ft.Colors.ERROR) in shown
@@ -642,3 +623,38 @@ class TestRenarRecapBlocks:
         assert (ft.Icons.PERSON_OFF_OUTLINED, "Blocks restored", "blocks") in rows
         icons = [icon for icon, _label, _field in rows]
         assert len(icons) == len(set(icons)), "every recap row has its own icon"
+
+
+class TestFailedLoads:
+    def _sources_row(self, view):
+        stack = next(c for c in view.controls[0].controls if isinstance(c, ft.Stack))
+        return next(c for c in _walk(stack) if isinstance(c, ft.Row) and c.wrap)
+
+    def test_sources_that_do_not_load_say_so_and_can_be_retried(self):
+        """Regression: the screen showed nothing to pick, and no reason."""
+        api = _make_api(sources=[{"kind": "renar", "label": "Renar"}])
+        api.import_sources.side_effect = RuntimeError("down")
+        view = import_view(_fake_page(), api)
+        text, retry = self._sources_row(view).controls
+        assert text.value == "Cannot reach server"
+        api.import_sources.side_effect = None
+        retry.on_click(None)
+        assert len(self._sources_row(view).controls) == 1
+        assert not isinstance(self._sources_row(view).controls[0], ft.Text)
+
+    def test_an_expired_session_ends_the_polling(self):
+        """Regression: the progress screen polled forever after a sign-out."""
+        with (
+            patch.object(iview.time, "sleep") as sleep,
+            patch.object(iview, "handle_401", return_value=True) as signed_out,
+        ):
+            _run_poll([ApiError(401, "Could not validate credentials")])
+        sleep.assert_not_called()
+        signed_out.assert_called_once()
+
+
+def _walk(control):
+    yield control
+    for child in [getattr(control, "content", None), *(getattr(control, "controls", None) or [])]:
+        if isinstance(child, ft.Control):
+            yield from _walk(child)

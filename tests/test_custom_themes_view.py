@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/08/27
+Revised: 2026/11/25 10:53:00.009363
 
 Tests for views/profile/custom_themes_view.py — the saved-themes list,
 share-code encode/decode, import dialog, and fill() variations.
@@ -18,6 +18,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
+from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.profile.custom_themes_view import (
@@ -35,7 +36,6 @@ _GET_PATCH = "views.profile.custom_themes_view.get_custom_theme"
 
 
 def fake_page() -> SimpleNamespace:
-    dialogs: list = []
     session_store: dict = {}
     page = SimpleNamespace()
     page._renar_lang = "en"
@@ -54,9 +54,7 @@ def fake_page() -> SimpleNamespace:
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.navigate = lambda route: None
     page.views = []
-    page.show_dialog = lambda d: dialogs.append(d)
-    page.pop_dialog = lambda: dialogs.pop() if dialogs else None
-    page._dialogs = dialogs
+    add_dialogs(page)
     page.session = SimpleNamespace(
         store=SimpleNamespace(
             set=lambda k, v: session_store.__setitem__(k, v),
@@ -236,6 +234,7 @@ class TestThemeRowCallbacks:
                 menu_btn = c
                 break
         if menu_btn:
+            assert menu_btn.tooltip == "More options"
             share_item = menu_btn.items[1]
             share_item.on_click(SimpleNamespace(control=share_item))
             assert len(page._dialogs) == 1
@@ -537,6 +536,7 @@ class TestImportFlow:
                 menu_btn = c
                 break
         if menu_btn:
+            assert menu_btn.tooltip == "More options"
             share_item = menu_btn.items[1]
             share_item.on_click(SimpleNamespace(control=share_item))
             dialog = page._dialogs[-1]
@@ -564,6 +564,7 @@ class TestImportFlow:
                 menu_btn = c
                 break
         if menu_btn:
+            assert menu_btn.tooltip == "More options"
             share_item = menu_btn.items[1]
             share_item.on_click(SimpleNamespace(control=share_item))
             dialog = page._dialogs[-1]

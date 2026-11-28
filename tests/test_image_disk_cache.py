@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/08/29 17:16:29.084908
+Revised: 2026/11/25 10:53:00.628875
 
 Tests for image_disk_cache.py — init, _key, cached_path, and warm (including
 the _fetch closure that is submitted to the thread pool).
@@ -14,6 +14,8 @@ real network calls.  Module-level state (_cache_dir, _inflight) is reset
 around every test via an autouse fixture.
 """
 
+import os
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -206,3 +208,101 @@ class TestWarm:
             mock_exec.submit.side_effect = lambda fn: submitted.append(fn)
             idc.warm(url)
         assert submitted == []
+
+
+def _answer(status: int, content: bytes, content_type: str) -> MagicMock:
+    return MagicMock(status_code=status, content=content, headers={"content-type": content_type})
+
+
+class TestWhatIsKept:
+    URL = "https://x.com/img.jpg"
+
+    def _save(self, tmp_path, answer):
+        with patch("image_disk_cache._client") as client:
+            client.get.return_value = answer
+            idc._fetch_and_save(self.URL, tmp_path / idc._key(self.URL))
+        return sorted(p.name for p in tmp_path.iterdir())
+
+    def test_an_image_is_kept(self, tmp_path):
+        assert self._save(tmp_path, _answer(200, b"img", "image/jpeg")) == [idc._key(self.URL)]
+
+    def test_a_sign_in_page_answered_as_200_is_not(self, tmp_path, caplog):
+        with caplog.at_level("INFO"):
+            assert self._save(tmp_path, _answer(200, b"<html>", "text/html")) == []
+        assert "not caching" in caplog.text
+
+    def test_an_error_answer_is_logged(self, tmp_path, caplog):
+        with caplog.at_level("INFO"):
+            assert self._save(tmp_path, _answer(503, b"", "text/plain")) == []
+        assert "HTTP 503" in caplog.text
+
+    def test_a_failed_write_leaves_no_temp_file(self, tmp_path):
+        with patch("image_disk_cache.os.replace", side_effect=PermissionError), pytest.raises(PermissionError):
+            idc._save(tmp_path / "a.jpg", b"img")
+        assert list(tmp_path.iterdir()) == []
+
+
+class TestPrune:
+    def _file(self, folder, name: str, age: float, size: int = 10):
+        path = folder / name
+        path.write_bytes(b"x" * size)
+        stamp = path.stat().st_mtime - age
+        os.utime(path, (stamp, stamp))
+        return path
+
+    def test_the_oldest_images_go_first_when_the_cache_is_full(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(idc, "_MAX_CACHE_BYTES", 25)
+        for age, name in enumerate(("new.jpg", "mid.jpg", "old.jpg")):
+            self._file(tmp_path, name, age * 100.0)
+        idc._prune(tmp_path)
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["mid.jpg", "new.jpg"]
+
+    def test_only_old_temp_files_are_leftovers(self, tmp_path):
+        self._file(tmp_path, ".a.jpg.1.tmp", 5.0)
+        self._file(tmp_path, ".b.jpg.2.tmp", idc._LEFTOVER_AGE_S + 60)
+        idc._prune(tmp_path)
+        assert [p.name for p in tmp_path.iterdir()] == [".a.jpg.1.tmp"]
+
+    def test_start_prunes_off_the_calling_thread(self, tmp_path):
+        with patch("image_disk_cache._executor") as executor:
+            idc.init(str(tmp_path))
+        executor.submit.assert_called_once_with(idc._prune, tmp_path / "posters")
+
+    def test_an_unreadable_folder_is_logged(self, tmp_path, caplog):
+        idc._prune(tmp_path / "missing")
+        assert "could not prune" in caplog.text
+
+
+class TestPruneGoesOn:
+    """Regression: one file renamed or locked meanwhile ended the pruning."""
+
+    @staticmethod
+    def _files(folder, *names):
+        for name in names:
+            (folder / name).write_bytes(b"x" * 10)
+
+    def test_a_file_gone_meanwhile_is_skipped_silently(self, tmp_path, monkeypatch, caplog):
+        self._files(tmp_path, "a.jpg", "b.jpg")
+        monkeypatch.setattr(idc, "_MAX_CACHE_BYTES", 0)
+        real = Path.iterdir
+        monkeypatch.setattr(Path, "iterdir", lambda self: [tmp_path / "gone.tmp", *real(self)])
+        idc._prune(tmp_path)
+        assert list(real(tmp_path)) == []
+        assert caplog.text == ""
+
+    @pytest.mark.parametrize(("method", "said"), [("stat", "could not read"), ("unlink", "could not delete")])
+    def test_a_file_that_refuses_is_logged_and_the_rest_pruned(self, tmp_path, monkeypatch, caplog, method, said):
+        self._files(tmp_path, "a.jpg", "b.jpg", "c.jpg")
+        monkeypatch.setattr(idc, "_MAX_CACHE_BYTES", 0)
+        real = getattr(Path, method)
+
+        def refuses(self, *args, **kwargs):
+            if self.name == "a.jpg":
+                raise PermissionError("locked")
+            return real(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, method, refuses)
+        idc._prune(tmp_path)
+        monkeypatch.undo()
+        assert [p.name for p in tmp_path.iterdir()] == ["a.jpg"]
+        assert said in caplog.text

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/13 15:47:09.659633
-Revised: 2026/11/14 00:22:53.823969
+Revised: 2026/11/25 09:21:18.331546
 
 Composes branded PNG "share cards" for titles, episodes, seasons and
 comments, drawn with Pillow since Flet has no canvas/screenshot API. Cards
@@ -25,6 +25,7 @@ import base64
 import logging
 import tempfile
 import time
+import uuid
 from functools import cache, lru_cache
 from io import BytesIO
 from pathlib import Path
@@ -37,6 +38,9 @@ from branding import LOGO_B64, needs_halo
 _log = logging.getLogger(__name__)
 
 _client = httpx.Client(timeout=15, follow_redirects=True)
+
+# Long enough for whatever app a card was shared to to have read it.
+_CARD_MAX_AGE_S = 3600.0
 
 _FONTS_DIR = Path(__file__).parent / "assets" / "fonts"
 _FONT_FILES = {
@@ -181,6 +185,23 @@ def _output_dir() -> Path:
     directory = Path(tempfile.gettempdir()) / "renar-share"
     directory.mkdir(parents=True, exist_ok=True)
     return directory
+
+
+def _new_card_path(prefix: str) -> Path:
+    """A file of its own for a new card: two made in the same millisecond must
+    not overwrite each other. Cards left behind by earlier shares go."""
+    directory = _output_dir()
+    _delete_old_cards(directory)
+    return directory / f"{prefix}-{uuid.uuid4().hex}.png"
+
+
+def _delete_old_cards(directory: Path) -> None:
+    for card in directory.glob("*.png"):
+        try:
+            if time.time() - card.stat().st_mtime > _CARD_MAX_AGE_S:
+                card.unlink(missing_ok=True)
+        except OSError:
+            _log.warning("could not delete the old share card %s", card, exc_info=True)
 
 
 def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
@@ -756,7 +777,7 @@ def _hero_card(
 
     _branding_mark(canvas, _CARD_W - margin, _CARD_H - margin)
 
-    out = _output_dir() / f"{out_prefix}-{int(time.time() * 1000)}.png"
+    out = _new_card_path(out_prefix)
     canvas.convert("RGB").save(out, "PNG")
     return out
 
@@ -1097,7 +1118,7 @@ def build_episode_grid_card(
                 _paste(canvas, cells[key], (x, area_y + row * (cell + gap)))
 
     _branding_mark(canvas, _CARD_W - margin, _CARD_H - margin)
-    out = _output_dir() / f"grid-{int(time.time() * 1000)}.png"
+    out = _new_card_path("grid")
     canvas.convert("RGB").save(out, "PNG")
     return out
 
@@ -1131,6 +1152,8 @@ def _draw_avatar(
             (rs, rs), (author_name or "?")[0].upper(), font=_font("extrabold", round(rs * 0.9)), fill=_BG, anchor="mm"
         )
     if ring_color:
+        if needs_halo(ring_color):  # it could vanish into this card's own dark
+            dd.ellipse((0, 0, ds, ds), outline=(*_FG, 255), width=SS)
         dd.ellipse((SS, SS, ds - SS, ds - SS), outline=(*_hex_to_rgb(ring_color), 255), width=SS * 3)
     disc = disc.resize((d, d), Image.LANCZOS)
     _paste(canvas, disc, (round(cx - r), round(cy - r)))
@@ -1569,6 +1592,6 @@ def build_comment_card(
     _reaction_pill(canvas, draw, tx + like_w + s(24), reactions_cy, "down", dislikes, scale=_S)
     _branding_mark(canvas, panel_x + panel_w - pad, ty + bottom_band_h, scale=brand_scale)
 
-    out = _output_dir() / f"comment-{int(time.time() * 1000)}.png"
+    out = _new_card_path("comment")
     canvas.convert("RGB").save(out, "PNG")
     return out

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/02 19:01:39.720820
++ Revised: 	2026/12/02 19:46:20.327491
 -->
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Android: the app builds with Renar's boot screen (0.27.0's build stopped on a file the build deleted, so 0.27.0 has no release)
 
 ## [0.27.0] - 2026-12-02
 

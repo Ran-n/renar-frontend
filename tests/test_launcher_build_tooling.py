@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/12/01 00:50:53.067048
+Revised: 2026/12/02 19:34:37.661703
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
@@ -21,6 +21,7 @@ import json
 import logging
 import subprocess
 import sys
+import tomllib
 import zipfile
 from pathlib import Path
 from subprocess import CompletedProcess
@@ -1006,9 +1007,25 @@ class TestBootScreenStamp:
         _stamp_boot_screen(staged)
         assert target.read_text(encoding="utf-8") == _boot_themes_dart()
 
-    def test_a_build_without_the_staged_extension_stops_naming_it(self, tmp_path):
-        with pytest.raises(SystemExit, match="is not staged"):
+    def test_a_build_without_the_extension_source_stops_naming_it(self, tmp_path):
+        with pytest.raises(SystemExit, match="is missing"):
             _stamp_boot_screen(tmp_path / "missing")
+
+    def test_the_stamp_goes_into_the_folder_the_extension_wheel_packs(self):
+        """flet build rebuilds build/flutter-packages from the extension's wheel, so only a file in the folder the
+        wheel force-includes reaches the Dart compiler (0.27.0's build failed on a stamp written into the staged
+        copy)."""
+        package = Path("flutter_packages") / "flet_apk_installer"
+        pyproject = tomllib.loads((package / "pyproject.toml").read_text(encoding="utf-8"))
+        packed = pyproject["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
+        assert package / next(iter(packed)) == launcher_mod._EXTENSION_DIR
+        assert (launcher_mod._EXTENSION_DIR / "lib" / "src" / "boot_screen.dart").is_file()
+
+    def test_the_stamp_is_kept_out_of_git(self):
+        ignored = subprocess.run(
+            ["git", "check-ignore", "-q", str(launcher_mod._EXTENSION_DIR / launcher_mod._BOOT_STAMP)], check=False
+        )
+        assert ignored.returncode == 0
 
     def test_the_startup_and_loading_patches_are_gone(self):
         assert not hasattr(launcher_mod, "_patch_startup_screen")

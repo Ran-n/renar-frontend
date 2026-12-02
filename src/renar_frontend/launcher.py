@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/12/01 00:50:52.963378
+Revised: 2026/12/02 19:34:18.138873
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -418,9 +418,12 @@ def _patch_android_signing_config(target_platform: str | None) -> bool:
 # fallback and main.py's splash_bg are the same literal values, not independently invented ones.
 _BOOT_BG_LIGHT = "#fffbfe"
 _BOOT_BG_DARK = "#141218"
-# The Dart the boot screen reads, written into the staged extension on every build (see _stamp_boot_screen).
+# The Dart the boot screen reads, written into the extension's source on every build (see _stamp_boot_screen).
 _BOOT_STAMP = Path("lib") / "src" / "boot_themes.dart"
-_EXTENSION_DIR = Path("build") / "flutter-packages" / "flet_apk_installer"
+# The extension's Dart source. `flet build` packs it into the extension's wheel (its pyproject force-includes this
+# folder) and rebuilds build/flutter-packages from that wheel, so a file written into build/flutter-packages before
+# the build is deleted before Dart compiles (0.27.0's first APK build failed on the missing boot_themes.dart).
+_EXTENSION_DIR = Path("flutter_packages") / "flet_apk_installer" / "src" / "flutter" / "flet_apk_installer"
 
 
 def _dart_color(hex_color: str) -> str:
@@ -508,14 +511,15 @@ const Map<String, BootThemeSplash> kBootThemes = {{
 
 
 def _stamp_boot_screen(extension_dir: Path = _EXTENSION_DIR) -> None:
-    """Write the Renar boot screen's Dart into the extension staged for this build.
+    """Write the Renar boot screen's Dart into the extension's source for this build.
 
-    The staged copy is what `flet build` compiles; `_stage_flutter_extensions()` copies it fresh on every build, so
-    this runs after that. Stops the build when the extension isn't staged: the Android app would ship without its
+    `flet build` builds the extension's wheel from this folder and compiles the copy it unpacks into
+    build/flutter-packages, so the file must be in the source before the build starts (it is git-ignored, being
+    generated from THEMES). Stops the build when the folder is missing: the Android app would ship without its
     boot screen.
     """
     if not extension_dir.is_dir():
-        raise SystemExit(f"{extension_dir} is not staged: the Renar boot screen can't be built without it")
+        raise SystemExit(f"{extension_dir} is missing: the Renar boot screen can't be built without it")
     target = extension_dir / _BOOT_STAMP
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(_boot_themes_dart(), encoding="utf-8")

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:32:18.464416
-Revised: 2026/07/21 09:51:28.785772
+Revised: 2026/12/02 15:12:42.822599
 
 Packs the self-drawing reveal (see gen_logo_draw.py) into the frame-sequence
 format `branding._load_frames()` reads (`logo_draw_frames_{dark,light}.bin`) —
@@ -21,6 +21,7 @@ screens instead of the source resolution itself being the blur bottleneck.
 
 import os
 import struct
+import sys
 
 from gen_logo import DOT, DOT_LIGHT, MARK, MARK_LIGHT, RING, RING_LIGHT, TRANSPARENT
 from gen_logo_draw import FPS, TOTAL_S, render_frame
@@ -66,7 +67,7 @@ def main():
     os.makedirs(ASSETS, exist_ok=True)
     pack_frames(os.path.join(ASSETS, "logo_draw_frames_dark.bin"), MARK, RING, DOT, TRANSPARENT)
     pack_frames(os.path.join(ASSETS, "logo_draw_frames_light.bin"), MARK_LIGHT, RING_LIGHT, DOT_LIGHT, TRANSPARENT)
-    print("wrote logo_draw_frames_dark.bin, logo_draw_frames_light.bin")
+    sys.stdout.write("wrote logo_draw_frames_dark.bin, logo_draw_frames_light.bin\n")
 
 
 if __name__ == "__main__":

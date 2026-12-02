@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:22:13.051975
-Revised: 2026/11/25 09:23:42.665869
+Revised: 2026/12/01 12:47:15.671670
 
 The session's open connection to the backend's `GET /events` stream.
 
@@ -20,7 +20,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 
 import httpx
 
-from api_client import ApiClient
+from api_client import ApiClient, _tls_context
 
 _log = logging.getLogger(__name__)
 
@@ -74,10 +74,15 @@ class EventsListener:
             await asyncio.sleep(self._backoff)
             self._backoff = min(self._backoff * 2, _BACKOFF_MAX_S)
 
+    def _new_client(self) -> httpx.AsyncClient:
+        """The stream's client, on the process's one TLS context: a client made without `verify` builds and loads
+        a context of its own for every connection, and each one's certificate store stays in memory until it goes."""
+        return httpx.AsyncClient(base_url=self._api.base_url, timeout=_TIMEOUT, verify=_tls_context())
+
     async def _listen(self) -> None:
         """One connection, until it ends."""
         # a client loads the certificate store when it is made: not on the loop
-        client = await asyncio.to_thread(httpx.AsyncClient, base_url=self._api.base_url, timeout=_TIMEOUT)
+        client = await asyncio.to_thread(self._new_client)
         headers = {"Authorization": f"Bearer {self._api.token}"}
         async with client, client.stream("GET", "/events", headers=headers) as resp:
             if resp.status_code == httpx.codes.UNAUTHORIZED:

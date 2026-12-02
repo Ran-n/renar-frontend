@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:41:13.887704
-Revised: 2026/08/01 19:46:58.833870
+Revised: 2026/12/02 15:12:42.661958
 
 Generates Renar spiral-mark PNG/ICO/SVG assets, reproducing the exact
 geometry from the approved artifact's drawSpiral() canvas routine.
@@ -10,6 +10,7 @@ geometry from the approved artifact's drawSpiral() canvas routine.
 
 import math
 import os
+import sys
 
 from PIL import Image, ImageDraw
 
@@ -197,7 +198,7 @@ jobs = [
 for name, size, geom_kwargs, bg, rounded in jobs:
     img = render(size, geom_kwargs, MARK, RING, DOT, bg, rounded=rounded)
     img.save(os.path.join(OUT, f"{name}.png"))
-    print(f"wrote {name}.png @ {size}x{size}")
+    sys.stdout.write(f"wrote {name}.png @ {size}x{size}\n")
 
 # In-app logo variant for light-theme/light-background use (see branding.logo()).
 light_jobs = [
@@ -208,14 +209,14 @@ light_jobs = [
 for name, size, geom_kwargs, bg in light_jobs:
     img = render(size, geom_kwargs, MARK_LIGHT, RING_LIGHT, DOT_LIGHT, bg)
     img.save(os.path.join(OUT, f"{name}.png"))
-    print(f"wrote {name}.png @ {size}x{size}")
+    sys.stdout.write(f"wrote {name}.png @ {size}x{size}\n")
 
 ico_base = Image.open(os.path.join(OUT, "icon-ico-base.png"))
 ico_base.save(
     os.path.join(OUT, "icon.ico"),
     sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
 )
-print("wrote icon.ico")
+sys.stdout.write("wrote icon.ico\n")
 
 # Opaque light-bg tiles — favicon/taskbar/PWA counterparts to the dark tiles
 # above, for surfaces that switch by OS light/dark theme (browser tab icon,
@@ -245,14 +246,14 @@ light_bg_jobs = [
 for name, size, geom_kwargs, bg, rounded in light_bg_jobs:
     img = render(size, geom_kwargs, MARK_LIGHT, RING_LIGHT, DOT_LIGHT, bg, rounded=rounded)
     img.save(os.path.join(OUT, f"{name}.png"))
-    print(f"wrote {name}.png @ {size}x{size}")
+    sys.stdout.write(f"wrote {name}.png @ {size}x{size}\n")
 
 ico_base_light = Image.open(os.path.join(OUT, "icon-ico-base-light.png"))
 ico_base_light.save(
     os.path.join(OUT, "icon-light.ico"),
     sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
 )
-print("wrote icon-light.ico")
+sys.stdout.write("wrote icon-light.ico\n")
 
 # Android adaptive "monochrome" icon (single opaque color, transparent bg) —
 # the launcher tints it to match the user's system theme/wallpaper. This is
@@ -261,7 +262,7 @@ print("wrote icon-light.ico")
 monochrome_geom = {k: v * MASKABLE_SCALE for k, v in STANDARD.items()}
 monochrome_img = render(512, monochrome_geom, MONOCHROME, MONOCHROME, MONOCHROME, TRANSPARENT)
 monochrome_img.save(os.path.join(OUT, "icon-monochrome.png"))
-print("wrote icon-monochrome.png @ 512x512")
+sys.stdout.write("wrote icon-monochrome.png @ 512x512\n")
 
 # Per-theme desktop window icon: each in-app theme's own surface color as the
 # tile background (not just a generic dark/light binary), mirrored from
@@ -299,4 +300,4 @@ for theme_name, (bg_hex, mode) in THEME_BACKGROUNDS.items():
         os.path.join(OUT, f"icon-theme-{theme_name}.ico"),
         sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
     )
-    print(f"wrote icon-theme-{theme_name}.ico")
+    sys.stdout.write(f"wrote icon-theme-{theme_name}.ico\n")

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.533851
-Revised: 2026/11/25 11:34:47.681957
+Revised: 2026/12/01 11:00:37.444637
 
 Diary: everything the user has watched, newest first, grouped by day.
 
@@ -11,21 +11,26 @@ poster, the date and the user's own grade. Filterable by type (everything,
 films, episodes) and by a date range; both filters are remembered per
 account. Rows load a page at a time as the list is scrolled.
 """
+# File-size reason: functions over the clean-code limits (`diary_view`, `entry_row`, `show_message` (bool flag
+# `error`), `refresh`) until the split planned in BACKLOG.md B60 lands.
 
 import logging
 import threading
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import ApiClient, ApiError, log_api_failure, submit_all
+from api_params import DiaryQuery
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label
+from client_clock import local_utc_offset_minutes, picked_day
 from i18n import get_lang, tr
 from media_labels import TYPE_ICONS, format_date
 from views.lazy_list import fill_chunked
 from views.status_chips import build_chip_bar
 from views.title.rating_widget import compact_rating_chip
-from views.ui import back_button, handle_401, loading_row, poster_image
+from views.title.watch_place_marks import diary_place_mark, session_providers
+from views.ui import api_error_message, back_button, handle_401, loading_row, poster_image
 
 _log = logging.getLogger(__name__)
 
@@ -80,26 +85,22 @@ async def load_diary_filters(api: ApiClient) -> tuple[str | None, date | None, d
 
 
 def entry_day(entry: dict) -> date:
-    """The local calendar day an entry was watched on (the server sends UTC)."""
-    return datetime.fromisoformat(entry["watched_at"]).astimezone().date()
+    """The local calendar day an entry was watched on (the server sends UTC):
+    on the clock it was watched on (`utc_offset_minutes`, renar-backend item
+    59) when the server knows it, else on this device's clock."""
+    moment = datetime.fromisoformat(entry["watched_at"])
+    offset = entry.get("utc_offset_minutes")
+    if offset is None:
+        return moment.astimezone().date()
+    return moment.astimezone(timezone(timedelta(minutes=offset))).date()
 
 
-def local_utc_offset_minutes(day: date | None = None) -> int:
-    """This device's offset from UTC, in minutes east, at the local midnight
-    that opens `day` (now, when no day is given): sent with the date filter
-    so the server cuts the range at the same local midnight entry_day groups
-    by. The server's days are UTC days otherwise, and a watch just after
-    local midnight fell outside the day it is listed under. Per day, not
-    just "now": the offset changes with daylight saving."""
-    moment = datetime.now() if day is None else datetime.combine(day, time.min)
-    return round(moment.astimezone().utcoffset().total_seconds() / 60)
-
-
-def range_utc_offsets(since: date | None, until: date | None) -> tuple[int, int]:
+def range_utc_offsets(since: date | None, until: date | None) -> tuple[int | None, int | None]:
     """(offset at the midnight opening `since`, offset at the midnight
-    closing `until`) for the diary's date filter; a missing bound uses the
-    current offset (the server ignores the offset of a bound it wasn't
-    given)."""
+    closing `until`) for the diary's date filter, so the server cuts the
+    range at the same local midnight entry_day groups by; a missing bound
+    uses the current offset (the server ignores the offset of a bound it
+    wasn't given). None where the device can't tell: not sent."""
     start = local_utc_offset_minutes(since)
     end = local_utc_offset_minutes(until + timedelta(days=1) if until else None)
     return start, end
@@ -121,7 +122,7 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     selected_type: list[str | None] = [None]
     dates: dict[str, date | None] = {"from": None, "to": None}
-    prefs_state = {"episode_style": DEFAULT_EPISODE_LABEL_STYLE}
+    prefs_state: dict = {"episode_style": DEFAULT_EPISODE_LABEL_STYLE, "providers": None}
     latest = {"token": None}
     entries_column = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=6)
 
@@ -132,6 +133,13 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:
                 prefs_state["episode_style"] = user.get("episode_label_style", DEFAULT_EPISODE_LABEL_STYLE)
         except Exception:
             log_api_failure(_log, "could not load the episode label style — using the default")
+
+    def load_providers() -> None:
+        """The streaming services' names and logos for the rows' places, once per session."""
+        try:
+            prefs_state["providers"] = session_providers(api)
+        except Exception:
+            log_api_failure(_log, "could not load the streaming services — rows show a generic mark")
 
     def open_entry(entry: dict):
         if entry["type"] == "episode" and entry.get("tmdb_id"):
@@ -160,6 +168,9 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def entry_row(entry: dict) -> ft.Control:
         trailing = []
+        place = diary_place_mark(api, entry, prefs_state["providers"], _)
+        if place is not None:
+            trailing.append(place)
         if entry.get("rating") is not None:
             trailing.append(compact_rating_chip(page, entry["rating"], tooltip=_("Your rating")))
         row = ft.Container(
@@ -206,14 +217,16 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:
     def fetch_page(number: int) -> list[dict]:
         utc_offset, utc_offset_to = range_utc_offsets(dates["from"], dates["to"])
         return api.diary(
-            page=number,
-            page_size=PAGE_SIZE,
-            kind=selected_type[0],
-            since=dates["from"],
-            until=dates["to"],
-            lang=get_lang(page),
-            utc_offset=utc_offset,
-            utc_offset_to=utc_offset_to,
+            DiaryQuery(
+                page=number,
+                page_size=PAGE_SIZE,
+                kind=selected_type[0],
+                since=dates["from"],
+                until=dates["to"],
+                lang=get_lang(page),
+                utc_offset=utc_offset,
+                utc_offset_to=utc_offset_to,
+            )
         )
 
     def show_message(text: str, *, error: bool = False):
@@ -238,12 +251,11 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:
             if handle_401(page, api, err):
                 return
             if latest["token"] is token:
-                show_message(err.detail, error=True)
+                show_message(api_error_message(err, _), error=True)
             return
-        except Exception:
-            log_api_failure(_log, "could not load the diary")
+        except Exception as err:
             if latest["token"] is token:
-                show_message(_("Cannot reach server"), error=True)
+                show_message(api_error_message(err, _), error=True)
             return
         if latest["token"] is not token:
             return  # a newer filter change superseded this fetch
@@ -309,8 +321,7 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def pick(key: str):
         def on_picked(e):
-            picked = e.control.value
-            dates[key] = picked.date() if isinstance(picked, datetime) else picked
+            dates[key] = picked_day(e.control.value)
             # keep the range the right way round: picking a start after the
             # end (or the reverse) moves the other bound to the same day
             if dates["from"] and dates["to"] and dates["from"] > dates["to"]:
@@ -350,7 +361,9 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:
         paint_date_buttons()
 
         def first_load():
-            load_premium_prefs()  # ahead of refresh() so the first paint already uses the right labels
+            # both ahead of refresh(), at once, so the first paint already has the right labels and places
+            for future in submit_all(load_premium_prefs, load_providers):
+                future.result()
             refresh()
 
         page.run_thread(first_load)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:02:45.563935
-Revised: 2026/11/25 10:53:00.532118
+Revised: 2026/11/30 08:44:05.150489
 
 Tests for views/home/home_view.py.
 
@@ -22,6 +22,7 @@ Covers:
   empty list (empty-state UI), with items + hero enabled (hero card + rows),
   with hero disabled (plain rows); api-error and network-error notify paths.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -31,6 +32,7 @@ import pytest
 from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
+from api_params import EpisodeKey, EpisodeWrite, MediaQuery
 from views.home.home_view import (
     _capsule_bar,
     _chip,
@@ -336,6 +338,27 @@ class TestRenderHeroCard:
         assert isinstance(heart, ft.Icon)
         assert heart.icon == ft.Icons.FAVORITE
 
+    @staticmethod
+    def _find_text(control, value):
+        if isinstance(control, ft.Text) and control.value == value:
+            return control
+        for child in [getattr(control, "content", None), *(getattr(control, "controls", None) or [])]:
+            if isinstance(child, ft.Control):
+                found = TestRenderHeroCard._find_text(child, value)
+                if found is not None:
+                    return found
+        return None
+
+    def test_continue_badge_text_is_dark_on_a_light_status_colour(self):
+        label = self._find_text(self._card(status_color="#FFCC00"), "CONTINUE")
+        assert label is not None
+        assert label.color == "#000000"
+
+    def test_continue_badge_text_is_light_on_a_dark_status_colour(self):
+        label = self._find_text(self._card(status_color="#202020"), "CONTINUE")
+        assert label is not None
+        assert label.color == "#ffffff"
+
     def test_no_favorite_has_empty_container_in_badge_row(self):
         card = self._card(is_favorite=False)
         stack = card.content
@@ -574,7 +597,7 @@ class TestHomeViewConstruction:
 
     def test_api_list_media_called_with_watching_filter(self):
         _, api, _ = self._build()
-        api.list_media.assert_called_once_with(status_filter="watching", order_by="last_watched", limit=20)
+        api.list_media.assert_called_once_with(MediaQuery(status_filter="watching", order_by="last_watched", limit=20))
 
 
 class TestHomeViewErrorPaths:
@@ -674,22 +697,8 @@ class TestHomeViewCacheNoChange:
         # skipped, body still has a single loading control
         assert len(body.controls) == 1
 
-    @pytest.mark.xfail(
-        reason=(
-            "_retry_if_stuck()'s attempt>=3 guard (line 776) requires three "
-            "sequential ApiError responses so the in-closure _retry counter "
-            "reaches the cap — the synchronous run_thread used in tests re-enters "
-            "refresh() from the Timer callback immediately, which requires mocking "
-            "threading.Timer and controlling its fire order, infeasible in a plain "
-            "unit test; the guard is a last-resort safety valve for production only."
-        )
-    )
-    def test_retry_exhaustion_guard_unreachable_in_unit_test(self):
-        raise AssertionError
-
     def test_retry_exhaustion_with_no_cache_shows_error_state(self, monkeypatch):
-        # This drives the exhaustion path the xfail above calls infeasible,
-        # by making threading.Timer fire its callback immediately instead
+        # This drives the exhaustion path by making threading.Timer fire its callback immediately instead
         # of after a real delay — with page.run_thread already synchronous
         # in tests, that cascades all 3 retries through real (recursive)
         # calls to refresh() within this one call. Before the fix, the
@@ -714,6 +723,32 @@ class TestHomeViewCacheNoChange:
         body = view.controls[0].content
         assert len(body.controls) == 1
         assert isinstance(body.controls[0], ft.Text)
+        assert body.controls[0].color == ft.Colors.ERROR
+
+    def test_retries_stop_after_the_three_backoffs_then_the_error_is_shown(self, monkeypatch):
+        """Exactly the three scheduled backoffs are used; the fourth failure gives up and says so."""
+        import views.home.home_view as home_view_mod
+
+        scheduled: list[float] = []
+
+        class ImmediateTimer:
+            def __init__(self, interval, function):
+                scheduled.append(interval)
+                self._function = function
+
+            def start(self):
+                self._function()
+
+        monkeypatch.setattr(home_view_mod.threading, "Timer", ImmediateTimer)
+        page = fake_full_page()
+        page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+        api = make_home_api(error=ApiError(500, "server down"))
+        view = home_view(page, api)
+
+        assert scheduled == [2.0, 5.0, 10.0]
+        assert api.list_media.call_count == 4  # the first load plus one per backoff
+        body = view.controls[0].content
+        assert body.controls[0].value == "server down"
         assert body.controls[0].color == ft.Colors.ERROR
 
 
@@ -803,7 +838,7 @@ class TestHomeViewCallbacks:
         api = make_home_api(items=[item])
         api.set_episode.return_value = {"item_status": "watching", "item_episodes_watched": 62}
         self._tap_watch_button(page, api)
-        api.set_episode.assert_called_once_with(item["id"], 5, 16, watched=True)
+        api.set_episode.assert_called_once_with(EpisodeKey(item["id"], 5, 16), EpisodeWrite(watched=True))
         api.update_media.assert_not_called()
 
     def test_watch_next_episode_without_a_known_one_raises_the_counter(self):
@@ -836,7 +871,7 @@ class TestHomeViewParallelFetch:
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
         home_view(page, api)
         assert overlap.overlapped == [True]
-        api.list_media.assert_called_once_with(status_filter="watching", order_by="last_watched", limit=20)
+        api.list_media.assert_called_once_with(MediaQuery(status_filter="watching", order_by="last_watched", limit=20))
         key, (hero, _prefs, items) = api.cache_set_changed.call_args.args
         assert key == "home" and hero is True and items == [TV_ITEM]
 

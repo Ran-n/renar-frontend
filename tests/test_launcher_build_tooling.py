@@ -2,19 +2,19 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/11/25 09:23:43.055632
+Revised: 2026/12/01 00:50:53.067048
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
 
 Covers: _clear_stale_build_output, _clear_stale_flutter_template,
 _clear_package_hash, _stage_flutter_extensions, _clear_app_pycache,
-_stamp_app_version, _stamp_api_url, _patch_startup_screen,
-_resolve_flet_package_dir, _dart_color, _project_version,
-_verify_android_dependencies_bundled, _kill_stale_dev_processes,
-_patch_loading_page, main (entry point), web, _send_apk_to_telegram,
+_stamp_app_version, _stamp_api_url, _stamp_boot_screen, _boot_themes_dart,
+_dart_color, _project_version, _verify_android_dependencies_bundled,
+_kill_stale_dev_processes, main (entry point), web, _send_apk_to_telegram,
 and build.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import io
 import json
@@ -31,22 +31,20 @@ import pytest
 import renar_frontend.launcher as launcher_mod
 from renar_frontend.launcher import (
     DEFAULT_PORT,
-    _branded_loading_page_dart,
+    _boot_themes_dart,
     _clear_app_pycache,
     _clear_package_hash,
     _clear_stale_build_output,
     _clear_stale_flutter_template,
     _dart_color,
     _kill_stale_dev_processes,
-    _patch_loading_page,
-    _patch_startup_screen,
     _project_version,
-    _resolve_flet_package_dir,
     _run_flet_build,
     _send_apk_to_telegram,
     _stage_flutter_extensions,
     _stamp_api_url,
     _stamp_app_version,
+    _stamp_boot_screen,
     _theme_splash_table,
     _verify_android_dependencies_bundled,
 )
@@ -70,9 +68,8 @@ class TestClearStaleBuildOutput:
             _clear_stale_build_output()
 
         mock_rmtree.assert_called_once()
-        args, kwargs = mock_rmtree.call_args
-        assert args[0].name == "windows"
-        assert kwargs.get("ignore_errors") is True
+        (removed,) = mock_rmtree.call_args.args
+        assert removed.name == "windows"
 
     def test_unknown_platform_does_nothing(self, monkeypatch):
         with (
@@ -88,7 +85,8 @@ class TestClearStaleBuildOutput:
 class TestClearStaleFlutterTemplate:
     def test_no_stamp_wipes_and_writes(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
-        (tmp_path / "build").mkdir()
+        (tmp_path / "build" / "flutter").mkdir(parents=True)
+        (tmp_path / "build" / ".hash").mkdir()
 
         with patch.object(launcher_mod.shutil, "rmtree") as mock_rmtree, patch("flet.version.flet_version", "0.85.3"):
             _clear_stale_flutter_template()
@@ -111,7 +109,8 @@ class TestClearStaleFlutterTemplate:
 
     def test_stale_stamp_triggers_wipe(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
-        (tmp_path / "build").mkdir()
+        (tmp_path / "build" / "flutter").mkdir(parents=True)
+        (tmp_path / "build" / ".hash").mkdir()
         stamp = tmp_path / "build" / ".flet_build_version"
         stamp.write_text("0.28.0")
 
@@ -270,85 +269,6 @@ class TestStampApiUrl:
         assert list(api_writes.values())[0] == 'api_url = "https://api.example.com"\n'
 
 
-class TestPatchStartupScreen:
-    def _unpatched_dart(self) -> str:
-        return (
-            'final showAppBootScreen = bool.tryParse("False".toLowerCase()) ?? false;\n'
-            "const appBootScreenMessage = 'Preparing the app for its first launch…';\n"
-            'final showAppStartupScreen = bool.tryParse("False".toLowerCase()) ?? false;\n'
-            "const appStartupScreenMessage = 'Getting things ready…';\n"
-        )
-
-    def test_noop_when_main_dart_missing(self, tmp_path, monkeypatch):
-        monkeypatch.chdir(tmp_path)
-        assert _patch_startup_screen() is False
-
-    def test_patches_unpatched_main_dart(self, tmp_path, monkeypatch):
-        monkeypatch.chdir(tmp_path)
-        dart = tmp_path / "build" / "flutter" / "lib" / "main.dart"
-        dart.parent.mkdir(parents=True)
-        dart.write_text(self._unpatched_dart(), encoding="utf-8")
-
-        assert _patch_startup_screen() is True
-
-        result = dart.read_text(encoding="utf-8")
-        assert '"True"' in result
-        assert "Preparing Renar" in result
-        assert "Starting Renar" in result
-
-    def test_idempotent_on_already_patched(self, tmp_path, monkeypatch):
-        monkeypatch.chdir(tmp_path)
-        dart = tmp_path / "build" / "flutter" / "lib" / "main.dart"
-        dart.parent.mkdir(parents=True)
-        dart.write_text(self._unpatched_dart(), encoding="utf-8")
-
-        assert _patch_startup_screen() is True
-        patched = dart.read_text(encoding="utf-8")
-
-        assert _patch_startup_screen() is False
-        assert dart.read_text(encoding="utf-8") == patched
-
-    def test_noop_when_no_patch_markers_match(self, tmp_path, monkeypatch):
-        monkeypatch.chdir(tmp_path)
-        dart = tmp_path / "build" / "flutter" / "lib" / "main.dart"
-        dart.parent.mkdir(parents=True)
-        dart.write_text("void main() {}\n", encoding="utf-8")
-
-        assert _patch_startup_screen() is False
-
-
-class TestResolveFletPackageDir:
-    def test_returns_none_when_config_missing(self, tmp_path, monkeypatch):
-        monkeypatch.chdir(tmp_path)
-        assert _resolve_flet_package_dir() is None
-
-    def test_returns_none_when_flet_not_listed(self, tmp_path, monkeypatch):
-        monkeypatch.chdir(tmp_path)
-        config_path = tmp_path / "build" / "flutter" / ".dart_tool" / "package_config.json"
-        config_path.parent.mkdir(parents=True)
-        config_path.write_text(
-            json.dumps({"packages": [{"name": "other", "rootUri": "file:///some/path"}]}),
-            encoding="utf-8",
-        )
-
-        assert _resolve_flet_package_dir() is None
-
-    def test_returns_path_for_flet_package(self, tmp_path, monkeypatch):
-        monkeypatch.chdir(tmp_path)
-        flet_root = tmp_path / "pub-cache" / "flet"
-        flet_root.mkdir(parents=True)
-        config_path = tmp_path / "build" / "flutter" / ".dart_tool" / "package_config.json"
-        config_path.parent.mkdir(parents=True)
-        config_path.write_text(
-            json.dumps({"packages": [{"name": "flet", "rootUri": flet_root.as_uri()}]}),
-            encoding="utf-8",
-        )
-
-        result = _resolve_flet_package_dir()
-        assert result is not None
-        assert result.name == "flet"
-
-
 class TestDartColor:
     def test_strips_hash_and_uppercases(self):
         assert _dart_color("#282828") == "0xFF282828"
@@ -492,7 +412,7 @@ class TestKillStaleDevProcesses:
     def test_kills_orphaned_processes(self, monkeypatch):
         own_pid = 9999
         app_exe = str(Path(sys.executable).resolve().parent / "app.exe").lower()
-        wmic_output = f"{app_exe}  100  5000\n{app_exe}  {own_pid}  200\n"
+        process_listing = f"{app_exe}  100  5000\n{app_exe}  {own_pid}  200\n"
 
         call_count = {"n": 0}
 
@@ -500,8 +420,8 @@ class TestKillStaleDevProcesses:
             call_count["n"] += 1
             if "tasklist" in args:
                 return _completed("INFO: No tasks running.")
-            if "wmic" in args:
-                return _completed(wmic_output)
+            if "powershell" in args:
+                return _completed(process_listing)
             return _completed()
 
         with (
@@ -513,60 +433,20 @@ class TestKillStaleDevProcesses:
 
         assert call_count["n"] >= 2
 
-    def test_wmic_oserror_returns_cleanly(self, monkeypatch):
+    def test_powershell_oserror_returns_cleanly(self, monkeypatch):
         call_count = {"n": 0}
 
         def fake_run(args, **kwargs):
             call_count["n"] += 1
             if "tasklist" in args:
                 return _completed("INFO: No tasks running.")
-            raise OSError("wmic unavailable")
+            raise OSError("powershell unavailable")
 
         with (
             patch.object(launcher_mod.platform, "system", return_value="Windows"),
             patch.object(launcher_mod.subprocess, "run", side_effect=fake_run),
         ):
             _kill_stale_dev_processes()
-
-
-class TestPatchLoadingPage:
-    def test_noop_when_package_dir_not_found(self, monkeypatch):
-        with patch.object(launcher_mod, "_resolve_flet_package_dir", return_value=None):
-            assert _patch_loading_page() is False
-
-    def test_noop_when_target_file_missing(self, tmp_path):
-        pkg_dir = tmp_path / "flet"
-        pkg_dir.mkdir()
-
-        with patch.object(launcher_mod, "_resolve_flet_package_dir", return_value=pkg_dir):
-            assert _patch_loading_page() is False
-
-    def test_noop_when_already_patched(self, tmp_path):
-        pkg_dir = tmp_path / "flet"
-        target = pkg_dir / "lib" / "src" / "widgets" / "loading_page.dart"
-        target.parent.mkdir(parents=True)
-        desired = "branded_content"
-        target.write_text(desired, encoding="utf-8")
-
-        with (
-            patch.object(launcher_mod, "_resolve_flet_package_dir", return_value=pkg_dir),
-            patch.object(launcher_mod, "_branded_loading_page_dart", return_value=desired),
-        ):
-            assert _patch_loading_page() is False
-
-    def test_writes_and_returns_true_when_different(self, tmp_path):
-        pkg_dir = tmp_path / "flet"
-        target = pkg_dir / "lib" / "src" / "widgets" / "loading_page.dart"
-        target.parent.mkdir(parents=True)
-        target.write_text("old_content", encoding="utf-8")
-
-        with (
-            patch.object(launcher_mod, "_resolve_flet_package_dir", return_value=pkg_dir),
-            patch.object(launcher_mod, "_branded_loading_page_dart", return_value="new_content"),
-        ):
-            assert _patch_loading_page() is True
-
-        assert target.read_text(encoding="utf-8") == "new_content"
 
 
 class TestLauncherMainEntryPoint:
@@ -761,7 +641,7 @@ class TestBuild:
         mock_run.assert_called_once()
         assert exc_info.value.code == 0
 
-    def _run_build_mocked(self, monkeypatch, argv=None, env_extras=None):
+    def _run_build_mocked(self, monkeypatch, argv=None, env_extras=None, licenses_results=None):
         if argv is not None:
             monkeypatch.setattr(sys, "argv", argv)
         monkeypatch.setenv("PYTHONUTF8", "1")
@@ -769,21 +649,25 @@ class TestBuild:
             for k, v in env_extras.items():
                 monkeypatch.setenv(k, v)
 
+        # what each call of _stamp_licenses returns: the first pass, then the second (False when unscripted)
+        stamp_licenses = MagicMock(side_effect=licenses_results) if licenses_results else MagicMock(return_value=False)
         patches = {
             "_clear_app_pycache": MagicMock(),
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
+            "_stamp_licenses": stamp_licenses,
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
             "_run_flet_build": MagicMock(),
-            "_patch_startup_screen": MagicMock(return_value=False),
-            "_patch_loading_page": MagicMock(return_value=False),
+            "_stamp_boot_screen": MagicMock(return_value=None),
             "_patch_android_manifest": MagicMock(return_value=False),
             "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
+            "_refuse_output_with_user_name": MagicMock(),
+            "_use_neutral_temp": MagicMock(),
             "_send_apk_to_telegram": MagicMock(),
             "load_dotenv": MagicMock(),
         }
@@ -811,6 +695,17 @@ class TestBuild:
         mocks["_stamp_api_url"].assert_called_once()
         mocks["_verify_android_dependencies_bundled"].assert_called_once()
 
+    def test_a_clean_build_stamps_the_flutter_list_after_the_first_pass_and_packs_it_in_a_second(self, monkeypatch):
+        # pubspec.lock only exists after the first pass: the list is missing before it, present after it
+        mocks = self._run_build_mocked(monkeypatch, argv=["build", "apk"], licenses_results=[False, True])
+        assert mocks["_stamp_licenses"].call_count == 2
+        assert mocks["_run_flet_build"].call_count == 2
+
+    def test_no_second_pass_when_the_first_stamp_already_has_the_flutter_list(self, monkeypatch):
+        mocks = self._run_build_mocked(monkeypatch, argv=["build", "apk"], licenses_results=[True])
+        assert mocks["_stamp_licenses"].call_count == 1
+        mocks["_run_flet_build"].assert_called_once()
+
     def test_rebuild_triggered_when_patch_applied(self, monkeypatch):
         monkeypatch.setattr(sys, "argv", ["build", "apk"])
         monkeypatch.setenv("PYTHONUTF8", "1")
@@ -823,16 +718,18 @@ class TestBuild:
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
+            "_stamp_licenses": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
             "_run_flet_build": run_build_mock,
-            "_patch_startup_screen": MagicMock(return_value=False),
-            "_patch_loading_page": MagicMock(return_value=False),
+            "_stamp_boot_screen": MagicMock(return_value=None),
             "_patch_android_manifest": patch_manifest_mock,
             "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
+            "_refuse_output_with_user_name": MagicMock(),
+            "_use_neutral_temp": MagicMock(),
             "load_dotenv": MagicMock(),
         }
 
@@ -858,16 +755,18 @@ class TestBuild:
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
+            "_stamp_licenses": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
             "_run_flet_build": MagicMock(),
-            "_patch_startup_screen": MagicMock(return_value=False),
-            "_patch_loading_page": MagicMock(return_value=False),
+            "_stamp_boot_screen": MagicMock(return_value=None),
             "_patch_android_manifest": MagicMock(return_value=False),
             "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
+            "_refuse_output_with_user_name": MagicMock(),
+            "_use_neutral_temp": MagicMock(),
             "load_dotenv": MagicMock(),
         }
 
@@ -893,16 +792,18 @@ class TestBuild:
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
+            "_stamp_licenses": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
             "_run_flet_build": MagicMock(),
-            "_patch_startup_screen": MagicMock(return_value=False),
-            "_patch_loading_page": MagicMock(return_value=False),
+            "_stamp_boot_screen": MagicMock(return_value=None),
             "_patch_android_manifest": MagicMock(return_value=False),
             "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
+            "_refuse_output_with_user_name": MagicMock(),
+            "_use_neutral_temp": MagicMock(),
             "_send_apk_to_telegram": send_mock,
             "load_dotenv": MagicMock(),
         }
@@ -934,16 +835,18 @@ class TestBuild:
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
+            "_stamp_licenses": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
             "_run_flet_build": capture_run_flet_build,
-            "_patch_startup_screen": MagicMock(return_value=False),
-            "_patch_loading_page": MagicMock(return_value=False),
+            "_stamp_boot_screen": MagicMock(return_value=None),
             "_patch_android_manifest": MagicMock(return_value=False),
             "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
+            "_refuse_output_with_user_name": MagicMock(),
+            "_use_neutral_temp": MagicMock(),
             "load_dotenv": MagicMock(),
         }
 
@@ -975,16 +878,18 @@ class TestBuild:
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
+            "_stamp_licenses": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
             "_run_flet_build": capture_run_flet_build,
-            "_patch_startup_screen": MagicMock(return_value=False),
-            "_patch_loading_page": MagicMock(return_value=False),
+            "_stamp_boot_screen": MagicMock(return_value=None),
             "_patch_android_manifest": MagicMock(return_value=False),
             "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
+            "_refuse_output_with_user_name": MagicMock(),
+            "_use_neutral_temp": MagicMock(),
             "load_dotenv": MagicMock(),
         }
 
@@ -1014,16 +919,18 @@ class TestBuild:
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
+            "_stamp_licenses": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
             "_run_flet_build": MagicMock(),
-            "_patch_startup_screen": MagicMock(return_value=False),
-            "_patch_loading_page": MagicMock(return_value=False),
+            "_stamp_boot_screen": MagicMock(return_value=None),
             "_patch_android_manifest": MagicMock(return_value=False),
             "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": original_verify,
+            "_refuse_output_with_user_name": MagicMock(),
+            "_use_neutral_temp": MagicMock(),
             "load_dotenv": MagicMock(),
         }
 
@@ -1056,22 +963,57 @@ class TestThemeSplashTable:
             assert accent is None or (isinstance(accent, str) and accent.startswith("#"))
 
 
-class TestBrandedLoadingPageDart:
-    def test_returns_dart_source_string(self):
-        result = _branded_loading_page_dart()
-        assert isinstance(result, str)
-        assert "LoadingPage" in result
-        assert "SharedPreferences" in result
+class TestBootScreenStamp:
+    def test_every_theme_has_its_entry_in_the_table(self):
+        from renar_frontend.branding.themes import THEMES
 
-    def test_contains_marker_comment(self):
-        result = _branded_loading_page_dart()
-        from renar_frontend.launcher import _LOADING_PAGE_MARKER
+        text = _boot_themes_dart()
+        for name in THEMES:
+            assert f"'{name}': BootThemeSplash(" in text
 
-        assert _LOADING_PAGE_MARKER in result
+    def test_the_saved_theme_keys_are_the_ones_the_app_writes(self):
+        from renar_frontend.branding.themes import CUSTOM_THEME_KEY, DEFAULT_THEME, THEME_KEY
 
-    def test_contains_theme_entries(self):
-        result = _branded_loading_page_dart()
-        assert "_kThemeSplash" in result
+        text = _boot_themes_dart()
+        assert f'const String kThemeKey = "{THEME_KEY}";' in text
+        assert f'const String kCustomThemeKey = "{CUSTOM_THEME_KEY}";' in text
+        assert f'const String kDefaultThemeName = "{DEFAULT_THEME}";' in text
+
+    def test_the_fallback_backgrounds_are_the_material_defaults(self):
+        text = _boot_themes_dart()
+        assert "const int kFallbackBgLight = 0xFFFFFBFE;" in text
+        assert "const int kFallbackBgDark = 0xFF141218;" in text
+
+    def test_both_marks_are_embedded_as_base64(self):
+        import base64
+
+        text = _boot_themes_dart()
+        assets = Path(launcher_mod.__file__).resolve().parent / "assets"
+        for name in ("icon_small.png", "icon_small_light.png"):
+            assert base64.b64encode((assets / name).read_bytes()).decode() in text
+
+    def test_the_stamp_is_written_into_the_staged_extension(self, tmp_path):
+        staged = tmp_path / "flet_apk_installer"
+        staged.mkdir()
+        _stamp_boot_screen(staged)
+        assert (staged / "lib" / "src" / "boot_themes.dart").read_text(encoding="utf-8") == _boot_themes_dart()
+
+    def test_an_earlier_stamp_is_replaced(self, tmp_path):
+        staged = tmp_path / "flet_apk_installer"
+        target = staged / "lib" / "src" / "boot_themes.dart"
+        target.parent.mkdir(parents=True)
+        target.write_text("old", encoding="utf-8")
+        _stamp_boot_screen(staged)
+        assert target.read_text(encoding="utf-8") == _boot_themes_dart()
+
+    def test_a_build_without_the_staged_extension_stops_naming_it(self, tmp_path):
+        with pytest.raises(SystemExit, match="is not staged"):
+            _stamp_boot_screen(tmp_path / "missing")
+
+    def test_the_startup_and_loading_patches_are_gone(self):
+        assert not hasattr(launcher_mod, "_patch_startup_screen")
+        assert not hasattr(launcher_mod, "_patch_loading_page")
+        assert not hasattr(launcher_mod, "_branded_loading_page_dart")
 
 
 def _flet_cli_modules():
@@ -1142,18 +1084,18 @@ class TestRunFletBuild:
 
 
 class TestKillStaleDevProcessesExtended:
-    def test_blank_and_malformed_wmic_lines_skipped(self, monkeypatch):
+    def test_blank_and_malformed_process_lines_skipped(self, monkeypatch):
         own_pid = 8888
         app_exe = str(Path(sys.executable).resolve().parent / "app.exe").lower()
-        wmic_output = f"\n  \nCommandLine ParentProcessId ProcessId\n{app_exe}  100  5000\n"
+        process_listing = f"\n  \nCommandLine ParentProcessId ProcessId\n{app_exe}  100  5000\n"
 
         killed = []
 
         def fake_run(args, **kwargs):
             if "tasklist" in args:
                 return _completed("INFO: No tasks running.")
-            if "wmic" in args:
-                return _completed(wmic_output)
+            if "powershell" in args:
+                return _completed(process_listing)
             if "taskkill" in args:
                 killed.append(args)
                 return _completed()
@@ -1170,15 +1112,15 @@ class TestKillStaleDevProcessesExtended:
 
     def test_non_matching_command_not_added_as_candidate(self, monkeypatch):
         own_pid = 7777
-        wmic_output = "some_other_process.exe  100  1234\n"
+        process_listing = "some_other_process.exe  100  1234\n"
 
         killed = []
 
         def fake_run(args, **kwargs):
             if "tasklist" in args:
                 return _completed("INFO: No tasks running.")
-            if "wmic" in args:
-                return _completed(wmic_output)
+            if "powershell" in args:
+                return _completed(process_listing)
             if "taskkill" in args:
                 killed.append(args)
                 return _completed()
@@ -1198,15 +1140,15 @@ class TestKillStaleDevProcessesExtended:
         parent_pid = 5000
         grandparent_pid = 4000
         app_exe = str(Path(sys.executable).resolve().parent / "app.exe").lower()
-        wmic_output = f"{app_exe}  {grandparent_pid}  {parent_pid}\n{app_exe}  {parent_pid}  {own_pid}\n"
+        process_listing = f"{app_exe}  {grandparent_pid}  {parent_pid}\n{app_exe}  {parent_pid}  {own_pid}\n"
 
         killed = []
 
         def fake_run(args, **kwargs):
             if "tasklist" in args:
                 return _completed("INFO: No tasks running.")
-            if "wmic" in args:
-                return _completed(wmic_output)
+            if "powershell" in args:
+                return _completed(process_listing)
             if "taskkill" in args:
                 killed.append(args)
                 return _completed()
@@ -1251,7 +1193,7 @@ class TestPublish:
 
     def _run_build(self, monkeypatch, argv, *, signing=True, keyring_values=None, flet_build=None):
         monkeypatch.setattr(sys, "argv", argv)
-        monkeypatch.delenv("RENAR_BUILD_API_URL", raising=False)
+        monkeypatch.setenv("RENAR_BUILD_API_URL", f"https://{_HOST}")
         monkeypatch.setenv("PYTHONUTF8", "1")
         for name, value in _SIGNING_ENV.items():
             if signing:
@@ -1267,16 +1209,18 @@ class TestPublish:
             "_stamp_app_version": MagicMock(),
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
+            "_stamp_licenses": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
             "_run_flet_build": flet_build or MagicMock(side_effect=must_not_build),
-            "_patch_startup_screen": MagicMock(return_value=False),
-            "_patch_loading_page": MagicMock(return_value=False),
+            "_stamp_boot_screen": MagicMock(return_value=None),
             "_patch_android_manifest": MagicMock(return_value=False),
             "_patch_install_permission": MagicMock(return_value=False),
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
+            "_refuse_output_with_user_name": MagicMock(),
+            "_use_neutral_temp": MagicMock(),
             "_send_apk_to_telegram": MagicMock(),
             "_publish_apks": MagicMock(),
             "load_dotenv": MagicMock(),
@@ -1576,10 +1520,44 @@ class TestBuildChannel:
         src = tmp_path / "renar_frontend"
         src.mkdir()
         monkeypatch.setattr(launcher_mod, "__file__", str(src / "launcher.py"))
+        monkeypatch.setattr(launcher_mod, "_build_identifier", lambda: "1a2b3c4")
         launcher_mod._stamp_build_channel("apk")
-        assert (src / "_build_channel.py").read_text(encoding="utf-8") == 'channel = "apk"\n'
+        assert (src / "_build_channel.py").read_text(encoding="utf-8") == 'channel = "apk"\nbuild = "1a2b3c4"\n'
         launcher_mod._stamp_build_channel("aab")
-        assert (src / "_build_channel.py").read_text(encoding="utf-8") == 'channel = "aab"\n'
+        assert (src / "_build_channel.py").read_text(encoding="utf-8") == 'channel = "aab"\nbuild = "1a2b3c4"\n'
+
+    def test_stamp_build_channel_records_unknown_target_and_build(self, tmp_path, monkeypatch):
+        src = tmp_path / "renar_frontend"
+        src.mkdir()
+        monkeypatch.setattr(launcher_mod, "__file__", str(src / "launcher.py"))
+        monkeypatch.setattr(launcher_mod, "_build_identifier", lambda: "unknown")
+        launcher_mod._stamp_build_channel(None)
+        assert (src / "_build_channel.py").read_text(encoding="utf-8") == 'channel = "unknown"\nbuild = "unknown"\n'
+
+    def test_build_identifier_reads_the_stamped_commit(self, tmp_path, monkeypatch):
+        from renar_frontend import api_client
+
+        (tmp_path / "_build_channel.py").write_text('channel = "apk"\nbuild = "1a2b3c4"\n', encoding="utf-8")
+        monkeypatch.delitem(sys.modules, "_build_channel", raising=False)
+        monkeypatch.syspath_prepend(str(tmp_path))
+        assert api_client.build_identifier() == "1a2b3c4"
+        sys.modules.pop("_build_channel", None)
+
+    def test_build_identifier_is_unknown_for_a_stamp_from_before_builds_carried_one(self, tmp_path, monkeypatch):
+        from renar_frontend import api_client
+
+        (tmp_path / "_build_channel.py").write_text('channel = "apk"\n', encoding="utf-8")
+        monkeypatch.delitem(sys.modules, "_build_channel", raising=False)
+        monkeypatch.syspath_prepend(str(tmp_path))
+        assert api_client.build_identifier() == "unknown"
+        sys.modules.pop("_build_channel", None)
+
+    def test_build_identifier_is_unknown_from_a_source_checkout(self, monkeypatch):
+        from renar_frontend import api_client
+
+        monkeypatch.delitem(sys.modules, "_build_channel", raising=False)
+        monkeypatch.setattr(sys, "path", [p for p in sys.path if not Path(p, "_build_channel.py").exists()])
+        assert api_client.build_identifier() == "unknown"
 
     def test_build_channel_defaults_to_source(self, monkeypatch):
         from renar_frontend import api_client
@@ -1633,14 +1611,6 @@ class TestNothingFailsSilently:
         with pytest.raises(SystemExit, match="can't be patched"):
             launcher_mod._read_generated(tmp_path)  # a folder
 
-    def test_a_changed_startup_template_is_logged(self, tmp_path, monkeypatch, caplog):
-        monkeypatch.chdir(tmp_path)
-        main_dart = tmp_path / "build" / "flutter" / "lib" / "main.dart"
-        main_dart.parent.mkdir(parents=True)
-        main_dart.write_text("void main() {}", encoding="utf-8")
-        assert launcher_mod._patch_startup_screen() is False
-        assert "Flet's template changed" in caplog.text
-
     def test_a_manifest_without_the_application_line_is_logged(self, tmp_path, monkeypatch, caplog):
         monkeypatch.chdir(tmp_path)
         manifest = tmp_path / "build/flutter/android/app/src/main/AndroidManifest.xml"
@@ -1648,13 +1618,6 @@ class TestNothingFailsSilently:
         manifest.write_text("<manifest/>", encoding="utf-8")
         assert launcher_mod._patch_android_manifest() is False
         assert "no <application> line" in caplog.text
-
-    def test_an_unpatched_loading_screen_is_logged(self, tmp_path, caplog):
-        for package in (None, tmp_path):
-            caplog.clear()
-            with patch.object(launcher_mod, "_resolve_flet_package_dir", return_value=package):
-                assert launcher_mod._patch_loading_page() is False
-            assert "Flet's own loading screen" in caplog.text
 
 
 class TestPublishWhatWasBuilt:
@@ -1672,3 +1635,135 @@ class TestPublishWhatWasBuilt:
         monkeypatch.chdir(tmp_path)
         with pytest.raises(SystemExit, match="no readable version"):
             self._credentials(monkeypatch)
+
+
+class TestStampLicenses:
+    """`_stamp_licenses()` writes the license stamp of the bundled app; a build stops on
+    a package with no license text, before anything is published."""
+
+    @pytest.fixture
+    def stamp_env(self, tmp_path, monkeypatch):
+        stamp = tmp_path / "_licenses.json"
+        monkeypatch.setattr(launcher_mod, "_LICENSES_STAMP", stamp)
+        monkeypatch.setenv("PUB_CACHE", str(tmp_path / "cache"))
+        monkeypatch.setenv("FLUTTER_ROOT", str(tmp_path / "sdk"))
+        (tmp_path / "sdk").mkdir()
+        (tmp_path / "sdk" / "LICENSE").write_text("Redistribution and use in source and binary forms", "utf-8")
+        return {"stamp": stamp, "build": tmp_path / "build" / "flutter", "cache": tmp_path / "cache"}
+
+    def _lock(self, build_dir: Path, name: str) -> None:
+        build_dir.mkdir(parents=True, exist_ok=True)
+        lines = [
+            "packages:",
+            f"  {name}:",
+            "    dependency: transitive",
+            "    description:",
+            f"      name: {name}",
+            '      url: "https://pub.dev"',
+            "    source: hosted",
+            '    version: "1.0.0"',
+            "",
+        ]
+        (build_dir / "pubspec.lock").write_text("\n".join(lines), encoding="utf-8")
+
+    def test_the_stamp_holds_the_app_python_and_flutter_parts(self, stamp_env):
+        folder = stamp_env["cache"] / "hosted" / "pub.dev" / "alpha-1.0.0"
+        folder.mkdir(parents=True)
+        (folder / "LICENSE").write_text("MIT License\n\nPermission is hereby granted, free of charge", "utf-8")
+        self._lock(stamp_env["build"], "alpha")
+        assert launcher_mod._stamp_licenses(stamp_env["build"]) is True
+        data = json.loads(stamp_env["stamp"].read_text(encoding="utf-8"))
+        assert set(data) == {"app", "python", "flutter"}
+        assert data["app"]["version"] == "2.0"
+        assert any(notice["name"] == "httpx" and notice["text"] for notice in data["python"])
+        assert [notice["name"] for notice in data["flutter"]] == ["alpha"]
+
+    def test_without_a_lock_the_flutter_part_is_empty_and_the_result_says_so(self, stamp_env):
+        assert launcher_mod._stamp_licenses(stamp_env["build"]) is False
+        data = json.loads(stamp_env["stamp"].read_text(encoding="utf-8"))
+        assert data["flutter"] == []
+
+    def test_a_package_with_no_license_text_stops_the_build_with_its_name(self, stamp_env):
+        self._lock(stamp_env["build"], "nolicense-pkg")
+        with pytest.raises(SystemExit, match="nolicense-pkg"):
+            launcher_mod._stamp_licenses(stamp_env["build"])
+        assert not stamp_env["stamp"].exists()
+
+
+class TestBuildStampsLicensesAroundTheFletPass:
+    """The Flutter list needs pubspec.lock, which only the first flet pass writes: a
+    build without a lock yet packs one more pass, so the app carries its Flutter notices."""
+
+    def _run(self, monkeypatch, stamp_results):
+        monkeypatch.setattr(sys, "argv", ["build", "apk"])
+        monkeypatch.setenv("PYTHONUTF8", "1")
+        flet_pass = MagicMock()
+        stamp = MagicMock(side_effect=stamp_results)
+        patches = {
+            "_clear_app_pycache": MagicMock(),
+            "_stamp_app_version": MagicMock(),
+            "_stamp_api_url": MagicMock(),
+            "_stamp_build_channel": MagicMock(),
+            "_stamp_licenses": stamp,
+            "_clear_stale_flutter_template": MagicMock(),
+            "_clear_package_hash": MagicMock(),
+            "_stage_flutter_extensions": MagicMock(),
+            "_run_flet_build": flet_pass,
+            "_stamp_boot_screen": MagicMock(return_value=None),
+            "_patch_android_manifest": MagicMock(return_value=False),
+            "_patch_install_permission": MagicMock(return_value=False),
+            "_patch_android_signing_config": MagicMock(return_value=False),
+            "_verify_android_dependencies_bundled": MagicMock(),
+            "_refuse_output_with_user_name": MagicMock(),
+            "_use_neutral_temp": MagicMock(),
+            "load_dotenv": MagicMock(),
+        }
+        applied = [patch.object(launcher_mod, name, mock) for name, mock in patches.items()]
+        for p in applied:
+            p.start()
+        try:
+            from renar_frontend.launcher import build
+
+            build()
+        finally:
+            for p in applied:
+                p.stop()
+        return stamp, flet_pass
+
+    def test_a_lock_from_an_earlier_build_needs_no_second_pass(self, monkeypatch):
+        stamp, flet_pass = self._run(monkeypatch, stamp_results=[True])
+        assert stamp.call_count == 1
+        flet_pass.assert_called_once()
+
+    def test_a_lock_made_by_the_first_pass_stamps_again_and_packs_one_more_pass(self, monkeypatch):
+        stamp, flet_pass = self._run(monkeypatch, stamp_results=[False, True])
+        assert stamp.call_count == 2
+        assert flet_pass.call_count == 2
+
+
+class TestBuildIdentifier:
+    """The commit the channel stamp records as the build identifier, read from git at build time."""
+
+    def test_the_short_commit_of_the_checkout(self):
+        done = _completed(stdout="1a2b3c4\n", returncode=0)
+        with patch.object(launcher_mod.subprocess, "run", return_value=done) as run:
+            assert launcher_mod._build_identifier() == "1a2b3c4"
+        assert run.call_args.args[0] == ["git", "rev-parse", "--short", "HEAD"]
+
+    def test_git_naming_no_commit_is_logged_and_unknown(self, caplog):
+        done = _completed(stdout="", returncode=128)
+        done.stderr = "fatal: not a git repository"
+        with (
+            patch.object(launcher_mod.subprocess, "run", return_value=done),
+            caplog.at_level(logging.WARNING, logger="renar_frontend.launcher"),
+        ):
+            assert launcher_mod._build_identifier() == "unknown"
+        assert "not a git repository" in caplog.text
+
+    def test_git_missing_is_logged_and_unknown(self, caplog):
+        with (
+            patch.object(launcher_mod.subprocess, "run", side_effect=FileNotFoundError("git")),
+            caplog.at_level(logging.WARNING, logger="renar_frontend.launcher"),
+        ):
+            assert launcher_mod._build_identifier() == "unknown"
+        assert any(record.exc_info for record in caplog.records)

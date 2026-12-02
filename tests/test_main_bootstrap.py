@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/11/25 14:05:23.038684
+Revised: 2026/12/01 12:52:03.710725
 
 Tests for main.py — the Flet app entry point.
 
@@ -28,6 +28,7 @@ Genuinely out-of-unit-test reach:
   they interact with the live Flet page event loop in ways that are hard
   to isolate without a real Flet session.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
 import importlib
@@ -35,10 +36,11 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
-import main as main_mod
 import pytest
-from main import _view
 
+import main as main_mod
+from branding.themes import Session
+from main import _view
 from views.auth.current_account import awaits_confirmation, open_confirm_email, remember_saved
 
 
@@ -51,6 +53,7 @@ class FakePage:
         self.width = 480
         self.height = 850
         self.web = False
+        self.session = object()  # a web page's session: the key its tasks are tracked by
         self.platform = platform
         self.platform_brightness = ft.Brightness.DARK
         self.window = SimpleNamespace(width=0, height=0, destroy=AsyncMock(), parent=None)
@@ -101,6 +104,7 @@ async def _run_main(page: FakePage, *, saved_token=None, me_result=None, me_erro
     storage_paths_mock.get_application_cache_directory = AsyncMock(return_value="/tmp/cache")
 
     def fake_api_client(*args, **kwargs):
+        page.api_client_kwargs = kwargs
         api = MagicMock()
         api.token = saved_token
         api.base_url = "http://localhost:8000"
@@ -128,7 +132,7 @@ async def _run_main(page: FakePage, *, saved_token=None, me_result=None, me_erro
         patch.object(main_mod.ft, "SharedPreferences", return_value=shared_prefs_mock),
         patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
         patch.object(main_mod, "apply_lang", new=AsyncMock()),
-        patch.object(main_mod, "set_show_original_titles", MagicMock()),
+        patch.object(main_mod, "set_title_names", MagicMock()),
         patch.object(main_mod, "make_notifier", return_value=MagicMock()),
         patch.object(main_mod, "log_api_failure", MagicMock()),
     ):
@@ -159,6 +163,17 @@ class TestViewFactory:
             builder(page, api)
             builder(page, api)
         assert mock_import.call_count <= 2
+
+
+class TestMainDeviceClock:
+    """Item 51: the app sends its clock with every request; the web app, run in a server process, doesn't."""
+
+    @pytest.mark.parametrize(("web", "sends"), [(False, True), (True, False)])
+    def test_the_client_sends_the_clock_only_outside_the_web_app(self, web, sends):
+        page = FakePage()
+        page.web = web
+        asyncio.run(_run_main(page, saved_token=None))
+        assert page.api_client_kwargs["sends_clock"] is sends
 
 
 class TestMainNoSavedToken:
@@ -559,11 +574,36 @@ class TestEventsStream:
         listener.stop.assert_called_once_with()
         page.run_task.assert_called_with(storage.remove, "renar.token")
 
-    def test_stops_when_the_session_closes(self):
+    def test_closing_a_session_stops_only_its_own_events(self):
         page = FakePage()
         _api, listener, _handle, _storage = asyncio.run(_main_with_listener(page))
-        page.on_close(None)
+        # the pools and pre-loader serve every session of the process: stub them so the check can see they stay alone
+        with (
+            patch("main.stop_fetch_pool") as stop_pool,
+            patch("main.stop_image_warmups") as stop_warmups,
+            patch("main.prewarm.stop") as stop_prewarm,
+        ):
+            page.on_close(None)
         listener.stop.assert_called_once_with()
+        stop_pool.assert_not_called()
+        stop_warmups.assert_not_called()
+        stop_prewarm.assert_not_called()
+
+    def test_process_exit_stops_the_shared_work_once(self):
+        with (
+            patch("main.stop_fetch_pool") as stop_pool,
+            patch("main.stop_image_warmups") as stop_warmups,
+            patch("main.prewarm.stop") as stop_prewarm,
+        ):
+            main_mod._stop_process_work()
+        stop_pool.assert_called_once_with()
+        stop_warmups.assert_called_once_with()
+        stop_prewarm.assert_called_once_with()
+
+    def test_the_shared_work_is_stopped_at_process_exit(self):
+        with patch.object(main_mod.atexit, "register") as register:
+            main_mod.register_process_stops()
+        register.assert_called_once_with(main_mod._stop_process_work)
 
     def test_a_data_event_rebuilds_the_screen_that_shows_it(self):
         page = FakePage()
@@ -744,7 +784,7 @@ async def _run_main_no_cache(page, *, platform=ft.PagePlatform.WINDOWS, brightne
         patch.object(main_mod.ft, "SharedPreferences", return_value=shared_prefs_mock),
         patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
         patch.object(main_mod, "apply_lang", new=AsyncMock()),
-        patch.object(main_mod, "set_show_original_titles", MagicMock()),
+        patch.object(main_mod, "set_title_names", MagicMock()),
         patch.object(main_mod, "make_notifier", return_value=MagicMock()),
         patch.object(main_mod, "log_api_failure", MagicMock()),
     ):
@@ -793,7 +833,7 @@ class TestMainSplashNoCachedColors:
             patch.object(main_mod.ft, "SharedPreferences", return_value=shared_prefs_mock),
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
-            patch.object(main_mod, "set_show_original_titles", MagicMock()),
+            patch.object(main_mod, "set_title_names", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
         ):
@@ -835,7 +875,7 @@ class TestMainSplashCorrection:
             patch.object(main_mod.ft, "SharedPreferences", return_value=shared_prefs_mock),
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
-            patch.object(main_mod, "set_show_original_titles", MagicMock()),
+            patch.object(main_mod, "set_title_names", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
         ):
@@ -879,7 +919,7 @@ class TestMainSharedPreferences:
             patch.object(main_mod.ft, "SharedPreferences", return_value=shared_prefs_mock),
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
-            patch.object(main_mod, "set_show_original_titles", MagicMock()),
+            patch.object(main_mod, "set_title_names", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
         ):
@@ -919,7 +959,7 @@ class TestMainSharedPreferences:
             patch.object(main_mod.ft, "SharedPreferences", return_value=shared_prefs_mock),
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
-            patch.object(main_mod, "set_show_original_titles", MagicMock()),
+            patch.object(main_mod, "set_title_names", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
         ):
@@ -974,7 +1014,7 @@ class TestMainSavedTokenExtended:
             patch.object(main_mod.ft, "SharedPreferences", return_value=shared_prefs_mock),
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
-            patch.object(main_mod, "set_show_original_titles", MagicMock()),
+            patch.object(main_mod, "set_title_names", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
         ):
@@ -1023,7 +1063,7 @@ class TestMainWebSkipsImageCache:
             patch.object(main_mod.ft, "SharedPreferences", return_value=shared_prefs_mock),
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
-            patch.object(main_mod, "set_show_original_titles", MagicMock()),
+            patch.object(main_mod, "set_title_names", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
         ):
@@ -1055,7 +1095,7 @@ class TestMainWebSkipsImageCache:
             patch.object(main_mod.ft, "SharedPreferences", return_value=shared_prefs_mock),
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
-            patch.object(main_mod, "set_show_original_titles", MagicMock()),
+            patch.object(main_mod, "set_title_names", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
         ):
@@ -1143,24 +1183,25 @@ class TestAnnounceUpdate:
 
 class TestEventReloadsView:
     def test_change_from_another_device_reloads_the_screen_showing_it(self):
-        assert main_mod._event_reloads_view("library_changed", "/library", False) is True
-        assert main_mod._event_reloads_view("library_changed", "/home", False) is True
-        assert main_mod._event_reloads_view("comment_changed", "/title", False) is True
-        assert main_mod._event_reloads_view("notification_changed", "/notifications", False) is True
+        assert main_mod._event_reloads_view("library_changed", "/library", main_mod.WriteEcho.OTHER) is True
+        assert main_mod._event_reloads_view("library_changed", "/home", main_mod.WriteEcho.OTHER) is True
+        assert main_mod._event_reloads_view("comment_changed", "/title", main_mod.WriteEcho.OTHER) is True
+        assert main_mod._event_reloads_view("notification_changed", "/notifications", main_mod.WriteEcho.OTHER) is True
+        assert main_mod._event_reloads_view("library_changed", "/stats/shows", main_mod.WriteEcho.OTHER) is True
 
     def test_other_screens_are_left_alone(self):
-        assert main_mod._event_reloads_view("library_changed", "/stats", False) is False
-        assert main_mod._event_reloads_view("comment_changed", "/library", False) is False
+        assert main_mod._event_reloads_view("library_changed", "/profile", main_mod.WriteEcho.OTHER) is False
+        assert main_mod._event_reloads_view("comment_changed", "/library", main_mod.WriteEcho.OTHER) is False
 
     def test_echo_of_this_sessions_own_write_is_ignored(self):
-        assert main_mod._event_reloads_view("library_changed", "/library", True) is False
-        assert main_mod._event_reloads_view("comment_changed", "/title", True) is False
+        assert main_mod._event_reloads_view("library_changed", "/library", main_mod.WriteEcho.OWN) is False
+        assert main_mod._event_reloads_view("comment_changed", "/title", main_mod.WriteEcho.OWN) is False
 
     def test_server_side_notifications_are_never_taken_for_an_echo(self):
-        assert main_mod._event_reloads_view("notification_changed", "/notifications", True) is True
+        assert main_mod._event_reloads_view("notification_changed", "/notifications", main_mod.WriteEcho.OWN) is True
 
     def test_unknown_event_reloads_nothing(self):
-        assert main_mod._event_reloads_view("something_else", "/library", False) is False
+        assert main_mod._event_reloads_view("something_else", "/library", main_mod.WriteEcho.OTHER) is False
 
 
 class TestPrewarmViews:
@@ -1205,7 +1246,7 @@ class TestSignedOutTheme:
         with patch.object(main_mod, "match_signed_out_theme", side_effect=match):
             _run_main_with_stub_views(page, saved_token=saved_token)
         # first paint is the cached splash, before anything is awaited
-        assert order[:3] == ["paint", ("match", bool(saved_token)), "paint"]
+        assert order[:3] == ["paint", ("match", Session.SIGNED_IN if saved_token else Session.SIGNED_OUT), "paint"]
 
     def test_web_ignores_the_servers_splash_cache(self):
         """On web the file belongs to whichever visitor came last."""
@@ -1221,7 +1262,7 @@ class TestSignedOutTheme:
         with patch.object(main_mod, "match_signed_out_theme", return_value=False) as match:
             page.route = "/register"
             page.on_route_change(None)
-        match.assert_called_once_with(page, signed_in=False)
+        match.assert_called_once_with(page, Session.SIGNED_OUT)
 
     def test_signed_in_route_matches_as_signed_in(self):
         page = FakePage()
@@ -1229,7 +1270,7 @@ class TestSignedOutTheme:
         with patch.object(main_mod, "match_signed_out_theme", return_value=False) as match:
             page.route = "/library"
             page.on_route_change(None)
-        match.assert_called_once_with(page, signed_in=True)
+        match.assert_called_once_with(page, Session.SIGNED_IN)
 
     def test_os_switch_while_signed_out_repaints(self):
         page = FakePage()
@@ -1239,7 +1280,7 @@ class TestSignedOutTheme:
         with patch.object(main_mod, "match_signed_out_theme", return_value=True) as match:
             page.on_platform_brightness_change(event)
         assert page.platform_brightness == ft.Brightness.LIGHT
-        match.assert_called_once_with(page, signed_in=False)
+        match.assert_called_once_with(page, Session.SIGNED_OUT)
         page.update.assert_called_once()
 
     def test_os_switch_without_a_theme_change_does_not_repaint(self):
@@ -1250,9 +1291,30 @@ class TestSignedOutTheme:
             page.on_platform_brightness_change(_brightness_event("dark"))
         page.update.assert_not_called()
 
-    def test_os_switch_while_signed_in_is_ignored(self):
+    def test_signed_in_welcome_route_matches_as_onboarding(self):
+        """Signed in, but the tour follows the OS like the signed-out screens until a theme is chosen."""
         page = FakePage()
         _run_main_with_stub_views(page, saved_token="tok")
+        with patch.object(main_mod, "match_signed_out_theme", return_value=False) as match:
+            page.route = "/welcome"
+            page.on_route_change(None)
+        match.assert_called_once_with(page, Session.ONBOARDING)
+
+    def test_os_switch_on_the_welcome_tour_repaints_while_signed_in(self):
+        page = FakePage()
+        _run_main_with_stub_views(page, saved_token="tok")
+        page.route = "/welcome"
+        page.update.reset_mock()
+        with patch.object(main_mod, "match_signed_out_theme", return_value=True) as match:
+            page.on_platform_brightness_change(_brightness_event("light"))
+        assert page.platform_brightness == ft.Brightness.LIGHT
+        match.assert_called_once_with(page, Session.ONBOARDING)
+        page.update.assert_called_once()
+
+    def test_os_switch_on_another_screen_while_signed_in_is_ignored(self):
+        page = FakePage()
+        _run_main_with_stub_views(page, saved_token="tok")
+        page.route = "/library"
         page.update.reset_mock()
         with patch.object(main_mod, "match_signed_out_theme") as match:
             page.on_platform_brightness_change(_brightness_event("light"))

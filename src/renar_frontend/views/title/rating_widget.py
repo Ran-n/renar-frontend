@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/03 00:00:00.000000
-Revised: 2026/11/25 09:42:32.591973
+Revised: 2026/11/30 01:17:43.756236
 
 Shared rating gauge controls: draggable semicircle gauge (input) and compact
 read-only arc badges (display).
@@ -22,6 +22,7 @@ Flutter/Flet canvas Arc convention (angles measured clockwise from +x, y-down):
   background arc : start = pi, sweep = +pi  → left over top to right ✓
   progress arc   : start = pi, sweep = pi*v/100
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B36 lands.
 
 import math
 

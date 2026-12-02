@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:59.517635
-Revised: 2026/11/25 09:42:28.585626
+Revised: 2026/11/30 03:36:25.487638
 
 Stats detail: full ranking / leaderboard standing.
 
@@ -11,6 +11,8 @@ more than total watch time — /stats/ranking/metrics tells us which
 leaderboards exist, and the tab strip below only appears once there's more
 than one to switch between.
 """
+# File-size reason: functions over the clean-code limits (`ranking_view`, `render_ranking`) until the split
+# planned in BACKLOG.md B60 lands.
 
 import logging
 
@@ -24,6 +26,29 @@ from views.stats.stats_shared import format_watch_time, standing_phrase, stats_c
 from views.ui import back_button, handle_401, loading_row
 
 _log = logging.getLogger(__name__)
+
+# the metric tab last picked, kept per account across runs (like Library's filters)
+_METRIC_KEY = "renar.ranking.metric"
+
+
+def _metric_key(user_id: int | None) -> str:
+    return f"{_METRIC_KEY}.{user_id}" if user_id is not None else _METRIC_KEY
+
+
+async def save_ranking_metric(api: ApiClient, metric: str) -> None:
+    try:
+        await ft.SharedPreferences().set(_metric_key(api.user_id), metric)
+    except Exception:
+        # the tab still works this session; it just won't be remembered
+        _log.warning("could not save the ranking metric", exc_info=True)
+
+
+async def load_ranking_metric(api: ApiClient) -> str | None:
+    try:
+        return await ft.SharedPreferences().get(_metric_key(api.user_id)) or None
+    except Exception:
+        _log.warning("could not read the saved ranking metric — using the default", exc_info=True)
+        return None
 
 
 def _format_value(value: int, unit: str, _) -> str:
@@ -76,7 +101,7 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
                 ft.Tabs(
                     length=len(keys),
                     selected_index=keys.index(metric),
-                    on_change=lambda e: page.run_thread(load, keys[e.control.selected_index]),
+                    on_change=lambda e: select_metric(keys[e.control.selected_index]),
                     content=ft.TabBar(tabs=[ft.Tab(label=_(m["label"])) for m in metrics]),
                 )
             )
@@ -117,6 +142,13 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
         page.update()
 
     latest = {"token": None}  # latest tab wins
+
+    def select_metric(metric: str) -> None:
+        page.run_task(save_ranking_metric, api, metric)
+        page.run_thread(load, metric)
+
+    async def load_saved_metric() -> None:
+        page.run_thread(load, await load_ranking_metric(api))
 
     def load(metric: str | None = None):
         token = latest["token"] = object()
@@ -161,5 +193,5 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
         padding=16,
     )
     content.controls = [loading_row(page)]
-    page.run_thread(load)
+    page.run_task(load_saved_metric)
     return view

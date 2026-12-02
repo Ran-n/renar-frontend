@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 17:09:17.485598
-Revised: 2026/11/15 22:08:52.382273
+Revised: 2026/11/30 01:17:33.379717
 
 Keep the UI's event loop responsive, and say so when it isn't.
 
@@ -36,6 +36,8 @@ import threading
 import time
 import traceback
 import weakref
+from dataclasses import dataclass
+from enum import Enum
 
 from flet.controls.base_control import BaseControl
 from flet.controls.context import context
@@ -141,21 +143,55 @@ def _idle(stack: list[str]) -> bool:
     return bool(stack) and stack[-1].endswith(_IDLE_FRAMES)
 
 
-def _report(stall_ms: float, stack: list[str], *, startup: bool = False) -> None:
+class Phase(Enum):
+    """When a hold happened: inside the startup window, or once the app was running."""
+
+    STARTUP = "startup"
+    RUNNING = "running"
+
+
+@dataclass(frozen=True)
+class Stall:
+    """One hold of the UI loop: how long it lasted (`ms`), the frames it was in (`stack`) and its `phase`."""
+
+    ms: float
+    stack: list[str]
+    phase: Phase
+
+
+def _report(stall: Stall) -> None:
+    startup = stall.phase is Phase.STARTUP
     _log.warning(
         "UI loop held for %.0f ms%s in: %s",
-        stall_ms,
+        stall.ms,
         " during startup" if startup else "",
-        " > ".join(stack) or "unknown",
+        " > ".join(stall.stack) or "unknown",
     )
     path = os.environ.get(STALL_LOG_ENV)
     if not path:
         return
     try:
+        entry = {"ms": round(stall.ms), "stack": stall.stack, "at": time.time(), "startup": startup}
         with open(path, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"ms": round(stall_ms), "stack": stack, "at": time.time(), "startup": startup}) + "\n")
+            f.write(json.dumps(entry) + "\n")
     except OSError:
         _log.warning("could not write the stall log %s", path, exc_info=True)
+
+
+def _sample_until_answered(
+    loop: asyncio.AbstractEventLoop, answered: threading.Event, loop_thread_id: int, sent: float
+) -> tuple[list[str], int] | None:
+    """Samples the loop's frames while it has not answered the ping. Returns the frames of the hold (taken once it is
+    long enough to matter) and how many samples were taken; None when the loop closed meanwhile."""
+    stack: list[str] = []
+    samples = 0
+    while not answered.wait(_SAMPLE_INTERVAL_S):
+        if loop.is_closed() or not loop.is_running():
+            return None
+        samples += 1
+        if not stack and (time.monotonic() - sent) * 1000 >= STALL_LOG_MS / 2:
+            stack = _stack_of(loop_thread_id)
+    return stack, samples
 
 
 def _watch_loop(loop: asyncio.AbstractEventLoop, loop_thread_id: int) -> None:
@@ -167,22 +203,18 @@ def _watch_loop(loop: asyncio.AbstractEventLoop, loop_thread_id: int) -> None:
             loop.call_soon_threadsafe(answered.set)
         except RuntimeError:
             return  # the loop closed between the check and the call
-        stack: list[str] = []
-        samples = 0
-        while not answered.wait(_SAMPLE_INTERVAL_S):
-            if loop.is_closed() or not loop.is_running():
-                return
-            samples += 1
-            # what it is doing once the hold is long enough to matter
-            if not stack and (time.monotonic() - sent) * 1000 >= STALL_LOG_MS / 2:
-                stack = _stack_of(loop_thread_id)
+        sampled = _sample_until_answered(loop, answered, loop_thread_id, sent)
+        if sampled is None:
+            return
+        stack, samples = sampled
         stall_ms = (time.monotonic() - sent) * 1000
         # This thread sampled every 50 ms while it waited. Far fewer samples
         # than the wait allows means the whole process was suspended (the
         # phone slept, the app was in the background), not the loop held.
         suspended = samples < stall_ms / 1000 / _SAMPLE_INTERVAL_S / 2
         if stall_ms >= STALL_LOG_MS and not suspended and not _idle(stack):
-            _report(stall_ms, stack, startup=sent - started < STARTUP_S)
+            phase = Phase.STARTUP if sent - started < STARTUP_S else Phase.RUNNING
+            _report(Stall(stall_ms, stack, phase))
         time.sleep(_PING_INTERVAL_S)
 
 

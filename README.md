@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/07/07 13:28:52.220753 )
-[//]: # (+ Revised: 	2026/11/25 09:21:25.537278 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/07/07 13:28:52.220753
++ Revised: 	2026/12/01 18:48:36.243584
+-->
 
 # Renar Frontend
 
@@ -13,7 +13,9 @@ Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000
 ## Features
 
 - **Library** — watch status, per-episode season tracking with checkboxes,
-  favorites, posters, search and type filters
+  favorites, posters, search and type filters; see and change when you
+  watched an episode, a film or a rewatch, and where (a streaming service,
+  the cinema, TV, a disc, a file)
 - **Explore** — TMDB trending/popular feeds and search for films/shows, one-tap add
 - **Social** — activity feed, find & follow users, view their profiles/libraries,
   comments with likes on every title
@@ -67,6 +69,9 @@ Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000
 - **About Renar** — in-app page (Profile → About) covering the name's
   etymology, the spiral-mark's meaning, and the brand palette; available in
   every supported language
+- **About (Profile → About)** — the build you run, the author and contact,
+  Breren's mark, the license (PayBack License (PBL) v2.0) with its full text, and the
+  license notices of every bundled third-party package, offline
 
 ## Setup (uses [uv](https://docs.astral.sh/uv/))
 
@@ -158,6 +163,33 @@ When they are set, every upload sends them as the `CF-Access-Client-Id` and
 missing or expired; it lasts one year), the command stops with "Cloudflare
 Access blocked the upload".
 
+### Release signing
+
+The app installs an update only when it carries this project's release
+signature: a `.minisig` in [minisign](https://jedisct1.github.io/minisign/)'s
+format whose trusted comment names the version, the APK's file name and its
+BLAKE3 hash (`src/renar_frontend/update_signature.py`). `--publish` signs each
+APK with the signing key and sends the signature with it; it refuses to
+start without the key. The two release public keys, signing key first:
+
+```
+RWSIa71sHn8EtiXMgSVRaGSxfGtC4dkmPVisavQM8dYLSgWMn2oZ2QIQ
+RWTOaPFAcNjqH0p5utQGKexqnkoc9SlN3AmvkRCV/BjbDAcbFCNhXykG
+```
+
+Check a downloaded APK by hand with
+`minisign -Vm renar-<version>-<abi>.apk -P <key>` (the `.minisig` next to
+it), or with `uv run renar-sign verify <apk>` from the release's checkout.
+
+The signing key lives encrypted to the owner's GPG key at
+`~/.release-keys/renar-frontend-release-signing.key.gpg` (a copy in the
+owner's KeePass); the backup key only in KeePass. To sign by hand:
+
+```bash
+gpg --batch -q -d ~/.release-keys/renar-frontend-release-signing.key.gpg | uv run renar-sign sign - <apk>...
+keepassxc-cli show -s -a Password <db> "renar-frontend release signing" | uv run renar-sign sign - <apk>...
+```
+
 Always build through `uv run build`, never `flet build` directly. Flet's
 template ships its boot and startup screens disabled, and it is `uv run
 build` that turns them on and brands them — *after* `flet build` returns,
@@ -171,6 +203,22 @@ the rest of the traps in this area and how to verify a change on-device.
 
 When testing on a phone, set `RENAR_API_URL` to your PC's LAN IP and add that
 origin to the backend's `CORS_ORIGINS`.
+
+Android builds get `--build-number` (Android's versionCode) worked out from
+the version: major × 10000 + minor × 100 + patch, so 0.25.2 is 2502 and
+1.0.0 is 10000; `--split` adds Flutter's 1000/2000/4000 per ABI. A minor or
+patch of 100 or more stops the build, and a `--build-number` you pass wins.
+
+Every build ends by searching its output, zips inside zips included, for
+this machine's user folder name (Python keeps each module's source path in
+its compiled code, Flutter the project's path). A hit stops the command
+before `--publish` and `--tg`, naming up to five files. To build clean, work
+from a copy of the project outside your user folder and set
+`RENAR_BUILD_TMP` in `.env` to a folder outside it too: the build runs with
+`TMP` and `TEMP` pointing there. Local path dependencies count too
+(`flutter_packages/flet_apk_installer` records its source path in
+`direct_url.json`), so they must sit in that copy, not under your user
+folder.
 
 ## Tests
 
@@ -209,7 +257,12 @@ uv run pytest -m security           # bandit (SAST) + pip-audit (needs network)
 Every `ui` test also fails if the app's interface was held up for more than a
 second while it ran, and `tests/integration/test_e2e_responsiveness.py` holds
 the busiest paths of a 120-title library to 400 ms. A test whose page stops
-answering is ended and fails after 10 minutes. To see what holds the
+answering is ended and fails after 10 minutes; a test long by design asks
+for more with `@pytest.mark.page_deadline(seconds)` (the web-memory test takes
+1800). Run each group in its own command, as above: one run that mixes the
+unit tests with `ui` or `visual` (for example `-m "not security"`) breaks
+hundreds of unit tests with "asyncio.run() cannot be called from a running
+event loop", because Playwright's loop stays open across the run. To see what holds the
 interface up while running the app yourself, set `RENAR_STALL_LOG` to a file
 path: each hold of 250 ms or more is appended there (and always logged as a
 warning) with what the app was doing.

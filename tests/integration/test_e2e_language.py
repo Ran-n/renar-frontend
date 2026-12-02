@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:45:15.694432
-Revised: 2026/11/15 02:45:29.657565
+Revised: 2026/12/02 11:01:06.884243
 
 E2E coverage for the language switcher (Profile > Language dialog), driving
 the real Flet web renderer with Playwright the same way test_e2e_journey.py
@@ -15,7 +15,7 @@ Unlike test_e2e_journey.py, this doesn't need TMDB — the plain offline
 `live_backend`/`live_web` fixtures are used.
 
 `profile_view.py`'s `open_language_dialog`'s `choose(code)` persists the
-pick with `api.update_profile(language=code)` and then rebuilds the whole
+pick with `api.update_profile(ProfileUpdate(language=code))` and then rebuilds the whole
 view stack in the new language — a UI-visible effect (the page text
 actually re-renders in the new language) with no reliable DOM/pixel way to
 read the *text itself* back (Flutter canvas, no text nodes to inspect), so
@@ -86,7 +86,9 @@ def test_picking_a_language_persists_to_backend(page, live_web, live_backend, ap
     for _ in range(7):
         page.mouse.wheel(0, 150)
         page.wait_for_timeout(150)
-    page.wait_for_timeout(500)
+    # 1500 ms, not 500: a tap while the wheel scroll is still settling only
+    # stops the scroll (Flet 1.1), so the Language dialog never opened
+    page.wait_for_timeout(1500)
 
     page.mouse.click(640, 576)  # Language tile
     page.wait_for_timeout(1000)

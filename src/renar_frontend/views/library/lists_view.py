@@ -2,13 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:01.902083
-Revised: 2026/11/25 10:52:58.737117
+Revised: 2026/11/30 03:36:19.699419
 
 Custom lists: "My Lists" overview (create/rename/delete) and a single
 list's browse screen (remove item, reorder via up/down). Independent of
 LibraryEntry's own tracking status — a title can sit in any number of a
 user's lists regardless of whether/how they're tracking it.
 """
+# File-size reason: functions over the clean-code limits (`open_add_to_list_dialog`, `lists_view`,
+# `list_detail_view`, `item_row`) until the split planned in BACKLOG.md B38 lands.
 
 import logging
 from collections.abc import Callable

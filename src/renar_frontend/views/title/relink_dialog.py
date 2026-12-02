@@ -2,20 +2,22 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 00:00:00.000000
-Revised: 2026/11/25 10:52:59.347534
+Revised: 2026/11/30 03:36:30.870759
 
 "Link to catalog" dialog for an entry that came out of an import with no
 TMDB match (Title.tmdb_id is None — no poster, no episode tracking).
 Lets the user search TMDB and pick the right match by hand.
 """
+# File-size reason: functions over the clean-code limits (`open_relink_dialog`, `set_busy` and `set_status`
+# (bool flags)) until the split planned in BACKLOG.md B36 lands.
 
 import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import ApiClient, ApiError
 from i18n import get_lang, tr
-from views.ui import close_dialog, handle_401, loading_row, make_notifier, poster_image, run_action
+from views.ui import api_error_message, close_dialog, handle_401, loading_row, make_notifier, poster_image, run_action
 
 _log = logging.getLogger(__name__)
 
@@ -136,11 +138,10 @@ def open_relink_dialog(
             try:
                 results = api.tmdb_search(query, media_type, get_lang(page))
             except Exception as err:
-                log_api_failure(_log, "tmdb search failed")
                 if isinstance(err, ApiError) and handle_401(page, api, err):
                     return
                 if latest["token"] is token:
-                    reason = err.detail if isinstance(err, ApiError) else _("Cannot reach server")
+                    reason = api_error_message(err, _)
                     results_col.controls = [ft.Text(reason, color=ft.Colors.ERROR)]
                     page.update()
                 return

@@ -2,10 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:14:13.725749
-Revised: 2026/08/29 17:15:00.515810
+Revised: 2026/11/30 01:17:52.058158
 
 Tests for i18n/__init__.py — covers get_lang, get_show_original_titles,
-set_show_original_titles, tr, _storage_key, apply_lang (save=False and
+set_title_names, tr, _storage_key, apply_lang (save=False and
 save=True paths including user_id branch), load_saved_lang (success and
 exception), _flag_b64 (OSError handler), and flag_image (image and text
 fallback).  Async functions are driven with asyncio.run(); SharedPreferences
@@ -21,14 +21,16 @@ import flet as ft
 from i18n import (
     DEFAULT_LANG,
     LANG_KEY,
+    TitleNames,
     _flag_b64,
     _storage_key,
     apply_lang,
     flag_image,
     get_lang,
-    get_show_original_titles,
+    get_title_names,
     load_saved_lang,
-    set_show_original_titles,
+    set_title_names,
+    show_lang,
     tr,
 )
 
@@ -47,20 +49,20 @@ class TestGetLang:
         assert get_lang(SimpleNamespace()) == DEFAULT_LANG
 
 
-class TestShowOriginalTitles:
-    def test_default_is_false_when_attribute_absent(self):
-        assert get_show_original_titles(SimpleNamespace()) is False
+class TestTitleNames:
+    def test_default_is_localized_when_attribute_absent(self):
+        assert get_title_names(SimpleNamespace()) is TitleNames.LOCALIZED
 
     def test_set_persists_on_page(self):
         p = _page()
-        set_show_original_titles(p, True)
-        assert get_show_original_titles(p) is True
+        set_title_names(p, TitleNames.ORIGINAL)
+        assert get_title_names(p) is TitleNames.ORIGINAL
 
-    def test_can_be_cleared(self):
+    def test_can_be_switched_back(self):
         p = _page()
-        set_show_original_titles(p, True)
-        set_show_original_titles(p, False)
-        assert get_show_original_titles(p) is False
+        set_title_names(p, TitleNames.ORIGINAL)
+        set_title_names(p, TitleNames.LOCALIZED)
+        assert get_title_names(p) is TitleNames.LOCALIZED
 
 
 class TestTr:
@@ -91,18 +93,18 @@ class TestStorageKey:
 class TestApplyLang:
     def test_valid_code_sets_lang(self):
         p = _page("en")
-        asyncio.run(apply_lang(p, "gl", save=False))
+        show_lang(p, "gl")
         assert p._renar_lang == "gl"
 
     def test_invalid_code_defaults_to_english(self):
         p = _page("en")
-        asyncio.run(apply_lang(p, "xx", save=False))
+        show_lang(p, "xx")
         assert p._renar_lang == DEFAULT_LANG
 
     def test_save_false_skips_prefs(self):
         p = _page("en")
         with patch.object(ft, "SharedPreferences") as mock_sp:
-            asyncio.run(apply_lang(p, "es", save=False))
+            show_lang(p, "es")
         mock_sp.assert_not_called()
 
     def test_save_true_no_user_id_calls_set_once(self):
@@ -110,7 +112,7 @@ class TestApplyLang:
         mock_prefs = MagicMock()
         mock_prefs.set = AsyncMock()
         with patch.object(ft, "SharedPreferences", return_value=mock_prefs):
-            asyncio.run(apply_lang(p, "pt", user_id=None, save=True))
+            asyncio.run(apply_lang(p, "pt", user_id=None))
         assert p._renar_lang == "pt"
         mock_prefs.set.assert_called_once()
 
@@ -119,7 +121,7 @@ class TestApplyLang:
         mock_prefs = MagicMock()
         mock_prefs.set = AsyncMock()
         with patch.object(ft, "SharedPreferences", return_value=mock_prefs):
-            asyncio.run(apply_lang(p, "es", user_id=42, save=True))
+            asyncio.run(apply_lang(p, "es", user_id=42))
         assert p._renar_lang == "es"
         assert mock_prefs.set.call_count == 2
 
@@ -128,7 +130,7 @@ class TestApplyLang:
         mock_prefs = MagicMock()
         mock_prefs.set = AsyncMock(side_effect=RuntimeError("no flutter"))
         with patch.object(ft, "SharedPreferences", return_value=mock_prefs):
-            asyncio.run(apply_lang(p, "eo", save=True))
+            asyncio.run(apply_lang(p, "eo"))
         assert p._renar_lang == "eo"
 
 

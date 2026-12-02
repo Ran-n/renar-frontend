@@ -1,6 +1,8 @@
 __pycache__/
 *.pyc
 src/renar_frontend/_version.py
+src/renar_frontend/_licenses.json
+src/renar_frontend/_app_license.json
 src/renar_frontend/_api_url.py
 src/renar_frontend/_build_channel.py
 .venv/
@@ -16,3 +18,4 @@ storage/
 .splash_colors.json
 .coverage
 .coverage.*
+/.coverage-data/

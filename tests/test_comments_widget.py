@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 20:30:00.000000
-Revised: 2026/11/25 10:52:59.783323
+Revised: 2026/11/30 08:44:00.390016
 
 Unit tests for the own-comment "more" menu in views/title/comments_widget.py
 — covers the rework from a single-item PopupMenuButton into a direct delete
@@ -16,6 +16,7 @@ run_thread, no real Flutter runtime) and a MagicMock ApiClient instead of a
 live backend — see tests/integration/test_e2e_comments.py for the equivalent
 real-browser coverage of the same flow end to end.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
 from types import SimpleNamespace
@@ -27,6 +28,7 @@ import tests_support_social as social
 from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
+from api_params import ThreadRef
 from views.title import comments_widget
 from views.title.comments_widget import build_comments, load_comments_sort, save_comments_sort
 
@@ -633,7 +635,7 @@ class TestSortToggle:
         """Nothing saved: the first fetch asks for newest first and the
         button shows the down arrow with the matching tooltip."""
         section, api = self._build()
-        api.comments.assert_called_once_with("film", 949, "Heat", None, None, sort="desc")
+        api.comments.assert_called_once_with(ThreadRef("film", 949, "Heat", None, None), sort="desc")
         button = sort_button_of(section)
         assert button.icon == ft.Icons.ARROW_DOWNWARD_ROUNDED
         assert button.tooltip == "Newest first"
@@ -643,7 +645,7 @@ class TestSortToggle:
         oldest first, not a newest-first load followed by a reload."""
         memory_prefs["renar.comments.sort.7"] = "asc"
         section, api = self._build()
-        api.comments.assert_called_once_with("film", 949, "Heat", None, None, sort="asc")
+        api.comments.assert_called_once_with(ThreadRef("film", 949, "Heat", None, None), sort="asc")
         button = sort_button_of(section)
         assert button.icon == ft.Icons.ARROW_UPWARD_ROUNDED
         assert button.tooltip == "Oldest first"

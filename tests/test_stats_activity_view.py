@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.590881
-Revised: 2026/11/25 09:42:48.009221
+Revised: 2026/12/01 10:32:41.766444
 
 Unit tests for views/stats/stats_activity_view.py.
 """
@@ -149,3 +149,11 @@ def test_every_weekday_the_server_names_is_translated():
     for lang, table in TRANSLATIONS.items():
         missing = {*WEEKDAYS, *WEEKDAY_SHORT} - set(table)
         assert not missing, f"[{lang}] {missing}"
+
+
+def test_the_activity_page_asks_for_stats_on_the_device_s_clock():
+    """Item 51: the streaks and weekdays shown here are counted on the user's clock."""
+    api = make_api(MINIMAL_STATS)
+    api.client_utc_offset.return_value = 120
+    stats_activity_view(fake_page(), api)
+    api.stats.assert_called_with(utc_offset=120)

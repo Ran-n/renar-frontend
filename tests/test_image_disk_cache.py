@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/11/25 10:53:00.628875
+Revised: 2026/11/29 16:25:48.133960
 
 Tests for image_disk_cache.py — init, _key, cached_path, and warm (including
 the _fetch closure that is submitted to the thread pool).
@@ -15,12 +15,23 @@ around every test via an autouse fixture.
 """
 
 import os
+from concurrent.futures import Future
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 import image_disk_cache as idc
+
+
+def _stub_submit(queued: list):
+    """Stand-in for executor.submit: records the job, returns a pending Future like the real one."""
+
+    def submit(fn, *args):
+        queued.append(fn)
+        return Future()
+
+    return submit
 
 
 @pytest.fixture(autouse=True)
@@ -139,7 +150,7 @@ class TestWarm:
         url = "https://x.com/img.jpg"
         submitted = []
         with patch("image_disk_cache._executor") as mock_exec:
-            mock_exec.submit.side_effect = lambda fn: submitted.append(fn)
+            mock_exec.submit.side_effect = _stub_submit(submitted)
             idc.warm(url)
         assert len(submitted) == 1
         assert url in idc._inflight
@@ -156,7 +167,7 @@ class TestWarm:
 
         captured = []
         with patch("image_disk_cache._executor") as mock_exec, patch("image_disk_cache._client") as mock_client:
-            mock_exec.submit.side_effect = lambda fn: captured.append(fn)
+            mock_exec.submit.side_effect = _stub_submit(captured)
             mock_client.get.return_value = mock_resp
             idc.warm(url)
             captured[0]()
@@ -176,7 +187,7 @@ class TestWarm:
 
         captured = []
         with patch("image_disk_cache._executor") as mock_exec, patch("image_disk_cache._client") as mock_client:
-            mock_exec.submit.side_effect = lambda fn: captured.append(fn)
+            mock_exec.submit.side_effect = _stub_submit(captured)
             mock_client.get.return_value = mock_resp
             idc.warm(url)
             captured[0]()
@@ -191,7 +202,7 @@ class TestWarm:
 
         captured = []
         with patch("image_disk_cache._executor") as mock_exec, patch("image_disk_cache._client") as mock_client:
-            mock_exec.submit.side_effect = lambda fn: captured.append(fn)
+            mock_exec.submit.side_effect = _stub_submit(captured)
             mock_client.get.side_effect = ConnectionError("network down")
             idc.warm(url)
             captured[0]()
@@ -205,7 +216,7 @@ class TestWarm:
         idc._inflight.add(url)
         submitted = []
         with patch("image_disk_cache._executor") as mock_exec:
-            mock_exec.submit.side_effect = lambda fn: submitted.append(fn)
+            mock_exec.submit.side_effect = _stub_submit(submitted)
             idc.warm(url)
         assert submitted == []
 

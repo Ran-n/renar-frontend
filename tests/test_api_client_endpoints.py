@@ -2,19 +2,34 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/11/25 09:21:20.626089
+Revised: 2026/12/01 11:00:37.759369
 
 Endpoint-level tests for ApiClient: HTTP method/URL/body, response parsing,
 and ApiError propagation. Complements test_api_client.py which covers the
 cache, URL building, and log_api_failure helpers.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 import pytest
 
 import api_client
 from api_client import ApiClient, ApiError
+from api_params import (
+    BulkEpisodes,
+    DiaryQuery,
+    EpisodeKey,
+    EpisodeWrite,
+    MediaQuery,
+    PremiumStyle,
+    ProfileUpdate,
+    Registration,
+    ThreadRef,
+    TurnstileMode,
+    WatchPlaceKey,
+)
 
 pytestmark = pytest.mark.regression
 
@@ -106,13 +121,13 @@ class TestHandle:
         assert "field required" in exc_info.value.detail
         assert "too short" in exc_info.value.detail
 
-    def test_500_with_non_json_body_uses_text(self):
+    def test_500_with_non_json_body_gives_no_detail(self):
         api = make_client()
         stub(api, 500, body=None, text="Internal Server Error")
         with pytest.raises(ApiError) as exc_info:
             api._request("GET", "/foo")
         assert exc_info.value.status_code == 500
-        assert "Internal Server Error" in exc_info.value.detail
+        assert exc_info.value.detail == ""
 
     def test_headers_include_bearer_token_when_set(self):
         api = make_client(token="tok123")
@@ -151,28 +166,28 @@ class TestRegister:
     def test_sends_required_fields(self):
         api = make_client()
         mock_req, _ = stub(api, 200, {"id": 1})
-        api.register("alice", "a@b.com", "pass")
+        api.register(Registration("alice", "a@b.com", "pass"))
         _, kwargs = mock_req.call_args
         assert kwargs["json"] == {"username": "alice", "email": "a@b.com", "password": "pass", "accepts_terms": False}
 
     def test_carries_the_terms_consent(self):
         api = make_client()
         mock_req, _ = stub(api, 200, {"id": 1})
-        api.register("alice", "a@b.com", "pass", accepts_terms=True)
+        api.register(Registration("alice", "a@b.com", "pass", accepts_terms=True))
         _, kwargs = mock_req.call_args
         assert kwargs["json"]["accepts_terms"] is True
 
     def test_includes_invite_code_when_given(self):
         api = make_client()
         mock_req, _ = stub(api, 200, {"id": 1})
-        api.register("alice", "a@b.com", "pass", invite_code="INV1")
+        api.register(Registration("alice", "a@b.com", "pass", invite_code="INV1"))
         _, kwargs = mock_req.call_args
         assert kwargs["json"]["invite_code"] == "INV1"
 
     def test_includes_turnstile_token_when_given(self):
         api = make_client()
         mock_req, _ = stub(api, 200, {"id": 1})
-        api.register("alice", "a@b.com", "pass", turnstile_token="cftoken")
+        api.register(Registration("alice", "a@b.com", "pass", turnstile_token="cftoken"))
         _, kwargs = mock_req.call_args
         assert kwargs["json"]["turnstile_token"] == "cftoken"
 
@@ -180,7 +195,7 @@ class TestRegister:
         api = make_client()
         stub(api, 409, {"detail": "username taken"})
         with pytest.raises(ApiError) as exc_info:
-            api.register("alice", "a@b.com", "pass")
+            api.register(Registration("alice", "a@b.com", "pass"))
         assert exc_info.value.status_code == 409
 
 
@@ -209,7 +224,7 @@ class TestTurnstileWidgetUrl:
 
     def test_appends_standalone_flag(self):
         api = make_client()
-        url = api.turnstile_widget_url("sess1", "light", standalone=True)
+        url = api.turnstile_widget_url("sess1", "light", mode=TurnstileMode.STANDALONE)
         assert "standalone=1" in url
 
 
@@ -356,7 +371,7 @@ class TestUpdateProfile:
     def test_sends_only_provided_fields(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {"username": "bob"})
-        api.update_profile(username="bob", language="es")
+        api.update_profile(ProfileUpdate(username="bob", language="es"))
         _, kwargs = mock_req.call_args
         assert kwargs["json"] == {"username": "bob", "language": "es"}
 
@@ -364,20 +379,22 @@ class TestUpdateProfile:
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {})
         api.update_profile(
-            username="bob",
-            email="b@c.com",
-            language="fr",
-            avatar_b64="aaa",
-            background_b64="bbb",
-            avatar_crop={"x": 0},
-            background_crop={"y": 0},
-            theme="dark",
-            show_original_titles=True,
-            home_hero_enabled=False,
-            home_on_launch=True,
-            home_progress_style="compact",
-            episode_label_style="number",
-            has_seen_welcome=True,
+            ProfileUpdate(
+                username="bob",
+                email="b@c.com",
+                language="fr",
+                avatar_b64="aaa",
+                background_b64="bbb",
+                avatar_crop={"x": 0},
+                background_crop={"y": 0},
+                theme="dark",
+                show_original_titles=True,
+                home_hero_enabled=False,
+                home_on_launch=True,
+                home_progress_style="compact",
+                episode_label_style="number",
+                has_seen_welcome=True,
+            )
         )
         _, kwargs = mock_req.call_args
         payload = kwargs["json"]
@@ -388,7 +405,7 @@ class TestUpdateProfile:
     def test_empty_call_sends_empty_payload(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {})
-        api.update_profile()
+        api.update_profile(ProfileUpdate())
         _, kwargs = mock_req.call_args
         assert kwargs["json"] == {}
 
@@ -430,7 +447,7 @@ class TestListMedia:
     def test_no_filters_sends_empty_params(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, [])
-        api.list_media()
+        api.list_media(MediaQuery())
         _, kwargs = mock_req.call_args
         assert kwargs.get("params", {}) == {}
 
@@ -438,14 +455,16 @@ class TestListMedia:
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, [])
         api.list_media(
-            media_type="movie",
-            status_filter="watching",
-            search="blade",
-            lang="en",
-            favorites_only=True,
-            order_by="title",
-            limit=10,
-            offset=20,
+            MediaQuery(
+                media_type="movie",
+                status_filter="watching",
+                search="blade",
+                lang="en",
+                favorites_only=True,
+                order_by="title",
+                limit=10,
+                offset=20,
+            )
         )
         _, kwargs = mock_req.call_args
         p = kwargs["params"]
@@ -457,15 +476,50 @@ class TestListMedia:
     def test_offset_zero_omitted(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, [])
-        api.list_media(offset=0)
+        api.list_media(MediaQuery(offset=0))
         _, kwargs = mock_req.call_args
         assert "offset" not in kwargs.get("params", {})
 
     def test_returns_list(self):
         api = make_client(token="tok")
         stub(api, 200, [{"id": 1}])
-        result = api.list_media()
+        result = api.list_media(MediaQuery())
         assert result == [{"id": 1}]
+
+
+class TestListMediaPage:
+    """The library's paging call: entries plus the size the server allowed."""
+
+    def _page(self, headers: dict, limit: int | None):
+        api = make_client(token="tok")
+        mock_req, mock_resp = stub(api, 200, [{"id": 1}])
+        mock_resp.headers = headers
+        return api.list_media_page(MediaQuery(limit=limit, offset=60)), mock_req
+
+    def test_reads_the_allowed_size_from_the_header(self):
+        (entries, allowed), mock_req = self._page({"X-Page-Size": "60"}, limit=240)
+        assert entries == [{"id": 1}]
+        assert allowed == 60
+        assert mock_req.call_args.kwargs["params"] == {"limit": 240, "offset": 60}
+
+    def test_an_older_server_without_the_header_allowed_what_was_asked(self):
+        (_entries, allowed), _ = self._page({}, limit=240)
+        assert allowed == 240
+
+    def test_without_a_limit_or_header_the_server_default_applies(self):
+        (_entries, allowed), _ = self._page({}, limit=None)
+        assert allowed == 60
+
+    def test_an_unreadable_header_falls_back_to_the_asked_size_and_logs(self, caplog):
+        (_entries, allowed), _ = self._page({"X-Page-Size": "lots"}, limit=120)
+        assert allowed == 120
+        assert "unreadable X-Page-Size" in caplog.text
+
+    def test_an_error_answer_raises_api_error(self):
+        api = make_client(token="tok")
+        stub(api, 500, {"detail": "boom"})
+        with pytest.raises(ApiError):
+            api.list_media_page(MediaQuery(limit=60))
 
 
 class TestListMediaKeys:
@@ -530,8 +584,16 @@ class TestTmdbDetails:
 class TestStats:
     def test_returns_dict(self):
         api = make_client(token="tok")
-        stub(api, 200, {"total": 5})
+        mock_req, _ = stub(api, 200, {"total": 5})
         assert api.stats() == {"total": 5}
+        assert mock_req.call_args.kwargs["params"] is None  # the server counts in UTC days
+
+    def test_sends_the_utc_offset_it_is_given(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, {"total": 5})
+        api.stats(utc_offset=-300)
+        assert mock_req.call_args.args[:2] == ("GET", "/stats")
+        assert mock_req.call_args.kwargs["params"] == {"utc_offset": -300}
 
 
 class TestStatsRanking:
@@ -717,7 +779,7 @@ class TestSetEpisode:
     def test_sends_watched_and_rating(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {"watched": True})
-        api.set_episode(1, 2, 3, watched=True, rating=8)
+        api.set_episode(EpisodeKey(1, 2, 3), EpisodeWrite(watched=True, rating=8))
         _, kwargs = mock_req.call_args
         assert kwargs["json"] == {"watched": True, "rating": 8}
         assert "/media/1/episodes/2/3" in mock_req.call_args[0][1]
@@ -727,7 +789,7 @@ class TestBulkEpisodes:
     def test_sends_season_episodes_watched(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {})
-        api.bulk_episodes(1, 2, [1, 2, 3])
+        api.bulk_episodes(BulkEpisodes(1, 2, [1, 2, 3]))
         _, kwargs = mock_req.call_args
         assert kwargs["json"] == {"season": 2, "episodes": [1, 2, 3], "watched": True}
 
@@ -975,14 +1037,14 @@ class TestUpdatePremiumStyle:
     def test_empty_call_sends_empty_payload(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {})
-        api.update_premium_style()
+        api.update_premium_style(PremiumStyle())
         _, kwargs = mock_req.call_args
         assert kwargs["json"] == {}
 
     def test_only_provided_fields_included(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {})
-        api.update_premium_style(ring_color="#ff0000", name_color=None)
+        api.update_premium_style(PremiumStyle(ring_color="#ff0000", name_color=None))
         _, kwargs = mock_req.call_args
         assert kwargs["json"] == {"ring_color": "#ff0000", "name_color": None}
 
@@ -990,12 +1052,14 @@ class TestUpdatePremiumStyle:
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {})
         api.update_premium_style(
-            ring_color="#f00",
-            name_color="#0f0",
-            home_season_color="#00f",
-            home_series_color="#fff",
-            countdown_colors={"urgent": "#f00"},
-            status_colors={"watching": "#0f0"},
+            PremiumStyle(
+                ring_color="#f00",
+                name_color="#0f0",
+                home_season_color="#00f",
+                home_series_color="#fff",
+                countdown_colors={"urgent": "#f00"},
+                status_colors={"watching": "#0f0"},
+            )
         )
         _, kwargs = mock_req.call_args
         p = kwargs["json"]
@@ -1085,7 +1149,7 @@ class TestCustomEpisodeStill:
     def test_set_custom_episode_still_with_b64(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {})
-        api.set_custom_episode_still(1, 2, 3, image_b64="aabb")
+        api.set_custom_episode_still(EpisodeKey(1, 2, 3), image_b64="aabb")
         assert "/media/1/episodes/2/3/still" in mock_req.call_args[0][1]
         _, kwargs = mock_req.call_args
         assert kwargs["json"] == {"image_b64": "aabb"}
@@ -1101,11 +1165,35 @@ class TestCustomEpisodeStill:
 # ---------- comments ----------
 
 
+class TestPagedListsSendTheOffset:
+    """Comments, notifications, the feed and another user's library are
+    paged by `offset`; the first page leaves it out."""
+
+    @pytest.mark.parametrize(
+        ("call", "path"),
+        [
+            (lambda api, off: api.comments(ThreadRef("movie", 42, "Heat"), offset=off), "/comments"),
+            (lambda api, off: api.notifications(offset=off), "/notifications"),
+            (lambda api, off: api.feed(offset=off), "/feed"),
+            (lambda api, off: api.user_media(3, offset=off), "/users/3/media"),
+        ],
+        ids=["comments", "notifications", "feed", "user_media"],
+    )
+    def test_offset_is_sent_and_left_out_for_the_first_page(self, call, path):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, [])
+        call(api, 100)
+        assert mock_req.call_args.args[1] == path
+        assert mock_req.call_args.kwargs["params"]["offset"] == 100
+        call(api, 0)
+        assert "offset" not in (mock_req.call_args.kwargs.get("params") or {})
+
+
 class TestComments:
     def test_fetches_with_tmdb_id(self):
         api = make_client()
         mock_req, _ = stub(api, 200, [])
-        api.comments("movie", 42, "Blade Runner")
+        api.comments(ThreadRef("movie", 42, "Blade Runner"))
         _, kwargs = mock_req.call_args
         assert "tmdb_id" in kwargs["params"]
         assert "title" not in kwargs["params"]
@@ -1113,14 +1201,14 @@ class TestComments:
     def test_fetches_with_title_when_no_tmdb_id(self):
         api = make_client()
         mock_req, _ = stub(api, 200, [])
-        api.comments("movie", None, "Blade Runner")
+        api.comments(ThreadRef("movie", None, "Blade Runner"))
         _, kwargs = mock_req.call_args
         assert kwargs["params"]["title"] == "Blade Runner"
 
     def test_includes_season_and_episode(self):
         api = make_client()
         mock_req, _ = stub(api, 200, [])
-        api.comments("tv", 42, "Breaking Bad", season=1, episode=2)
+        api.comments(ThreadRef("tv", 42, "Breaking Bad", season=1, episode=2))
         _, kwargs = mock_req.call_args
         assert kwargs["params"]["season"] == 1
         assert kwargs["params"]["episode"] == 2
@@ -1128,9 +1216,9 @@ class TestComments:
     def test_sort_defaults_to_newest_first_and_is_passed_through(self):
         api = make_client()
         mock_req, _ = stub(api, 200, [])
-        api.comments("movie", 42, "Blade Runner")
+        api.comments(ThreadRef("movie", 42, "Blade Runner"))
         assert mock_req.call_args[1]["params"]["sort"] == "desc"
-        api.comments("movie", 42, "Blade Runner", sort="asc")
+        api.comments(ThreadRef("movie", 42, "Blade Runner"), sort="asc")
         assert mock_req.call_args[1]["params"]["sort"] == "asc"
 
 
@@ -1138,7 +1226,7 @@ class TestPostComment:
     def test_sends_payload_with_tmdb_id(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {"id": 1})
-        api.post_comment("movie", 42, "Blade Runner", "great film")
+        api.post_comment(ThreadRef("movie", 42, "Blade Runner"), "great film")
         _, kwargs = mock_req.call_args
         assert kwargs["json"]["tmdb_id"] == 42
         assert kwargs["json"]["text"] == "great film"
@@ -1146,7 +1234,7 @@ class TestPostComment:
     def test_uses_title_when_no_tmdb_id(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {"id": 1})
-        api.post_comment("movie", None, "Blade Runner", "great film")
+        api.post_comment(ThreadRef("movie", None, "Blade Runner"), "great film")
         _, kwargs = mock_req.call_args
         assert kwargs["json"]["title"] == "Blade Runner"
         assert "tmdb_id" not in kwargs["json"]
@@ -1289,7 +1377,7 @@ class TestReviews:
     def test_create_review_sends_text_and_rating(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {"id": 1})
-        api.create_review("movie", 42, "Blade Runner", "Amazing", 10)
+        api.create_review(ThreadRef("movie", 42, "Blade Runner"), "Amazing", 10)
         _, kwargs = mock_req.call_args
         assert kwargs["json"] == {"text": "Amazing", "rating": 10}
 
@@ -1406,7 +1494,7 @@ class TestDiary:
     def test_defaults_send_only_paging(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, [])
-        assert api.diary() == []
+        assert api.diary(DiaryQuery()) == []
         args, kwargs = mock_req.call_args
         assert args[0] == "GET"
         assert args[1].endswith("/diary")
@@ -1418,7 +1506,9 @@ class TestDiary:
 
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, [])
-        api.diary(page=3, page_size=20, kind="film", since=date(2026, 5, 1), until=date(2026, 5, 31), lang="gl")
+        api.diary(
+            DiaryQuery(page=3, page_size=20, kind="film", since=date(2026, 5, 1), until=date(2026, 5, 31), lang="gl")
+        )
         assert mock_req.call_args[1]["params"] == {
             "page": 3,
             "page_size": 20,
@@ -1433,13 +1523,13 @@ class TestDiary:
         """0 is a real offset (UTC), not "unset": it still goes out."""
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, [])
-        api.diary(utc_offset=offset)
+        api.diary(DiaryQuery(utc_offset=offset))
         assert mock_req.call_args[1]["params"] == {"page": 1, "page_size": 50, "utc_offset": offset}
 
     def test_end_of_range_offset_goes_out_under_its_own_name(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, [])
-        api.diary(utc_offset=120, utc_offset_to=60)
+        api.diary(DiaryQuery(utc_offset=120, utc_offset_to=60))
         assert mock_req.call_args[1]["params"] == {"page": 1, "page_size": 50, "utc_offset": 120, "utc_offset_to": 60}
 
 
@@ -1520,3 +1610,103 @@ class TestWroteRecently:
         api._request("PATCH", "/media/1", json={})
         api._last_write_done -= api_client._OWN_ECHO_WINDOW_S + 0.1
         assert api.wrote_recently() is False
+
+
+class TestWatchDates:
+    """Item 52: PATCH /media/{id}/watch-date and /rewatch-events/{id}/date."""
+
+    MOMENT = datetime(2015, 3, 2, 22, 15, tzinfo=timezone(timedelta(minutes=-300)))
+
+    def test_dates_an_episode_s_first_watch(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, {"rewatch_count": 0})
+        assert api.set_watch_date(5, self.MOMENT, season=1, episode=2) == {"rewatch_count": 0}
+        assert mock_req.call_args.args[:2] == ("PATCH", "/media/5/watch-date")
+        assert mock_req.call_args.kwargs["json"] == {
+            "watched_at": "2015-03-02T22:15:00-05:00",
+            "utc_offset_minutes": -300,
+            "season": 1,
+            "episode": 2,
+        }
+
+    def test_dates_a_film_without_season_or_episode(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, {})
+        api.set_watch_date(5, self.MOMENT)
+        assert mock_req.call_args.kwargs["json"] == {
+            "watched_at": "2015-03-02T22:15:00-05:00",
+            "utc_offset_minutes": -300,
+        }
+
+    def test_dates_one_watch_through(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, {})
+        api.set_watch_event_date(5, 99, self.MOMENT)
+        assert mock_req.call_args.args[:2] == ("PATCH", "/media/5/rewatch-events/99/date")
+        assert mock_req.call_args.kwargs["json"] == {
+            "watched_at": "2015-03-02T22:15:00-05:00",
+            "utc_offset_minutes": -300,
+        }
+
+    @pytest.mark.parametrize("call", ["set_watch_date", "set_watch_event_date"])
+    def test_a_new_date_drops_home_and_stats(self, call):
+        api = make_client(token="tok")
+        for key in ("home", "stats", "other"):
+            api.cache_set_changed(key, [1])
+        stub(api, 200, {})
+        args = (5, self.MOMENT) if call == "set_watch_date" else (5, 99, self.MOMENT)
+        getattr(api, call)(*args)
+        assert (api.cache_get("home"), api.cache_get("stats"), api.cache_get("other")) == (None, None, [1])
+
+    def test_a_refusal_keeps_the_caches(self):
+        api = make_client(token="tok")
+        api.cache_set_changed("home", [1])
+        stub(api, 422, {"detail": "watched_at is before 1900"})
+        with pytest.raises(ApiError) as info:
+            api.set_watch_date(5, self.MOMENT)
+        assert info.value.status_code == 422
+        assert api.cache_get("home") == [1]
+
+    def test_a_moment_without_a_zone_is_refused_before_sending(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, {})
+        with pytest.raises(ValueError, match="time zone"):
+            api.set_watch_date(5, datetime(2015, 3, 2, 22, 15))
+        mock_req.assert_not_called()
+
+
+class TestWatchPlaces:
+    """Item 53: GET /streaming/providers, PUT /media/{id}/watch-place and /rewatch-events/{id}/place."""
+
+    def test_lists_the_streaming_services(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, [{"id": 8, "name": "Netflix", "logo_url": None}])
+        assert api.streaming_providers() == [{"id": 8, "name": "Netflix", "logo_url": None}]
+        assert mock_req.call_args.args[:2] == ("GET", "/streaming/providers")
+
+    def test_sets_an_episode_s_service(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, {"rewatch_count": 0})
+        api.set_watch_place(5, WatchPlaceKey("streaming", 8), season=1, episode=2)
+        assert mock_req.call_args.args[:2] == ("PUT", "/media/5/watch-place")
+        assert mock_req.call_args.kwargs["json"] == {"place": "streaming", "provider_id": 8, "season": 1, "episode": 2}
+
+    def test_sets_a_film_s_place_without_season_or_episode(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, {})
+        api.set_watch_place(5, WatchPlaceKey("cinema"))
+        assert mock_req.call_args.kwargs["json"] == {"place": "cinema", "provider_id": None}
+
+    def test_clears_one_watch_through_s_place(self):
+        api = make_client(token="tok")
+        mock_req, _ = stub(api, 200, {})
+        api.set_watch_event_place(5, 99, WatchPlaceKey())
+        assert mock_req.call_args.args[:2] == ("PUT", "/media/5/rewatch-events/99/place")
+        assert mock_req.call_args.kwargs["json"] == {"place": None, "provider_id": None}
+
+    def test_a_refusal_is_an_api_error(self):
+        api = make_client(token="tok")
+        stub(api, 422, {"detail": "Unknown streaming service"})
+        with pytest.raises(ApiError) as info:
+            api.set_watch_place(5, WatchPlaceKey("streaming", 8))
+        assert info.value.status_code == 422

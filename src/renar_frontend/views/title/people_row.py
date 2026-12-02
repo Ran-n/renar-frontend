@@ -2,13 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.356981
-Revised: 2026/08/27 10:00:02.245769
+Revised: 2026/11/30 03:36:29.779645
 
 Horizontally scrolling row of person cards (photo + name + role).
 
 Shared by the title page's cast/crew section and the episode page's guest
 star section, so the layout only exists in one place.
 """
+# File-size reason: functions over the clean-code limits (`build_people_row`) until the split planned in
+# BACKLOG.md B36 lands.
 
 import flet as ft
 

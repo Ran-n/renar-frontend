@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:55.552051
-Revised: 2026/11/09 23:36:49.643890
+Revised: 2026/11/29 22:29:48.037091
 
 views/profile/app_update_tile.py: the Profile "App version" tile renders
 the update controller's state (none / available / downloading / ready).
@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import flet as ft
+import pytest
 
 from app_update import Snapshot, State
 from views.profile import app_update_tile as tile_mod
@@ -25,11 +26,13 @@ def fake_ctl(snap: Snapshot):
     return ctl
 
 
-def build(ctl):
+def build(ctl, channel="source"):
     page = SimpleNamespace(views=[], run_task=MagicMock(), theme_mode=ft.ThemeMode.DARK)
     with (
         patch.object(tile_mod.app_update, "controller", return_value=ctl),
         patch.object(tile_mod, "frontend_version", return_value="0.22.0"),
+        patch.object(tile_mod, "build_channel", return_value=channel),
+        patch.object(tile_mod, "build_identifier", return_value="1a2b3c4"),
         patch.object(tile_mod, "loading_row", return_value=ft.Row([ft.Text("spinner")])),
     ):
         tile = tile_mod.app_version_tile(page, {}, MagicMock(), lambda s: s)
@@ -38,14 +41,28 @@ def build(ctl):
 
 def test_tile_unchanged_without_controller():
     tile, _ = build(None)
-    assert tile.subtitle.value == "0.22.0"
+    assert tile.subtitle.value == "0.22.0 · build 1a2b3c4 · Built from source"
     assert tile.trailing is None
 
 
 def test_tile_unchanged_without_update():
     tile, _ = build(fake_ctl(Snapshot(State.IDLE, "0.22.0")))
-    assert tile.subtitle.value == "0.22.0"
+    assert tile.subtitle.value == "0.22.0 · build 1a2b3c4 · Built from source"
     assert tile.trailing is None
+
+
+@pytest.mark.parametrize(
+    ("channel", "label"),
+    [("apk", "Sideloaded APK"), ("aab", "Google Play"), ("source", "Built from source")],
+)
+def test_subtitle_shows_the_version_and_the_build(channel, label):
+    tile, _ = build(None, channel=channel)
+    assert tile.subtitle.value == f"0.22.0 · build 1a2b3c4 · {label}"
+
+
+def test_the_build_label_stays_out_of_the_update_offer():
+    tile, _ = build(fake_ctl(Snapshot(State.AVAILABLE, "0.22.0", REL)), channel="aab")
+    assert tile.subtitle.value == "0.22.0 · 0.23.0 available"
 
 
 def test_available_shows_subtitle_and_enabled_update_button():
@@ -114,3 +131,8 @@ def test_install_error_is_reported():
 
 def test_install_started_is_silent():
     assert not _install("started").called
+
+
+def test_the_tile_is_titled_with_the_app_name():
+    tile, _ = build(None)
+    assert tile.title.value == "Renar"

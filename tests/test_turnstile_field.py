@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/20 18:39:13.964548
-Revised: 2026/11/25 09:42:48.457033
+Revised: 2026/11/30 08:44:14.493716
 
 Tests for TurnstileField.configure()'s platform branching: inline WebView on
 Android/iOS/macOS/Web vs. the system-browser fallback on Windows/Linux
@@ -16,6 +16,7 @@ import flet as ft
 import pytest
 from flet_webview import JavaScriptMode, WebView
 
+from api_params import TurnstileMode
 from views.auth.turnstile_field import TurnstileField
 
 
@@ -37,10 +38,14 @@ def _stub_set_javascript_mode(monkeypatch):
 
 
 class FakePage:
-    def __init__(self, platform: ft.PagePlatform, web: bool):
+    """A desktop or phone page: `web` is False. See WebFakePage for a page served to a browser."""
+
+    web = False
+
+    def __init__(self, platform: ft.PagePlatform):
         self.platform = platform
-        self.web = web
         self.theme_mode = ft.ThemeMode.DARK
+        self.route = "/register"
         self.ran_tasks: list[tuple] = []
 
     def update(self) -> None:
@@ -50,6 +55,12 @@ class FakePage:
         self.ran_tasks.append((fn, args))
 
 
+class WebFakePage(FakePage):
+    """A page served to a browser: `web` is True."""
+
+    web = True
+
+
 class FakeApi:
     def __init__(self):
         self.session_id = "sess-123"
@@ -57,8 +68,8 @@ class FakeApi:
     def create_turnstile_session(self) -> dict:
         return {"session_id": self.session_id}
 
-    def turnstile_widget_url(self, session_id: str, theme: str, *, standalone: bool = False) -> str:
-        flag = "&standalone=1" if standalone else ""
+    def turnstile_widget_url(self, session_id: str, theme: str, mode: TurnstileMode = TurnstileMode.EMBED) -> str:
+        flag = "&standalone=1" if mode is TurnstileMode.STANDALONE else ""
         return f"http://api.example/auth/turnstile-widget/{session_id}?theme={theme}{flag}"
 
 
@@ -67,7 +78,7 @@ def _identity_translate(s: str) -> str:
 
 
 def test_configure_uses_inline_webview_on_android(_stub_set_javascript_mode):
-    page = FakePage(ft.PagePlatform.ANDROID, web=False)
+    page = FakePage(ft.PagePlatform.ANDROID)
     field = TurnstileField(page, _identity_translate, FakeApi())
 
     asyncio.run(field.configure())
@@ -85,7 +96,7 @@ def test_configure_uses_inline_webview_on_android(_stub_set_javascript_mode):
 
 
 def test_configure_uses_inline_webview_on_web(_stub_set_javascript_mode):
-    page = FakePage(ft.PagePlatform.WINDOWS, web=True)
+    page = WebFakePage(ft.PagePlatform.WINDOWS)
     field = TurnstileField(page, _identity_translate, FakeApi())
 
     asyncio.run(field.configure())
@@ -100,7 +111,7 @@ def test_configure_opens_system_browser_on_windows_desktop(monkeypatch):
     opened_urls: list[str] = []
     monkeypatch.setattr("views.auth.turnstile_field.webbrowser.open", opened_urls.append)
 
-    page = FakePage(ft.PagePlatform.WINDOWS, web=False)
+    page = FakePage(ft.PagePlatform.WINDOWS)
     field = TurnstileField(page, _identity_translate, FakeApi())
 
     asyncio.run(field.configure())
@@ -117,7 +128,7 @@ def test_configure_button_reopens_browser_on_click(monkeypatch):
     opened_urls: list[str] = []
     monkeypatch.setattr("views.auth.turnstile_field.webbrowser.open", opened_urls.append)
 
-    page = FakePage(ft.PagePlatform.LINUX, web=False)
+    page = FakePage(ft.PagePlatform.LINUX)
     field = TurnstileField(page, _identity_translate, FakeApi())
     asyncio.run(field.configure())
 
@@ -130,7 +141,7 @@ def test_configure_button_reopens_browser_on_click(monkeypatch):
 def test_mark_resolved_on_desktop_swaps_button_for_success_row(monkeypatch):
     monkeypatch.setattr("views.auth.turnstile_field.webbrowser.open", lambda url: None)
 
-    page = FakePage(ft.PagePlatform.WINDOWS, web=False)
+    page = FakePage(ft.PagePlatform.WINDOWS)
     field = TurnstileField(page, _identity_translate, FakeApi())
     asyncio.run(field.configure())
     assert isinstance(field._slot.controls[0], ft.OutlinedButton)
@@ -155,7 +166,7 @@ def test_mark_resolved_on_desktop_swaps_button_for_success_row(monkeypatch):
 
 
 def test_mark_resolved_on_inline_platform_keeps_webview():
-    page = FakePage(ft.PagePlatform.ANDROID, web=False)
+    page = FakePage(ft.PagePlatform.ANDROID)
     field = TurnstileField(page, _identity_translate, FakeApi())
     asyncio.run(field.configure())
     assert isinstance(field._slot.controls[0], WebView)
@@ -176,7 +187,7 @@ class TestConfigureSessionFailure:
 
         api.create_turnstile_session = _boom
 
-        page = FakePage(ft.PagePlatform.ANDROID, web=False)
+        page = FakePage(ft.PagePlatform.ANDROID)
         field = TurnstileField(page, _identity_translate, api)
 
         asyncio.run(field.configure())
@@ -188,7 +199,7 @@ class TestConfigureSessionFailure:
         api = FakeApi()
         api.create_turnstile_session = lambda: (_ for _ in ()).throw(RuntimeError("fail"))
 
-        page = FakePage(ft.PagePlatform.ANDROID, web=False)
+        page = FakePage(ft.PagePlatform.ANDROID)
         field = TurnstileField(page, _identity_translate, api)
 
         asyncio.run(field.configure())
@@ -198,7 +209,7 @@ class TestConfigureSessionFailure:
 
 class TestPollForToken:
     def _make_field(self, platform=ft.PagePlatform.WINDOWS) -> tuple:
-        page = FakePage(platform, web=False)
+        page = FakePage(platform)
         field = TurnstileField(page, _identity_translate, FakeApi())
         return field, page
 
@@ -218,6 +229,19 @@ class TestPollForToken:
 
         assert field.resolved is True
 
+    def test_leaving_the_screen_stops_the_polling_without_asking_again(self, monkeypatch):
+        """Regression: the poll kept asking the backend for a token after the
+        user had already left the register screen, where nobody was waiting."""
+        monkeypatch.setattr("views.auth.turnstile_field._POLL_INTERVAL_SECONDS", 0)
+        field, page = self._make_field()
+        asked: list[str] = []
+        field.api.turnstile_token = lambda session_id: asked.append(session_id)
+        page.route = "/home"
+
+        asyncio.run(field._poll_for_token("sess", field._poll_generation))
+
+        assert asked == []
+
     def test_one_failed_poll_does_not_end_the_check(self, monkeypatch):
         """Regression: a single lost request ended the polling for good, with
         Register refusing every sign-up from then on and nothing said why."""
@@ -232,7 +256,7 @@ class TestPollForToken:
 
         api = FakeApi()
         api.turnstile_token = _token
-        page = FakePage(ft.PagePlatform.ANDROID, web=False)
+        page = FakePage(ft.PagePlatform.ANDROID)
         field = TurnstileField(page, _identity_translate, api)
         asyncio.run(field.configure())
 
@@ -248,7 +272,7 @@ class TestPollForToken:
         api = FakeApi()
         api.turnstile_token = lambda session_id: "cf-token-xyz"
 
-        page = FakePage(ft.PagePlatform.WINDOWS, web=False)
+        page = FakePage(ft.PagePlatform.WINDOWS)
         monkeypatch.setattr("views.auth.turnstile_field.webbrowser.open", lambda url: None)
         field = TurnstileField(page, _identity_translate, api)
         asyncio.run(field.configure())
@@ -273,7 +297,7 @@ class TestPollForToken:
         api = FakeApi()
         api.turnstile_token = lambda session_id: None
 
-        page = FakePage(ft.PagePlatform.WINDOWS, web=False)
+        page = FakePage(ft.PagePlatform.WINDOWS)
         field = TurnstileField(page, _identity_translate, api)
 
         asyncio.run(field._poll_for_token("sess", field._poll_generation))
@@ -288,7 +312,7 @@ class TestPollForToken:
 class TestTryAgain:
     def _timed_out(self, monkeypatch):
         monkeypatch.setattr("views.auth.turnstile_field._POLL_TIMEOUT_SECONDS", 0)
-        page = FakePage(ft.PagePlatform.ANDROID, web=False)
+        page = FakePage(ft.PagePlatform.ANDROID)
         field = TurnstileField(page, _identity_translate, FakeApi())
         asyncio.run(field.configure())
         asyncio.run(field._poll_for_token("sess", field._poll_generation))
@@ -325,7 +349,7 @@ class TestTryAgain:
 
 class TestRenew:
     def test_drops_the_spent_token_and_starts_a_new_check(self):
-        page = FakePage(ft.PagePlatform.ANDROID, web=False)
+        page = FakePage(ft.PagePlatform.ANDROID)
         field = TurnstileField(page, _identity_translate, FakeApi())
         asyncio.run(field.configure())
         field._mark_resolved("spent")
@@ -334,7 +358,7 @@ class TestRenew:
         assert field.resolved is False
 
     def test_does_nothing_when_the_check_is_not_in_use(self):
-        page = FakePage(ft.PagePlatform.ANDROID, web=False)
+        page = FakePage(ft.PagePlatform.ANDROID)
         field = TurnstileField(page, _identity_translate, FakeApi())
         asyncio.run(field.renew())
         assert field.control.visible is False
@@ -345,7 +369,7 @@ class TestMarkResolvedCallback:
     def test_on_resolve_callback_called_with_true(self, monkeypatch):
         monkeypatch.setattr("views.auth.turnstile_field.webbrowser.open", lambda url: None)
 
-        page = FakePage(ft.PagePlatform.WINDOWS, web=False)
+        page = FakePage(ft.PagePlatform.WINDOWS)
         field = TurnstileField(page, _identity_translate, FakeApi())
         asyncio.run(field.configure())
 
@@ -356,24 +380,12 @@ class TestMarkResolvedCallback:
 
         assert results == [True]
 
-    def test_mark_resolved_survives_unmounted_page(self, monkeypatch):
-        """RuntimeError when accessing self.page after unmount → silently returns."""
+    def test_mark_resolved_records_the_token_and_marks_the_field_resolved(self, monkeypatch):
         monkeypatch.setattr("views.auth.turnstile_field.webbrowser.open", lambda url: None)
 
-        page = FakePage(ft.PagePlatform.WINDOWS, web=False)
+        page = FakePage(ft.PagePlatform.WINDOWS)
         field = TurnstileField(page, _identity_translate, FakeApi())
         asyncio.run(field.configure())
-
-        class _UnmountedField(type(field)):
-            @property
-            def page(self):
-                raise RuntimeError("control not mounted")
-
-            @page.setter
-            def page(self, v):
-                pass
-
-        field.__class__ = _UnmountedField
 
         field._mark_resolved("tok")
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/08/27
+Revised: 2026/11/30 01:17:48.051668
 
 Tests for views/profile/appearance_colors_view.py.
 """
@@ -11,7 +11,6 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
-import pytest
 
 from api_client import ApiClient, ApiError
 from views.profile.appearance_colors_view import appearance_colors_view
@@ -378,13 +377,3 @@ class TestPillColorPickCorrectIndex:
             swatch = swatch_row.controls[1]  # first palette swatch; previous=None since no color set
             if swatch.on_click:
                 swatch.on_click(SimpleNamespace(control=swatch))  # must not crash; line 343 executed
-
-
-class TestAppearanceColorsCardDeadCode:
-    @pytest.mark.xfail(
-        reason="card() in appearance_colors_view.py is only called at line 394 with "
-        "title=_('Countdown pill'); the if-title=False branch (line 61->63) is dead code "
-        "unreachable in this module"
-    )
-    def test_card_without_title_branch_is_dead_code(self):
-        raise AssertionError("dead code — card() is never called with title=None here")

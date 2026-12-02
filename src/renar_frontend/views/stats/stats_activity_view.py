@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:58.235121
-Revised: 2026/11/25 09:42:29.048870
+Revised: 2026/11/30 03:36:25.930410
 
 Stats detail: recent activity, streaks, and weekday breakdown.
 """
+# File-size reason: functions over the clean-code limits (`stats_activity_view`, `fill`) until the split planned
+# in BACKLOG.md B60 lands.
 
 import flet as ft
 

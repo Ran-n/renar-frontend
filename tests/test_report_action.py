@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:30:53.407193
-Revised: 2026/11/15 02:45:24.925714
+Revised: 2026/11/29 16:25:49.729848
 
 Tests for views/social/report_action.py, the report toggle shared by
 comments, reviews and profiles: menu entry, state flip, and error paths.
@@ -11,6 +11,7 @@ comments, reviews and profiles: menu entry, state flip, and error paths.
 from unittest.mock import MagicMock
 
 import flet as ft
+import httpx
 from tests_support_social import fake_page, make_api
 
 from api_client import ApiError
@@ -77,7 +78,7 @@ def test_api_error_notifies_and_leaves_the_state_alone():
 
 def test_unreachable_server_shows_the_generic_message():
     api = make_api()
-    api.report_review.side_effect = RuntimeError("boom")
+    api.report_review.side_effect = httpx.ConnectError("boom")
     target = {"id": 5, "reported_by_me": False}
     api, notify, on_changed = _toggle(target, api)
     assert target["reported_by_me"] is False

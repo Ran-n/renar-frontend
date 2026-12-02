@@ -2,24 +2,37 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 00:00:00.000000
-Revised: 2026/11/25 09:42:25.840589
+Revised: 2026/11/30 03:36:22.501368
 
 Export your personal data (GDPR Art. 20 — the right to data portability).
 Available to every account regardless of premium status: premium only
 affects how quickly a queued job is picked up (see the backend's
 users/export_queue.py), never whether the export exists at all.
 """
+# File-size reason: functions over the clean-code limits (`export_data_view`, `_set_action` (bool flag),
+# `poll_status`) until the split planned in BACKLOG.md B37 lands.
 
+import asyncio
 import logging
 import time
 from pathlib import Path
 
 import flet as ft
+import httpx
 
 from api_client import ApiClient, ApiError, log_api_failure
 from branding import primary_button
 from i18n import tr
-from views.ui import back_button, handle_401, loading_row, make_notifier, run_action
+from views.ui import (
+    POLL_FAILURE_LIMIT,
+    POLL_RETRY_S,
+    api_error_message,
+    back_button,
+    handle_401,
+    loading_row,
+    make_notifier,
+    run_action,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -133,25 +146,39 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
         action_btn.on_click = on_click
         action_btn.disabled = disabled
 
+    def give_up(err: Exception) -> None:
+        """Status polling stopped for good: show why, and let the user ask again."""
+        set_status(api_error_message(err, _), state="failed")
+        _reset_buttons()
+
     def poll_status():
         # Only hidden once a fresh build is actually confirmed under way —
         # not pre-emptively in request_export(), which would hide it even
         # when the request itself gets rejected (e.g. the cooldown 429 below)
         # and the old ready export is still there, retry link and all.
         retry_link.visible = False
+        failures = 0
         while view in page.views:
             try:
                 st = api.export_status()
             except ApiError as err:
                 if handle_401(page, api, err):
                     return
-                set_status(err.detail, state="failed")
-                _reset_buttons()
+                give_up(err)
                 return
-            except Exception:
-                log_api_failure(_log, "export status poll failed — retrying")
-                time.sleep(3)
+            except httpx.TransportError as err:
+                failures += 1
+                if failures > POLL_FAILURE_LIMIT:
+                    give_up(err)
+                    return
+                log_api_failure(_log, "export status poll failed (%d of %d)", failures, POLL_FAILURE_LIMIT)
+                set_status(_("Connection lost, retrying…"), state="processing")
+                time.sleep(POLL_RETRY_S)
                 continue
+            except Exception as err:
+                give_up(err)  # a bug: logged with its traceback by api_error_message
+                return
+            failures = 0
 
             state = st.get("state")
             if state == "queued":
@@ -204,14 +231,19 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
         page.update()
 
     async def _save_to_disk(filename: str, content: bytes) -> None:
-        path = await picker.save_file(file_name=filename, src_bytes=content)
-        if not (page.web or page.platform.is_mobile()) and path:
-            try:
-                Path(path).write_bytes(content)
-            except OSError:
-                _log.warning("could not write the export to %s", path, exc_info=True)
-                notify(_("Could not save the file"), error=True)
-        _finish_download()
+        # the Download button is re-enabled in `finally`: a picker or disk
+        # failure must not leave it stuck disabled
+        try:
+            path = await picker.save_file(file_name=filename, src_bytes=content)
+            if path and not (page.web or page.platform.is_mobile()):
+                await asyncio.to_thread(Path(path).write_bytes, content)
+        except OSError:
+            _log.warning("could not write the export to %s", filename, exc_info=True)
+            notify(_("Could not save the file"), error=True)
+        except Exception as err:
+            notify(api_error_message(err, _), error=True)
+        finally:
+            _finish_download()
 
     def download_export(e):
         action_btn.disabled = True
@@ -223,12 +255,11 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
             except ApiError as err:
                 if handle_401(page, api, err):
                     return
-                notify(err.detail, error=True)
+                notify(api_error_message(err, _), error=True)
                 _finish_download()
                 return
-            except Exception:
-                log_api_failure(_log, "export download failed")
-                notify(_("Cannot reach server"), error=True)
+            except Exception as err:
+                notify(api_error_message(err, _), error=True)
                 _finish_download()
                 return
             page.run_task(_save_to_disk, filename, content)
@@ -241,11 +272,10 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            set_status(err.detail, state="failed")
+            set_status(api_error_message(err, _), state="failed")
             return
-        except Exception:
-            log_api_failure(_log, "export status load failed")
-            set_status(_("Cannot reach server"), state="failed")
+        except Exception as err:
+            set_status(api_error_message(err, _), state="failed")
             return
 
         state = st.get("state")

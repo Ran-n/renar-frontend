@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:34:24.469461
-Revised: 2026/09/05 16:34:24.469461
+Revised: 2026/11/30 08:43:53.299762
 
 E2E coverage for the "Export your data" flow, driving the real Flet web
 renderer with Playwright the same way test_e2e_journey.py does
@@ -64,6 +64,13 @@ def test_request_and_download_export(page, live_web, live_backend, api_client):
     before = httpx.get(f"{live_backend}/export/data/status", headers=auth_headers, timeout=10).json()
     assert before.get("state") == "never_requested"
 
+    _request_export_in_ui(page, live_web, username)
+    _wait_until_export_ready(live_backend, auth_headers)
+    _download_and_check_archive(page)
+
+
+def _request_export_in_ui(page, live_web, username):
+    """Sign in, skip the welcome tour, open Profile → Export your data and request the export."""
     page.goto(live_web)
     page.wait_for_selector("flt-glass-pane", state="attached", timeout=20000)
     page.wait_for_function("document.title === 'Renar'", timeout=20000)
@@ -86,6 +93,9 @@ def test_request_and_download_export(page, live_web, live_backend, api_client):
     page.mouse.click(640, 493)  # Request export
     page.wait_for_timeout(2000)
 
+
+def _wait_until_export_ready(live_backend, auth_headers):
+    """Poll the export status for up to 30 seconds and assert it reaches 'ready'."""
     deadline = time.monotonic() + 30
     state = None
     while time.monotonic() < deadline:
@@ -95,6 +105,10 @@ def test_request_and_download_export(page, live_web, live_backend, api_client):
             break
         time.sleep(1)
     assert state == "ready", f"expected the export to reach 'ready' within 30s, last state: {state!r}"
+
+
+def _download_and_check_archive(page):
+    """Click Download and assert the file is a 7z archive."""
     page.wait_for_timeout(2000)  # let the poll_status() loop's own next tick repaint the Download button
 
     with page.expect_download(timeout=10000) as dl_info:

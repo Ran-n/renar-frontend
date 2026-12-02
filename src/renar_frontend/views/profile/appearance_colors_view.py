@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:21:18.423341
-Revised: 2026/11/09 15:59:26.592900
+Revised: 2026/11/30 08:43:40.582321
 
 Appearance colors: Library's per-status accent colors and the Upcoming
 screen's countdown pill color, switched between via an in-page tab bar.
@@ -10,12 +10,15 @@ Home's progress style (+ its own season/series colors) is a separate
 destination (home_progress_style_view.py) — it's a style *choice*, not just
 a color, so it doesn't belong lumped in with these two color-only pickers.
 """
+# File-size reason: functions over the clean-code limits (`appearance_colors_view`, `status_row`, `fill_status`,
+# `fill_pill`) until the split planned in BACKLOG.md B37 lands.
 
 import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import ApiClient, ApiError
+from api_params import PremiumStyle
 from branding import needs_halo, premium_icon
 from branding.themes import accents
 from i18n import tr
@@ -23,6 +26,7 @@ from media_labels import STATUS_VALUES, status_label
 from views.home.upcoming_view import _countdown
 from views.library.library_view import STATUS_ACCENTS
 from views.ui import (
+    api_error_message,
     back_button,
     color_picker_with_hex,
     countdown_pill,
@@ -47,6 +51,30 @@ _PILL_EXAMPLES = (
 )
 
 
+# the Status / Pill colors tab last open, kept per account across runs
+_TAB_KEY = "renar.appearance.tab"
+
+
+def _tab_key(user_id: int | None) -> str:
+    return f"{_TAB_KEY}.{user_id}" if user_id is not None else _TAB_KEY
+
+
+async def save_appearance_tab(api: ApiClient, index: int) -> None:
+    try:
+        await ft.SharedPreferences().set(_tab_key(api.user_id), index)
+    except Exception:
+        # the tab still switches this session; it just won't be remembered
+        _log.warning("could not save the colors tab", exc_info=True)
+
+
+async def load_appearance_tab(api: ApiClient) -> int | None:
+    try:
+        return await ft.SharedPreferences().get(_tab_key(api.user_id))
+    except Exception:
+        _log.warning("could not read the saved colors tab — using the default", exc_info=True)
+        return None
+
+
 def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     status_content = ft.Column(
@@ -57,10 +85,8 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
     )
     notify = make_notifier(page)
 
-    def card(controls: list, title: str | None = None) -> ft.Container:
-        rows = []
-        if title:
-            rows.append(ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY))
+    def card(controls: list, title: str) -> ft.Container:
+        rows = [ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY)]
         rows.extend(controls)
         return ft.Container(
             content=ft.Column(rows, spacing=10),
@@ -198,7 +224,7 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
             result = {}
 
             def do_pick():
-                result["user"] = api.update_premium_style(status_colors={status: color})
+                result["user"] = api.update_premium_style(PremiumStyle(status_colors={status: color}))
 
             run_action(
                 page,
@@ -328,7 +354,7 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
             result = {}
 
             def do_pick():
-                result["user"] = api.update_premium_style(countdown_colors={tier: color})
+                result["user"] = api.update_premium_style(PremiumStyle(countdown_colors={tier: color}))
 
             run_action(
                 page,
@@ -415,14 +441,13 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            err_ctrl = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+            err_ctrl = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             status_content.controls = err_ctrl
             pill_content.controls = err_ctrl
             page.update()
             return
-        except Exception:
-            log_api_failure(_log, "appearance colors page load failed")
-            err_ctrl = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+        except Exception as err:
+            err_ctrl = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             status_content.controls = err_ctrl
             pill_content.controls = err_ctrl
             page.update()
@@ -434,8 +459,15 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
     tab_body = ft.Container(content=status_content, expand=True)
 
     def on_tab_change(e: ft.ControlEvent):
+        page.run_task(save_appearance_tab, api, e.control.selected_index)
         tab_body.content = status_content if e.control.selected_index == 0 else pill_content
         page.update()
+
+    async def restore_tab():
+        if await load_appearance_tab(api) == 1:
+            tabs.selected_index = 1
+            tab_body.content = pill_content
+            page.update()
 
     tabs = ft.Tabs(
         length=2,
@@ -459,4 +491,5 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
     )
     status_content.controls = [loading_row(page)]
     page.run_thread(load)
+    page.run_task(restore_tab)
     return view

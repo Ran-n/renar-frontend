@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/16 09:21:34.561040
-Revised: 2026/11/25 09:42:29.695283
+Revised: 2026/12/01 10:32:40.608686
 
 Shared helpers for the stats overview page and its drill-down detail pages.
 """
+# File-size reason: functions over the clean-code limits (`nav_link_row` (5 params)) until the split planned in
+# BACKLOG.md B60 lands.
 
 import logging
 from collections.abc import Callable
@@ -111,7 +113,7 @@ def load_stats(
         render_fn(cached)  # paint the last-known stats instantly, then refresh below
         page.update()
     try:
-        s = api.stats()
+        s = api.stats(utc_offset=api.client_utc_offset())
     except ApiError as err:
         if handle_401(page, api, err):
             return

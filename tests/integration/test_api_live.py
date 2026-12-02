@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:42:04.817960
-Revised: 2026/11/23 16:29:24.475616
+Revised: 2026/12/01 11:00:37.922968
 
 ApiClient exercised against a real, running renar-backend (see
 tests/integration/conftest.py) instead of a mocked transport — catches
@@ -16,10 +16,12 @@ backend runs with no TMDB_API_KEY, so those would just exercise the
 """
 
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from api_client import ApiError
+from api_params import DiaryQuery, EpisodeKey, MediaQuery, Registration, WatchPlaceKey
 
 from .conftest import TEST_PASSWORD, register_and_login
 
@@ -45,10 +47,12 @@ class TestAuth:
         username = register_and_login(api_client, live_backend)
         with pytest.raises(ApiError) as exc_info:
             api_client.register(
-                username=username,
-                email=f"{uuid.uuid4().hex}@example.com",
-                password=TEST_PASSWORD,
-                accepts_terms=True,
+                Registration(
+                    username=username,
+                    email=f"{uuid.uuid4().hex}@example.com",
+                    password=TEST_PASSWORD,
+                    accepts_terms=True,
+                )
             )
         assert exc_info.value.status_code in (400, 409)
 
@@ -66,7 +70,7 @@ class TestAuth:
 
 class TestMedia:
     def test_new_account_has_empty_library(self, logged_in_client):
-        assert logged_in_client.list_media() == []
+        assert logged_in_client.list_media(MediaQuery()) == []
 
     def test_create_then_list_then_get_media(self, logged_in_client):
         created = logged_in_client.create_media({
@@ -77,7 +81,7 @@ class TestMedia:
         assert created["id"] is not None
         assert created["title"] == "Integration Test Film"
 
-        listed = logged_in_client.list_media()
+        listed = logged_in_client.list_media(MediaQuery())
         assert any(item["id"] == created["id"] for item in listed)
 
         fetched = logged_in_client.get_media(created["id"])
@@ -114,9 +118,136 @@ class TestMedia:
         assert logged_in_client.get_media_by_tmdb("film", 999999999) is None
 
 
+class TestLibraryPageCap:
+    def test_a_free_account_asking_for_240_pages_through_its_whole_library(self, logged_in_client):
+        """The server caps a free account at 60 per page and says so in
+        X-Page-Size; paging by that size still yields every entry once."""
+        titles = {f"Cap Film {i:03d}" for i in range(65)}
+        for title in sorted(titles):
+            logged_in_client.create_media({"media_type": "film", "title": title, "status": "want_to_watch"})
+
+        seen, offset, sizes = [], 0, []
+        while True:
+            entries, allowed = logged_in_client.list_media_page(MediaQuery(limit=240, offset=offset))
+            seen += [e["title"] for e in entries]
+            sizes.append((len(entries), allowed))
+            offset += len(entries)
+            if len(entries) < allowed:
+                break
+
+        assert sizes == [(60, 60), (5, 60)]
+        assert sorted(seen) == sorted(titles)
+
+
+class TestCommentPages:
+    def test_all_120_comments_of_a_thread_can_be_paged_to(self, logged_in_client):
+        """The thread holds 100 top-level comments a page; the app asks for
+        the next from where the last ended until a page is short."""
+        from api_client import COMMENT_PAGE_SIZE  # noqa: PLC0415 -- tests/conftest.py puts the app on sys.path
+        from api_params import ThreadRef  # noqa: PLC0415
+
+        thread = ThreadRef("film", None, f"Paging Film {uuid.uuid4().hex[:8]}")
+        for i in range(120):
+            logged_in_client.post_comment(thread, f"comment {i:03d}")
+
+        seen, offset = [], 0
+        while True:
+            page = logged_in_client.comments(thread, offset=offset)
+            seen += [cm["text"] for cm in page]
+            offset += len(page)
+            if len(page) < COMMENT_PAGE_SIZE:
+                break
+
+        assert sorted(seen) == [f"comment {i:03d}" for i in range(120)]
+
+
 class TestStats:
     def test_stats_reflect_library_contents(self, logged_in_client):
         before = logged_in_client.stats()
         logged_in_client.create_media({"media_type": "film", "title": "Stats Film", "status": "completed"})
         after = logged_in_client.stats()
         assert after["total_items"] == before["total_items"] + 1
+
+
+class TestWatchClock:
+    """Item 51: the app's X-UTC-Offset reaches the watch the server stores."""
+
+    def _show(self, client) -> int:
+        show = client.create_media({
+            "media_type": "tv_show",
+            "title": f"Clock {uuid.uuid4().hex[:8]}",
+            "status": "watching",
+            "total_episodes": 10,
+        })
+        return show["id"]
+
+    def test_the_app_s_offset_is_stored_with_a_watch(self, logged_in_client, monkeypatch):
+        monkeypatch.setattr("api_client.local_utc_offset_minutes", lambda: 120)
+        logged_in_client.sends_clock = True
+        item_id = self._show(logged_in_client)
+        logged_in_client.set_episode(EpisodeKey(item_id, 1, 1))
+        assert logged_in_client.list_episodes(item_id)["watched"][0]["utc_offset_minutes"] == 120
+        assert logged_in_client.diary()[0]["utc_offset_minutes"] == 120
+
+    def test_a_client_without_a_clock_stores_none(self, logged_in_client):
+        """The web app sends no clock: the watch keeps no offset, as before item 59."""
+        item_id = self._show(logged_in_client)
+        logged_in_client.set_episode(EpisodeKey(item_id, 1, 1))
+        assert logged_in_client.list_episodes(item_id)["watched"][0]["utc_offset_minutes"] is None
+
+    def test_stats_accept_the_device_s_offset(self, logged_in_client):
+        item_id = self._show(logged_in_client)
+        logged_in_client.set_episode(EpisodeKey(item_id, 1, 1))
+        for offset in (-720, 0, 345, 840):
+            assert logged_in_client.stats(utc_offset=offset)["episodes_last_7_days"] == 1
+
+    def test_a_film_dated_to_2015_is_listed_there_in_the_diary(self, logged_in_client):
+        """Item 52: set_watch_date and set_watch_event_date reach the server's diary."""
+        film = logged_in_client.create_media({
+            "media_type": "film",
+            "title": f"Dated {uuid.uuid4().hex[:8]}",
+            "status": "completed",
+        })
+        moment = datetime(2015, 6, 1, 21, 30, tzinfo=timezone(timedelta(hours=2)))
+        logged_in_client.set_watch_date(film["id"], moment)
+        row = next(e for e in logged_in_client.diary(DiaryQuery(kind="film")) if e["item_id"] == film["id"])
+        assert (datetime.fromisoformat(row["watched_at"]), row["utc_offset_minutes"]) == (moment, 120)
+
+        event = logged_in_client.list_rewatch_events(film["id"])[0]
+        logged_in_client.set_watch_event_date(film["id"], event["id"], moment.replace(year=2016))
+        newest = logged_in_client.list_rewatch_events(film["id"])[0]
+        assert datetime.fromisoformat(newest["watched_at"]) == moment.replace(year=2016)
+
+
+class TestWatchPlace:
+    """Item 53: a place set through ApiClient comes back, is copied to the next episode marked, and clears."""
+
+    def test_the_next_episode_marked_keeps_the_place(self, logged_in_client):
+        client = logged_in_client
+        show = client.create_media({
+            "media_type": "tv_show",
+            "title": f"Place {uuid.uuid4().hex[:8]}",
+            "status": "watching",
+        })
+        client.set_episode(EpisodeKey(show["id"], 1, 1))
+        client.set_watch_place(show["id"], WatchPlaceKey("tv"), 1, 1)
+        client.set_episode(EpisodeKey(show["id"], 1, 2))
+        watched = {w["episode"]: w["place"] for w in client.list_episodes(show["id"])["watched"]}
+        assert watched == {1: "tv", 2: "tv"}
+
+        client.set_watch_place(show["id"], WatchPlaceKey(), 1, 2)
+        watched = {w["episode"]: w["place"] for w in client.list_episodes(show["id"])["watched"]}
+        assert watched == {1: "tv", 2: None}
+
+    def test_a_film_s_place_and_one_watch_through_s(self, logged_in_client):
+        client = logged_in_client
+        film = client.create_media({
+            "media_type": "film",
+            "title": f"Place {uuid.uuid4().hex[:8]}",
+            "status": "completed",
+        })
+        client.set_watch_place(film["id"], WatchPlaceKey("cinema"))
+        event = client.list_rewatch_events(film["id"])[0]
+        assert event["place"] == "cinema"
+        client.set_watch_event_place(film["id"], event["id"], WatchPlaceKey("disc"))
+        assert client.list_rewatch_events(film["id"])[0]["place"] == "disc"

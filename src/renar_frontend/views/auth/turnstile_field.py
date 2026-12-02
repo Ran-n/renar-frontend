@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/19 00:00:00.000000
-Revised: 2026/11/25 09:42:23.848070
+Revised: 2026/11/30 08:43:34.451398
 
 Cloudflare Turnstile widget for register_view(). Styled as one more outlined
 field (same border/radius as the TextFields around it) wrapping a WebView
@@ -35,6 +35,7 @@ import flet as ft
 from flet_webview import JavaScriptMode, WebView
 
 from api_client import log_api_failure
+from api_params import TurnstileMode
 
 _log = logging.getLogger(__name__)
 
@@ -59,6 +60,8 @@ class TurnstileField:
         self.page = page
         self._ = _
         self.api = api
+        # the screen the widget belongs to: its token poll stops once the user leaves it
+        self._route = page.route
         self.token: str | None = None
         self.resolved: bool = True  # nothing configured yet == nothing to block on
         self.on_resolve = None  # optional callback(bool)
@@ -118,12 +121,12 @@ class TurnstileField:
         else:
             # Desktop — see module docstring. No inline WebView, so the
             # widget page opens in the system browser instead; the token
-            # poll below is identical either way. standalone=True tells the
+            # poll below is identical either way. mode=TurnstileMode.STANDALONE tells the
             # page to try window.close() on success — best-effort, since
             # it's a real tab now, not an inline embed the user never has to
             # think about closing.
             self._slot.height = 56  # a bit shorter than the WebView's 68px, not fully hugged-tight either
-            url = self.api.turnstile_widget_url(session["session_id"], theme, standalone=True)
+            url = self.api.turnstile_widget_url(session["session_id"], theme, mode=TurnstileMode.STANDALONE)
             self._slot.controls = [
                 ft.OutlinedButton(
                     _("Open verification"),
@@ -183,6 +186,8 @@ class TurnstileField:
         while elapsed < _POLL_TIMEOUT_SECONDS:
             if generation != self._poll_generation:
                 return  # widget was reconfigured (e.g. a language switch rebuilt the view)
+            if self.page.route != self._route:
+                return  # the user left the screen: nobody is waiting for the token
             try:
                 token = await asyncio.to_thread(self.api.turnstile_token, session_id)
             except Exception:
@@ -255,8 +260,4 @@ class TurnstileField:
             self._status_text.visible = False
         if self.on_resolve:
             self.on_resolve(True)
-        try:
-            page = self.page
-        except RuntimeError:
-            return  # unmounted mid-poll (e.g. view was navigated away from)
-        page.update()
+        self.page.update()

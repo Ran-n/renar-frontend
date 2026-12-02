@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:58.875573
-Revised: 2026/09/17 10:04:58.875573
+Revised: 2026/11/30 03:36:26.274679
 
 Stats detail: full rating distribution.
 """
+# File-size reason: functions over the clean-code limits (`stats_ratings_view`, `fill`) until the split planned
+# in BACKLOG.md B60 lands.
 
 import flet as ft
 

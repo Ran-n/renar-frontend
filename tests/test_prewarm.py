@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/23 15:00:22.729539
-Revised: 2026/11/24 08:23:35.983390
+Revised: 2026/11/30 08:44:10.830470
 
 prewarm.py: the background load of every screen and of the Flet controls the
 screens use, so no first visit holds the UI loop on an import.
@@ -16,8 +16,9 @@ from pathlib import Path
 from types import ModuleType
 from unittest.mock import patch
 
-import prewarm
 import pytest
+
+import prewarm
 
 _SRC = Path(prewarm.__file__).resolve().parent
 
@@ -25,7 +26,11 @@ _SRC = Path(prewarm.__file__).resolve().parent
 @pytest.fixture(autouse=True)
 def fresh():
     """Each test is a new process as far as the once-only guard goes."""
-    with patch.object(prewarm, "_started", threading.Lock()), patch.object(prewarm.time, "sleep"):
+    with (
+        patch.object(prewarm, "_started", threading.Lock()),
+        patch.object(prewarm, "_stop", threading.Event()),
+        patch.object(prewarm, "_PAUSE_S", 0),
+    ):
         yield
 
 

@@ -2,20 +2,34 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:03:13.966228
-Revised: 2026/11/25 11:34:48.932461
+Revised: 2026/11/30 08:44:16.042860
 
 Tests for views/auth/welcome_view.py: the pixel-to-Alignment-fraction
 conversion and the full onboarding tour (view construction, per-step
-rendering, navigation callbacks, spotlight mask, and finish flow).
+rendering, navigation callbacks, spotlight mask, and finish flow), plus the
+tour's look (which theme it is shown in, and that a device switch repaints
+the same page) and the contrast of every text and icon pair in both looks.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B39 lands (the view it tests is split there).
 
+import logging
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import flet as ft
 import pytest
 
 from api_client import ApiClient
+from api_params import ProfileUpdate
+from branding.themes import (
+    DEFAULT_THEME,
+    SIGNED_OUT_LIGHT_THEME,
+    Session,
+    _shift,
+    contrast_on,
+    match_signed_out_theme,
+    relative_luminance,
+)
 from i18n.translations import TRANSLATIONS
 from views.auth.welcome_view import (
     _mock_bottom_tabs,
@@ -269,7 +283,7 @@ class TestWelcomeViewNavigation:
         next_btn = _get_next_button(view)
         for _ in range(7):
             next_btn.on_click(None)
-        api.update_profile.assert_called_with(has_seen_welcome=True)
+        api.update_profile.assert_called_with(ProfileUpdate(has_seen_welcome=True))
 
     def test_finish_navigates_to_library_when_home_on_launch_false(self, monkeypatch):
         navigated = []
@@ -309,6 +323,40 @@ class TestWelcomeViewNavigation:
         for _ in range(7):
             next_btn.on_click(None)
         assert any(r in navigated for r in ["/home", "/library"])
+
+    def test_a_failed_save_is_logged_at_warning_and_the_tour_still_leaves(self, monkeypatch, caplog):
+        navigated = []
+        monkeypatch.setattr("views.auth.welcome_view.navigate_safe", lambda page, route: navigated.append(route))
+        api = make_api()
+        api.update_profile.side_effect = RuntimeError("server down")
+        view = welcome_view(FakePage(), api)
+        next_btn = _get_next_button(view)
+        for _ in range(7):
+            next_btn.on_click(None)
+        assert navigated == ["/home"]
+        warnings = [r for r in caplog.records if r.levelno == logging.WARNING and "has_seen_welcome" in r.getMessage()]
+        assert len(warnings) == 1
+        assert "could not save has_seen_welcome" in warnings[0].getMessage()
+        assert "leaving the tour anyway" in warnings[0].getMessage()
+
+    def test_a_successful_save_logs_no_warning(self, monkeypatch, caplog):
+        monkeypatch.setattr("views.auth.welcome_view.navigate_safe", lambda page, route: None)
+        view = welcome_view(FakePage(), make_api())
+        next_btn = _get_next_button(view)
+        for _ in range(7):
+            next_btn.on_click(None)
+        assert not [r for r in caplog.records if r.levelno == logging.WARNING]
+
+    def test_tapping_the_logo_on_the_home_step_advances_the_tour(self, monkeypatch):
+        monkeypatch.setattr("views.auth.welcome_view.navigate_safe", lambda page, route: None)
+        view = welcome_view(FakePage(), make_api())
+        _get_next_button(view).on_click(None)  # intro -> home step
+        title_text = _get_col(view).controls[3]
+        home_title = title_text.value
+        top_bar = _get_root_stack(view).controls[0].controls[0]
+        logo_box = next(c for c in top_bar.content.controls if isinstance(c, ft.Container) and c.on_click is not None)
+        logo_box.on_click(None)
+        assert title_text.value != home_title
 
 
 class TestWelcomeViewSpotlight:
@@ -430,3 +478,165 @@ def test_the_text_and_buttons_keep_clear_of_the_system_bars():
     assert isinstance(_get_content_layer(view).content, ft.SafeArea)
     chrome, spotlight = _get_root_stack(view).controls[:2]
     assert not isinstance(chrome, ft.SafeArea) and not isinstance(spotlight, ft.SafeArea)
+
+
+def _tour_page(brightness: ft.Brightness, theme: str = DEFAULT_THEME, chosen: bool = False) -> FakePage:
+    page = FakePage()
+    page.window = MagicMock(parent=None)
+    page.platform_brightness = brightness
+    page._renar_theme = theme
+    page._renar_custom_theme = None
+    page._renar_theme_chosen = chosen
+    return page
+
+
+def _match_for_tour(page: FakePage, session: Session = Session.ONBOARDING) -> bool:
+    """What main.py does for the tour when it is built or the OS switches: Session.ONBOARDING."""
+    with (
+        patch("branding.sync_logo_theme"),
+        patch("branding.themes.cache_splash_colors"),
+        patch("os.path.isfile", return_value=False),
+    ):
+        return match_signed_out_theme(page, session)
+
+
+class TestTourLook:
+    """The look the tour is shown in: the device's until a theme is chosen, the chosen theme's after that."""
+
+    def test_no_theme_chosen_on_a_light_device_shows_gruvbox_light(self):
+        page = _tour_page(ft.Brightness.LIGHT)
+        assert _match_for_tour(page) is True
+        assert page._renar_theme == SIGNED_OUT_LIGHT_THEME
+        assert page.theme_mode == ft.ThemeMode.LIGHT
+
+    def test_no_theme_chosen_on_a_dark_device_keeps_gruvbox_soft(self):
+        page = _tour_page(ft.Brightness.DARK)
+        assert _match_for_tour(page) is False
+        assert page._renar_theme == DEFAULT_THEME
+        assert page.theme_mode == ft.ThemeMode.DARK
+
+    def test_a_chosen_theme_is_its_own_look_on_any_device(self):
+        page = _tour_page(ft.Brightness.LIGHT, theme="nord", chosen=True)
+        assert _match_for_tour(page) is False
+        assert page._renar_theme == "nord"
+        assert page.theme_mode == ft.ThemeMode.DARK
+
+    def test_the_theme_after_the_tour_is_the_signed_in_default_again(self):
+        """The tour's look is only for the tour: once signed in and off the tour, the default comes back."""
+        page = _tour_page(ft.Brightness.LIGHT)
+        _match_for_tour(page)
+        assert _match_for_tour(page, Session.SIGNED_IN) is True
+        assert page._renar_theme == DEFAULT_THEME
+
+
+class TestRecolourKeepsThePage:
+    """A device switch while the tour is open repaints it in place: the same view, on the same page."""
+
+    def test_switch_keeps_the_view_and_the_page(self):
+        page = _tour_page(ft.Brightness.LIGHT)
+        _match_for_tour(page)
+        view = welcome_view(page, make_api())
+        for _ in range(3):
+            _get_next_button(view).on_click(None)
+        title_before = _get_col(view).controls[3].value
+        dots_before = len(_get_col(view).controls[9].controls)
+
+        page.platform_brightness = ft.Brightness.DARK
+        assert _match_for_tour(page) is True
+
+        assert _get_col(view).controls[3].value == title_before
+        assert len(_get_col(view).controls[9].controls) == dots_before
+        assert page.theme_mode == ft.ThemeMode.DARK
+
+    def test_switching_back_restores_the_light_look(self):
+        page = _tour_page(ft.Brightness.DARK)
+        _match_for_tour(page)
+        welcome_view(page, make_api())
+        page.platform_brightness = ft.Brightness.LIGHT
+        _match_for_tour(page)
+        page.platform_brightness = ft.Brightness.DARK
+        _match_for_tour(page)
+        assert page.theme_mode == ft.ThemeMode.DARK
+
+
+# The resolved colours of the two looks, read off the tour in the web build (uv run web, Gruvbox light and dark).
+# Each role is either declared in themes.py's ColorScheme (surface, on_surface, on_surface_variant,
+# primary_container, on_primary_container) or derived by Flet from the seed (surface_container_high, the panel).
+RESOLVED_LOOKS = {
+    "light": {
+        "surface": "#fbf1c7",
+        "surface_container_high": "#f3e6da",
+        "on_surface": "#3c3836",
+        "on_surface_variant": "#7c6f64",
+        "primary_container": "#d5c4a1",
+        "on_primary_container": "#282828",
+    },
+    "dark": {
+        "surface": "#282828",
+        "surface_container_high": "#2e2921",
+        "on_surface": "#ebdbb2",
+        "on_surface_variant": "#a89984",
+        "primary_container": "#504945",
+        "on_primary_container": "#fbf1c7",
+    },
+}
+
+# (text or icon role, ground role, minimum ratio, where it is used). Text is 4.5:1, icons and dots 3:1.
+TOUR_PAIRS = [
+    ("_ROLE_TEXT", "_ROLE_BG", 4.5, "title, description, hint, Previous and Skip"),
+    ("_ROLE_TEXT", "_ROLE_PANEL", 4.5, "top bar title, tab and Home bar labels"),
+    ("_ROLE_ON_ACCENT", "_ROLE_ACCENT", 4.5, "Next label"),
+    ("_ROLE_ON_ACCENT", "_ROLE_ACCENT", 3.0, "selected tab icon"),
+    ("_ROLE_TEXT", "_ROLE_BG", 3.0, "active dot"),
+    ("_ROLE_TEXT_DIM", "_ROLE_BG", 3.0, "inactive dots"),
+    ("_ROLE_TEXT_DIM", "_ROLE_PANEL", 3.0, "unselected tab and Home bar icons"),
+]
+
+_ROLE_TO_RESOLVED = {
+    "_ROLE_BG": "surface",
+    "_ROLE_PANEL": "surface_container_high",
+    "_ROLE_TEXT": "on_surface",
+    "_ROLE_TEXT_DIM": "on_surface_variant",
+    "_ROLE_ACCENT": "primary_container",
+    "_ROLE_ON_ACCENT": "on_primary_container",
+}
+
+
+def _ratio(a: str, b: str) -> float:
+    hi, lo = sorted((relative_luminance(a), relative_luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+class TestTourContrast:
+    @pytest.mark.parametrize("look", sorted(RESOLVED_LOOKS))
+    @pytest.mark.parametrize(("text_role", "ground_role", "minimum", "used"), TOUR_PAIRS, ids=lambda v: str(v)[:20])
+    def test_every_pair_meets_its_minimum_in_both_looks(self, look, text_role, ground_role, minimum, used):
+        colours = RESOLVED_LOOKS[look]
+        text = colours[_ROLE_TO_RESOLVED[text_role]]
+        ground = colours[_ROLE_TO_RESOLVED[ground_role]]
+        ratio = _ratio(text, ground)
+        assert ratio >= minimum, f"{look}: {used} is {ratio:.2f}:1 ({text} on {ground})"
+
+    def test_every_role_the_tour_uses_has_a_resolved_colour(self):
+        from views.auth import welcome_view as wv
+
+        roles = {name for name in dir(wv) if name.startswith("_ROLE_")}
+        assert roles == set(_ROLE_TO_RESOLVED)
+
+    @pytest.mark.parametrize("primary", ["#8c8c8c", "#ffffff", "#000000", "#fabd2f", "#2a6df4", "#777777"])
+    @pytest.mark.parametrize("light", [True, False])
+    def test_text_on_the_accent_holds_for_a_custom_primary(self, primary, light):
+        """A user's own primary colour: the accent container and the text on it are built together (see
+        build_theme_from_palette), so the Next label and the selected tab stay readable whatever the colour."""
+        toward = "#ffffff" if light else "#000000"
+        container = _shift(primary, toward, 0.55)
+        assert _ratio(contrast_on(container), container) >= 4.5
+
+    def test_no_fixed_palette_is_left_in_the_source(self):
+        from pathlib import Path
+
+        import views.auth.welcome_view as wv
+
+        source = Path(wv.__file__).read_text(encoding="utf-8")
+        assert "GRUVBOX" not in source
+        assert "_GB_" not in source

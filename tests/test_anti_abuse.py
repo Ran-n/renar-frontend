@@ -390,3 +390,28 @@ def test_a_permaban_the_backend_refuses_is_logged(monkeypatch, caplog):
     monkeypatch.setattr(anti_abuse.httpx, "post", lambda *a, **kw: anti_abuse.httpx.Response(403, request=request))
     anti_abuse._report_permaban("203.0.113.5", "honeypot")
     assert "could not report permaban for 203.0.113.5" in caplog.text
+
+
+@pytest.mark.parametrize("ip", ["unknown", "", "1.2.3.4.5", "example.com"])
+def test_a_client_address_that_is_not_an_ip_is_never_sent_to_the_backend(monkeypatch, caplog, ip):
+    """The backend refuses a non-IP address with a 422: an unknown client stays
+    banned here only, and the reason is logged at INFO (not swallowed)."""
+    import logging
+
+    monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
+    calls = []
+    monkeypatch.setattr(anti_abuse.httpx, "post", lambda *a, **kw: calls.append((a, kw)))
+    with caplog.at_level(logging.INFO, logger=anti_abuse.__name__):
+        anti_abuse._report_permaban(ip, "honeypot")
+        assert anti_abuse._report_strike(ip, "flood") is None
+    assert calls == []
+    assert "not shared with backend: the client address is not an IP" in caplog.text
+
+
+@pytest.mark.parametrize("ip", ["203.0.113.9", "2001:db8::1"])
+def test_a_valid_ip_address_is_still_shared(monkeypatch, ip):
+    monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
+    calls = []
+    monkeypatch.setattr(anti_abuse.httpx, "post", lambda *a, **kw: calls.append((a, kw)))
+    anti_abuse._report_permaban(ip, "honeypot")
+    assert len(calls) == 1 and calls[0][1]["json"]["ip"] == ip

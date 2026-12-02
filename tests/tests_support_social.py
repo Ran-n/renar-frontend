@@ -2,18 +2,34 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:30:45.606685
-Revised: 2026/11/25 10:53:02.479476
+Revised: 2026/11/29 16:25:51.168872
 
 Shared fakes for the block/report tests: a synchronous fake Page that
 records dialogs and snackbars, and helpers to read them back.
 """
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
 
 from api_client import ApiClient
+
+
+def run_now(fn, *args, **kwargs):
+    """Stand-in for page.run_task: a coroutine runs to completion at once.
+
+    Inside a running loop (a click handler under test) nothing can be run
+    to completion, so that coroutine is closed unrun and the caller's own
+    assertions decide what the test sees."""
+    coro = fn(*args, **kwargs)
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    coro.close()
+    return None
 
 
 class FakePage(SimpleNamespace):

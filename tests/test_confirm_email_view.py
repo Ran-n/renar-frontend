@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/11/25 15:34:13.639222
+Revised: 2026/11/30 07:03:06.601732
 
 Tests for views/auth/confirm_email_view.py.
 
@@ -12,6 +12,7 @@ arm_expiry_watch branches (fresh/resume/expired), do_confirm paths (success,
 change_pending, stale-error, other-error, network-error), do_resend paths,
 do_edit_email dialog, and back/identity row navigation.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
 import time
@@ -20,6 +21,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
 import flet_secure_storage as fss
+import httpx
 import pytest
 from tests_support_dialogs import add_dialogs
 
@@ -42,6 +44,7 @@ class FakePage:
         self.run_task = lambda fn, *a, **k: None
         self.navigate = lambda route: None
         self.show_dialog = lambda d: None
+        self.route = "/confirm-email"
         self._auth_draft = {}
         self._persisted_confirm_code = None
         self.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None, get=lambda *a, **k: None))
@@ -348,6 +351,29 @@ class TestExpiryWatchBranches:
         asyncio.run(watch_fn(*watch_a, **watch_k))
         assert _get_stale_notice(view).visible is True
 
+    def test_expiry_watch_does_nothing_once_the_user_has_left_the_screen(self, monkeypatch):
+        """Regression: the timers kept updating a screen nobody was looking at."""
+        tasks: list = []
+        page = FakePage()
+        page.run_task = lambda fn, *a, **k: tasks.append((fn, a, k))
+        page._auth_draft = {
+            "username": "alice",
+            "password": "pw",
+            "email": "alice@example.com",
+            "confirm_reason": "register",
+        }
+        _stamp(page)
+        view = confirm_email_view(page, make_api())
+        page.route = "/home"
+
+        async def _fast_sleep(_):
+            pass
+
+        monkeypatch.setattr("asyncio.sleep", _fast_sleep)
+        watch_fn, watch_a, watch_k = tasks[0]
+        asyncio.run(watch_fn(*watch_a, **watch_k))
+        assert _get_stale_notice(view).visible is False
+
     def test_expiry_watch_does_not_fire_if_already_stale(self, monkeypatch):
         """watch() exits without calling set_stale again if stale_notice already visible."""
         tasks: list = []
@@ -428,6 +454,29 @@ class TestResendCooldown:
 
         resend_link = _get_resend_link(view)
         assert resend_link.disabled is not True
+
+    def test_a_tick_superseded_during_its_wait_stops_without_another_wait(self, monkeypatch):
+        """Regression: a cooldown tick outlived the resend that re-armed it and kept counting down."""
+        tasks: list = []
+        page = FakePage()
+        page.run_task = lambda fn, *a, **k: tasks.append((fn, a, k))
+        view, _page, _api = _build(page=page)
+        assert len(tasks) == 2  # the expiry watch, then the cooldown tick
+        _get_resend_link(view).on_click(None)  # a resend starts while the cooldown runs
+        resend, resend_args, _ = tasks[2]
+        sleeps: list = []
+
+        async def resend_during_the_first_wait(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) == 1:
+                await resend(*resend_args)  # re-arms the cooldown: the running tick is now stale
+            if len(sleeps) > 2:
+                raise RuntimeError("the superseded tick kept waiting")
+
+        monkeypatch.setattr("asyncio.sleep", resend_during_the_first_wait)
+        tick, tick_args, tick_kwargs = tasks[1]
+        asyncio.run(tick(*tick_args, **tick_kwargs))
+        assert sleeps == [1]
 
 
 class TestCodeChange:
@@ -557,20 +606,6 @@ class TestResendCooldownDetail:
         asyncio.run(tick_fn(*tick_a, **tick_k))
         assert _get_resend_link(view).disabled is not True
 
-    @pytest.mark.xfail(
-        reason=(
-            "Line 262: _resend_cooldown['generation'] mismatch inside the while loop "
-            "(not on first entry) only fires when a second arm_resend_cooldown() call "
-            "races between two asyncio.sleep iterations of the same tick coroutine. "
-            "_resend_cooldown is a closure-local dict with no injection point; the only "
-            "way to increment it is via do_resend/arm_expiry_watch from another concurrently "
-            "scheduled coroutine. Single-threaded asyncio.run() with one coroutine at a time "
-            "cannot reproduce this race without a real event loop running multiple tasks."
-        )
-    )
-    def test_tick_mid_loop_generation_exit_is_not_reachable_single_threaded(self):
-        raise NotImplementedError("requires concurrent task scheduling")
-
 
 class TestPersistCodeSentAt:
     def test_save_coroutine_stores_preferences(self, monkeypatch):
@@ -695,7 +730,7 @@ class TestDoConfirm:
 
     def test_confirm_network_error_shows_unreachable(self):
         view, _, api = _build()
-        api.confirm_email.side_effect = RuntimeError("no connection")
+        api.confirm_email.side_effect = httpx.ConnectError("no connection")
         _get_code(view).value = "123456"
         asyncio.run(_get_confirm_button(view).on_click(None))
         assert _get_error(view).visible is True
@@ -1404,3 +1439,11 @@ def test_both_bodies_keep_clear_of_the_system_bars(draft):
     assert isinstance(safe, ft.SafeArea)
     assert safe.expand is True
     assert safe.content.alignment == ft.Alignment.CENTER
+
+
+class TestConfirmEmailViewBackground:
+    def test_confirm_email_view_paints_the_dark_tonal_surface(self):
+        page = FakePage()
+        page.theme_mode = ft.ThemeMode.DARK
+        page._auth_draft = {"username": "alice", "password": "pw", "email": "alice@example.com"}
+        assert confirm_email_view(page, make_api()).bgcolor == "#17130b"

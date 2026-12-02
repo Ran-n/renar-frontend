@@ -2,22 +2,28 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/11/25 14:05:22.107869
+Revised: 2026/12/01 10:32:40.364116
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B41 lands.
 
 import asyncio
+import atexit
 import importlib
 import logging
 import os
 import secrets
+import threading
 import time
 import warnings
+from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 
-import async_logging
 from dotenv import find_dotenv, load_dotenv
+
+import async_logging
 
 # Not logging.basicConfig(): that formats and writes on the calling thread, and
 # an error's traceback logged from the UI loop held the whole app for seconds.
@@ -49,11 +55,12 @@ warnings.filterwarnings(
 
 import flet as ft
 import flet_secure_storage as fss
+import httpx
+
+import android_restart
 import flet_thread_safety
 import prewarm
 import ui_responsiveness
-
-import android_restart
 
 # Views update the UI from worker threads; Flet only copes with that on its
 # own loop. Must run before the first session is created.
@@ -78,19 +85,31 @@ except ModuleNotFoundError:
 except Exception:
     _log.warning("could not brand flet_web assets — Flet defaults stay", exc_info=True)
 
+from session_exit import wire_session_exit
+
 import app_update
-from api_client import ApiClient, ApiError, build_channel, configured_base_url, frontend_version, log_api_failure
+from api_client import (
+    ApiClient,
+    ApiError,
+    build_channel,
+    configured_base_url,
+    frontend_version,
+    log_api_failure,
+    stop_fetch_pool,
+    warm_tls,
+)
 from branding import frame_sets_for, pulsing_logo
-from branding.themes import cached_splash_colors, load_saved_theme, match_signed_out_theme, splash_colors
+from branding.themes import Session, cached_splash_colors, load_saved_theme, match_signed_out_theme, splash_colors
 from events_stream import EventsListener
 from exit_guard import ExitGuard
-from i18n import apply_lang, get_lang, load_saved_lang, set_show_original_titles, tr
+from i18n import apply_lang, get_lang, load_saved_lang, set_title_names, title_names_of, tr
 from image_disk_cache import init as init_image_disk_cache
-from share_image import init as init_share_cards
+from image_disk_cache import stop as stop_image_warmups
+from share_files import init as init_share_cards
 from views.auth.confirm_code import restore_code_sent
 from views.auth.current_account import awaits_confirmation, forget_account, refresh_account
 from views.nav import ROUTES as TAB_ROUTES
-from views.ui import confirm_email_notice, make_notifier
+from views.ui import confirm_email_notice, handle_401, make_notifier
 
 
 def _view(module_path: str, attr: str):
@@ -117,22 +136,162 @@ _OWN_WRITE_EVENTS = frozenset({"library_changed", "comment_changed"})
 
 # The routes that show the data each server event is about.
 _EVENT_ROUTES = {
-    "library_changed": ("/library", "/home"),
+    # a library change moves a title's status, watch dates and next episode
+    "library_changed": (
+        "/library",
+        "/home",
+        "/upcoming",
+        "/lists",
+        "/title",
+        "/detail",
+        "/catalog",
+        "/episode",
+        "/stats",
+        "/stats/activity",
+        "/stats/shows",
+        "/stats/ratings",
+        "/stats/genres",
+        "/stats/ranking",
+        "/stats/diary",
+    ),
     "notification_changed": ("/notifications",),
-    "comment_changed": ("/title",),
+    "comment_changed": ("/title", "/detail", "/catalog", "/episode"),
 }
 
 
-def _event_reloads_view(event_type: str, route: str | None, wrote_recently: bool) -> bool:
+class WriteEcho(Enum):
+    """Whether a data event is the echo of a change this session just made (OWN) or came from elsewhere (OTHER)."""
+
+    OWN = "own"
+    OTHER = "other"
+
+
+def _event_reloads_view(event_type: str, route: str | None, echo: WriteEcho) -> bool:
     """Whether a data event from the server should rebuild the current screen.
 
     Only on a route that shows that data, and not for the echo of a change
     this session just made: the screen applied that one itself, and rebuilding
     it a second time froze the app after every action.
     """
-    if event_type in _OWN_WRITE_EVENTS and wrote_recently:
+    if event_type in _OWN_WRITE_EVENTS and echo is WriteEcho.OWN:
         return False
     return route in _EVENT_ROUTES.get(event_type, ())
+
+
+# secure-storage key of the saved sign-in token
+TOKEN_KEY = "renar.token"
+
+
+def _stop_process_work() -> None:
+    """Quit of the process: stop what keeps it alive (queued warm-ups, queued
+    API calls, the pre-load loop); each finishes its current step on its own.
+    The pools are shared by every session of a web server, so a session that
+    closes must not stop them: this runs once, at exit."""
+    stop_image_warmups()
+    prewarm.stop()
+    stop_fetch_pool()
+
+
+def register_process_stops() -> None:
+    """Run `_stop_process_work` when the interpreter exits, whichever way it exits."""
+    atexit.register(_stop_process_work)
+
+
+# Registered once per process, at import: `uv run web` (serve_web.py) imports this module and never runs it as
+# __main__, so the registration must not wait for the __main__ block.
+register_process_stops()
+
+
+# how long after a check the next one may run, unless it is forced
+_LANG_CHECK_MIN_INTERVAL_S = 15.0
+
+
+class CheckTrigger(Enum):
+    """Why a settings check runs: forced by an event, a resume or a save, or scheduled on navigation."""
+
+    FORCED = "forced"
+    SCHEDULED = "scheduled"
+
+
+class ReminderChange(Enum):
+    """Whether the e-mail reminder changed on the server since the last check."""
+
+    CHANGED = "changed"
+    UNCHANGED = "unchanged"
+
+
+def _settings_check_due(trigger: CheckTrigger, now: float, state: dict) -> bool:
+    """A check runs when forced, or once the minimum interval since the last one has passed.
+    The caller has already ruled out a check in flight."""
+    return trigger is CheckTrigger.FORCED or now - state["last"] >= _LANG_CHECK_MIN_INTERVAL_S
+
+
+def _settings_changed(state: dict, snapshot: tuple, reminder: ReminderChange) -> bool:
+    """Whether a refresh calls for reloading the screen: a rendering setting differs from the last snapshot this
+    session saw (the first check has nothing to compare with), or the e-mail reminder changed on a screen that shows
+    it. Records `snapshot` as the one now seen."""
+    previous, state["seen"] = state["seen"], snapshot
+    return (previous is not None and snapshot != previous) or reminder is ReminderChange.CHANGED
+
+
+async def _refresh_settings(page: ft.Page, api: ApiClient) -> dict | None:
+    """The account as the server has it now, or None when the refresh failed: a 401 signs out, the rest is logged."""
+    try:
+        return await asyncio.to_thread(refresh_account, page, api)
+    except Exception as err:
+        if not (isinstance(err, ApiError) and handle_401(page, api, err)):
+            log_api_failure(_log, "could not refresh account settings from server")
+        return None
+
+
+async def _apply_account_settings(page: ft.Page, api: ApiClient, user: dict) -> None:
+    """The server is the source of truth for the title filter and the language: apply both."""
+    set_title_names(page, title_names_of(user))
+    if user["language"] and user["language"] != get_lang(page):
+        await apply_lang(page, user["language"], api.user_id)
+
+
+async def _read_saved_token(storage: fss.SecureStorage) -> str | None:
+    """The saved sign-in token. Unreadable storage starts the app signed out
+    rather than not starting at all."""
+    try:
+        return await storage.get(TOKEN_KEY)
+    except Exception:
+        _log.warning("could not read the saved sign-in token — starting signed out", exc_info=True)
+        return None
+
+
+async def _read_saved_server() -> str | None:
+    """The server address saved on this device. Unreadable preferences fall
+    back to the built-in default."""
+    try:
+        return await ft.SharedPreferences().get("renar.server")
+    except Exception:
+        _log.warning("could not read the saved server address — using the default", exc_info=True)
+        return None
+
+
+async def _drop_refused_session(page: ft.Page, storage: fss.SecureStorage, err: Exception) -> None:
+    """A saved session the server would not restore. A 401 means the token is
+    dead and is forgotten; a ban or rate limit keeps it (the user only has to
+    wait); anything else is logged with its traceback."""
+    if not isinstance(err, ApiError):
+        log_api_failure(_log, "could not restore saved session")
+    elif err.status_code == 401:
+        _log.info("saved session token is no longer valid — clearing it")
+        await storage.remove(TOKEN_KEY)
+    elif err.status_code in (403, 429):
+        # IP-level block (ban/rate-limit), not a bad token — the token stays
+        # valid, so don't clear it; the user just needs to wait it out.
+        _log.info("could not restore saved session — %s: %s", err.status_code, err.detail)
+        make_notifier(page)(
+            tr(page)("Too many attempts — please wait a moment and try again")
+            if err.status_code == 429
+            else tr(page)("Access blocked — contact support if this persists"),
+            error=True,
+        )
+    else:
+        log_api_failure(_log, "could not restore saved session (server error %s)", err.status_code)
 
 
 # Screens the first signed-in one replaces, so Back can't return to them. None
@@ -146,6 +305,10 @@ VIEW_MODULES: list[str] = []
 # How long after startup the background import begins: the first screen gets to
 # paint first.
 _PREWARM_DELAY_S = 3.0
+
+# The HTTPS certificates load once per process, here on a thread, so neither
+# the first screen nor a new web visitor waits for them (api_client._tls_context).
+threading.Thread(target=warm_tls, name="tls-warm", daemon=True).start()
 
 
 async def prewarm_views(page: ft.Page) -> None:
@@ -191,6 +354,8 @@ export_data_view = _view("profile.export_data_view", "export_data_view")
 about_view = _view("profile.about_view", "about_view")
 blocked_users_view = _view("profile.blocked_users_view", "blocked_users_view")
 legal_view = _view("profile.legal_view", "legal_view")
+license_view = _view("profile.license_view", "license_view")
+third_party_licenses_view = _view("profile.third_party_licenses_view", "third_party_licenses_view")
 
 
 _UPDATE_ANNOUNCED_KEY = "update_announced_version"
@@ -220,6 +385,187 @@ async def announce_update(page: ft.Page) -> None:
     show_update_banner(page, make_notifier(page), tr(page), remember_dismissed)
 
 
+@dataclass(frozen=True)
+class _Splash:
+    """The splash as first painted: its view, the bar and the column holding the logo, and the colors it used."""
+
+    view: ft.View
+    bar: ft.ProgressBar
+    column: ft.Column
+    bg: str
+    accent: str
+
+
+def _paints_own_splash(page: ft.Page) -> bool:
+    """Whether this build paints its own splash: web and desktop do; a phone app keeps the loading screen it has."""
+    return page.web or page.platform not in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS)
+
+
+def _paint_splash(page: ft.Page, cached_splash: dict | None) -> _Splash | None:
+    """The branded splash, painted before anything is awaited (see the notes in main). Returns what it painted,
+    for _correct_splash, or None on a platform that keeps its own loading screen."""
+    if not _paints_own_splash(page):
+        return None
+    if cached_splash is not None:
+        splash_bg, splash_accent = cached_splash["bg"], cached_splash["accent"]
+    else:
+        splash_bg, splash_accent = splash_colors(page)
+    splash_bar = ft.ProgressBar(
+        value=None,
+        width=130,
+        height=3,
+        color=splash_accent,
+        bgcolor=ft.Colors.with_opacity(0.14, splash_accent),
+        year_2023=True,
+    )
+    splash_column = ft.Column(
+        [pulsing_logo(72, page=page), splash_bar],
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        spacing=12,
+        tight=True,
+    )
+    # route=None (not a real route) so route_change's "first authenticated
+    # screen after login" branch below recognizes this as a view safe to
+    # clear away outright, whichever destination turns out to be first —
+    # otherwise a route like "/home" that isn't in TAB_ROUTES would append
+    # past this instead of replacing it, leaving it reachable via back.
+    splash_view = ft.View(
+        route=None,
+        controls=[ft.Container(content=splash_column, alignment=ft.Alignment.CENTER, expand=True)],
+        bgcolor=splash_bg,
+        padding=0,
+    )
+    page.views.clear()
+    page.views.append(splash_view)
+    page.update()
+    return _Splash(splash_view, splash_bar, splash_column, splash_bg, splash_accent)
+
+
+def _correct_splash(page: ft.Page, splash: _Splash | None, painted_mode: ft.ThemeMode) -> None:
+    """Fixes the splash when the cache was stale or absent: normally a no-op."""
+    if splash is None:
+        return
+    # Correct the splash if the cache was stale or absent — normally a no-op,
+    # since the cache was written by the same apply_theme() that just ran on
+    # the previous launch. Done in place rather than by rebuilding the View,
+    # which would remount the bar and restart its indeterminate sweep: the
+    # same "did that just reload?" tell this whole ordering exists to avoid.
+    # The mark is only rebuilt when the resolved theme disagrees with what
+    # was painted, since that's the one case where the baked-in light/dark
+    # variant is now the wrong one — and thanks to pulsing_logo() being
+    # phase-locked to the wall clock (see its docstring), even that swap
+    # continues the breath instead of restarting it.
+    real_bg, real_accent = splash_colors(page)
+    if (real_bg, real_accent) != (splash.bg, splash.accent):
+        splash.view.bgcolor = real_bg
+        splash.bar.color = real_accent
+        splash.bar.bgcolor = ft.Colors.with_opacity(0.14, real_accent)
+    if (page.theme_mode == ft.ThemeMode.LIGHT) != (painted_mode == ft.ThemeMode.LIGHT):
+        splash.column.controls[0] = pulsing_logo(72, page=page)
+    page.update()
+
+
+async def _init_image_caches(page: ft.Page) -> str | None:
+    cache_dir = None
+    if not page.web:
+        # web gets this for free from the browser's own HTTP cache; desktop/
+        # mobile need it done ourselves (see image_disk_cache.py)
+        try:
+            cache_dir = await ft.StoragePaths().get_application_cache_directory()
+            init_image_disk_cache(cache_dir)
+            init_share_cards(cache_dir)
+        except Exception:
+            _log.warning(
+                "could not resolve image disk cache directory — posters won't survive a restart", exc_info=True
+            )
+    return cache_dir
+
+
+async def _apply_saved_server(api: ApiClient, page: ft.Page) -> None:
+    # a previously saved server address (phone pointing at the PC) wins. Not
+    # on web: there it is this server that would connect to it, whatever
+    # address a visitor's browser had saved.
+    saved_server = await _read_saved_server()
+    if saved_server and not page.web:
+        api.set_base_url(saved_server)
+
+
+def _account_routes() -> dict:
+    """The routes that show the signed-in screens: home, library, stats and the account pages."""
+    return {
+        # route_change() builds the signed-out screens itself (the unauthenticated path above), so /login, /register
+        # and /confirm-email are looked up here only by reload_views(); every other entry serves route_change and
+        # reload_views alike, through build_view()
+        "/login": login_view,
+        "/register": register_view,
+        "/confirm-email": confirm_email_view,
+        "/welcome": welcome_view,
+        "/home": home_view,
+        "/library": library_view,
+        "/lists": lists_view,
+        "/list-detail": list_detail_view,
+        "/explore": explore_view,
+        "/upcoming": upcoming_view,
+        "/social": social_view,
+        "/stats": stats_view,
+        "/stats/ranking": ranking_view,
+        "/stats/activity": stats_activity_view,
+        "/stats/shows": stats_shows_view,
+        "/stats/ratings": stats_ratings_view,
+        "/stats/genres": stats_genres_view,
+        "/stats/diary": diary_view,
+    }
+
+
+def _routes() -> dict:
+    """The view builder of each route. Looked up at call time, so a test can swap a screen out."""
+    return {**_account_routes(), **_settings_routes()}
+
+
+def _settings_routes() -> dict:
+    """The settings, profile and legal routes."""
+    return {
+        "/profile": profile_view,
+        "/title": title_view,
+        "/detail": title_view,  # legacy aliases
+        "/catalog": title_view,
+        "/episode": episode_view,
+        "/notifications": notifications_view,
+        "/user": user_profile_view,
+        "/edit-profile": edit_profile_view,
+        "/premium": premium_view,
+        "/home-progress-style": home_progress_style_view,
+        "/appearance-colors": appearance_colors_view,
+        "/episode-label-style": episode_label_style_view,
+        "/custom-themes": custom_themes_view,
+        "/custom-theme-builder": custom_theme_builder_view,
+        "/import": import_view,
+        "/export-data": export_data_view,
+        "/about": about_view,
+        "/legal": legal_view,
+        "/license": license_view,
+        "/licenses": third_party_licenses_view,
+        "/profile/blocked": blocked_users_view,
+    }
+
+
+# Screens the confirm-email nudge (views/ui.py's confirm_email_notice)
+# gets spliced onto: the top-level tabs plus Home, which sits outside
+# TAB_ROUTES since it has no nav-bar destination of its own (see
+# views/nav.py). Deliberately not every route — a settings sub-screen
+# reached via drill-down isn't where a user expects a persistent
+# account-level nudge to reappear.
+_EMAIL_NOTICE_ROUTES = {"/home", *TAB_ROUTES}
+
+
+def _theme_session(api: ApiClient, route: str | None) -> Session:
+    """The session a screen's theme is chosen for (see branding.themes.match_signed_out_theme): the welcome tour right
+    after sign-in or sign-up is signed in, but follows the OS like the signed-out screens."""
+    if api.token is None:
+        return Session.SIGNED_OUT
+    return Session.ONBOARDING if route == "/welcome" else Session.SIGNED_IN
+
+
 async def main(page: ft.Page):
     page.title = "Renar"
 
@@ -244,7 +590,6 @@ async def main(page: ft.Page):
     # splash below is still what covers the wait, and skipping it would leave
     # a genuinely blank screen.
     # A phone's browser is web too: `page.platform` says ANDROID/IOS there.
-    paints_own_splash = page.web or page.platform not in (ft.PagePlatform.ANDROID, ft.PagePlatform.IOS)
     #
     # Nothing may be awaited before that splash paints. Flet drops its own
     # loading screen the moment the client registers, which happens before
@@ -298,158 +643,43 @@ async def main(page: ft.Page):
     # docstring). splash_colors() is themes.py's, shared with the cache
     # writer, so the color this paints and the color that gets cached for the
     # next boot can't drift apart.
-    splash_view = splash_bar = splash_column = None
-    if paints_own_splash:
-        if _cached_splash is not None:
-            splash_bg, splash_accent = _cached_splash["bg"], _cached_splash["accent"]
-        else:
-            splash_bg, splash_accent = splash_colors(page)
-        splash_bar = ft.ProgressBar(
-            value=None,
-            width=130,
-            height=3,
-            color=splash_accent,
-            bgcolor=ft.Colors.with_opacity(0.14, splash_accent),
-            year_2023=True,
-        )
-        splash_column = ft.Column(
-            [pulsing_logo(72, page=page), splash_bar],
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=12,
-            tight=True,
-        )
-        # route=None (not a real route) so route_change's "first authenticated
-        # screen after login" branch below recognizes this as a view safe to
-        # clear away outright, whichever destination turns out to be first —
-        # otherwise a route like "/home" that isn't in TAB_ROUTES would append
-        # past this instead of replacing it, leaving it reachable via back.
-        splash_view = ft.View(
-            route=None,
-            controls=[ft.Container(content=splash_column, alignment=ft.Alignment.CENTER, expand=True)],
-            bgcolor=splash_bg,
-            padding=0,
-        )
-        page.views.clear()
-        page.views.append(splash_view)
-        page.update()
-
+    splash = _paint_splash(page, _cached_splash)
     # Only now — with something on screen (or, on mobile, with the patched
     # loading screen still up) — read the saved theme and language.
     # apply_theme() sets page.theme/theme_mode/bgcolor/window.icon for the
     # real saved theme (Nord, Dracula, Catppuccin, ...) used by every view
     # from here on.
-    splash_was_light = page.theme_mode == ft.ThemeMode.LIGHT
+    painted_mode = page.theme_mode
     await load_saved_theme(page)
     # A saved token means the first screen is most likely a signed-in one.
     # Without this the splash was repainted in the default dark theme before
     # a light sign-in screen, for as long as that screen took to load.
-    TOKEN_KEY = "renar.token"
     secure_storage = fss.SecureStorage()
-    saved = await secure_storage.get(TOKEN_KEY)
-    match_signed_out_theme(page, signed_in=bool(saved))
+    saved = await _read_saved_token(secure_storage)
+    match_signed_out_theme(page, Session.SIGNED_IN if saved else Session.SIGNED_OUT)
     await load_saved_lang(page)
 
-    # Correct the splash if the cache was stale or absent — normally a no-op,
-    # since the cache was written by the same apply_theme() that just ran on
-    # the previous launch. Done in place rather than by rebuilding the View,
-    # which would remount the bar and restart its indeterminate sweep: the
-    # same "did that just reload?" tell this whole ordering exists to avoid.
-    # The mark is only rebuilt when the resolved theme disagrees with what
-    # was painted, since that's the one case where the baked-in light/dark
-    # variant is now the wrong one — and thanks to pulsing_logo() being
-    # phase-locked to the wall clock (see its docstring), even that swap
-    # continues the breath instead of restarting it.
-    if paints_own_splash:
-        real_bg, real_accent = splash_colors(page)
-        if (real_bg, real_accent) != (splash_bg, splash_accent):
-            splash_view.bgcolor = real_bg
-            splash_bar.color = real_accent
-            splash_bar.bgcolor = ft.Colors.with_opacity(0.14, real_accent)
-        if (page.theme_mode == ft.ThemeMode.LIGHT) != splash_was_light:
-            splash_column.controls[0] = pulsing_logo(72, page=page)
-        page.update()
+    _correct_splash(page, splash, painted_mode)
 
     page.window.width = 480
     page.window.height = 850
 
-    cache_dir = None
-    if not page.web:
-        # web gets this for free from the browser's own HTTP cache; desktop/
-        # mobile need it done ourselves (see image_disk_cache.py)
-        try:
-            cache_dir = await ft.StoragePaths().get_application_cache_directory()
-            init_image_disk_cache(cache_dir)
-            init_share_cards(cache_dir)
-        except Exception:
-            _log.warning(
-                "could not resolve image disk cache directory — posters won't survive a restart", exc_info=True
-            )
+    cache_dir = await _init_image_caches(page)
 
-    api = ApiClient(base_url=os.environ.get("RENAR_API_URL", configured_base_url()))
+    # the web app runs in a server process, whose clock isn't the visitor's: it sends none
+    api = ApiClient(base_url=os.environ.get("RENAR_API_URL", configured_base_url()), sends_clock=not page.web)
 
-    # a previously saved server address (phone pointing at the PC) wins. Not
-    # on web: there it is this server that would connect to it, whatever
-    # address a visitor's browser had saved.
-    saved_server = await ft.SharedPreferences().get("renar.server")
-    if saved_server and not page.web:
-        api.set_base_url(saved_server)
+    await _apply_saved_server(api, page)
 
     # A confirmation code sent on a previous run of the app is still good for
     # up to confirm_email_view's _CODE_TTL_MINUTES.
     await restore_code_sent(page)
 
-    if cache_dir and app_update.update_supported(page.platform == ft.PagePlatform.ANDROID, build_channel()):
+    if cache_dir and app_update.update_supported(page.platform.value, build_channel()):
         app_update.init_controller(api, Path(cache_dir), frontend_version())
 
-    routes = {
-        # only consulted by reload_views() for these three — route_change()
-        # special-cases the unauthenticated path above and never looks here
-        "/login": login_view,
-        "/register": register_view,
-        "/confirm-email": confirm_email_view,
-        "/welcome": welcome_view,
-        "/home": home_view,
-        "/library": library_view,
-        "/lists": lists_view,
-        "/list-detail": list_detail_view,
-        "/explore": explore_view,
-        "/upcoming": upcoming_view,
-        "/social": social_view,
-        "/stats": stats_view,
-        "/stats/ranking": ranking_view,
-        "/stats/activity": stats_activity_view,
-        "/stats/shows": stats_shows_view,
-        "/stats/ratings": stats_ratings_view,
-        "/stats/genres": stats_genres_view,
-        "/stats/diary": diary_view,
-        "/profile": profile_view,
-        "/title": title_view,
-        "/detail": title_view,  # legacy aliases
-        "/catalog": title_view,
-        "/episode": episode_view,
-        "/notifications": notifications_view,
-        "/user": user_profile_view,
-        "/edit-profile": edit_profile_view,
-        "/premium": premium_view,
-        "/home-progress-style": home_progress_style_view,
-        "/appearance-colors": appearance_colors_view,
-        "/episode-label-style": episode_label_style_view,
-        "/custom-themes": custom_themes_view,
-        "/custom-theme-builder": custom_theme_builder_view,
-        "/import": import_view,
-        "/export-data": export_data_view,
-        "/about": about_view,
-        "/legal": legal_view,
-        "/profile/blocked": blocked_users_view,
-    }
-
-    # Screens the confirm-email nudge (views/ui.py's confirm_email_notice)
-    # gets spliced onto: the top-level tabs plus Home, which sits outside
-    # TAB_ROUTES since it has no nav-bar destination of its own (see
-    # views/nav.py). Deliberately not every route — a settings sub-screen
-    # reached via drill-down isn't where a user expects a persistent
-    # account-level nudge to reappear.
-    _EMAIL_NOTICE_ROUTES = {"/home", *TAB_ROUTES}
+    # The screens are resolved now, while main runs, as the route table always was.
+    routes = _routes()
 
     def build_view(route: str) -> ft.View:
         """Build the View for `route`, splicing in the confirm-email nudge
@@ -476,8 +706,8 @@ async def main(page: ft.Page):
     def route_change(e: ft.RouteChangeEvent):
         route = page.route
         # before building, so the new screen is built in the right theme —
-        # signed-out screens follow the OS light/dark (see themes.py)
-        match_signed_out_theme(page, signed_in=api.token is not None)
+        # signed-out screens and the welcome tour follow the OS light/dark (see themes.py)
+        match_signed_out_theme(page, _theme_session(api, route))
         if api.token is None:
             # /confirm-email is reachable with no token by design: right
             # after register (no login call made yet) and when /auth/login
@@ -539,13 +769,15 @@ async def main(page: ft.Page):
     page.on_route_change = route_change
 
     def platform_brightness_change(e: ft.ControlEvent):
-        # The OS switched light/dark while a signed-out screen is up: repaint
+        # The OS switched light/dark while a signed-out screen or the welcome tour is up: repaint
         # it in place rather than rebuilding, so nothing typed is lost. Set
         # from the event, since Flet doesn't promise the property is already
         # updated when the handler runs. The value is the event's plain data:
         # flet 1.1 documents a PlatformBrightnessChangeEvent but never sends one.
         page.platform_brightness = ft.Brightness(e.data)
-        if api.token is None and match_signed_out_theme(page, signed_in=False):
+        if (api.token is None or page.route == "/welcome") and match_signed_out_theme(
+            page, _theme_session(api, page.route)
+        ):
             page.update()
 
     page.on_platform_brightness_change = platform_brightness_change
@@ -588,7 +820,6 @@ async def main(page: ft.Page):
     # elsewhere would otherwise show stale values indefinitely. Throttled
     # since it's triggered on every navigation (see below), not just resume.
     _lang_check = {"last": 0.0, "in_flight": False, "seen": None}
-    _LANG_CHECK_MIN_INTERVAL_S = 15.0
     # Every field the backend's update_profile()/premium's update_style()
     # publish settings_changed for (see renar-backend's routers/auth.py and
     # routers/premium.py) — a snapshot of these is compared across checks so
@@ -612,33 +843,29 @@ async def main(page: ft.Page):
         "status_colors",
     )
 
-    async def check_remote_settings(force: bool = False):
+    async def check_remote_settings(trigger: CheckTrigger = CheckTrigger.SCHEDULED):
         if api.token is None or _lang_check["in_flight"]:
             return
         now = time.monotonic()
-        if not force and now - _lang_check["last"] < _LANG_CHECK_MIN_INTERVAL_S:
+        if not _settings_check_due(trigger, now, _lang_check):
             return
         _lang_check["in_flight"] = True
+        # stamped before the request: a server that is down is retried on the
+        # usual interval, not on every navigation
+        _lang_check["last"] = now
         reminded = awaits_confirmation(page)
         try:
-            user = await asyncio.to_thread(refresh_account, page, api)
-        except Exception:
-            log_api_failure(_log, "could not refresh account settings from server")
-            return
+            user = await _refresh_settings(page, api)
         finally:
             _lang_check["in_flight"] = False
-        _lang_check["last"] = time.monotonic()
-        set_show_original_titles(page, bool(user.get("show_original_titles", False)))
-        if user["language"] and user["language"] != get_lang(page):
-            await apply_lang(page, user["language"], api.user_id)
+        if user is None:
+            return  # signed out, or the failure is logged
+        await _apply_account_settings(page, api, user)
         snapshot = tuple(user.get(f) for f in _RENDERING_FIELDS)
-        previous, _lang_check["seen"] = _lang_check["seen"], snapshot
-        # previous is None on the very first check (nothing to compare against
-        # yet — the just-built startup view already reflects this snapshot)
-        settings_changed = previous is not None and snapshot != previous
         # the address was confirmed, or its change started, on another device
-        reminder_changed = awaits_confirmation(page) is not reminded and page.route in _EMAIL_NOTICE_ROUTES
-        if settings_changed or reminder_changed:
+        reminded_now = awaits_confirmation(page) is not reminded and page.route in _EMAIL_NOTICE_ROUTES
+        reminder = ReminderChange.CHANGED if reminded_now else ReminderChange.UNCHANGED
+        if _settings_changed(_lang_check, snapshot, reminder):
             reload_views()
 
     def note_own_settings_change(user: dict) -> None:
@@ -668,8 +895,8 @@ async def main(page: ft.Page):
     # on the receiving end.
     async def handle_event(event_type: str):
         if event_type == "settings_changed":
-            await check_remote_settings(force=True)
-        elif _event_reloads_view(event_type, page.route, api.wrote_recently()):
+            await check_remote_settings(CheckTrigger.FORCED)
+        elif _event_reloads_view(event_type, page.route, WriteEcho.OWN if api.wrote_recently() else WriteEcho.OTHER):
             page.reload_views()
 
     events = EventsListener(api, handle_event)
@@ -682,14 +909,15 @@ async def main(page: ft.Page):
         page.run_task(secure_storage.remove, TOKEN_KEY)
 
     api.on_logout = end_session
-    page.on_close = lambda e: events.stop()
+    # a closing tab ends only its own work: the pools and pre-loader serve every other session
+    wire_session_exit(page, api, events)
 
     # Phone unlocked / window refocused: mobile OSes reliably fire RESUME on
     # this; desktop window managers don't always, so this alone isn't enough
     # (see the route_change fallback below).
     async def refresh_lang_on_resume(e: ft.AppLifecycleStateChangeEvent):
         if e.state == ft.AppLifecycleState.RESUME:
-            await check_remote_settings(force=True)
+            await check_remote_settings(CheckTrigger.FORCED)
 
     page.on_app_lifecycle_state_change = refresh_lang_on_resume
 
@@ -705,37 +933,21 @@ async def main(page: ft.Page):
             user = await asyncio.to_thread(refresh_account, page, api)
             # server is the source of truth for language — it follows the
             # account across devices, unlike shared_preferences
-            await apply_lang(page, user["language"], api.user_id)
-            set_show_original_titles(page, bool(user.get("show_original_titles", False)))
+            await _apply_account_settings(page, api, user)
             if user.get("has_seen_welcome", False):
                 page.navigate("/home" if user.get("home_on_launch", True) else "/library")
             else:
                 page.navigate("/welcome")
             return
-        except ApiError as err:
-            if err.status_code == 401:
-                api.token = None
-                _log.info("saved session token is no longer valid — clearing it")
-                await secure_storage.remove(TOKEN_KEY)
-            elif err.status_code in (403, 429):
-                # IP-level block (ban/rate-limit), not a bad token — the
-                # token stays valid, so don't clear it; the user just needs
-                # to wait it out rather than log in again.
-                _log.info("could not restore saved session — %s: %s", err.status_code, err.detail)
-                make_notifier(page)(
-                    tr(page)("Too many attempts — please wait a moment and try again")
-                    if err.status_code == 429
-                    else tr(page)("Access blocked — contact support if this persists"),
-                    error=True,
-                )
-            else:
-                api.token = None
-                log_api_failure(_log, "could not restore saved session (server error %s)", err.status_code)
-        except Exception:
+        except httpx.TransportError:
             # network/DNS/timeout — the token itself may still be valid, so
             # don't delete it: an offline user shouldn't come back online to
             # find themselves logged out.
             log_api_failure(_log, "could not restore saved session — server unreachable")
+        except Exception as err:
+            # refused or broken: the sign-in screen must not send this token
+            api.token = None
+            await _drop_refused_session(page, secure_storage, err)
     page.navigate("/login")
 
 

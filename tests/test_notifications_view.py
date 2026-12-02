@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/25 10:53:01.528369
+Revised: 2026/12/01 09:57:38.922173
 
 Tests for views/social/notifications_view.py.
 """
@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
+import pytest
 from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
@@ -22,6 +23,8 @@ def fake_page() -> SimpleNamespace:
     page = SimpleNamespace()
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
+    page.height = 850  # the lazy list sizes its first chunk from the window
+    page.width = 480
     page.update = lambda: None
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.run_task = lambda fn, *a, **k: None
@@ -37,12 +40,20 @@ def fake_page() -> SimpleNamespace:
     return page
 
 
-def make_notif(read: bool = False, media_item_id: int | None = 1, **overrides) -> dict:
+@pytest.fixture(autouse=True)
+def _commit_inline(monkeypatch):
+    """The lazy list commits on the page's event loop; this fake page has
+    none, so commit at once (as the other view tests do)."""
+    monkeypatch.setattr("views.lazy_list._commit", lambda pg, mutate: mutate())
+
+
+def make_notif(media_item_id: int | None = 1, **overrides) -> dict:
+    """A notification; `read` (default unread) and any other field are set by keyword."""
     base = {
         "id": 1,
         "title": "New episode",
         "body": "Show X has a new episode",
-        "read": read,
+        "read": False,
         "media_item_id": media_item_id,
     }
     base.update(overrides)
@@ -99,12 +110,11 @@ class TestNotificationsViewConstruction:
     def test_generic_exception_shows_server_error(self):
         view = notifications_view(fake_page(), make_api(error=RuntimeError("nope")))
         column = view.controls[0]
-        assert any(isinstance(c, ft.Text) and "Cannot reach server" in (c.value or "") for c in column.controls)
+        assert any(isinstance(c, ft.Text) and "Something went wrong" in (c.value or "") for c in column.controls)
 
 
 class TestNotificationTileCallbacks:
-    def _build(self, read=False, media_item_id=1):
-        notif = make_notif(read=read, media_item_id=media_item_id)
+    def _build(self, notif):
         api = make_api([notif])
         page = fake_page()
         view = notifications_view(page, api)
@@ -113,44 +123,66 @@ class TestNotificationTileCallbacks:
         return page, api, tile, notif
 
     def test_unread_tile_has_mark_read_and_delete_buttons(self):
-        _page, _api, tile, _notif = self._build(read=False)
+        _page, _api, tile, _notif = self._build(make_notif(read=False))
         buttons = tile.trailing.controls
         assert len(buttons) == 2
 
     def test_read_tile_has_only_delete_button(self):
-        _page, _api, tile, _notif = self._build(read=True)
+        _page, _api, tile, _notif = self._build(make_notif(read=True))
         buttons = tile.trailing.controls
         assert len(buttons) == 1
 
     def test_click_read_notif_with_media_item_navigates(self):
         navigated = []
-        page, api, tile, notif = self._build(read=True, media_item_id=5)
+        page, api, tile, notif = self._build(make_notif(read=True, media_item_id=5))
         page.navigate = lambda r: navigated.append(r)
         e = SimpleNamespace(control=tile)
         tile.on_click(e)
 
     def test_click_unread_notif_marks_read_and_navigates(self):
-        page, api, tile, notif = self._build(read=False, media_item_id=5)
+        page, api, tile, notif = self._build(make_notif(read=False, media_item_id=5))
         e = SimpleNamespace(control=tile)
         tile.on_click(e)
         api.mark_notification_read.assert_called()
 
     def test_click_unread_notif_no_media_item_calls_load(self):
-        page, api, tile, notif = self._build(read=False, media_item_id=None)
+        page, api, tile, notif = self._build(make_notif(read=False, media_item_id=None))
         api.notifications.reset_mock()
         api.notifications.return_value = []
         e = SimpleNamespace(control=tile)
         tile.on_click(e)
         api.mark_notification_read.assert_called()
 
+    def test_a_legal_notice_opens_its_first_link_and_shows_a_gavel(self, monkeypatch):
+        from views.social import notifications_view as module
+
+        opened = []
+        monkeypatch.setattr(module, "open_url", lambda page, url: opened.append(url))
+        notif = make_notif(
+            read=True,
+            media_item_id=None,
+            kind=module.LEGAL_UPDATE,
+            body="They apply from 1 January 2027.\nTerms: https://renar.app/terms/\nPrivacy: https://renar.app/privacy/",
+        )
+        _page, _api, tile, _notif = self._build(notif)
+        assert tile.leading.icon == ft.Icons.GAVEL
+        tile.on_click(SimpleNamespace(control=tile))
+        assert opened == ["https://renar.app/terms/"]
+
+    def test_first_link_finds_nothing_in_plain_text(self):
+        from views.social.notifications_view import first_link
+
+        assert first_link("Show X has a new episode") is None
+        assert first_link("") is None
+
     def test_on_mark_read_calls_api(self):
-        page, api, tile, notif = self._build(read=False)
+        page, api, tile, notif = self._build(make_notif(read=False))
         mark_btn = tile.trailing.controls[0]
         mark_btn.on_click(SimpleNamespace(control=mark_btn))
         api.mark_notification_read.assert_called()
 
     def test_on_delete_removes_notif(self):
-        page, api, tile, notif = self._build(read=True)
+        page, api, tile, notif = self._build(make_notif(read=True))
         delete_btn = tile.trailing.controls[0]
         delete_btn.on_click(SimpleNamespace(control=delete_btn))
         api.delete_notification.assert_called()

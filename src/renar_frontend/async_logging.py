@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 22:05:01.750270
-Revised: 2026/11/15 22:08:51.455084
+Revised: 2026/11/30 21:50:46.410755
 
 Logging that never makes the caller wait.
 
@@ -35,6 +35,10 @@ class _EnqueueOnly(logging.handlers.QueueHandler):
 
 
 _listener: logging.handlers.QueueListener | None = None
+# the root handler feeding `_listener`, and the root it is attached to: shutdown()
+# detaches both, so records logged after it don't pile up in a queue nobody reads
+_queue_handler: logging.Handler | None = None
+_root: logging.Logger | None = None
 
 
 def configure(
@@ -50,7 +54,7 @@ def configure(
     has handlers (a test runner's, or an earlier call) and returns False.
     `root` and `output` default to the real root logger and a stderr handler.
     """
-    global _listener
+    global _listener, _queue_handler, _root
     root = root or logging.getLogger()
     if root.handlers:
         return False
@@ -59,17 +63,28 @@ def configure(
     records: queue.SimpleQueue = queue.SimpleQueue()
     _listener = logging.handlers.QueueListener(records, output, respect_handler_level=True)
     _listener.start()
-    root.addHandler(_EnqueueOnly(records))
+    _queue_handler = _EnqueueOnly(records)
+    _root = root
+    root.addHandler(_queue_handler)
     root.setLevel(level)
     # write out what is still queued when the app quits, whichever way it does
     atexit.register(shutdown)
     return True
 
 
+def is_running() -> bool:
+    """Whether the root logger's output goes through the background thread."""
+    return _listener is not None
+
+
 def shutdown() -> None:
-    """Write out every queued record and stop the background thread. Idempotent."""
-    global _listener
+    """Detach the queue from the root logger, then write out every record
+    still queued and stop the background thread. Idempotent."""
+    global _listener, _queue_handler, _root
     if _listener is None:
         return
     listener, _listener = _listener, None
+    if _root is not None and _queue_handler is not None:
+        _root.removeHandler(_queue_handler)
+    _queue_handler, _root = None, None
     listener.stop()

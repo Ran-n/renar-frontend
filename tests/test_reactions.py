@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:45.396863
-Revised: 2026/11/14 00:22:45.396863
+Revised: 2026/11/29 16:25:49.637794
 
 Unit tests for views/title/reactions.py — the like/dislike pills shared by
 the comments thread and the reviews list: the local state a tap implies
@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
+import httpx
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -186,7 +187,7 @@ class TestWiring:
     def test_unreachable_server_notifies(self):
         item = make_item()
         _like, dislike, calls, notify, on_changed = build(item)
-        calls.dislike.side_effect = OSError("down")
+        calls.dislike.side_effect = httpx.ConnectError("down")
         dislike.on_click(None)
         notify.assert_called_once_with("Cannot reach server", error=True)
         on_changed.assert_not_called()

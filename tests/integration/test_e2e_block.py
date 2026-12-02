@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 02:41:09.226800
-Revised: 2026/11/15 02:45:29.281827
+Revised: 2026/11/30 08:43:51.956764
 
 E2E coverage for blocking a user from their comment and unblocking them
 from Profile → Blocked users, driving the real Flet web renderer with
@@ -33,6 +33,8 @@ the end.
 
 import httpx
 import pytest
+
+from api_params import ThreadRef
 
 from .conftest import TEST_PASSWORD, register_and_login
 
@@ -92,13 +94,15 @@ def test_block_author_from_comment_then_unblock_from_profile(page, live_web, liv
     other = ApiClient(base_url=live_backend)
     try:
         other_name = register_and_login(other, live_backend)
-        other.post_comment("film", None, BLOCK_TITLE, COMMENT_TEXT)
+        other.post_comment(ThreadRef("film", None, BLOCK_TITLE), COMMENT_TEXT)
 
         username = register_and_login(api_client, live_backend)
         api_client.create_media({"media_type": "film", "title": BLOCK_TITLE, "status": "want_to_watch"})
 
         def visible_comments() -> list[str]:
-            return [c["text"] for c in api_client.comments(media_type="film", tmdb_id=None, title=BLOCK_TITLE)]
+            return [
+                c["text"] for c in api_client.comments(ThreadRef(media_type="film", tmdb_id=None, title=BLOCK_TITLE))
+            ]
 
         assert visible_comments() == [COMMENT_TEXT], "seeding failed: the other account's comment isn't visible"
 

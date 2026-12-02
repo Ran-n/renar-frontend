@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:30:55.208281
-Revised: 2026/11/15 02:45:25.269639
+Revised: 2026/11/29 16:25:46.951315
 
 Tests for views/profile/blocked_users_view.py: the list, the empty state,
 inline unblock (row removed in place) and the error paths.
@@ -11,6 +11,7 @@ inline unblock (row removed in place) and the error paths.
 import logging
 
 import flet as ft
+import httpx
 from tests_support_social import fake_page, make_api, snackbar_texts, snackbars
 
 from api_client import ApiError
@@ -138,6 +139,6 @@ def test_load_401_logs_out():
 
 def test_load_unreachable_is_logged_and_shown_generic(caplog):
     with caplog.at_level(logging.WARNING, logger="views.profile.blocked_users_view"):
-        view, _api, _page = _build(error=RuntimeError("connection reset"))
+        view, _api, _page = _build(error=httpx.ConnectError("connection reset"))
     assert _texts(view.controls[0]) == ["Cannot reach server"]
     assert caplog.records, "the failure must be logged, not swallowed"

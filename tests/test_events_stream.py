@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:22:13.169500
-Revised: 2026/11/25 09:23:42.797102
+Revised: 2026/12/01 12:47:15.770758
 
 Tests for events_stream.py: one stream per sign-in, closed at sign-out.
 """
@@ -164,3 +164,14 @@ class TestStartAndStop:
 
     def test_stopping_twice_is_fine(self):
         EventsListener(_api(), _ignore).stop()
+
+
+def test_the_stream_client_is_built_on_the_shared_tls_context():
+    """A client made without `verify` loads the certificate store again for each connection."""
+    from api_client import _tls_context
+
+    listener = EventsListener(_api(), _ignore)
+    with patch.object(events_stream.httpx, "AsyncClient") as client:
+        listener._new_client()
+    assert client.call_args.kwargs["verify"] is _tls_context()
+    assert client.call_args.kwargs["base_url"] == "http://server"

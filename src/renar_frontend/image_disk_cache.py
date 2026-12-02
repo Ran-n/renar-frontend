@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/18 21:00:00.000000
-Revised: 2026/11/25 10:52:58.078204
+Revised: 2026/11/29 16:25:41.578089
 
 Persistent on-device cache for poster/avatar images.
 
@@ -23,7 +23,7 @@ import os
 import threading
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
@@ -41,6 +41,8 @@ _inflight_lock = threading.Lock()
 # to make faster next time. A shared client also reuses connections instead
 # of establishing a new one per image.
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="poster-warm")
+_pending_warmups: set[Future] = set()
+_pending_lock = threading.Lock()
 _client = httpx.Client(timeout=15, follow_redirects=True)
 
 
@@ -49,6 +51,29 @@ _MAX_CACHE_BYTES = 200 * 1024 * 1024
 _PRUNE_EVERY = 200
 _LEFTOVER_AGE_S = 600.0  # a .tmp file this old belongs to a write that died
 _saved_count = itertools.count(1)
+
+
+def _submit(task, *args) -> None:
+    """Queue a background job, remembered until it runs so stop() can drop it."""
+    future = _executor.submit(task, *args)
+    with _pending_lock:
+        _pending_warmups.add(future)
+    future.add_done_callback(_forget)
+
+
+def _forget(future: Future) -> None:
+    with _pending_lock:
+        _pending_warmups.discard(future)
+
+
+def stop() -> None:
+    """Quit: drop the warm-ups still queued. A download already running
+    finishes on its own, bounded by its timeout, so quitting doesn't wait on
+    a grid of posters the app no longer shows."""
+    with _pending_lock:
+        pending = list(_pending_warmups)
+    for future in pending:
+        future.cancel()
 
 
 def init(path: str | None) -> None:
@@ -61,7 +86,7 @@ def init(path: str | None) -> None:
     directory = Path(path) / "posters"
     directory.mkdir(parents=True, exist_ok=True)
     _cache_dir = directory
-    _executor.submit(_prune, directory)
+    _submit(_prune, directory)
 
 
 def _prune(directory: Path) -> None:
@@ -142,7 +167,7 @@ def warm(src: str) -> None:
             with _inflight_lock:
                 _inflight.discard(src)
 
-    _executor.submit(_fetch)
+    _submit(_fetch)
 
 
 def _fetch_and_save(src: str, final_path: Path) -> None:

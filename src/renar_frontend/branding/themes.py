@@ -2,15 +2,17 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/11/25 09:21:17.892708
+Revised: 2026/11/30 06:05:29.727958
 
 App themes. Gruvbox dark is the default.
 """
+# File-size reason: over 500 lines until its split, planned in BACKLOG.md B45, lands.
 
 import json
 import logging
 import os
 from concurrent.futures import Future, ThreadPoolExecutor
+from enum import Enum
 
 import flet as ft
 
@@ -508,13 +510,24 @@ def format_episode_label(style: str, season: int, episode: int, page: ft.Page) -
     return f"{season}×{episode:02d}"
 
 
-def _contrast_on(hex_color: str) -> str:
-    """Black or white, whichever reads better on `hex_color` — relative
-    luminance, not needs_halo()'s saturation check (that one's for swatch
-    borders, this is for actual text-on-background contrast)."""
-    r, g, b = (int(hex_color.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
-    luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-    return "#000000" if luminance > 0.55 else "#ffffff"
+def relative_luminance(hex_color: str) -> float:
+    """WCAG relative luminance (0 black .. 1 white) of an sRGB hex colour."""
+    linear = []
+    for i in (0, 2, 4):
+        c = int(hex_color.lstrip("#")[i : i + 2], 16) / 255
+        linear.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+    r, g, b = linear
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast_on(hex_color: str) -> str:
+    """Black or white, whichever has the higher WCAG contrast ratio on `hex_color` (not needs_halo()'s saturation
+    check, which is for swatch borders). The better of the two is never below 4.5:1, so text on a user's own colour
+    (a custom theme's primary, any status colour) stays readable whatever the colour."""
+    luminance = relative_luminance(hex_color)
+    black_ratio = (luminance + 0.05) / 0.05
+    white_ratio = 1.05 / (luminance + 0.05)
+    return "#000000" if black_ratio > white_ratio else "#ffffff"
 
 
 def build_theme_from_palette(spec: dict) -> ft.Theme:
@@ -542,9 +555,9 @@ def build_theme_from_palette(spec: dict) -> ft.Theme:
     for role, value in colors.items():
         container = _shift(value, blend_toward, 0.55)
         scheme_kwargs[role] = value
-        scheme_kwargs[f"on_{role}"] = _contrast_on(value)
+        scheme_kwargs[f"on_{role}"] = contrast_on(value)
         scheme_kwargs[f"{role}_container"] = container
-        scheme_kwargs[f"on_{role}_container"] = _contrast_on(container)
+        scheme_kwargs[f"on_{role}_container"] = contrast_on(container)
     return ft.Theme(
         color_scheme_seed=spec["seed_color"], color_scheme=ft.ColorScheme(**scheme_kwargs), surfaces=SEED_SURFACES
     )
@@ -697,15 +710,25 @@ def surface_colors(page: ft.Page) -> tuple[str, str]:
     from the page behind it, not blend into it."""
     custom = get_custom_theme(page)
     if custom is not None:
-        # a seed-only ft.Theme (same shape as Nord/Dracula/etc.) never
-        # populates .color_scheme itself — Flet derives it internally — so
-        # this always falls through to the computed-shift branch below
-        light = custom["mode"] == "light"
-        bg = _shift(custom["seed_color"], "#000000" if light else "#ffffff", 0.2)
-        # the seed can be any color: a black-seeded light theme or a
-        # white-seeded dark one needs the other text color
-        return bg, _contrast_on(bg)
-    spec = THEMES.get(get_theme(page)) or THEMES[DEFAULT_THEME]
+        return _custom_surface(custom)
+    return _builtin_surface(get_theme(page))
+
+
+def _custom_surface(custom: dict) -> tuple[str, str]:
+    """A custom theme's banner surface: its seed shifted toward the opposite pole, and the text colour on it."""
+    # a seed-only ft.Theme (same shape as Nord/Dracula/etc.) never
+    # populates .color_scheme itself — Flet derives it internally — so
+    # this always falls through to the computed-shift branch below
+    light = custom["mode"] == "light"
+    bg = _shift(custom["seed_color"], "#000000" if light else "#ffffff", 0.2)
+    # the seed can be any color: a black-seeded light theme or a
+    # white-seeded dark one needs the other text color
+    return bg, contrast_on(bg)
+
+
+def _builtin_surface(name: str) -> tuple[str, str]:
+    """A built-in theme's banner surface: its primary container when the theme sets one, else a shifted background."""
+    spec = THEMES.get(name) or THEMES[DEFAULT_THEME]
     scheme = spec["theme"].color_scheme
     if scheme is not None and scheme.primary_container and scheme.on_primary_container:
         return scheme.primary_container, scheme.on_primary_container
@@ -715,19 +738,19 @@ def surface_colors(page: ft.Page) -> tuple[str, str]:
     return bg, ("#000000" if light else "#ffffff")
 
 
-async def apply_theme(page: ft.Page, name: str, save: bool = True) -> None:
+async def apply_theme(page: ft.Page, name: str) -> None:
+    """Show built-in theme `name` and save it as this device's choice (`show_theme` shows it without saving)."""
     show_theme(page, name)
-    if save:
-        # a pick counts for this session even if saving it fails below, so
-        # match_signed_out_theme never swaps it out on the next screen
-        page._renar_theme_chosen = True
-        try:
-            prefs = ft.SharedPreferences()
-            await prefs.set(THEME_KEY, name)
-            await prefs.remove(CUSTOM_THEME_KEY)  # mutually exclusive with a custom theme, see above
-        except Exception:
-            # theme still applies this session; it just won't persist
-            _log.warning("could not save theme preference", exc_info=True)
+    # a pick counts for this session even if saving it fails below, so
+    # match_signed_out_theme never swaps it out on the next screen
+    page._renar_theme_chosen = True
+    try:
+        prefs = ft.SharedPreferences()
+        await prefs.set(THEME_KEY, name)
+        await prefs.remove(CUSTOM_THEME_KEY)  # mutually exclusive with a custom theme, see above
+    except Exception:
+        # theme still applies this session; it just won't persist
+        _log.warning("could not save theme preference", exc_info=True)
 
 
 def show_theme(page: ft.Page, name: str) -> None:
@@ -776,6 +799,37 @@ def show_theme(page: ft.Page, name: str) -> None:
 # comes back. A theme someone did pick on this device always wins.
 SIGNED_OUT_LIGHT_THEME = "gruvbox_light"
 
+# The surface Flutter paints behind a signed-out screen that has no background of its own: the tonal surface the Gruvbox
+# seed gives each look (measured on a cold start). Pinned so a switch can paint the same colour: page.bgcolor only
+# reaches the view that is on screen, so a view that was on screen at the switch would keep the old look.
+_SIGNED_OUT_TONAL = {ft.ThemeMode.DARK: "#17130b", ft.ThemeMode.LIGHT: "#fff8f4"}
+_SIGNED_OUT_THEMES = ("gruvbox", SIGNED_OUT_LIGHT_THEME)
+
+
+def is_light_theme(page: ft.Page) -> bool:
+    """The active theme's brightness: a light theme, or the system's light mode when the theme follows it."""
+    if page.theme_mode == ft.ThemeMode.SYSTEM:
+        return page.platform_brightness == ft.Brightness.LIGHT
+    return page.theme_mode == ft.ThemeMode.LIGHT
+
+
+def signed_out_background(page: ft.Page) -> str | None:
+    """Background of a signed-out screen (sign in, create account, confirm e-mail) on `page`: the tonal surface for the
+    Gruvbox look shown. None for any other theme, which keeps the background it always had."""
+    if get_custom_theme(page) is not None or get_theme(page) not in _SIGNED_OUT_THEMES:
+        return None
+    return _SIGNED_OUT_TONAL[ft.ThemeMode.LIGHT if is_light_theme(page) else ft.ThemeMode.DARK]
+
+
+def signed_out_view(page: ft.Page, **kwargs) -> ft.View:
+    """An ft.View for a signed-out screen: painted with `signed_out_background` and kept in step with the look on a
+    switch, without rebuilding the screen (so nothing typed is lost)."""
+    from . import follow_theme
+
+    view = ft.View(bgcolor=signed_out_background(page), **kwargs)
+    follow_theme(page, view, signed_out_background, "bgcolor")
+    return view
+
 
 def theme_was_chosen(page: ft.Page) -> bool:
     """True when this device has a saved built-in or custom theme (set by
@@ -783,26 +837,38 @@ def theme_was_chosen(page: ft.Page) -> bool:
     return getattr(page, "_renar_theme_chosen", False)
 
 
-def match_signed_out_theme(page: ft.Page, signed_in: bool) -> bool:
+class Session(Enum):
+    """Which screen the theme is chosen for: signed in, signed out, or the first-run welcome tour (signed in, but it
+    follows the OS like the signed-out screens until a theme is chosen)."""
+
+    SIGNED_IN = "in"
+    SIGNED_OUT = "out"
+    ONBOARDING = "onboarding"
+
+
+# Sessions whose screens follow the OS light/dark when no theme was chosen on this device.
+_FOLLOWS_OS = (Session.SIGNED_OUT, Session.ONBOARDING)
+
+
+def match_signed_out_theme(page: ft.Page, session: Session) -> bool:
     """Show the theme the screen about to be built should have: the OS-matched
-    Gruvbox while signed out, the default once signed in. Does nothing when a
-    theme was chosen on this device. Returns True when the theme changed, so
-    the caller knows the views on screen need rebuilding."""
+    Gruvbox while signed out or on the welcome tour, the default once signed
+    in. Does nothing when a theme was chosen on this device. Returns True when
+    the theme changed, so the caller knows the views on screen need rebuilding."""
     if theme_was_chosen(page):
         return False
     light_os = page.platform_brightness == ft.Brightness.LIGHT
-    wanted = SIGNED_OUT_LIGHT_THEME if light_os and not signed_in else DEFAULT_THEME
+    wanted = SIGNED_OUT_LIGHT_THEME if light_os and session in _FOLLOWS_OS else DEFAULT_THEME
     if get_theme(page) == wanted:
         return False
     show_theme(page, wanted)
     return True
 
 
-async def apply_custom_theme(page: ft.Page, spec: dict, save: bool = True) -> None:
-    """Apply a user-built custom theme (see build_theme_from_palette). Unlike
-    apply_theme, `spec` isn't looked up in THEMES — it's the full palette
-    dict (as returned by POST/GET /custom-themes), stored on the page so
-    accents()/surface_colors() can read it back."""
+def show_custom_theme(page: ft.Page, spec: dict) -> None:
+    """Put a user-built custom theme on screen without saving it (see build_theme_from_palette). Unlike show_theme,
+    `spec` isn't looked up in THEMES — it's the full palette dict (as returned by POST/GET /custom-themes), stored on
+    the page so accents()/surface_colors() can read it back."""
     page._renar_theme = None
     page._renar_custom_theme = spec
     page.theme = build_theme_from_palette(spec)
@@ -816,13 +882,17 @@ async def apply_custom_theme(page: ft.Page, spec: dict, save: bool = True) -> No
     if page.window.parent is not None:
         page.window.update()
     cache_splash_colors(page)  # see the same call in apply_theme
-    if save:
-        page._renar_theme_chosen = True  # see the same line in apply_theme
-        try:
-            prefs = ft.SharedPreferences()
-            await prefs.set(CUSTOM_THEME_KEY, json.dumps(spec))
-        except Exception:
-            _log.warning("could not save custom theme preference", exc_info=True)
+
+
+async def apply_custom_theme(page: ft.Page, spec: dict) -> None:
+    """Show a custom theme and save it as this device's choice (`show_custom_theme` shows it without saving)."""
+    show_custom_theme(page, spec)
+    page._renar_theme_chosen = True  # see the same line in apply_theme
+    try:
+        prefs = ft.SharedPreferences()
+        await prefs.set(CUSTOM_THEME_KEY, json.dumps(spec))
+    except Exception:
+        _log.warning("could not save custom theme preference", exc_info=True)
 
 
 async def revert_to_last_theme(page: ft.Page) -> None:
@@ -898,7 +968,7 @@ async def load_saved_theme(page: ft.Page) -> str:
         custom_raw = await prefs.get(CUSTOM_THEME_KEY)
         if custom_raw:
             spec = json.loads(custom_raw)
-            await apply_custom_theme(page, spec, save=False)
+            show_custom_theme(page, spec)
             page._renar_theme_chosen = True
             return DEFAULT_THEME
         saved = await prefs.get(THEME_KEY)
@@ -907,5 +977,5 @@ async def load_saved_theme(page: ft.Page) -> str:
         saved = None
     page._renar_theme_chosen = saved is not None
     name = saved or DEFAULT_THEME
-    await apply_theme(page, name, save=False)
+    show_theme(page, name)
     return name

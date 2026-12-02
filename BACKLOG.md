@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/11/14 16:40:50.486066 )
-[//]: # (+ Revised: 	2026/11/25 09:45:21.048164 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/14 16:40:50.486066
++ Revised: 	2026/12/02 18:45:58.451386
+-->
 
 # Backlog
 
@@ -14,9 +14,9 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **16** | **56** |
+| **13** | **59** |
 
-Next backlog number: 59
+Next backlog number: 66
 
 ## Index
 
@@ -42,13 +42,11 @@ Next backlog number: 59
 - [B20. Marketing landing page (`landing/`) not deployed](#b20-marketing-landing-page-landing-not-deployed)
 - [B21. Cover the diary, season grades and review reactions in the live-backend tests](#b21-cover-the-diary-season-grades-and-review-reactions-in-the-live-backend-tests)
 - [B22. Library filter: only what my streaming services have where I am](#b22-library-filter-only-what-my-streaming-services-have-where-i-am)
-- [B23. Stop every thread and client cleanly on every quit path](#b23-stop-every-thread-and-client-cleanly-on-every-quit-path)
 - [B25. Make `uv run build` write versioned file names and `.b3` files](#b25-make-uv-run-build-write-versioned-file-names-and-b3-files)
 - [B26. Title releases `Renar X.Y.Z` and attach the web build](#b26-title-releases-renar-xyz-and-attach-the-web-build)
 - [B27. Build and draft releases from the tag in CI](#b27-build-and-draft-releases-from-the-tag-in-ci)
 - [B28. Add a coverage gate](#b28-add-a-coverage-gate)
 - [B29. Run lint and the unit suite in CI on GitHub and GitLab](#b29-run-lint-and-the-unit-suite-in-ci-on-github-and-gitlab)
-- [B30. Replace the 32 xfailed view tests with real ones](#b30-replace-the-32-xfailed-view-tests-with-real-ones)
 - [B31. Give every screen a web baseline, at narrow width and in the longest locale](#b31-give-every-screen-a-web-baseline-at-narrow-width-and-in-the-longest-locale)
 - [B32. Run the rendered UI suite on Android too](#b32-run-the-rendered-ui-suite-on-android-too)
 - [B33. Propose a source skeleton for Flet apps and get it approved](#b33-propose-a-source-skeleton-for-flet-apps-and-get-it-approved)
@@ -61,10 +59,8 @@ Next backlog number: 59
 - [B40. Split `views/ui.py` by component](#b40-split-viewsuipy-by-component)
 - [B41. Turn `main.py` into a small composition root](#b41-turn-mainpy-into-a-small-composition-root)
 - [B42. Move the build tooling out of `launcher.py`](#b42-move-the-build-tooling-out-of-launcherpy)
-- [B43. Split `share_image.py`](#b43-split-share_imagepy)
 - [B44. Split `api_client.py` by resource](#b44-split-api_clientpy-by-resource)
 - [B45. Split `branding/` and record the translations table exception](#b45-split-branding-and-record-the-translations-table-exception)
-- [B46. Grey out the welcome screen's Next button while it is disabled](#b46-grey-out-the-welcome-screens-next-button-while-it-is-disabled)
 - [B47. Rename `master` to `main` on every forge](#b47-rename-master-to-main-on-every-forge)
 - [B48. Name the license version everywhere and give CONTRIBUTING.md its header](#b48-name-the-license-version-everywhere-and-give-contributingmd-its-header)
 - [B49. Rewrite the README in the landing-page layout](#b49-rewrite-the-readme-in-the-landing-page-layout)
@@ -76,6 +72,13 @@ Next backlog number: 59
 - [B56. Search and filter the library on a local copy](#b56-search-and-filter-the-library-on-a-local-copy)
 - [B57. Unpack and filter import files on the device](#b57-unpack-and-filter-import-files-on-the-device)
 - [B58. Load posters straight from TMDB](#b58-load-posters-straight-from-tmdb)
+- [B59. Loading rings keep the other look's frames after a light/dark switch](#b59-loading-rings-keep-the-other-looks-frames-after-a-lightdark-switch)
+- [B60. Split `views/stats/` into small modules](#b60-split-viewsstats-into-small-modules)
+- [B61. Split `views/social/` into small modules](#b61-split-viewssocial-into-small-modules)
+- [B62. Split the premium, update and image-position views into small modules](#b62-split-the-premium-update-and-image-position-views-into-small-modules)
+- [B63. Split the test modules over 500 lines by behaviour](#b63-split-the-test-modules-over-500-lines-by-behaviour)
+- [B64. Move to Flet 1.1.4](#b64-move-to-flet-114)
+- [B65. Wait for the screen, not the clock, in the pixel UI tests](#b65-wait-for-the-screen-not-the-clock-in-the-pixel-ui-tests)
 
 ## Using the backlog
 
@@ -380,7 +383,7 @@ Why and Goal when the item is promoted.
 ### Notes
 
 Share buttons on the title page, season row, library cards, episode page,
-and comment tiles (`share.py`, `share_image.py`) build a branded PNG and
+and comment tiles (`share.py`, `share_comment.py`, `share_title_cards.py`, `share_grid_card.py`) build a branded PNG and
 hand it to the native share sheet (`ft.Share.share_files`), falling back
 to a clipboard image copy where the share sheet isn't available
 (`ft.Clipboard.set_image`; desktop gets neither today). Title/episode/
@@ -573,7 +576,7 @@ when any of those endpoints stops matching what the app sends and reads.
 
 **Out of scope**
 
-- Visual baselines for the new share cards (`tests/test_share_image.py`
+- Visual baselines for the new share cards (`tests/test_share_cards.py`
   already asserts their pixels).
 
 **Implementation**
@@ -678,31 +681,6 @@ renar-backend's backlog item B17 and is done after it.
 7. `src/renar_frontend/i18n/translations.py`: every new string in GL, PT,
    ES and EO.
 
-## B23. Stop every thread and client cleanly on every quit path
-
-**Added:** 2026-11-21 · Area: App lifecycle
-**Why:** `~/.claude/memory/feedback_universal_behaviours.md` (Shutdown) wants every thread, worker and child
-process stopped before the process exits, on every quit path. `main.py` sets no `page.on_close` or
-`page.on_disconnect` handler at all. Background work runs on daemon threads that are simply killed at exit: the
-update download (`app_update.py:238`, `renar-update-download`), Explore's key and rating loads
-(`views/home/explore_view.py:406`, `:450`), Stats' ranking fetch (`views/stats/stats_view.py:165`) and the UI
-watchdog (`ui_responsiveness.py:199`). The module pools `api_client._fetch_pool` (10 workers) and
-`image_disk_cache._executor` (4) are never shut down, and each `ApiClient`'s `httpx.Client` is never closed. On
-the web build every closed browser tab leaves its session's threads and client behind in the server process. Only
-`async_logging` registers an `atexit` flush.
-**Goal:** closing the app (Android exit, desktop window close, a closed browser tab on web) cancels a running
-download and deletes its temp file, stops or joins the workers with a short timeout, closes the HTTP clients, and
-logs one INFO line.
-
-### Notes
-- Flet 1.1 hooks: `page.on_close` (desktop window), `page.on_disconnect` (web session),
-  `page.on_app_lifecycle_state_change` (already used for the language refresh, `main.py:710`; Android `detach`).
-- `app_update.UpdateController` needs a cancel flag checked between chunks so a quit mid-download deletes the file.
-- Tests (`feedback_tests.md`, "Shutdown/lifecycle"): parametrize over each handler and assert the threads ended,
-  the pools shut down and the clients closed.
-- Seen on the emulator (2026-11-24): after Android destroys the activity, the Python side runs on and logs
-  `Dart_PostCObject_DL failed` about ten times a second. Once the Flutter side is gone, it has to stop too.
-
 ## B25. Make `uv run build` write versioned file names and `.b3` files
 
 **Added:** 2026-11-21 · Area: Build
@@ -780,24 +758,6 @@ GitLab CI, and a failure shows on the commit.
 - The `integration`, `ui` and `visual` markers need a live renar-backend and Postgres: leave them out of CI at
   first and say so in the workflow.
 - `ruff` isn't in the dev dependency group; add it so CI and local runs use one version.
-
-## B30. Replace the 32 xfailed view tests with real ones
-
-**Added:** 2026-11-21 · Area: Tests
-**Why:** `~/.claude/memory/feedback_tests.md` and `feedback_tests_audit.md`: tests check behaviour, and bugs a test
-finds get fixed. The unit run has 32 `xfail` tests across the view tests (`test_about_view.py`,
-`test_appearance_colors_view.py`, `test_confirm_email_view.py`, `test_episode_view.py`, `test_explore_view.py`,
-`test_home_view.py`, `test_library_view.py`, `test_premium_view.py`, `test_profile_view.py`,
-`test_ranking_view.py` and others). Most say an async path "requires a live Flet runtime"; three in
-`test_ranking_view.py:112-129` say the multi-metric path is broken: `views/stats/ranking_view.py:76` passes
-`tabs=` to `ft.Tabs`, which Flet 1.1 no longer accepts, so the ranking page would crash as soon as the backend
-sends a second metric (today it sends one, see B9).
-**Goal:** no `xfail` left: async paths are driven with an event loop in the test, untestable ones move to the
-`ui` suite, and the ranking tabs work in Flet 1.1 with a `regression` test.
-
-### Notes
-- List them with `uv run pytest -rx`.
-- Check `ft.Tabs` / `ft.TabBar` in the installed Flet before changing `ranking_view.py`.
 
 ## B31. Give every screen a web baseline, at narrow width and in the longest locale
 
@@ -895,6 +855,24 @@ default), with libraries at WARNING.
 **Goal:** no file in `views/title/` over 500 lines and no function over 40, behaviour unchanged, tests green.
 
 ### Notes
+- Done for the episode screen: `episode_view.py` is now the entry, and `views/title/episode_screen.py` with
+  `episode_state`, `episode_header`, `episode_watch`, `episode_watch_handlers`, `episode_history`, `episode_gaps`,
+  `episode_loading` and `episode_nav` holds the screen, each file under 500 lines and each function within the limits.
+  Still open in `views/title/` (measured at the end of the latest pass): `title_view.py` (1959 lines; `title_view()`
+  1419 lines, cc 332; `build_episodes` 797 lines; `load_season_work` 547 lines), `comments_widget.py` (`build_comments`
+  278 lines, cc 40), `rating_widget.py` (688 lines, not split yet), `reviews_widget.py`, `reactions.py`, `relink_dialog.py`,
+  `rewatch_widget.py` and `episode_grid.py` (`load_episode_grid`, cc 13): 40 function hits in all. The latest pass
+  moved the call sites in `views/title/` onto the API parameter objects (`EpisodeKey`, `EpisodeWrite`, `BulkEpisodes`,
+  `ThreadRef`) and split `status_options` into `status_options` and `active_status_options`; none of these files is split yet.
+- Named for the file-size reasons (each file carries its `# File-size reason:` line until this lands): `episode_watch.py`
+  (`_check_tooltip`, bool flag `unaired`), `image_pickers.py` (`open_episode_still_picker`, 10 params), `people_row.py`
+  (`build_people_row`, 46 code lines), `rating_history_dialog.py` (`open_rating_history_dialog`, 7 params), `comments_widget.py`
+  (`build_comments` 278 code lines, 13 params, cc 40; `comment_tile` 166 lines, cc 21), `episode_grid.py` (`load_episode_grid`,
+  cc 13, nesting 4, 6 params), `reactions.py` (`reaction_pill`, bool flag `active`; `build_reaction_pills`, 7 params),
+  `relink_dialog.py` (`open_relink_dialog` 127 lines, cc 12, 6 params; `set_busy` and `set_status`, bool flags),
+  `reviews_widget.py` (`_open_composer` 41 lines, 8 params; `build_reviews` 146 lines, cc 18, 9 params, bool flag `can_review`;
+  `review_tile` 94 lines), `rewatch_widget.py` (`rewatch_icon_button`, 6 params and bool flag `visible`;
+  `open_rewatch_history_dialog`, 7 params). Every one of these functions is over the limits.
 - After B33. `[R]` commits only, no feature changes.
 - Keep the design decisions this code carries: scroll position across episode toggles, latest click wins,
   comment threads load after paint.
@@ -908,6 +886,13 @@ default), with libraries at WARNING.
 **Goal:** no file in `views/profile/` over 500 lines and no function over 40, behaviour unchanged.
 
 ### Notes
+- Named for the file-size reasons (each file carries its `# File-size reason:` line until this lands): `about_view.py`
+  (`about_view` 266 code lines; `lockup`, 5 params), `blocked_users_view.py` (`blocked_users_view` 61 lines),
+  `edit_profile_view.py` (`edit_profile_view` 243 lines, cc 29; `set_status`, bool flag `error`; `open_delete_account` 47 lines),
+  `export_data_view.py` (`export_data_view` 231 lines, cc 30; `_set_action`, bool flag `disabled`; `poll_status` 44 lines,
+  cc 12, nesting 5), `legal_view.py` (`legal_view` 86 lines), `user_profile_view.py` (`user_profile_view` 130 lines; `load`
+  61 lines), `appearance_colors_view.py` (`appearance_colors_view` 359 lines, cc 27; `status_row` 43 lines, 6 params, bool flag
+  `locked`; `fill_status` 69 lines; `fill_pill` 91 lines).
 - After B33. Profile's pixel-click UI tests depend on row positions: don't move rows.
 
 ## B38. Split the Home and Library views into small modules
@@ -919,6 +904,11 @@ default), with libraries at WARNING.
 **Goal:** none over 500 lines, no function over 40, behaviour and measured speed unchanged.
 
 ### Notes
+- Named for the file-size reasons (each file carries its `# File-size reason:` line until this lands): `home/episode_label_style_view.py`
+  (`episode_label_style_view` 116 lines, cc 15; `fill` 85 lines, cc 12), `home/home_progress_style_view.py`
+  (`home_progress_style_view` 290 lines, cc 25; `fill` 210 lines, cc 20; `style_radio`, bool flags `is_default` and `locked`),
+  `library/lists_view.py` (`open_add_to_list_dialog` 64 lines, 6 params; `lists_view` 98 lines; `list_detail_view` 118 lines,
+  cc 14; `item_row` 46 lines), `library/page_size.py` (`effective_page_size`, bool flag `premium`).
 - After B33. Speed is constraint #1 (renar-common `feedback_blazing_fast_performance.md`): run
   `tests/integration/test_e2e_responsiveness.py` before and after.
 
@@ -930,6 +920,9 @@ default), with libraries at WARNING.
 **Goal:** none over 500 lines, no function over 40, behaviour unchanged.
 
 ### Notes
+- Named for the file-size reasons (each file carries its `# File-size reason:` line until this lands): `views/auth/consent_field.py`
+  (`set_disabled`, bool flag `disabled`); `welcome_view.py` (`welcome_view` 155 lines, cc 18; `_steps` and `_mock_bottom_tabs`
+  47 lines each; `render` 44 lines; `item`, bool flag `selected`).
 - After B33. The confirm-email state survives restarts (design decision "A sent confirmation code survives
   navigating away and an app restart"): keep its tests green.
 
@@ -954,6 +947,7 @@ stack, server-event reloads, session restore, theme and language handling.
 own modules; none over 500 lines, no function over 40.
 
 ### Notes
+- `main()` is 498 lines (cc 23). The account-settings check is already out of it, as module-level helpers (`_settings_check_due`, `_settings_changed`, `_refresh_settings`, `_apply_account_settings`).
 - After B33. The setup order before Flet is imported must stay (design decision "`main.py` does
   env/logging/branding setup before importing Flet or the views"; `tests/test_main_bootstrap.py`).
 
@@ -967,19 +961,9 @@ signing patches, splash branding, stamping, Telegram delivery and publishing, an
 `build` behave the same.
 
 ### Notes
+- `build()` (90 lines, cc 25), `_kill_stale_dev_processes` (cc 16) and `_publish_apks` (cc 14) are over the limits and move with the tooling.
 - After B33. The `[project.scripts]` entry points move with it; update README's Build section and the memories that
   name `launcher.py` functions (`project_apk_build.md`).
-
-## B43. Split `share_image.py`
-
-**Added:** 2026-11-21 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_clean_code.md`. `share_image.py` is 1574 lines: card layout, drawing, fonts and
-image I/O in one module.
-**Goal:** one module per concern, none over 500 lines, share cards pixel-identical to images rendered before the
-split.
-
-### Notes
-- After B33. `tests/test_share_image.py` covers it.
 
 ## B44. Split `api_client.py` by resource
 
@@ -1004,20 +988,16 @@ interfaces the views take), none over 500 lines.
 file carries its reason, or is split one file per locale.
 
 ### Notes
+- Done for `interactive_mark`: the gesture moved to `branding/mark_gesture.py` (`InteractiveMark`, `MarkLook`,
+  `MarkOptions`), and `branding.interactive_mark(look, size, options)` stays a lazy wrapper. Still over the limits in
+  `branding/__init__.py` (840 lines): `_badge_image` (5 params), `tappable_avatar` (5 params and a `camera_badge` flag),
+  `profile_header_stack` (52 lines), `username_controls` (6 params and an `expand` flag). `pulsing_logo`, `animated_logo`
+  and `avatar` are within the limits now. `branding/themes.py` (964 lines) carries its file-size reason under this item.
+  `i18n/translations.py` (4314 lines) carries its reason under this item: one flat table, one row per UI string in every
+  locale. The latest pass turned the dark/light flag into the `Look` enum (`page_look`, `mark_look`), split the theme
+  functions into apply/preview pairs (`apply_theme`/`show_theme`, `apply_custom_theme`/`show_custom_theme`) and made the
+  `Session` enum replace the signed-in flag.
 - After B33. `branding/__init__.py` loads frame sets lazily through PEP 562 `__getattr__` (design decision): keep it.
-
-## B46. Grey out the welcome screen's Next button while it is disabled
-
-**Added:** 2026-11-21 · Area: UI
-**Why:** `~/.claude/memory/feedback_ui_disabled_buttons.md`: a disabled button looks dimmed.
-`views/auth/welcome_view.py:261` styles **Next** with a flat `ButtonStyle(bgcolor=_GB_YELLOW, color=_GB_BG0)` and
-`:378` disables it while busy; a flat colour applies to every state, so the disabled button looks unchanged.
-**Goal:** while busy, Next shows a dimmed background and label.
-
-### Notes
-- Use `{ft.ControlState.DEFAULT: ..., ft.ControlState.DISABLED: ...}` maps, like the 4 existing
-  `ControlState.DISABLED` uses. Check the other 18 `ButtonStyle(` uses for the same issue (e.g.
-  `views/title/comments_widget.py:351`, if its send button is ever disabled).
 
 ## B47. Rename `master` to `main` on every forge
 
@@ -1181,3 +1161,101 @@ as the fallback.
 - Images are immutable and sent with a one-year cache: check first how many requests Cloudflare answers without
   reaching the server, and let it cache more. That may give the saving without the cost.
 - `ApiClient.poster_src` is the one place that builds the addresses.
+
+## B59. Loading rings keep the other look's frames after a light/dark switch
+
+**Added:** 2026-11-29 · Area: Visual
+**Why:** the spinning rings of the sign-in, sign-up and confirm e-mail screens (`animated_logo`, shown while a request
+runs) pick their frames when they are built. A switch while one is spinning keeps the other look's rings until the
+screen is built again.
+**Goal:** the rings take the new look's frames at once, the way the mark does since item 41.
+
+### Notes
+- `animated_logo` and `pulsing_logo` keep their frames in the loop's closure. `interactive_mark`'s `set_look` and
+  `look_changed` (`branding/__init__.py`) are the pattern to copy.
+
+## B60. Split `views/stats/` into small modules
+
+**Added:** 2026-11-30 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_clean_code.md` (functions over 40 code lines, complexity over 10, nesting over 3, more
+than 4 parameters, bool flags). Every file in `views/stats/` holds functions over those limits: `diary_view.py`
+(`diary_view` 227 code lines, cc 35; `refresh` 57 lines, cc 17; `entry_row` 43 lines; `show_message`, bool flag `error`),
+`ranking_view.py` (`ranking_view` 127 lines, cc 13; `render_ranking` 46 lines), `stats_view.py` (`stats_view` 177 lines,
+cc 14; `fill` 125 lines; `_ranking_row`, 5 params), `stats_activity_view.py` (`stats_activity_view` 90 lines; `fill` 73 lines,
+cc 11), `stats_ratings_view.py` (`stats_ratings_view` 70 lines; `fill` 53 lines), `stats_shows_view.py` (`stats_shows_view`
+61 lines; `fill` 44 lines) and `stats_shared.py` (`nav_link_row`, 5 params).
+**Goal:** no function in `views/stats/` over those limits, behaviour unchanged, tests green.
+
+### Notes
+- After B33. Each file carries its `# File-size reason:` line under this item until the split lands.
+
+## B61. Split `views/social/` into small modules
+
+**Added:** 2026-11-30 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_clean_code.md` (the same function limits as B60). `social_view.py` (`social_view`
+220 code lines, cc 41; `load_following` 43 lines, cc 13), `notifications_view.py` (`notifications_view` 147 lines, cc 16;
+`tile` 68 lines), `block_action.py` (`confirm_block`, 5 params) and `report_action.py` (`toggle_report`, 7 params).
+**Goal:** no function in `views/social/` over those limits, behaviour unchanged, tests green.
+
+### Notes
+- After B33. Each file carries its `# File-size reason:` line under this item until the split lands.
+
+## B62. Split the premium, update and image-position views into small modules
+
+**Added:** 2026-11-30 · Area: Code structure
+**Why:** `~/.claude/memory/feedback_clean_code.md` (the same function limits as B60). `premium_view.py` (`premium_view`
+309 code lines, cc 24; `fill` 213 lines, cc 14; `color_picker`, 5 params and bool flag `enabled`; `swatch`, bool flags
+`selected` and `enabled`; `set_bg_status`, bool flag `error`), `image_position_dialog.py` (`_compute_crop`, 7 params;
+`open_position_dialog` and `_open_dialog`, 7 params each with bool flags `circular` and `avatar_overlay`; `_open_dialog`
+96 lines), `update_actions.py` (`on_download_done`, nesting 4) and `update_banner.py` (`show_update_banner` 43 lines).
+**Goal:** no function in those files over the limits, behaviour unchanged, tests green.
+
+### Notes
+- After B33. Each file carries its `# File-size reason:` line under this item until the split lands.
+
+## B63. Split the test modules over 500 lines by behaviour
+
+**Added:** 2026-11-30 · Area: Tests
+**Why:** `~/.claude/memory/feedback_clean_code.md`: files over 500 lines are split or carry a written reason. 22 test
+modules are over it, most of them the single module for one screen: `test_title_view.py` (about 3400 lines),
+`test_episode_view.py`, `test_main_bootstrap.py`, `test_ui_coverage.py`, `test_themes.py`, `test_branding.py`,
+`test_comments_widget.py`, `test_lazy_list.py`, `test_custom_themes_view.py`, `test_upcoming_view.py`,
+`test_explore_view.py`, `test_library_view.py`, `test_home_view.py`, `test_profile_view.py`, `test_edit_profile_view.py`,
+`test_import_view.py`, `test_auth_views.py`, `test_confirm_email_view.py`, `test_api_client_endpoints.py`,
+`test_launcher_build_tooling.py`, `test_share_cards.py` and `integration/test_contract.py`.
+**Goal:** every test module under 500 lines, grouped by behaviour (one module per concern of the screen or module),
+the same tests passing.
+
+### Notes
+- Split a screen's tests together with the screen when its own split item (B36–B39, B60–B62) lands; the rest stand
+  alone. Shared fixtures go in a `conftest.py` beside them, not copied.
+- Each module carries its `# File-size reason:` line under this item until its split lands. Test functions with
+  pytest-injected fixture arguments are dependency injection, not a parameter list. This exception is documented in
+  `docs/design-decisions.md` (Testing, "Clean-code limits in tests"): a `test_*` function's fixtures and
+  `@pytest.mark.parametrize` arguments do not count toward the four-parameter limit; every other test function and
+  helper does. `test_share_image.py` is already renamed to `test_share_cards.py`.
+
+## B64. Move to Flet 1.1.4
+
+**Added:** 2026-12-02 · Area: Dependencies
+**Why:** `pyproject.toml` pins `flet==1.1.2` (and `flet-webview`, `flet-secure-storage`, `flet[all]`, `flet-web` follow
+it); Flet 1.1.4 is out. The release sweep of 2026-12-02 kept the pin: 1.1.4 changes the Android runtime, and the boot
+screen of TODO 56 (Flet 1.1's named boot screen) is not yet checked on a device.
+**Goal:** the app runs on Flet 1.1.4 on every target, the boot screen included, tests green.
+
+### Notes
+- After TODO 56. Read Flet's 1.1.3 and 1.1.4 release notes first; rebuild the APK and check it on the emulator
+  `renar_test` (light/dark switch, update over the previous release), then run `-m ui` for the web build.
+
+## B65. Wait for the screen, not the clock, in the pixel UI tests
+
+**Added:** 2026-12-02 · Area: Tests
+**Why:** the `-m ui` tests click by pixel after fixed waits (`page.wait_for_timeout(…)`). On a busy machine a different
+few miss each full run (2026-12-02: three runs, 3 to 6 failures each, a different set every time, every one passing
+alone): a TMDB search not back yet, a file chooser opened late, a sign-out still running.
+**Goal:** a full `-m ui` run passes on a busy machine; no test waits a fixed time for something it can check.
+
+### Notes
+- Poll the server state the step changes (as `test_e2e_journey.py`'s library poll and `_poll` in
+  `test_e2e_premium_images.py` do), or the screen (pixels, `document.title`), with a deadline.
+- Start with `test_e2e_episodes.py`, `test_e2e_journey.py`, `test_e2e_import.py` and `test_e2e_account.py`.

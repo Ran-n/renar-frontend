@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.478655
-Revised: 2026/11/25 09:21:15.391911
+Revised: 2026/11/30 01:17:22.583113
 
 Scaled-down copy of renar-backend's AbuseGuardMiddleware for this web
 server (a raw Flet/FastAPI app on its own port, scanned independently of
@@ -16,7 +16,9 @@ using the exact same tables/escalation logic the backend uses for its own
 offenders — this process has no database of its own — so bans and strike
 counts survive a restart here and are shared with the API. If the backend
 is unreachable, both fall back to a local-only, non-persisted ban so the
-defense still works; it just isn't shared or remembered across a restart.
+defense still works; it just isn't shared or remembered across a restart. A client
+address that is not an IP (a request with no client, seen as "unknown") is
+never sent: the backend refuses it, so that ban stays local.
 
 The full ban list is pulled at startup (`_load_shared_state`, so a restart
 here doesn't grant amnesty to anything already known), then re-pulled on a
@@ -36,15 +38,15 @@ frontend actually sees.
 """
 
 import asyncio
+import ipaddress
 import logging
 import os
 import time
 from collections import defaultdict, deque
 
 import httpx
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from api_client import log_api_failure
 
@@ -53,9 +55,13 @@ _log = logging.getLogger(__name__)
 _MINUTE = 60.0
 
 
-def _env_bool(name: str, default: bool) -> bool:
+_TRUE_WORDS = ("1", "true", "yes", "on")
+
+
+def _env_switch_on(name: str) -> bool:
+    """A switch from the environment: on when the variable is unset, else on only for a true word (see _TRUE_WORDS)."""
     value = os.environ.get(name)
-    return default if value is None else value.strip().lower() in ("1", "true", "yes", "on")
+    return value is None or value.strip().lower() in _TRUE_WORDS
 
 
 def _env_int(name: str, default: int) -> int:
@@ -63,7 +69,7 @@ def _env_int(name: str, default: int) -> int:
     return int(value) if value else default
 
 
-ENABLED = _env_bool("RENAR_ABUSE_GUARD_ENABLED", True)
+ENABLED = _env_switch_on("RENAR_ABUSE_GUARD_ENABLED")
 BACKEND_URL = os.environ.get("RENAR_API_URL", "http://127.0.0.1:8000").rstrip("/")
 INTERNAL_SECRET = os.environ.get("RENAR_INTERNAL_SECRET", "")
 EXEMPT_IPS = frozenset(
@@ -117,11 +123,24 @@ def _prune(dq: deque[float], cutoff: float) -> None:
         dq.popleft()
 
 
+def _is_shareable(ip: str, what: str) -> bool:
+    """The backend keeps bans and strikes by IP address and refuses anything
+    else (a missing client address arrives as "unknown"): that stays local."""
+    try:
+        ipaddress.ip_address(ip)
+    except ValueError:
+        _log.info("%s for %r not shared with backend: the client address is not an IP", what, ip)
+        return False
+    return True
+
+
 def _report_permaban(ip: str, reason: str) -> None:
     """Best-effort: the backend being unreachable must never break this
     server's own (in-memory) ban, only the cross-surface sharing of it."""
     if not INTERNAL_SECRET:
         _log.warning("RENAR_INTERNAL_SECRET not set — permaban for %s not shared with backend", ip)
+        return
+    if not _is_shareable(ip, "permaban"):
         return
     try:
         resp = httpx.post(
@@ -162,6 +181,8 @@ def _report_strike(ip: str, reason: str) -> dict | None:
     if not INTERNAL_SECRET:
         _log.warning("RENAR_INTERNAL_SECRET not set — strike for %s not shared with backend", ip)
         return None
+    if not _is_shareable(ip, "strike"):
+        return None
     try:
         resp = httpx.post(
             f"{BACKEND_URL}/svc/strikes",
@@ -176,6 +197,12 @@ def _report_strike(ip: str, reason: str) -> dict | None:
         return None
 
 
+async def _refuse_websocket(send: Send) -> None:
+    """Close a websocket the guard refused, before it is accepted (1008: policy)."""
+    message: Message = {"type": "websocket.close", "code": 1008}
+    await send(message)
+
+
 def _refused(status_code: int, detail: str, headers: dict[str, str] | None = None) -> JSONResponse:
     return JSONResponse({"detail": detail}, status_code=status_code, headers=headers)
 
@@ -184,15 +211,39 @@ def _throttled(retry_after: int | None = None) -> JSONResponse:
     return _refused(429, "Too many requests", {"Retry-After": str(retry_after)} if retry_after is not None else None)
 
 
-class AbuseGuardMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app):
-        super().__init__(app)
+def _scope_ip(scope: Scope) -> str:
+    client = scope.get("client")
+    return client[0] if client else "unknown"
+
+
+class AbuseGuardMiddleware:
+    """Pure ASGI, not Starlette's BaseHTTPMiddleware: that one only ever sees
+    plain HTTP requests, so the websocket carrying every Flet session went
+    through unguarded. Both scopes are checked here. A refused websocket is
+    closed before it is accepted, so the client sees a failed handshake."""
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
         self.permabanned, self.banned_until = _load_shared_state()
         self.hits: dict[str, deque[float]] = defaultdict(deque)
         self._background: list[asyncio.Task] = []
 
-    def _client_ip(self, request: Request) -> str:
-        return request.client.host if request.client else "unknown"
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket") or not ENABLED:
+            await self.app(scope, receive, send)
+            return
+        self._start_background()
+        ip = _scope_ip(scope)
+        if ip in EXEMPT_IPS:
+            await self.app(scope, receive, send)
+            return
+        refusal = await self._refusal(ip, scope["path"])
+        if refusal is None:
+            await self.app(scope, receive, send)
+        elif scope["type"] == "websocket":
+            await _refuse_websocket(send)
+        else:
+            await refusal(scope, receive, send)
 
     async def _sync_once(self) -> None:
         try:
@@ -235,16 +286,6 @@ class AbuseGuardMiddleware(BaseHTTPMiddleware):
         _log.warning("PERMABANNED %s: %s", ip, reason)
         # best-effort, fire-and-forget — don't await so it never slows down the ban response
         asyncio.get_running_loop().run_in_executor(None, _report_permaban, ip, reason)
-
-    async def dispatch(self, request: Request, call_next) -> Response:
-        if not ENABLED:
-            return await call_next(request)
-        self._start_background()
-        ip = self._client_ip(request)
-        if ip in EXEMPT_IPS:
-            return await call_next(request)
-        refusal = await self._refusal(ip, request.url.path)
-        return refusal if refusal is not None else await call_next(request)
 
     async def _refusal(self, ip: str, path: str) -> Response | None:
         """The answer for a request that must not reach the app, else None."""

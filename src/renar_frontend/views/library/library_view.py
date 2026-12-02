@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/11/25 11:34:47.462741
+Revised: 2026/11/30 21:44:32.818338
 
 Library view: browse, filter, add, edit and delete saved media.
 """
+# File-size reason: over 500 lines until its split, planned in BACKLOG.md B38, lands.
 
 import logging
 import threading
@@ -14,18 +15,30 @@ import time
 import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
+from api_params import MediaQuery
 from branding import animated_logo, needs_halo
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, accents, format_episode_label
-from i18n import get_lang, get_show_original_titles, tr
+from i18n import TitleNames, get_lang, get_title_names, tr
 from media_labels import STATUS_TRANSITIONS, TYPE_ICONS, allowed_statuses, show_facts, status_label
 from share import share_title_card
+from share_title_cards import TitleCard
 from views.lazy_list import fill_chunked, replace_row
 from views.library.lists_view import open_add_to_list_dialog
 from views.library.page_size import DEFAULT_PAGE_SIZE, effective_page_size, load_page_size
 from views.nav import build_navbar
 from views.next_episode import is_caught_up, mark_next_episode_watched
 from views.status_chips import build_status_chip_bar
-from views.ui import close_dialog, handle_401, home_button, make_notifier, open_url, poster_image, run_action
+from views.ui import (
+    api_error_message,
+    close_dialog,
+    halo_style,
+    handle_401,
+    home_button,
+    make_notifier,
+    open_url,
+    poster_image,
+    run_action,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -41,7 +54,7 @@ _SEARCH_SESSION_KEY = "library_search_text"
 
 
 def shown_title(page: ft.Page, item: dict) -> str:
-    if get_show_original_titles(page) and item.get("original_title"):
+    if get_title_names(page) is TitleNames.ORIGINAL and item.get("original_title"):
         return item["original_title"]
     return item.get("display_title") or item["title"]
 
@@ -143,6 +156,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         if search_debounce["timer"] is not None:
             search_debounce["timer"].cancel()
         timer = threading.Timer(0.4, lambda: page.run_thread(refresh))
+        timer.daemon = True  # a pending debounce must never hold the app open on quit
         search_debounce["timer"] = timer
         timer.start()
 
@@ -339,15 +353,18 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
     # saved value is read once, before the first fetch
     paging = {"size": DEFAULT_PAGE_SIZE, "saved": None}
 
-    def fetch_page(offset: int) -> list[dict]:
-        return api.list_media(
-            media_type=selected_type[0],
-            status_filter=selected_status[0],
-            search=search_field.value or None,
-            lang=get_lang(page),
-            favorites_only=favorites_only[0],
-            limit=paging["size"],
-            offset=offset,
+    def fetch_page(offset: int) -> tuple[list[dict], int]:
+        """One page and the entries the server allowed on it (its plan cap)."""
+        return api.list_media_page(
+            MediaQuery(
+                media_type=selected_type[0],
+                status_filter=selected_status[0],
+                search=search_field.value or None,
+                lang=get_lang(page),
+                favorites_only=favorites_only[0],
+                limit=paging["size"],
+                offset=offset,
+            )
         )
 
     def refresh():
@@ -362,19 +379,18 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             show_spinner()  # immediate feedback, centered over the viewport
             page.update()
         try:
-            items = fetch_page(0)
+            items, allowed = fetch_page(0)
         except ApiError as err:
             if handle_401(page, api, err):
                 return
             if latest["token"] is not token:
                 return  # a newer click superseded this fetch
-            show_error(err.detail, cached)
+            show_error(api_error_message(err, _), cached)
             return
-        except Exception:
-            log_api_failure(_log, "could not load the library")
+        except Exception as err:
             if latest["token"] is not token:
                 return
-            show_error(_("Cannot reach server"), cached)
+            show_error(api_error_message(err, _), cached)
             return
 
         if latest["token"] is not token:
@@ -382,7 +398,10 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         api.cache_set_changed(key, list(items))  # a page-1 snapshot for the instant-paint cache
 
-        state = {"offset": len(items), "has_more": len(items) == paging["size"]}
+        # "more" is judged against the size the server allowed, not the size
+        # asked for: an app that still thinks it's premium asks for 240 and gets
+        # 60, and must keep paging instead of hiding the rest of the library
+        state = {"offset": len(items), "has_more": len(items) == allowed}
         fetch_lock = threading.Lock()
 
         def fetch_more() -> list[dict]:
@@ -390,7 +409,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 if not state["has_more"] or latest["token"] is not token:
                     return []
                 try:
-                    more = fetch_page(state["offset"])
+                    more, allowed_more = fetch_page(state["offset"])
                 except ApiError as err:
                     if handle_401(page, api, err):  # bounces to /login on an expired session
                         return []
@@ -402,7 +421,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                 if latest["token"] is not token:
                     return []
                 state["offset"] += len(more)
-                state["has_more"] = len(more) == paging["size"]
+                state["has_more"] = len(more) == allowed_more
                 return more
 
         # `items` is handed to fill_chunked (via render) by reference: fetch_more()
@@ -517,6 +536,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
                         size=12,
                         weight=ft.FontWeight.W_600,
                         color=gold,
+                        style=halo_style(gold),
                         text_align=ft.TextAlign.CENTER,
                         max_lines=3,
                         overflow=ft.TextOverflow.ELLIPSIS,
@@ -593,18 +613,16 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             # own rating: the badge shows that when they chose to share
             # their own rating (Profile), and its empty state otherwise.
             facts, status_ended = show_facts(it, _)
-            share_title_card(
-                page,
-                api,
+            card = TitleCard(
                 title=shown_title(page, it),
                 poster_url=it.get("poster_url"),
                 backdrop_url=it.get("backdrop_url"),
                 year=it.get("year"),
                 kind=_("Film") if it["media_type"] == "film" else _("TV Show"),
                 extra_meta=facts,
-                status_ended=status_ended,
-                own_rating=it.get("rating"),
+                show_ended=status_ended,
             )
+            share_title_card(page, api, card, own_rating=it.get("rating"))
 
         menu_items.append(
             ft.PopupMenuItem(

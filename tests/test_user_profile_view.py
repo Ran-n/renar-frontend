@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/25 09:42:49.405045
+Revised: 2026/11/29 16:25:50.846093
 
 Tests for views/profile/user_profile_view.py.
 """
@@ -129,7 +129,7 @@ class TestUserProfileView:
     def test_generic_exception_shows_server_error(self):
         view, _, _ = build_view(error=RuntimeError("boom"))
         content = view.controls[0]
-        assert any(isinstance(c, ft.Text) and "Cannot reach server" in (c.value or "") for c in content.controls)
+        assert any(isinstance(c, ft.Text) and "Something went wrong" in (c.value or "") for c in content.controls)
 
     def test_item_with_tv_show_and_episodes(self):
         tv_item = {**MINIMAL_ITEM, "media_type": "tv_show", "episodes_watched": 5, "total_episodes": 10}

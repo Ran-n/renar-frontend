@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/09
-Revised: 2026/11/14 22:37:40.015431
+Revised: 2026/12/02 15:12:42.608564
 
 Renders the 1024x500 Play Console feature graphic from the app's own
 spiral mark and brand palette (see about_view.py's _SLATE_INK/_PATINA/
 _BRONZE/_STONE).
 """
 
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -65,7 +66,7 @@ def main() -> None:
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     img.save(OUT)
-    print(f"wrote {OUT} ({img.size[0]}x{img.size[1]}, {img.mode})")
+    sys.stdout.write(f"wrote {OUT} ({img.size[0]}x{img.size[1]}, {img.mode})\n")
 
 
 if __name__ == "__main__":

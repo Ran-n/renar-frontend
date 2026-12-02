@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/11/25 15:03:09.014156
+Revised: 2026/11/30 08:43:33.977472
 
 Login and registration views.
 """
+# File-size reason: over 500 lines until its split, planned in BACKLOG.md B39, lands.
 
 import asyncio
 import logging
@@ -15,13 +16,15 @@ import flet as ft
 import flet_secure_storage as fss
 
 from api_client import ApiClient, ApiError, log_api_failure
+from api_params import ProfileUpdate, Registration
 from branding import animated_logo, drawing_logo, primary_button
-from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
+from branding.themes import signed_out_view
+from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_title_names, title_names_of, tr
 from views.auth.confirm_code import normalized, stamp_code_sent
 from views.auth.consent_field import ConsentField
 from views.auth.current_account import outdate_answers, refresh_account
 from views.auth.turnstile_field import TurnstileField
-from views.ui import close_dialog, make_notifier, set_field_error
+from views.ui import api_error_message, close_dialog, make_notifier, set_field_error
 
 _log = logging.getLogger(__name__)
 
@@ -203,11 +206,11 @@ async def complete_login(page: ft.Page, api: ApiClient) -> None:
     selected_lang = get_lang(page)
     if selected_lang != user["language"]:
         try:
-            await asyncio.to_thread(api.update_profile, language=selected_lang)
+            await asyncio.to_thread(api.update_profile, ProfileUpdate(language=selected_lang))
         except Exception:
             log_api_failure(_log, "could not sync selected language to backend")
     await apply_lang(page, selected_lang, api.user_id)
-    set_show_original_titles(page, bool(user.get("show_original_titles", False)))
+    set_title_names(page, title_names_of(user))
     page._auth_draft = {}
     if user.get("has_seen_welcome", False):
         page.navigate("/home" if user.get("home_on_launch", True) else "/library")
@@ -278,17 +281,14 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
             elif err.status_code == 403:
                 set_field_error(page, error_text, _("Access blocked — contact support if this persists"))
             else:
-                set_field_error(page, error_text, err.detail)
-        except Exception:
-            log_api_failure(_log, "login request failed")
+                set_field_error(page, error_text, api_error_message(err, _))
+        except Exception as err:
+            unreachable = _("Cannot reach server — is the backend running?")
             if server_field.visible:
                 # debug mode already revealed (secret tap) — the user can see
                 # and edit the server address, so the url is fair to show
-                set_field_error(
-                    page, error_text, _("Cannot reach {url} — check the server address").format(url=api.base_url)
-                )
-            else:
-                set_field_error(page, error_text, _("Cannot reach server — is the backend running?"))
+                unreachable = _("Cannot reach {url} — check the server address").format(url=api.base_url)
+            set_field_error(page, error_text, api_error_message(err, _, unreachable))
         finally:
             set_busy(False)
 
@@ -331,7 +331,8 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
-    return ft.View(
+    return signed_out_view(
+        page,
         route="/login",
         controls=[
             ft.SafeArea(
@@ -469,12 +470,14 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             await asyncio.to_thread(
                 api.register,
-                username.value.strip(),
-                email.value.strip(),
-                password.value,
-                invite_code.value.strip() if invite_code.visible else None,
-                turnstile.token,
-                consent.accepted,
+                Registration(
+                    username.value.strip(),
+                    email.value.strip(),
+                    password.value,
+                    invite_code.value.strip() if invite_code.visible else None,
+                    turnstile.token,
+                    consent.accepted,
+                ),
             )
             if reg_state["email_confirmation_enabled"]:
                 # creating the account sent its code
@@ -492,12 +495,9 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
                 # sent, so there's nothing to confirm; log straight in.
                 await asyncio.to_thread(api.login, username.value.strip(), password.value)
                 await complete_login(page, api)
-        except ApiError as err:
-            set_field_error(page, error_text, err.detail)
-            await turnstile.renew()
-        except Exception:
-            log_api_failure(_log, "register request failed")
-            set_field_error(page, error_text, _("Cannot reach server — is the backend running?"))
+        except Exception as err:
+            unreachable = _("Cannot reach server — is the backend running?")
+            set_field_error(page, error_text, api_error_message(err, _, unreachable))
             await turnstile.renew()
         finally:
             set_busy(False)
@@ -528,7 +528,8 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     page.run_task(load_registration_status)
 
-    return ft.View(
+    return signed_out_view(
+        page,
         route="/register",
         controls=[
             ft.SafeArea(

@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/11/25 09:42:24.188794
+Revised: 2026/11/30 01:17:35.587751
 
 Explore view: trending/popular films & shows (TMDB), one-tap add.
 """
+# File-size reason: over 500 lines until its split, planned in BACKLOG.md B38, lands.
 
 import logging
 import threading
@@ -19,7 +20,7 @@ from i18n import get_lang, tr
 from views.lazy_list import fill_chunked, update_with_row
 from views.nav import build_navbar
 from views.title.rating_widget import compact_rating_chip
-from views.ui import handle_401, home_button, make_notifier, poster_image
+from views.ui import api_error_message, handle_401, home_button, make_notifier, poster_image
 
 _log = logging.getLogger(__name__)
 
@@ -110,6 +111,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         if search_debounce["timer"] is not None:
             search_debounce["timer"].cancel()
         timer = threading.Timer(0.4, lambda: page.run_thread(load))
+        timer.daemon = True  # a pending debounce must never hold the app open on quit
         search_debounce["timer"] = timer
         timer.start()
 
@@ -205,10 +207,9 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
                 btn.on_click = None
                 update_with_row(page, btn)
         except Exception as err:
-            log_api_failure(_log, "could not add tmdb_id=%r to the library", r.get("tmdb_id"))
             if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
-            notify(err.detail if isinstance(err, ApiError) else _("Cannot reach server"), error=True)
+            notify(api_error_message(err, _), error=True)
             if btn is not None:
                 btn.icon = ft.Icons.ADD_CIRCLE_OUTLINE
                 btn.disabled = False
@@ -432,24 +433,24 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
             if latest["token"] is not token:
                 return  # a newer click superseded this fetch
             loading.visible = False
-            notify(err.detail, error=True)
+            notify(api_error_message(err, _), error=True)
             if cached is None:
-                show_hint(err.detail)
+                show_hint(api_error_message(err, _))
             if keys_stale_at_instant_paint and cached is not None:
                 render(cached)
             else:
                 page.update()
             return
-        except Exception:
+        except Exception as err:
             log_api_failure(_log, "explore fetch failed for media_type=%r feed=%r", state["media_type"], state["feed"])
             if key_load_thread is not None:
                 key_load_thread.join()
             if latest["token"] is not token:
                 return
             loading.visible = False
-            notify(_("Cannot reach server"), error=True)
+            notify(api_error_message(err, _), error=True)
             if cached is None:
-                show_hint(_("Cannot reach server"))
+                show_hint(api_error_message(err, _))
             if keys_stale_at_instant_paint and cached is not None:
                 render(cached)
             else:

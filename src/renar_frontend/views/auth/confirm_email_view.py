@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/20 13:20:00.000000
-Revised: 2026/11/25 15:34:13.390224
+Revised: 2026/11/30 01:17:34.122399
 
 Email confirmation code entry — reached from register_view (right after
 account creation), from login_view (when /auth/login 403s with
@@ -16,6 +16,7 @@ holds a valid token, so it instead uses the bearer-token variants
 /auth/confirm-email-session + /auth/resend-confirmation-session (see
 use_session below).
 """
+# File-size reason: over 500 lines until its split, planned in BACKLOG.md B39, lands.
 
 import asyncio
 import logging
@@ -23,13 +24,22 @@ import time
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import ApiClient, ApiError
 from branding import animated_logo, drawing_logo, primary_button
+from branding.themes import accents, signed_out_view
 from i18n import tr
 from views.auth.auth_views import complete_login
 from views.auth.confirm_code import CodeTarget, forget_code
 from views.auth.current_account import correct_address
-from views.ui import close_dialog, handle_401, make_notifier, notice_card, notice_row, set_field_error
+from views.ui import (
+    api_error_message,
+    close_dialog,
+    handle_401,
+    make_notifier,
+    notice_card,
+    notice_row,
+    set_field_error,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -75,7 +85,8 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
         # Lost state — e.g. the app was killed and relaunched mid-flow, or
         # this route was reached directly. Nothing to confirm with; send the
         # user back rather than build a form that can only ever 401.
-        return ft.View(
+        return signed_out_view(
+            page,
             route="/confirm-email",
             controls=[
                 ft.SafeArea(
@@ -189,7 +200,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
     email_line = ft.Column([info_row, edit_email_button], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=0)
     error_text = ft.Text(color=ft.Colors.ERROR, visible=False)
 
-    stale_notice = _notice_card(ft.Icons.WARNING_AMBER_ROUNDED, ft.Colors.AMBER, "")
+    stale_notice = _notice_card(ft.Icons.WARNING_AMBER_ROUNDED, accents(page)["yellow"], "")
     stale_notice.visible = False
 
     # Substrings of the backend's confirm-email detail strings that mean no
@@ -206,8 +217,9 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
         stale: bool,
         message: str | None = None,
         icon: str = ft.Icons.WARNING_AMBER_ROUNDED,
-        color: str = ft.Colors.AMBER,
+        color: str | None = None,
     ):
+        color = color or accents(page)["yellow"]
         code.visible = not stale
         code_track.visible = not stale
         resend_link.visible = not stale
@@ -271,6 +283,11 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
         except RuntimeError:
             _log.debug("confirm-email timer fired after the session closed", exc_info=True)
 
+    def on_this_screen() -> bool:
+        """The timers below belong to this screen: once the user has left it,
+        they stop instead of updating controls nobody is looking at."""
+        return page.route == "/confirm-email"
+
     def arm_resend_cooldown(sent_at: float | None) -> None:
         _resend_cooldown["generation"] += 1
         generation = _resend_cooldown["generation"]
@@ -278,7 +295,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
         async def tick():
             while True:
                 remaining = _RESEND_COOLDOWN_SECONDS - (time.time() - sent_at) if sent_at is not None else 0
-                if _resend_cooldown["generation"] != generation:
+                if _resend_cooldown["generation"] != generation or not on_this_screen():
                     return
                 _set_resend_cooldown_ui(remaining)
                 if remaining <= 0:
@@ -296,7 +313,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         async def watch():
             await asyncio.sleep(remaining_seconds)
-            if _expiry_watch["generation"] != generation or stale_notice.visible:
+            if _expiry_watch["generation"] != generation or stale_notice.visible or not on_this_screen():
                 return
             set_stale(True)
             repaint()
@@ -341,7 +358,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
             "can't log in until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days."
         ).format(days=_GRACE_DAYS, cleanup_days=_CLEANUP_DAYS)
         account_state_icon = ft.Icons.WARNING_AMBER_ROUNDED
-        account_state_color = ft.Colors.AMBER
+        account_state_color = accents(page)["yellow"]
     elif confirm_reason == "voluntary":
         # Reached from profile_view's "Verify email" tile — only shown for an
         # email_confirmation_bypassed account (registered while confirmation
@@ -387,10 +404,11 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
                 if session_ended(err):
                     close_dialog(page, dialog)
                 else:
-                    set_field_error(page, dialog_error, err.detail)
-            except Exception:
-                log_api_failure(_log, "change-unconfirmed-email request failed")
-                set_field_error(page, dialog_error, _("Cannot reach server — is the backend running?"))
+                    set_field_error(page, dialog_error, api_error_message(err, _))
+            except Exception as err:
+                set_field_error(
+                    page, dialog_error, api_error_message(err, _, _("Cannot reach server — is the backend running?"))
+                )
             finally:
                 saving["now"] = False
 
@@ -436,7 +454,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
             set_stale(True)
             page.update()
         else:
-            set_field_error(page, error_text, err.detail)
+            set_field_error(page, error_text, api_error_message(err, _))
 
     confirmed = {"now": False}  # the last code was accepted: what is left is to log in
 
@@ -488,9 +506,10 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
                 await log_in()
         except ApiError as err:
             show_refusal(err)
-        except Exception:
-            log_api_failure(_log, "confirm-email request failed")
-            set_field_error(page, error_text, _("Cannot reach server — is the backend running?"))
+        except Exception as err:
+            set_field_error(
+                page, error_text, api_error_message(err, _, _("Cannot reach server — is the backend running?"))
+            )
         finally:
             set_busy(False)
 
@@ -507,10 +526,9 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
             notify(_("A new code has been sent"))
         except ApiError as err:
             if not session_ended(err):
-                notify(err.detail, error=True)
-        except Exception:
-            log_api_failure(_log, "resend-confirmation request failed")
-            notify(_("Cannot reach server — is the backend running?"), error=True)
+                notify(api_error_message(err, _), error=True)
+        except Exception as err:
+            notify(api_error_message(err, _, _("Cannot reach server — is the backend running?")), error=True)
         finally:
             set_busy(False)
 
@@ -531,11 +549,11 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
             await complete_login(page, api)
         except ApiError as err:
             if not session_ended(err):
-                log_api_failure(_log, "could not resume the session from confirm-email")
-                set_field_error(page, error_text, err.detail)
-        except Exception:
-            log_api_failure(_log, "could not resume the session from confirm-email")
-            set_field_error(page, error_text, _("Cannot reach server — is the backend running?"))
+                set_field_error(page, error_text, api_error_message(err, _))
+        except Exception as err:
+            set_field_error(
+                page, error_text, api_error_message(err, _, _("Cannot reach server — is the backend running?"))
+            )
         finally:
             back_button.disabled = False
             set_busy(False)
@@ -567,12 +585,12 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
     )
 
     # Soft ambient glow under the CTA — same blurred-shadow-not-hard-stroke
-    # idea as branding.py's username halo, tinted amber to match the button
-    # itself rather than a generic drop shadow.
+    # idea as branding.py's username halo, tinted with the theme's warning
+    # accent (the yellow role) rather than a generic drop shadow.
     confirm_row = ft.Container(
         content=ft.Stack([confirm_button, loading_overlay]),
         shadow=ft.BoxShadow(
-            blur_radius=20, color=ft.Colors.with_opacity(0.35, ft.Colors.AMBER), offset=ft.Offset(0, 6)
+            blur_radius=20, color=ft.Colors.with_opacity(0.35, accents(page)["yellow"]), offset=ft.Offset(0, 6)
         ),
     )
     # A code sent by another screen (creating the account, saving a new address
@@ -628,7 +646,8 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
-    return ft.View(
+    return signed_out_view(
+        page,
         route="/confirm-email",
         controls=[ft.SafeArea(ft.Container(content=form, expand=True, alignment=ft.Alignment.CENTER), expand=True)],
     )

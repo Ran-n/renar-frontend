@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:58:28.633479
-Revised: 2026/11/25 09:42:43.756927
+Revised: 2026/11/30 08:44:11.234363
 
 Tests for the pure geometry/color math in views/title/rating_widget.py —
 the arc gauge's coordinate conversions and the score-to-color banding. Also
@@ -37,10 +37,10 @@ class _Page:
     """Proper class (not SimpleNamespace) so branding.logo() can weakref it."""
 
 
-def fake_page(light: bool = False) -> _Page:
+def fake_page(theme_mode: ft.ThemeMode = ft.ThemeMode.DARK) -> _Page:
     page = _Page()
     page._renar_lang = "en"
-    page.theme_mode = ft.ThemeMode.LIGHT if light else ft.ThemeMode.DARK
+    page.theme_mode = theme_mode
     page.update = lambda: None
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None))
@@ -361,11 +361,11 @@ class TestCompactRatingChip:
         assert result.tooltip == "TMDB rating"
 
     def test_light_theme_uses_black_text(self):
-        page = fake_page(light=True)
+        page = fake_page(ft.ThemeMode.LIGHT)
         chip = compact_rating_chip(page, 50)
         assert chip.content.color == ft.Colors.BLACK
 
     def test_dark_theme_uses_white_text(self):
-        page = fake_page(light=False)
+        page = fake_page(ft.ThemeMode.DARK)
         chip = compact_rating_chip(page, 50)
         assert chip.content.color == ft.Colors.WHITE

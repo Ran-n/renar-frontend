@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/03 00:00:00.000000
-Revised: 2026/09/03 09:57:13.353612
+Revised: 2026/11/30 08:43:55.867303
 
 E2E coverage for the social follow/unfollow journey and activity feed,
 driving the real Flet web renderer with Playwright the same way
@@ -52,9 +52,23 @@ feed as features with zero E2E browser coverage, and this is the first test
 in the suite to exercise a two-account interaction pattern.
 """
 
+import time
+
 import pytest
 
 from .conftest import TEST_PASSWORD, register_and_login
+
+
+def _wait_for_ids(read, wanted: bool, user_id: int, seconds: float = 20):
+    """Poll the server's list of ids until `user_id` is in it (or not, when `wanted` is False): a follow or unfollow
+    the page just sent lands on the server a moment later, so one read right after the click can race it."""
+    deadline = time.monotonic() + seconds
+    while True:
+        ids = read()
+        if (user_id in ids) == wanted or time.monotonic() > deadline:
+            return ids
+        time.sleep(0.5)
+
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
@@ -117,50 +131,21 @@ def test_follow_search_feed_unfollow(page, live_web, live_backend, api_client):
     UI browser session; user B is created via a second ApiClient inline —
     no second Playwright session needed because B is only supporting cast.
     """
-    from api_client import ApiClient
-
     # --- user A: the browsing / follower account ---
     username_a = register_and_login(api_client, live_backend)
     user_id_a = api_client.me()["id"]
 
     # --- user B: API-only setup (no browser session) ---
-    client_b = ApiClient(base_url=live_backend)
-    username_b = register_and_login(client_b, live_backend)
-    user_id_b = client_b.me()["id"]
-    # Seed one completed film so B has feed-eligible activity that A will see
-    # after following.  "completed" maps to WatchStatus.completed in the backend
-    # (models.py:59); "watched" is not a valid status and 422s.
-    client_b.create_media({"media_type": "film", "title": FEED_FILM_TITLE, "status": "completed"})
-    client_b.logout()
+    username_b, user_id_b = _seed_user_b(live_backend)
 
     # --- navigate to /social as user A ---
     _navigate_to_social(page, live_web, username_a)
 
     # ==================== FOLLOW ====================
-
-    # Switch to the Find tab.
-    # Tab bar is at y≈100: Feed at x=41, Find at x=101, Following at x=177.
-    # Confirmed by screenshot — the tabs are icon+label inside the tab bar
-    # that starts just below the AppBar.
-    page.mouse.click(101, 100)  # Find tab
-    page.wait_for_timeout(1000)
-
-    # Click the search field (expanded TextField at y≈165), type user B's
-    # full username for an exact match, then press Enter to trigger on_submit.
-    _fill(page, 590, 165, username_b)
-    page.keyboard.press("Enter")
-    page.wait_for_timeout(2000)
-
-    # Click the follow button (ADD_CIRCLE_OUTLINE) on the first result.
-    # The trailing IconButton in the ListTile is at x≈1225, tile centre y≈240.
-    # Clicking the tile body (x<1200, y≈240) would navigate to the user
-    # profile instead — the button must be the target.
-    page.mouse.click(1225, 240)
-    page.wait_for_timeout(1500)
+    _follow_user_b_in_ui(page, username_b)
 
     # --- API assertion: A now follows B ---
-    following = api_client.following(user_id_a)
-    ids_following = [u["id"] for u in following]
+    ids_following = _wait_for_ids(lambda: [u["id"] for u in api_client.following(user_id_a)], True, user_id_b)
     assert user_id_b in ids_following, (
         f"expected user_id_b ({user_id_b}) in A's following list after follow click; got ids={ids_following}"
     )
@@ -182,7 +167,56 @@ def test_follow_search_feed_unfollow(page, live_web, live_backend, api_client):
     )
 
     # ==================== UNFOLLOW ====================
+    _unfollow_user_b_in_ui(page, username_b)
 
+    # --- API assertion: A no longer follows B ---
+    ids_after = _wait_for_ids(lambda: [u["id"] for u in api_client.following(user_id_a)], False, user_id_b)
+    assert user_id_b not in ids_after, (
+        f"expected user_id_b ({user_id_b}) to be absent from A's following "
+        f"list after unfollow click; got ids={ids_after}"
+    )
+
+
+def _seed_user_b(live_backend):
+    """Register user B through the API, seed one completed film for the feed, and log B out; returns (username, id)."""
+    from api_client import ApiClient
+
+    client_b = ApiClient(base_url=live_backend)
+    username_b = register_and_login(client_b, live_backend)
+    user_id_b = client_b.me()["id"]
+    # Seed one completed film so B has feed-eligible activity that A will see
+    # after following.  "completed" maps to WatchStatus.completed in the backend
+    # (models.py:59); "watched" is not a valid status and 422s.
+    client_b.create_media({"media_type": "film", "title": FEED_FILM_TITLE, "status": "completed"})
+    client_b.logout()
+    return username_b, user_id_b
+
+
+def _follow_user_b_in_ui(page, username_b):
+    """Search B's exact username on the Find tab and tap the follow button on the first result."""
+    # Switch to the Find tab.
+    # Tab bar is at y≈100: Feed at x=41, Find at x=101, Following at x=177.
+    # Confirmed by screenshot — the tabs are icon+label inside the tab bar
+    # that starts just below the AppBar.
+    page.mouse.click(101, 100)  # Find tab
+    page.wait_for_timeout(1000)
+
+    # Click the search field (expanded TextField at y≈165), type user B's
+    # full username for an exact match, then press Enter to trigger on_submit.
+    _fill(page, 590, 165, username_b)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(2000)
+
+    # Click the follow button (ADD_CIRCLE_OUTLINE) on the first result.
+    # The trailing IconButton in the ListTile is at x≈1225, tile centre y≈240.
+    # Clicking the tile body (x<1200, y≈240) would navigate to the user
+    # profile instead — the button must be the target.
+    page.mouse.click(1225, 240)
+    page.wait_for_timeout(1500)
+
+
+def _unfollow_user_b_in_ui(page, username_b):
+    """Search B again on the Find tab and tap the trailing button, which now unfollows."""
     # Switch back to Find tab and re-search.  After following, the trailing
     # button is now CHECK_CIRCLE (tooltip "Unfollow") at the same screen
     # position — clicking it again toggles back to unfollowed.
@@ -194,11 +228,3 @@ def test_follow_search_feed_unfollow(page, live_web, live_backend, api_client):
 
     page.mouse.click(1225, 240)  # CHECK_CIRCLE → unfollow
     page.wait_for_timeout(1500)
-
-    # --- API assertion: A no longer follows B ---
-    following_after = api_client.following(user_id_a)
-    ids_after = [u["id"] for u in following_after]
-    assert user_id_b not in ids_after, (
-        f"expected user_id_b ({user_id_b}) to be absent from A's following "
-        f"list after unfollow click; got ids={ids_after}"
-    )

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:59:17.259435
-Revised: 2026/11/25 09:42:48.178402
+Revised: 2026/12/01 10:32:41.666513
 
 Tests for the pure formatting helpers in views/stats/stats_shared.py.
 """
@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import flet as ft
+import pytest
 
 from api_client import ApiClient, ApiError
 from views.stats.stats_shared import format_watch_time, load_stats, standing_phrase
@@ -82,6 +83,21 @@ class TestLoadStats:
         calls = []
         load_stats(page, api, content, calls.append)
         assert calls == [{"count": 5}]
+
+    @pytest.mark.parametrize("offset", [120, -300, None])
+    def test_asks_on_the_device_s_clock(self, offset):
+        """Item 51: streaks and weekdays follow the user's clock; None (the web
+        app, or a device that can't tell) sends none and the server counts UTC
+        days."""
+        page = _fake_page()
+        api = MagicMock(spec=ApiClient)
+        api.cache_get.return_value = None
+        api.client_utc_offset.return_value = offset
+        api.stats.return_value = {"count": 5}
+        api.cache_set_changed.return_value = True
+        load_stats(page, api, ft.Column(), lambda s: None)
+        api.stats.assert_called_once_with(utc_offset=offset)
+        api.cache_set_changed.assert_called_once_with("stats", {"count": 5})  # the cache key stays
 
     def test_cache_hit_renders_stale_then_fresh(self):
         page = _fake_page()

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:45.724961
-Revised: 2026/11/14 00:22:45.724961
+Revised: 2026/11/30 08:44:16.725713
 
 Shared builders for tests that need the share call a real view makes: each
 builds the view with its own test module's fakes, taps its share control
@@ -33,18 +33,23 @@ def build_title_share(*, rating: int | None):
     return share_card.call_args
 
 
-def build_episode_share(*, rating: int | None, watched: bool = True):
-    """Tap the episode page's share button for an episode the viewer
-    watched (or not) and rated `rating`."""
+def build_episode_share(rating: int | None):
+    """Tap the episode page's share button for an episode the viewer watched and rated `rating`."""
+    return _tap_episode_share([{"season": 1, "episode": 1, "rating": rating, "rewatch_count": 0}])
+
+
+def build_unwatched_episode_share():
+    """Tap the episode page's share button for an episode the viewer has not watched."""
+    return _tap_episode_share([])
+
+
+def _tap_episode_share(watched_rows: list[dict]):
     from test_episode_view import build_view
 
-    episodes = {
-        "watched": [{"season": 1, "episode": 1, "rating": rating, "rewatch_count": 0}] if watched else [],
-        "custom_stills": [],
-    }
+    episodes = {"watched": watched_rows, "custom_stills": []}
     view, _page, _api = build_view(item_id=5, list_episodes=episodes)
     button = next(a for a in view.appbar.actions if isinstance(a, ft.IconButton) and a.icon == ft.Icons.SHARE_OUTLINED)
-    with patch("views.title.episode_view.share_title_card") as share_card:
+    with patch("views.title.episode_header.share_title_card") as share_card:
         button.on_click(None)
     return share_card.call_args
 

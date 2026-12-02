@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.683445
-Revised: 2026/11/25 09:42:42.883317
+Revised: 2026/11/29 16:25:49.542990
 
 Unit tests for views/stats/ranking_view.py.
 Covers the _format_value pure function directly, and the full view-construction
@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
+from tests_support_social import run_now
 
 from api_client import ApiClient, ApiError
 from views.stats.ranking_view import _format_value, ranking_view
@@ -25,7 +26,7 @@ def fake_page() -> SimpleNamespace:
     page.theme_mode = ft.ThemeMode.DARK
     page.update = lambda: None
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-    page.run_task = lambda fn, *a, **k: None
+    page.run_task = run_now
     page.navigate = lambda route: None
     page.views = []
     page.show_dialog = lambda d: None

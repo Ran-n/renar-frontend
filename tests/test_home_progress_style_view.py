@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/09/17 10:13:09.291140
+Revised: 2026/11/30 08:44:04.658561
 
 Tests for views/home/home_progress_style_view.py.
 
@@ -26,10 +26,11 @@ from unittest.mock import MagicMock
 import flet as ft
 
 from api_client import ApiClient, ApiError
+from api_params import PremiumStyle, ProfileUpdate
 from views.home.home_progress_style_view import home_progress_style_view
 
 
-def fake_page(run_thread_sync: bool = True) -> SimpleNamespace:
+def _page_without_thread() -> SimpleNamespace:
     page = SimpleNamespace()
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
@@ -38,11 +39,21 @@ def fake_page(run_thread_sync: bool = True) -> SimpleNamespace:
     page.navigate = MagicMock()
     page.views = []
     page.show_dialog = lambda d: None
-    if run_thread_sync:
-        page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-    else:
-        page.run_thread = lambda fn, *a, **k: None
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a: None, get=lambda *a: None))
+    return page
+
+
+def fake_page() -> SimpleNamespace:
+    """A page whose worker threads run at once, inline."""
+    page = _page_without_thread()
+    page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+    return page
+
+
+def fake_page_with_parked_threads() -> SimpleNamespace:
+    """A page whose worker threads are accepted and never run, as while a load is still in flight."""
+    page = _page_without_thread()
+    page.run_thread = lambda fn, *a, **k: None
     return page
 
 
@@ -208,7 +219,7 @@ class TestStyleChipInteractions:
         style_radio_result = radio_wrapper.content
         assert style_radio_result.on_click is not None
         style_radio_result.on_click(SimpleNamespace())
-        api.update_profile.assert_called_once_with(home_progress_style="rings")
+        api.update_profile.assert_called_once_with(ProfileUpdate(home_progress_style="rings"))
 
     def test_current_style_radio_has_no_on_click(self):
         # capsule is PREMIUM_USER's stored style; its radio dot is already
@@ -255,7 +266,7 @@ class TestSeriesColorPicker:
         swatch_row = series_picker.controls[1]
         palette_swatch = swatch_row.controls[1]
         palette_swatch.on_click(SimpleNamespace())
-        api.update_premium_style.assert_called_with(home_series_color="#FF0000")
+        api.update_premium_style.assert_called_with(PremiumStyle(home_series_color="#FF0000"))
 
 
 class TestApplyColor:
@@ -308,7 +319,7 @@ class TestApplyColor:
         swatch_row = season_picker.controls[1]
         clear_swatch = swatch_row.controls[0]
         clear_swatch.on_click(SimpleNamespace())
-        api.update_premium_style.assert_called_once_with(home_season_color=None)
+        api.update_premium_style.assert_called_once_with(PremiumStyle(home_season_color=None))
 
 
 class TestLoadErrors:
@@ -332,7 +343,7 @@ class TestLoadErrors:
         assert content.controls[0].color == ft.Colors.ERROR
 
     def test_loading_shown_when_run_thread_is_noop(self):
-        page = fake_page(run_thread_sync=False)
+        page = fake_page_with_parked_threads()
         view = home_progress_style_view(page, make_api())
         content = _content(view)
         assert len(content.controls) == 1

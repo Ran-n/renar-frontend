@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/16 12:00:00.000000
-Revised: 2026/11/22 01:52:38.408073
+Revised: 2026/11/30 03:36:32.465246
 
 Bottom update banner, shown at start when a newer APK is published. Unlike a
 SnackBar it stays until closed with its ✕: tapping Update downloads in place
@@ -10,6 +10,8 @@ and the banner shows the progress the Profile tile shows ("Downloading…
 42%"), then hands the verified APK to Android's installer. It lives in
 page.overlay, so it stays put while the user moves between screens.
 """
+# File-size reason: functions over the clean-code limits (`show_update_banner`) until the split planned in
+# BACKLOG.md B62 lands.
 
 from collections.abc import Callable
 

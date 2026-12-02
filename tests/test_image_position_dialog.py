@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 00:00:00.000000
-Revised: 2026/11/25 10:53:00.854270
+Revised: 2026/11/30 08:44:05.548983
 
 Tests for pure arithmetic helpers in image_position_dialog:
   _clamp, _compute_display, _compute_crop.
@@ -12,6 +12,7 @@ crop-rect math that runs on the image's pixel dimensions.
 """
 
 import math
+from dataclasses import dataclass
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -231,13 +232,31 @@ def _fake_page():
     return p
 
 
-def _open(img_w=1920, img_h=1080, aspect=1.0, circular=False, avatar_overlay=False):
+@dataclass(frozen=True)
+class OpenSetup:
+    """What the dialog is opened for: the picture's size, the frame's aspect and the two frame shapes."""
+
+    img_w: int = 1920
+    img_h: int = 1080
+    aspect: float = 1.0
+    circular: bool = False
+    avatar_overlay: bool = False
+
+
+def _open(setup: OpenSetup | None = None):
+    setup = setup or OpenSetup()
     page = _fake_page()
     raw = b"fake_image_bytes"
     on_confirm = MagicMock()
-    with patch("views.image_position_dialog.image_size", return_value=(img_w, img_h)):
+    with patch("views.image_position_dialog.image_size", return_value=(setup.img_w, setup.img_h)):
         open_position_dialog(
-            page, raw, aspect, on_confirm, lambda s: s, circular=circular, avatar_overlay=avatar_overlay
+            page,
+            raw,
+            setup.aspect,
+            on_confirm,
+            lambda s: s,
+            circular=setup.circular,
+            avatar_overlay=setup.avatar_overlay,
         )
     return page, raw, on_confirm
 
@@ -299,14 +318,14 @@ class TestOpenPositionDialogConstruction:
         assert len(stack.controls) == 1
 
     def test_circular_overlay_adds_mask_child(self):
-        page, _, _ = _open(circular=True)
+        page, _, _ = _open(OpenSetup(circular=True))
         dialog = page._dialogs[0]
         frame = dialog.content.controls[1]
         stack = frame.content.content
         assert len(stack.controls) == 2
 
     def test_avatar_overlay_adds_person_marker_child(self):
-        page, _, _ = _open(avatar_overlay=True)
+        page, _, _ = _open(OpenSetup(avatar_overlay=True))
         dialog = page._dialogs[0]
         frame = dialog.content.controls[1]
         stack = frame.content.content

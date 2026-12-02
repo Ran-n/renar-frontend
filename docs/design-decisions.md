@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/07/09 08:10:02.006265 )
-[//]: # (+ Revised: 	2026/11/25 14:22:08.540952 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/07/09 08:10:02.006265
++ Revised: 	2026/12/01 18:48:36.268748
+-->
 
 # Design decisions
 
@@ -157,7 +157,7 @@ state is a *frontend* bug: an exception escaping a `page.run_thread`/
 `page.run_task`-dispatched function uncaught, or a caught exception whose
 handler forgets to swap the placeholder for real content/an error state
 and call `page.update()`. A 2026-09-30 audit (prompted by two real
-incidents — see `episode_view.py`'s `go_to()` season-boundary early
+incidents — see `episode_nav.py`'s `go_to()` season-boundary early
 returns, and Home's retry-exhaustion case above) swept every screen that
 shows a loading placeholder plus every dialog, every `busy`-flag, and
 every `run_action()` call site for this exact shape, and fixed two
@@ -328,7 +328,7 @@ has.
 `build_comments` exposes `refresh_my_rating(value)`, which walks the
 already-fetched `latest_cms` (including replies), sets `author_rating` on
 whichever comment(s) have `mine: True`, and repaints — no `GET /comments`
-round trip. `episode_view.py` and `title_view.py` call it from their
+round trip. `episode_watch_handlers.py` and `title_view.py` call it from their
 rating-save callbacks whenever `cached["comments"]` has already been built.
 
 **Why:** rating happens through a separate widget
@@ -520,6 +520,27 @@ has handlers (pytest's). An `atexit` hook drains the queue on every normal
 exit; a process the OS kills outright can lose its last few lines, which a
 synchronous handler would not.
 
+Uvicorn goes through the same queue. Its default config gives its loggers
+handlers of their own, which write on the event loop that serves every
+visitor: when a browser tab closed with an error, uvicorn's traceback held
+that loop for 6.2 s and 4.5 s in the rendered tests of 2026-11-23. So
+`serve_web.run()` passes `log_config=None` while `async_logging.is_running()`:
+uvicorn adds no handlers, its records (access log included) go up to the
+root logger and come out in the app's format and order. When async logging
+isn't running (`configure()` found handlers already) uvicorn keeps its own.
+
+**The HTTPS certificates load once per process, off the UI loop.** Every
+`ApiClient` used to build its `httpx.Client` in `__init__`, and each one read
+and parsed the whole trusted-certificate list: 924 ms on a cold disk, on the
+UI loop, again for every web visitor and added to a phone's start. Now
+`api_client._tls_context()` builds httpx's default context (certifi,
+hostname and certificate checked, exactly as strict as before) once behind
+a lock, `main.py` starts it on a `tls-warm` thread at import, and the pooled
+client is a property built on the first request with that context. A
+failure is not cached: the first request raises it and the next one tries
+again. `set_base_url` only drops the built client; the next request builds
+one for the new address with the same context.
+
 **Why a budget and not a rule:** the freezes came from several unrelated
 places (page diffs growing with list size, an echo-triggered reload, imports
 on the loop) and none was visible in a code review or on a fast desktop. A
@@ -554,6 +575,24 @@ registered. Mid-send departures used to keep the whole session in memory, log a
 traceback and give the returning browser a new session; the other kind left a
 task waiting for good. `tests/test_web_disconnect.py` drives Flet's own class.
 Revisit on a Flet upgrade.
+
+### A closed tab releases its session at once (`session_exit.py`)
+
+Flet 1.1 reports a browser tab leaving as `Page.on_disconnect` and a session
+expiring as `Page.on_close`, which by default comes an hour later
+(`FLET_SESSION_TIMEOUT`, 3600 s). Only `on_close` was handled, so every closed
+tab kept its `ApiClient` (pooled connections, up to 32 cached results) and its
+events stream for that hour. `release_session()` now stops the stream and calls
+`ApiClient.close()` on both ends; `on_connect` calls `ApiClient.reopen()` for a
+session that comes back, and restarts the stream when signed in. While closed
+nothing is pooled: a call still made gets a one-off connection, closed when its
+request ends. A desktop window close (`prevent_close` set, never on web) also
+cancels a running update download (`UpdateController.cancel`, waiting up to 2 s
+for its thread); the thread deletes its `.part` file itself, because Windows
+refuses to delete a file that a stream still has open. Flet 1.1 has no event for
+an Android activity being destroyed, so Android is not covered. Tests:
+`tests/test_session_exit.py`, `tests/test_api_client_close.py`,
+`tests/test_app_update_download.py`.
 
 ### Reopening the app in the process Android kept (`android_restart.py`)
 
@@ -790,9 +829,8 @@ above, there's no expensive re-fetch being guarded here.
 `--android-*` flag or `tool.flet.android.*` pyproject key touches it,
 only permissions/features/meta-data/providers). `launcher.py`'s
 `_patch_android_manifest()` does this automatically now, in the same
-build-then-patch-then-rebuild-if-changed pass as `_patch_startup_screen()`/
-`_patch_loading_page()` — idempotent, so a no-op on every build after the
-first one that needed it.
+build-then-patch-then-rebuild-if-changed pass as `_patch_android_signing_config()`
+— idempotent, so a no-op on every build after the first one that needed it.
 
 **Why:** the register screen's Cloudflare Turnstile widget (`turnstile_field.py`)
 loads its page in a `flet_webview.WebView`, and Android blocks cleartext
@@ -846,8 +884,7 @@ comments around a `buildTypes.release { signingConfig = signingConfigs.
 getByName("debug") }` block specifically as an extension point for a build
 step like this to hook. `launcher.py`'s `_patch_android_signing_config()`
 does that hooking, in the same build-then-patch-then-rebuild-if-changed
-pass as `_patch_startup_screen()`/`_patch_loading_page()`/
-`_patch_android_manifest()` — idempotent, so a no-op on every build after
+pass as `_patch_android_manifest()` — idempotent, so a no-op on every build after
 the first one that needed it, and a no-op *entirely* (build stays
 debug-signed) when the four `RENAR_ANDROID_*` env vars below aren't all set
 (some set and some not logs a warning). With all four set, an `apk` or `aab`
@@ -967,8 +1004,11 @@ used for local desktop/web runs.
 ### `uv run build` stamps the build channel into `_build_channel.py`
 
 `_stamp_build_channel()` in `launcher.py` writes the build target (`apk`,
-`aab`, `web`, …) into `src/renar_frontend/_build_channel.py` (gitignored),
-read back by `api_client.build_channel()` (`"source"` when unstamped).
+`aab`, `web`, …) and the short commit it is built from (`git rev-parse --short
+HEAD`, `"unknown"` when git can't say) into `src/renar_frontend/_build_channel.py`
+(gitignored). `api_client.build_channel()` reads the target (`"source"` when
+unstamped) and `api_client.build_identifier()` the commit: Profile → About shows
+both beside the version.
 
 **Why:** a Play (`aab`) install must only ever update through Play, and at
 runtime there is no way to tell an `aab` install from a sideloaded `apk` one.
@@ -1002,6 +1042,123 @@ written in reverse: the app lives at `renar.app`, so `app.renar`. The
 `-frontend` suffix only names the repo. Any later app can take
 `app.renar.<name>`, because Android treats package names as unique strings
 with no hierarchy.
+
+### Web server memory per visitor is bounded (`test_web_memory.py`)
+
+`tests/integration/test_web_memory.py` opens 10 warm-up sessions, then 100
+more (each signs in, opens Home, the Library and a title, and closes its
+tab) against its own web server, and reads the server's private memory with
+`psutil`. The limit is 50 MB of growth for the 100.
+
+Measured, private memory of the web server:
+
+- 2026-11-30, before any release of closed tabs: 100 MB after the warm-up, 245 MB after the 100 (+145 MB).
+- 2026-12-01, closed tabs released, session timeout 300 s: 94 MB, then 158 MB (+64 MB).
+- 2026-12-01, after the fixes below: 93 MB, then 133 MB (+40 MB) and, on the second run in a row, 93 MB then
+  135 MB (+42 MB). Both pass.
+
+Found with `tracemalloc` and `gc` counts taken inside the server (a `sitecustomize` hook, not kept in the repo):
+
+- **Reconnect window.** Flet keeps a closed tab's session for `FLET_SESSION_TIMEOUT`, and each one holds its page,
+  its controls and its `ApiClient`. At 300 s and about 10 s a visit, about 25 closed tabs were held at the end of the
+  test. Now at most `web_disconnect.MAX_RETAINED_SESSIONS` (8) closed tabs are kept; the oldest is released at once,
+  through `FletAppManager.delete_session`. The time limit stays at 300 s. A size limit was chosen over a shorter time
+  limit because the reconnect of a recently closed tab keeps working as before; a tab that is 9th or older among the
+  closed ones gets a new session when it comes back. The owner confirmed the size limit on 2026-12-01.
+- **Tasks that outlive their tab.** The pulsing and spinning logos run `page.run_task` loops that end only on
+  `will_unmount`, which never runs for a closed tab. Flet drops every update to a disconnected session, so
+  `img.update()` never raises and the loop runs for ever, holding its page. `session_exit.track_page_tasks()` records
+  each session's `run_task` futures; `session_exit.end_session()`, run when a session is deleted, cancels those still
+  running. A task that a remount starts for a deleted session is cancelled at once. A closed tab keeps its tasks,
+  so a reconnect still animates.
+- **Pages kept by deleted sessions.** Flet's own close event does not reach the page of a session that is already
+  gone, so the deleted session's events stream and `ApiClient` are released by `end_session()` as well, and its
+  page's views are cleared (`session_exit._release_deleted_session`).
+- **TLS per events connection.** `EventsListener` made an `httpx.AsyncClient` without `verify`, so every connection
+  built a new TLS context and loaded the certificate store again. It now uses the process's one context
+  (`api_client._tls_context()`). This alone took the growth from +54 MB to +40 MB.
+
+Not yet attributed: after these fixes the Python objects that stay after the test are the 8 retained sessions
+and their tasks (checked with `gc` counts). Growth by `tracemalloc` over the first 30 visits was about 2 MB, so
+most of the rest is memory the allocator keeps, not objects Python can name. The test holds the limit; finding that
+allocator share is open.
+
+B23 (release the `ApiClient` on a closed tab) is done in `session_exit.py` (see the section above). The result cache
+keeps `_RESULT_CACHE_SIZE` = 32 entries, least recently used first.
+
+Tests: `tests/integration/test_web_memory.py` (slow, `-m ui`); `tests/test_web_disconnect.py` (the cap and the
+release on delete); `tests/test_session_exit.py` (task tracking and cancel, release on delete); `tests/test_events_stream.py`
+(shared TLS context); `tests/test_api_client.py` (the 32-entry result cache, least recently used dropped first).
+
+### APK updates carry a minisign-format release signature
+
+`uv run build apk --split --publish` signs each APK (`release_sign.py`,
+`uv run renar-sign`) with the signing key, decrypted in memory from
+`~/.release-keys/renar-frontend-release-signing.key.gpg`, and sends the
+`.minisig` text as the upload's `signature` field. The app
+(`update_signature.py`) offers an update only when that signature is a
+built-in key's statement of this version, this APK's file name
+(`renar-<version>-<abi>.apk`) and the BLAKE3 hash the server announces, and
+after the download checks the signature's first half against the BLAKE2b-512
+hash of the bytes received; any other answer means no offer and a WARNING
+naming why.
+
+**Why BLAKE2b and not BLAKE3 on the phone:** there is no blake3 wheel for
+Android and pure-Python BLAKE3 over a 40 MB APK takes minutes. minisign's
+prehashed mode signs BLAKE2b-512, which `hashlib` has, so checking the
+signature over the received bytes proves them without BLAKE3; the BLAKE3 in
+the trusted comment is still checked as part of the statement. Ed25519 is
+pure Python (`ed25519.py`, RFC 8032) for the same reason: no `cryptography`
+wheel on Android. Measured on the dev PC on 2026-11-30: 4 ms for a signature
+check and 61 ms for BLAKE2b over 40 MB.
+
+### Comments, notifications, the feed and profiles page by offset
+
+The server returns 100 top-level comments, 50 notifications, 50 feed
+entries and 100 titles of another user's library a page, newest first, and
+takes `offset` for the next. `views/offset_pages.py` (`OffsetPages`) asks
+for the next page from where the last ended; a page shorter than the
+server's page size is the last. The feed, notifications and another user's
+library hand it to the lazy list as `load_more`, so scrolling to the end
+loads more, and a failed page shows the lazy list's retry tile. Deleting a
+notification moves the next page back by one (`removed()`), or the entry
+that slid into the gap would be skipped.
+
+**Comments use a "Load more comments" button, not the scroll:** the thread
+sits inside the title page's own scrolling column, so it never scrolls by
+itself and the lazy list's scroll hook can't fire. A failed page leaves the
+thread and the button, to try again. Posting reloads the first page and
+keeps the later pages already loaded (minus any now in the first), so a new
+comment shows at the top without losing what was read; a comment that a new
+one pushed onto the next page is not shown twice.
+
+### The Android build number comes from the version
+
+`uv run build apk|aab` passes `--build-number` = major × 10000 + minor × 100 +
+patch (0.25.2 → 2502, 1.0.0 → 10000) unless one is given; a minor or patch of
+100 or more stops the build.
+
+**Why:** Android tells versions apart by this whole number, not the version
+text. Before, nothing set it, so every release was build 1: Play refuses a
+second upload with a versionCode it has seen, and a phone can't tell an
+older APK from a newer one. Working it out from the version needs no stored
+counter, and it rises with every version while minor and patch stay under
+100. With `--split`, Flutter adds 1000/2000/4000 per ABI; a phone keeps its
+ABI, so each ABI's numbers still rise. Two ABIs of nearby versions can share
+a number, but only the universal files and the AAB go to Play.
+
+### `uv run build` refuses output that carries the user's folder name
+
+After the build, the output (zips inside zips included) is searched for
+`Path.home().name` in any case (names under four characters only as a whole
+path component); a hit stops the command before `--publish` and `--tg`,
+naming up to five files and never the name. `RENAR_BUILD_TMP` points `TMP`
+and `TEMP` at a folder outside the user's own.
+
+**Why:** every release up to 0.24.1 carried the build machine's Windows user
+folder: compiled Python keeps each module's source path (about 700 files
+per APK) and Flutter the project's path. Building from a neutral folder
+fixes it, but only a check makes the next build do the same.
 
 ### Sideloaded APKs update in-app; Play builds never do
 
@@ -1110,8 +1267,7 @@ Each import pulls in flet, the views' own helpers, and anything else they
 reference at module scope — across ~30 files that's a meaningful chunk of
 Python's cold-boot interpreter time. That time was dead-screen time: the
 multi-second gap before Flet even connects to Flutter, covered by the generic
-native/startup-screen splash (see `_patch_startup_screen` and
-`_patch_loading_page` below). Deferring them until the route is first used
+native/startup-screen splash (see "Branded boot screen" above). Deferring them until the route is first used
 shrinks that gap proportionally to the number of views the session never visits.
 
 **Pre-imported in the background after startup (`prewarm_views`):** the
@@ -1184,35 +1340,28 @@ copy here would manufacture urgency around a decision (whether to prove
 ownership of an address the backend already trusts) that has no deadline
 and no consequence either way.
 
-### Branded boot/startup and loading screens in `launcher.py`
+### Branded boot screen: a Flet 1.1 extension, not build-time patches
 
-`_patch_startup_screen()` edits `build/flutter/lib/main.dart` (Flet's
-checked-out Flutter template) to flip `showAppBootScreen` and
-`showAppStartupScreen` to `true` and replace their generic placeholder strings
-with Renar-branded messages. `_patch_loading_page()` replaces the pub-cache
-copy of Flet's `loading_page.dart` with a branded variant: the Renar mark
-(base64-inlined `icon_small.png` / `icon_small_light.png`) centered on a
-background/progress-bar pair resolved from the account's actual saved theme,
-not a hardcoded Gruvbox look.
+Flet 1.1 names its boot screens: `[tool.flet.boot_screen] name = "renar"` in `pyproject.toml` makes the build ask the
+`flet_apk_installer` extension for a screen called `renar`. Its `createBootScreen`
+(`flutter_packages/flet_apk_installer/src/flutter/flet_apk_installer/lib/src/extension.dart`) returns
+`RenarBootScreen` (`lib/src/boot_screen.dart`), which runs before Python starts and covers both boot stages (the
+first-run unpack and the start-up). Before Flet 1.1 the launcher patched Flet's checked-out `main.dart` and its pub-cache
+`loading_page.dart` instead; Flet 1.1 has neither any more, so those patches did nothing and the app showed Flet's stock
+spinner. They are gone.
 
-This screen runs as real Dart code after the Flutter engine and its plugin
-channels are up (unlike the native OS-level splash before it, which is a
-static image baked at build time and genuinely can't read anything at
-runtime), so it reads `renar.theme` / `renar.custom_theme` straight out of
-`SharedPreferences` itself — the same keys and same on-disk storage
-`branding/themes.py`'s `apply_theme()`/`apply_custom_theme()` write to — and
-picks the matching entry from a theme→(bg, accent) table generated at build
-time from `THEMES` (`_theme_splash_table()` in `launcher.py`), so a new or
-edited theme is picked up automatically instead of needing a hand-kept Dart
-duplicate. A theme with no explicit bg of its own (built-in seed-only themes,
-every custom theme) falls back to Material's own "no seed" default — the same
-literal value `main.py`'s own `splash_bg` falls back to for the same reason,
-so the two screens' fallback never drifts apart. The accent is each theme's
-own "yellow" role rather than the true Material-derived primary, since Dart
-has no way to reproduce Material's HCT algorithm from a seed color without
-running it itself; the couple of built-in themes whose accent is a named
-Material color instead of a literal hex (Midnight, Light) fall back to a
-neutral grey bar here, the one case this screen can't resolve.
+The screen reads `renar.theme` / `renar.custom_theme` straight out of `SharedPreferences`, the same keys and storage
+`branding/themes.py` writes, and picks the matching background and accent. The table it needs, the two keys and the
+two marks (`icon_small.png` for a dark ground, `icon_small_light.png` for a light one, base64) are generated from
+`THEMES` by `launcher._stamp_boot_screen()` on every build, into the staged extension
+(`build/flutter-packages/flet_apk_installer/lib/src/boot_themes.dart`); the Dart never copies them by hand. A theme with
+no explicit bg of its own (built-in seed-only themes, every custom theme) falls back to Material's own "no seed"
+default, the same literal `main.py`'s `splash_bg` uses, so the two never drift apart. The accent is each theme's own
+"yellow" role, since Dart cannot reproduce Material's HCT algorithm from a seed; Midnight and Light, whose accents are
+named Material colours, show a neutral grey bar. A boot error is handed to Flet's own `FletBootScreen` error view.
+
+Verifying it takes a real cold start on the emulator (light, dark and a custom theme): the Dart can only be compiled by
+`uv run build apk --split`, which needs the Android SDK and Flutter.
 
 **Android 12+ needs its own, more padded splash icon.** `assets/splash.png`
 /`splash_dark.png` fill ~85% of their canvas, which is right for a full-bleed
@@ -1333,12 +1482,10 @@ the one unavoidable flash — native placeholder to real theme — isn't
 doubled by a second flash between two different greys that both only ever
 mean "no theme resolved yet."
 
-Both patches are idempotent: `_patch_startup_screen` returns `False` when the
-constants are already patched (and the caller skips the second build);
-`_patch_loading_page` checks for a header marker before writing. When either
-patch is applied for the first time (fresh checkout or flet version bump),
-`build()` runs a second `_run_flet_build()` — the first build compiled from
-the unpatched files so its output doesn't reflect the changes yet.
+The Android manifest and signing patches are idempotent, and `build()` runs a
+second `_run_flet_build()` only when one of them changes a file, because the
+first build compiled from the unpatched files. The boot screen needs no such
+pass: its Dart is written into the staged extension before the first build.
 
 ### Startup-screen changes are verified by measuring a real cold start
 
@@ -1598,9 +1745,9 @@ stack) from exiting the whole app instead of just going up one screen.
 
 ### Episode swipe navigation is guarded by a `busy` flag, not debounced by time
 
-`episode_view.py`'s prev/next swipe handler drops any new swipe while a
-navigation is already in flight (`state["busy"]`), cleared only once
-`load()`/`go_to()` fully settles — not a fixed-duration debounce.
+`episode_nav.py`'s prev/next swipe handler (`on_swipe_end`) drops any new swipe while a
+navigation is already in flight (`state["busy"]`), cleared only once `load()`/`go_to()` fully
+settles — not a fixed-duration debounce.
 
 **Why:** `load()` is a multi-request round trip run on a background
 thread; a drag-end gesture can fire more than once, or a second swipe can
@@ -1652,6 +1799,48 @@ Illustrator/exported brand SVGs), flatten it to a `fill="#hex"` attribute
 directly on each shape before trusting it renders correctly here; verify
 with an actual screenshot; a black silhouette where a colored mark was
 expected is the tell.
+
+### About section rows and the third-party licenses page
+
+Profile → About ends with the build, the author, the Breren mark, the app's
+license, the third-party licenses and a way to report a problem
+(`views/profile/profile_view.py`, `about_rows.py`, `license_view.py`,
+`third_party_licenses_view.py`).
+
+**Why the notices are stamped at build time:** the packaged app has no
+`pyproject.toml`, no `pubspec.lock` and no pub cache to read. `launcher.py`
+`_stamp_licenses()` collects them while it builds (`licenses.py`, with
+`license_python.py` and `license_flutter.py`) and writes `_licenses.json`, which
+ships with the app, and the app's own license to `_app_license.json`: the About
+title reads that small file alone, never the whole notice stamp. A source checkout reads the Python list live and shows no
+Flutter list. A Python package with no license text stops the build by name before the
+slow flet pass starts, because the notices of MIT, BSD and Apache-2.0 packages
+must travel with every copy. A Flutter package is checked only after the first
+pass, because `pubspec.lock` (which names the Flutter packages) exists only once
+that pass has run.
+
+**Why a flet pass may run twice:** `pubspec.lock` only exists after the first
+`flet build` pass, so on a clean `build/` the launcher stamps the Flutter list
+after that pass and runs one more pass, which packs it into the app.
+
+**Where a notice text has to come from:** flet's wheel declares Apache-2.0 but
+ships no text, so the standard Apache-2.0 text is bundled
+(`assets/licenses/apache-2.0.txt`). The project's own packages
+(`flet-apk-installer`, `icon_theme_switcher`) carry the project's LICENSE.
+
+**Why only public links are shown:** all three forges are private today, so
+no source, release or changelog row is shown. "Report a problem" is a `mailto:`
+link with the version in its subject.
+
+**Why the Breren mark is two files, with its colours on each element:** the
+dark and light copies (`assets/breren-logo-dark.svg`, `-light.svg`) are the
+original mark, unchanged geometry, with the colour of each rampart's stroke and
+each hut's fill written as an attribute of that element. flutter_svg ignores the
+original's `@media (prefers-color-scheme: dark)` block, and it also ignores the
+`<style>` class rules (the same finding as the TMDB logo above), so a copy that
+only changed the `<style>` block rendered as black dots. The app picks the copy
+by the theme's brightness, not by the OS.
+
 
 ## Localization
 
@@ -1816,15 +2005,47 @@ OS switches while one is open). It only changes how those screens look:
 it's never saved, so the premium gate on picking Gruvbox light doesn't
 apply. Signing in brings back the default (or the saved theme). A theme
 picked on this device, built-in or custom, always wins, signed out too. The
-post-sign-up welcome tour stays Gruvbox dark, as documented in
-`welcome_view.py`, since the account is signed in by then.
+welcome tour after sign-up or sign-in is the one signed-in screen that takes
+this rule too (`main.py`'s `_theme_session` gives it `Session.ONBOARDING`): with
+no theme chosen it shows the device's look, light or dark, and it repaints in
+place on a switch. Once the tour is done the account's default comes back, so
+the app's theme after the tour is the same as before this rule. A chosen theme
+is its own look on the tour too.
+
+The tour's colours are theme roles (`welcome_view.py`), so they show the look in
+use. Text sits only on the surfaces, never on the accent. Icons and the dots
+are the only things drawn in the dim role, at 3:1 or more; the accent is the
+primary container and its on-colour pair, because the primary itself gives
+Gruvbox light's on-primary text only 3.3:1. `contrast_on` picks black or white
+by WCAG contrast, so the text on a user's own colour (a custom theme's primary,
+a status colour) reaches 4.5:1 whatever the colour.
+
+A switch while one of these screens is open repaints it as a cold start would
+(item 41). Two things had stayed behind: the logo kept the other look's drawing,
+and the background was `page.bgcolor` (the spec's colour) on the view on screen
+but the theme's surface everywhere else. Now:
+
+- **The mark follows the look.** Every interactive mark (`drawing_logo` on these
+  screens, `home_button` in every top app bar) registers when it mounts in
+  `branding/__init__.py`'s `_page_marks`. `sync_logo_theme` calls its
+  `look_changed`, which shows that look's resting image and frames
+  (`mark_look`). A look whose frame files aren't in memory yet is read on a worker
+  thread (`page.run_thread`), never on the UI loop. A tap or double-tap after the
+  switch plays the new look's frames, and a reveal in progress ends.
+- **The background.** `show_theme` still sets `page.bgcolor`, which the signed-in screens depend on, and Flet paints
+  it only on a view already on screen. So the signed-out views do not rely on it: `branding/themes.py`'s
+  `signed_out_view` gives each one `bgcolor=signed_out_background(page)`, the tonal surface the Gruvbox seed gives that
+  look (`#17130b` dark, `#fff8f4` light, the colours a cold start paints), and `branding.follow_theme` keeps it in step
+  with a switch, without rebuilding the screen. Signed-in screens and every other theme are unchanged.
+
 
 Tests: `tests/integration/test_e2e_signed_out_themes.py` renders sign in,
 create account and confirm e-mail (opened without an account; its code form
 isn't rendered), and every startup frame in light, with the browser asking for light and for dark, and checks
-the background matches and the title stays readable. The default Playwright
-fixture pins `color_scheme="dark"`, so other pixel checks don't depend on
-headless Chromium's default (light).
+the background matches and the title stays readable. A switched sign-in
+screen must equal a cold start's background and keep the mark at 3:1 contrast
+with it. The default Playwright fixture pins `color_scheme="dark"`, so other
+pixel checks don't depend on headless Chromium's default (light).
 
 ### Custom themes are frontend-only — no sync, no backend, by design
 
@@ -1992,15 +2213,16 @@ One helper makes "what happens when a token expires" a single decision.
 
 ### `SnackBar` colors are computed in Python and re-shown fresh on theme change, never mutated in place
 
-The confirm-email nudge (`views/ui.py`'s `show_confirm_email_banner`/
-`refresh_confirm_email_banner_theme`, called from `main.py` and
-`auth_views.py`'s `complete_login`) computes its `bgcolor`/text colors via
-`branding/themes.py`'s `surface_colors()` — a plain Python function
+Until 2026-08-01 the confirm-email nudge was a SnackBar: `views/ui.py`'s
+`show_confirm_email_banner`/`refresh_confirm_email_banner_theme` (called from
+`main.py` and `auth_views.py`'s `complete_login`) computed its `bgcolor`/text
+colors via `branding/themes.py`'s `surface_colors()` — a plain Python function
 returning literal hex — rather than passing `ft.Colors.PRIMARY_CONTAINER`-
-style theme tokens. `apply_theme()` calls `refresh_confirm_email_banner_theme()`
-on every theme switch, which **pops the existing SnackBar and shows a brand
+style theme tokens. `apply_theme()` called `refresh_confirm_email_banner_theme()`
+on every theme switch, which **popped the existing SnackBar and showed a brand
 new one** (`page.pop_dialog()` + rebuild) instead of mutating the live
-control's properties and calling `.update()`.
+control's properties and calling `.update()`. Both functions were removed when
+the nudge became `confirm_email_notice()` (see the entry after this one).
 
 **Why not `ft.Colors.*` tokens:** they look like the obviously-correct
 answer (resolved client-side from the page's `ColorScheme`, so they
@@ -2581,7 +2803,7 @@ Browsing (tap the chip) and committing (tap the small radio dot in its
 top-right corner) are two different targets on purpose: `select_style()`
 behind the chip body only ever touches `preview_style`; `mark_default()`
 behind the radio is the one path that calls
-`update_profile(home_progress_style=…)`, and only fires at all if the
+`update_profile(ProfileUpdate(home_progress_style=…))`, and only fires at all if the
 tapped style isn't already the account default. A locked chip's radio shows
 the Premium badge instead and navigates to `/premium` on tap, leaving the
 chip body free for previewing that style anyway. The icon+label block and
@@ -2668,12 +2890,37 @@ poster, date and the user's own grade. It can be filtered by type
 (everything, films, episodes) and by a date range. Both filters are
 remembered per account on the device.
 
-**Days are the device's local days, in the list and in the filter.** Rows
-are grouped by the local day of their UTC timestamp, and the date filter
-sends the device's UTC offset at each end of the range (`utc_offset`,
-`utc_offset_to`: they differ when a clock change falls inside it) so the
-server cuts the range at the same midnights. Sending bare dates filtered by UTC days, and a watch just
-after local midnight fell outside the day it was listed under.
+**A watch is listed on the day it was watched, on the clock it was watched
+on.** Every request of the app carries the device's offset from UTC
+(`X-UTC-Offset`, minutes east, read anew for each request because daylight
+saving changes it: `client_clock.py`), and the server stores it with each
+watch (renar-backend item 59). A row is grouped by the local day of its own
+offset (`utc_offset_minutes`), so an episode marked at 00:30 in UTC+2 stays
+on that day when the diary is read in another zone; a row without one (older
+watches, an older server, the web app) falls back to the device's clock. The
+date filter sends the device's offset at each end of the range (`utc_offset`,
+`utc_offset_to`: they differ when a clock change falls inside it) and the
+server cuts each row by its own offset, else that one. Sending bare dates
+filtered by UTC days, and a watch just after local midnight fell outside the
+day it was listed under.
+
+**Stats count on the device's clock too.** `load_stats` asks `/stats` with
+`utc_offset`, so streaks and the weekday chart follow the user's days, not
+UTC's. The `"stats"` cache key stays one key: the offset only moves days,
+and a stale cache is refetched on every visit anyway.
+
+**The web app sends no clock.** `serve_web.py` runs the app in the web
+server's process, whose clock isn't the visitor's: `main.py` builds the
+`ApiClient` with `sends_clock=not page.web`, so the web app sends neither the
+header nor `utc_offset`, and its watches keep no offset (the server then
+counts in UTC days, as before). Finding the visitor's clock in the browser is
+out of scope. An older server ignores the header and sends no offset:
+nothing changes.
+
+**A date picker's day is read on the device's clock** (`client_clock.picked_day`).
+Flet sends the local midnight of the day picked as a UTC instant, so on a
+clock east of UTC its plain `.date()` was the day before: 2 Mar picked in
+UTC+1 was saved as 1 Mar.
 
 **Why under Stats:** the diary is a view of the same watch history the
 stats pages summarise; a sixth bottom-bar destination would crowd the bar
@@ -2685,6 +2932,84 @@ appears after one small request.
 
 **Rewatches appear once**, at their latest date, because that is what
 `GET /diary` returns (see renar-backend's design-decisions.md).
+
+### When something was watched is shown and changed in place (`views/title/watch_date.py`)
+
+Under an episode's watched check and a finished film's controls a line reads
+"Watched 05 Jan 2026 21:40" with a small pencil; each row of the rewatch and
+rating histories has the same pencil (the first watch is in the rating
+history; the rewatch history lists rewatches only, as before). A finished
+film without a date (old imports) reads "Add the date you watched it".
+Tapping opens the system date picker, then the time picker, starting at the
+stored moment; they save through `PATCH /media/{id}/watch-date` (an episode's
+first watch, a film's newest) and `PATCH /media/{id}/rewatch-events/{id}/date`
+(renar-backend item 60).
+
+**The two platform pickers are the only dialogs.** Inline editing is the
+rule, but there is no inline way to pick a date and a time; everything else
+(the line, the refusal of a time still to come, the greyed state while
+saving) stays in the page.
+
+**A moment is shown and picked on the clock it was recorded on** when the
+server knows it (`utc_offset_minutes`), else the device's. "21:40" stays
+21:40 when the phone travels, and the saved moment carries that offset.
+
+**What is never sent:** a dismissed picker, the same moment picked again,
+and a time of today still to come (refused in place: the server allows five
+minutes of clock drift, the app none). A second tap while a date is saving
+does nothing: the line is disabled and greyed out until the answer comes.
+
+**A refusal shows the app's own text** ("Could not change the date — please
+try again.", or "Cannot reach server"), never the server's English detail,
+and the old date stays on screen. After a save the page reads the row back
+from the server, and `ApiClient` drops the `home` and `stats` caches (Home's
+order follows the newest watch; stats count its day).
+
+**An older server shows no line.** An episode row without `watched_at`, or a
+watch event without `utc_offset_minutes` (both added with items 59 and 60),
+means the server can't change dates, so no pencil is offered.
+
+### Where something was watched is a chip beside its date (`views/title/watch_place.py`)
+
+Beside the watch date (item 52) of an episode and of a finished film's newest
+watch, a chip shows the place: the streaming service's logo and name, or an
+icon and "Cinema", "TV", "Disc", "File", "Other"; "Where?" when not said
+(renar-backend item 66, `PUT /media/{id}/watch-place`). Marking the next
+episode copies the place server-side, so a show's episodes keep it without a
+tap; the page reads the new row back after marking (item 52's refetch).
+
+**The choices open in the page, under the line, never in a dialog** (inline
+editing): the five places, then the services, with a search field. Tapping
+the chosen one again clears it. While a place is saving the choices are
+greyed out and a second tap sends nothing; a refusal keeps the old place and
+says so in the app's own words.
+
+**Services used before come first.** They are remembered per account on the
+device (`watch_place_prefs.py`, SharedPreferences `renar.watch_places.<user
+id>`, most recent first, 12 kept), then the server's order (TMDB's display
+priority). At most 30 are listed at once; the search finds the rest.
+
+**The services are fetched once per session** (`watch_place_marks.session_providers`,
+kept per `ApiClient`; a failure isn't kept, so "Try again" fetches again).
+Without them the five places still work, and a streaming watch shows a
+generic mark named "Streaming". The diary row shows the same mark with the
+name as its tooltip.
+
+**A logo always gets the hairline halo** (`branding.edge_halo`, the ring
+halo). `needs_halo` judges one color; a logo has many, and a dark logo on a
+dark theme lost its edge, so every logo tile gets the outline.
+
+**The browser loads every image from the backend, so the backend's CORS must
+allow the web app's origin.** The integration fixtures reserve the web
+server's port before starting the test backend and pass it in `CORS_ORIGINS`;
+before, the test backend allowed only port 8550, the browser refused every
+image from it, and the logos (posters and photos too) showed their fallback
+icons (`test_smoke.py::test_the_backend_lets_the_web_app_load_its_images`).
+
+**An older server shows no chip:** a watch row without a `place` field means
+the server can't store one. The chip and the line are composed by
+`date_and_place`: the date gives way and wraps, so at 360 px the chip never
+pushes off the screen.
 
 ## Dependencies
 
@@ -3015,6 +3340,27 @@ this item open indefinitely for reasons outside this repo's control.
 
 ---
 
+### Clean-code limits in tests
+
+The clean-code limits (40 lines per function, 4 parameters, no bool flag parameters, nesting of 3, complexity of 10)
+apply to test helpers and test code the same way as to application code. One exception is documented here.
+
+**Exception: pytest-injected arguments.** A `test_*` function's arguments that pytest fills in (fixtures, and the
+arguments of `@pytest.mark.parametrize`) are dependency injection, not a parameter list. They do not count toward the
+four-parameter limit, and a test that needs many fixtures keeps them as arguments. Any other test function or helper
+counts its parameters normally.
+
+**Why:** a test declares what it depends on by naming the fixture; wrapping those names in a bundle would hide the
+dependency and make the fixture graph harder to read. Helpers receive their inputs explicitly, so their limits apply.
+
+**How the limits were met in helpers:** a bool flag became two named helpers or a value (an enum such as
+`ft.ThemeMode`, or an optional exception); a long parameter list became a frozen dataclass (`Reply` in
+`test_app_update.py`, `DistSpec` in `test_license_sources.py`, `OpenSetup` in `test_image_position_dialog.py`) or a
+`**options` bag read by key in a fake whose signature mirrors the production call; a long integration test became
+named step helpers, one per phase of the journey (`tests/integration/test_e2e_*.py`).
+
+---
+
 ## Release scope (1.0)
 
 ### 2026-09-03 domain split: `renar.app` is the marketing landing page, not the app
@@ -3075,7 +3421,7 @@ yet decided — see renar-backend's `TODO.md`) lands.
 ### Share ships as an image card, not a link
 
 Share (title cards, title page, comment tiles) generates a branded PNG —
-Pillow, composed client-side in `share_image.py` from the poster/still
+Pillow, composed client-side in the `share_*.py` modules from the poster/still
 already fetchable through `api.poster_src()` plus title/rating or comment
 text — and hands it to `ft.Share.share_files()` (native share sheet),
 falling back to `ft.Clipboard.set_image()` where the sheet isn't available.
@@ -3089,7 +3435,7 @@ rating shares work too) without waiting on that infrastructure. Flet has no
 canvas or screenshot API to compose a card from live widgets, hence Pillow
 rather than rendering an off-screen control.
 
-Card colors are a fixed Gruvbox-dark palette (`share_image.py`'s `_BG`/
+Card colors are a fixed Gruvbox-dark palette (`share_palette.py`'s `_BG`/
 `_FG`/`_ACCENT`), independent of the viewer's own active theme — a shared
 image is seen by people who never opened the app, so it should look the
 same regardless of what theme happened to be active when it was generated,
@@ -3129,7 +3475,7 @@ over other options in depth) for being a common, license-clear, geometric
 sans with a full static-weight set already published at a stable path in
 google/fonts' repo.
 
-**How to apply:** `share_image.py`'s `_font(weight, size)` is the only
+**How to apply:** `share_text.py`'s `_font(weight, size)` is the only
 place that touches the bundled files — any new card element should go
 through it rather than reaching for `ImageFont` directly, so a future
 font swap stays a one-function change. Keep `assets/fonts/OFL.txt`
@@ -3137,7 +3483,7 @@ alongside the `.ttf` files; it's the license, not incidental clutter.
 
 ### Share cards: match home_view.py's hero card, not a new lookalike layout
 
-Title/episode/season cards (`share_image.py`, `_hero_card`) were reworked
+Title/episode/season cards (`share_title_cards.py`, `_hero_card`) were reworked
 (2026-08-14) six times in the same day. The first pass moved from a
 full-bleed poster stretched to fill the whole card, with title/rating in a
 separate opaque rounded sheet on top, to a bottom-aligned poster next to
@@ -3317,7 +3663,7 @@ first/last episode dates: `"unaired"` (not started), `"airing"` (mid-run),
 `"aired"` (fully out). `episode_air_status_fact` is the simpler two-state
 version for a single episode (no mid-run state possible for one date).
 
-Color scheme (`share_image.py`'s `_GREEN`/`_BLUE`/`_AQUA`): the show's own
+Color scheme (`share_palette.py`'s `_GREEN`/`_BLUE`/`_AQUA`): the show's own
 ended/ongoing fact keeps its existing red/green pairing (`_RED` really
 does mean bad news — a cancelled show). Episode/season aired/airing/
 unaired facts are never red — none of those three states is bad news, just
@@ -3392,7 +3738,7 @@ rather than also badging the released state.
 
 ### Every small shape on a share card is drawn supersampled
 
-`share_image.py`'s `_grade_badge`/`_mini_grade_pill` always drew their
+`share_badges.py`'s `_grade_badge`/`_mini_grade_pill` always drew their
 pill onto its own 4x-oversized layer, then resized down with LANCZOS —
 the only way to get an anti-aliased edge out of Pillow, which has no
 native anti-aliasing on `ellipse()`/`polygon()`/`rounded_rectangle()`.
@@ -3603,6 +3949,13 @@ size saved while premium is kept but ignored after premium lapses.
 **Why on the device and not on the server:** it only tunes how this client
 pages through `GET /media`; a phone and a desktop can reasonably want
 different sizes.
+
+The server enforces the plan's cap itself (60 free, 240 premium) and sends
+the size it used in `X-Page-Size`. The library (`api_client.list_media_page`)
+judges "there is more" against that size, not the one it asked for, so an
+app that still thinks it is premium keeps paging through capped pages
+instead of stopping after the first; without the header (an older server)
+the asked size is used.
 
 ### Share cards can carry the user's own rating
 

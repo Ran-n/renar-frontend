@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.866443
-Revised: 2026/11/25 14:05:22.541591
+Revised: 2026/11/30 07:03:07.340755
 
 Unit tests for views/profile/profile_view.py.
 Tests the _count_col pure helper directly, and the full view-construction
 path via the real profile_view() function with a synchronous fake Page and
 a spec'd MagicMock ApiClient.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
 import contextlib
@@ -20,6 +21,7 @@ import pytest
 from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
+from branding.themes import THEMES
 from views.profile.profile_view import _count_col, profile_view
 
 
@@ -316,6 +318,11 @@ def _find_tile(view, title_text: str) -> ft.ListTile | None:
     return None
 
 
+def _filter_segment(filter_bar: ft.Container, label: str) -> ft.Container:
+    """The theme dialog's filter segment whose label is `label` (its Row ends in the Text)."""
+    return next(seg for seg in filter_bar.content.controls if seg.content.controls[-1].value == label)
+
+
 def _full_view():
     return profile_view(
         fake_page(),
@@ -406,21 +413,28 @@ class TestProfileViewDialogs:
         tile.on_click(SimpleNamespace(control=tile))
         assert len(page._dialogs) == 1
 
-    @pytest.mark.xfail(
-        reason="set_filter calls filter_bar.update()/theme_list.update() which require "
-        "the control to be mounted to a real Flet page — not possible without a renderer."
-    )
-    def test_theme_dialog_filter_segments(self):
+    def test_theme_dialog_filter_segments(self, monkeypatch):
+        """The Dark segment lists only the dark themes and is then the selected one;
+        All brings every theme back."""
+        # set_filter() calls update() on controls that only exist on a live page
+        monkeypatch.setattr(ft.Control, "update", lambda self, *a, **k: None)
         page = fake_page()
         api = make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
         view = profile_view(page, api)
         tile = _find_tile(view, "Theme")
         tile.on_click(SimpleNamespace(control=tile))
         dialog = page._dialogs[-1]
-        filter_bar = dialog.content.controls[0]
-        segments = filter_bar.content.controls
-        for seg in segments:
-            seg.on_click(SimpleNamespace(control=seg))
+        filter_bar, theme_list = dialog.content.controls[0], dialog.content.controls[2]
+        all_count = len(theme_list.controls)
+        dark_count = sum(1 for spec in THEMES.values() if spec["mode"] == ft.ThemeMode.DARK)
+
+        _filter_segment(filter_bar, "Dark").on_click(None)
+        assert len(theme_list.controls) == dark_count < all_count
+        assert _filter_segment(filter_bar, "Dark").bgcolor == ft.Colors.PRIMARY
+
+        _filter_segment(filter_bar, "All").on_click(None)
+        assert len(theme_list.controls) == all_count
+        assert _filter_segment(filter_bar, "All").bgcolor == ft.Colors.PRIMARY
 
     def test_theme_dialog_choose_theme(self):
         page = fake_page()
@@ -659,7 +673,7 @@ class TestProfileViewSectionCallbacks:
         assert len(switches) >= 3
         orig_switch = switches[2]
         orig_switch.value = not orig_switch.value
-        with patch("views.profile.profile_view.set_show_original_titles"):
+        with patch("views.profile.profile_view.set_title_names"):
             orig_switch.on_change(SimpleNamespace(control=orig_switch))
         api.update_profile.assert_called()
 
@@ -1036,7 +1050,13 @@ class TestProfileParallelFetch:
         api = make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
         api.user_id = MINIMAL_USER["id"] + 1000  # e.g. switched accounts
         profile_view(fake_page(), api)
-        assert api.get_user.call_args_list[-1].args == (MINIMAL_USER["id"],)
+        # the speculative call with the stale id and the real one run on threads, so their order isn't fixed:
+        # check that the real account was asked for and its social data is what the page shows
+        requested = [call.args for call in api.get_user.call_args_list]
+        assert (MINIMAL_USER["id"],) in requested
+        api.cache_set_changed.assert_called_once_with(
+            "profile", (MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+        )
 
     def test_me_failure_leaves_everything_none(self):
         api = make_api(me_error=RuntimeError("down"), stats=MINIMAL_STATS, server=MINIMAL_SERVER)
@@ -1093,3 +1113,72 @@ def test_a_refused_profile_load_is_logged(caplog):
     with caplog.at_level("WARNING", logger="views.profile.profile_view"):
         profile_view(fake_page(), api)
     assert "profile load refused" in caplog.text
+
+
+ABOUT_ROWS_AFTER_SERVER = [
+    "Made by Breren",
+    "Ran#",
+    "PayBack License (PBL) v2.0",
+    "Third-party licenses",
+    "Report a problem",
+]
+
+
+@pytest.fixture
+def opened_urls():
+    """Every link the Profile opens through `open_url`, in order."""
+    opened: list[str] = []
+    with patch("views.profile.profile_view.open_url", side_effect=lambda _page, url: opened.append(url)):
+        yield opened
+
+
+def _about_view(navigated=None):
+    page = fake_page()
+    if navigated is not None:
+        page.navigate = navigated.append
+    return profile_view(page, make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER))
+
+
+class TestProfileAboutRows:
+    def test_the_new_rows_follow_server_version_in_order(self):
+        titles = [t.title.value for t in _all_tiles(_full_view())]
+        start = titles.index("Server version") + 1
+        assert titles[start : start + len(ABOUT_ROWS_AFTER_SERVER)] == ABOUT_ROWS_AFTER_SERVER
+
+    def test_made_by_breren_shows_the_forty_pixel_logo_and_the_site(self):
+        tile = _find_tile(_full_view(), "Made by Breren")
+        assert isinstance(tile.leading, ft.Image)
+        assert (tile.leading.width, tile.leading.height) == (40, 40)
+        assert tile.subtitle.value == "breren.com"
+
+    def test_made_by_breren_opens_the_site(self, opened_urls):
+        _find_tile(_about_view(), "Made by Breren").on_click(None)
+        assert opened_urls == ["https://breren.com"]
+
+    def test_the_author_row_shows_the_contact_and_opens_a_mail(self, opened_urls):
+        tile = _find_tile(_about_view(), "Ran#")
+        assert tile.subtitle.value == "ran.hash@proton.me"
+        tile.on_click(None)
+        assert opened_urls == ["mailto:ran.hash@proton.me"]
+
+    def test_report_a_problem_opens_a_mail_with_the_version_in_its_subject(self, opened_urls):
+        view = _about_view()
+        with patch("views.profile.profile_view.frontend_version", return_value="0.26.0"):
+            _find_tile(view, "Report a problem").on_click(None)
+        assert opened_urls == ["mailto:ran.hash@proton.me?subject=Renar%200.26.0%20problem"]
+
+    def test_the_license_row_opens_the_license_page(self):
+        navigated = []
+        _find_tile(_about_view(navigated), "PayBack License (PBL) v2.0").on_click(None)
+        assert navigated == ["/license"]
+
+    def test_the_third_party_row_opens_the_list(self):
+        navigated = []
+        _find_tile(_about_view(navigated), "Third-party licenses").on_click(None)
+        assert navigated == ["/licenses"]
+
+    def test_the_license_title_falls_back_to_a_plain_word_when_unreadable(self):
+        from views.profile import about_rows
+
+        with patch.object(about_rows, "app_license_name", side_effect=OSError("gone")):
+            assert about_rows.license_title(lambda text: f"<{text}>") == "<License>"

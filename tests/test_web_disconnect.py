@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 13:53:27.604658
-Revised: 2026/11/25 13:53:27.604658
+Revised: 2026/12/01 12:47:15.721581
 
 Tests for web_disconnect.py: a browser leaving the web server mid-send, or
 before registering. Drives Flet's own FletApp with a fake socket.
 """
 
 import asyncio
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import msgpack
@@ -16,6 +17,7 @@ import pytest
 from flet.messaging.protocol import MessageAction
 from flet_web.fastapi import flet_app
 from flet_web.fastapi.flet_app import FletApp
+from flet_web.fastapi.flet_app_manager import FletAppManager
 from starlette.datastructures import URL
 from starlette.websockets import WebSocketDisconnect
 
@@ -64,10 +66,13 @@ def installed():
     """Installed for one test only: what it replaces is put back."""
     names = (web_disconnect._SEND_LOOP, web_disconnect._RECEIVE_LOOP)
     own = {name: getattr(FletApp, name) for name in names}
+    own_disconnect, own_delete = FletAppManager.disconnect_session, FletAppManager.delete_session
     web_disconnect.install()
     yield
     for name, loop in own.items():
         setattr(FletApp, name, loop)
+    FletAppManager.disconnect_session = own_disconnect
+    FletAppManager.delete_session = own_delete
     if hasattr(FletApp, web_disconnect._INSTALLED_FLAG):
         delattr(FletApp, web_disconnect._INSTALLED_FLAG)
 
@@ -132,3 +137,60 @@ def test_installing_twice_changes_nothing():
     loop = getattr(FletApp, web_disconnect._RECEIVE_LOOP)
     web_disconnect.install()
     assert getattr(FletApp, web_disconnect._RECEIVE_LOOP) is loop
+
+
+class FakeManager:
+    """Flet's session registry, by key, and the deletion that releases one."""
+
+    def __init__(self, sessions: dict):
+        setattr(self, web_disconnect._SESSIONS, sessions)
+        self.deleted: list[str] = []
+
+    async def delete_session(self, key: str) -> None:
+        self.deleted.append(key)
+        getattr(self, web_disconnect._SESSIONS).pop(key)
+
+
+def _closed_at(minute: int) -> datetime:
+    return datetime(2026, 12, 1, 9, minute, tzinfo=UTC)
+
+
+def test_the_closed_sessions_beyond_the_limit_are_released_oldest_first():
+    manager = FakeManager({
+        "oldest": SimpleNamespace(expires_at=_closed_at(1)),
+        "middle": SimpleNamespace(expires_at=_closed_at(2)),
+        "newest": SimpleNamespace(expires_at=_closed_at(3)),
+        "connected": SimpleNamespace(expires_at=None),
+    })
+    released = asyncio.run(web_disconnect.evict_beyond(manager, 2))
+    assert released == ["oldest"]
+    assert manager.deleted == ["oldest"]
+    assert set(getattr(manager, web_disconnect._SESSIONS)) == {"middle", "newest", "connected"}
+
+
+def test_nothing_is_released_while_the_closed_sessions_fit_the_limit():
+    manager = FakeManager({
+        "a": SimpleNamespace(expires_at=_closed_at(1)),
+        "connected": SimpleNamespace(expires_at=None),
+    })
+    assert asyncio.run(web_disconnect.evict_beyond(manager, 1)) == []
+    assert manager.deleted == []
+
+
+def test_a_disconnect_past_the_limit_releases_the_oldest_closed_session(monkeypatch):
+    monkeypatch.setattr(web_disconnect, "MAX_RETAINED_SESSIONS", 2)
+    closed = iter(range(1, 10))
+
+    async def mark_disconnected(manager, session_id: str, timeout: int) -> None:
+        getattr(manager, web_disconnect._SESSIONS)[session_id].expires_at = _closed_at(next(closed))
+
+    disconnect = web_disconnect._keeping_the_most_recent(mark_disconnected)
+    manager = FakeManager({key: SimpleNamespace(expires_at=None) for key in ("a", "b", "c")})
+    for key in ("a", "b", "c"):
+        asyncio.run(disconnect(manager, key, 300))
+    assert manager.deleted == ["a"]
+    assert set(getattr(manager, web_disconnect._SESSIONS)) == {"b", "c"}
+
+
+def test_the_limit_is_eight_closed_sessions():
+    assert web_disconnect.MAX_RETAINED_SESSIONS == 8

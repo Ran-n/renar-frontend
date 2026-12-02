@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/01 20:00:00.000000
-Revised: 2026/11/25 10:52:58.826358
+Revised: 2026/11/30 01:17:38.922348
 
 List of the user's saved custom themes: apply / share (export) / delete,
 plus the import entry point (paste a share code or pick a .json file). One
@@ -19,6 +19,7 @@ is the same local save() fed a decoded payload instead of builder-UI state —
 there's no separate validation path for pasted-in content beyond the usual
 hex/shape checks the builder screen's own fields enforce.
 """
+# File-size reason: over 500 lines until its split, planned in BACKLOG.md B37, lands.
 
 import asyncio
 import base64
@@ -40,7 +41,7 @@ from branding.themes import (
     save_custom_theme,
 )
 from i18n import tr
-from views.ui import back_button, close_dialog, handle_401, loading_row, make_notifier
+from views.ui import api_error_message, back_button, close_dialog, handle_401, loading_row, make_notifier
 
 _log = logging.getLogger(__name__)
 _HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -609,12 +610,11 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            content.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
-        except Exception:
-            log_api_failure(_log, "custom themes page load failed")
-            content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+        except Exception as err:
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
         themes = await list_custom_themes()

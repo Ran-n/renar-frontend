@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/23 15:00:17.931999
-Revised: 2026/11/24 08:23:35.478369
+Revised: 2026/11/29 16:25:42.042949
 
 Load, in the background, everything the first visit to a screen would import.
 
@@ -17,7 +17,6 @@ import importlib
 import logging
 import sys
 import threading
-import time
 from collections.abc import Iterator
 from pathlib import Path
 from types import CodeType, ModuleType
@@ -40,6 +39,13 @@ _APP_DIR = Path(__file__).parent
 _FLET_NAMES = frozenset(ft.__all__)
 
 _started = threading.Lock()
+_stop = threading.Event()
+
+
+def stop() -> None:
+    """Quit: the load loop ends after the module it is on, instead of loading
+    every remaining screen before the process may exit."""
+    _stop.set()
 
 
 def load_screens(modules: list[str], frame_sets: tuple[str, ...]) -> None:
@@ -52,13 +58,16 @@ def load_screens(modules: list[str], frame_sets: tuple[str, ...]) -> None:
     branding.load_frame_sets(frame_sets)  # first: the loading screen shows one
     warmed: set[str] = set()
     for name in dict.fromkeys(modules):
+        if _stop.is_set():
+            _log.info("pre-loading stopped: the app is closing")
+            return
         try:
             importlib.import_module(name)
         except Exception:
             # the route's own import raises this again where the user sees it
             _log.warning("could not pre-import %s", name, exc_info=True)
         _warm_new_modules(warmed)
-        time.sleep(_PAUSE_S)
+        _stop.wait(_PAUSE_S)
     _log.info("%s: %d modules", DONE_MESSAGE, len(warmed))
 
 

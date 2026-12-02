@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 17:20:26.623708
-Revised: 2026/11/22 01:52:35.465056
+Revised: 2026/11/30 08:43:55.040261
 
 E2E coverage for Premium's custom poster/backdrop/episode-still pickers
 (views/title/image_pickers.py's `open_poster_picker`/`open_backdrop_picker`/
@@ -69,7 +69,7 @@ _PASSWORD = "IntegrationTest123!"
 # The picker's alternates come from TMDB over the network, and saving a pick is
 # a round trip of its own: fixed 2 s waits for both failed about one full-suite
 # run in two.
-_PICKER_LOAD_MS = 4000
+_PICKER_LOAD_MS = 8000  # TMDB tiles load over the network; 4 s clicked too early on a busy machine
 _SAVE_TIMEOUT_MS = 10000
 
 
@@ -213,7 +213,19 @@ def test_pick_alternate_episode_still_persists(page, live_web_with_tmdb, live_ba
 
     username = f"e2eimgs_{uuid.uuid4().hex[:8]}"
     _register_premium_and_login(page, live_web, live_backend, username)
+    item_id, auth_headers = _add_succession_and_open(page, live_backend, username)
 
+    before = httpx.get(f"{live_backend}/media/{item_id}/episodes", headers=auth_headers, timeout=10).json()
+    assert before["custom_stills"] == []
+
+    _open_episode_one(page)
+    after = _pick_second_still(page, live_backend, item_id, auth_headers)
+    stills = {(s["season"], s["episode"]) for s in after["custom_stills"]}
+    assert (1, 1) in stills, f"expected a custom still recorded for S01E01, got: {after['custom_stills']!r}"
+
+
+def _add_succession_and_open(page, live_backend, username):
+    """Add Succession from the TV Shows tab of Explore, then open its title page; returns (item_id, auth_headers)."""
     page.mouse.click(384, 745)  # Explore
     page.wait_for_timeout(1500)
     page.mouse.click(179, 152)  # TV Shows tab — Succession's first Explore result is unambiguously the show
@@ -235,10 +247,11 @@ def test_pick_alternate_episode_still_persists(page, live_web_with_tmdb, live_ba
     page.wait_for_timeout(1500)
     page.mouse.click(224, 490)  # only entry
     page.wait_for_timeout(8000)
+    return item_id, auth_headers
 
-    before = httpx.get(f"{live_backend}/media/{item_id}/episodes", headers=auth_headers, timeout=10).json()
-    assert before["custom_stills"] == []
 
+def _open_episode_one(page):
+    """Scroll to Episode 1 and open its episode page."""
     # Scroll to Episode 1 and open it — same sequence as test_e2e_episodes.py's
     # _scroll_to_episode1, re-verified 2026-09-05 (a cast/crew row shifted the
     # list down since the 09-03 discovery).
@@ -251,13 +264,14 @@ def test_pick_alternate_episode_still_persists(page, live_web_with_tmdb, live_ba
     page.mouse.click(300, 283)  # Episode 1's title text — opens the episode page
     page.wait_for_timeout(3000)
 
+
+def _pick_second_still(page, live_backend, item_id, auth_headers):
+    """Open the episode's still picker, pick the second still, and return the episodes once it is saved."""
     page.mouse.click(1242, 94)  # still edit button (same corner as the backdrop banner's)
     page.wait_for_timeout(_PICKER_LOAD_MS)
     page.mouse.click(654, 353)  # 2nd still tile (computed grid position — see module docstring)
-    after = _poll(
+    return _poll(
         page,
         lambda: httpx.get(f"{live_backend}/media/{item_id}/episodes", headers=auth_headers, timeout=10).json(),
         lambda data: any((s["season"], s["episode"]) == (1, 1) for s in data["custom_stills"]),
     )
-    stills = {(s["season"], s["episode"]) for s in after["custom_stills"]}
-    assert (1, 1) in stills, f"expected a custom still recorded for S01E01, got: {after['custom_stills']!r}"

@@ -2,11 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/11/14 11:59:52.567503
+Revised: 2026/11/30 01:17:56.092197
 
 Tests for share.py: the Flet-facing half of the Share feature.
-Network/PIL work is delegated to share_image.py (tested separately);
-here we verify that the right share_image.build_* function is called,
+Network/PIL work is delegated to the share_*.py modules (tested separately);
+here we verify that the right share_*.build_* function is called,
 that _do_share dispatches to the platform correctly, and that every
 error path notifies the user rather than silently failing.
 
@@ -16,9 +16,12 @@ so all branches execute in-process without a real Flet event loop.
 """
 
 import asyncio
+import dataclasses
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import share
+import share_comment_layout
+import share_title_cards
 
 
 def _make_page():
@@ -131,23 +134,25 @@ class TestShareTitleCard:
         with (
             patch.object(share, "tr", side_effect=_tr),
             patch.object(share, "make_notifier", return_value=notify),
-            patch.object(share.share_image, "build_title_card", return_value=fake_path) as mock_build,
+            patch.object(share.share_title_cards, "build_title_card", return_value=fake_path) as mock_build,
             patch.object(share.ft, "Share", return_value=mock_share_inst),
         ):
             share.share_title_card(
                 page,
                 api,
-                title="Blade Runner 2049",
-                poster_url=None,
-                backdrop_url=None,
-                year=2017,
-                rating=82,
-                rating_source="renar",
-                kind="Film",
+                share_title_cards.TitleCard(
+                    title="Blade Runner 2049",
+                    poster_url=None,
+                    backdrop_url=None,
+                    year=2017,
+                    rating=82,
+                    rating_source="renar",
+                    kind="Film",
+                ),
             )
 
         mock_build.assert_called_once()
-        call_kwargs = mock_build.call_args[1]
+        call_kwargs = dataclasses.asdict(mock_build.call_args.args[1])
         assert call_kwargs["title"] == "Blade Runner 2049"
         assert call_kwargs["kind"] == "Film"
         notify.assert_not_called()
@@ -160,14 +165,16 @@ class TestShareTitleCard:
         with (
             patch.object(share, "tr", side_effect=_tr),
             patch.object(share, "make_notifier", return_value=notify),
-            patch.object(share.share_image, "build_title_card", side_effect=RuntimeError("oom")),
+            patch.object(share.share_title_cards, "build_title_card", side_effect=RuntimeError("oom")),
             patch.object(share, "log_api_failure"),
         ):
             share.share_title_card(
                 page,
                 api,
-                title="Bad Film",
-                poster_url=None,
+                share_title_cards.TitleCard(
+                    title="Bad Film",
+                    poster_url=None,
+                ),
             )
 
         notify.assert_called_once()
@@ -188,29 +195,31 @@ class TestShareTitleCard:
         with (
             patch.object(share, "tr", side_effect=_tr),
             patch.object(share, "make_notifier", return_value=_fake_notify()),
-            patch.object(share.share_image, "build_title_card", return_value=fake_path) as mock_build,
+            patch.object(share.share_title_cards, "build_title_card", return_value=fake_path) as mock_build,
             patch.object(share.ft, "Share", return_value=mock_share_inst),
         ):
             share.share_title_card(
                 page,
                 api,
-                title="Pilot",
-                poster_url="http://x.com/p.jpg",
-                backdrop_url="http://x.com/b.jpg",
-                year=2020,
-                air_date="2020-09-01",
-                rating=90,
-                rating_source="renar",
-                kind="Episode",
-                show_name="My Show",
-                show_status=("Airing", False),
-                episode_label="1×01",
-                extra_meta=["Aired"],
-                status_ended=None,
-                episode_status_kind="aired",
+                share_title_cards.TitleCard(
+                    title="Pilot",
+                    poster_url="http://x.com/p.jpg",
+                    backdrop_url="http://x.com/b.jpg",
+                    year=2020,
+                    air_date="2020-09-01",
+                    rating=90,
+                    rating_source="renar",
+                    kind="Episode",
+                    show_name="My Show",
+                    show_status=("Airing", False),
+                    episode_label="1×01",
+                    extra_meta=["Aired"],
+                    show_ended=None,
+                    episode_status_kind="aired",
+                ),
             )
 
-        kw = mock_build.call_args[1]
+        kw = dataclasses.asdict(mock_build.call_args.args[1])
         assert kw["poster_url"] == "http://x.com/p.jpg"
         assert kw["episode_label"] == "1×01"
         assert kw["show_name"] == "My Show"
@@ -235,20 +244,22 @@ class TestShareSeasonCard:
         with (
             patch.object(share, "tr", side_effect=_tr),
             patch.object(share, "make_notifier", return_value=notify),
-            patch.object(share.share_image, "build_season_card", return_value=fake_path) as mock_build,
+            patch.object(share.share_title_cards, "build_season_card", return_value=fake_path) as mock_build,
             patch.object(share.ft, "Share", return_value=mock_share_inst),
         ):
             share.share_season_card(
                 page,
                 api,
-                season_label="Season",
-                show_title="Breaking Bad",
-                season_title="Season 3",
-                meta="13 episodes",
+                share_title_cards.SeasonCard(
+                    season_label="Season",
+                    show_title="Breaking Bad",
+                    season_title="Season 3",
+                    meta="13 episodes",
+                ),
             )
 
         mock_build.assert_called_once()
-        kw = mock_build.call_args[1]
+        kw = dataclasses.asdict(mock_build.call_args.args[1])
         assert kw["season_title"] == "Season 3"
         notify.assert_not_called()
 
@@ -260,15 +271,17 @@ class TestShareSeasonCard:
         with (
             patch.object(share, "tr", side_effect=_tr),
             patch.object(share, "make_notifier", return_value=notify),
-            patch.object(share.share_image, "build_season_card", side_effect=OSError("disk full")),
+            patch.object(share.share_title_cards, "build_season_card", side_effect=OSError("disk full")),
             patch.object(share, "log_api_failure"),
         ):
             share.share_season_card(
                 page,
                 api,
-                season_label="Season",
-                show_title="Some Show",
-                season_title="Season 1",
+                share_title_cards.SeasonCard(
+                    season_label="Season",
+                    show_title="Some Show",
+                    season_title="Season 1",
+                ),
             )
 
         notify.assert_called_once()
@@ -285,25 +298,27 @@ class TestShareSeasonCard:
         with (
             patch.object(share, "tr", side_effect=_tr),
             patch.object(share, "make_notifier", return_value=_fake_notify()),
-            patch.object(share.share_image, "build_season_card", return_value=fake_path) as mock_build,
+            patch.object(share.share_title_cards, "build_season_card", return_value=fake_path) as mock_build,
             patch.object(share.ft, "Share", return_value=mock_share_inst),
         ):
             share.share_season_card(
                 page,
                 api,
-                season_label="Temporada",
-                show_title="Mi Serie",
-                season_title="Temporada 2",
-                meta="10 episodios",
-                backdrop_url="http://x.com/bd.jpg",
-                poster_url="http://x.com/p.jpg",
-                extra_meta=["2024–2025"],
-                season_status_kind="aired",
-                rating=88,
-                show_status=("Ended", True),
+                share_title_cards.SeasonCard(
+                    season_label="Temporada",
+                    show_title="Mi Serie",
+                    season_title="Temporada 2",
+                    meta="10 episodios",
+                    backdrop_url="http://x.com/bd.jpg",
+                    poster_url="http://x.com/p.jpg",
+                    extra_meta=["2024–2025"],
+                    season_status_kind="aired",
+                    rating=88,
+                    show_status=("Ended", True),
+                ),
             )
 
-        kw = mock_build.call_args[1]
+        kw = dataclasses.asdict(mock_build.call_args.args[1])
         assert kw["season_status_kind"] == "aired"
         assert kw["show_status"] == ("Ended", True)
         assert kw["poster_url"] == "http://x.com/p.jpg"
@@ -327,22 +342,24 @@ class TestShareCommentCard:
         with (
             patch.object(share, "tr", side_effect=_tr),
             patch.object(share, "make_notifier", return_value=notify),
-            patch.object(share.share_image, "build_comment_card", return_value=fake_path) as mock_build,
+            patch.object(share.share_comment, "build_comment_card", return_value=fake_path) as mock_build,
             patch.object(share.ft, "Share", return_value=mock_share_inst),
         ):
             share.share_comment_card(
                 page,
                 api,
-                title="Blade Runner 2049",
-                poster_url=None,
-                comment_text="Stunning film.",
-                author_name="alice",
+                share_comment_layout.CommentCard(
+                    title="Blade Runner 2049",
+                    poster_url=None,
+                    comment_text="Stunning film.",
+                    author_name="alice",
+                ),
             )
 
         mock_build.assert_called_once()
-        kw = mock_build.call_args[1]
-        assert kw["comment_text"] == "Stunning film."
-        assert kw["author_name"] == "alice"
+        card = mock_build.call_args.args[1]
+        assert card.comment_text == "Stunning film."
+        assert card.author_name == "alice"
         notify.assert_not_called()
 
     def test_build_failure_notifies_error(self, tmp_path):
@@ -353,16 +370,18 @@ class TestShareCommentCard:
         with (
             patch.object(share, "tr", side_effect=_tr),
             patch.object(share, "make_notifier", return_value=notify),
-            patch.object(share.share_image, "build_comment_card", side_effect=ValueError("bad data")),
+            patch.object(share.share_comment, "build_comment_card", side_effect=ValueError("bad data")),
             patch.object(share, "log_api_failure"),
         ):
             share.share_comment_card(
                 page,
                 api,
-                title="Film",
-                poster_url=None,
-                comment_text="Text",
-                author_name="bob",
+                share_comment_layout.CommentCard(
+                    title="Film",
+                    poster_url=None,
+                    comment_text="Text",
+                    author_name="bob",
+                ),
             )
 
         notify.assert_called_once()
@@ -381,33 +400,35 @@ class TestShareCommentCard:
         with (
             patch.object(share, "tr", side_effect=_tr),
             patch.object(share, "make_notifier", return_value=_fake_notify()),
-            patch.object(share.share_image, "build_comment_card", return_value=fake_path) as mock_build,
+            patch.object(share.share_comment, "build_comment_card", return_value=fake_path) as mock_build,
             patch.object(share.ft, "Share", return_value=mock_share_inst),
         ):
             share.share_comment_card(
                 page,
                 api,
-                title="Episode Name",
-                poster_url="http://x.com/p.jpg",
-                comment_text="Great episode.",
-                author_name="carol",
-                author_avatar="http://x.com/av.jpg",
-                author_ring_color="#ff8019",
-                author_name_color="#88c070",
-                author_badge="premium",
-                author_seen=True,
-                author_rating=92,
-                created_at="Aug 28, 2026",
-                likes=100,
-                dislikes=2,
-                kind="Episode",
-                show_title="My Show",
-                episode_label="3×05",
+                share_comment_layout.CommentCard(
+                    title="Episode Name",
+                    poster_url="http://x.com/p.jpg",
+                    comment_text="Great episode.",
+                    author_name="carol",
+                    author_avatar="http://x.com/av.jpg",
+                    author_ring_color="#ff8019",
+                    author_name_color="#88c070",
+                    author_badge="premium",
+                    author_seen=True,
+                    author_rating=92,
+                    created_at="Aug 28, 2026",
+                    likes=100,
+                    dislikes=2,
+                    kind="Episode",
+                    show_title="My Show",
+                    episode_label="3×05",
+                ),
             )
 
-        kw = mock_build.call_args[1]
-        assert kw["author_badge"] == "premium"
-        assert kw["author_rating"] == 92
-        assert kw["episode_label"] == "3×05"
-        assert kw["show_title"] == "My Show"
-        assert kw["likes"] == 100
+        card = mock_build.call_args.args[1]
+        assert card.author_badge == "premium"
+        assert card.author_rating == 92
+        assert card.episode_label == "3×05"
+        assert card.show_title == "My Show"
+        assert card.likes == 100

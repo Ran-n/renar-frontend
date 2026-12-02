@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/16 09:21:34.634563
-Revised: 2026/11/25 11:34:46.133693
+Revised: 2026/11/30 08:43:34.959078
 
 First-login welcome tour: a handful of steps introducing the app's main
 sections, shown once (has_seen_welcome flips server-side so it doesn't
@@ -20,32 +20,60 @@ only way in this framework to actually darken it. Tapping the revealed
 chrome advances the tour instead of navigating for real, so the walkthrough
 stays in control of pacing.
 """
+# File-size reason: functions over the clean-code limits (`_steps`, `_mock_bottom_tabs`, `welcome_view`, `item`
+# (bool flag `selected`), `render`) until the split planned in BACKLOG.md B39 lands.
 
 import logging
 
 import flet as ft
 
 from api_client import ApiClient, log_api_failure
-from branding import animated_logo, logo
-from branding.themes import GRUVBOX
+from api_params import ProfileUpdate
+from branding import animated_logo, drawing_logo, logo
 from i18n import tr
 from views.nav import destinations
 from views.ui import navigate_safe, run_action
 
 _log = logging.getLogger(__name__)
 
-# Onboarding always looks like Gruvbox dark (the app's own default theme),
-# regardless of whatever theme the account is actually set to — a first-run
-# tour shouldn't shift look depending on a preference that hasn't been
-# chosen yet. Colors are the same palette themes.py uses for the real
-# gruvbox theme, not a separate invented set.
-_GB_BG0 = GRUVBOX["bg0"]
-_GB_BG1 = GRUVBOX["bg1"]
-_GB_BG2 = GRUVBOX["bg2"]
-_GB_FG = GRUVBOX["fg"]
-_GB_FG_DIM = GRUVBOX["fg_dim"]
-_GB_YELLOW = GRUVBOX["yellow"]
-_GB_ORANGE = GRUVBOX["orange"]
+# The tour's colours are theme roles, so they show the look of the theme in use: the device's look until a theme is
+# chosen (themes.match_signed_out_theme, Session.ONBOARDING), the chosen theme after that. Text sits only on the
+# surfaces, never on the accent. The accent is the primary container: its on-colour pair reaches 4.5:1 in both Gruvbox
+# looks (the primary itself gives 3.3:1 for the on-primary text in Gruvbox light), so the Next button and the selected
+# tab keep their text and icon readable. Dim is for icons and the inactive dots only (3:1), never for text.
+_ROLE_BG = ft.Colors.SURFACE
+_ROLE_PANEL = ft.Colors.SURFACE_CONTAINER_HIGH
+_ROLE_TEXT = ft.Colors.ON_SURFACE
+_ROLE_TEXT_DIM = ft.Colors.ON_SURFACE_VARIANT
+_ROLE_ACCENT = ft.Colors.PRIMARY_CONTAINER
+_ROLE_ON_ACCENT = ft.Colors.ON_PRIMARY_CONTAINER
+
+
+def _accent_button_style() -> ft.ButtonStyle:
+    """The filled accent button, with a disabled state that looks disabled: a flat colour would paint the same in
+    every state (see branding.primary_button)."""
+    return ft.ButtonStyle(
+        bgcolor={
+            ft.ControlState.DISABLED: ft.Colors.with_opacity(0.12, _ROLE_TEXT),
+            ft.ControlState.DEFAULT: _ROLE_ACCENT,
+        },
+        color={
+            ft.ControlState.DISABLED: ft.Colors.with_opacity(0.38, _ROLE_TEXT),
+            ft.ControlState.DEFAULT: _ROLE_ON_ACCENT,
+        },
+    )
+
+
+def _text_button_style() -> ft.ButtonStyle:
+    """A text button in the text colour (not the primary, which a user can pick too light to read on the surface),
+    greyed out while disabled."""
+    return ft.ButtonStyle(
+        color={
+            ft.ControlState.DISABLED: ft.Colors.with_opacity(0.38, _ROLE_TEXT),
+            ft.ControlState.DEFAULT: _ROLE_TEXT,
+        },
+    )
+
 
 # Real per-tab AppBar titles, exactly as each view sets them (library_view.py,
 # explore_view.py, upcoming_view.py, stats_view.py, profile_view.py) — Library
@@ -138,10 +166,10 @@ def _mock_top_bar(page: ft.Page, title: str, on_tap) -> ft.Container:
             ft.Container(width=8),
             logo_box,
             ft.Container(width=12),
-            ft.Text(title, size=18, color=_GB_FG),
+            ft.Text(title, size=18, color=_ROLE_TEXT),
         ]),
         height=_TOP_BAR_HEIGHT,
-        bgcolor=_GB_BG1,
+        bgcolor=_ROLE_PANEL,
         alignment=ft.Alignment.CENTER_LEFT,
         top=0,
         left=0,
@@ -161,18 +189,18 @@ def _mock_bottom_tabs(selected_index: int, _, on_tap) -> ft.Container:
                         content=ft.Icon(
                             selected_icon if selected else icon,
                             size=22,
-                            color=_GB_BG0 if selected else _GB_FG_DIM,
+                            color=_ROLE_ON_ACCENT if selected else _ROLE_TEXT_DIM,
                         ),
                         width=44,
                         height=30,
                         border_radius=15,
-                        bgcolor=_GB_YELLOW if selected else None,
+                        bgcolor=_ROLE_ACCENT if selected else None,
                         alignment=ft.Alignment.CENTER,
                     ),
                     ft.Text(
                         label,
                         size=11,
-                        color=_GB_YELLOW if selected else _GB_FG_DIM,
+                        color=_ROLE_TEXT,
                         weight=ft.FontWeight.W_700 if selected else ft.FontWeight.W_400,
                     ),
                 ],
@@ -195,7 +223,7 @@ def _mock_bottom_tabs(selected_index: int, _, on_tap) -> ft.Container:
             alignment=ft.MainAxisAlignment.SPACE_EVENLY,
         ),
         height=_BOTTOM_BAR_HEIGHT,
-        bgcolor=_GB_BG1,
+        bgcolor=_ROLE_PANEL,
         padding=ft.Padding(top=10, bottom=14, left=4, right=4),
         bottom=0,
         left=0,
@@ -211,8 +239,8 @@ def _mock_home_bottom_bar(_, on_tap) -> ft.Container:
         return ft.Container(
             content=ft.Column(
                 [
-                    ft.Icon(icon, size=22, color=_GB_FG_DIM),
-                    ft.Text(label, size=11, color=_GB_FG_DIM),
+                    ft.Icon(icon, size=22, color=_ROLE_TEXT_DIM),
+                    ft.Text(label, size=11, color=_ROLE_TEXT),
                 ],
                 spacing=3,
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -230,7 +258,7 @@ def _mock_home_bottom_bar(_, on_tap) -> ft.Container:
             alignment=ft.MainAxisAlignment.SPACE_EVENLY,
         ),
         height=_BOTTOM_BAR_HEIGHT,
-        bgcolor=_GB_BG1,
+        bgcolor=_ROLE_PANEL,
         padding=ft.Padding(top=10, bottom=14, left=4, right=4),
         bottom=0,
         left=0,
@@ -251,15 +279,14 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
     steps = _steps(_)
     state = {"index": 0, "home_on_launch": True, "busy": False}
 
-    intro_logo = ft.Container(content=animated_logo(96, page=page), alignment=ft.Alignment.CENTER, height=0)
-    hint_text = ft.Text(size=12, color=_GB_FG_DIM, text_align=ft.TextAlign.CENTER)
-    title_text = ft.Text(size=24, weight=ft.FontWeight.BOLD, color=_GB_FG, text_align=ft.TextAlign.CENTER)
-    desc_text = ft.Text(size=14, color=_GB_FG_DIM, text_align=ft.TextAlign.CENTER)
+    intro_logo = ft.Container(content=drawing_logo(96, page=page), alignment=ft.Alignment.CENTER, height=0)
+    hint_text = ft.Text(size=12, color=_ROLE_TEXT, text_align=ft.TextAlign.CENTER)
+    title_text = ft.Text(size=24, weight=ft.FontWeight.BOLD, color=_ROLE_TEXT, text_align=ft.TextAlign.CENTER)
+    desc_text = ft.Text(size=14, color=_ROLE_TEXT, text_align=ft.TextAlign.CENTER)
     dots = ft.Row(alignment=ft.MainAxisAlignment.CENTER, spacing=8)
-    prev_button = ft.TextButton(_("Previous"), style=ft.ButtonStyle(color=_GB_ORANGE))
-    skip_button = ft.TextButton(_("Skip"), style=ft.ButtonStyle(color=_GB_ORANGE))
-    next_button = ft.FilledButton(style=ft.ButtonStyle(bgcolor=_GB_YELLOW, color=_GB_BG0))
-    loading_ring = animated_logo(20, page=page)
+    prev_button = ft.TextButton(_("Previous"), style=_text_button_style())
+    skip_button = ft.TextButton(_("Skip"), style=_text_button_style())
+    next_button = ft.FilledButton(style=_accent_button_style())
 
     # A single Stack is the whole View body (no view.appbar/navigation_bar):
     # chrome_layer holds our own mock top/bottom bars, spotlight_layer is the
@@ -311,7 +338,7 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
             render()
 
     def _set_spotlight(target_xy: tuple[float, float] | None):
-        """Fully opaque Gruvbox bg0 on every step outside the hole — nothing
+        """Fully opaque theme surface (_ROLE_BG) on every step outside the hole — nothing
         of the real chrome should be visible except through the hole itself,
         so this is 100% opaque, not a translucent scrim (that let the mock
         bars' unselected icons/labels ghost through). `target_xy=None` (the
@@ -319,7 +346,7 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
         spotlight_layer.visible = True
         page_w = page.width or _DEFAULT_PAGE_SIZE[0]
         page_h = page.height or _DEFAULT_PAGE_SIZE[1]
-        bg = _GB_BG0
+        bg = _ROLE_BG
         if target_xy is None:
             spotlight_layer.gradient = None
             spotlight_layer.bgcolor = bg
@@ -341,7 +368,6 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
         # (including the intro) — only the chrome and the spotlight's target
         # move, so the tour never visually "jumps" between steps.
         content_layer.padding = ft.Padding(top=_TOP_BAR_HEIGHT + 16, bottom=_BOTTOM_BAR_HEIGHT + 16, left=24, right=24)
-        dim_dot = _GB_BG2
         if kind == "intro":
             chrome_layer.controls = []
             intro_logo.height = 96
@@ -349,7 +375,7 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
             _set_spotlight(None)
         elif kind == "home":
             intro_logo.height = 0
-            chrome_layer.controls = [_mock_top_bar(page, _("Home"), None), _mock_home_bottom_bar(_, go_next)]
+            chrome_layer.controls = [_mock_top_bar(page, _("Home"), go_next), _mock_home_bottom_bar(_, go_next)]
             hint_text.value = _("Tap the highlighted logo above to continue")
             _set_spotlight((32, _TOP_BAR_HEIGHT / 2))
         else:
@@ -369,14 +395,17 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
                 width=8,
                 height=8,
                 border_radius=4,
-                bgcolor=_GB_YELLOW if i == state["index"] else dim_dot,
+                bgcolor=_ROLE_TEXT if i == state["index"] else _ROLE_TEXT_DIM,
             )
             for i in range(len(steps))
         ]
         last = state["index"] == len(steps) - 1
         prev_button.visible = state["index"] > 0
         skip_button.visible = not last
-        next_button.content = loading_ring if state["busy"] else ft.Text(_("Get Started") if last else _("Next"))
+        # built here, not once: a spinner made under the look before a switch would keep that look
+        next_button.content = (
+            animated_logo(20, page=page) if state["busy"] else ft.Text(_("Get Started") if last else _("Next"))
+        )
         next_button.disabled = state["busy"]
         prev_button.disabled = state["busy"]
         skip_button.disabled = state["busy"]
@@ -392,15 +421,16 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
             state["busy"] = False
             navigate_safe(page, "/home" if state["home_on_launch"] else "/library")
 
-        def on_error(_msg: str):
-            # best-effort: don't strand the user on the tour if the sync fails
+        def on_error(msg: str):
+            # best-effort: don't strand the user on the tour if the sync fails, but record why it was not saved
+            _log.warning("welcome tour: could not save has_seen_welcome, leaving the tour anyway: %s", msg)
             state["busy"] = False
             navigate_safe(page, "/home" if state["home_on_launch"] else "/library")
 
         run_action(
             page,
             api,
-            lambda: api.update_profile(has_seen_welcome=True),
+            lambda: api.update_profile(ProfileUpdate(has_seen_welcome=True)),
             on_error=on_error,
             unreachable_msg=_("Cannot reach server"),
             on_success=on_success,

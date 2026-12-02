@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:29:05.040294
-Revised: 2026/11/25 10:52:59.091511
+Revised: 2026/11/30 03:36:23.529090
 
 Blocking a user: the confirmation dialog, the API call, the snackbar and
 the error handling, in one place so the profile, comment and review screens
@@ -12,6 +12,8 @@ A confirmation is asked (unlike follow or report) because a block is the one
 social action with side effects the user can't see coming: it silently ends
 the follows in both directions, and undoing it doesn't bring them back.
 """
+# File-size reason: functions over the clean-code limits (`confirm_block` (5 params)) until the split planned in
+# BACKLOG.md B61 lands.
 
 from collections.abc import Callable
 

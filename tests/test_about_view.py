@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/08/28 16:45:48.747545
+Revised: 2026/11/30 07:03:06.234637
 
 Tests for views/profile/about_view.py.
 """
@@ -93,21 +93,39 @@ class TestAboutViewConstruction:
         assert isinstance(footer.content, ft.Text)
         assert "journey" in footer.content.value
 
-    @pytest.mark.xfail(
-        reason="on_content_scroll reads hero_ref.current / appbar_brand_ref.current which are "
-        "None without a Flutter renderer — refs are only resolved when the widget is actually mounted."
-    )
     def test_on_content_scroll_updates_refs(self):
+        """Halfway down the collapse range the hero is half faded and 6% smaller,
+        and the app bar brand is half shown."""
         view = about_view(fake_page(), make_api())
         content = view.controls[0]
-        e = SimpleNamespace(pixels=45.0)
-        content.on_scroll(e)
-
-    def test_on_content_scroll_full_body_with_update_patched(self):
-        """Cover lines 181-182 (appbar_brand_ref path) by patching ft.Control.update
-        so that hero_ref.current.update() doesn't raise before reaching appbar lines."""
-        view = about_view(fake_page(), make_api())
-        content = view.controls[0]
-        e = SimpleNamespace(pixels=45.0)
+        hero = content.controls[0]
+        brand = view.appbar.title
         with patch.object(ft.Control, "update", lambda self, *a, **k: None):
-            content.on_scroll(e)  # must not crash; both ref branches now fully executed
+            content.on_scroll(SimpleNamespace(pixels=45.0))
+        assert hero.opacity == pytest.approx(0.5)
+        assert hero.scale == pytest.approx(0.94)
+        assert brand.opacity == pytest.approx(0.5)
+
+    def test_on_content_scroll_clamps_at_the_collapsed_end(self):
+        """Past the collapse range the hero is gone and the brand is fully shown."""
+        view = about_view(fake_page(), make_api())
+        content = view.controls[0]
+        hero = content.controls[0]
+        brand = view.appbar.title
+        with patch.object(ft.Control, "update", lambda self, *a, **k: None):
+            content.on_scroll(SimpleNamespace(pixels=10_000.0))
+        assert hero.opacity == 0
+        assert hero.scale == pytest.approx(0.88)
+        assert brand.opacity == 1
+
+    def test_on_content_scroll_back_at_the_top_restores_the_hero(self):
+        view = about_view(fake_page(), make_api())
+        content = view.controls[0]
+        hero = content.controls[0]
+        brand = view.appbar.title
+        with patch.object(ft.Control, "update", lambda self, *a, **k: None):
+            content.on_scroll(SimpleNamespace(pixels=10_000.0))
+            content.on_scroll(SimpleNamespace(pixels=0.0))
+        assert hero.opacity == 1
+        assert hero.scale == 1
+        assert brand.opacity == 0

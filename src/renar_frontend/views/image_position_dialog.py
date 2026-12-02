@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 00:00:00.000000
-Revised: 2026/11/25 10:52:58.559131
+Revised: 2026/11/30 03:36:19.328072
 
 Position picker: lets the user drag an oversized image within a fixed-aspect
 frame before it's uploaded, so they choose what part survives the server's
@@ -16,6 +16,8 @@ region of the original image is visible. That fraction is uploaded alongside
 the bytes and the backend crops it with Pillow, which it
 already depends on for thumbnailing.
 """
+# File-size reason: functions over the clean-code limits (`_compute_crop` (7 params), `open_position_dialog` and
+# `_open_dialog` (7 params, bool flags)) until the split planned in BACKLOG.md B62 lands.
 
 import base64
 from collections.abc import Callable

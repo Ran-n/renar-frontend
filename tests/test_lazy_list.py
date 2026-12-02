@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:04:39.895120
-Revised: 2026/11/25 09:21:21.764341
+Revised: 2026/11/30 06:54:14.370278
 
 Tests for views/lazy_list.py's row/grid padding math: how many filler
 cells a partial row needs, how many columns a GridView is currently
 rendering, and how the end-of-list tile gets centered.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
 import concurrent.futures

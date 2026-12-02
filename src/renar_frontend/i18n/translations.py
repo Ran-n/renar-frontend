@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/11/25 15:34:13.519856
+Revised: 2026/12/01 11:00:37.416110
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -14,6 +14,8 @@ changes to something other than English. When adding or renaming a
 user-facing string, add/rename it in EVERY table below (EN included, via
 the other tables' keys — see EN's definition).
 """
+# File-size reason: over 500 lines because it is one flat string table, one row per UI string
+# in every locale. Recorded as the translations-table exception in BACKLOG.md B45.
 
 GL = {
     "That file is empty": "Ese ficheiro está baleiro",
@@ -354,7 +356,6 @@ GL = {
     "Cast & crew": "Reparto e equipo",
     "Director": "Director",
     "Creator": "Creador",
-    "Created by": "Creada por",
     "Comments": "Comentarios",
     "{eps}/{total} episodes · {pct}%": "{eps}/{total} episodios · {pct}%",
     "Could not load this title": "Non se puido cargar este título",
@@ -392,7 +393,10 @@ GL = {
     "Unfollow": "Deixar de seguir",
     "No users found": "Non se atoparon usuarios",
     "You are not following anyone yet": "Aínda non segues a ninguén",
-    "{eps}{total} eps": "{eps}{total} ep.",
+    "{eps}/{total} eps": "{eps}/{total} ep.",
+    "{eps} eps": "{eps} ep.",
+    "TV Show · Episode grades": "Serie · Notas dos episodios",
+    "TV Show · Season": "Serie · Tempada",
     # user profile
     "{followers} followers · {following} following · {items} saved": (
         "{followers} seguidores · {following} seguindo · {items} gardados"
@@ -402,7 +406,6 @@ GL = {
     # comments
     "Write a comment…": "Escribe un comentario…",
     # episode grade grid
-    "Episode grades": "Notas dos episodios",
     "Share episode grades": "Compartir as notas dos episodios",
     "My grades": "As miñas notas",
     "Renar average": "Media de Renar",
@@ -438,6 +441,7 @@ GL = {
     "Oldest first": "Máis antigos primeiro",
     # month abbreviations (media_labels.format_date)
     "Jan": "xan",
+    "{day} {month} {year}": "{day} {month} {year}",
     "Feb": "feb",
     "Mar": "mar",
     "Apr": "abr",
@@ -450,6 +454,7 @@ GL = {
     "Nov": "nov",
     "Dec": "dec",
     "Could not load comments": "Non se puideron cargar os comentarios",
+    "Load more comments": "Cargar máis comentarios",
     "No comments yet — be the first!": "Aínda non hai comentarios — sé o primeiro!",
     "Reply": "Responder",
     "Write a reply…": "Escribe unha resposta…",
@@ -492,7 +497,6 @@ GL = {
     "Session": "Sesión",
     "Sign out": "Pechar sesión",
     "About": "Acerca de",
-    "App version": "Versión da app",
     "Server version": "Versión do servidor",
     # in-app update (Profile → App version)
     "{current} · {latest} available": "{current} · {latest} dispoñible",
@@ -1057,6 +1061,50 @@ GL = {
     "Unrated": "Sen valorar",
     "Could not load rating history": "Non se puido cargar o historial de valoracións",
     "Could not save rating — please try again.": "Non se puido gardar a valoración — inténtao de novo.",
+    "Something went wrong": "Algo saíu mal",
+    "Your session has ended. Please try again.": "A túa sesión rematou. Téntao de novo.",
+    "{version} · build {build} · {channel}": "{version} · compilación {build} · {channel}",
+    "The server returned an error (HTTP {status}). Please try again.": (
+        "O servidor devolveu un erro (HTTP {status}). Téntao de novo."
+    ),
+    "Connection lost, retrying…": "Conexión perdida, reintentando…",
+    "Could not load seasons {seasons} to check earlier episodes. Try again.": (
+        "Non se puideron cargar as tempadas {seasons} para revisar os episodios anteriores. Téntao de novo."
+    ),
+    "This item couldn't be shown": "Este elemento non se puido mostrar",
+    "Couldn't load more — tap to retry": "Non se puido cargar máis — toca para reintentar",
+    # Profile → About: build, licenses and links
+    "Made by Breren": "Feito por Breren",
+    "Third-party licenses": "Licenzas de terceiros",
+    "Report a problem": "Informar dun problema",
+    "Every package in the app, with its license": "Cada paquete da app coa súa licenza",
+    "License": "Licenza",
+    "App code (Python)": "Código da app (Python)",
+    "Engine and plugins (Flutter/Dart)": "Motor e complementos (Flutter/Dart)",
+    "Could not load the license text.": "Non se puido cargar o texto da licenza.",
+    "Unknown": "Descoñecida",
+    "Sideloaded APK": "APK instalado a man",
+    "Google Play": "Google Play",
+    "Web": "Web",
+    "Built from source": "Compilado desde o código",
+    # when something was watched (item 52)
+    "Watched {moment}": "Visto o {moment}",
+    "Add the date you watched it": "Engade a data na que o viches",
+    "Change the date": "Cambiar a data",
+    "That moment hasn't come yet": "Ese momento aínda non chegou",
+    "Could not change the date — please try again.": "Non se puido cambiar a data — inténtao de novo.",
+    # where something was watched (item 53)
+    "Where?": "Onde?",
+    "Cinema": "Cine",
+    "TV": "TV",
+    "Disc": "Disco",
+    "File": "Ficheiro",
+    "Other": "Outro",
+    "Streaming": "Streaming",
+    "Where you watched it": "Onde o viches",
+    "Search services": "Buscar servizos",
+    "Could not load the services": "Non se puideron cargar os servizos",
+    "Could not save where you watched it — please try again.": "Non se puido gardar onde o viches — inténtao de novo.",
 }
 
 PT = {
@@ -1394,7 +1442,6 @@ PT = {
     "Cast & crew": "Elenco e equipa",
     "Director": "Diretor",
     "Creator": "Criador",
-    "Created by": "Criado por",
     "Comments": "Comentários",
     "{eps}/{total} episodes · {pct}%": "{eps}/{total} episódios · {pct}%",
     "Could not load this title": "Não foi possível carregar este título",
@@ -1432,7 +1479,10 @@ PT = {
     "Unfollow": "Deixar de seguir",
     "No users found": "Nenhum utilizador encontrado",
     "You are not following anyone yet": "Ainda não segue ninguém",
-    "{eps}{total} eps": "{eps}{total} ep.",
+    "{eps}/{total} eps": "{eps}/{total} ep.",
+    "{eps} eps": "{eps} ep.",
+    "TV Show · Episode grades": "Série · Notas dos episódios",
+    "TV Show · Season": "Série · Temporada",
     # user profile
     "{followers} followers · {following} following · {items} saved": (
         "{followers} seguidores · {following} a seguir · {items} guardados"
@@ -1442,7 +1492,6 @@ PT = {
     # comments
     "Write a comment…": "Escreva um comentário…",
     # episode grade grid
-    "Episode grades": "Notas dos episódios",
     "Share episode grades": "Partilhar as notas dos episódios",
     "My grades": "As minhas notas",
     "Renar average": "Média do Renar",
@@ -1480,6 +1529,7 @@ PT = {
     "Oldest first": "Mais antigos primeiro",
     # month abbreviations (media_labels.format_date)
     "Jan": "jan",
+    "{day} {month} {year}": "{day} {month} {year}",
     "Feb": "fev",
     "Mar": "mar",
     "Apr": "abr",
@@ -1492,6 +1542,7 @@ PT = {
     "Nov": "nov",
     "Dec": "dez",
     "Could not load comments": "Não foi possível carregar os comentários",
+    "Load more comments": "Carregar mais comentários",
     "No comments yet — be the first!": "Ainda não há comentários — seja o primeiro!",
     "Reply": "Responder",
     "Write a reply…": "Escreva uma resposta…",
@@ -1534,7 +1585,6 @@ PT = {
     "Session": "Sessão",
     "Sign out": "Terminar sessão",
     "About": "Sobre",
-    "App version": "Versão da app",
     "Server version": "Versão do servidor",
     # in-app update (Profile → App version)
     "{current} · {latest} available": "{current} · {latest} disponível",
@@ -2102,6 +2152,50 @@ PT = {
     "Unrated": "Sem classificação",
     "Could not load rating history": "Não foi possível carregar o histórico de classificações",
     "Could not save rating — please try again.": "Não foi possível guardar a classificação — tente novamente.",
+    "Something went wrong": "Algo correu mal",
+    "Your session has ended. Please try again.": "A sua sessão terminou. Tente novamente.",
+    "{version} · build {build} · {channel}": "{version} · compilação {build} · {channel}",
+    "The server returned an error (HTTP {status}). Please try again.": (
+        "O servidor devolveu um erro (HTTP {status}). Tente novamente."
+    ),
+    "Connection lost, retrying…": "Ligação perdida, a tentar de novo…",
+    "Could not load seasons {seasons} to check earlier episodes. Try again.": (
+        "Não foi possível carregar as temporadas {seasons} para verificar os episódios anteriores. Tente novamente."
+    ),
+    "This item couldn't be shown": "Este item não pôde ser mostrado",
+    "Couldn't load more — tap to retry": "Não foi possível carregar mais — toque para tentar de novo",
+    # Profile → About: build, licenses and links
+    "Made by Breren": "Feito por Breren",
+    "Third-party licenses": "Licenças de terceiros",
+    "Report a problem": "Reportar um problema",
+    "Every package in the app, with its license": "Cada pacote da app com a sua licença",
+    "License": "Licença",
+    "App code (Python)": "Código da app (Python)",
+    "Engine and plugins (Flutter/Dart)": "Motor e extensões (Flutter/Dart)",
+    "Could not load the license text.": "Não foi possível carregar o texto da licença.",
+    "Unknown": "Desconhecida",
+    "Sideloaded APK": "APK instalado à mão",
+    "Google Play": "Google Play",
+    "Web": "Web",
+    "Built from source": "Compilado a partir do código",
+    # when something was watched (item 52)
+    "Watched {moment}": "Visto a {moment}",
+    "Add the date you watched it": "Adicione a data em que o viu",
+    "Change the date": "Alterar a data",
+    "That moment hasn't come yet": "Esse momento ainda não chegou",
+    "Could not change the date — please try again.": "Não foi possível alterar a data — tente novamente.",
+    # where something was watched (item 53)
+    "Where?": "Onde?",
+    "Cinema": "Cinema",
+    "TV": "TV",
+    "Disc": "Disco",
+    "File": "Ficheiro",
+    "Other": "Outro",
+    "Streaming": "Streaming",
+    "Where you watched it": "Onde o viu",
+    "Search services": "Procurar serviços",
+    "Could not load the services": "Não foi possível carregar os serviços",
+    "Could not save where you watched it — please try again.": "Não foi possível guardar onde o viu — tente novamente.",
 }
 
 ES = {
@@ -2445,7 +2539,6 @@ ES = {
     "Cast & crew": "Reparto y equipo",
     "Director": "Director",
     "Creator": "Creador",
-    "Created by": "Creada por",
     "Comments": "Comentarios",
     "{eps}/{total} episodes · {pct}%": "{eps}/{total} episodios · {pct}%",
     "Could not load this title": "No se pudo cargar este título",
@@ -2483,7 +2576,10 @@ ES = {
     "Unfollow": "Dejar de seguir",
     "No users found": "No se encontraron usuarios",
     "You are not following anyone yet": "Aún no sigues a nadie",
-    "{eps}{total} eps": "{eps}{total} ep.",
+    "{eps}/{total} eps": "{eps}/{total} ep.",
+    "{eps} eps": "{eps} ep.",
+    "TV Show · Episode grades": "Serie · Notas de los episodios",
+    "TV Show · Season": "Serie · Temporada",
     # user profile
     "{followers} followers · {following} following · {items} saved": (
         "{followers} seguidores · {following} siguiendo · {items} guardados"
@@ -2493,7 +2589,6 @@ ES = {
     # comments
     "Write a comment…": "Escribe un comentario…",
     # episode grade grid
-    "Episode grades": "Notas de los episodios",
     "Share episode grades": "Compartir las notas de los episodios",
     "My grades": "Mis notas",
     "Renar average": "Media de Renar",
@@ -2529,6 +2624,7 @@ ES = {
     "Oldest first": "Más antiguos primero",
     # month abbreviations (media_labels.format_date)
     "Jan": "ene",
+    "{day} {month} {year}": "{day} {month} {year}",
     "Feb": "feb",
     "Mar": "mar",
     "Apr": "abr",
@@ -2541,6 +2637,7 @@ ES = {
     "Nov": "nov",
     "Dec": "dic",
     "Could not load comments": "No se pudieron cargar los comentarios",
+    "Load more comments": "Cargar más comentarios",
     "No comments yet — be the first!": "Aún no hay comentarios — ¡sé el primero!",
     "Reply": "Responder",
     "Write a reply…": "Escribe una respuesta…",
@@ -2583,7 +2680,6 @@ ES = {
     "Session": "Sesión",
     "Sign out": "Cerrar sesión",
     "About": "Acerca de",
-    "App version": "Versión de la app",
     "Server version": "Versión del servidor",
     # in-app update (Profile → App version)
     "{current} · {latest} available": "{current} · {latest} disponible",
@@ -3155,6 +3251,52 @@ ES = {
     "Unrated": "Sin valorar",
     "Could not load rating history": "No se pudo cargar el historial de valoraciones",
     "Could not save rating — please try again.": "No se pudo guardar la valoración — inténtalo de nuevo.",
+    "Something went wrong": "Algo salió mal",
+    "Your session has ended. Please try again.": "Tu sesión ha terminado. Inténtalo de nuevo.",
+    "{version} · build {build} · {channel}": "{version} · compilación {build} · {channel}",
+    "The server returned an error (HTTP {status}). Please try again.": (
+        "El servidor devolvió un error (HTTP {status}). Inténtalo de nuevo."
+    ),
+    "Connection lost, retrying…": "Conexión perdida, reintentando…",
+    "Could not load seasons {seasons} to check earlier episodes. Try again.": (
+        "No se pudieron cargar las temporadas {seasons} para revisar los episodios anteriores. Inténtalo de nuevo."
+    ),
+    "This item couldn't be shown": "No se pudo mostrar este elemento",
+    "Couldn't load more — tap to retry": "No se pudo cargar más — toca para reintentar",
+    # Profile → About: build, licenses and links
+    "Made by Breren": "Hecho por Breren",
+    "Third-party licenses": "Licencias de terceros",
+    "Report a problem": "Informar de un problema",
+    "Every package in the app, with its license": "Cada paquete de la app con su licencia",
+    "License": "Licencia",
+    "App code (Python)": "Código de la app (Python)",
+    "Engine and plugins (Flutter/Dart)": "Motor y complementos (Flutter/Dart)",
+    "Could not load the license text.": "No se pudo cargar el texto de la licencia.",
+    "Unknown": "Desconocida",
+    "Sideloaded APK": "APK instalado a mano",
+    "Google Play": "Google Play",
+    "Web": "Web",
+    "Built from source": "Compilado desde el código",
+    # when something was watched (item 52)
+    "Watched {moment}": "Visto el {moment}",
+    "Add the date you watched it": "Añade la fecha en que lo viste",
+    "Change the date": "Cambiar la fecha",
+    "That moment hasn't come yet": "Ese momento aún no ha llegado",
+    "Could not change the date — please try again.": "No se pudo cambiar la fecha — inténtalo de nuevo.",
+    # where something was watched (item 53)
+    "Where?": "¿Dónde?",
+    "Cinema": "Cine",
+    "TV": "TV",
+    "Disc": "Disco",
+    "File": "Archivo",
+    "Other": "Otro",
+    "Streaming": "Streaming",
+    "Where you watched it": "Dónde lo viste",
+    "Search services": "Buscar servicios",
+    "Could not load the services": "No se pudieron cargar los servicios",
+    "Could not save where you watched it — please try again.": (
+        "No se pudo guardar dónde lo viste — inténtalo de nuevo."
+    ),
 }
 
 EO = {
@@ -3489,7 +3631,6 @@ EO = {
     "Cast & crew": "Aktoraro kaj skipo",
     "Director": "Reĝisoro",
     "Creator": "Kreinto",
-    "Created by": "Kreita de",
     "Comments": "Komentoj",
     "{eps}/{total} episodes · {pct}%": "{eps}/{total} epizodoj · {pct}%",
     "Could not load this title": "Ne eblis ŝargi ĉi tiun titolon",
@@ -3527,7 +3668,10 @@ EO = {
     "Unfollow": "Ĉesi sekvi",
     "No users found": "Neniu uzanto trovita",
     "You are not following anyone yet": "Vi ankoraŭ sekvas neniun",
-    "{eps}{total} eps": "{eps}{total} ep.",
+    "{eps}/{total} eps": "{eps}/{total} ep.",
+    "{eps} eps": "{eps} ep.",
+    "TV Show · Episode grades": "Televidserio · Notoj de la epizodoj",
+    "TV Show · Season": "Televidserio · Sezono",
     # user profile
     "{followers} followers · {following} following · {items} saved": (
         "{followers} sekvantoj · {following} sekvataj · {items} konservitaj"
@@ -3537,7 +3681,6 @@ EO = {
     # comments
     "Write a comment…": "Skribu komenton…",
     # episode grade grid
-    "Episode grades": "Notoj de la epizodoj",
     "Share episode grades": "Kunhavigi la notojn de la epizodoj",
     "My grades": "Miaj notoj",
     "Renar average": "Mezumo de Renar",
@@ -3571,6 +3714,7 @@ EO = {
     "Oldest first": "Plej malnovaj unue",
     # month abbreviations (media_labels.format_date)
     "Jan": "jan",
+    "{day} {month} {year}": "{day} {month} {year}",
     "Feb": "feb",
     "Mar": "mar",
     "Apr": "apr",
@@ -3583,6 +3727,7 @@ EO = {
     "Nov": "nov",
     "Dec": "dec",
     "Could not load comments": "Ne eblis ŝargi la komentojn",
+    "Load more comments": "Ŝargi pliajn komentojn",
     "No comments yet — be the first!": "Ankoraŭ neniu komento — estu la unua!",
     "Reply": "Respondi",
     "Write a reply…": "Skribu respondon…",
@@ -3625,7 +3770,6 @@ EO = {
     "Session": "Seanco",
     "Sign out": "Elsaluti",
     "About": "Pri",
-    "App version": "Versio de la apo",
     "Server version": "Versio de la servilo",
     # in-app update (Profile → App version)
     "{current} · {latest} available": "{current} · {latest} disponebla",
@@ -4188,6 +4332,52 @@ EO = {
     "Unrated": "Netaksita",
     "Could not load rating history": "Ne eblis ŝargi la taksohistorion",
     "Could not save rating — please try again.": "Ne eblis konservi la takson — bonvolu provi denove.",
+    "Something went wrong": "Io misfunkciis",
+    "Your session has ended. Please try again.": "Via seanco finiĝis. Bonvolu provi denove.",
+    "{version} · build {build} · {channel}": "{version} · konstruo {build} · {channel}",
+    "The server returned an error (HTTP {status}). Please try again.": (
+        "La servilo redonis eraron (HTTP {status}). Bonvolu provi denove."
+    ),
+    "Connection lost, retrying…": "Konekto perdiĝis, reprovante…",
+    "Could not load seasons {seasons} to check earlier episodes. Try again.": (
+        "Ne eblis ŝargi la sezonojn {seasons} por kontroli la antaŭajn epizodojn. Bonvolu provi denove."
+    ),
+    "This item couldn't be shown": "Ĉi tiu ero ne eblis montri",
+    "Couldn't load more — tap to retry": "Ne eblis ŝargi pli — tuŝu por reprovi",
+    # Profile → About: build, licenses and links
+    "Made by Breren": "Farita de Breren",
+    "Third-party licenses": "Licencoj de triaj pakoj",
+    "Report a problem": "Raporti problemon",
+    "Every package in the app, with its license": "Ĉiu pakaĵo de la apo kun ĝia licenco",
+    "License": "Licenco",
+    "App code (Python)": "Kodo de la apo (Python)",
+    "Engine and plugins (Flutter/Dart)": "Motoro kaj kromaĵoj (Flutter/Dart)",
+    "Could not load the license text.": "Ne eblis ŝargi la tekston de la licenco.",
+    "Unknown": "Nekonata",
+    "Sideloaded APK": "Permane instalita APK",
+    "Google Play": "Google Play",
+    "Web": "Retejo",
+    "Built from source": "Konstruita el la fontkodo",
+    # when something was watched (item 52)
+    "Watched {moment}": "Spektita je {moment}",
+    "Add the date you watched it": "Aldonu la daton, kiam vi spektis ĝin",
+    "Change the date": "Ŝanĝi la daton",
+    "That moment hasn't come yet": "Tiu momento ankoraŭ ne venis",
+    "Could not change the date — please try again.": "Ne eblis ŝanĝi la daton — bonvolu provi denove.",
+    # where something was watched (item 53)
+    "Where?": "Kie?",
+    "Cinema": "Kinejo",
+    "TV": "Televido",
+    "Disc": "Disko",
+    "File": "Dosiero",
+    "Other": "Alia",
+    "Streaming": "Retfluo",
+    "Where you watched it": "Kie vi spektis ĝin",
+    "Search services": "Serĉi servojn",
+    "Could not load the services": "Ne eblis ŝargi la servojn",
+    "Could not save where you watched it — please try again.": (
+        "Ne eblis konservi, kie vi spektis ĝin — bonvolu provi denove."
+    ),
 }
 
 # Identity table: every key already IS its own English text, by construction

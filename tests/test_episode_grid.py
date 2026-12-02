@@ -2,10 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:45.077410
-Revised: 2026/11/14 17:14:50.369100
+Revised: 2026/11/30 08:44:02.064047
 
 Tests for the whole-show episode-grade share card: gathering the grades
-(views/title/episode_grid.py), drawing the grid (share_image), sharing it
+(views/title/episode_grid.py), drawing the grid (share_grid_card), sharing it
 (share.share_episode_grid_card) and the title page's source menu.
 """
 
@@ -18,7 +18,11 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 import share
-import share_image
+import share_canvas
+import share_files
+import share_grid
+import share_grid_card
+import share_palette
 from api_client import ApiClient
 from views.title.episode_grid import SOURCE_OWN, SOURCE_RENAR, SOURCE_TMDB, grades_grid, load_episode_grid
 
@@ -103,23 +107,23 @@ class TestLoadEpisodeGrid:
 
 class TestCellSize:
     def test_small_show_is_capped(self):
-        cell, gap = share_image.grid_cell_size(3, 4, 1400, 800)
-        assert cell == share_image._GRID_CELL_MAX
+        cell, gap = share_grid.grid_cell_size(3, 4, 1400, 800)
+        assert cell == share_grid._GRID_CELL_MAX
         assert gap == 12
 
     def test_tall_show_is_limited_by_its_rows(self):
-        cell, gap = share_image.grid_cell_size(3, 8, 1400, 800)
+        cell, gap = share_grid.grid_cell_size(3, 8, 1400, 800)
         assert (cell, gap) == (90, 11)
 
     def test_empty_grid(self):
-        assert share_image.grid_cell_size(0, 0, 1400, 800) == (0, 0)
+        assert share_grid.grid_cell_size(0, 0, 1400, 800) == (0, 0)
 
     @pytest.mark.property
     @given(columns=st.integers(1, 60), rows=st.integers(1, 60))
     def test_grid_always_fits_its_area(self, columns, rows):
         """Whatever the show's shape, the whole grid stays inside the area."""
-        cell, gap = share_image.grid_cell_size(columns, rows, 1400, 800)
-        assert 1 <= cell <= share_image._GRID_CELL_MAX
+        cell, gap = share_grid.grid_cell_size(columns, rows, 1400, 800)
+        assert 1 <= cell <= share_grid._GRID_CELL_MAX
         assert columns * cell + (columns - 1) * gap <= 1400
         assert rows * cell + (rows - 1) * gap <= 800
 
@@ -133,45 +137,47 @@ def _dominant(cell) -> tuple[int, int, int]:
 class TestGridCell:
     @pytest.mark.parametrize("grade", [10, 37, 55, 64, 72, 85, 95, 99])
     def test_cell_fill_is_the_score_band_color(self, grade):
-        assert _dominant(share_image._grid_cell(80, grade)) == share_image._score_color(grade)
+        assert _dominant(share_grid._grid_cell(80, grade)) == share_palette._score_color(grade)
 
     def test_ungraded_cell_is_grey_and_carries_no_number(self):
-        cell = share_image._grid_cell(80, None)
-        assert _dominant(cell) == share_image._GRID_EMPTY
+        cell = share_grid._grid_cell(80, None)
+        assert _dominant(cell) == share_grid._GRID_EMPTY
         # away from the anti-aliased rounded edge, the cell is one flat grey
         inner = cell.crop((8, 8, 72, 72))
-        assert {c[1][:3] for c in inner.getcolors(maxcolors=1 << 20)} == {share_image._GRID_EMPTY}
+        assert {c[1][:3] for c in inner.getcolors(maxcolors=1 << 20)} == {share_grid._GRID_EMPTY}
 
     def test_100_is_a_rainbow_not_a_flat_color(self):
-        cell = share_image._grid_cell(80, 100).convert("RGB")
+        cell = share_grid._grid_cell(80, 100).convert("RGB")
         left, right = cell.getpixel((8, 40)), cell.getpixel((72, 40))
         assert left != right
 
     def test_graded_cell_carries_its_number(self):
         """The digits add a second color to an otherwise flat cell."""
-        cell = share_image._grid_cell(80, 72)
+        cell = share_grid._grid_cell(80, 72)
         opaque = {c[1][:3] for c in cell.getcolors(maxcolors=1 << 20) if c[1][3] == 255}
         assert len(opaque) > 1
 
     def test_tiny_cell_drops_the_number(self):
-        size = share_image._GRID_NUMBER_MIN_CELL - 1
-        inner = share_image._grid_cell(size, 72).crop((6, 6, size - 6, size - 6))
-        assert {c[1][:3] for c in inner.getcolors(maxcolors=1 << 20)} == {share_image._score_color(72)}
+        size = share_grid._GRID_NUMBER_MIN_CELL - 1
+        inner = share_grid._grid_cell(size, 72).crop((6, 6, size - 6, size - 6))
+        assert {c[1][:3] for c in inner.getcolors(maxcolors=1 << 20)} == {share_palette._score_color(72)}
 
     def test_corners_are_rounded(self):
-        assert share_image._grid_cell(80, 72).getpixel((0, 0))[3] == 0
+        assert share_grid._grid_cell(80, 72).getpixel((0, 0))[3] == 0
 
 
 class TestBuildGridCard:
     def _card(self, tmp_path, seasons, **kwargs):
         api = MagicMock()
         api.poster_src.return_value = None
-        share_image.init(str(tmp_path))
+        share_files.init(str(tmp_path))
         try:
-            path = share_image.build_episode_grid_card(api, show_title="Dark", seasons=seasons, **kwargs)
+            path = share_grid_card.build_episode_grid_card(
+                api, share_grid_card.GridCard(show_title="Dark", **kwargs), seasons
+            )
         finally:
-            share_image._cache_dir = None
-        Image, _, _, _ = share_image._pil()
+            share_files._cache_dir = None
+        Image, _, _, _ = share_canvas._pil()
         return path, Image.open(path).convert("RGB")
 
     def test_card_is_a_full_size_png(self, tmp_path):
@@ -179,7 +185,7 @@ class TestBuildGridCard:
             tmp_path, [(1, [80, None, 100])], kind="TV Show · Episode grades", source_label="My grades"
         )
         assert path.name.startswith("grid-")
-        assert img.size == (share_image._CARD_W, share_image._CARD_H)
+        assert img.size == (share_palette._CARD_W, share_palette._CARD_H)
 
     def test_each_grade_lands_in_its_own_column_and_row(self, tmp_path):
         """Season 1 is the first column, its episodes go down it; the cell
@@ -188,26 +194,26 @@ class TestBuildGridCard:
         _path, img = self._card(tmp_path, seasons)
         margin, side_w, header_h = 80, 520, 54
         area_x, area_y = margin + side_w + 60, margin + header_h
-        area_w = share_image._CARD_W - margin - area_x
-        cell, gap = share_image.grid_cell_size(2, 2, area_w, share_image._CARD_H - margin - 150 - area_y)
+        area_w = share_palette._CARD_W - margin - area_x
+        cell, gap = share_grid.grid_cell_size(2, 2, area_w, share_palette._CARD_H - margin - 150 - area_y)
         x0 = area_x + (area_w - (2 * cell + gap)) // 2
 
         def at(column: int, row: int):
             # near the cell's top-left corner, inside the rounding, clear of the digits
             return img.getpixel((x0 + column * (cell + gap) + cell // 2, area_y + row * (cell + gap) + 6))
 
-        assert at(0, 0) == share_image._score_color(10)
-        assert at(0, 1) == share_image._score_color(72)
-        assert at(1, 0) == share_image._score_color(95)
-        assert at(1, 1) not in {share_image._score_color(v) for v in (10, 72, 95)}  # no episode there
+        assert at(0, 0) == share_palette._score_color(10)
+        assert at(0, 1) == share_palette._score_color(72)
+        assert at(1, 0) == share_palette._score_color(95)
+        assert at(1, 1) not in {share_palette._score_color(v) for v in (10, 72, 95)}  # no episode there
 
     def test_a_30_season_show_still_renders(self, tmp_path):
         _path, img = self._card(tmp_path, [(n, [70] * 24) for n in range(1, 31)])
-        assert img.size == (share_image._CARD_W, share_image._CARD_H)
+        assert img.size == (share_palette._CARD_W, share_palette._CARD_H)
 
     def test_no_seasons_renders_an_empty_card(self, tmp_path):
         _path, img = self._card(tmp_path, [])
-        assert img.size == (share_image._CARD_W, share_image._CARD_H)
+        assert img.size == (share_palette._CARD_W, share_palette._CARD_H)
 
 
 def _page() -> MagicMock:
@@ -227,32 +233,37 @@ class TestShareEpisodeGridCard:
         with (
             patch.object(share, "tr", side_effect=lambda page: lambda s: s),
             patch.object(share, "make_notifier", return_value=notify),
-            patch.object(share.share_image, "build_episode_grid_card", build or MagicMock(return_value=card)) as built,
+            patch.object(
+                share.share_grid_card, "build_episode_grid_card", build or MagicMock(return_value=card)
+            ) as built,
             patch.object(share.ft, "Share", return_value=sheet),
             patch.object(share, "log_api_failure"),
         ):
             share.share_episode_grid_card(
                 _page(),
                 MagicMock(),
-                show_title="Dark",
+                share_grid_card.GridCard(
+                    show_title="Dark",
+                    kind="TV Show · Episode grades",
+                    source_label="My grades",
+                    poster_url="/p.jpg",
+                    backdrop_url="/b.jpg",
+                ),
                 load_seasons=load_seasons,
-                kind="TV Show · Episode grades",
-                source_label="My grades",
-                poster_url="/p.jpg",
-                backdrop_url="/b.jpg",
             )
         return built, notify, sheet
 
     def test_loads_builds_and_shares(self, tmp_path):
         built, notify, sheet = self._share(tmp_path, lambda: [(1, [80, None])])
-        assert built.call_args.kwargs == {
-            "show_title": "Dark",
-            "seasons": [(1, [80, None])],
-            "kind": "TV Show · Episode grades",
-            "source_label": "My grades",
-            "poster_url": "/p.jpg",
-            "backdrop_url": "/b.jpg",
-        }
+        card = built.call_args.args[1]
+        assert card == share_grid_card.GridCard(
+            show_title="Dark",
+            kind="TV Show · Episode grades",
+            source_label="My grades",
+            poster_url="/p.jpg",
+            backdrop_url="/b.jpg",
+        )
+        assert built.call_args.args[2] == [(1, [80, None])]
         sheet.share_files.assert_called_once()
         notify.assert_not_called()
 
@@ -318,11 +329,11 @@ class TestTitlePageMenu:
         view, _page_, api = build_show_view()
         with patch("views.title.title_view.share_episode_grid_card") as share_card:
             _grid_button(view).items[1].on_click(None)  # Renar average
-        kwargs = share_card.call_args.kwargs
-        assert kwargs["source_label"] == "Renar average"
-        assert kwargs["kind"] == "TV Show · Episode grades"
+        card = share_card.call_args.args[2]
+        assert card.source_label == "Renar average"
+        assert card.kind == "TV Show · Episode grades"
         api.show_episode_ratings.return_value = [{"season": 1, "episode": 1, "average": 64, "count": 2}]
-        assert kwargs["load_seasons"]() == [(1, [64])]
+        assert share_card.call_args.kwargs["load_seasons"]() == [(1, [64])]
         api.show_episode_ratings.assert_called_once_with(202)
 
     def test_my_grades_reads_the_library_entry(self):

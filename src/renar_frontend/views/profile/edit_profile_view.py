@@ -2,17 +2,20 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.097455
-Revised: 2026/11/25 15:03:09.094319
+Revised: 2026/11/30 08:43:41.986379
 
 Edit profile page: avatar with camera badge, name and email fields.
 """
+# File-size reason: functions over the clean-code limits (`edit_profile_view`, `set_status` (bool flag `error`),
+# `open_delete_account`) until the split planned in BACKLOG.md B37 lands.
 
 import base64
 import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import ApiClient, ApiError
+from api_params import ProfileUpdate
 from branding import primary_button, tappable_avatar
 from i18n import tr
 from views.auth.confirm_code import normalized, stamp_code_sent
@@ -26,6 +29,7 @@ from views.auth.current_account import (
 from views.image_position_dialog import open_position_dialog
 from views.profile.pending_email import PendingEmailActions, pending_email_notice
 from views.ui import (
+    api_error_message,
     back_button,
     close_dialog,
     handle_401,
@@ -65,7 +69,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def save_fields(**fields) -> None:
         email = fields.get("email")
-        user = remember_saved(page, api.update_profile(**fields), email)
+        user = remember_saved(page, api.update_profile(ProfileUpdate(**fields)), email)
         state["code_sent"] = bool(email) and user.get("pending_email") == normalized(email)
         if state["code_sent"]:
             # the current address authorizes the change first
@@ -142,7 +146,9 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         set_status(_("Applying…"))
 
         def do_apply():
-            remember_saved(page, api.update_profile(avatar_b64=base64.b64encode(raw).decode(), avatar_crop=crop))
+            remember_saved(
+                page, api.update_profile(ProfileUpdate(avatar_b64=base64.b64encode(raw).decode(), avatar_crop=crop))
+            )
             learn_days_left(page, api)
 
         def on_applied():
@@ -311,12 +317,11 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            content.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
-        except Exception:
-            log_api_failure(_log, "could not load user for edit profile")
-            content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+        except Exception as err:
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
         # only here: a new photo repaints the screen too, and must not take

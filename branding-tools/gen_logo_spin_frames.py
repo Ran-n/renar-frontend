@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:42:13.354265
-Revised: 2026/07/21 09:51:25.871100
+Revised: 2026/12/02 15:12:43.035655
 
 Generates the spinning-mark loading indicator as a packed frame sequence
 (same [u16 count][u32 len][u16 duration_ms][PNG] format gen_logo_draw's
@@ -20,6 +20,7 @@ import io
 import math
 import os
 import struct
+import sys
 
 from gen_logo import DOT, DOT_LIGHT, MARK, MARK_LIGHT, RING, RING_LIGHT, STANDARD, TRANSPARENT, render
 
@@ -47,7 +48,7 @@ def main():
     os.makedirs(ASSETS, exist_ok=True)
     pack_frames(os.path.join(ASSETS, "logo_spin_frames_dark.bin"), MARK, RING, DOT)
     pack_frames(os.path.join(ASSETS, "logo_spin_frames_light.bin"), MARK_LIGHT, RING_LIGHT, DOT_LIGHT)
-    print("wrote logo_spin_frames_dark.bin, logo_spin_frames_light.bin")
+    sys.stdout.write("wrote logo_spin_frames_dark.bin, logo_spin_frames_light.bin\n")
 
 
 if __name__ == "__main__":

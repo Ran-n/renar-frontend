@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/30 00:00:00.000000
-Revised: 2026/11/25 11:34:48.429609
+Revised: 2026/11/30 06:54:13.616383
 
 Tests for views/profile/import_view.py.
 
@@ -13,12 +13,15 @@ build_stages, build_result, select_source, load() all paths, and the
 poll_status loop branches (stage rendering, finished with/without error,
 exception retry, safe_update RuntimeError).
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
+import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
+import httpx
 import pytest
 
 import views.profile.import_view as iview
@@ -80,6 +83,11 @@ def _make_api(status: dict | None = None, sources: list | None = None):
     return api
 
 
+def _poll_job(captured: list):
+    """The view's own load job among its thread jobs: the picker's upload sweep is one too, and is skipped."""
+    return next(job for job in captured if job[0].__name__ != "_sweep_logged")
+
+
 def _run_poll(poll_calls, *, kind="renar", sources=None):
     """Capture load() without running it, then run it with view in page.views.
 
@@ -95,7 +103,7 @@ def _run_poll(poll_calls, *, kind="renar", sources=None):
     api.import_status.return_value = {"kind": kind, "finished": False}
     view = import_view(page, api)
     api.import_status.side_effect = [{"kind": kind, "finished": False}] + list(poll_calls)
-    fn, a, k = captured[0]
+    fn, a, k = _poll_job(captured)
     page.views = [view]
     fn(*a, **k)
     page.views = []
@@ -273,18 +281,17 @@ class TestLoad:
         api = _make_api()
         api.import_sources.side_effect = ConnectionError("network")
         page = _fake_page()
-        with patch("views.profile.import_view.log_api_failure"):
-            view = import_view(page, api)
+        view = import_view(page, api)
         assert isinstance(view, ft.View)
 
-    def test_load_status_exception_calls_log(self):
+    def test_load_status_exception_is_logged(self, caplog):
         api = _make_api()
         api.import_sources.return_value = []
         api.import_status.side_effect = ConnectionError("network")
         page = _fake_page()
-        with patch("views.profile.import_view.log_api_failure") as mock_log:
+        with caplog.at_level(logging.WARNING):
             import_view(page, api)
-        assert mock_log.call_count >= 1
+        assert any(record.levelno >= logging.WARNING for record in caplog.records)
 
     def test_load_in_progress_disables_pick_btn(self):
         api = _make_api(status={"kind": "renar", "finished": False})
@@ -329,18 +336,93 @@ class TestPollStatus:
             poll_call[0] += 1
             if poll_call[0] == 1:
                 return {"kind": "renar", "finished": False}
-            raise ConnectionError("network fail")
+            raise httpx.ConnectError("network fail")
 
         api.import_status.side_effect = _status
-        fn, a, k = captured[0]
+        fn, a, k = _poll_job(captured)
         page.views = [view]
-        with (
-            patch("views.profile.import_view.log_api_failure"),
-            patch("views.profile.import_view.time") as mock_time,
-        ):
+        with patch("views.profile.import_view.time") as mock_time:
             mock_time.sleep = lambda s: page.views.clear()
             fn(*a, **k)
         assert poll_call[0] >= 2
+
+    def test_poll_transport_error_retries_and_says_connection_lost(self):
+        api = MagicMock(spec=ApiClient)
+        api.import_sources.return_value = []
+        captured: list = []
+        page = _fake_page()
+        page.run_thread = lambda fn, *a, **k: captured.append((fn, a, k))
+        view = import_view(page, api)
+        calls = [0]
+
+        def _status():
+            calls[0] += 1
+            if calls[0] == 1:
+                return {"kind": "renar", "finished": False}
+            raise httpx.ConnectError("refused")
+
+        api.import_status.side_effect = _status
+        fn, a, k = _poll_job(captured)
+        page.views = [view]
+        with patch("views.profile.import_view.time") as mock_time:
+            mock_time.sleep = lambda s: page.views.clear()
+            fn(*a, **k)
+        assert calls[0] == 2
+
+    def test_poll_server_error_gives_up_at_once_and_is_logged(self, caplog):
+        api = MagicMock(spec=ApiClient)
+        api.import_sources.return_value = []
+        captured: list = []
+        page = _fake_page()
+        page.run_thread = lambda fn, *a, **k: captured.append((fn, a, k))
+        view = import_view(page, api)
+        calls = [0]
+
+        def _status():
+            calls[0] += 1
+            if calls[0] == 1:
+                return {"kind": "renar", "finished": False}
+            raise ApiError(500, "boom")
+
+        api.import_status.side_effect = _status
+        fn, a, k = _poll_job(captured)
+        page.views = [view]
+        with (
+            patch("views.profile.import_view.time") as mock_time,
+            patch("views.profile.import_view.handle_401", return_value=False),
+            caplog.at_level(logging.INFO, logger="views"),
+        ):
+            fn(*a, **k)
+        assert calls[0] == 2  # no retry: the server answered
+        mock_time.sleep.assert_not_called()
+        assert "HTTP 500" in caplog.text
+
+    def test_poll_bug_gives_up_at_once_and_is_logged_with_its_traceback(self, caplog):
+        api = MagicMock(spec=ApiClient)
+        api.import_sources.return_value = []
+        captured: list = []
+        page = _fake_page()
+        page.run_thread = lambda fn, *a, **k: captured.append((fn, a, k))
+        view = import_view(page, api)
+        calls = [0]
+
+        def _status():
+            calls[0] += 1
+            if calls[0] == 1:
+                return {"kind": "renar", "finished": False}
+            raise KeyError("stage")
+
+        api.import_status.side_effect = _status
+        fn, a, k = _poll_job(captured)
+        page.views = [view]
+        with (
+            patch("views.profile.import_view.time") as mock_time,
+            caplog.at_level(logging.ERROR, logger="views"),
+        ):
+            fn(*a, **k)
+        assert calls[0] == 2
+        mock_time.sleep.assert_not_called()
+        assert any(record.exc_info for record in caplog.records)
 
     def test_poll_safe_update_runtime_error_stops_before_loop(self):
         # load() calls page.update() once (to update the view), then poll_status()
@@ -354,7 +436,7 @@ class TestPollStatus:
         api.import_status.return_value = {"kind": "renar", "finished": False}
         view = import_view(page, api)
         api.import_status.side_effect = [{"kind": "renar", "finished": False}]
-        fn, a, k = captured[0]
+        fn, a, k = _poll_job(captured)
         page.views = [view]
         update_calls = [0]
 
@@ -388,7 +470,7 @@ class TestPollStatus:
             {"kind": "renar", "finished": False},
             {"kind": "renar", "finished": False, "stage": None, "total": 0, "done": 0},
         ]
-        fn, a, k = captured[0]
+        fn, a, k = _poll_job(captured)
         page.views = [view]
         page.update = _update
         fn(*a, **k)
@@ -509,7 +591,7 @@ class TestPollStatus:
             {"kind": "renar", "finished": False},
             {"kind": "renar", "finished": False, "stage": None, "total": 0, "done": 0},
         ]
-        fn, a, k = captured[0]
+        fn, a, k = _poll_job(captured)
         page.views = [view]
         update_calls = [0]
 
@@ -633,7 +715,7 @@ class TestFailedLoads:
     def test_sources_that_do_not_load_say_so_and_can_be_retried(self):
         """Regression: the screen showed nothing to pick, and no reason."""
         api = _make_api(sources=[{"kind": "renar", "label": "Renar"}])
-        api.import_sources.side_effect = RuntimeError("down")
+        api.import_sources.side_effect = httpx.ConnectError("down")
         view = import_view(_fake_page(), api)
         text, retry = self._sources_row(view).controls
         assert text.value == "Cannot reach server"

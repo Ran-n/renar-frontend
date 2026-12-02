@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:47:01.453992
-Revised: 2026/11/09 11:49:50.208615
+Revised: 2026/11/30 08:43:35.908989
 
 Home progress style: pick how the per-item progress indicator on Home looks
 (rings / capsule bar / percent chips). A compact 3-way selector applies the
@@ -13,17 +13,21 @@ Premium also unlocks custom colors for the two values (season progress,
 series progress), picked here too instead of being split off onto a
 separate page.
 """
+# File-size reason: functions over the clean-code limits (`home_progress_style_view`, `fill`, `style_radio`
+# (bool flags)) until the split planned in BACKLOG.md B38 lands.
 
 import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import ApiClient, ApiError
+from api_params import PremiumStyle, ProfileUpdate
 from branding import premium_icon
 from branding.themes import DEFAULT_PROGRESS_STYLE, PROGRESS_STYLES, accents
 from i18n import tr
 from views.home.home_view import render_continuing_row, render_hero_card
 from views.ui import (
+    api_error_message,
     back_button,
     color_picker_with_hex,
     handle_401,
@@ -171,7 +175,7 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
             if key == current_style:
                 return
             preview_style["key"] = key
-            sync_and_refill(lambda: api.update_profile(home_progress_style=key))
+            sync_and_refill(lambda: api.update_profile(ProfileUpdate(home_progress_style=key)))
 
         def style_radio(key: str, is_default: bool, locked: bool) -> ft.Container:
             if locked:
@@ -266,7 +270,7 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
             result = {}
 
             def do_action():
-                result["user"] = api.update_premium_style(**{api_field: color})
+                result["user"] = api.update_premium_style(PremiumStyle(**{api_field: color}))
 
             def on_synced():
                 api.cache_invalidate("home")
@@ -402,12 +406,11 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            content.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
-        except Exception:
-            log_api_failure(_log, "home progress style page load failed")
-            content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+        except Exception as err:
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
         fill(user, palette)

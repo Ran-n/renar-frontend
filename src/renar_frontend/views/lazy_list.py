@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/11/25 09:21:17.026244
+Revised: 2026/11/30 08:43:36.814235
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -10,16 +10,19 @@ Instead of building every row up front, a view renders CHUNK_SIZE rows and
 appends the next chunk when the user scrolls near the bottom — posters are
 loaded by the client directly from their URL, not fetched by this code.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B38 lands.
 
 import asyncio
 import logging
 import threading
+from collections.abc import Callable
 from contextlib import suppress
+from dataclasses import dataclass
 
 import flet as ft
-from flet_thread_safety import wait_for
 
 from branding import animated_logo
+from flet_thread_safety import wait_for
 from i18n import tr
 
 _log = logging.getLogger(__name__)
@@ -199,16 +202,16 @@ def replace_row(page: ft.Page, column: ft.Column | ft.GridView, index: int, item
     refilled, or is mid-append) — the caller then re-renders as before.
     """
     fill = getattr(column, "_lazy_fill", None)
-    if fill is None or fill["generation"] != column._lazy_generation:
+    if fill is None or fill.generation != column._lazy_generation:
         return False
-    if index >= fill["next_index"][0]:
+    if index >= fill.built:
         return True  # not built yet: it will be, from the already-updated item
-    row = isolate(fill["row_builder"](item))
+    row = isolate(fill.row_builder(item))
     done = [False]
 
     def _apply():
-        position = fill["prefix_len"] + index
-        if column._lazy_generation != fill["generation"] or position >= len(column.controls):
+        position = fill.prefix_len + index
+        if column._lazy_generation != fill.generation or position >= len(column.controls):
             return
         column.controls[position] = row
         page.update()
@@ -337,14 +340,311 @@ def _end_tile_row(page: ft.Page, columns: int) -> list[ft.Control]:
     ]
 
 
-def _build_row(row_builder, item: dict) -> ft.Control:
-    """`row_builder(item)`, or an empty row when it raises: every item keeps
-    its place, so `replace_row` still finds the row of any other one."""
+def _build_row(row_builder, item: dict, page: ft.Page) -> ft.Control:
+    """`row_builder(item)`, or a small error tile when it raises: every item
+    keeps its place, so `replace_row` still finds the row of any other one,
+    and the gap says the item failed rather than looking like nothing was there."""
     try:
         return isolate(row_builder(item))
     except Exception:
         _log.error("row_builder raised for item %r", item, exc_info=True)
-        return isolate(ft.Container(height=0))
+        return isolate(_row_error_tile(page))
+
+
+def _row_error_tile(page: ft.Page) -> ft.Control:
+    _ = tr(page)
+    return ft.Container(
+        ft.Text(_("This item couldn't be shown"), size=12, color=ft.Colors.ERROR, text_align=ft.TextAlign.CENTER),
+        alignment=ft.Alignment.CENTER,
+        padding=ft.Padding.symmetric(vertical=8),
+    )
+
+
+def _retry_tile(page: ft.Page, on_retry) -> ft.Control:
+    """Shown at the end of the list when a page fails to load: a tap asks again."""
+    _ = tr(page)
+    return ft.Container(
+        ft.TextButton(
+            _("Couldn't load more — tap to retry"),
+            icon=ft.Icons.REFRESH,
+            on_click=lambda e: on_retry(),
+        ),
+        alignment=ft.Alignment.CENTER,
+        padding=ft.Padding.symmetric(vertical=12),
+    )
+
+
+@dataclass(frozen=True)
+class _FillOptions:
+    """What a `fill_chunked` call gives besides the page, the column and the items."""
+
+    row_builder: Callable[[dict], ft.Control]
+    empty_state: ft.Control | None
+    prefix: list[ft.Control] | None
+    suffix: list[ft.Control] | None
+    load_more: Callable[[], list[dict] | None] | None
+    show_end_indicator: bool
+
+
+@dataclass(frozen=True)
+class _Chunk:
+    """What one step of a fill adds to the column, decided off the UI thread and applied on it."""
+
+    rows: list[ft.Control]
+    failed: bool  # the page did not load: say so, with a tap that asks again
+    show_empty: bool  # nothing was ever loaded: the empty state, not a list
+    add_suffix: bool
+    add_end_tile: bool
+
+
+class _ChunkedFill:
+    """One fill of a column or GridView, chunk by chunk.
+
+    Each fill bumps the column's generation. A chunk-append thread from an older
+    fill (its prefetch can be seconds into a network call when the user switches
+    a filter) sees the stale generation and bails instead of appending old rows
+    into the refilled column.
+    """
+
+    def __init__(self, page: ft.Page, column, items: list[dict], options: _FillOptions):
+        self._page = page
+        self._column = column
+        self._items = items
+        self._opt = options
+        self._generation = getattr(column, "_lazy_generation", 0) + 1
+        column._lazy_generation = self._generation
+        self._lock = threading.Lock()
+        self._next = 0  # index of the first item not built yet
+        self._exhausted = options.load_more is None  # True once load_more has confirmed there's nothing left
+        self._suffix_added = False
+        self._end_tile_added = False
+        self._loading_tile: ft.Control | None = None  # the in-flight "Loading more…" tile
+        self._retry_tile: ft.Control | None = None  # the "tap to retry" tile after a failed page
+        self._grid_columns = _gridview_columns(column, page)  # 0 for a plain Column: no row to pad
+        self._row_px = 0.0
+        self._overflow_px = 0.0
+
+    # what replace_row needs to find and rebuild one row of this fill
+    @property
+    def generation(self) -> int:
+        return self._generation
+
+    @property
+    def built(self) -> int:
+        return self._next
+
+    @property
+    def prefix_len(self) -> int:
+        return len(self._opt.prefix or [])
+
+    @property
+    def row_builder(self):
+        return self._opt.row_builder
+
+    def show_nothing(self) -> None:
+        """An empty fill with nothing that could load later: the suffix or the empty state, at once."""
+        self._column.on_scroll = None
+
+        def apply_empty():
+            self._reset()
+            if self._opt.suffix:
+                self._column.controls.extend(self._opt.suffix)
+            elif self._opt.empty_state is not None:
+                self._column.controls.append(self._opt.empty_state)
+            self._page.update()
+
+        _commit(self._page, apply_empty)
+
+    def start(self) -> None:
+        """Show the first chunks, and keep loading until the list must overflow the viewport.
+
+        The estimate uses a conservative row height, so scrolling (the only trigger for further chunks) is
+        guaranteed to be possible on tall windows. A GridView packs several items per row, so its per-item
+        footprint is a fraction of a Column row's: the count is divided into rows first, or the estimate comes
+        out several times too tall.
+        """
+        _commit(self._page, self._reset)
+        self._column._lazy_fill = self
+        self._row_px = _estimated_row_px(self._column, self._page, self._grid_columns)
+        self._overflow_px = (self._page.height or 850) + _PRELOAD_PX
+        self._column.on_scroll = self.on_scroll
+        self.fill_until_overflow()
+        # a short list that never overflows the viewport still needs its trailing suffix/end-of-list tile
+        chunk = _Chunk([], False, False, self._claim_suffix(), self._claim_end_tile())
+        if chunk.add_suffix or chunk.add_end_tile:
+            _commit(self._page, lambda: self._apply_tail(chunk))
+
+    def fill_until_overflow(self, min_chunks: int = 0) -> None:
+        """Build chunks while the estimated content is short of the viewport, or at least `min_chunks` of them.
+
+        `min_chunks` forces that many chunks regardless of the estimate: a scroll-near-bottom event always fetches
+        at least once, even if the estimate thinks the viewport is already full.
+        """
+        built = 0
+        while (self._next < len(self._items) or not self._exhausted) and (
+            built < min_chunks or self._estimated_height(self._next) < self._overflow_px
+        ):
+            before = self._next
+            self.append_next()
+            built += 1
+            if self._next == before:
+                break  # stale generation or a failed/empty batch: don't spin
+
+    def on_scroll(self, e: ft.OnScrollEvent) -> None:
+        if self._next >= len(self._items) and self._exhausted and (not self._opt.suffix or self._suffix_added):
+            return
+        if self._lock.locked():
+            return  # a chunk is already being built: this event has nothing to add
+        if e.pixels >= e.max_scroll_extent - _PRELOAD_PX:
+            # Fetch at least the one chunk this scroll event asked for, then keep going (min_chunks=1) if the estimated
+            # content still falls short of the viewport: a single appended chunk doesn't always push past it (e.g. a
+            # short batch near the server's page boundary), and on_scroll only fires on a genuine user scroll gesture.
+            self._page.run_thread(self.fill_until_overflow, 1)
+
+    def append_next(self) -> None:
+        if not self._lock.acquire(blocking=False):
+            return  # a chunk is already being built
+        try:
+            self._append_chunk()
+        finally:
+            self._lock.release()
+
+    def _current(self) -> bool:
+        return self._column._lazy_generation == self._generation
+
+    def _reset(self) -> None:
+        self._column.controls.clear()
+        if self._opt.prefix:
+            self._column.controls.extend(self._opt.prefix)
+
+    def _estimated_height(self, loaded_count: int) -> float:
+        runs = max(1, self._grid_columns)
+        return -(-loaded_count // runs) * self._row_px  # ceil division
+
+    def _append_chunk(self) -> None:
+        loaded = self._load_batch()
+        if loaded is None:
+            return  # a newer fill replaced the list while we waited
+        batch, failed = loaded
+        rows: list[ft.Control] = []
+        if batch:
+            rows = [_build_row(self._opt.row_builder, item, self._page) for item in batch]
+            if not self._current():
+                return  # a newer fill replaced the list while we built
+            self._next += len(batch)
+        chunk = _Chunk(
+            rows=rows,
+            failed=failed,
+            show_empty=self._shows_empty(batch, failed),
+            add_suffix=self._claim_suffix(),
+            add_end_tile=self._claim_end_tile(),
+        )
+        _commit(self._page, lambda: self._apply_chunk(chunk))
+
+    def _load_batch(self) -> tuple[list[dict], bool] | None:
+        """The next items to build, asking `load_more` first when none are held. Returns (items, whether the page
+        failed to load), or None when a newer fill replaced the list while the page was being fetched."""
+        batch = self._items[self._next : self._next + CHUNK_SIZE]
+        if batch or self._exhausted:
+            return batch, False
+        fetched, failed = self._fetch_next_page()
+        if not self._current():
+            return None
+        if fetched:
+            return self._items[self._next : self._next + CHUNK_SIZE], False
+        if not failed:
+            self._exhausted = True  # else: a transient failure, not genuine exhaustion: a later scroll retries
+        return [], failed
+
+    def _shows_empty(self, batch: list[dict], failed: bool) -> bool:
+        """Nothing was ever loaded: the empty state takes the place of the list (a suffix says it instead)."""
+        return (
+            not batch and self._next == 0 and self._opt.empty_state is not None and not self._opt.suffix and not failed
+        )
+
+    def _fetch_next_page(self) -> tuple[bool, bool]:
+        """Ask `load_more` for the next page (a blocking call: this runs off the UI thread). Returns (whether anything
+        came back, whether the call failed)."""
+        tile = _default_loading_tile(self._page)
+        self._loading_tile = tile
+        _commit(self._page, lambda: self._show_loading(tile))
+        failed = False
+        try:
+            fetched = self._opt.load_more()
+        except Exception:
+            _log.warning("load_more failed — will retry on a later scroll", exc_info=True)
+            fetched = None
+            failed = True
+        if fetched:
+            # extend the shared list even when this fill is stale: a newer fill reuses it, and fetch_more() has
+            # already advanced its server-side offset past this page
+            self._items.extend(fetched)
+        return bool(fetched), failed
+
+    def _show_loading(self, tile: ft.Control) -> None:
+        if not self._current():
+            return
+        self._column.controls.append(tile)
+        self._page.update()
+
+    def _claim_suffix(self) -> bool:
+        """True once, when the suffix is due: after every real item, once nothing more can arrive."""
+        if not (self._opt.suffix and self._exhausted and self._next >= len(self._items) and not self._suffix_added):
+            return False
+        self._suffix_added = True
+        return True
+
+    def _claim_end_tile(self) -> bool:
+        """True once, when the end-of-list tile is due (a list that has shown something, and has no suffix)."""
+        due = (
+            self._opt.show_end_indicator
+            and self._exhausted
+            and self._next >= len(self._items)
+            and not self._opt.suffix
+            and not self._end_tile_added
+            and self._next > 0  # nothing was ever shown: empty_state covers that case
+        )
+        if due:
+            self._end_tile_added = True
+        return due
+
+    def _tail_controls(self, chunk: _Chunk) -> list[ft.Control]:
+        controls: list[ft.Control] = []
+        if chunk.rows:
+            controls.extend(chunk.rows)
+        elif chunk.show_empty:
+            controls.append(self._opt.empty_state)  # exhausted with nothing ever loaded
+        if chunk.add_suffix:
+            controls.extend(self._opt.suffix)
+        if chunk.add_end_tile:
+            controls.extend(_row_filler(self._next, self._grid_columns))
+            controls.extend(_end_tile_row(self._page, self._grid_columns))
+        return controls
+
+    def _apply_chunk(self, chunk: _Chunk) -> None:
+        if not self._current():
+            return
+        self._remove_tile("_loading_tile")
+        self._remove_tile("_retry_tile")
+        self._column.controls.extend(self._tail_controls(chunk))
+        if chunk.failed:
+            self._retry_tile = _retry_tile(self._page, lambda: self._page.run_thread(self.append_next))
+            self._column.controls.append(self._retry_tile)
+        self._page.update()
+
+    def _apply_tail(self, chunk: _Chunk) -> None:
+        if not self._current():
+            return
+        self._column.controls.extend(self._tail_controls(chunk))
+        self._page.update()
+
+    def _remove_tile(self, attribute: str) -> None:
+        """Take a tile this fill added back off the column; a clear() from a newer fill may have done it already."""
+        tile = getattr(self, attribute)
+        setattr(self, attribute, None)
+        if tile is not None:
+            with suppress(ValueError):
+                self._column.controls.remove(tile)
 
 
 def fill_chunked(
@@ -381,213 +681,13 @@ def fill_chunked(
     tacking a trailing control onto `items` itself, since `load_more` results
     get appended to the end of `items` and would otherwise land past it.
     """
-    # Each fill bumps the column's generation; a chunk-append thread from a
-    # previous fill (its prefetch can be seconds into a network call when the
-    # user switches a filter) sees the stale generation and bails instead of
-    # appending old rows into the refilled column.
-    generation = getattr(column, "_lazy_generation", 0) + 1
-    column._lazy_generation = generation
-
-    def _reset():
-        column.controls.clear()
-        if prefix:
-            column.controls.extend(prefix)
-
-    if not items and load_more is None:
-        column.on_scroll = None
-
-        def _apply_empty():
-            _reset()
-            if suffix:
-                column.controls.extend(suffix)
-            elif empty_state is not None:
-                column.controls.append(empty_state)
-            page.update()
-
-        _commit(page, _apply_empty)
-        return
-
-    _commit(page, _reset)
-
-    lock = threading.Lock()
-    next_index = [0]
-    exhausted = [load_more is None]  # True once load_more has confirmed there's nothing left
-    suffix_added = [False]
-    end_tile_added = [False]
-    loading_tile = [None]  # the in-flight "Loading more…" tile, while one is showing
-    grid_columns = _gridview_columns(column, page)  # 0 for a plain Column — no row to pad
-    # what `replace_row` needs to find and rebuild one row of this fill
-    column._lazy_fill = {
-        "generation": generation,
-        "prefix_len": len(prefix or []),
-        "row_builder": row_builder,
-        "next_index": next_index,
-    }
-
-    def append_next():
-        if not lock.acquire(blocking=False):
-            return  # a chunk is already being built
-        try:
-            batch = items[next_index[0] : next_index[0] + CHUNK_SIZE]
-            if not batch and not exhausted[0]:
-                tile = _default_loading_tile(page)
-                loading_tile[0] = tile
-
-                def _show_loading():
-                    if column._lazy_generation != generation:
-                        return
-                    column.controls.append(tile)
-                    page.update()
-
-                _commit(page, _show_loading)
-
-                failed = False
-                try:
-                    fetched = load_more()  # blocking network call — safe, we're off the UI thread
-                except Exception:
-                    _log.warning("load_more failed — will retry on a later scroll", exc_info=True)
-                    fetched = None
-                    failed = True
-                if fetched:
-                    # extend the shared `items` list before checking generation: a
-                    # newer fill (e.g. a favorite/status edit re-rendering while this
-                    # page was in flight) reuses the same list object by reference, so
-                    # the fetched page must land there even if this generation is
-                    # about to bail — otherwise it's silently dropped even though
-                    # fetch_more() already advanced its server-side offset past it.
-                    items.extend(fetched)
-                if column._lazy_generation != generation:
-                    return  # a newer fill replaced the list while we waited
-                if fetched:
-                    batch = items[next_index[0] : next_index[0] + CHUNK_SIZE]
-                elif not failed:
-                    exhausted[0] = True
-                # else: a transient failure, not genuine exhaustion — leave
-                # exhausted[0] alone so a later scroll past the threshold retries
-
-            rows = []
-            if batch:
-                rows = [_build_row(row_builder, it) for it in batch]
-                if column._lazy_generation != generation:
-                    return  # a newer fill replaced the list while we built
-                next_index[0] += len(batch)
-
-            show_empty = not batch and next_index[0] == 0 and empty_state is not None and not suffix
-            # suffix (e.g. a trailing "search elsewhere" tile) only belongs
-            # past every real item, so it waits until nothing more can arrive
-            add_suffix = exhausted[0] and next_index[0] >= len(items) and suffix and not suffix_added[0]
-            if add_suffix:
-                suffix_added[0] = True
-            add_end_tile = (
-                show_end_indicator
-                and exhausted[0]
-                and next_index[0] >= len(items)
-                and not suffix
-                and not end_tile_added[0]
-                and next_index[0] > 0  # nothing was ever shown — empty_state covers that case
-            )
-            if add_end_tile:
-                end_tile_added[0] = True
-
-            def _apply():
-                if column._lazy_generation != generation:
-                    return
-                tile = loading_tile[0]
-                if tile is not None:
-                    loading_tile[0] = None
-                    with suppress(ValueError):  # already gone (e.g. a clear() from a newer fill)
-                        column.controls.remove(tile)
-                if rows:
-                    column.controls.extend(rows)
-                elif show_empty:
-                    column.controls.append(empty_state)  # exhausted with nothing ever loaded
-                if add_suffix:
-                    column.controls.extend(suffix)
-                if add_end_tile:
-                    column.controls.extend(_row_filler(next_index[0], grid_columns))
-                    column.controls.extend(_end_tile_row(page, grid_columns))
-                page.update()
-
-            _commit(page, _apply)
-        finally:
-            lock.release()
-
-    # Load chunks until the list must overflow the viewport (estimated with a
-    # conservative row height), so scrolling — the only trigger for further
-    # chunks — is guaranteed to be possible on tall windows. A GridView packs
-    # several items per row, so its per-item footprint is a fraction of a
-    # Column row's — divide the count into rows first or this estimate comes
-    # out several times too tall and stops loading before the viewport is
-    # actually full.
-    runs_count = max(1, grid_columns)
-    row_px = _estimated_row_px(column, page, grid_columns)
-    overflow_px = (page.height or 850) + _PRELOAD_PX
-
-    def _estimated_height(loaded_count: int) -> float:
-        return -(-loaded_count // runs_count) * row_px  # ceil division
-
-    def _fill_until_overflow(min_chunks: int = 0):
-        # `min_chunks` forces at least that many chunks regardless of the
-        # estimated-height heuristic below — used by on_scroll (see there)
-        # so a genuine scroll-near-bottom event always fetches at least once,
-        # even if the heuristic thinks the viewport is already full.
-        n = 0
-        while (next_index[0] < len(items) or not exhausted[0]) and (
-            n < min_chunks or _estimated_height(next_index[0]) < overflow_px
-        ):
-            before = next_index[0]
-            append_next()
-            n += 1
-            if next_index[0] == before:
-                break  # stale generation or a failed/empty batch — don't spin
-
-    def on_scroll(e: ft.OnScrollEvent):
-        if next_index[0] >= len(items) and exhausted[0] and (not suffix or suffix_added[0]):
-            return
-        if lock.locked():
-            return  # a chunk is already being built — this event has nothing to add
-        if e.pixels >= e.max_scroll_extent - _PRELOAD_PX:
-            # Fetch at least the one chunk this scroll event asked for, then
-            # keep going (min_chunks=1) if the estimated content still falls
-            # short of the viewport: a single appended chunk doesn't always
-            # push past it (e.g. a short batch near the server's page
-            # boundary), and on_scroll only fires on a genuine user scroll
-            # gesture — without the follow-up, a chunk that lands short of
-            # the preload margin just sits there until the user happens to
-            # scroll again, which reads as pagination silently stalling.
-            page.run_thread(_fill_until_overflow, 1)
-
-    column.on_scroll = on_scroll
-    _fill_until_overflow()
-
-    # a short list that never overflows the viewport still needs its
-    # trailing suffix/end-of-list tile — the loop above only kept fetching
-    # real chunks, and each `append_next` only settles that once it (or a
-    # scroll-triggered call) runs again
-    add_suffix = exhausted[0] and suffix and not suffix_added[0] and next_index[0] >= len(items)
-    if add_suffix:
-        suffix_added[0] = True
-    add_end_tile = (
-        show_end_indicator
-        and exhausted[0]
-        and not suffix
-        and not end_tile_added[0]
-        and next_index[0] >= len(items)
-        and next_index[0] > 0
+    fill = _ChunkedFill(
+        page,
+        column,
+        items,
+        _FillOptions(row_builder, empty_state, prefix, suffix, load_more, show_end_indicator),
     )
-    if add_end_tile:
-        end_tile_added[0] = True
-
-    if add_suffix or add_end_tile:
-
-        def _apply_tail():
-            if column._lazy_generation != generation:
-                return
-            if add_suffix:
-                column.controls.extend(suffix)
-            if add_end_tile:
-                column.controls.extend(_row_filler(next_index[0], grid_columns))
-                column.controls.extend(_end_tile_row(page, grid_columns))
-            page.update()
-
-        _commit(page, _apply_tail)
+    if not items and load_more is None:
+        fill.show_nothing()
+        return
+    fill.start()

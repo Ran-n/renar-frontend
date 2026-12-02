@@ -2,12 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/16 12:00:00.000000
-Revised: 2026/11/22 01:52:37.723735
+Revised: 2026/11/30 03:36:32.105979
 
 What an "Update" tap does and what the status line says, shared by the
 Profile "App version" tile and the bottom update banner, so both drive the
 same download and show the same progress (app_update.py holds the logic).
 """
+# File-size reason: functions over the clean-code limits (`on_download_done` (nesting 4)) until the split
+# planned in BACKLOG.md B62 lands.
 
 import logging
 from collections.abc import Callable

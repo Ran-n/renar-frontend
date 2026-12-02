@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 22:05:02.042439
-Revised: 2026/11/15 22:08:51.765871
+Revised: 2026/11/30 21:50:46.358539
 
 Tests for async_logging.py: log records are formatted and written by a
 background thread, in order, and nothing is lost at shutdown.
@@ -12,8 +12,9 @@ import io
 import logging
 import threading
 
-import async_logging
 import pytest
+
+import async_logging
 
 pytestmark = pytest.mark.regression
 
@@ -128,3 +129,50 @@ class TestShutdown:
 
     def test_without_configure_does_nothing(self):
         async_logging.shutdown()
+
+
+class TestIsRunning:
+    def test_before_during_and_after(self, root, written):
+        assert async_logging.is_running() is False
+        async_logging.configure(logging.INFO, "%(message)s", root=root, output=written[0])
+        assert async_logging.is_running() is True
+        async_logging.shutdown()
+        assert async_logging.is_running() is False
+
+
+class TestUvicornThroughTheQueue:
+    """With ``log_config=None`` uvicorn's loggers have no handlers and pass
+    their records to the root, so a traceback from a closed tab is formatted
+    on the logging thread, not on the event loop serving every visitor."""
+
+    def test_a_uvicorn_traceback_returns_at_once_and_comes_out_formatted(self, root, written):
+        release = threading.Event()
+        handler, stream = written
+
+        class HeldOutput(logging.StreamHandler):
+            def emit(self, record):
+                release.wait(5)
+                super().emit(record)
+
+        held = HeldOutput(stream)
+        async_logging.configure(logging.INFO, "%(levelname)s %(name)s: %(message)s", root=root, output=held)
+        uvicorn_error = logging.Logger("uvicorn.error")
+        uvicorn_error.parent = root
+        done = threading.Event()
+
+        def log_it():
+            try:
+                raise ConnectionResetError("tab closed")
+            except ConnectionResetError:
+                uvicorn_error.exception("Exception in ASGI application")
+            done.set()
+
+        threading.Thread(target=log_it, daemon=True).start()
+        try:
+            assert done.wait(1), "uvicorn's log call waited for the output"
+        finally:
+            release.set()
+        async_logging.shutdown()
+        text = stream.getvalue()
+        assert text.startswith("ERROR uvicorn.error: Exception in ASGI application")
+        assert "ConnectionResetError: tab closed" in text

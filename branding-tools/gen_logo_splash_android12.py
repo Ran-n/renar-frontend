@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/12 18:04:38.369096
-Revised: 2026/11/09 11:49:49.618597
+Revised: 2026/12/02 15:12:43.087536
 
 Generates the Android 12+ splash-icon variants: `splash_android.png` /
 `splash_dark_android.png`.
@@ -27,6 +27,7 @@ needed.
 """
 
 import os
+import sys
 
 from gen_logo import DOT, DOT_LIGHT, MARK, MARK_LIGHT, RING, RING_LIGHT, STANDARD, TRANSPARENT, render
 
@@ -51,7 +52,7 @@ def main():
     img_dark = render(SIZE, geom_kwargs, MARK, RING, DOT, TRANSPARENT)
     img_dark.save(os.path.join(ASSETS, "splash_dark_android.png"))
 
-    print("wrote splash_android.png, splash_dark_android.png")
+    sys.stdout.write("wrote splash_android.png, splash_dark_android.png\n")
 
 
 if __name__ == "__main__":

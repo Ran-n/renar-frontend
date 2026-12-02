@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 00:00:00.000000
-Revised: 2026/07/28 13:09:48.815613
+Revised: 2026/11/30 08:43:49.286066
 
 Shared image-picker openers for poster, backdrop, and episode stills.
 
@@ -12,12 +12,15 @@ defined once rather than repeated across modules. The individual
 poster_picker / backdrop_picker / episode_still_picker modules re-export
 from here for backward-compatible callers.
 """
+# File-size reason: functions over the clean-code limits (`open_episode_still_picker` (10 params)) until the
+# split planned in BACKLOG.md B36 lands.
 
 import base64
 
 import flet as ft
 
 from api_client import ApiClient
+from api_params import EpisodeKey
 from i18n import tr
 from views.ui import open_alternate_image_picker
 
@@ -115,7 +118,7 @@ def open_episode_still_picker(
         preview_width=160,
         preview_height=90,
         tmdb_alternates=lambda: api.tmdb_episode_stills(tmdb_id, season, episode),
-        apply_tmdb=lambda url: api.set_custom_episode_still(item_id, season, episode, tmdb_url=url),
+        apply_tmdb=lambda url: api.set_custom_episode_still(EpisodeKey(item_id, season, episode), tmdb_url=url),
         clear_custom=((lambda: api.clear_custom_episode_still(item_id, season, episode)) if custom_still_url else None),
         restore_label=_("Use default still"),
         alternates_label=_("Official stills"),

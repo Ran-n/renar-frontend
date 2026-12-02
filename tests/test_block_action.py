@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:30:49.477456
-Revised: 2026/11/15 02:45:24.545517
+Revised: 2026/11/29 16:25:46.854517
 
 Tests for views/social/block_action.py: the confirmation dialog, Cancel,
 the confirmed block (API call, snackbar, on_done) and the error paths.
@@ -12,6 +12,7 @@ import logging
 from unittest.mock import MagicMock
 
 import flet as ft
+import httpx
 import pytest
 from tests_support_social import alert_dialogs, fake_page, make_api, snackbar_texts, snackbars
 
@@ -71,7 +72,7 @@ def test_api_error_notifies_and_skips_on_done():
 
 def test_unreachable_server_is_logged_and_shown_translated(caplog):
     api = make_api()
-    api.block_user.side_effect = RuntimeError("connection reset")
+    api.block_user.side_effect = httpx.ConnectError("connection reset")
     with caplog.at_level(logging.WARNING):
         page, api, on_done, dialog = _open(api=api)
         dialog.actions[1].on_click(None)

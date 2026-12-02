@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:02.401865
-Revised: 2026/11/25 10:53:01.982841
+Revised: 2026/11/30 08:44:11.642729
 
 Unit tests for views/title/reviews_widget.py — composer visibility gated on
 can_review, own-review edit/delete menu, and non-owner read-only rendering.
@@ -17,6 +17,7 @@ import flet as ft
 import tests_support_social as social
 from tests_support_dialogs import add_dialogs
 
+import share_comment_layout
 from api_client import ApiClient, ApiError
 from views.title.reviews_widget import build_reviews
 
@@ -58,13 +59,24 @@ def make_review(**overrides) -> dict:
     return base
 
 
-def build(reviews: list, can_review: bool = False):
+def _fixture(reviews: list):
     api = MagicMock(spec=ApiClient)
     api.image_src.return_value = None
     api.reviews.return_value = reviews
-    notify = MagicMock()
-    page = fake_page()
-    section = build_reviews(page, api, notify, "film", 949, "Heat", can_review=can_review)
+    return api, MagicMock(), fake_page()
+
+
+def build(reviews: list):
+    """The section for a viewer who may not review this film."""
+    api, notify, page = _fixture(reviews)
+    section = build_reviews(page, api, notify, "film", 949, "Heat", can_review=False)
+    return section, api, notify, page
+
+
+def build_reviewable(reviews: list):
+    """The section for a viewer who may review this film."""
+    api, notify, page = _fixture(reviews)
+    section = build_reviews(page, api, notify, "film", 949, "Heat", can_review=True)
     return section, api, notify, page
 
 
@@ -101,40 +113,40 @@ def author_controls(section: ft.Column, index: int = 0) -> list:
 
 class TestComposerVisibility:
     def test_non_whitelisted_user_never_sees_composer(self):
-        section, *_ = build([], can_review=False)
+        section, *_ = build([])
         assert composer_row(section).visible is False
 
     def test_whitelisted_user_with_no_review_yet_sees_composer(self):
-        section, *_ = build([], can_review=True)
+        section, *_ = build_reviewable([])
         assert composer_row(section).visible is True
 
     def test_whitelisted_user_who_already_reviewed_does_not_see_composer_again(self):
-        section, *_ = build([make_review(mine=True)], can_review=True)
+        section, *_ = build_reviewable([make_review(mine=True)])
         assert composer_row(section).visible is False
 
 
 class TestOwnReviewMenu:
     def test_own_review_gets_edit_and_delete_buttons(self):
-        section, *_ = build([make_review(mine=True)], can_review=True)
+        section, *_ = build_reviewable([make_review(mine=True)])
         menu = tile_menu(section)
         assert [b.icon for b in menu.controls] == [ft.Icons.EDIT_OUTLINED, ft.Icons.DELETE_OUTLINE]
 
     def test_other_users_review_has_no_edit_delete_controls(self):
-        section, *_ = build([make_review(mine=False)], can_review=False)
+        section, *_ = build([make_review(mine=False)])
         menu = tile_menu(section)
         # an overflow menu to report or block, never edit/delete
         assert isinstance(menu, ft.PopupMenuButton)
         assert social.menu_labels(menu) == ["Report", "Block author"]
 
     def test_own_review_has_no_report_or_block_entry(self):
-        section, *_ = build([make_review(mine=True)], can_review=True)
+        section, *_ = build_reviewable([make_review(mine=True)])
         assert not isinstance(tile_menu(section), ft.PopupMenuButton)
 
 
 class TestDeleteAction:
     def test_delete_asks_first(self):
         """Regression: one tap on the bin erased the review for good."""
-        section, api, _notify, page = build([make_review(mine=True, id=42)], can_review=True)
+        section, api, _notify, page = build_reviewable([make_review(mine=True, id=42)])
         tile_menu(section).controls[1].on_click(None)
         dialog = page._dialogs[-1]
         assert dialog.title.value == "Delete your review?"
@@ -142,7 +154,7 @@ class TestDeleteAction:
         api.delete_review.assert_not_called()
 
     def test_confirming_calls_delete_review_and_reloads(self):
-        section, api, notify, page = build([make_review(mine=True, id=42)], can_review=True)
+        section, api, notify, page = build_reviewable([make_review(mine=True, id=42)])
         assert api.reviews.call_count == 1
         tile_menu(section).controls[1].on_click(None)
         page._dialogs[-1].actions[1].on_click(None)
@@ -152,7 +164,7 @@ class TestDeleteAction:
 
     def test_a_failed_reload_keeps_the_list(self):
         """Regression: one failed refresh replaced the reviews by an error."""
-        section, api, notify, page = build([make_review(mine=True, id=42)], can_review=True)
+        section, api, notify, page = build_reviewable([make_review(mine=True, id=42)])
         tile_menu(section).controls[1].on_click(None)
         api.reviews.side_effect = RuntimeError("down")
         page._dialogs[-1].actions[1].on_click(None)
@@ -162,20 +174,20 @@ class TestDeleteAction:
 
 class TestReviewerBadge:
     def test_reviewer_gets_badge_icon_next_to_username(self):
-        section, *_ = build([make_review(is_reviewer=True)], can_review=False)
+        section, *_ = build([make_review(is_reviewer=True)])
         controls = author_controls(section)
         assert len(controls) == 2
         assert controls[1].tooltip == "Reviewer"
 
     def test_non_reviewer_gets_no_badge_icon(self):
-        section, *_ = build([make_review(is_reviewer=False)], can_review=False)
+        section, *_ = build([make_review(is_reviewer=False)])
         controls = author_controls(section)
         assert len(controls) == 1
 
 
 class TestEmptyAndErrorStates:
     def test_no_reviews_shows_empty_state(self):
-        section, *_ = build([], can_review=False)
+        section, *_ = build([])
         assert "No reviews yet" in str(reviews_column(section).controls)
 
     def test_load_failure_shows_error_text(self):
@@ -183,11 +195,11 @@ class TestEmptyAndErrorStates:
         api.reviews.side_effect = RuntimeError("boom")
         page = fake_page()
         notify = MagicMock()
-        section = build_reviews(page, api, notify, "film", 949, "Heat", can_review=False)
+        section = build_reviews(page, api, notify, "film", 949, "Heat")
         assert "Could not load reviews" in str(reviews_column(section).controls)
 
     def test_multiple_reviews_have_dividers_between_them(self):
-        section, *_ = build([make_review(id=1), make_review(id=2)], can_review=False)
+        section, *_ = build([make_review(id=1), make_review(id=2)])
         col = reviews_column(section)
         dividers = [c for c in col.controls if isinstance(c, ft.Divider)]
         assert len(dividers) == 1
@@ -195,7 +207,7 @@ class TestEmptyAndErrorStates:
 
 class TestComposerOpenNew:
     def test_write_a_review_button_opens_composer_dialog(self):
-        section, api, notify, page = build([], can_review=True)
+        section, api, notify, page = build_reviewable([])
         btn = composer_row(section).controls[0]
         btn.on_click(None)
         assert len(page._dialogs) == 1
@@ -205,7 +217,7 @@ class TestComposerOpenNew:
 class TestOwnReviewComposerActions:
     def _open_composer_for_existing(self):
         rv = make_review(mine=True, id=5, rating=80, text="A great film")
-        section, api, notify, page = build([rv], can_review=True)
+        section, api, notify, page = build_reviewable([rv])
         menu = tile_menu(section)
         edit_btn = menu.controls[0]
         edit_btn.on_click(None)
@@ -275,7 +287,7 @@ class TestReactions:
         """Own and other users' reviews both get the row: pill, pill,
         spacer, share button."""
         for mine in (True, False):
-            section, *_ = build([make_review(mine=mine)], can_review=True)
+            section, *_ = build_reviewable([make_review(mine=mine)])
             like, dislike, _spacer, share = actions_row(section).controls
             assert (like.tooltip, dislike.tooltip, share.tooltip) == ("Like", "Dislike", "Share")
 
@@ -347,15 +359,13 @@ class TestShare:
         section, api, page = self._section(review, poster_url="/p.jpg", kind="Film")
         with patch("views.title.reviews_widget.share_comment_card") as share:
             actions_row(section).controls[-1].on_click(None)
-        share.assert_called_once_with(
-            page,
-            api,
+        share.assert_called_once()
+        card = share.call_args.args[2]
+        assert card == share_comment_layout.CommentCard(
             title="Heat",
             poster_url="/p.jpg",
             comment_text="A genuine masterpiece.",
             author_name="alice",
-            author_avatar=None,
-            author_ring_color=None,
             author_name_color="#ff0000",
             author_badge="premium",
             author_rating=95,
@@ -369,8 +379,9 @@ class TestShare:
         section, _api, _page = self._section(make_review())
         with patch("views.title.reviews_widget.share_comment_card") as share:
             actions_row(section).controls[-1].on_click(None)
-        assert share.call_args.kwargs["kind"] == "Review"
-        assert share.call_args.kwargs["poster_url"] is None
+        card = share.call_args.args[2]
+        assert card.kind == "Review"
+        assert card.poster_url is None
 
 
 def build_with_dialogs(reviews: list):

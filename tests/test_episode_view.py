@@ -2,16 +2,19 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:59.607035
-Revised: 2026/11/25 10:53:00.218139
+Revised: 2026/12/01 11:00:37.790557
 
-Unit tests for views/title/episode_view.py — covers view construction (route,
+Unit tests for views/title/episode_view.py and the episode_* modules it hands to — covers view construction (route,
 appbar), load() API wiring, go_to() within-season and cross-season navigation,
 swipe threshold filtering, nav_click busy guard, toggle() wiring, and the
 badge-pair rating logic. Builds the real view with a fake synchronous Page and
 a MagicMock ApiClient so renamed/removed methods fail the test instead of
 silently returning a stub.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
+import asyncio
+from datetime import date, datetime, time, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -20,6 +23,7 @@ import pytest
 from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
+from api_params import EpisodeKey, EpisodeWrite, WatchPlaceKey
 from views.title.episode_view import episode_view
 
 
@@ -410,7 +414,7 @@ class TestEpisodeViewToggle:
             "item_current_episode": 1,
         }
         check_btn.on_click(None)
-        api.set_episode.assert_called_once_with(55, 1, 1, watched=True)
+        api.set_episode.assert_called_once_with(EpisodeKey(55, 1, 1), EpisodeWrite(watched=True))
 
     def test_toggle_watched_calls_set_episode_with_watched_false(self):
         _, _, api, check_btn = self._make_tracked_view(watched=True)
@@ -421,7 +425,7 @@ class TestEpisodeViewToggle:
             "item_current_episode": 1,
         }
         check_btn.on_click(None)
-        api.set_episode.assert_called_once_with(55, 1, 1, watched=False)
+        api.set_episode.assert_called_once_with(EpisodeKey(55, 1, 1), EpisodeWrite(watched=False))
 
     def test_toggle_set_episode_error_does_not_crash(self):
         _, _, api, check_btn = self._make_tracked_view(watched=False)
@@ -465,7 +469,7 @@ class TestEpisodeViewNavigation:
         # nav_click swaps `body` for the loading spinner *before* go_to()
         # runs; hitting this boundary used to return without ever swapping
         # it back, leaving the screen stuck on the spinner forever (see
-        # episode_view.py's go_to() docstring/comments for the incident).
+        # episode_nav.py's go_to() docstring/comments for the incident).
         view, _, _ = build_view(season=1, episode=1)
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(300.0))
         assert len(_body(view).controls) > 1
@@ -718,7 +722,7 @@ class TestEpisodeViewLoadFailures:
         """Regression: a server error read "No more episodes"."""
         notices = []
         with patch(
-            "views.title.episode_view.make_notifier",
+            "views.title.episode_screen.make_notifier",
             return_value=lambda text, error=False: notices.append((text, error)),
         ):
             view, _page, api = build_view(season=1, episode=2)
@@ -854,7 +858,7 @@ class TestEpisodeViewRateAction:
         dialog = page.show_dialog.call_args[0][0]
         save_btn = dialog.actions[-1]
         save_btn.on_click(None)
-        api.set_episode.assert_called_with(55, 1, 1, watched=True, rating=70)
+        api.set_episode.assert_called_with(EpisodeKey(55, 1, 1), EpisodeWrite(watched=True, rating=70))
 
 
 class TestEpisodeViewRatingHistory:
@@ -908,7 +912,7 @@ class TestMovedOnWhileSaving:
         view, page, api, row = self._tracked()
         api.set_episode.side_effect = lambda *a, **k: self._next_episode(view)
         row.controls[0].on_click(None)
-        api.set_episode.assert_called_once_with(55, 1, 1, watched=True)
+        api.set_episode.assert_called_once_with(EpisodeKey(55, 1, 1), EpisodeWrite(watched=True))
         assert self._check_icon(view) == ft.Icons.RADIO_BUTTON_UNCHECKED
         page.show_dialog.assert_not_called()
 
@@ -918,7 +922,7 @@ class TestMovedOnWhileSaving:
         dialog = page.show_dialog.call_args[0][0]
         self._next_episode(view)
         dialog.actions[-1].on_click(None)
-        assert api.set_episode.call_args.args == (55, 1, 1)
+        assert api.set_episode.call_args.args[0] == EpisodeKey(55, 1, 1)
         assert self._check_icon(view) == ft.Icons.RADIO_BUTTON_UNCHECKED
 
     def test_a_rewatch_is_not_shown_on_the_next_episode(self):
@@ -997,7 +1001,7 @@ class TestEpisodeViewStillPicker:
         ]
         assert len(edit_btns) >= 1
         updated = {"still_url": "http://cdn.test/new.jpg", "still_source_url": None}
-        with _patch("views.title.episode_view.open_episode_still_picker") as mock_picker:
+        with _patch("views.title.episode_header.open_episode_still_picker") as mock_picker:
 
             def fake_picker(*args):
                 args[-1](updated)
@@ -1018,7 +1022,7 @@ class TestEpisodeViewRatingHistoryCallbacks:
         def fake_open_rating(*args, **kwargs):
             captured["on_changed"] = args[6] if len(args) > 6 else None
 
-        with _patch("views.title.episode_view.open_rating_history_dialog", side_effect=fake_open_rating):
+        with _patch("views.title.episode_history.open_rating_history_dialog", side_effect=fake_open_rating):
             action_row.controls[1].on_long_press(None)
 
         if "on_changed" not in captured or captured["on_changed"] is None:
@@ -1040,7 +1044,7 @@ class TestEpisodeViewRatingHistoryCallbacks:
         def fake_open_rewatch(*args, **kwargs):
             captured["on_changed"] = args[6] if len(args) > 6 else None
 
-        with _patch("views.title.episode_view.open_rewatch_history_dialog", side_effect=fake_open_rewatch):
+        with _patch("views.title.episode_history.open_rewatch_history_dialog", side_effect=fake_open_rewatch):
             action_row.controls[2].on_long_press(None)
 
         if "on_changed" not in captured or captured["on_changed"] is None:
@@ -1469,7 +1473,7 @@ class TestEpisodeViewMarkEarlierGap:
         def fake_open_rating(*args, **kwargs):
             captured["on_changed"] = args[6] if len(args) > 6 else None
 
-        with _patch("views.title.episode_view.open_rating_history_dialog", side_effect=fake_open_rating):
+        with _patch("views.title.episode_history.open_rating_history_dialog", side_effect=fake_open_rating):
             action_row.controls[1].on_long_press(None)
 
         if "on_changed" not in captured or captured["on_changed"] is None:
@@ -1572,3 +1576,123 @@ class TestEpisodeViewMarkAllAndShowButtonForEpisode:
         count_before = len(pending)
         swipe.on_horizontal_drag_end(_fake_drag_end(-300.0))
         assert len(pending) == count_before
+
+
+class TestEpisodeViewWatchDate:
+    """Item 52: under the watched check, when the episode was first watched, and a tap that changes it."""
+
+    WATCHED = {
+        "season": 1,
+        "episode": 1,
+        "rating": None,
+        "rewatch_count": 0,
+        "watched_at": "2026-01-05T20:40:00+00:00",
+        "utc_offset_minutes": 60,
+    }
+
+    def _build(self, watched_rows):
+        view, page, api = build_view(item_id=55, list_episodes={"watched": watched_rows, "custom_stills": []})
+        api.client_utc_offset.return_value = 60
+        return view, page, api
+
+    @staticmethod
+    def _date_lines(view) -> list:
+        return [
+            c
+            for c in _body(view).controls
+            if isinstance(c, ft.Column)
+            and c.controls
+            and isinstance(c.controls[0], ft.Container)
+            and c.controls[0].tooltip == "Change the date"
+        ]
+
+    def test_the_date_sits_right_under_the_check(self):
+        view, _page, _api = self._build([self.WATCHED])
+        controls = _body(view).controls
+        line = self._date_lines(view)[0]
+        assert isinstance(controls[controls.index(line) - 1], ft.Row)  # the action row
+        assert line.controls[0].content.controls[0].value == "Watched 05 Jan 2026 21:40"
+
+    def test_no_line_when_not_watched(self):
+        view, _page, _api = self._build([])
+        assert self._date_lines(view) == []
+
+    def test_no_line_from_a_server_without_dates(self):
+        old_row = {k: v for k, v in self.WATCHED.items() if k not in ("watched_at", "utc_offset_minutes")}
+        view, _page, _api = self._build([old_row])
+        assert self._date_lines(view) == []
+
+    def test_a_new_date_is_saved_and_read_back(self):
+        view, page, api = self._build([self.WATCHED])
+        moved = {**self.WATCHED, "watched_at": "2015-03-02T21:15:00+00:00"}
+        api.list_episodes.return_value = {"watched": [moved], "custom_stills": []}
+        self._date_lines(view)[0].controls[0].on_click(None)
+        for value in (date(2015, 3, 2), time(22, 15)):
+            picker = page._dialogs[-1]
+            picker.value = value
+            picker.on_change(SimpleNamespace(control=picker))
+        api.set_watch_date.assert_called_once_with(
+            55, datetime(2015, 3, 2, 22, 15, tzinfo=timezone(timedelta(minutes=60))), 1, 1
+        )
+        assert self._date_lines(view)[0].controls[0].content.controls[0].value == "Watched 02 Mar 2015 22:15"
+
+    def test_marking_an_episode_shows_the_date_the_server_gave_it(self):
+        view, _page, api = self._build([])
+        api.set_episode.return_value = {"item_status": "watching"}
+        api.list_episodes.return_value = {"watched": [self.WATCHED], "custom_stills": []}
+        check = next(c for c in _body(view).controls if isinstance(c, ft.Row)).controls[0]
+        check.on_click(None)
+        assert self._date_lines(view)[0].controls[0].content.controls[0].value == "Watched 05 Jan 2026 21:40"
+
+    def test_a_mark_whose_date_can_t_be_read_still_shows_the_check(self):
+        view, _page, api = self._build([])
+        api.set_episode.return_value = {"item_status": "watching"}
+        api.list_episodes.side_effect = OSError("down")
+        check = next(c for c in _body(view).controls if isinstance(c, ft.Row)).controls[0]
+        check.on_click(None)
+        check = next(c for c in _body(view).controls if isinstance(c, ft.Row)).controls[0]
+        assert check.icon == ft.Icons.CHECK_CIRCLE
+        assert self._date_lines(view) == []
+
+
+class TestEpisodeViewWatchPlace:
+    """Item 53: beside the date, where the episode was watched; a choice saves it for this episode."""
+
+    WATCHED = {**TestEpisodeViewWatchDate.WATCHED, "place": "cinema", "provider_id": None}
+
+    def _chips(self, view) -> list:
+        return [c for c in _all(_body(view)) if isinstance(c, ft.Container) and c.tooltip == "Where you watched it"]
+
+    def test_the_place_sits_beside_the_date(self):
+        view, _page, _api = TestEpisodeViewWatchDate()._build([self.WATCHED])
+        (chip,) = self._chips(view)
+        assert chip.content.controls[1].value == "Cinema"
+
+    def test_no_chip_from_a_server_without_places(self):
+        view, _page, _api = TestEpisodeViewWatchDate()._build([TestEpisodeViewWatchDate.WATCHED])
+        assert self._chips(view) == []
+
+    def test_no_chip_when_not_watched(self):
+        view, _page, _api = TestEpisodeViewWatchDate()._build([])
+        assert self._chips(view) == []
+
+    def test_a_choice_is_saved_for_this_episode_and_read_back(self):
+        view, page, api = TestEpisodeViewWatchDate()._build([self.WATCHED])
+        page.run_task = lambda fn, *a, **k: asyncio.run(fn(*a, **k))
+        api.streaming_providers.return_value = []
+        api.list_episodes.return_value = {"watched": [{**self.WATCHED, "place": "tv"}], "custom_stills": []}
+        self._chips(view)[0].on_click(None)
+        tv = next(c for c in _all(_body(view)) if isinstance(c, ft.Container) and c.data == WatchPlaceKey("tv"))
+        tv.on_click(None)
+        api.set_watch_place.assert_called_once_with(55, WatchPlaceKey("tv"), 1, 1)
+        assert self._chips(view)[0].content.controls[1].value == "TV"
+
+
+def _all(root) -> list:
+    found = [root]
+    for child in getattr(root, "controls", None) or []:
+        found += _all(child)
+    content = getattr(root, "content", None)
+    if isinstance(content, ft.Control):
+        found += _all(content)
+    return found

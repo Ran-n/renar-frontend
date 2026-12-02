@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:44:54.804947
-Revised: 2026/11/14 11:59:52.124132
+Revised: 2026/12/01 10:32:41.167338
 
 Property-based tests (hypothesis) for pure functions: instead of a handful
 of hand-picked examples, these assert an invariant holds across a wide
@@ -16,13 +16,14 @@ Extended coverage (2026-09-02):
 """
 
 import struct
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
 from api_client import _tmdb_resize
+from client_clock import MAX_UTC_OFFSET_MINUTES
 from i18n.translations import TRANSLATIONS
 from image_meta import image_size
 from media_labels import (
@@ -36,6 +37,7 @@ from media_labels import (
     show_years_fact,
     upcoming_fact,
 )
+from views.stats.diary_view import entry_day
 
 pytestmark = pytest.mark.property
 
@@ -374,3 +376,15 @@ def test_image_size_jpeg_sof0_round_trips_width_and_height(width: int, height: i
 def test_image_size_webp_vp8x_round_trips_width_and_height(width: int, height: int):
     # VP8X canvas stores (w-1) and (h-1) as 24-bit values: max representable = 16384
     assert image_size(_make_webp_vp8x(width, height)) == (width, height)
+
+
+@given(
+    st.datetimes(min_value=datetime(1900, 1, 2), max_value=datetime(2200, 1, 1), timezones=st.just(UTC)),
+    st.integers(min_value=-MAX_UTC_OFFSET_MINUTES, max_value=MAX_UTC_OFFSET_MINUTES),
+)
+def test_a_watch_s_own_offset_moves_its_day_at_most_one_from_utc(watched_at: datetime, offset: int):
+    """Item 51: whatever clock a watch was made on, the diary lists it on its UTC day or a neighbour."""
+    day = entry_day({"watched_at": watched_at.isoformat(), "utc_offset_minutes": offset})
+    assert abs((day - watched_at.date()).days) <= 1
+    assert (day > watched_at.date()) <= (offset > 0)
+    assert (day < watched_at.date()) <= (offset < 0)

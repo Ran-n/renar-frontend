@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/25 15:03:09.422826
+Revised: 2026/11/30 08:44:01.194948
 
 Tests for views/profile/edit_profile_view.py.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import time
 from types import SimpleNamespace
@@ -16,6 +17,7 @@ import pytest
 from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
+from api_params import ProfileUpdate
 from views.auth.current_account import awaits_confirmation, open_confirm_email, refresh_account
 from views.profile.edit_profile_view import edit_profile_view
 
@@ -88,7 +90,7 @@ class TestEditProfileViewConstruction:
     def test_generic_exception_shows_server_error(self):
         view = edit_profile_view(fake_page(), make_api(error=RuntimeError("boom")))
         content = view.controls[0]
-        assert any(isinstance(c, ft.Text) and "Cannot reach server" in (c.value or "") for c in content.controls)
+        assert any(isinstance(c, ft.Text) and "Something went wrong" in (c.value or "") for c in content.controls)
 
     def test_username_field_pre_filled(self):
         view = edit_profile_view(fake_page(), make_api())
@@ -183,7 +185,7 @@ class TestEditProfileSave:
         rows[0].controls[0].value = "renamed"
         btn.on_click(SimpleNamespace(control=btn))
         # only what changed: the untouched email, sent along, is not a wish to keep it
-        api.update_profile.assert_called_once_with(username="renamed")
+        api.update_profile.assert_called_once_with(ProfileUpdate(username="renamed"))
 
     def test_saving_nothing_new_sends_nothing(self):
         api = make_api()
@@ -409,7 +411,7 @@ class TestPendingEmail:
         api.update_profile.return_value = {**MINIMAL_USER, "email_confirmed": True, "pending_email": None}
         view = edit_profile_view(page, api)
         self._notice(view).controls[1].controls[1].on_click(None)
-        api.update_profile.assert_called_once_with(email="test@example.com")
+        api.update_profile.assert_called_once_with(ProfileUpdate(email="test@example.com"))
         assert self._notice(view) is None
         assert awaits_confirmation(page) is False
 
@@ -665,4 +667,4 @@ class TestOnlyCancelSendsTheCurrentEmail:
         name, icon = self._rows(view)[0]
         name.value = MINIMAL_USER["username"].upper()
         icon.on_click(None)
-        api.update_profile.assert_called_once_with(username=MINIMAL_USER["username"].upper())
+        api.update_profile.assert_called_once_with(ProfileUpdate(username=MINIMAL_USER["username"].upper()))

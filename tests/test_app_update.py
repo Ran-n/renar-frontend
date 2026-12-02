@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:55.033984
-Revised: 2026/11/25 09:43:59.993594
+Revised: 2026/12/01 00:50:53.040832
 
 app_update.py: ABI mapping, version comparison, the check/download/verify/
 cleanup controller and the native installer's answer mapping.
@@ -10,15 +10,22 @@ cleanup controller and the native installer's answer mapping.
 
 import hashlib
 import threading
+from collections.abc import Callable
+from dataclasses import dataclass
 
+import app_update_release
 import httpx
 import pytest
+from tests_support_signing import signature_fields
 
 from renar_frontend import app_update
 from renar_frontend.api_client import ApiError
-from renar_frontend.app_update import DownloadResult, InstallOutcome, State, UpdateController
+from renar_frontend.app_update import DownloadResult, InstallOutcome, State, Transport, UpdateController, UpdateTarget
 
 APK = b"PK\x03\x04" + b"renar" * 5000
+
+# every release here is signed with the test key, which the tests trust
+pytestmark = pytest.mark.usefixtures("trust_test_key")
 
 
 def release(version="0.23.0", data=APK, **overrides):
@@ -29,6 +36,7 @@ def release(version="0.23.0", data=APK, **overrides):
         "size_bytes": len(data),
         "sha256": hashlib.sha256(data).hexdigest(),
         "download_url": "/app-releases/7/download",
+        **signature_fields(data, version, "arm64-v8a"),
     }
     rel.update(overrides)
     return rel
@@ -49,18 +57,26 @@ class FakeApi:
         return f"http://backend{rel['download_url']}"
 
 
-def make(tmp_path, api, body=APK, status=200, clock=None, handler=None):
-    def default_handler(request):
-        return httpx.Response(status, content=body)
+@dataclass(frozen=True)
+class Reply:
+    """What the fake update server answers: a fixed body and status, or a `handler` that decides per request."""
 
-    transport = httpx.MockTransport(handler or default_handler)
+    body: bytes = APK
+    status: int = 200
+    handler: Callable | None = None
+
+
+def make(tmp_path, api, reply: Reply | None = None, clock=None):
+    reply = reply or Reply()
+
+    def default_handler(request):
+        return httpx.Response(reply.status, content=reply.body)
+
+    transport = httpx.MockTransport(reply.handler or default_handler)
     return UpdateController(
         api,
-        tmp_path,
-        "0.22.0",
-        "arm64-v8a",
-        client_factory=lambda: httpx.Client(transport=transport),
-        clock=clock or (lambda: 0.0),
+        UpdateTarget(tmp_path, "0.22.0", "arm64-v8a"),
+        Transport(client_factory=lambda: httpx.Client(transport=transport), clock=clock or (lambda: 0.0)),
     )
 
 
@@ -88,7 +104,7 @@ def download_sync(ctl) -> DownloadResult:
     ],
 )
 def test_abi_for_machine(machine, abi):
-    assert app_update.abi_for_machine(machine) == abi
+    assert app_update_release.abi_for_machine(machine) == abi
 
 
 @pytest.mark.parametrize(
@@ -96,15 +112,15 @@ def test_abi_for_machine(machine, abi):
     [("0.10.0", "0.9.9", True), ("0.22.0", "0.22.0", False), ("0.21.9", "0.22.0", False), ("1.0.0", "unknown", False)],
 )
 def test_is_newer(candidate, current, newer):
-    assert app_update.is_newer(candidate, current) is newer
+    assert app_update_release.is_newer(candidate, current) is newer
 
 
 @pytest.mark.parametrize(
-    ("android", "channel", "supported"),
-    [(True, "apk", True), (True, "aab", False), (True, "source", False), (False, "apk", False)],
+    ("platform", "channel", "supported"),
+    [("android", "apk", True), ("android", "aab", False), ("android", "source", False), ("windows", "apk", False)],
 )
-def test_update_supported_only_for_sideloaded_android(android, channel, supported):
-    assert app_update.update_supported(android, channel) is supported
+def test_update_supported_only_for_sideloaded_android(platform, channel, supported):
+    assert app_update.update_supported(platform, channel) is supported
 
 
 def test_a_reopened_session_keeps_the_controller(tmp_path, monkeypatch):
@@ -167,7 +183,7 @@ def test_check_is_cached_for_ten_minutes(tmp_path):
     now["t"] = 601
     ctl.check()
     assert api.calls == 2
-    ctl.check(force=True)
+    ctl.check_now()
     assert api.calls == 3
 
 
@@ -196,7 +212,7 @@ def test_sha256_mismatch_deletes_file_and_reports_damaged(tmp_path):
 
 
 def test_size_mismatch_reports_damaged(tmp_path):
-    ctl = make(tmp_path, FakeApi(release()), body=APK[:-10])
+    ctl = make(tmp_path, FakeApi(release()), reply=Reply(body=APK[:-10]))
     ctl.check()
     assert download_sync(ctl) is DownloadResult.DAMAGED
     assert list((tmp_path / "updates").iterdir()) == []
@@ -206,7 +222,7 @@ def test_network_error_deletes_part_and_reports_failed(tmp_path, caplog):
     def handler(request):
         raise httpx.ReadError("connection reset")
 
-    ctl = make(tmp_path, FakeApi(release()), handler=handler)
+    ctl = make(tmp_path, FakeApi(release()), reply=Reply(handler=handler))
     ctl.check()
     assert download_sync(ctl) is DownloadResult.FAILED
     assert ctl.snapshot().state is State.AVAILABLE
@@ -215,7 +231,7 @@ def test_network_error_deletes_part_and_reports_failed(tmp_path, caplog):
 
 
 def test_http_error_reports_failed(tmp_path):
-    ctl = make(tmp_path, FakeApi(release()), status=500)
+    ctl = make(tmp_path, FakeApi(release()), reply=Reply(status=500))
     ctl.check()
     assert download_sync(ctl) is DownloadResult.FAILED
 
@@ -227,7 +243,7 @@ def test_second_start_during_download_is_noop(tmp_path):
         gate.wait(5)
         return httpx.Response(200, content=APK)
 
-    ctl = make(tmp_path, FakeApi(release()), handler=handler)
+    ctl = make(tmp_path, FakeApi(release()), reply=Reply(handler=handler))
     ctl.check()
     finished = threading.Event()
     assert ctl.start_download(on_done=lambda r: finished.set())
@@ -311,19 +327,19 @@ def test_a_newer_release_found_mid_download_waits_for_the_download(tmp_path):
         return httpx.Response(200, content=APK)
 
     api = FakeApi(release())
-    ctl = make(tmp_path, api, handler=handler)
+    ctl = make(tmp_path, api, reply=Reply(handler=handler))
     ctl.check()
     done = threading.Event()
     ctl.start_download(on_done=lambda r: done.set())
     assert started.wait(10)
     api.result = release("0.24.0")
-    ctl.check(force=True)
+    ctl.check_now()
     assert ctl.snapshot().state is State.DOWNLOADING
     go_on.set()
     assert done.wait(10)
     snap = ctl.snapshot()
     assert (snap.state, snap.release["version"]) == (State.READY, "0.23.0")
-    ctl.check(force=True)
+    ctl.check_now()
     assert (ctl.snapshot().state, ctl.snapshot().release["version"]) == (State.AVAILABLE, "0.24.0")
 
 
@@ -339,7 +355,7 @@ def test_any_download_error_leaves_the_update_offered_again(tmp_path, caplog):
     def handler(request):
         raise httpx.InvalidURL("not an HTTPError")
 
-    ctl = make(tmp_path, FakeApi(release()), handler=handler)
+    ctl = make(tmp_path, FakeApi(release()), reply=Reply(handler=handler))
     ctl.check()
     assert download_sync(ctl) is DownloadResult.FAILED
     assert ctl.snapshot().state is State.AVAILABLE
@@ -355,7 +371,8 @@ def test_a_download_longer_than_announced_is_cut_short(tmp_path):
                 read.append(1)
                 yield APK
 
-    ctl = make(tmp_path, FakeApi(release()), handler=lambda request: httpx.Response(200, stream=Endless()))
+    endless = Reply(handler=lambda request: httpx.Response(200, stream=Endless()))
+    ctl = make(tmp_path, FakeApi(release()), reply=endless)
     ctl.check()
     assert download_sync(ctl) is DownloadResult.DAMAGED
     assert len(read) < 10
@@ -366,7 +383,7 @@ def test_a_ready_apk_that_vanished_is_offered_for_download_again(tmp_path):
     ctl.check()
     assert download_sync(ctl) is DownloadResult.OK
     ctl.snapshot().apk_path.unlink()
-    ctl.check(force=True)
+    ctl.check_now()
     assert ctl.snapshot().state is State.AVAILABLE
 
 

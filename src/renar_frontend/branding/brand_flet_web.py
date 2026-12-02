@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.256058
-Revised: 2026/11/25 09:21:18.111955
+Revised: 2026/11/29 16:25:41.268516
 
 Copy the app icons over flet_web's defaults (favicon, PWA icons, splash).
 
@@ -108,6 +108,11 @@ def brand() -> bool:
         with open(index_path, "w", encoding="utf-8") as f:
             f.write(patched_html)
         changed = True
+    elif _FAVICON_BLOCK not in patched_html:
+        # not already ours, and nothing matched to replace: flet_web's own
+        # markup changed, so its default favicon stays — say so, rather than
+        # letting the caller report the build as "already branded"
+        _log.warning("flet_web's index.html has no favicon block to replace: its default favicon stays")
 
     return changed
 

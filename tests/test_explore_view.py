@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/11/25 09:42:36.438655
+Revised: 2026/11/30 06:54:12.804252
 
 Tests for views/home/explore_view.py.
 
@@ -11,8 +11,8 @@ Covers:
 - MEDIA_TYPE_TAB_INDEX — constant sanity.
 - explore_view() construction — route, controls layout, search field,
   tabs, feed selector.
-- save_explore_filters / load_explore_filters / load_and_apply_filters —
-  xfail: require ft.SharedPreferences (Flutter runtime).
+- load_and_apply_filters — the restore path (filter persistence itself is
+  in test_explore_runtime.py).
 - on_search_change, clear_search — exercised by invoking the TextField's
   on_change and the clear button's on_click directly.
 - item_key() — pure logic exercised through result_card path.
@@ -26,11 +26,13 @@ Covers:
 - _load_renar_ratings() — batch rating load alongside catalog fetch.
 - on_type_tab, on_feed_change, persist_filters — callback coverage.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import flet as ft
+import httpx
 import pytest
 
 from api_client import ApiClient, ApiError
@@ -273,35 +275,11 @@ class TestExploreViewResultCard:
         assert not add_btn.disabled
 
 
-# ---------------------------------------------------------------------------
-# Async SharedPreferences functions — unreachable without Flutter runtime
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.xfail(
-    reason=(
-        "save_explore_filters / load_explore_filters use ft.SharedPreferences "
-        "which requires a live Flutter/Flet app runtime; not reachable from a "
-        "plain pytest process."
-    )
-)
-def test_save_explore_filters_requires_runtime():
-    raise AssertionError
-
-
-@pytest.mark.xfail(
-    reason="load_and_apply_filters is async and calls ft.SharedPreferences; requires a live Flutter/Flet app runtime."
-)
-def test_load_and_apply_filters_requires_runtime():
-    raise AssertionError
-
-
 class TestAddItemNoTmdbId:
     def test_add_item_with_no_tmdb_id_skips_details_call(self):
         """Line 190->197: r.get('tmdb_id') is None → False branch → skip tmdb_details, go direct to create_media."""
         _, add_btn, _, api, _ = _card_with_button(tmdb_id=None)
-        if add_btn is None:
-            pytest.skip("grid empty")
+        assert add_btn is not None, "the grid built no card"
         add_btn.on_click(SimpleNamespace())
         api.tmdb_details.assert_not_called()
         api.create_media.assert_called_once()
@@ -329,8 +307,7 @@ class TestLoadAndApplyFiltersExplore:
 
         with _patch("views.home.explore_view.load_explore_filters", side_effect=mock_lef):
             view = explore_view(page, api)
-            if not run_tasks:
-                pytest.skip("run_task not called during construction")
+            assert run_tasks, "construction scheduled no task"
             fn, args = run_tasks[0]
             with contextlib.suppress(Exception):
                 asyncio.run(fn(*args))
@@ -377,8 +354,7 @@ class TestLoadAndApplyFiltersExplore:
         with _patch("views.home.explore_view.load_explore_filters", side_effect=mock_lef):
             view = explore_view(page, api)
 
-        if not run_tasks:
-            pytest.skip("run_task not called during construction")
+        assert run_tasks, "construction scheduled no task"
 
         fn, args = run_tasks[0]
         with contextlib.suppress(Exception):
@@ -635,8 +611,7 @@ class TestResultCardBadgePaths:
         result = make_result(tmdb_id=949, media_type="film")
         ratings = {"949": {"average": 8.5, "count": 100}}
         card = _card_from_grid(result, ratings)
-        if card is None:
-            pytest.skip("grid empty")
+        assert card is not None, "the grid built no card"
         action_row = card.content.controls[2]
         badge = action_row.controls[0]
         assert isinstance(badge, ft.Container)
@@ -645,8 +620,7 @@ class TestResultCardBadgePaths:
     def test_tmdb_rating_badge_when_no_renar(self):
         result = make_result(tmdb_id=949, media_type="film", vote_average=7.2, vote_count=3000)
         card = _card_from_grid(result, {})
-        if card is None:
-            pytest.skip("grid empty")
+        assert card is not None, "the grid built no card"
         action_row = card.content.controls[2]
         badge = action_row.controls[0]
         assert isinstance(badge, ft.Container)
@@ -656,8 +630,7 @@ class TestResultCardBadgePaths:
         result["vote_average"] = None
         result["vote_count"] = 0
         card = _card_from_grid(result, {})
-        if card is None:
-            pytest.skip("grid empty")
+        assert card is not None, "the grid built no card"
         action_row = card.content.controls[2]
         badge = action_row.controls[0]
         assert isinstance(badge, ft.Container)
@@ -703,22 +676,19 @@ def _card_with_button(tmdb_id=777):
 class TestAddItemCallbacks:
     def test_add_click_calls_create_media(self):
         _, add_btn, _, api, _ = _card_with_button()
-        if add_btn is None:
-            pytest.skip("grid empty")
+        assert add_btn is not None, "the grid built no card"
         add_btn.on_click(SimpleNamespace())
         api.create_media.assert_called_once()
 
     def test_add_click_calls_tmdb_details(self):
         _, add_btn, _, api, _ = _card_with_button()
-        if add_btn is None:
-            pytest.skip("grid empty")
+        assert add_btn is not None, "the grid built no card"
         add_btn.on_click(SimpleNamespace())
         api.tmdb_details.assert_called()
 
     def test_add_button_disabled_after_success(self):
         _, add_btn, _, _, _ = _card_with_button()
-        if add_btn is None:
-            pytest.skip("grid empty")
+        assert add_btn is not None, "the grid built no card"
         add_btn.on_click(SimpleNamespace())
         assert add_btn.disabled
 
@@ -746,8 +716,7 @@ class TestAddItemCallbacks:
             e = SimpleNamespace(control=SimpleNamespace(selected_index=1))
             tabs.on_change(e)
         grid = view.controls[4]
-        if not grid.controls:
-            pytest.skip("grid empty")
+        assert grid.controls, "the grid built no card"
         add_btn = grid.controls[0].content.controls[2].controls[1]
         add_btn.on_click(SimpleNamespace())
         assert not add_btn.disabled
@@ -776,8 +745,7 @@ class TestAddItemCallbacks:
             e = SimpleNamespace(control=SimpleNamespace(selected_index=1))
             tabs.on_change(e)
         grid = view.controls[4]
-        if not grid.controls:
-            pytest.skip("grid empty")
+        assert grid.controls, "the grid built no card"
         add_btn = grid.controls[0].content.controls[2].controls[1]
         add_btn.on_click(SimpleNamespace())
         assert not add_btn.disabled
@@ -813,8 +781,7 @@ class TestOpenCatalog:
             e = SimpleNamespace(control=SimpleNamespace(selected_index=1))
             tabs.on_change(e)
         grid = view.controls[4]
-        if not grid.controls:
-            pytest.skip("grid empty")
+        assert grid.controls, "the grid built no card"
         card = grid.controls[0]
         card.on_click(SimpleNamespace())
         assert session_store.get("title_ctx") is not None
@@ -1121,24 +1088,6 @@ class TestLoadErrorWithKeyThread:
 
 
 # ---------------------------------------------------------------------------
-# xfail: add_item btn=None paths — unreachable from UI (always called with btn)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.xfail(
-    reason=(
-        "add_item(r, btn=None) is only called by the add_button on_click which "
-        "always passes btn=add_button — the btn=None default is a safeguard for "
-        "programmatic call sites that don't exist in the current UI; these "
-        "branches (182->189, 190->197, 200->exit, 209->exit, 215->exit) are "
-        "dead code in the present implementation."
-    )
-)
-def test_add_item_without_btn_is_unreachable():
-    raise AssertionError
-
-
-# ---------------------------------------------------------------------------
 # 258->261: already_added=True → on_click not set on add_button
 # ---------------------------------------------------------------------------
 
@@ -1167,8 +1116,7 @@ class TestAlreadyAddedCard:
             e = SimpleNamespace(control=SimpleNamespace(selected_index=1))
             tabs.on_change(e)
         grid = view.controls[4]
-        if not grid.controls:
-            pytest.skip("grid empty")
+        assert grid.controls, "the grid built no card"
         card = grid.controls[0]
         add_btn = card.content.controls[2].controls[1]
         # already_added=True → on_click is None (258->261 branch)
@@ -1289,49 +1237,6 @@ class TestSecondLoadCoverage:
         assert len(dialogs) > 0
 
 
-# ---------------------------------------------------------------------------
-# xfail: superseded-load return statements (lines 429, 442, 459)
-# These require two concurrent load() calls where the second wins the
-# latest["token"] race — not achievable in a synchronous test process.
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.xfail(
-    reason=(
-        "Lines 429, 442, 459 are the `return` inside "
-        "`if latest['token'] is not token:` after an error or success in load(). "
-        "Triggering this requires two concurrent load() calls so the second "
-        "updates latest['token'] before the first checks it — not achievable "
-        "in a synchronous pytest process."
-    )
-)
-def test_superseded_load_return_unreachable():
-    raise AssertionError
-
-
-@pytest.mark.xfail(
-    reason=(
-        "Lines 45-52 (save_explore_filters) and lines 60, 64 (load_explore_filters) "
-        "instantiate ft.SharedPreferences(), which requires a live Flutter runtime. "
-        "Tests patch load_explore_filters at the call-site instead."
-    )
-)
-def test_sharedprefs_functions_unreachable():
-    raise AssertionError("dead code — SharedPreferences requires Flutter runtime")
-
-
-@pytest.mark.xfail(
-    reason=(
-        "Branches 182->189, 200->exit, 209->exit, 215->exit are the `else` arms of "
-        "`if btn is not None:` inside add_item(). In practice add_item() is only ever "
-        "called from the result_card lambda which always passes a real IconButton — "
-        "the `btn=None` default is a defensive signature that is never invoked."
-    )
-)
-def test_add_item_btn_none_branches_unreachable():
-    raise AssertionError("dead code — btn is always a real IconButton at call-site")
-
-
 class _Screen:
     """The view with its worker threads run inline and real rows."""
 
@@ -1383,7 +1288,11 @@ class TestNothingToShow:
 
     @pytest.mark.parametrize(
         ("error", "text"),
-        [(ApiError(502, "Could not reach TMDB"), "Could not reach TMDB"), (RuntimeError("x"), "Cannot reach server")],
+        [
+            (ApiError(502, "Could not reach TMDB"), "Could not reach TMDB"),
+            (httpx.ConnectError("x"), "Cannot reach server"),
+            (RuntimeError("x"), "Something went wrong"),
+        ],
     )
     def test_a_failed_first_load_stays_readable(self, error, text):
         screen = _Screen()

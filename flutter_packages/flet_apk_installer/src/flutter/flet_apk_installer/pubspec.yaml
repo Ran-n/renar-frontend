@@ -1,3 +1,9 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/02 18:59:01.430789
+#+ Revised: 	2026/12/02 18:59:01.430789
+# ------------------------------------------------------------------------------
+
 name: flet_apk_installer
 description: >
   Flet service that hands a downloaded APK to Android's package installer
@@ -16,6 +22,8 @@ dependencies:
   # Pinned by the generated app's own dependency_overrides to the Flet
   # version the build uses.
   flet: any
+  # The boot screen reads the saved theme before Python starts (lib/src/boot_screen.dart).
+  shared_preferences: any
 
 flutter:
   plugin:

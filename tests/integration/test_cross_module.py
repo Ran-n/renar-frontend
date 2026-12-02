@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:44:37.684272
-Revised: 2026/08/19 12:15:17.708401
+Revised: 2026/11/29 16:25:45.852964
 
 Cross-module wiring tests: multiple frontend modules exercised together
 against a fake HTTP transport (no live backend, no subprocess — fast). The
@@ -88,12 +88,12 @@ class TestErrorWiring:
             client.me()
         assert exc_info.value.detail == "Field required; String too short"
 
-    def test_non_json_error_body_falls_back_to_raw_text(self):
+    def test_non_json_error_body_gives_no_detail(self):
         client = _client_with_transport(lambda r: httpx.Response(500, text="Internal Server Error"))
         with pytest.raises(ApiError) as exc_info:
             client.me()
         assert exc_info.value.status_code == 500
-        assert exc_info.value.detail == "Internal Server Error"
+        assert exc_info.value.detail == ""
 
     def test_get_media_by_tmdb_swallows_404_returns_none(self):
         client = _client_with_transport(lambda r: httpx.Response(404, json={"detail": "not found"}))

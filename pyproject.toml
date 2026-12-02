@@ -1,3 +1,9 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/11/30 22:16:35.450179
+#+ Revised: 	2026/12/01 14:52:06.923854
+# ------------------------------------------------------------------------------
+
 [project]
 name = "renar-frontend"
 version = "0.26.0"
@@ -32,6 +38,7 @@ dependencies = [
 app = "renar_frontend.launcher:main"
 web = "renar_frontend.launcher:web"
 build = "renar_frontend.launcher:build"
+renar-sign = "renar_frontend.release_sign:cli"
 
 [project.optional-dependencies]
 desktop = ["flet[all]==1.1.*"]
@@ -69,6 +76,9 @@ dev = [
     # doesn't reintroduce that hang.
     "playwright==1.61.*",
     "jsonschema>=4.23",
+    "blake3>=1.0.11",
+    "cryptography>=50.0.2",
+    "psutil>=7.2.2",
 ]
 
 [tool.flet]
@@ -179,6 +189,11 @@ adaptive_icon_monochrome = "../../src/renar_frontend/assets/icon-monochrome.png"
 color = "#fffbfe"
 dark_color = "#141218"
 
+# Renar's own boot screen: the `renar` screen of the flet_apk_installer extension (lib/src/boot_screen.dart), which
+# paints the saved theme before Python starts. Flet 1.1 picks a screen by this name; the screen takes no options here.
+[tool.flet.boot_screen]
+name = "renar"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
@@ -201,6 +216,7 @@ markers = [
     "contract: validates ApiClient against the backend's OpenAPI schema",
     "property: hypothesis-driven property-based test",
     "visual: Playwright screenshot-diff visual regression (tests/integration/)",
+    "page_deadline(seconds): a browser-driven test long by design gets this many seconds instead of the usual page deadline",
     "snapshot: compares a derived value against a checked-in baseline (tests/snapshots/); re-run with UPDATE_SNAPSHOTS=1 to accept an intentional change",
     "security: SAST (bandit) + dependency vulnerability (pip-audit) scan — hits the network, kept out of the default run",
 ]
@@ -213,6 +229,9 @@ markers = [
 addopts = "-m \"not integration and not ui and not visual and not security\""
 
 [tool.coverage.run]
+# Every data file (incl. the per-subprocess parallel ones) stays in one
+# gitignored folder instead of littering the repo root.
+data_file = ".coverage-data/.coverage"
 source = ["src/renar_frontend"]
 branch = true
 
@@ -252,7 +271,7 @@ ignore = []
 
 # flet is not packaged with an app prefix: these top-level modules are ours
 [tool.ruff.lint.isort]
-known-first-party = ["_version", "android_restart", "anti_abuse", "api_client", "app_update", "branding", "events_stream", "exit_guard", "gen_logo", "gen_logo_draw", "i18n", "image_disk_cache", "image_meta", "launcher", "logo_video", "media_labels", "serve_web", "share", "share_image", "share_prefs", "views", "web_disconnect"]
+known-first-party = ["_api_url", "_build_channel", "_version", "android_restart", "anti_abuse", "api_client", "api_params", "app_update", "client_clock", "async_logging", "events_stream", "exit_guard", "flet_thread_safety", "image_disk_cache", "image_meta", "launcher", "license_data", "license_flutter", "license_python", "licenses", "main", "media_labels", "prewarm", "serve_web", "share", "share_avatar", "share_badges", "share_canvas", "share_comment", "share_comment_layout", "share_cover", "share_files", "share_footer", "share_grid", "share_grid_card", "share_hero", "share_icons", "share_marks", "share_palette", "share_prefs", "share_text", "share_title_cards", "ui_responsiveness", "web_disconnect", "branding", "i18n", "views", "build_paths", "ed25519", "update_signature", "release_sign"]
 
 # main.py must configure logging/env/warnings and brand flet_web assets
 # before flet and the views are imported

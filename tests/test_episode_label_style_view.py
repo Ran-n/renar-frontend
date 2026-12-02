@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/09/17 10:13:08.999670
+Revised: 2026/11/30 08:44:02.771528
 
 Tests for views/home/episode_label_style_view.py.
 
@@ -22,10 +22,11 @@ from unittest.mock import MagicMock
 import flet as ft
 
 from api_client import ApiClient, ApiError
+from api_params import ProfileUpdate
 from views.home.episode_label_style_view import episode_label_style_view
 
 
-def fake_page(run_thread_sync: bool = True) -> SimpleNamespace:
+def _page_without_thread() -> SimpleNamespace:
     page = SimpleNamespace()
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
@@ -34,11 +35,21 @@ def fake_page(run_thread_sync: bool = True) -> SimpleNamespace:
     page.navigate = MagicMock()
     page.views = []
     page.show_dialog = lambda d: None
-    if run_thread_sync:
-        page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-    else:
-        page.run_thread = lambda fn, *a, **k: None
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a: None, get=lambda *a: None))
+    return page
+
+
+def fake_page() -> SimpleNamespace:
+    """A page whose worker threads run at once, inline."""
+    page = _page_without_thread()
+    page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+    return page
+
+
+def fake_page_with_parked_threads() -> SimpleNamespace:
+    """A page whose worker threads are accepted and never run, as while a load is still in flight."""
+    page = _page_without_thread()
+    page.run_thread = lambda fn, *a, **k: None
     return page
 
 
@@ -201,7 +212,7 @@ class TestChooseStyle:
         content = _content(view)
         # verbose (index 4) is not "literal"
         content.controls[4].on_click(SimpleNamespace())
-        api.update_profile.assert_called_once_with(episode_label_style="verbose")
+        api.update_profile.assert_called_once_with(ProfileUpdate(episode_label_style="verbose"))
 
 
 class TestLoadErrors:
@@ -229,7 +240,7 @@ class TestLoadErrors:
 
     def test_loading_spinner_shown_when_run_thread_is_noop(self):
         api = make_api()
-        page = fake_page(run_thread_sync=False)
+        page = fake_page_with_parked_threads()
         view = episode_label_style_view(page, api)
         content = _content(view)
         assert len(content.controls) == 1

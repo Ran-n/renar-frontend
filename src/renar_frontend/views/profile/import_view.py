@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/27 00:00:00.000000
-Revised: 2026/11/25 09:42:26.399857
+Revised: 2026/11/30 01:17:39.650155
 
 One upload button for every import origin Renar understands (a Renar
 export, a TV Time GDPR export, and whatever gets added later) — the backend
@@ -28,6 +28,7 @@ compatible import source, the same way apps show a "Sign in with Google"
 mark — not to imply endorsement by TV Time. Kept local to this view rather
 than in the shared branding/ package, which is Renar's own identity only.
 """
+# File-size reason: over 500 lines until its split, planned in BACKLOG.md B37, lands.
 
 import base64
 import logging
@@ -35,12 +36,23 @@ import time
 from pathlib import Path
 
 import flet as ft
+import httpx
 
 from api_client import ApiClient, ApiError, log_api_failure
 from branding import logo, primary_button
 from i18n import get_lang, tr
 from views.file_intake import FileIntake
-from views.ui import UPLOAD_DIR, back_button, handle_401, loading_row, run_action, tag_pill
+from views.ui import (
+    POLL_FAILURE_LIMIT,
+    POLL_RETRY_S,
+    UPLOAD_DIR,
+    api_error_message,
+    back_button,
+    handle_401,
+    loading_row,
+    run_action,
+    tag_pill,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -441,6 +453,13 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         return controls
 
+    def give_up_polling(message: str) -> None:
+        """Status polling gave up: say why and let the user pick a file again."""
+        set_stage(message, error=True)
+        pick_btn.disabled = chosen["kind"] is None
+        sources_section.visible = True
+        page.update()
+
     def poll_status():
         def safe_update() -> bool:
             try:
@@ -458,15 +477,28 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
             return
 
         kind_seen: str | None = None
+        failures = 0
         while view in page.views:
             try:
                 st = api.import_status()
-            except Exception as err:
-                log_api_failure(_log, "import status poll failed — retrying")
-                if isinstance(err, ApiError) and handle_401(page, api, err):
+            except ApiError as err:
+                if handle_401(page, api, err):
                     return
-                time.sleep(3)
+                give_up_polling(api_error_message(err, _))  # the server answered: retrying won't change it
+                return
+            except httpx.TransportError as err:
+                failures += 1
+                if failures > POLL_FAILURE_LIMIT:
+                    give_up_polling(api_error_message(err, _))
+                    return
+                log_api_failure(_log, "import status poll failed (%d of %d)", failures, POLL_FAILURE_LIMIT)
+                set_stage(_("Connection lost, retrying…"))
+                time.sleep(POLL_RETRY_S)
                 continue
+            except Exception as err:
+                give_up_polling(api_error_message(err, _))  # a bug: logged with its traceback there
+                return
+            failures = 0
 
             kind = st.get("kind")
             if kind and kind != kind_seen:
@@ -584,10 +616,10 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     pick_btn.on_click = pick_file
 
-    def show_load_failed():
+    def show_load_failed(message: str):
         """Where the sources would be: without them there is nothing to pick."""
         sources_row.controls = [
-            ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR),
+            ft.Text(message, color=ft.Colors.ERROR),
             ft.IconButton(ft.Icons.REFRESH, tooltip=_("Try again"), on_click=reload),
         ]
         page.update()
@@ -602,10 +634,9 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
             loaded_sources[:] = api.import_sources()
             st = api.import_status()
         except Exception as err:
-            log_api_failure(_log, "import sources or status load failed")
             if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
-            show_load_failed()
+            show_load_failed(api_error_message(err, _))
             return
         rebuild_source_cards()
         if st.get("kind") and not st.get("finished", True):

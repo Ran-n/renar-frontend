@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/11/25 09:21:18.817923
+Revised: 2026/12/01 00:50:52.963378
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -12,11 +12,11 @@ without the flag), so this entry point bridges
 RENAR_FRONTEND_PORT -> --port. Extra flet run args pass
 through, e.g.: uv run app --web
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B42 lands.
 
 import base64
 import html
 import io
-import json
 import logging
 import os
 import platform
@@ -28,11 +28,26 @@ import zipfile
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlparse
-from urllib.request import url2pathname
 
 from dotenv import find_dotenv, load_dotenv
 
+from renar_frontend.build_paths import files_with_name, leak_message, neutral_temp
+from renar_frontend.release_sign import decrypt_signing_key, published_apk_name, signature_text, signing_key_problem
+
 _log = logging.getLogger(__name__)
+
+
+def _remove_tree(path: Path) -> None:
+    """Delete a build folder. A folder that can't be removed is logged, not
+    ignored silently: a stale tree left behind is the kind of thing that ships
+    old code, so the log must say so. It doesn't stop the build."""
+    if not path.exists():
+        return
+    try:
+        shutil.rmtree(path)
+    except OSError:
+        _log.warning("could not remove %s — a stale copy may be used", path, exc_info=True)
+
 
 DEFAULT_PORT = "8550"
 
@@ -49,7 +64,7 @@ def _clear_stale_build_output() -> None:
     # step — so it's always safe to clear this before starting.
     platform_dir = _BUILD_PLATFORM_DIRS.get(platform.system())
     if platform_dir:
-        shutil.rmtree(Path.cwd() / "build" / platform_dir, ignore_errors=True)
+        _remove_tree(Path.cwd() / "build" / platform_dir)
 
 
 def _clear_stale_flutter_template() -> None:
@@ -69,8 +84,8 @@ def _clear_stale_flutter_template() -> None:
     stamped = _FLET_VERSION_STAMP.read_text().strip() if _FLET_VERSION_STAMP.exists() else None
     if stamped == current:
         return
-    shutil.rmtree(Path.cwd() / "build" / "flutter", ignore_errors=True)
-    shutil.rmtree(Path.cwd() / "build" / ".hash", ignore_errors=True)
+    _remove_tree(Path.cwd() / "build" / "flutter")
+    _remove_tree(Path.cwd() / "build" / ".hash")
     _FLET_VERSION_STAMP.parent.mkdir(exist_ok=True)
     _FLET_VERSION_STAMP.write_text(current)
 
@@ -128,7 +143,7 @@ def _clear_app_pycache() -> None:
     # old _version.py bytecode overriding a bumped version string).
     app_dir = Path(__file__).resolve().parent
     for pycache in app_dir.rglob("__pycache__"):
-        shutil.rmtree(pycache, ignore_errors=True)
+        _remove_tree(pycache)
 
 
 def _stamp_app_version() -> None:
@@ -148,6 +163,23 @@ def _build_api_url() -> str:
     return os.environ.get("RENAR_BUILD_API_URL", "http://127.0.0.1:8000")
 
 
+# Targets users install: their build bakes in RENAR_BUILD_API_URL, so an unset
+# (localhost) or plain-http address would ship a release that can't reach the
+# real backend, or that sends sign-in traffic unencrypted.
+_RELEASE_TARGETS = ("apk", "aab")
+
+
+def _check_release_api_url(target_platform: str | None) -> None:
+    if target_platform not in _RELEASE_TARGETS:
+        return
+    url = os.environ.get("RENAR_BUILD_API_URL", "")
+    if not url.startswith("https://"):
+        raise SystemExit(
+            f"`{target_platform}` release builds need RENAR_BUILD_API_URL set to an https:// backend address "
+            f"(it is frozen into the app); got {url!r}"
+        )
+
+
 def _stamp_api_url() -> None:
     # .env lives at the project root, outside tool.flet.app.path, so it
     # never reaches the packaged build and there's no runtime env on-device
@@ -158,38 +190,62 @@ def _stamp_api_url() -> None:
     stamp.write_text(f'api_url = "{_build_api_url()}"\n', encoding="utf-8")
 
 
+def _build_identifier() -> str:
+    """The short commit this build is made from: the build identifier Profile → About shows beside the version.
+    "unknown" when git can't name one, and that is logged."""
+    here = Path(__file__).resolve().parent
+    try:
+        done = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], cwd=here, capture_output=True, text=True, timeout=30, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        _log.warning("could not read the git commit for the build identifier", exc_info=True)
+        return "unknown"
+    commit = done.stdout.strip()
+    if done.returncode != 0 or not commit:
+        _log.warning("git named no commit for the build identifier (exit %s): %s", done.returncode, done.stderr.strip())
+        return "unknown"
+    return commit
+
+
 def _stamp_build_channel(target: str | None) -> None:
-    # Which distribution channel this build is (`apk`, `aab`, `web`, ...),
-    # frozen into the packaged sources like _stamp_app_version(). The app
-    # reads it through api_client.build_channel() to decide whether it may
-    # update itself: a Play (`aab`) install must only ever update through
-    # Play, and there's no runtime way to tell an aab install from an apk one.
+    # Which distribution channel this build is (`apk`, `aab`, `web`, ...) and
+    # which commit it is made from, frozen into the packaged sources like
+    # _stamp_app_version(). The app reads the channel through
+    # api_client.build_channel() to decide whether it may update itself: a Play
+    # (`aab`) install must only ever update through Play, and there's no runtime
+    # way to tell an aab install from an apk one. The commit is the build
+    # identifier Profile → About shows (api_client.build_identifier()).
     stamp = Path(__file__).resolve().parent / "_build_channel.py"
-    stamp.write_text(f'channel = "{target or "unknown"}"\n', encoding="utf-8")
+    stamp.write_text(
+        f'channel = "{target or "unknown"}"\nbuild = "{_build_identifier()}"\n',
+        encoding="utf-8",
+    )
 
 
-# Flet's shipped Flutter bootstrap template hardcodes both of these to
-# "False" with no pyproject.toml key or `flet build` flag to override them
-# (checked build_base.py's full argument list and every get_pyproject() call
-# in it — genuinely not exposed in 0.85.3). Left false, Flutter shows a bare
-# black Scaffold for the entire span between the native splash dismissing
-# and main.py's own first page.update() — which covers Python's interpreter
-# cold-boot plus every view module main.py imports, not something app code
-# can paint over since Python hasn't started running yet. Patching the
-# checked-out template directly is the only way to get Flutter's own
-# spinner+message onto that gap instead.
-_STARTUP_SCREEN_PATCHES = {
-    'final showAppBootScreen = bool.tryParse("False".toLowerCase()) ?? false;': (
-        'final showAppBootScreen = bool.tryParse("True".toLowerCase()) ?? false;'
-    ),
-    "const appBootScreenMessage = 'Preparing the app for its first launch…';": (
-        "const appBootScreenMessage = 'Preparing Renar for its first launch…';"
-    ),
-    'final showAppStartupScreen = bool.tryParse("False".toLowerCase()) ?? false;': (
-        'final showAppStartupScreen = bool.tryParse("True".toLowerCase()) ?? false;'
-    ),
-    "const appStartupScreenMessage = 'Getting things ready…';": ("const appStartupScreenMessage = 'Starting Renar…';"),
-}
+_LICENSES_STAMP = Path(__file__).resolve().parent / "_licenses.json"
+_APP_LICENSE_STAMP = Path(__file__).resolve().parent / "_app_license.json"
+
+
+def _stamp_licenses(build_dir: Path = Path("build") / "flutter") -> bool:
+    # Profile → About shows the notice of everything the app bundles: the app's
+    # LICENSE, the Python packages, the Flutter packages and the Flutter SDK.
+    # The packaged app has no pyproject.toml, pubspec.lock or pub cache to read
+    # them from, so the build writes them here. A package with no license text
+    # stops the build before the slow flet build starts. Returns whether the
+    # Flutter list is in the stamp: pubspec.lock only exists after a flet pass.
+    app_dir = str(Path(__file__).resolve().parent)
+    if app_dir not in sys.path:
+        sys.path.append(app_dir)  # the app's modules import each other flat, as on the device
+    from licenses import MissingLicenseError, app_stamp_text, collect_licenses, stamp_text
+
+    try:
+        licenses = collect_licenses(build_dir)
+    except MissingLicenseError as err:
+        raise SystemExit(f"release build stopped: {err}") from err
+    _LICENSES_STAMP.write_text(stamp_text(licenses), encoding="utf-8")
+    _APP_LICENSE_STAMP.write_text(app_stamp_text(licenses.app), encoding="utf-8")
+    return bool(licenses.flutter)
 
 
 def _read_generated(path: Path) -> str | None:
@@ -205,37 +261,10 @@ def _read_generated(path: Path) -> str | None:
         raise SystemExit(f"could not read {path}, so it can't be patched: {exc}") from exc
 
 
-def _patch_startup_screen() -> bool:
-    """Flip Flet's boot/startup screen constants on in the checked-out
-    Flutter template. Returns whether anything changed — False both when
-    main.dart doesn't exist yet (nothing to patch) and when it's already
-    patched from an earlier build, so callers can skip an unnecessary
-    rebuild in the common case.
-
-    build/flutter is reused in place once checked out (see
-    _clear_stale_flutter_template's docstring) rather than re-copied on
-    every build, so this only needs to run again after a flet version bump
-    wipes the template — not on every single build.
-    """
-    main_dart = Path("build") / "flutter" / "lib" / "main.dart"
-    text = _read_generated(main_dart)
-    if text is None:
-        return False
-    patched = text
-    for old, new in _STARTUP_SCREEN_PATCHES.items():
-        patched = patched.replace(old, new)
-        if new not in patched:
-            _log.warning("%s has no %r: Flet's template changed, its startup screen stays", main_dart, old)
-    if patched == text:
-        return False
-    main_dart.write_text(patched, encoding="utf-8")
-    return True
-
-
 def _patch_android_manifest() -> bool:
     """Add `android:usesCleartextTraffic="true"` to the generated Android
     manifest's `<application>` tag. Returns whether anything changed — same
-    idempotent-rebuild-trigger contract as _patch_startup_screen() above.
+    idempotent-rebuild-trigger contract as _patch_android_signing_config() below.
 
     Why this needs to be automated, not a one-off manual edit: the register
     screen's Cloudflare Turnstile widget loads its page in a WebView, and
@@ -384,32 +413,14 @@ def _patch_android_signing_config(target_platform: str | None) -> bool:
     return True
 
 
-def _resolve_flet_package_dir() -> Path | None:
-    """The `flet` Flutter package lives in Dart's global pub-cache (fetched
-    by `flutter pub get`, keyed by version — not vendored under build/flutter
-    like main.dart), so its path isn't fixed relative to this project. Read
-    it back out of build/flutter's own resolved package_config.json instead
-    of hardcoding a pub-cache location, so `_patch_loading_page()` finds the
-    right copy on any machine."""
-    config_path = Path("build") / "flutter" / ".dart_tool" / "package_config.json"
-    text = _read_generated(config_path)
-    if text is None:
-        return None
-    for pkg in json.loads(text).get("packages", []):
-        if pkg.get("name") == "flet":
-            return Path(url2pathname(urlparse(pkg["rootUri"]).path))
-    return None
-
-
-_LOADING_PAGE_MARKER = "// renar: branded loading_page.dart — see launcher.py's _patch_loading_page()"
-# Material's own "no seed" defaults — reused wherever a theme has no
-# explicit bgcolor of its own (built-in seed-only themes like Midnight/
-# Light, and every custom theme, which never sets an explicit page bg
-# either — see apply_custom_theme's page.bgcolor = None), so this pre-
-# Python screen's fallback and main.py's own (see its splash_bg) are the
-# same literal values, not independently invented ones.
-_LOADING_PAGE_BG_LIGHT = "#fffbfe"
-_LOADING_PAGE_BG_DARK = "#141218"
+# Material's own "no seed" defaults — reused wherever a theme has no explicit bgcolor of its own (built-in seed-only
+# themes like Midnight/Light, and every custom theme, which never sets an explicit page bg either), so the boot screen's
+# fallback and main.py's splash_bg are the same literal values, not independently invented ones.
+_BOOT_BG_LIGHT = "#fffbfe"
+_BOOT_BG_DARK = "#141218"
+# The Dart the boot screen reads, written into the staged extension on every build (see _stamp_boot_screen).
+_BOOT_STAMP = Path("lib") / "src" / "boot_themes.dart"
+_EXTENSION_DIR = Path("build") / "flutter-packages" / "flet_apk_installer"
 
 
 def _dart_color(hex_color: str) -> str:
@@ -430,7 +441,7 @@ def _theme_splash_table() -> list[tuple[str, bool, str, str | None]]:
     built-in themes (midnight, light) whose accents are named Material
     colors (ft.Colors.AMBER_800 and friends) instead — Flet resolves those
     fine at Python runtime but Dart has no equivalent resolver, so those two
-    fall back to _patch_loading_page()'s neutral grey bar instead.
+    fall back to the neutral grey accent in boot_screen.dart instead.
     """
     import flet as ft
 
@@ -439,7 +450,7 @@ def _theme_splash_table() -> list[tuple[str, bool, str, str | None]]:
     table = []
     for name, spec in THEMES.items():
         is_light = spec["mode"] == ft.ThemeMode.LIGHT
-        bg = spec.get("bgcolor") or (_LOADING_PAGE_BG_LIGHT if is_light else _LOADING_PAGE_BG_DARK)
+        bg = spec.get("bgcolor") or (_BOOT_BG_LIGHT if is_light else _BOOT_BG_DARK)
         accent = spec.get("accents", {}).get("yellow")
         if not (isinstance(accent, str) and accent.startswith("#")):
             accent = None
@@ -447,316 +458,67 @@ def _theme_splash_table() -> list[tuple[str, bool, str, str | None]]:
     return table
 
 
-def _branded_loading_page_dart() -> str:
+def _boot_themes_dart() -> str:
+    """Dart for the Renar boot screen's theme table, generated from THEMES.
+
+    The boot screen runs before Python does, so it can't read branding/themes.py: it gets the table here, with the
+    saved-theme keys and the two marks (the pale mark for a dark ground, the dark mark for a light one) as base64.
+    """
     assets_dir = Path(__file__).resolve().parent / "assets"
-    # icon_small.png is the pale mark (reads on a dark ground); icon_small_light.png
-    # is the dark mark (reads on a light ground) — same pairing as icon.png/
-    # icon_light.png elsewhere in this codebase, just the already-shrunk variant so
-    # this doesn't inline a ~150KB PNG into a patched Dart source file for a 56dp mark.
-    dark_bg_logo = base64.b64encode((assets_dir / "icon_small.png").read_bytes()).decode()
-    light_bg_logo = base64.b64encode((assets_dir / "icon_small_light.png").read_bytes()).decode()
+    # icon_small.png is the pale mark; icon_small_light.png the dark mark. The already-shrunk variants, so the screen
+    # doesn't carry a ~150 KB PNG for a 72 px mark.
+    dark_logo = base64.b64encode((assets_dir / "icon_small.png").read_bytes()).decode()
+    light_logo = base64.b64encode((assets_dir / "icon_small_light.png").read_bytes()).decode()
 
     from renar_frontend.branding.themes import CUSTOM_THEME_KEY, DEFAULT_THEME, THEME_KEY
 
-    theme_entries = "\n".join(
-        f"  '{name}': _ThemeSplash(isLight: {str(is_light).lower()}, bg: {_dart_color(bg)}, "
+    entries = "\n".join(
+        f"  '{name}': BootThemeSplash(isLight: {str(is_light).lower()}, bg: {_dart_color(bg)}, "
         f"accent: {_dart_color(accent) if accent else 'null'}),"
         for name, is_light, bg, accent in _theme_splash_table()
     )
-    return f'''{_LOADING_PAGE_MARKER}
+    return f"""// Written by launcher.py's _stamp_boot_screen() on every build from THEMES in branding/themes.py:
+// change those, not this file.
 import 'dart:convert';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+// The keys branding/themes.py saves the theme under, in SharedPreferences.
+const String kThemeKey = "{THEME_KEY}";
+const String kCustomThemeKey = "{CUSTOM_THEME_KEY}";
+const String kDefaultThemeName = "{DEFAULT_THEME}";
 
-const String _kLogoDarkBg = "{dark_bg_logo}";
-const String _kLogoLightBg = "{light_bg_logo}";
-final Uint8List _kLogoDarkBgBytes = base64Decode(_kLogoDarkBg);
-final Uint8List _kLogoLightBgBytes = base64Decode(_kLogoLightBg);
-// Fallback for a theme with no explicit bg of its own — matches
-// launcher.py's _LOADING_PAGE_BG_LIGHT/DARK (Material's own "no seed"
-// defaults), which main.py's splash_bg falls back to too.
-const Color _kFallbackBgLight = Color({_dart_color(_LOADING_PAGE_BG_LIGHT)});
-const Color _kFallbackBgDark = Color({_dart_color(_LOADING_PAGE_BG_DARK)});
-// Neutral grey: used only when the saved theme's own accent can't be
-// resolved here (see _ThemeSplash.accent's docstring in launcher.py) or
-// before the async SharedPreferences read below resolves at all.
-const Color _kNeutralAccentLight = Color(0xFF757575);
-const Color _kNeutralAccentDark = Color(0xFFBDBDBD);
+// A theme with no bgcolor of its own, and a custom theme (which never sets one), use these.
+const int kFallbackBgLight = {_dart_color(_BOOT_BG_LIGHT)};
+const int kFallbackBgDark = {_dart_color(_BOOT_BG_DARK)};
 
-// SharedPreferences keys — literally the same strings branding/themes.py's
-// apply_theme()/apply_custom_theme() write to (THEME_KEY/CUSTOM_THEME_KEY),
-// read directly off the same on-device storage those write to via Flet's
-// own SharedPreferencesService (see its shared_preferences.dart: plain
-// prefs.setString(key, value), no added prefix) — so this screen can settle
-// on the real saved theme itself instead of guessing, without waiting for
-// Python to even start.
-const String _kThemeKey = "{THEME_KEY}";
-const String _kCustomThemeKey = "{CUSTOM_THEME_KEY}";
-const String _kDefaultThemeName = "{DEFAULT_THEME}";
+final Uint8List kLogoDarkBg = base64Decode("{dark_logo}");
+final Uint8List kLogoLightBg = base64Decode("{light_logo}");
 
-class _ThemeSplash {{
+class BootThemeSplash {{
   final bool isLight;
   final int bg;
   final int? accent;
-  const _ThemeSplash({{required this.isLight, required this.bg, this.accent}});
+  const BootThemeSplash({{required this.isLight, required this.bg, this.accent}});
 }}
 
-// Generated from THEMES in branding/themes.py — see _theme_splash_table()'s
-// docstring. Keep that the only place anyone edits; this is regenerated on
-// every build.
-const Map<String, _ThemeSplash> _kThemeSplash = {{
-{theme_entries}
+const Map<String, BootThemeSplash> kBootThemes = {{
+{entries}
 }};
-
-class LoadingPage extends StatefulWidget {{
-  final bool isLoading;
-  final String message;
-
-  const LoadingPage(
-      {{super.key, required this.isLoading, required this.message}});
-
-  @override
-  State<LoadingPage> createState() => _LoadingPageState();
-}}
-
-class _LoadingPageState extends State<LoadingPage>
-    with SingleTickerProviderStateMixin {{
-  late final AnimationController _pulseController;
-  // Guess the default theme until the async prefs read below resolves —
-  // the common case (most installs are on the default theme, or freshly
-  // installed with nothing saved yet), and unlike the neutral grey this
-  // used to hold statically, it's already the *right* answer more often
-  // than not, so the one-frame gap before _loadSavedTheme's setState lands
-  // rarely reads as a color change at all.
-  bool _isLight = _kThemeSplash[_kDefaultThemeName]!.isLight;
-  Color _bg = Color(_kThemeSplash[_kDefaultThemeName]!.bg);
-  Color? _accent = _kThemeSplash[_kDefaultThemeName]!.accent == null
-      ? null
-      : Color(_kThemeSplash[_kDefaultThemeName]!.accent!);
-
-  @override
-  void initState() {{
-    super.initState();
-    // Ticker only — the breath's phase comes from the wall clock in build()
-    // below, not from this controller's value, so its duration just sets the
-    // repaint cadence. One full breath (1800ms) keeps that cadence aligned
-    // with the cycle being drawn.
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    )..repeat();
-    _loadSavedTheme();
-  }}
-
-  Color _fromHex(String hex) {{
-    final v = hex.startsWith('#') ? hex.substring(1) : hex;
-    return Color(int.parse('FF$v', radix: 16));
-  }}
-
-  Future<void> _loadSavedTheme() async {{
-    try {{
-      final prefs = await SharedPreferences.getInstance();
-      final customRaw = prefs.getString(_kCustomThemeKey);
-      bool isLight;
-      Color bg;
-      Color? accent;
-      if (customRaw != null) {{
-        // Same shape apply_custom_theme()/build_theme_from_palette() read
-        // in themes.py: {{"mode": "light"|"dark", "seed_color": "#rrggbb",
-        // ...}}. page.bgcolor is always None for a custom theme (see
-        // apply_custom_theme), so this always uses the fallback bg, exactly
-        // like main.py's splash_bg does for the same reason.
-        final custom = jsonDecode(customRaw) as Map<String, dynamic>;
-        isLight = custom['mode'] == 'light';
-        bg = isLight ? _kFallbackBgLight : _kFallbackBgDark;
-        final seed = custom['seed_color'];
-        accent = (seed is String && seed.startsWith('#')) ? _fromHex(seed) : null;
-      }} else {{
-        final name = prefs.getString(_kThemeKey) ?? _kDefaultThemeName;
-        final entry = _kThemeSplash[name] ?? _kThemeSplash[_kDefaultThemeName]!;
-        isLight = entry.isLight;
-        bg = Color(entry.bg);
-        accent = entry.accent == null ? null : Color(entry.accent!);
-      }}
-      if (!mounted) return;
-      setState(() {{
-        _isLight = isLight;
-        _bg = bg;
-        _accent = accent;
-      }});
-    }} catch (_) {{
-      // Corrupt/unreadable prefs entry — keep the default-theme guess above
-      // rather than crash the loading screen over a cosmetic read.
-    }}
-  }}
-
-  @override
-  void dispose() {{
-    _pulseController.dispose();
-    super.dispose();
-  }}
-
-  @override
-  Widget build(BuildContext context) {{
-    Widget? child;
-
-    var theme = Theme.of(context);
-    final accentColor = _accent ?? (_isLight ? _kNeutralAccentLight : _kNeutralAccentDark);
-    final trackColor = accentColor.withValues(alpha: 0.14);
-
-    // Show the brand whenever there is no *error* to show — which is both
-    // while Flet is loading and, crucially, after it clears isLoading. That
-    // flag drops the instant the client registers, well before Python has
-    // painted anything, and with no views yet Flet renders this widget with
-    // nothing in it: a blank screen. Staying up through that window is what
-    // lets this one screen cover the whole wait (see main.py, which paints
-    // no splash of its own on the platforms that get this patched file).
-    //
-    // `message` is not an error channel on its own: while isLoading is set,
-    // Flet passes appStartupScreenMessage ("Starting Renar…") through it, so
-    // keying purely off `message == ""` renders that perfectly normal status
-    // text in the red error box below — which is exactly what it did on the
-    // first attempt at this.
-    final showBrand = widget.isLoading || widget.message == "";
-    if (showBrand) {{
-      final logoBytes = _isLight ? _kLogoLightBgBytes : _kLogoDarkBgBytes;
-      // On mobile this is the *only* loading screen: it stays up for the
-      // whole wait and main.py deliberately paints no splash of its own
-      // there, so there is nothing to hand off to and no seam to hide. The
-      // layout still mirrors main.py's splash (branding.pulsing_logo(72) + a
-      // 130x3 indeterminate bar, no status text) because desktop and web —
-      // which run a prebuilt client this patch never reaches — do show that
-      // one, and the two shouldn't drift into looking like different apps.
-      // See _patch_loading_page()'s docstring.
-      child = Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AnimatedBuilder(
-            animation: _pulseController,
-            builder: (context, _) {{
-              // Phase comes from the wall clock rather than from how long
-              // this screen has been up, and the curve is the same cosine
-              // gen_logo_pulse_frames.py bakes into the frames
-              // branding.pulsing_logo() plays. Python's splash derives its
-              // frame from that same clock, so when Flutter swaps this
-              // screen for that one the mark is already the size the next
-              // screen is about to draw it — without this it snapped back
-              // to the start of the breath at the hand-off, which read as
-              // the loading screen reloading itself partway through.
-              // Scale only: those frames carry no opacity ramp, so fading
-              // here would make the logo jump in brightness at that swap.
-              // Quantized to the same 24 steps the frame set is baked at
-              // (gen_logo_pulse_frames.py's FRAMES) rather than drawn
-              // continuously, so the two screens render the *same* size at
-              // any given instant — drawn smoothly here, this side would sit
-              // up to half a frame ahead of the frame Python is showing and
-              // the mark would still twitch as they traded places.
-              final t = (DateTime.now().millisecondsSinceEpoch % 1800) / 1800.0;
-              final step = (t * 24).floor() / 24.0;
-              return Transform.scale(
-                scale: 1.0 + 0.08 * (1 - math.cos(2 * math.pi * step)) / 2,
-                child: Image.memory(logoBytes, width: 72, height: 72),
-              );
-            }},
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: 130,
-            height: 3,
-            // value: null (indeterminate) — there is no real
-            // fraction-complete to report for an interpreter cold boot, so a
-            // moving-but-unquantified bar is the honest signal rather than a
-            // fabricated percentage. year2023: true opts out of Material 3's
-            // newer indicator, which animates its fill in from 0 on every
-            // fresh mount; the classic style paints straight away, which
-            // matters wherever this widget gets rebuilt mid-wait.
-            child: LinearProgressIndicator(
-              value: null,
-              minHeight: 3,
-              year2023: true,
-              backgroundColor: trackColor,
-              valueColor: AlwaysStoppedAnimation<Color>(accentColor),
-            ),
-          ),
-        ],
-      );
-    }} else {{
-      child = Container(
-        margin: const EdgeInsets.all(20),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-            color: theme.colorScheme.errorContainer,
-            borderRadius: BorderRadius.circular(8)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.error_outline,
-              color: theme.colorScheme.onErrorContainer, size: 30),
-          const SizedBox(width: 8),
-          Flexible(
-              child: SelectionArea(
-                  child: Text(
-            widget.message,
-            softWrap: true,
-            style: theme.textTheme.bodySmall!
-                .copyWith(color: theme.colorScheme.onErrorContainer),
-          )))
-        ]),
-      );
-    }}
-
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Container(
-          alignment: Alignment.center,
-          color: showBrand ? _bg : theme.colorScheme.surface,
-          child: child),
-    );
-  }}
-}}
-'''
+"""
 
 
-def _patch_loading_page() -> bool:
-    """Flet's own FletApp startup screen (shown once Flutter has connected
-    but before main.py's first page.update() — a *different*, later gap than
-    _patch_startup_screen's, which only covers the boot screen before that
-    connection exists) ships as a stock Material spinner + plain text on
-    Flutter's own default theme colors, not ours. Unlike the native OS-level
-    splash below it (a static image baked at build time — genuinely can't
-    read anything at runtime, see pyproject.toml's [tool.flet.splash]
-    comment), this one runs as real Dart code after the Flutter engine and
-    its plugin channels are up, just before Python's own isolate starts —
-    so it reads the saved theme (renar.theme / renar.custom_theme) straight
-    out of SharedPreferences itself and renders in the real theme, not a
-    generic or neutral placeholder. See _theme_splash_table()'s and
-    _branded_loading_page_dart()'s docstrings for how.
+def _stamp_boot_screen(extension_dir: Path = _EXTENSION_DIR) -> None:
+    """Write the Renar boot screen's Dart into the extension staged for this build.
 
-    Patches the flet package's actual resolved copy in Dart's pub-cache
-    (found via package_config.json — see _resolve_flet_package_dir), not a
-    machine-specific hardcoded path, so this reproduces on any dev machine
-    the same way `flutter pub get` does. That cache is global and outlives
-    a single project's build/ directory, so once patched for a given flet
-    version it stays patched — this only does real work again after a flet
-    version bump repopulates the cache entry. Idempotent either way: a file
-    already carrying identical content (including the generated theme
-    table — see _theme_splash_table()) is left untouched.
+    The staged copy is what `flet build` compiles; `_stage_flutter_extensions()` copies it fresh on every build, so
+    this runs after that. Stops the build when the extension isn't staged: the Android app would ship without its
+    boot screen.
     """
-    package_dir = _resolve_flet_package_dir()
-    if package_dir is None:
-        _log.warning("the flet Flutter package was not found: this build keeps Flet's own loading screen")
-        return False
-    target = package_dir / "lib" / "src" / "widgets" / "loading_page.dart"
-    current = _read_generated(target)
-    if current is None:
-        _log.warning("%s is missing: this build keeps Flet's own loading screen", target)
-        return False
-    desired = _branded_loading_page_dart()
-    if current == desired:
-        return False
-    target.write_text(desired, encoding="utf-8")
-    return True
+    if not extension_dir.is_dir():
+        raise SystemExit(f"{extension_dir} is not staged: the Renar boot screen can't be built without it")
+    target = extension_dir / _BOOT_STAMP
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(_boot_themes_dart(), encoding="utf-8")
 
 
 def _run_flet_build() -> None:
@@ -904,12 +666,12 @@ def _kill_stale_dev_processes() -> None:
     own_pid = os.getpid()
     app_marker = str(Path(sys.executable).resolve().parent / "app.exe").lower()
     procs = _process_listing([
-        "wmic",
-        "process",
-        "where",
-        "name='python.exe'",
-        "get",
-        "ProcessId,ParentProcessId,CommandLine",
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | "
+        'ForEach-Object { "$($_.CommandLine) $($_.ParentProcessId) $($_.ProcessId)" }',
     ])
     if procs is None:
         return
@@ -937,7 +699,9 @@ def _kill_stale_dev_processes() -> None:
     for pid, pid_str in candidates:
         if pid in protected:
             continue
-        subprocess.run(["taskkill", "/PID", pid_str, "/T", "/F"], capture_output=True)
+        stopped = subprocess.run(["taskkill", "/PID", pid_str, "/T", "/F"], capture_output=True, text=True)
+        if stopped.returncode != 0:
+            _log.warning("could not stop leftover dev process %s: %s", pid_str, stopped.stderr.strip())
 
 
 def main() -> None:
@@ -964,7 +728,10 @@ def web() -> None:
     args = sys.argv[1:]
     for flag in ("--port", "-p"):
         if flag in args:
-            os.environ["RENAR_FRONTEND_PORT"] = args[args.index(flag) + 1]
+            at = args.index(flag)
+            if at + 1 >= len(args):
+                raise SystemExit(f"{flag} needs a port number, e.g. `{flag} 8080`")
+            os.environ["RENAR_FRONTEND_PORT"] = args[at + 1]
             break
 
     from .serve_web import run
@@ -986,6 +753,56 @@ def _project_version(pyproject_path: Path) -> str:
     except OSError, KeyError:
         _log.warning("could not read the project version from %s", pyproject_path, exc_info=True)
         return _UNKNOWN_VERSION
+
+
+_ANDROID_TARGETS = ("apk", "aab")
+# versionCode = major × 10000 + minor × 100 + patch, so minor and patch must stay under this.
+_VERSION_PART_LIMIT = 100
+
+
+def _android_build_number(version: str) -> int:
+    """Android's versionCode for ``version``: rises with every version (0.25.2 → 2502, 1.0.0 → 10000)."""
+    try:
+        major, minor, patch = (int(part) for part in version.split(".")[:3])
+    except ValueError as exc:
+        raise SystemExit(f"can't work out an Android build number from version {version!r}") from exc
+    if minor >= _VERSION_PART_LIMIT or patch >= _VERSION_PART_LIMIT:
+        raise SystemExit(
+            f"version {version}: minor and patch must stay under {_VERSION_PART_LIMIT} for the Android build number"
+        )
+    return major * _VERSION_PART_LIMIT * _VERSION_PART_LIMIT + minor * _VERSION_PART_LIMIT + patch
+
+
+def _with_android_build_number(target_platform: str | None, args: list[str]) -> list[str]:
+    """``args`` plus ``--build-number`` for an Android build, unless one was given.
+
+    Without it every release is build 1, and Play refuses a second upload
+    with a versionCode it has already seen."""
+    if target_platform not in _ANDROID_TARGETS or "--build-number" in args:
+        return args
+    number = _android_build_number(_project_version(Path("pyproject.toml")))
+    _log.info("Android build number %d", number)
+    return [*args, "--build-number", str(number)]
+
+
+def _use_neutral_temp() -> None:
+    """Point TMP and TEMP at ``RENAR_BUILD_TMP`` so compiled code doesn't keep a
+    path under the user's own folder; unset, the output check decides."""
+    folder = neutral_temp()
+    if folder is None:
+        return
+    os.environ["TMP"] = os.environ["TEMP"] = str(folder)
+    _log.info("building with TMP and TEMP in %s", folder)
+
+
+def _refuse_output_with_user_name(target_platform: str | None) -> None:
+    """Stop before publishing when the output carries the user's folder name."""
+    output = Path("build") / (target_platform or "")
+    if not target_platform or not output.is_dir():
+        return
+    hits = files_with_name(output, Path.home().name)
+    if hits:
+        raise SystemExit(leak_message(hits))
 
 
 def _send_apk_to_telegram(message: str | None) -> None:
@@ -1113,6 +930,9 @@ def _publish_credentials(target_platform: str | None, args: list[str]) -> Publis
         raise SystemExit("--publish builds every ABI; leave out --arch")
     if _project_version(Path("pyproject.toml")) == _UNKNOWN_VERSION:
         raise SystemExit("--publish: pyproject.toml has no readable version")
+    if problem := signing_key_problem():
+        # the app offers only updates signed with the release key (update_signature.py)
+        raise SystemExit(f"--publish: {problem}")
     if _missing_signing_env():
         # Android refuses an update signed with a different key, so a
         # debug-signed upload would give every phone a failed install.
@@ -1172,6 +992,7 @@ def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None
         done = f" Already published: {', '.join(published)}." if published else ""
         return SystemExit(f"--publish: {reason}.{done}")
 
+    secret = decrypt_signing_key()
     owns_client = client is None
     client = client or httpx.Client(timeout=_PUBLISH_TIMEOUT_SECONDS)
     try:
@@ -1181,7 +1002,12 @@ def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None
             if apk_path is None:
                 raise fail(f"no {abi} APK under {apk_dir}")
             size_mb = apk_path.stat().st_size / (1024 * 1024)
-            data = {"platform": platform_name, "version": version}
+            data = {
+                "platform": platform_name,
+                "version": version,
+                # the release statement the app checks before offering it
+                "signature": signature_text(secret, apk_path, version, name=published_apk_name(version, abi)),
+            }
             if notes:
                 data["notes"] = notes
             try:
@@ -1244,6 +1070,7 @@ def build() -> None:
     _clear_stale_flutter_template()
     _clear_package_hash()
     _stage_flutter_extensions()
+    _stamp_boot_screen()
     raw_args = sys.argv[1:]
     skip_indices: set[int] = set()
     send_to_telegram, tg_message = _take_flag_message(raw_args, "--tg", skip_indices)
@@ -1271,22 +1098,21 @@ def build() -> None:
     # Refuse bad flag combinations before the slow build, not after it.
     if send_to_telegram and target_platform != "apk":
         raise SystemExit("--tg is only supported for `uv run build apk`")
+    _check_release_api_url(target_platform)
     publish_credentials = _publish_credentials(target_platform, args) if publish else None
     _stamp_build_channel(target_platform)
+    flutter_licenses_stamped = _stamp_licenses()
+    _use_neutral_temp()
+    args = _with_android_build_number(target_platform, args)
     sys.argv = ["flet", "build", *args]
     _run_flet_build()
-    startup_screen_patched = _patch_startup_screen()
-    loading_page_patched = _patch_loading_page()
+    # The first pass made pubspec.lock, so the Flutter list can be stamped now;
+    # the pass that packs the app then needs to run once more.
+    relicensed = not flutter_licenses_stamped and _stamp_licenses()
     manifest_patched = _patch_android_manifest()
     install_permission_patched = _patch_install_permission(target_platform)
     signing_patched = _patch_android_signing_config(target_platform)
-    if (
-        startup_screen_patched
-        or loading_page_patched
-        or manifest_patched
-        or install_permission_patched
-        or signing_patched
-    ):
+    if manifest_patched or install_permission_patched or signing_patched or relicensed:
         # main.dart/loading_page.dart/AndroidManifest.xml/build.gradle.kts
         # only just got patched by the calls above (first build ever, or
         # whatever last invalidated them — a flet-version bump for main.dart,
@@ -1299,6 +1125,7 @@ def build() -> None:
         # branch is skipped.
         _run_flet_build()
     _verify_android_dependencies_bundled(target_platform, requested_archs)
+    _refuse_output_with_user_name(target_platform)
     if publish_credentials is not None:
         _publish_apks(publish_notes, publish_credentials)
     if send_to_telegram:

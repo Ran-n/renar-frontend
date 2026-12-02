@@ -2,21 +2,23 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/03 00:00:00.000000
-Revised: 2026/11/25 09:42:33.122479
+Revised: 2026/12/01 10:32:40.744673
 
 Rewatch icon button and history dialog — a canvas-drawn tally-mark glyph
 ("bold & chunky" variant: two thick verticals struck through) instead of the
 generic Material "replay" icon, plus a dialog listing individual rewatch
 events (with per-event delete) backed by GET/DELETE /media/{id}/rewatch-events.
 """
+# File-size reason: functions over the clean-code limits (`rewatch_icon_button` (bool flag `visible`),
+# `open_rewatch_history_dialog`) until the split planned in BACKLOG.md B36 lands.
 
 import flet as ft
 import flet.canvas as cv
 
 from i18n import tr
-from media_labels import format_moment
 from views.title.rating_widget import toolbar_icon_button
-from views.title.watch_events_dialog import WatchEventsDialog, WatchScope
+from views.title.watch_date import event_date_control
+from views.title.watch_events_dialog import WatchEventsDialog, WatchScope, redate_handler
 
 _SZ: float = 32.0
 _STROKE_W: float = 4.0
@@ -65,8 +67,9 @@ def rewatch_icon_button(
     )
 
 
-def _rewatch_row(page: ft.Page, when: str, on_remove) -> ft.Row:
-    """One rewatch with its delete button, which asks in place first."""
+def _rewatch_row(page: ft.Page, when: ft.Control, on_remove) -> ft.Row:
+    """One rewatch, its date (with the pencil that changes it) and its delete
+    button, which asks in place first."""
     _ = tr(page)
     row = ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
 
@@ -75,7 +78,7 @@ def _rewatch_row(page: ft.Page, when: str, on_remove) -> ft.Row:
         page.update()
 
     rewatch = [
-        ft.Text(when, size=13),
+        ft.Container(content=when, expand=True),
         ft.IconButton(
             ft.Icons.DELETE_OUTLINE,
             icon_size=18,
@@ -132,5 +135,9 @@ def open_rewatch_history_dialog(
     # episode/title stayed marked watched. Same is_initial exclusion
     # _ratings_summary's rewatch_count already uses.
     dialog.shows = lambda event: not event.get("is_initial")
-    dialog.row = lambda event: _rewatch_row(page, format_moment(event["watched_at"], _), lambda: remove(event["id"]))
+    dialog.row = lambda event: _rewatch_row(
+        page,
+        event_date_control(page, api, event, redate_handler(dialog, api, item_id, event)),
+        lambda: remove(event["id"]),
+    )
     dialog.open(title, 280)

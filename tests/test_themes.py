@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/30 17:58:03.050976
-Revised: 2026/11/25 09:21:22.880034
+Revised: 2026/11/30 06:54:16.680505
 
 Tests for branding/themes.py's color helpers: _shift's hex blending and
 surface_colors' theme-driven (bgcolor, text_color) pair, used by the
@@ -11,6 +11,7 @@ doesn't reliably inherit this app's custom ColorScheme roles.
 Async theme-application functions (apply_theme, apply_custom_theme, etc.)
 are tested here as well, with ft.SharedPreferences mocked out.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
 import json
@@ -27,7 +28,7 @@ from branding.themes import (
     DEFAULT_THEME,
     SIGNED_OUT_LIGHT_THEME,
     THEMES,
-    _contrast_on,
+    Session,
     _shift,
     _splash_cache_path,
     accents,
@@ -36,6 +37,7 @@ from branding.themes import (
     build_theme_from_palette,
     cache_splash_colors,
     cached_splash_colors,
+    contrast_on,
     delete_custom_theme,
     format_episode_label,
     get_custom_theme,
@@ -45,6 +47,10 @@ from branding.themes import (
     match_signed_out_theme,
     revert_to_last_theme,
     save_custom_theme,
+    show_custom_theme,
+    show_theme,
+    signed_out_background,
+    signed_out_view,
     splash_colors,
     surface_colors,
     theme_was_chosen,
@@ -107,23 +113,33 @@ class TestShift:
         assert _shift("112233", "ffffff", 0) == "#112233"
 
 
-# ---------- _contrast_on ----------
+# ---------- contrast_on ----------
 
 
 class TestContrastOn:
     def test_white_background_returns_black_text(self):
-        assert _contrast_on("#ffffff") == "#000000"
+        assert contrast_on("#ffffff") == "#000000"
 
     def test_black_background_returns_white_text(self):
-        assert _contrast_on("#000000") == "#ffffff"
+        assert contrast_on("#000000") == "#ffffff"
 
-    def test_just_under_cutoff_stays_white(self):
-        grey = round(0.549 * 255)
-        assert _contrast_on(f"#{grey:02x}{grey:02x}{grey:02x}") == "#ffffff"
+    def test_mid_grey_takes_black_where_white_falls_short(self):
+        """#8c8c8c: white reads at 3.4:1, black at 6.2:1. The old perceptual cutoff picked white here."""
+        assert contrast_on("#8c8c8c") == "#000000"
 
-    def test_just_over_cutoff_switches_to_black(self):
-        grey = round(0.551 * 255)
-        assert _contrast_on(f"#{grey:02x}{grey:02x}{grey:02x}") == "#000000"
+    def test_the_text_it_picks_reaches_4_5_to_1_everywhere(self):
+        from branding.themes import relative_luminance
+
+        def ratio(a: float, b: float) -> float:
+            hi, lo = sorted((a, b), reverse=True)
+            return (hi + 0.05) / (lo + 0.05)
+
+        for r in range(0, 256, 17):
+            for g in range(0, 256, 17):
+                for b in range(0, 256, 17):
+                    colour = f"#{r:02x}{g:02x}{b:02x}"
+                    text = relative_luminance(contrast_on(colour))
+                    assert ratio(text, relative_luminance(colour)) >= 4.5, colour
 
 
 # ---------- surface_colors ----------
@@ -153,7 +169,8 @@ class TestSurfaceColors:
         page = FakePage()
         page._renar_custom_theme = {"seed_color": "#ff0000", "mode": "dark"}
         bg, fg = surface_colors(page)
-        assert (bg, fg) == ("#ff3333", "#ffffff")
+        # #ff3333: black reads at 5.8:1 and white at 3.6:1, so the WCAG pick is black (was white by the old cutoff)
+        assert (bg, fg) == ("#ff3333", "#000000")
 
     @pytest.mark.parametrize(
         ("seed", "mode", "text"),
@@ -441,7 +458,7 @@ class TestApplyTheme:
             patch("branding.themes.cache_splash_colors"),
             patch("os.path.isfile", return_value=False),
         ):
-            self._run(apply_theme(page, "nord", save=True))
+            self._run(apply_theme(page, "nord"))
         assert page._renar_theme == "nord"
         assert page._renar_custom_theme is None
 
@@ -454,7 +471,7 @@ class TestApplyTheme:
             patch("branding.themes.cache_splash_colors"),
             patch("os.path.isfile", return_value=False),
         ):
-            self._run(apply_theme(page, "no-such-theme", save=True))
+            self._run(apply_theme(page, "no-such-theme"))
         assert page._renar_theme == DEFAULT_THEME
 
     def test_themed_icon_file_used_when_present(self):
@@ -466,7 +483,7 @@ class TestApplyTheme:
             patch("branding.themes.cache_splash_colors"),
             patch("os.path.isfile", return_value=True),
         ):
-            self._run(apply_theme(page, "gruvbox", save=True))
+            self._run(apply_theme(page, "gruvbox"))
         assert "icon-theme-gruvbox" in page.window.icon
 
     def test_window_update_called_when_parent_set(self):
@@ -478,7 +495,7 @@ class TestApplyTheme:
             patch("branding.themes.cache_splash_colors"),
             patch("os.path.isfile", return_value=False),
         ):
-            self._run(apply_theme(page, "gruvbox", save=True))
+            self._run(apply_theme(page, "gruvbox"))
         page.window.update.assert_called_once()
 
     def test_save_false_skips_prefs_write(self):
@@ -490,7 +507,7 @@ class TestApplyTheme:
             patch("branding.themes.cache_splash_colors"),
             patch("os.path.isfile", return_value=False),
         ):
-            self._run(apply_theme(page, "gruvbox", save=False))
+            show_theme(page, "gruvbox")
         prefs.set.assert_not_called()
 
     def test_prefs_exception_is_swallowed_gracefully(self):
@@ -502,7 +519,7 @@ class TestApplyTheme:
             patch("branding.themes.cache_splash_colors"),
             patch("os.path.isfile", return_value=False),
         ):
-            self._run(apply_theme(page, "gruvbox", save=True))
+            self._run(apply_theme(page, "gruvbox"))
         assert page._renar_theme == "gruvbox"
 
 
@@ -524,7 +541,7 @@ class TestApplyCustomTheme:
             patch("branding.sync_logo_theme"),
             patch("branding.themes.cache_splash_colors"),
         ):
-            self._run(apply_custom_theme(page, self._spec(), save=True))
+            self._run(apply_custom_theme(page, self._spec()))
         assert page._renar_custom_theme is not None
         assert page._renar_theme is None
 
@@ -536,7 +553,7 @@ class TestApplyCustomTheme:
             patch("branding.sync_logo_theme"),
             patch("branding.themes.cache_splash_colors"),
         ):
-            self._run(apply_custom_theme(page, self._spec("light"), save=True))
+            self._run(apply_custom_theme(page, self._spec("light")))
         assert page.theme_mode == ft.ThemeMode.LIGHT
 
     def test_window_update_called_when_parent_set(self):
@@ -547,7 +564,7 @@ class TestApplyCustomTheme:
             patch("branding.sync_logo_theme"),
             patch("branding.themes.cache_splash_colors"),
         ):
-            self._run(apply_custom_theme(page, self._spec(), save=True))
+            self._run(apply_custom_theme(page, self._spec()))
         page.window.update.assert_called_once()
 
     def test_save_false_skips_prefs_write(self):
@@ -558,7 +575,7 @@ class TestApplyCustomTheme:
             patch("branding.sync_logo_theme"),
             patch("branding.themes.cache_splash_colors"),
         ):
-            self._run(apply_custom_theme(page, self._spec(), save=False))
+            show_custom_theme(page, self._spec())
         prefs.set.assert_not_called()
 
     def test_prefs_exception_is_swallowed_gracefully(self):
@@ -569,7 +586,7 @@ class TestApplyCustomTheme:
             patch("branding.sync_logo_theme"),
             patch("branding.themes.cache_splash_colors"),
         ):
-            self._run(apply_custom_theme(page, self._spec(), save=True))
+            self._run(apply_custom_theme(page, self._spec()))
         assert page._renar_custom_theme is not None
 
 
@@ -795,10 +812,10 @@ def _os_page(brightness: ft.Brightness, theme: str = DEFAULT_THEME, chosen: bool
     return page
 
 
-def _match(page: FakePage, signed_in: bool) -> bool:
+def _match(page: FakePage, signed_in: bool, session: Session | None = None) -> bool:
     logo, cache, isfile = _theme_patches()
     with logo, cache, isfile:
-        return match_signed_out_theme(page, signed_in=signed_in)
+        return match_signed_out_theme(page, session or (Session.SIGNED_IN if signed_in else Session.SIGNED_OUT))
 
 
 class TestMatchSignedOutTheme:
@@ -836,6 +853,31 @@ class TestMatchSignedOutTheme:
             _match(page, signed_in=False)
         prefs.set.assert_not_called()
         assert theme_was_chosen(page) is False
+
+    def test_the_welcome_tour_follows_a_light_device_though_signed_in(self):
+        """Signed in, so the account's default would be dark. The tour keeps the device's look until a theme is set."""
+        page = _os_page(ft.Brightness.LIGHT)
+        assert _match(page, signed_in=True, session=Session.ONBOARDING) is True
+        assert page._renar_theme == SIGNED_OUT_LIGHT_THEME
+        assert page.theme_mode == ft.ThemeMode.LIGHT
+
+    def test_the_welcome_tour_on_a_dark_device_keeps_the_dark_default(self):
+        page = _os_page(ft.Brightness.DARK)
+        assert _match(page, signed_in=True, session=Session.ONBOARDING) is False
+        assert page._renar_theme == DEFAULT_THEME
+
+    def test_the_welcome_tour_follows_a_device_switch_both_ways(self):
+        page = _os_page(ft.Brightness.LIGHT)
+        assert _match(page, signed_in=True, session=Session.ONBOARDING) is True
+        page.platform_brightness = ft.Brightness.DARK
+        assert _match(page, signed_in=True, session=Session.ONBOARDING) is True
+        assert page._renar_theme == DEFAULT_THEME
+        assert page.theme_mode == ft.ThemeMode.DARK
+
+    def test_the_tour_never_overrides_a_chosen_theme(self):
+        page = _os_page(ft.Brightness.LIGHT, theme="nord", chosen=True)
+        assert _match(page, signed_in=True, session=Session.ONBOARDING) is False
+        assert page._renar_theme == "nord"
 
 
 class TestThemeWasChosen:
@@ -890,7 +932,7 @@ class TestThemeWasChosen:
         page = fake_page_with_window()
         logo, cache, isfile = _theme_patches()
         with patch("flet.SharedPreferences", return_value=make_prefs()), logo, cache, isfile:
-            asyncio.run(apply_theme(page, "nord", save=False))
+            show_theme(page, "nord")
         assert theme_was_chosen(page) is False
 
     def test_saving_a_custom_theme_marks_it_chosen(self):
@@ -903,3 +945,35 @@ class TestThemeWasChosen:
         ):
             asyncio.run(apply_custom_theme(page, spec))
         assert theme_was_chosen(page) is True
+
+
+class TestSignedOutBackground:
+    """The signed-out screens paint the Gruvbox tonal surface of the look on screen, and a switch repaints them in place
+    (item 41): the same colour a cold start shows, so the screen is the same either way."""
+
+    def test_gruvbox_soft_on_dark_paints_the_dark_tonal_surface(self):
+        page = fake_page("gruvbox")
+        assert signed_out_background(page) == "#17130b"
+
+    def test_gruvbox_light_paints_the_light_tonal_surface(self):
+        page = fake_page("gruvbox_light")
+        assert signed_out_background(page) == "#fff8f4"
+
+    def test_any_other_theme_keeps_its_own_background(self):
+        assert signed_out_background(fake_page("nord")) is None
+
+    def test_a_custom_theme_keeps_its_own_background(self):
+        page = fake_page("gruvbox")
+        page._renar_custom_theme = {"mode": "dark", "seed_color": "#112233"}
+        assert signed_out_background(page) is None
+
+    def test_a_signed_out_view_follows_a_switch_in_place(self):
+        page = fake_page_with_window("gruvbox")
+        view = signed_out_view(page, route="/login")
+        assert view.bgcolor == "#17130b"
+        with (
+            patch("branding.themes.cache_splash_colors"),
+            patch("os.path.isfile", return_value=False),
+        ):
+            show_theme(page, "gruvbox_light")
+        assert view.bgcolor == "#fff8f4"

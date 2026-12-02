@@ -2,16 +2,17 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/25 09:42:47.782401
+Revised: 2026/11/30 08:44:13.730650
 
 Tests for views/social/social_view.py.
 """
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
 import pytest
+from tests_support_social import run_now
 
 from api_client import ApiClient, ApiError
 from views.social.social_view import social_view
@@ -30,8 +31,9 @@ def fake_page() -> FakePage:
     page.theme_mode = ft.ThemeMode.DARK
     page.update = lambda: None
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-    page.run_task = lambda fn, *a, **k: None
+    page.run_task = run_now
     page.navigate = lambda route: None
+    page.push_route = AsyncMock()
     page.views = []
     page.height = 850
     page.width = 480
@@ -79,14 +81,15 @@ MINIMAL_USER = {
 }
 
 
-def make_api(feed=None, feed_error=None, users=None, user_id=1, following=None) -> MagicMock:
+def make_api(feed=None, users=None, user_id=1, following=None) -> MagicMock:
+    """`feed` is the list of entries the feed returns, or the exception the feed call raises."""
     api = MagicMock(spec=ApiClient)
     api.image_src.return_value = None
     api.cache_get.return_value = None
     api.cache_set_changed.return_value = True
     api.user_id = user_id
-    if feed_error:
-        api.feed.side_effect = feed_error
+    if isinstance(feed, BaseException):
+        api.feed.side_effect = feed
     else:
         api.feed.return_value = feed if feed is not None else []
     api.search_users.return_value = users or []
@@ -134,16 +137,16 @@ class TestSocialViewConstruction:
         assert view is not None
 
     def test_api_error_with_no_cache_shows_error(self):
-        view, _, _ = build_view(make_api(feed_error=ApiError(500, "server err")))
+        view, _, _ = build_view(make_api(feed=ApiError(500, "server err")))
         assert view is not None
 
     def test_401_triggers_logout(self):
-        api = make_api(feed_error=ApiError(401, "Unauthorized"))
+        api = make_api(feed=ApiError(401, "Unauthorized"))
         build_view(api)
         api.logout.assert_called_once()
 
     def test_generic_exception_does_not_crash(self):
-        view, _, _ = build_view(make_api(feed_error=RuntimeError("boom")))
+        view, _, _ = build_view(make_api(feed=RuntimeError("boom")))
         assert view is not None
 
     def test_cached_feed_shown_on_api_error(self):
@@ -352,16 +355,6 @@ class TestFeedEdgeCases:
             tabs.on_change(SimpleNamespace(control=SimpleNamespace(selected_index=2)))
 
 
-class TestFetchMoreScrollPagination:
-    @pytest.mark.xfail(
-        reason="fetch_more() in load_following (lines 206-220) is only ever invoked by "
-        "fill_chunked via a scroll event from the Flutter renderer; headless unit tests "
-        "cannot drive ListView scroll callbacks, so this code path is not reachable here"
-    )
-    def test_fetch_more_on_scroll_not_testable_headlessly(self):
-        raise AssertionError("Requires Flutter renderer scroll events")
-
-
 class TestFetchMoreFollowing:
     """Lines 209-220: fetch_more() body — captured via fill_chunked patching."""
 
@@ -373,10 +366,11 @@ class TestFetchMoreFollowing:
 
         captured = [None]
 
-        def _capturing(pg, col, items, row_fn, *, empty_state=None, load_more=None, **k):
+        def _capturing(pg, col, items, row_fn, **options):
+            load_more = options.get("load_more")
             if load_more is not None:
                 captured[0] = load_more
-            _real_fill_chunked(pg, col, items, row_fn, empty_state=empty_state, load_more=load_more)
+            _real_fill_chunked(pg, col, items, row_fn, empty_state=options.get("empty_state"), load_more=load_more)
 
         api = make_api(following=[MINIMAL_USER] * self._FOLLOWING_PAGE_SIZE)
         view = fake_page()
@@ -394,8 +388,7 @@ class TestFetchMoreFollowing:
     def test_fetch_more_returns_next_page(self):
         """Lines 213-220: fetch_more() fetches next page and updates offset/has_more."""
         fetch_more, api = self._capture_fetch_more()
-        if fetch_more is None:
-            pytest.skip("fetch_more not captured — has_more was False")
+        assert fetch_more is not None, "pagination was never wired"
         api.following.return_value = [MINIMAL_USER] * 5
         result = fetch_more()
         assert isinstance(result, list)
@@ -404,8 +397,7 @@ class TestFetchMoreFollowing:
     def test_fetch_more_has_more_false_returns_empty(self):
         """Line 210-211: state['has_more']=False → return [] immediately."""
         fetch_more, api = self._capture_fetch_more()
-        if fetch_more is None:
-            pytest.skip("fetch_more not captured — has_more was False")
+        assert fetch_more is not None, "pagination was never wired"
         api.following.return_value = [MINIMAL_USER] * 3
         fetch_more()
         api.following.return_value = []

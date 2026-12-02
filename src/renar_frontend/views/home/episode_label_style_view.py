@@ -2,23 +2,34 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:30:14.250068
-Revised: 2026/09/17 10:03:27.551384
+Revised: 2026/11/30 08:43:35.437141
 
 Episode label style: pick how season/episode numbers are shown next to
 episode titles (Upcoming, Title, Episode) — e.g. "1×05" vs "S01E05" vs
 "Season 1 · Episode 5". Same premium-gated style-picker shape as
 home_progress_style_view.py, just without the color pickers.
 """
+# File-size reason: functions over the clean-code limits (`episode_label_style_view`, `fill`) until the split
+# planned in BACKLOG.md B38 lands.
 
 import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import ApiClient, ApiError
+from api_params import ProfileUpdate
 from branding import premium_icon
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, EPISODE_LABEL_STYLES, format_episode_label
 from i18n import tr
-from views.ui import back_button, handle_401, loading_row, make_notifier, run_action, sync_own_settings
+from views.ui import (
+    api_error_message,
+    back_button,
+    handle_401,
+    loading_row,
+    make_notifier,
+    run_action,
+    sync_own_settings,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -48,7 +59,7 @@ def episode_label_style_view(page: ft.Page, api: ApiClient) -> ft.View:
             run_action(
                 page,
                 api,
-                lambda: api.update_profile(episode_label_style=key),
+                lambda: api.update_profile(ProfileUpdate(episode_label_style=key)),
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
                 on_success=on_synced,
@@ -131,12 +142,11 @@ def episode_label_style_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            content.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
-        except Exception:
-            log_api_failure(_log, "episode label style page load failed")
-            content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+        except Exception as err:
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
         # Every style pick routes back through this same `load()` on

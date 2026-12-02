@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:02.025136
-Revised: 2026/11/25 10:52:59.437506
+Revised: 2026/11/30 08:43:49.667439
 
 Reviews section for the title page: longer, considered write-ups distinct
 from the casual Comments thread. The composer is only shown to whitelisted
@@ -11,16 +11,20 @@ list read-only, no explanatory message for the missing composer (silent
 hiding, matching how other gated features in this app behave). Someone
 else's review can be reported for moderation, or its author blocked.
 """
+# File-size reason: functions over the clean-code limits (`_open_composer`, `build_reviews` (bool flag
+# `can_review`), `review_tile`) until the split planned in BACKLOG.md B36 lands.
 
 import logging
 
 import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
+from api_params import ThreadRef
 from branding import avatar, username_controls
 from i18n import tr
 from media_labels import format_moment_day
 from share import share_comment_card
+from share_comment_layout import CommentCard
 from views.confirm_dialog import Confirmation, open_confirm_dialog
 from views.single_action import SingleAction
 from views.social.block_action import block_menu_item, confirm_block
@@ -64,7 +68,7 @@ def _open_composer(
         def action():
             if existing is not None:
                 return api.update_review(existing["id"], text, state["rating"])
-            return api.create_review(media_type, tmdb_id, title, text, state["rating"])
+            return api.create_review(ThreadRef(media_type, tmdb_id, title), text, state["rating"])
 
         single.run(action, lambda: (close_dialog(page, dialog), on_saved()), busy_control=save_btn)
 
@@ -133,19 +137,21 @@ def build_reviews(
             share_comment_card(
                 page,
                 api,
-                title=title,
-                poster_url=poster_url,
-                comment_text=rv["text"],
-                author_name=rv.get("username") or "?",
-                author_avatar=rv.get("avatar"),
-                author_ring_color=rv.get("ring_color"),
-                author_name_color=rv.get("name_color"),
-                author_badge=rv.get("badge"),
-                author_rating=rv.get("rating"),
-                created_at=format_moment_day(rv["created_at"], _),
-                likes=rv.get("likes") or 0,
-                dislikes=rv.get("dislikes") or 0,
-                kind=f"{kind} · {_('Review')}" if kind else _("Review"),
+                CommentCard(
+                    title=title,
+                    poster_url=poster_url,
+                    comment_text=rv["text"],
+                    author_name=rv.get("username") or "?",
+                    author_avatar=rv.get("avatar"),
+                    author_ring_color=rv.get("ring_color"),
+                    author_name_color=rv.get("name_color"),
+                    author_badge=rv.get("badge"),
+                    author_rating=rv.get("rating"),
+                    created_at=format_moment_day(rv["created_at"], _),
+                    likes=rv.get("likes") or 0,
+                    dislikes=rv.get("dislikes") or 0,
+                    kind=f"{kind} · {_('Review')}" if kind else _("Review"),
+                ),
             )
 
         like_pill, dislike_pill = build_reaction_pills(page, api, notify, _, rv, reactions, rerender_reviews)

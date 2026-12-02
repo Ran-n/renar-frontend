@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:40:13.639899
-Revised: 2026/11/24 09:15:49.545112
+Revised: 2026/12/01 14:52:06.878609
 
 Fixtures for integration tests: a live renar-backend instance (isolated
 Postgres schema, real HTTP) for ApiClient-level tests, and — for `ui`-marked
@@ -17,25 +17,28 @@ passing when either is missing.
 
 import contextlib
 import json
+import logging
 import os
-import signal
 import socket
-import subprocess
-import tempfile
 import time
 import uuid
+from collections.abc import Iterator
 from pathlib import Path
-from typing import TextIO
 
 import httpx
 import pytest
 
+from api_params import Registration
+
+from .servers import LEFTOVER_PREFIX, Hooks, Server, logged_server, remove, remove_old_leftovers, temp_file, wait_ready
 from .watched_browser import PAGE_DEADLINE_S, WatchedBrowser
 
 _FRONTEND_DIR = Path(__file__).resolve().parents[2]
 _BACKEND_DIR = _FRONTEND_DIR.parent / "renar-backend"
 _BACKEND_PYTHON = _BACKEND_DIR / ".venv" / "Scripts" / "python.exe"
 _WEB_EXE = _FRONTEND_DIR / ".venv" / "Scripts" / "web.exe"
+
+_log = logging.getLogger(__name__)
 
 TEST_PASSWORD = "IntegrationTest123!"
 # prewarm.DONE_MESSAGE, kept equal by tests/test_prewarm.py
@@ -54,117 +57,58 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def _temp_file(prefix: str, suffix: str) -> Path:
-    """A new temp file with no handle left open: Windows refuses to delete a
-    file mkstemp's own handle still holds."""
-    handle, path = tempfile.mkstemp(prefix=prefix, suffix=suffix)
-    os.close(handle)
-    return Path(path)
+@pytest.fixture(scope="session", autouse=True)
+def _no_old_leftovers():
+    """What killed runs left in Temp goes before this run starts."""
+    removed = remove_old_leftovers()
+    if removed:
+        _log.info("removed %d old integration-test leftovers from Temp", len(removed))
 
 
-def _spawn_logged(args: list[str], cwd: Path, env: dict) -> tuple[subprocess.Popen, Path, TextIO]:
-    """subprocess.Popen with output going to a real file, not stdout=PIPE.
-
-    A pipe handle here is inheritable, and Playwright spawns Chromium later
-    in the same process tree — the inherited pipe was observed to make
-    Chromium's GPU process lose its WebGL context and never recover (the
-    Flet canvas hung on its loading spinner forever, no console error).
-    Redirecting to a file instead of a pipe made it boot every time.
-
-    Returns the open log file handle too: Windows won't let the caller
-    unlink log_path while this process still holds it open, so the caller
-    must close() it (after the process has exited) before unlinking."""
-    log_path = _temp_file("renar-itest-", ".log")
-    log_file = log_path.open("w", encoding="utf-8")
-    proc = subprocess.Popen(
-        args,
-        cwd=cwd,
-        env=env,
-        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
-        stdout=log_file,
-        stderr=subprocess.STDOUT,
-        close_fds=True,
-    )
-    return proc, log_path, log_file
+def _drop_backend_schema(server: Server, base_url: str) -> None:
+    # Drop the schema through the still-running server rather than relying
+    # on its own atexit-on-CTRL_BREAK path: that was observed to exit
+    # without the drop running (leaked a dozen+ renar_itest_* schemas during
+    # development). A server that never came up has nothing to drop.
+    if server.proc.poll() is None:
+        with contextlib.suppress(httpx.TransportError):
+            httpx.post(f"{base_url}/_itest/drop_schema", timeout=10)
 
 
-# A server that dies fails at once; this only bounds a slow one. A cold start
-# on a busy disk took over 30 s here (3 s warm).
-_START_TIMEOUT_S = 120.0
-
-
-def _wait_ready(proc: subprocess.Popen, url: str, log_path: Path, timeout: float = _START_TIMEOUT_S) -> None:
-    """Poll `url` until it answers, or fail fast (with captured output) the
-    moment the process exits — a dead process would otherwise just make the
-    poll loop retry connection-refused until the full timeout elapses."""
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if proc.poll() is not None:
-            raise RuntimeError(f"process exited early (code {proc.returncode}):\n{log_path.read_text()}")
-        try:
-            if httpx.get(url, timeout=2).status_code < 500:
-                return
-        except httpx.TransportError:
-            pass
-        time.sleep(0.3)
-    proc.kill()
-    raise RuntimeError(f"{url} never became ready within {timeout}s:\n{log_path.read_text()}")
-
-
-def _stop_gracefully(proc: subprocess.Popen, timeout: float = 8.0) -> None:
-    """CTRL_BREAK (not terminate()/SIGKILL) so the child gets a chance at an
-    orderly uvicorn shutdown — schema cleanup for the backend test server is
-    handled separately (see live_backend), not relied on here."""
-    if proc.poll() is not None:
-        return
-    proc.send_signal(signal.CTRL_BREAK_EVENT)
-    try:
-        proc.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait()
-
-
-def _start_backend(extra_env: dict | None = None):
+@contextlib.contextmanager
+def _backend(extra_env: dict | None = None) -> Iterator[str]:
+    """A real renar-backend on an isolated schema; yields its base URL and,
+    however this ends, drops the schema, stops it and removes its log."""
     if not _BACKEND_PYTHON.exists():
         pytest.skip(f"renar-backend .venv not found at {_BACKEND_PYTHON} — run `uv sync` there first")
+    base_url = f"http://127.0.0.1:{_free_port()}"
+    # The web server that will point at this backend gets its port now, so the backend's CORS allows it: the browser
+    # loads every image (posters, cast photos, service logos) from the backend, and without this origin it refused
+    # them all and only the fallback icons showed (item 53).
+    web_port = _RESERVED_WEB_PORTS[base_url] = _free_port()
 
-    port = _free_port()
-    proc, log_path, log_file = _spawn_logged(
-        [str(_BACKEND_PYTHON), "-m", "renar_backend._test_server", "--port", str(port)],
+    def ready(server: Server) -> None:
+        try:
+            wait_ready(server, f"{base_url}/health")
+        except RuntimeError as exc:
+            pytest.fail(f"backend test server failed to start:\n{exc}")
+
+    with logged_server(
+        [str(_BACKEND_PYTHON), "-m", "renar_backend._test_server", "--port", base_url.rsplit(":", 1)[1]],
         cwd=_BACKEND_DIR,
         # ENABLE_DOCS: this instance only ever serves this test session on
-        # localhost — test_contract.py needs /openapi.json to validate
+        # localhost: test_contract.py needs /openapi.json to validate
         # ApiClient against the real schema.
         env={
             **os.environ,
             "ENABLE_DOCS": "true",
+            "CORS_ORIGINS": json.dumps([f"http://127.0.0.1:{web_port}", f"http://localhost:{web_port}"]),
             "ITEST_ADMIN_API_TOKEN": ITEST_ADMIN_API_TOKEN,
             **(extra_env or {}),
         },
-    )
-    base_url = f"http://127.0.0.1:{port}"
-    try:
-        _wait_ready(proc, f"{base_url}/health", log_path)
-    except RuntimeError as exc:
-        pytest.fail(f"backend test server failed to start:\n{exc}")
-    return proc, log_path, log_file, base_url
-
-
-def _stop_backend(proc, log_path, log_file, base_url: str) -> None:
-    # Drop the schema through the still-running server rather than relying
-    # on its own atexit-on-CTRL_BREAK path: that was observed to exit
-    # without the drop running (leaked a dozen+ renar_itest_* schemas during
-    # development).
-    with contextlib.suppress(httpx.TransportError):
-        httpx.post(f"{base_url}/_itest/drop_schema", timeout=10)
-    _stop_gracefully(proc)
-    log_file.close()
-    # Best-effort: on Windows the exited child's own handle to this file can
-    # take a moment longer to release than proc.wait() to return, and this
-    # is a scratch temp file either way — not worth failing the test over.
-    with contextlib.suppress(PermissionError):
-        log_path.unlink(missing_ok=True)
+        hooks=Hooks(ready=ready, before_stop=lambda server: _drop_backend_schema(server, base_url)),
+    ):
+        yield base_url
 
 
 def _read_tmdb_key() -> str | None:
@@ -185,9 +129,8 @@ def _read_tmdb_key() -> str | None:
 def live_backend():
     """Base URL of a real renar-backend instance on an isolated Postgres
     schema, torn down (schema dropped) at the end of the session."""
-    proc, log_path, log_file, base_url = _start_backend()
-    yield base_url
-    _stop_backend(proc, log_path, log_file, base_url)
+    with _backend() as base_url:
+        yield base_url
 
 
 @pytest.fixture(scope="session")
@@ -199,9 +142,8 @@ def live_backend_with_tmdb():
     key = _read_tmdb_key()
     if not key:
         pytest.skip("no TMDB_API_KEY in renar-backend/.env — skipping the TMDB-backed E2E journey")
-    proc, log_path, log_file, base_url = _start_backend({"TMDB_API_KEY": key})
-    yield base_url
-    _stop_backend(proc, log_path, log_file, base_url)
+    with _backend({"TMDB_API_KEY": key}) as base_url:
+        yield base_url
 
 
 @pytest.fixture
@@ -220,7 +162,9 @@ def register_and_login(client, live_backend: str, username: str | None = None) -
     username. Each call uses a unique username so tests don't collide —
     the schema is shared for the whole session, not reset per test."""
     username = username or f"itest_{uuid.uuid4().hex[:10]}"
-    client.register(username=username, email=f"{username}@example.com", password=TEST_PASSWORD, accepts_terms=True)
+    client.register(
+        Registration(username=username, email=f"{username}@example.com", password=TEST_PASSWORD, accepts_terms=True)
+    )
     r = httpx.post(f"{live_backend}/_itest/confirm_email/{username}", timeout=5)
     r.raise_for_status()
     assert r.json()["ok"] is True
@@ -234,24 +178,29 @@ def logged_in_client(api_client, live_backend):
     return api_client
 
 
-def _wait_prewarmed(log_path: Path, timeout: float = 120.0) -> None:
+def _wait_prewarmed(server: Server, timeout: float = 120.0) -> None:
     """Wait until the web server has loaded every screen. Before that, a first
     visit can still wait for the disk; after it, a hold of the UI loop is a
     freeze (see no_ui_freeze)."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if _PREWARM_DONE in log_path.read_text(encoding="utf-8", errors="replace"):
+        if _PREWARM_DONE in server.log_text():
             return
         time.sleep(0.3)
-    pytest.fail(f"the web server didn't pre-load its screens within {timeout}s:\n{log_path.read_text()}")
+    pytest.fail(f"the web server didn't pre-load its screens within {timeout}s:\n{server.log_text()}")
 
 
-def _start_web(backend_url: str):
+@contextlib.contextmanager
+def web_server(backend_url: str) -> Iterator[str]:
+    """A live Flet web server (this app) pointed at `backend_url`; yields its
+    base URL and, however this ends, stops it and removes its log and stall
+    log, keeping the stalls for the end-of-run summary."""
     if not _WEB_EXE.exists():
         pytest.skip(f"frontend web.exe not found at {_WEB_EXE} — run `uv sync` first")
-
-    port = _free_port()
-    stall_log = _temp_file("renar-itest-stalls-", ".jsonl")
+    # the first web server for a backend takes the port its CORS allows; another one at the same time can't share it
+    port = _RESERVED_WEB_PORTS.pop(backend_url, None) or _free_port()
+    base_url = f"http://127.0.0.1:{port}"
+    stall_log = temp_file(LEFTOVER_PREFIX + "stalls-", ".jsonl")
     env = {
         "RENAR_FRONTEND_PORT": str(port),
         "RENAR_API_URL": backend_url,
@@ -260,29 +209,46 @@ def _start_web(backend_url: str):
         # ui_responsiveness.py appends every UI-loop stall here (see no_ui_freeze)
         "RENAR_STALL_LOG": str(stall_log),
     }
-    proc, log_path, log_file = _spawn_logged([str(_WEB_EXE)], cwd=_FRONTEND_DIR, env={**os.environ, **env})
-    base_url = f"http://127.0.0.1:{port}"
+
+    def ready(server: Server) -> None:
+        server.extra_files.append(stall_log)
+        try:
+            wait_ready(server, base_url)
+        except RuntimeError as exc:
+            pytest.fail(f"web server failed to start:\n{exc}")
+        _wait_prewarmed(server)
+        _STALL_LOGS[base_url] = stall_log
+        _WEB_PIDS[base_url] = server.proc.pid
+
+    def keep_stalls(_server: Server) -> None:
+        _WEB_PIDS.pop(base_url, None)
+        if base_url in _STALL_LOGS:
+            _SESSION_STALLS.extend(ui_stalls(base_url))
+            del _STALL_LOGS[base_url]
+
     try:
-        _wait_ready(proc, base_url, log_path)
-    except RuntimeError as exc:
-        pytest.fail(f"web server failed to start:\n{exc}")
-    _wait_prewarmed(log_path)
-    _STALL_LOGS[base_url] = stall_log
-    return proc, log_path, log_file, base_url
+        hooks = Hooks(ready=ready, after_stop=keep_stalls)
+        with logged_server([str(_WEB_EXE)], cwd=_FRONTEND_DIR, env={**os.environ, **env}, hooks=hooks):
+            yield base_url
+    finally:
+        remove(stall_log)  # when spawning itself failed, before the server owned it
 
 
-def _stop_web(proc, log_path, log_file, base_url: str) -> None:
-    _stop_gracefully(proc)
-    log_file.close()
-    with contextlib.suppress(PermissionError):
-        log_path.unlink(missing_ok=True)
-    _SESSION_STALLS.extend(ui_stalls(base_url))
-    with contextlib.suppress(PermissionError):
-        _STALL_LOGS.pop(base_url).unlink(missing_ok=True)
+# The web port each backend's CORS allows, by backend URL, until a web server takes it (see _backend).
+_RESERVED_WEB_PORTS: dict[str, int] = {}
 
-
-# Stall log of each running web server, by base URL (see _start_web).
+# Stall log of each running web server, by base URL (see web_server).
 _STALL_LOGS: dict[str, Path] = {}
+
+# Process id of each running web server, by base URL (see web_pid).
+_WEB_PIDS: dict[str, int] = {}
+
+
+def web_pid(base_url: str) -> int:
+    """The process id of the web server at `base_url` (its launcher; the
+    Python process serving it is a child of it)."""
+    return _WEB_PIDS[base_url]
+
 
 # Every stall of the web servers already stopped, for the end-of-run summary.
 _SESSION_STALLS: list[dict] = []
@@ -347,18 +313,16 @@ def no_ui_freeze(request):
 @pytest.fixture(scope="session")
 def live_web(live_backend):
     """Base URL of a live Flet web server (this app) pointed at `live_backend`."""
-    proc, log_path, log_file, base_url = _start_web(live_backend)
-    yield base_url
-    _stop_web(proc, log_path, log_file, base_url)
+    with web_server(live_backend) as base_url:
+        yield base_url
 
 
 @pytest.fixture(scope="session")
 def live_web_with_tmdb(live_backend_with_tmdb):
     """Same as `live_web`, but pointed at `live_backend_with_tmdb` — real
     TMDB results, for test_e2e_journey.py's Explore search-and-add step."""
-    proc, log_path, log_file, base_url = _start_web(live_backend_with_tmdb)
-    yield base_url
-    _stop_web(proc, log_path, log_file, base_url)
+    with web_server(live_backend_with_tmdb) as base_url:
+        yield base_url
 
 
 @pytest.fixture(scope="session")
@@ -378,10 +342,13 @@ def page_deadline(request):
     if "browser" not in request.fixturenames:
         yield
         return
-    with request.getfixturevalue("browser").deadline(PAGE_DEADLINE_S) as ended:
+    # a test long by design (many visits in one test) names its own with @pytest.mark.page_deadline(seconds)
+    marker = request.node.get_closest_marker("page_deadline")
+    seconds = marker.args[0] if marker else PAGE_DEADLINE_S
+    with request.getfixturevalue("browser").deadline(seconds) as ended:
         yield
     if ended.is_set():
-        pytest.fail(f"the page was still busy after {PAGE_DEADLINE_S} s, so its browser was ended")
+        pytest.fail(f"the page was still busy after {seconds} s, so its browser was ended")
 
 
 @pytest.fixture

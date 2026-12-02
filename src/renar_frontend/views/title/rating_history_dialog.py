@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 21:43:47.125358
-Revised: 2026/11/25 09:42:32.449634
+Revised: 2026/12/01 10:32:40.781446
 
 Per-rewatch rating history dialog.
 
@@ -14,13 +14,16 @@ Reuses open_rating_dialog for the per-row rating gauge so the gauge UI stays
 DRY; mirrors open_rewatch_history_dialog's list/refresh/error pattern for
 consistency.
 """
+# File-size reason: functions over the clean-code limits (`open_rating_history_dialog` (7 params)) until the
+# split planned in BACKLOG.md B36 lands.
 
 import flet as ft
 
 from i18n import tr
 from media_labels import format_moment
 from views.title.rating_dialog import open_rating_dialog
-from views.title.watch_events_dialog import WatchEventsDialog, WatchScope
+from views.title.watch_date import event_date_control
+from views.title.watch_events_dialog import WatchEventsDialog, WatchScope, redate_handler
 
 
 def open_rating_history_dialog(
@@ -50,17 +53,22 @@ def open_rating_history_dialog(
         )
 
     dialog.load_failed = _("Could not load rating history")
-    dialog.row = lambda event: _rating_row(page, event, lambda value: rate(event["id"], value))
+    dialog.row = lambda event: _rating_row(
+        page,
+        event,
+        lambda value: rate(event["id"], value),
+        event_date_control(page, api, event, redate_handler(dialog, api, item_id, event)),
+    )
     dialog.open(_("Rating history"), 300)
 
 
-def _rating_row(page: ft.Page, event: dict, on_rated) -> ft.Row:
+def _rating_row(page: ft.Page, event: dict, on_rated, date_control: ft.Control) -> ft.Row:
     _ = tr(page)
-    when = format_moment(event["watched_at"], _)
+    when = format_moment(event["watched_at"], _, event.get("utc_offset_minutes"))
     rating = event.get("rating")
     return ft.Row(
         [
-            ft.Text(when, size=13, expand=True),
+            ft.Container(content=date_control, expand=True),
             ft.Text(
                 str(rating) if rating is not None else _("Unrated"),
                 size=13,

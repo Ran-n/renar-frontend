@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/23 00:00:00.000000
-Revised: 2026/11/25 09:21:19.958191
+Revised: 2026/12/02 15:12:42.932008
 
 Generates the pulsating-mark loading indicator as a packed frame sequence
 (same format gen_logo_spin_frames/gen_logo_draw_frames pack — see
@@ -17,6 +17,7 @@ import io
 import math
 import os
 import struct
+import sys
 
 from gen_logo import DOT, DOT_LIGHT, MARK, MARK_LIGHT, RING, RING_LIGHT, STANDARD, TRANSPARENT, render
 
@@ -50,7 +51,7 @@ def main():
     os.makedirs(ASSETS, exist_ok=True)
     pack_frames(os.path.join(ASSETS, "logo_pulse_frames_dark.bin"), MARK, RING, DOT)
     pack_frames(os.path.join(ASSETS, "logo_pulse_frames_light.bin"), MARK_LIGHT, RING_LIGHT, DOT_LIGHT)
-    print("wrote logo_pulse_frames_dark.bin, logo_pulse_frames_light.bin")
+    sys.stdout.write("wrote logo_pulse_frames_dark.bin, logo_pulse_frames_light.bin\n")
 
 
 if __name__ == "__main__":

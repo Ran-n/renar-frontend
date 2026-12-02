@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/11/25 10:53:01.161931
+Revised: 2026/11/30 21:44:32.844537
 
 Tests for views/library/library_view.py.
 
@@ -19,6 +19,7 @@ Covers:
 - Pagination: _PAGE_SIZE is 60; a first page of exactly that length signals
   more pages available; a shorter first page signals exhaustion.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
 import contextlib
@@ -28,8 +29,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import flet as ft
 import pytest
 from tests_support_dialogs import add_dialogs
+from tests_support_library import pages_as_asked
 
 from api_client import ApiClient, ApiError
+from api_params import EpisodeKey, EpisodeWrite
+from i18n import TitleNames
 from views.library.library_view import (
     _filter_keys,
     library_view,
@@ -99,6 +103,7 @@ def build_view_with_items(items: list[dict]):
     without a real asyncio event loop. The refresh is triggered manually
     via the appbar refresh button's on_click after the view is constructed."""
     api = MagicMock(spec=ApiClient)
+    api.list_media_page.side_effect = pages_as_asked(api)
     api.user_id = 1
     api.cache_get.return_value = None
     api.cache_set_changed.return_value = True
@@ -129,6 +134,7 @@ def get_tile_stack(card: ft.Container) -> ft.Stack:
 class TestLibraryViewStructure:
     def _build(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.unread_count.return_value = 0
         page = fake_page()
@@ -365,6 +371,7 @@ class TestLibraryRefreshAndPagination:
 class TestFavoritesFilterButton:
     def test_favorites_button_starts_with_border_icon(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.unread_count.return_value = 0
         page = fake_page()
@@ -375,6 +382,7 @@ class TestFavoritesFilterButton:
 
     def test_favorites_toggle_changes_icon_to_filled(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.unread_count.return_value = 0
         api.cache_get.return_value = None
@@ -392,6 +400,7 @@ class TestFavoritesFilterButton:
 class TestConfirmRemoveDialog:
     def test_remove_opens_dialog(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -417,6 +426,7 @@ class TestConfirmRemoveDialog:
 
     def test_remove_confirmed_calls_delete_media(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -449,6 +459,7 @@ class TestConfirmRemoveDialog:
 def build_view_with_page(items: list[dict], page):
     """Like build_view_with_items but accepts a pre-configured page."""
     api = MagicMock(spec=ApiClient)
+    api.list_media_page.side_effect = pages_as_asked(api)
     api.user_id = 1
     api.cache_get.return_value = None
     api.cache_set_changed.return_value = True
@@ -467,19 +478,19 @@ class TestShownTitle:
     def test_uses_display_title_by_default(self):
         page = fake_page()
         item = make_item(display_title="Display", original_title="Original")
-        with patch("views.library.library_view.get_show_original_titles", return_value=False):
+        with patch("views.library.library_view.get_title_names", return_value=TitleNames.LOCALIZED):
             assert shown_title(page, item) == "Display"
 
     def test_uses_original_title_when_pref_enabled(self):
         page = fake_page()
         item = make_item(display_title="Display", original_title="Original Title")
-        with patch("views.library.library_view.get_show_original_titles", return_value=True):
+        with patch("views.library.library_view.get_title_names", return_value=TitleNames.ORIGINAL):
             assert shown_title(page, item) == "Original Title"
 
     def test_falls_back_to_title_when_display_title_missing(self):
         page = fake_page()
         item = {"id": 1, "title": "Raw Title", "display_title": None, "original_title": None}
-        with patch("views.library.library_view.get_show_original_titles", return_value=False):
+        with patch("views.library.library_view.get_title_names", return_value=TitleNames.LOCALIZED):
             assert shown_title(page, item) == "Raw Title"
 
 
@@ -488,6 +499,7 @@ class TestLibrarySearchCallbacks:
         page = fake_page()
         page.session.store.set("library_search_text", query)
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -546,6 +558,7 @@ class TestLibrarySearchCallbacks:
 class TestRefreshErrorPaths:
     def test_api_error_401_triggers_logout(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -562,6 +575,7 @@ class TestRefreshErrorPaths:
 
     def test_api_error_non_401_no_cache_shows_inline_error(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -579,6 +593,7 @@ class TestRefreshErrorPaths:
 
     def test_exception_no_cache_shows_server_error_inline(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -597,6 +612,7 @@ class TestRefreshErrorPaths:
     def test_api_error_with_cached_data_notifies_not_inline(self):
         cached = [make_item(id=5)]
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = cached
         api.cache_set_changed.return_value = True
@@ -616,6 +632,7 @@ class TestRefreshErrorPaths:
     def test_cached_data_renders_instantly_then_refreshes(self):
         cached = [make_item(id=3)]
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = cached
         api.cache_set_changed.return_value = True
@@ -640,6 +657,7 @@ class TestMediaTileActions:
         for k, v in page_kwargs.items():
             setattr(page, k, v)
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -735,7 +753,7 @@ class TestMediaTileActions:
         )
         summary = {"item_status": "watching", "item_episodes_watched": 10}
         _view, api = self._tap_plus_one(item, summary, {**item, "episodes_watched": 10})
-        api.set_episode.assert_called_once_with(9, 1, 10, watched=True)
+        api.set_episode.assert_called_once_with(EpisodeKey(9, 1, 10), EpisodeWrite(watched=True))
         api.update_media.assert_not_called()
 
     def test_watch_next_episode_want_to_watch_promotes_to_watching(self):
@@ -765,6 +783,7 @@ class TestMediaTileActions:
         page.session.store.set("library_search_text", "fire")
         page.navigate = lambda r: navigated.append(r)
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -790,6 +809,7 @@ class TestApplyLocalUpdate:
         item = make_item(id=20, media_type="film", status="watching")
         updated = {**item, "status": "completed"}
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -818,6 +838,7 @@ class TestApplyLocalUpdate:
     def test_apply_local_update_no_item_triggers_full_refresh(self):
         item = make_item(id=21, media_type="film", status="watching")
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -863,6 +884,7 @@ class TestFilterCallbacks:
 
     def test_clear_filters_resets_fav_icon_after_filter_active(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -899,6 +921,7 @@ class TestFilterCallbacks:
 class TestUpdateBell:
     def test_update_bell_sets_badge_when_count_positive(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.unread_count.return_value = 3
         page = fake_page()
@@ -910,6 +933,7 @@ class TestUpdateBell:
 
     def test_update_bell_exception_keeps_previous_state(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         # First call: success (during construction). If we override after construction:
         # We need to build first with count=0 then simulate exception on a re-check.
@@ -928,6 +952,7 @@ class TestUpdateBell:
 class TestLoadAndApplyFilters:
     def test_load_and_apply_restores_saved_filters(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -963,6 +988,7 @@ class TestLoadAndApplyFilters:
 
     def test_load_and_apply_invalid_media_type_defaults_to_all(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -1001,6 +1027,7 @@ class TestLoadAndApplyFilters:
             "episode_label_style": "E1",
         }
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -1033,6 +1060,7 @@ class TestLoadAndApplyFilters:
 
     def test_load_premium_prefs_exception_does_not_crash(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -1080,6 +1108,7 @@ class TestFilterKeys:
 class TestSaveLoadLibraryFilters:
     def test_save_library_filters_calls_prefs_set(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 99
 
         async def run():
@@ -1093,6 +1122,7 @@ class TestSaveLoadLibraryFilters:
 
     def test_save_library_filters_exception_does_not_crash(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
 
         async def run():
@@ -1103,6 +1133,7 @@ class TestSaveLoadLibraryFilters:
 
     def test_load_library_filters_returns_saved_values(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 7
 
         async def run():
@@ -1117,6 +1148,7 @@ class TestSaveLoadLibraryFilters:
 
     def test_load_library_filters_exception_returns_defaults(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
 
         async def run():
@@ -1128,6 +1160,7 @@ class TestSaveLoadLibraryFilters:
 
     def test_load_library_filters_empty_values_become_none(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 3
 
         async def run():
@@ -1160,6 +1193,7 @@ class TestSeasonEpisodeLabel:
 class TestUpdateBellExceptionDuringConstruction:
     def test_update_bell_exception_during_construction_does_not_crash(self):
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.unread_count.side_effect = RuntimeError("network down")
         page = fake_page()
@@ -1175,6 +1209,7 @@ class TestMatchesActiveFilters:
         item = make_item(id=30, media_type="film", status="watching", is_favorite=False)
         updated = {**item, "is_favorite": True}
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -1204,6 +1239,7 @@ class TestMatchesActiveFilters:
         item = make_item(id=31, media_type="film", status="watching")
         updated = {**item, "status": "completed"}
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -1230,10 +1266,6 @@ class TestMatchesActiveFilters:
                 # item should be removed from grid (filter active, item no longer matches)
                 api.update_media.assert_called()
 
-    @pytest.mark.xfail(reason="fetch_more error paths require a scroll-triggered Flutter event, not headless-testable")
-    def test_fetch_more_api_error_raises(self):
-        raise NotImplementedError
-
     def test_type_filter_removes_item_when_type_mismatches(self):
         """Cover line 405: matches_active_filters() returns False (type mismatch).
 
@@ -1244,6 +1276,7 @@ class TestMatchesActiveFilters:
         item = make_item(id=40, media_type="tv_show", status="watching", is_favorite=False)
         updated = {**item, "is_favorite": True}
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -1277,6 +1310,7 @@ class TestMatchesActiveFilters:
         item = make_item(id=50, media_type="film", status="watching")
         unknown_updated = {**item, "id": 999, "status": "completed"}  # id not in data
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -1308,6 +1342,7 @@ class TestMatchesActiveFilters:
         item2 = make_item(id=61, media_type="film", status="watching")
         updated2 = {**item2, "status": "completed"}  # update item at index 1
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -1341,6 +1376,7 @@ class TestSpinnerElapsedBranch:
         """Cover line 262->264: hide_spinner() when spinner is shown but elapsed
         time already >= _MIN_SPINNER_MS — remaining <= 0, skips time.sleep."""
         api = MagicMock(spec=ApiClient)
+        api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
@@ -1387,6 +1423,7 @@ def _capture_fetch_more_fn():
 
     items = [make_item(id=i) for i in range(_PAGE_SIZE)]
     api = MagicMock(spec=ApiClient)
+    api.list_media_page.side_effect = pages_as_asked(api)
     api.user_id = 1
     api.cache_get.return_value = None
     api.cache_set_changed.return_value = True
@@ -1404,16 +1441,19 @@ def _capture_fetch_more_fn():
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
         refresh_btn.on_click(None)
 
-    return captured[0], api
+    def refresh_again():
+        with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
+            refresh_btn.on_click(None)
+
+    return captured[0], api, refresh_again
 
 
 class TestFetchMoreLibrary:
     def test_fetch_more_with_has_more_false_returns_empty(self):
         """Line 380: if not state['has_more'] → return [].
         Call fetch_more once (returns a short page → has_more=False), then call again → [] immediately."""
-        fetch_more, api = _capture_fetch_more_fn()
-        if fetch_more is None:
-            pytest.skip("fetch_more not captured — pagination not triggered")
+        fetch_more, api, _refresh = _capture_fetch_more_fn()
+        assert fetch_more is not None, "pagination was never wired"
         api.list_media.return_value = [make_item(id=999)]
         result1 = fetch_more()
         assert isinstance(result1, list)
@@ -1422,19 +1462,23 @@ class TestFetchMoreLibrary:
         assert result2 == []
 
     def test_fetch_more_api_error_raises(self):
-        """Lines 383-387: ApiError in fetch_page inside fetch_more → handle_401 check, then re-raise."""
-        fetch_more, api = _capture_fetch_more_fn()
-        if fetch_more is None:
-            pytest.skip("fetch_more not captured — pagination not triggered")
+        """A failed page raises, so the scroll can retry it; the same page is then fetched again."""
+        fetch_more, api, _refresh = _capture_fetch_more_fn()
+        assert fetch_more is not None, "pagination was never wired"
         api.list_media.side_effect = ApiError(500, "db error")
-        with contextlib.suppress(ApiError, Exception):
+        with pytest.raises(ApiError):
             fetch_more()
+        offsets = [api.list_media.call_args.args[0].offset]
+        api.list_media.side_effect = None
+        api.list_media.return_value = [make_item(id=999)]
+        assert [item["id"] for item in fetch_more()] == [999]
+        offsets.append(api.list_media.call_args.args[0].offset)
+        assert offsets[0] == offsets[1]
 
     def test_fetch_more_api_error_401_calls_logout(self):
         """Lines 383-385: ApiError(401) in fetch_more → handle_401 calls logout, returns []."""
-        fetch_more, api = _capture_fetch_more_fn()
-        if fetch_more is None:
-            pytest.skip("fetch_more not captured — pagination not triggered")
+        fetch_more, api, _refresh = _capture_fetch_more_fn()
+        assert fetch_more is not None, "pagination was never wired"
         api.list_media.side_effect = ApiError(401, "Unauthorized")
         result = fetch_more()
         assert result == []
@@ -1442,24 +1486,19 @@ class TestFetchMoreLibrary:
 
     def test_fetch_more_generic_exception_raises(self):
         """Lines 388-390: generic Exception in fetch_page → re-raise (let scroll retry)."""
-        fetch_more, api = _capture_fetch_more_fn()
-        if fetch_more is None:
-            pytest.skip("fetch_more not captured — pagination not triggered")
+        fetch_more, api, _refresh = _capture_fetch_more_fn()
+        assert fetch_more is not None, "pagination was never wired"
         api.list_media.side_effect = ConnectionError("timeout")
         with contextlib.suppress(Exception):
             fetch_more()
 
-
-@pytest.mark.xfail(
-    reason=(
-        "Lines 272, 360, 365, 370, 392, 417, 439 are `if latest['token'] is not token: return` "
-        "concurrency guards. Triggering them requires two concurrent load/render calls where the "
-        "second updates latest['token'] before the first checks it — not achievable in a "
-        "synchronous pytest process."
-    )
-)
-def test_library_token_mismatch_guards_unreachable():
-    raise AssertionError("dead code — concurrent token race not reproducible synchronously")
+    def test_a_page_from_a_superseded_load_stops_paging(self):
+        """Line 401: once a newer load replaces this list, its pages are not fetched."""
+        fetch_more, api, refresh_again = _capture_fetch_more_fn()
+        refresh_again()
+        calls_before = api.list_media.call_count
+        assert fetch_more() == []
+        assert api.list_media.call_count == calls_before
 
 
 class TestPagingAfterARemoval:
@@ -1493,7 +1532,7 @@ class TestPagingAfterARemoval:
             api.update_media.return_value = make_item(id=3, is_favorite=False)
             unfavorite.on_click(None)
         load_more()
-        assert api.list_media.call_args.kwargs["offset"] == DEFAULT_PAGE_SIZE - 1
+        assert api.list_media.call_args.args[0].offset == DEFAULT_PAGE_SIZE - 1
 
     def test_a_title_that_stays_moves_nothing(self):
         api, media_tile, load_more = self._open_first_page()
@@ -1508,7 +1547,7 @@ class TestPagingAfterARemoval:
             with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
                 next(i for i in self._menu(media_tile(item)) if i.icon == ft.Icons.SKIP_NEXT).on_click(None)
         load_more()
-        assert api.list_media.call_args.kwargs["offset"] == DEFAULT_PAGE_SIZE
+        assert api.list_media.call_args.args[0].offset == DEFAULT_PAGE_SIZE
 
 
 def test_icon_only_buttons_say_what_they_do():
@@ -1544,3 +1583,118 @@ def test_reaching_the_last_known_episode_is_said(status, told):
         next(i for i in menu.items if i.icon == ft.Icons.PLUS_ONE).on_click(None)
     notes = [d.content.value for d in page._dialogs if isinstance(d, ft.SnackBar)]
     assert ("That was the last episode known so far" in notes) is told
+
+
+def _library_with_fetches(answers: list) -> SimpleNamespace:
+    """A library whose list_media answers in turn. A callable answer gets `again`,
+    which starts a newer load (a refresh click) before the answer comes back."""
+    api = MagicMock(spec=ApiClient)
+    api.list_media_page.side_effect = pages_as_asked(api)
+    api.user_id = 1
+    api.cache_get.return_value = None
+    api.cache_set_changed.return_value = True
+    api.me.return_value = {"is_premium": False}
+    api.unread_count.return_value = 0
+    script = list(answers)
+    lib = SimpleNamespace(api=api, painted=[], tile=None, page=fake_page_no_thread(), view=None, refresh={})
+
+    def record(pg, col, items, row_fn, **kwargs):
+        lib.painted.append([item["title"] for item in items])
+        lib.tile = row_fn
+
+    def again():
+        with patch("views.library.library_view.fill_chunked", record):
+            lib.refresh["btn"].on_click(None)
+
+    def list_media(query):
+        answer = script.pop(0)
+        return answer(again) if callable(answer) else answer
+
+    api.list_media.side_effect = list_media
+    lib.view = library_view(lib.page, api)
+    lib.refresh["btn"] = lib.view.controls[0].controls[1]
+    lib.page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+    again()
+    lib.again = again
+    return lib
+
+
+def _tile_menu(tile) -> list:
+    return get_tile_stack(tile).controls[2].content.controls[-1].content.items
+
+
+def _outer_fetch(again):
+    again()  # the user changes the filter while this load is still in flight
+    return [make_item(title="Outer")]
+
+
+class TestLoadsOvertakenByANewerOne:
+    """Regression: a load, tap or removal that a newer load overtook still painted or
+    wrote its own list over the newer one."""
+
+    def test_an_overtaken_fetch_paints_nothing(self):
+        lib = _library_with_fetches([_outer_fetch, [make_item(title="Newer")]])
+        assert lib.painted == [["Newer"]]
+
+    def test_a_cached_paint_overtaken_by_a_newer_load_is_not_painted(self):
+        """The instant-paint from cache runs after the refresh has started; a click in
+        between starts a newer load, and the older cached list must not land on top of it."""
+        lib = _library_with_fetches([[make_item(title="Old")], [make_item(title="Newer")], [make_item(title="Outer")]])
+        reads: list = []
+
+        def cache_get(key):
+            reads.append(key)
+            if len(reads) == 1:
+                lib.again()  # the user clicks refresh while this one is reading the cache
+                return [make_item(title="Cached")]
+            return None
+
+        lib.api.cache_get.side_effect = cache_get
+        lib.painted.clear()
+        lib.again()
+        assert lib.painted == [["Newer"]]
+
+    @pytest.mark.parametrize("error", [ApiError(500, "db error"), ConnectionError("down")])
+    def test_an_overtaken_failure_shows_no_error(self, error):
+        def failing(again):
+            again()
+            raise error
+
+        lib = _library_with_fetches([failing, [make_item(title="Newer")]])
+        assert lib.painted == [["Newer"]]
+        assert get_grid(lib.view).controls == []
+
+    def test_an_overtaken_favorite_tap_leaves_the_newer_list_alone(self):
+        lib = _library_with_fetches([[make_item(id=1, title="Old")], [make_item(id=1, title="Newer")]])
+        tile = lib.tile(make_item(id=1, is_favorite=False))
+        lib.api.update_media.return_value = make_item(id=1, title="Newer", is_favorite=True)
+        favorite = next(i for i in _tile_menu(tile) if i.content == "Favorite")
+
+        def overtaken(page, api, action, **kwargs):
+            action()
+            lib.again()
+            kwargs["on_success"]()
+
+        with patch("views.library.library_view.run_action", overtaken):
+            favorite.on_click(None)
+        assert lib.painted == [["Old"], ["Newer"]]
+        written = [call.args[1] for call in lib.api.cache_set_changed.call_args_list]
+        assert not any(item["is_favorite"] for batch in written for item in batch)
+
+    def test_an_overtaken_removal_leaves_the_newer_list_alone(self):
+        newer = [make_item(id=1, title="Newer"), make_item(id=2, title="Two")]
+        lib = _library_with_fetches([[make_item(id=1, title="Old")], newer])
+        tile = lib.tile(make_item(id=1))
+        next(i for i in _tile_menu(tile) if i.content == "Remove").on_click(None)
+        confirm = lib.page._dialogs[-1].actions[1]
+
+        def overtaken(page, api, action, **kwargs):
+            action()
+            lib.again()
+            kwargs["on_success"]()
+
+        with patch("views.library.library_view.run_action", overtaken):
+            confirm.on_click(None)
+        assert lib.painted == [["Old"], ["Newer", "Two"]]
+        written = [call.args[1] for call in lib.api.cache_set_changed.call_args_list]
+        assert all(any(item["id"] == 1 for item in batch) for batch in written)

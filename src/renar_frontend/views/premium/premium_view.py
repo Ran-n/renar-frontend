@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/10 18:25:42.810938
-Revised: 2026/11/25 09:42:24.991603
+Revised: 2026/11/30 08:43:38.644757
 
 Premium settings: subscription status, live style preview, the ring/name
 color pickers (palette comes from the server) and the verified-badge
@@ -11,18 +11,22 @@ request flow.
 Free accounts see everything, dimmed and locked — the backend enforces the
 gate; this page just mirrors it and explains what premium unlocks.
 """
+# File-size reason: functions over the clean-code limits (`premium_view`, `fill`, `color_picker`, `swatch`,
+# `set_bg_status` (bool flags)) until the split planned in BACKLOG.md B62 lands.
 
 import base64
 import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure, submit_all
+from api_client import ApiClient, ApiError, submit_all
+from api_params import PremiumStyle, ProfileUpdate
 from branding import avatar, badge_icon, display_user, premium_icon, username_controls
 from i18n import tr
 from media_labels import format_moment_day
 from views.image_position_dialog import open_position_dialog
 from views.ui import (
+    api_error_message,
     back_button,
     handle_401,
     image_file_picker,
@@ -63,7 +67,9 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
         run_action(
             page,
             api,
-            lambda: api.update_profile(background_b64=base64.b64encode(raw).decode(), background_crop=crop),
+            lambda: api.update_profile(
+                ProfileUpdate(background_b64=base64.b64encode(raw).decode(), background_crop=crop)
+            ),
             on_error=lambda msg: set_bg_status(msg, error=True),
             unreachable_msg=_("Cannot reach server"),
             on_success=load,
@@ -74,10 +80,8 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     pick_bg = image_file_picker(page, position_background, set_bg_status, _)
 
-    def card(controls: list, title: str | None = None) -> ft.Container:
-        rows = []
-        if title:
-            rows.append(ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY))
+    def card(controls: list, title: str) -> ft.Container:
+        rows = [ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY)]
         rows.extend(controls)
         return ft.Container(
             content=ft.Column(rows, spacing=10),
@@ -123,7 +127,7 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
             run_action(
                 page,
                 api,
-                lambda: api.update_premium_style(ring_color=color),
+                lambda: api.update_premium_style(PremiumStyle(ring_color=color)),
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
                 on_success=load,
@@ -133,7 +137,7 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
             run_action(
                 page,
                 api,
-                lambda: api.update_premium_style(name_color=color),
+                lambda: api.update_premium_style(PremiumStyle(name_color=color)),
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
                 on_success=load,
@@ -291,7 +295,7 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
         remove_btn.on_click = lambda e: run_action(
             page,
             api,
-            lambda: api.update_profile(background_b64=""),
+            lambda: api.update_profile(ProfileUpdate(background_b64="")),
             on_error=lambda msg: notify(msg, error=True),
             unreachable_msg=_("Cannot reach server"),
             on_success=load,
@@ -374,12 +378,11 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            content.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
-        except Exception:
-            log_api_failure(_log, "premium page load failed")
-            content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+        except Exception as err:
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
         # Every mutating action on this page (`pick_ring`/`pick_name`/

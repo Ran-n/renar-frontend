@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/01 20:05:00.000000
-Revised: 2026/11/25 09:42:25.149389
+Revised: 2026/11/30 01:17:38.560314
 
 Build a custom theme: one seed color (fed to Flet/Material's own scheme
 derivation, same as Nord/Dracula/etc. — see branding.themes.
@@ -25,6 +25,7 @@ the curated palette — and each is labeled by what it's actually used for
 a bare color-name key. Naming the theme moved to the end, after there's
 something worth naming.
 """
+# File-size reason: over 500 lines until its split, planned in BACKLOG.md B37, lands.
 
 import asyncio
 import colorsys
@@ -46,6 +47,7 @@ from branding.themes import (
 )
 from i18n import tr
 from views.ui import (
+    api_error_message,
     back_button,
     color_swatch_row,
     handle_401,
@@ -625,12 +627,11 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            content.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
-        except Exception:
-            log_api_failure(_log, "custom theme builder page load failed")
-            content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+        except Exception as err:
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
         build(user, palette)

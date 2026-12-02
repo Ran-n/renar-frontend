@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.941965
-Revised: 2026/11/25 09:42:31.895137
+Revised: 2026/11/30 22:16:17.661020
 
 Shared comment thread, used by both the title page and the episode page.
 
@@ -12,18 +12,23 @@ be replied to (the server returns replies nested under their parent), and
 any other user's comment can be reported for moderation (the flag is a
 toggle: tapping it again retracts the report) or its author blocked.
 """
+# File-size reason: functions over the clean-code limits (`build_comments` (13 params), `comment_tile`) until
+# the split planned in BACKLOG.md B36 lands.
 
 import asyncio
 import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import COMMENT_PAGE_SIZE, ApiClient, ApiError, log_api_failure
+from api_params import ThreadRef
 from branding import avatar, username_controls
 from i18n import tr
 from media_labels import format_moment_day
 from share import share_comment_card
+from share_comment_layout import CommentCard
 from views.confirm_dialog import Confirmation, open_confirm_dialog
+from views.offset_pages import OffsetPages
 from views.single_action import SingleAction
 from views.social.block_action import block_menu_item, confirm_block
 from views.social.report_action import ReportCalls, report_menu_item, toggle_report
@@ -87,6 +92,10 @@ def build_comments(
     opened: dict = {"drafts": {}, "threads": set()}
     single = SingleAction(page, api, lambda msg: notify(msg, error=True))
     sort_state = {"sort": SORT_NEWEST}
+    thread = ThreadRef(media_type, tmdb_id, title, season, episode)
+    # the pages after the first, and the order they were loaded in: a reload
+    # (a new comment) refreshes the first page and keeps the later ones
+    paging: dict = {"pages": None, "sort": None}
     reactions = ReactionCalls(api.like_comment, api.unlike_comment, api.dislike_comment, api.undislike_comment)
     report_calls = ReportCalls(api.report_comment, api.unreport_comment, _("Comment reported"))
 
@@ -110,22 +119,24 @@ def build_comments(
             share_comment_card(
                 page,
                 api,
-                title=title,
-                poster_url=poster_url,
-                comment_text=cm["text"],
-                author_name=cm.get("username") or "?",
-                author_avatar=cm.get("avatar"),
-                author_ring_color=cm.get("ring_color"),
-                author_name_color=cm.get("name_color"),
-                author_badge=cm.get("badge"),
-                author_seen=cm.get("seen_by_author") or False,
-                author_rating=cm.get("author_rating"),
-                created_at=format_moment_day(cm["created_at"], _),
-                likes=cm.get("likes") or 0,
-                dislikes=cm.get("dislikes") or 0,
-                kind=kind,
-                show_title=show_title,
-                episode_label=episode_label,
+                CommentCard(
+                    title=title,
+                    poster_url=poster_url,
+                    comment_text=cm["text"],
+                    author_name=cm.get("username") or "?",
+                    author_avatar=cm.get("avatar"),
+                    author_ring_color=cm.get("ring_color"),
+                    author_name_color=cm.get("name_color"),
+                    author_badge=cm.get("badge"),
+                    author_seen=cm.get("seen_by_author") or False,
+                    author_rating=cm.get("author_rating"),
+                    created_at=format_moment_day(cm["created_at"], _),
+                    likes=cm.get("likes") or 0,
+                    dislikes=cm.get("dislikes") or 0,
+                    kind=kind,
+                    show_title=show_title,
+                    episode_label=episode_label,
+                ),
             )
 
         reply_holder = ft.Column(spacing=6)
@@ -140,7 +151,9 @@ def build_comments(
                 load_comments()
 
             single.run(
-                lambda: api.post_comment(media_type, tmdb_id, title, text, season, episode, parent_id=cm["id"]),
+                lambda: api.post_comment(
+                    ThreadRef(media_type, tmdb_id, title, season, episode), text, parent_id=cm["id"]
+                ),
                 on_sent,
             )
 
@@ -292,13 +305,45 @@ def build_comments(
                 if i:
                     controls.append(ft.Divider(height=1, thickness=1, color=hairline))
                 controls.append(comment_tile(cm))
+            pages = paging["pages"]
+            if pages is not None and pages.load_more is not None:
+                controls.append(
+                    ft.TextButton(_("Load more comments"), on_click=lambda e: page.run_thread(load_more_comments))
+                )
             comments_column.controls = controls
         page.update()
+
+    def keep_first_page(cms: list, sort: str) -> None:
+        """Show a freshly loaded first page, keeping the later pages already
+        loaded in the same order (new comments appear, scrolled-to ones stay)."""
+        fresh = {cm["id"] for cm in cms}
+        same_order = paging["sort"] == sort
+        later = [cm for cm in latest_cms[COMMENT_PAGE_SIZE:] if cm["id"] not in fresh] if same_order else []
+        latest_cms[:] = cms + later
+        paging["sort"] = sort
+        paging["pages"] = OffsetPages(
+            lambda offset: api.comments(thread, sort=sort, offset=offset),
+            COMMENT_PAGE_SIZE,
+            len(latest_cms),
+            on_failure=lambda err: isinstance(err, ApiError) and handle_401(page, api, err),
+        )
+
+    def load_more_comments():
+        """The next page of top-level comments; a failure keeps the button to try again."""
+        pages = paging["pages"]
+        try:
+            more = pages.fetch_more()
+        except Exception:
+            notify(_("Could not load comments"), error=True)
+            return
+        seen = {cm["id"] for cm in latest_cms}
+        latest_cms.extend(cm for cm in more if cm["id"] not in seen)  # a new comment shifts the pages by one
+        rerender_comments()
 
     def load_comments():
         sort = sort_state["sort"]
         try:
-            cms = api.comments(media_type, tmdb_id, title, season, episode, sort=sort)
+            cms = api.comments(thread, sort=sort)
         except Exception as err:
             log_api_failure(_log, "could not load comments for tmdb_id=%r", tmdb_id)
             if isinstance(err, ApiError) and handle_401(page, api, err):
@@ -316,7 +361,7 @@ def build_comments(
             # tap started its own load; painting this one after it would
             # leave the list in the order the button no longer shows.
             return
-        latest_cms[:] = cms
+        keep_first_page(cms, sort)
         rerender_comments()
 
     def refresh_my_rating(value: int | None):
@@ -349,7 +394,7 @@ def build_comments(
             comment_input.value = ""
             load_comments()
 
-        single.run(lambda: api.post_comment(media_type, tmdb_id, title, text, season, episode), on_sent)
+        single.run(lambda: api.post_comment(thread, text), on_sent)
 
     comment_input.on_submit = lambda e: send_comment()
 

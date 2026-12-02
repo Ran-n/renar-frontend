@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.764381
-Revised: 2026/11/25 11:34:49.344367
+Revised: 2026/11/30 08:44:09.183773
 
 Tests for views/next_episode.py: marking the next episode from Home and the
 library.
@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from api_client import ApiClient
+from api_params import EpisodeKey, EpisodeWrite
 from views.next_episode import is_caught_up, mark_next_episode_watched
 
 SHOW = {
@@ -37,7 +38,7 @@ def _api(status="watching", watched=10):
 def test_marks_the_episode_and_returns_the_stored_item():
     api = _api()
     assert mark_next_episode_watched(api, SHOW) == {"stored": True}
-    api.set_episode.assert_called_once_with(7, 1, 10, watched=True)
+    api.set_episode.assert_called_once_with(EpisodeKey(7, 1, 10), EpisodeWrite(watched=True))
     api.update_media.assert_not_called()
 
 

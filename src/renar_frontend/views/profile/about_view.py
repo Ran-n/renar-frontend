@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/18 00:00:00.000000
-Revised: 2026/08/20 08:17:36.811569
+Revised: 2026/11/30 03:36:20.766407
 
 About view: the story behind the name, the mark, and the palette.
 """
+# File-size reason: functions over the clean-code limits (`about_view`, `lockup` (5 params)) until the split
+# planned in BACKLOG.md B37 lands.
 
 import flet as ft
 
@@ -21,6 +23,7 @@ from branding import (
     interactive_mark,
     logo,
 )
+from branding.mark_gesture import MarkLook
 from i18n import tr
 from views.ui import back_button
 
@@ -105,7 +108,7 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:
         return ft.Column(
             [
                 ft.Container(
-                    content=interactive_mark(b64, draw_frames, spin_frames, 176),
+                    content=interactive_mark(MarkLook(b64, draw_frames, spin_frames), 176),
                     height=184,
                     padding=4,
                     bgcolor=ground,

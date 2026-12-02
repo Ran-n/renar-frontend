@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/11/25 14:05:22.017739
+Revised: 2026/11/30 08:43:50.550050
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B40 lands.
 
 import asyncio
 import logging
@@ -16,6 +17,7 @@ from functools import partial
 from pathlib import Path
 
 import flet as ft
+import httpx
 
 from api_client import ApiClient, ApiError, StaleSessionError, log_api_failure
 from i18n import tr
@@ -78,6 +80,35 @@ def handle_401(page: ft.Page, api: ApiClient, err: ApiError) -> bool:
     return False
 
 
+def api_error_message(err: BaseException, _: Callable[[str], str], unreachable: str | None = None) -> str:
+    """What a user is shown for a failed call, and the one place it is logged.
+
+    A server `detail` is translated through the same table (keys are the
+    English text, so a known message comes out in the user's language). An
+    answer without one (an HTML error page, a plain-text 500) never reaches
+    the UI: it becomes a generic line with the HTTP status. A transport
+    failure says the server can't be reached (`unreachable` overrides that
+    line where a view has a more specific one). An answer to a request of a
+    session that has ended says so. Anything else is a bug: it is logged with
+    its traceback and shown as "Something went wrong". Callers must not log
+    the same failure again.
+    """
+    if isinstance(err, StaleSessionError):
+        _log.info("answer to a request of a session that has ended: %s", err.detail)
+        return _("Your session has ended. Please try again.")
+    if isinstance(err, ApiError):
+        _log.info("server answered HTTP %s", err.status_code)
+        _log.debug("server detail: %s", err.detail)
+        if err.detail:
+            return _(err.detail)
+        return _("The server returned an error (HTTP {status}). Please try again.").format(status=err.status_code)
+    if isinstance(err, httpx.TransportError):
+        _log.warning("server unreachable: %s", err)
+        return unreachable or _("Cannot reach server")
+    _log.error("unexpected failure", exc_info=err)
+    return _("Something went wrong")
+
+
 def open_user_profile(page: ft.Page, user_id: int) -> None:
     """Jump to another user's public profile; /user reads the id back from
     the session store. Shared by every place a user can be tapped (feed,
@@ -119,13 +150,16 @@ def home_button(page: ft.Page, tooltip: str | None = None, *, auto_draw: bool = 
     lands on screen as "opens while drawing" for every route that leads to
     Home, tap-triggered or not.
     """
-    from branding import LOGO_B64, LOGO_LIGHT_B64, draw_frames_for, interactive_mark
+    from branding import LOGO_B64, LOGO_LIGHT_B64, Look, draw_frames_for, interactive_mark, page_look
+    from branding.mark_gesture import MarkLook, MarkOptions
 
-    on_light = page.theme_mode == ft.ThemeMode.LIGHT
-    b64 = (LOGO_LIGHT_B64 if on_light else LOGO_B64) or LOGO_B64
+    look = page_look(page)
+    b64 = (LOGO_LIGHT_B64 if look is Look.LIGHT else LOGO_B64) or LOGO_B64
 
     mark = interactive_mark(
-        b64, draw_frames_for(page), None, 46, auto_draw=auto_draw, on_tap=lambda e: page.navigate("/home")
+        MarkLook(b64, draw_frames_for(page), None, look),
+        46,
+        MarkOptions(auto_draw=auto_draw, on_tap=lambda e: page.navigate("/home")),
     )
 
     return ft.Container(
@@ -184,6 +218,14 @@ def halo_style(color: str | None) -> ft.TextStyle | None:
     from branding import _name_halo, needs_halo
 
     return _name_halo() if color and needs_halo(color) else None
+
+
+def accent_text_style(color: str) -> ft.TextStyle:
+    """Style for text (a span) in a user-picked accent color: the color, with
+    the halo when that color could vanish into the surface. A `Text` takes the
+    two apart (`color=` plus `style=halo_style(color)`); a span takes them together."""
+    halo = halo_style(color)
+    return ft.TextStyle(color=color, shadow=halo.shadow if halo else None)
 
 
 def countdown_pill(label: str, color: str) -> ft.Container:
@@ -1012,6 +1054,12 @@ def sync_own_settings(page: ft.Page, user: dict | None) -> None:
         note(user)
 
 
+# Status polls (export, import): seconds between tries after a failed poll, and
+# how many failed polls in a row a screen waits through before it gives up.
+POLL_RETRY_S = 3.0
+POLL_FAILURE_LIMIT = 5
+
+
 def run_action(
     page: ft.Page,
     api: ApiClient,
@@ -1037,13 +1085,16 @@ def run_action(
         busy_control._renar_busy = True
 
     def outcome() -> Callable[[], None] | None:
+        _ = tr(page)
         try:
             action()
         except ApiError as err:
-            return None if handle_401(page, api, err) else partial(on_error, err.detail)
-        except Exception:
-            log_api_failure(_log, "action failed")
+            return None if handle_401(page, api, err) else partial(on_error, api_error_message(err, _))
+        except httpx.TransportError as err:
+            _log.warning("action: server unreachable: %s", err)
             return partial(on_error, unreachable_msg)
+        except Exception as err:
+            return partial(on_error, api_error_message(err, _))
         return on_success
 
     def work():

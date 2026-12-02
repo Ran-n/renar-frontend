@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.856878
-Revised: 2026/11/25 09:42:56.550233
+Revised: 2026/11/30 01:17:58.304914
 
 Tests for views/title/title_view.py: marking seasons and whole shows, and the
 states where that would lose data.
@@ -117,7 +117,10 @@ class TestLatestSeasonWins:
         show = _Show()
         show.api.bulk_episodes.side_effect = lambda *a, **k: (show.pick_season(2), dict(_SUMMARY))[1]
         show.button("Mark season watched").on_click(None)
-        assert show.api.bulk_episodes.call_args.args[:2] == (43, 1)
+        assert (show.api.bulk_episodes.call_args.args[0].item_id, show.api.bulk_episodes.call_args.args[0].season) == (
+            43,
+            1,
+        )
         assert "S2 E1" in show.texts()
 
 
@@ -142,7 +145,7 @@ class TestUnmarkingAsksFirst:
         dialog.actions[-1].on_click(None)
         dialog.actions[-1].on_click(None)
         assert show.api.bulk_episodes.call_count == calls
-        assert all(call.kwargs["watched"] is False for call in show.api.bulk_episodes.call_args_list)
+        assert all(call.args[0].watched is False for call in show.api.bulk_episodes.call_args_list)
 
     def test_cancel_sends_nothing(self):
         show = _Show(watched=[(1, 1, 0), (2, 1, 0)])

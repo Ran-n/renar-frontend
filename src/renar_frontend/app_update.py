@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:53.996038
-Revised: 2026/11/25 09:43:59.489643
+Revised: 2026/12/01 00:50:52.885747
 
 In-app updates for sideloaded Android builds (no Flet controls here, so all of
 it is unit testable; the Profile tile and the startup SnackBar render what
@@ -22,7 +22,6 @@ aren't shipped to users.
 """
 
 import enum
-import hashlib
 import logging
 import platform as _platform
 import threading
@@ -32,57 +31,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
+from app_update_download import DownloadCancelled, Downloader
+from app_update_release import abi_for_machine, apk_filename, file_problem, signature_problem, usable_release
 
 _log = logging.getLogger(__name__)
 
-# platform.machine() on Android → the ABI the build command publishes for it.
-# armv8l is a 32-bit userland on a 64-bit CPU, so it runs armeabi-v7a.
-_ABI_BY_MACHINE = {
-    "aarch64": "arm64-v8a",
-    "armv7l": "armeabi-v7a",
-    "armv8l": "armeabi-v7a",
-    "x86_64": "x86_64",
-}
 CHECK_TTL_SECONDS = 600
-_CHUNK = 64 * 1024
+# How long cancel() waits for a download thread that is inside a socket read.
+_CANCEL_WAIT_S = 2.0
 UPDATES_DIRNAME = "updates"
-
-
-def abi_for_machine(machine: str) -> str | None:
-    return _ABI_BY_MACHINE.get(machine.lower())
-
-
-def _version_tuple(version: str) -> tuple[int, ...] | None:
-    try:
-        return tuple(int(part) for part in version.split("."))
-    except AttributeError, ValueError:
-        return None  # is_newer() logs it, with the other version beside it
-
-
-def is_newer(candidate: str, current: str) -> bool:
-    """True when ``candidate`` is a higher x.y.z than ``current``, compared as
-    integers (``0.10.0`` > ``0.9.9``). Unparseable versions never count."""
-    a, b = _version_tuple(candidate), _version_tuple(current)
-    if a is None or b is None:
-        _log.warning("cannot compare app versions %r and %r", candidate, current)
-        return False
-    return a > b
-
-
-def apk_filename(version: str, abi: str) -> str:
-    return f"renar-{version}-{abi}.apk"
-
-
-def usable_release(release: dict | None, current: str) -> dict | None:
-    """`release` when it is newer than `current` and carries all a download
-    needs, else None (a malformed one is logged)."""
-    if not release or not is_newer(release.get("version", ""), current):
-        return None
-    size, sha = release.get("size_bytes"), release.get("sha256")
-    if not isinstance(size, int) or not isinstance(sha, str) or not release.get("download_url"):
-        _log.error("the server's release %s is malformed; ignoring it", release.get("version"))
-        return None
-    return release
 
 
 class State(enum.StrEnum):
@@ -94,8 +51,9 @@ class State(enum.StrEnum):
 
 class DownloadResult(enum.StrEnum):
     OK = "ok"
-    DAMAGED = "damaged"  # size or SHA-256 mismatch
+    DAMAGED = "damaged"  # size, SHA-256 or signature mismatch
     FAILED = "failed"  # network error, HTTP error, full disk
+    CANCELLED = "cancelled"  # the app closed while the download ran
 
 
 class InstallOutcome(enum.StrEnum):
@@ -126,32 +84,47 @@ class Snapshot:
     apk_path: Path | None = None
 
 
+@dataclass(frozen=True)
+class UpdateTarget:
+    """Where an update goes: the `cache_dir` the APK is kept in, the running `current_version`, and the CPU `abi`."""
+
+    cache_dir: Path
+    current_version: str
+    abi: str
+
+
+@dataclass(frozen=True)
+class Transport:
+    """How the controller talks and keeps time: the HTTP client factory (None for the real one) and the clock."""
+
+    client_factory: Callable[[], httpx.Client] | None = None
+    clock: Callable[[], float] = time.monotonic
+
+
 class UpdateController:
     """One per app run, so a download keeps going when Profile is left and
     shows its live progress when Profile is opened again."""
 
-    def __init__(
-        self,
-        api,
-        cache_dir: Path,
-        current_version: str,
-        abi: str,
-        client_factory: Callable[[], httpx.Client] | None = None,
-        clock: Callable[[], float] = time.monotonic,
-    ):
+    def __init__(self, api, target: UpdateTarget, transport: Transport | None = None):
+        transport = transport or Transport()
         self._api = api
-        self._dir = Path(cache_dir) / UPDATES_DIRNAME
-        self._current = current_version
-        self._abi = abi
-        self._client_factory = client_factory or (lambda: httpx.Client(timeout=60, follow_redirects=True))
-        self._clock = clock
+        self._dir = Path(target.cache_dir) / UPDATES_DIRNAME
+        self._current = target.current_version
+        self._abi = target.abi
+        self._client_factory = transport.client_factory or (lambda: httpx.Client(timeout=60, follow_redirects=True))
+        self._clock = transport.clock
         self._lock = threading.Lock()
+        # one delivery at a time: each snapshot is read inside it, so a
+        # listener never receives an older state after a newer one
+        self._emit_lock = threading.RLock()
         self._listeners: list[Callable[[Snapshot], None]] = []
         self._release: dict | None = None
         self._checked_at: float | None = None
         self._state = State.IDLE
         self._percent = 0
         self._apk_path: Path | None = None
+        self._cancel = threading.Event()  # set by cancel(); each download gets a fresh one
+        self._worker: threading.Thread | None = None
 
     def serves(self, cache_dir: Path, current_version: str, abi: str) -> bool:
         """Whether this controller is the one for that installed app."""
@@ -182,26 +155,33 @@ class UpdateController:
                 self._listeners.remove(listener)
 
     def _emit(self) -> None:
-        snap = self.snapshot()
-        with self._lock:
-            listeners = list(self._listeners)
-        for listener in listeners:
-            try:
-                listener(snap)
-            except Exception:
-                _log.exception("update listener failed")
+        with self._emit_lock:
+            snap = self.snapshot()
+            with self._lock:
+                listeners = list(self._listeners)
+            for listener in listeners:
+                try:
+                    listener(snap)
+                except Exception:
+                    _log.exception("update listener failed")
 
-    def check(self, force: bool = False) -> dict | None:
-        """Ask the backend for the newest release (cached for 10 minutes).
+    def check(self) -> dict | None:
+        """The newest release, asked of the backend at most once per 10 minutes (see `check_now` to ask now).
 
-        Returns the release when it is newer than the running version, else
-        None. A failure (network, 5xx) is logged at WARNING and leaves the
-        last known state: a background check isn't worth an error popup.
+        Returns the release when it is newer than the running version, else None.
         """
         with self._lock:
             fresh = self._checked_at is not None and self._clock() - self._checked_at < CHECK_TTL_SECONDS
-            if fresh and not force:
+            if fresh:
                 return self._release
+        return self.check_now()
+
+    def check_now(self) -> dict | None:
+        """Ask the backend for the newest release at once, whatever the cache holds.
+
+        A failure (network, 5xx) is logged at WARNING and leaves the last known state: a background check isn't worth an
+        error popup.
+        """
         try:
             release = self._api.latest_app_release(self.platform_name)
         except Exception as exc:
@@ -209,7 +189,14 @@ class UpdateController:
             _log.warning("update check for %s failed (status %s): %s", self.platform_name, status, exc)
             return self.snapshot().release
         newer = usable_release(release, self._current)
-        # A verified download left by an earlier run goes straight to READY.
+        problem = signature_problem(newer, self._abi) if newer else None
+        if problem:
+            _log.warning("update %s for %s not offered: %s", newer["version"], self.platform_name, problem)
+            newer = None
+        return self._record_release(newer)
+
+    def _record_release(self, newer: dict | None) -> dict | None:
+        """Keep what a check found: the release, and READY when a verified download from an earlier run is on disk."""
         on_disk = self._verified_file(newer) if newer else None
         with self._lock:
             self._checked_at = self._clock()
@@ -229,14 +216,14 @@ class UpdateController:
         try:
             if not path.is_file() or path.stat().st_size != int(release["size_bytes"]):
                 return None
-            sha = hashlib.sha256()
-            with path.open("rb") as f:
-                while chunk := f.read(_CHUNK):
-                    sha.update(chunk)
+            problem = file_problem(release, path, self._abi)
         except OSError:
             _log.warning("could not read earlier update download %s", path, exc_info=True)
             return None
-        return path if sha.hexdigest() == release["sha256"] else None
+        if problem:
+            _log.warning("earlier update download %s is not the signed release: %s", path, problem)
+            return None
+        return path
 
     def start_download(self, on_done: Callable[[DownloadResult], None] | None = None) -> bool:
         """Download the available release on a background thread.
@@ -250,26 +237,53 @@ class UpdateController:
             self._state = State.DOWNLOADING
             self._percent = 0
             release = self._release
+            self._cancel = threading.Event()
         self._emit()
 
+        cancel = self._cancel
+
         def run():
-            result = self._download(release)
+            result = self._download(release, cancel)
             if on_done is not None:
                 try:
                     on_done(result)
                 except Exception:
                     _log.exception("update download callback failed")
 
-        threading.Thread(target=run, name="renar-update-download", daemon=True).start()
+        self._worker = threading.Thread(target=run, name="renar-update-download", daemon=True)
+        self._worker.start()
         return True
 
-    def _download(self, release: dict) -> DownloadResult:
+    def cancel(self) -> None:
+        """The app is closing: stop a running download, and wait briefly for it to stop.
+
+        The download stops at its next chunk, and its thread then deletes the unfinished file itself (`_give_up`).
+        The file is not deleted from here: Windows refuses to delete a file that the stream still has open, and
+        the thread may still be inside a socket read after `_CANCEL_WAIT_S`. Does nothing when no download runs,
+        so the partial file of an earlier run stays for resuming.
+        """
+        worker = self._worker
+        if worker is None or not worker.is_alive():
+            return
+        self._cancel.set()
+        worker.join(_CANCEL_WAIT_S)
+
+    def _part_of(self, release: dict) -> Path:
         final = self._dir / apk_filename(release["version"], self._abi)
-        part = final.with_name(final.name + ".part")
+        return final.with_name(final.name + ".part")
+
+    def _download(self, release: dict, cancel: threading.Event) -> DownloadResult:
+        final = self._dir / apk_filename(release["version"], self._abi)
+        part = self._part_of(release)
         try:
-            intact = self._fetch(release, part)
+            intact = Downloader(self._api, self._client_factory, self._abi).fetch(
+                release, part, cancel, self._set_percent
+            )
             if intact:
                 part.replace(final)
+        except DownloadCancelled:
+            _log.info("update %s download cancelled: the app is closing", release["version"])
+            return self._give_up(part, DownloadResult.CANCELLED)
         except Exception:
             # whatever it was, the state must leave DOWNLOADING: nothing else
             # would, and the Update button would stay a spinner until restart
@@ -282,33 +296,6 @@ class UpdateController:
             self._state, self._percent, self._apk_path = State.READY, 100, final
         self._emit()
         return DownloadResult.OK
-
-    def _fetch(self, release: dict, part: Path) -> bool:
-        """Stream the APK into `part`; whether its size and SHA-256 are the
-        announced ones. Stops at the first byte past the announced size."""
-        expected, sha, written = release["size_bytes"], hashlib.sha256(), 0
-        self._dir.mkdir(parents=True, exist_ok=True)
-        url = self._api.app_release_download_url(release)
-        with self._client_factory() as client, client.stream("GET", url) as response, part.open("wb") as out:
-            response.raise_for_status()
-            for chunk in response.iter_bytes(_CHUNK):
-                out.write(chunk)
-                sha.update(chunk)
-                written += len(chunk)
-                if written > expected:
-                    break
-                self._set_percent(min(99, written * 100 // max(expected, 1)))
-        intact = written == expected and sha.hexdigest() == release["sha256"]
-        if not intact:
-            _log.error(
-                "downloaded update %s is damaged: %d of %d bytes, sha256 %s (expected %s)",
-                release["version"],
-                written,
-                expected,
-                sha.hexdigest(),
-                release["sha256"],
-            )
-        return intact
 
     def _set_percent(self, percent: int) -> None:
         with self._lock:
@@ -356,9 +343,9 @@ class UpdateController:
         return {apk, f"{apk}.part"} if self._state is State.DOWNLOADING else {apk}
 
 
-def update_supported(is_android: bool, channel: str) -> bool:
-    """Only sideloaded APK builds on Android update themselves."""
-    return is_android and channel == "apk"
+def update_supported(platform: str, channel: str) -> bool:
+    """Only sideloaded APK builds on Android (`platform` "android") update themselves."""
+    return platform == "android" and channel == "apk"
 
 
 _controller: UpdateController | None = None
@@ -380,7 +367,7 @@ def init_controller(api, cache_dir: Path, current_version: str, machine: str | N
     if _controller is not None and _controller.serves(cache_dir, current_version, abi):
         _controller.reattach(api)
     else:
-        _controller = UpdateController(api, cache_dir, current_version, abi)
+        _controller = UpdateController(api, UpdateTarget(cache_dir, current_version, abi))
     return _controller
 
 

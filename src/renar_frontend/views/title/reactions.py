@@ -2,12 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.784892
-Revised: 2026/11/14 00:22:44.784892
+Revised: 2026/11/30 03:36:30.493460
 
 Like/dislike controls shared by everything a user can react to on a title
 page (comments and reviews): the tinted pill, the local state update a tap
 implies, and the wiring of both pills to their API calls.
 """
+# File-size reason: functions over the clean-code limits (`reaction_pill` (bool flag `active`),
+# `build_reaction_pills` (7 params)) until the split planned in BACKLOG.md B36 lands.
 
 from collections.abc import Callable
 from dataclasses import dataclass

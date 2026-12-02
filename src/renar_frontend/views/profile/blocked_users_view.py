@@ -2,21 +2,23 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:29:07.026508
-Revised: 2026/11/15 02:45:20.898957
+Revised: 2026/11/30 03:36:21.788003
 
 Profile → Blocked users: everyone the user blocked, each with an inline
 Unblock button. Blocking itself starts from the other person's profile,
 comment or review (views/social/block_action.py).
 """
+# File-size reason: functions over the clean-code limits (`blocked_users_view`) until the split planned in
+# BACKLOG.md B37 lands.
 
 import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import ApiClient, ApiError
 from branding import avatar, username_controls
 from i18n import tr
-from views.ui import back_button, handle_401, loading_row, make_notifier, run_action
+from views.ui import api_error_message, back_button, handle_401, loading_row, make_notifier, run_action
 
 _log = logging.getLogger(__name__)
 
@@ -80,11 +82,10 @@ def blocked_users_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            show_error(err.detail)
+            show_error(api_error_message(err, _))
             return
-        except Exception:
-            log_api_failure(_log, "could not load the blocked users")
-            show_error(_("Cannot reach server"))
+        except Exception as err:
+            show_error(api_error_message(err, _))
             return
         rows.controls = [user_row(user) for user in users] or [empty_state()]
         page.update()

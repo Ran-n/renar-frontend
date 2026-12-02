@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:22:00.000000
-Revised: 2026/11/25 10:53:00.324753
+Revised: 2026/11/29 22:29:48.038406
 
 Tests for views/profile/export_data_view.py.
 
@@ -13,10 +13,12 @@ inside load() for each export state (never_requested, queued, processing,
 ready, failed) and for ApiError / Exception error paths.
 """
 
+import logging
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import flet as ft
+import httpx
 
 from api_client import ApiClient, ApiError
 from views.profile.export_data_view import _category_chip, export_data_view
@@ -129,8 +131,7 @@ class TestExportDataViewLoadStates:
         api = MagicMock(spec=ApiClient)
         api.export_status.side_effect = ConnectionError("network")
         page = _fake_page()
-        with patch("views.profile.export_data_view.log_api_failure"):
-            view = export_data_view(page, api)
+        view = export_data_view(page, api)
         body = view.controls[0]
         status_card = next(c for c in body.controls if isinstance(c, ft.Container) and getattr(c, "border", None))
         assert status_card.visible is True
@@ -177,8 +178,8 @@ class TestExportDataViewActions:
         body = view.controls[0]
         action_btn = next(c for c in body.controls if hasattr(c, "on_click") and getattr(c, "on_click", None))
         api.download_export = MagicMock(side_effect=ConnectionError("network"))
-        with patch("views.profile.export_data_view.log_api_failure"):
-            action_btn.on_click(None)
+        action_btn.on_click(None)
+        api.download_export.assert_called_once()
 
     def test_download_export_api_error_non_401_notifies(self):
         api = _make_api("ready")
@@ -304,6 +305,39 @@ class TestPollStatus:
             mock_time.sleep = lambda s: None
             run_load()
 
+    def test_poll_status_server_error_gives_up_at_once_and_is_logged(self, caplog):
+        api = MagicMock(spec=ApiClient)
+
+        def setup(api, page):
+            api.export_status.side_effect = [{"state": "queued"}, ApiError(500, "boom")]
+
+        _, _, run_load = _poll_view(api, setup)
+        with (
+            patch("views.profile.export_data_view.handle_401", return_value=False),
+            patch("views.profile.export_data_view.time") as mock_time,
+            caplog.at_level(logging.INFO, logger="views"),
+        ):
+            run_load()
+        assert api.export_status.call_count == 2
+        mock_time.sleep.assert_not_called()
+        assert "HTTP 500" in caplog.text
+
+    def test_poll_status_bug_gives_up_and_is_logged_with_its_traceback(self, caplog):
+        api = MagicMock(spec=ApiClient)
+
+        def setup(api, page):
+            api.export_status.side_effect = [{"state": "queued"}, RuntimeError("bug")]
+
+        _, _, run_load = _poll_view(api, setup)
+        with (
+            patch("views.profile.export_data_view.time") as mock_time,
+            caplog.at_level(logging.ERROR),
+        ):
+            run_load()
+        assert api.export_status.call_count == 2
+        mock_time.sleep.assert_not_called()
+        assert any(record.exc_info for record in caplog.records)
+
     def test_poll_status_exception_retries(self):
         api = MagicMock(spec=ApiClient)
 
@@ -311,14 +345,12 @@ class TestPollStatus:
             # load() gets "queued", poll_status call 1 raises, call 2 returns "ready" and exits.
             api.export_status.side_effect = [
                 {"state": "queued"},
-                ConnectionError("network"),
+                httpx.ConnectError("network"),
                 {"state": "ready"},
             ]
 
         _, _, run_load = _poll_view(api, setup)
-        with (
-            patch("views.profile.export_data_view.log_api_failure"),
-            patch("views.profile.export_data_view.time") as mock_time,
-        ):
+        with patch("views.profile.export_data_view.time") as mock_time:
             mock_time.sleep = lambda s: None
             run_load()
+        assert api.export_status.call_count == 3

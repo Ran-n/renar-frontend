@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/03 00:00:00.000000
-Revised: 2026/11/22 01:52:35.307540
+Revised: 2026/12/02 15:08:52.906590
 
 E2E coverage for episode-level tracking and rewatch, driving the real Flet
 web renderer with Playwright the same way test_e2e_journey.py does
@@ -56,12 +56,23 @@ The title-level "Rewatch" button (visible in the show's action row for a whole-
 show rewatch / new watch-through) is a separate, orthogonal control and is not
 tested here; per-episode rewatches and per-episode watch events are the scope
 of this suite.
+
+The watch-date test (item 52) changes a finished film's date instead: a film
+needs no TMDB, so it runs on the plain offline `live_backend` / `live_web`.
 """
 
+import io
 import uuid
+from datetime import date, datetime, timedelta, timezone
 
 import httpx
 import pytest
+from PIL import Image, ImageChops
+
+from api_client import ApiClient
+from api_params import DiaryQuery, EpisodeKey
+
+from .conftest import register_and_login
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
@@ -84,10 +95,19 @@ def _add_show_and_open_title(page, live_web, live_backend, *, username):
 
     Registration goes through the backend API rather than the UI so the test
     doesn't spend time on a separate register→back→login round-trip; the UI
-    path is covered by test_e2e_journey.py. After API registration the email
-    is immediately confirmed through the _itest endpoint (same pattern as
-    conftest.register_and_login).
+    path is covered by test_e2e_journey.py.
     """
+    _register_and_confirm(live_backend, username)
+    _log_in_and_dismiss_prompts(page, live_web, username)
+    _add_first_search_result(page)
+    item_id, auth_headers = _resolve_library_entry(live_backend, username)
+    _open_library_title(page)
+    return item_id, auth_headers
+
+
+def _register_and_confirm(live_backend, username):
+    """Create the account through the API and confirm its email through the _itest endpoint (same pattern as
+    conftest.register_and_login)."""
     r = httpx.post(
         f"{live_backend}/auth/register",
         json={"accepts_terms": True, "username": username, "email": f"{username}@example.com", "password": _PASSWORD},
@@ -98,6 +118,9 @@ def _add_show_and_open_title(page, live_web, live_backend, *, username):
     r2.raise_for_status()
     assert r2.json()["ok"] is True
 
+
+def _log_in_and_dismiss_prompts(page, live_web, username):
+    """Log in through the sign-in screen, then skip the welcome tour and dismiss the email banner."""
     page.goto(live_web)
     page.wait_for_selector("flt-glass-pane", state="attached", timeout=20000)
     page.wait_for_function("document.title === 'Renar'", timeout=20000)
@@ -113,6 +136,9 @@ def _add_show_and_open_title(page, live_web, live_backend, *, username):
     page.mouse.click(1240, 678)  # Dismiss "confirm your email" banner
     page.wait_for_timeout(500)
 
+
+def _add_first_search_result(page):
+    """Search Explore for the show, restricted to TV Shows, and add the first result."""
     # Navigate to Explore and filter to TV Shows so the first result for
     # "Succession" is the actual show rather than any film named "Succession".
     page.mouse.click(384, 745)  # bottom nav: Explore
@@ -129,7 +155,9 @@ def _add_show_and_open_title(page, live_web, live_backend, *, username):
     page.mouse.click(138, 508)
     page.wait_for_timeout(2000)
 
-    # Resolve item_id through the backend API (not through pixels).
+
+def _resolve_library_entry(live_backend, username):
+    """The one library entry the add made, read through the backend API (not through pixels), and the auth headers."""
     login_r = httpx.post(
         f"{live_backend}/auth/login",
         data={"username": username, "password": _PASSWORD},
@@ -146,9 +174,11 @@ def _add_show_and_open_title(page, live_web, live_backend, *, username):
         f"expected media_type='tv_show' but got {entries[0]['media_type']!r} — "
         "the TV Shows filter may have been bypassed or TMDB returned a film first"
     )
-    item_id = entries[0]["id"]
+    return entries[0]["id"], auth_headers
 
-    # Open the Library and navigate into the title page.
+
+def _open_library_title(page):
+    """Open the Library and navigate into the title page."""
     page.mouse.click(128, 745)  # bottom nav: Library
     page.wait_for_timeout(1500)
     page.mouse.click(224, 490)  # top-left card (only entry in the grid)
@@ -157,8 +187,6 @@ def _add_show_and_open_title(page, live_web, live_backend, *, username):
     # 8 seconds is generous but eliminates a whole class of "episode row not
     # yet rendered when the scroll+click fires" flakiness.
     page.wait_for_timeout(8000)
-
-    return item_id, auth_headers
 
 
 def _scroll_to_episode1(page):
@@ -248,12 +276,19 @@ def test_rewatch_episode_via_season_list_row(page, live_web_with_tmdb, live_back
     item_id, auth_headers = _add_show_and_open_title(page, live_web, live_backend, username=username)
 
     _scroll_to_episode1(page)
+    _mark_episode_one_watched(page)
+    _click_rewatch_on_row(page)
+    _assert_rewatch_recorded(live_backend, auth_headers, item_id)
 
-    # Step 1: mark Episode 1 watched (same as the first test).
+
+def _mark_episode_one_watched(page):
+    """Step 1: mark Episode 1 watched (same as the first test)."""
     page.mouse.click(42, 283)  # checkmark
     page.wait_for_timeout(2000)  # wait for backend + UI re-render
 
-    # Step 2: click the rewatch button.
+
+def _click_rewatch_on_row(page):
+    """Step 2: click the rewatch button of the watched episode's row."""
     # Coordinate (1236,283) confirmed by screenshot (re-verified 2026-09-05):
     # the rewatch_btn (H-shaped arc icon) is the rightmost control in the
     # episode row, sitting inside the 1280px viewport at x≈1236, same y as the
@@ -263,7 +298,9 @@ def test_rewatch_episode_via_season_list_row(page, live_web_with_tmdb, live_back
     page.mouse.click(1236, 283)  # rewatch button
     page.wait_for_timeout(2000)  # backend POST /media/{id}/rewatch + UI re-render
 
-    # Assert 1: a WatchEvent row exists for this episode.
+
+def _assert_rewatch_recorded(live_backend, auth_headers, item_id):
+    """Assert 1: a rewatch event row exists for the episode. Assert 2: its rewatch_count is now 1 or more."""
     events_r = httpx.get(
         f"{live_backend}/media/{item_id}/rewatch-events",
         headers=auth_headers,
@@ -277,7 +314,6 @@ def test_rewatch_episode_via_season_list_row(page, live_web_with_tmdb, live_back
         f"after clicking the rewatch button, but GET /rewatch-events returned {events!r}"
     )
 
-    # Assert 2: the episode row's rewatch_count is now 1.
     ep_r = httpx.get(f"{live_backend}/media/{item_id}/episodes", headers=auth_headers, timeout=10)
     ep_r.raise_for_status()
     data = ep_r.json()
@@ -289,3 +325,116 @@ def test_rewatch_episode_via_season_list_row(page, live_web_with_tmdb, live_back
     assert rw_count >= 1, (
         f"expected rewatch_count >= 1 for S{_SEASON:02d}E{_EPISODE:02d} after rewatch button click, got {rw_count}"
     )
+
+
+def test_a_watch_date_changed_in_the_browser_reaches_the_api_and_the_diary(page, live_web, live_backend, api_client):
+    """Item 52: on a finished film's page, the date line under the watch controls
+    opens the date picker, then the time picker; the new date is what the API
+    and the diary then say. A film needs no TMDB, so this runs offline.
+
+    Coordinates (1280x800, discovered by screenshot 2026-12-01): the date line
+    at (100,407); in the landscape date picker the pencil that switches to typing
+    (420,546) and OK (852,453) once it is the typing form; the time picker's OK
+    (873,544), keeping the time it opened on."""
+    username = register_and_login(api_client, live_backend)
+    film = api_client.create_media({
+        "media_type": "film",
+        "title": f"Dated {uuid.uuid4().hex[:8]}",
+        "status": "completed",
+    })
+    _log_in_and_dismiss_prompts(page, live_web, username)
+    page.mouse.click(128, 745)  # bottom nav: Library
+    page.wait_for_timeout(2500)
+    page.mouse.click(224, 490)  # the only card
+    page.wait_for_timeout(2500)
+
+    page.mouse.click(100, 407)  # "Watched …" line
+    page.wait_for_timeout(1200)
+    page.mouse.click(420, 546)  # type the date instead of picking it
+    page.wait_for_timeout(800)
+    page.keyboard.press("Control+A")
+    page.keyboard.type("03/02/2015")
+    page.mouse.click(852, 453)  # OK: the time picker follows
+    page.wait_for_timeout(1200)
+    page.mouse.click(873, 544)  # OK
+    page.wait_for_timeout(2500)
+
+    newest = api_client.list_rewatch_events(film["id"])[0]
+    watched = datetime.fromisoformat(newest["watched_at"])
+    clock = timezone(timedelta(minutes=newest["utc_offset_minutes"] or 0))
+    assert watched.astimezone(clock).date() == date(2015, 3, 2), f"the API has {newest!r}"
+    rows = [e for e in api_client.diary(DiaryQuery(kind="film")) if e["item_id"] == film["id"]]
+    assert [datetime.fromisoformat(r["watched_at"]).astimezone(clock).date() for r in rows] == [date(2015, 3, 2)]
+
+
+def test_a_service_set_on_an_episode_carries_to_the_next_one_marked_and_clears(
+    page, live_web_with_tmdb, live_backend_with_tmdb
+):
+    """Item 53: on an episode's page the chip beside the date opens the choices
+    in the page; the first service (TMDB's first; it changes over time) saves it, the chip
+    then shows its logo, the next episode marked gets the same service, and
+    tapping it again clears it. Coordinates (1280x800, discovered by screenshot
+    2026-12-01): Episode 1's row (400,283) after the same scroll as the tests
+    above; on its page the place chip (250,491) and, once open, the first
+    service (60,620), under the five places and the search field."""
+    client = ApiClient(base_url=live_backend_with_tmdb)
+    try:
+        username = register_and_login(client, live_backend_with_tmdb)
+        first_service = client.streaming_providers()[0]
+        show = client.create_media({"media_type": "tv_show", "title": _SHOW, "tmdb_id": 76331, "status": "watching"})
+        client.set_episode(EpisodeKey(show["id"], 1, 1))
+        _log_in_and_dismiss_prompts(page, live_web_with_tmdb, username)
+        _open_library_title(page)
+        _scroll_to_episode1(page)
+        page.mouse.click(400, 283)  # episode 1's page
+        page.wait_for_timeout(5000)
+
+        page.mouse.click(250, 491)  # "Where?"
+        page.wait_for_timeout(5000)  # the services come from TMDB
+        page.mouse.click(60, 620)  # the first service
+        page.wait_for_timeout(4000)
+        client.set_episode(EpisodeKey(show["id"], 1, 2))
+        places = {w["episode"]: (w["place"], w["provider_id"]) for w in client.list_episodes(show["id"])["watched"]}
+        service = ("streaming", first_service["id"])
+        assert places == {1: service, 2: service}, f"the API has {places!r}"
+        assert _logo_drawn(page), "the chip shows the fallback icon, not the service's logo"
+
+        page.mouse.click(250, 491)  # the chip, now the service
+        page.wait_for_timeout(4000)
+        page.mouse.click(60, 620)  # the chosen one again (remembered, so still first): cleared
+        page.wait_for_timeout(4000)
+        places = {w["episode"]: (w["place"], w["provider_id"]) for w in client.list_episodes(show["id"])["watched"]}
+        assert places == {1: (None, None), 2: service}, f"the API has {places!r}"
+    finally:
+        client.logout()
+        client.close()
+
+
+_LOGO_WAIT_MS = 10000
+# Coloured pixels (saturation > 80, value > 50) in the chip's mark: a grey icon has none, the dark
+# Filmtap logo about 90 (2026-12-02; its 9 pixels over saturation 120 failed the old threshold).
+_LOGO_MIN_PIXELS = 30
+
+
+def _logo_drawn(page) -> bool:
+    """A logo paints colour where the fallback icon is grey: count saturated pixels in the chip's 20 px mark.
+
+    The logo is fetched from the backend after the chip changes, so a busy machine
+    can still show the fallback icon for a few seconds: look again until _LOGO_WAIT_MS."""
+    waited = 0
+    while True:
+        if _vivid_pixels(page) > _LOGO_MIN_PIXELS:
+            return True
+        if waited >= _LOGO_WAIT_MS:
+            return False
+        page.wait_for_timeout(500)
+        waited += 500
+
+
+def _vivid_pixels(page) -> int:
+    shot = page.screenshot(clip={"x": 228, "y": 478, "width": 30, "height": 26})
+    _hue, saturation, value = Image.open(io.BytesIO(shot)).convert("HSV").split()
+    vivid = ImageChops.multiply(
+        saturation.point(lambda p: 255 if p > 80 else 0), value.point(lambda p: 255 if p > 50 else 0)
+    )
+    return vivid.histogram()[255]

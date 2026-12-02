@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/08/29
+Revised: 2026/11/29 16:25:47.043922
 
 Tests for branding/brand_flet_web.py.
 
@@ -15,6 +15,7 @@ case to avoid touching the real flet_web installation.
 """
 
 import json
+import logging
 import os
 import tempfile
 from unittest.mock import patch
@@ -185,3 +186,30 @@ class TestBrand:
             with open(os.path.join(tmpdir, "web", "index.html"), encoding="utf-8") as f:
                 html_after = f.read()
         assert html_after == branded_html
+
+
+class TestFaviconBlockMissing:
+    def test_an_index_without_a_favicon_block_warns_that_the_default_stays(self, caplog):
+        html = "<html>\n  <head></head>\n  <title>App</title>\n</html>\n"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _make_web_dir(tmpdir, html=html)
+            with (
+                _patch_flet_web(tmpdir),
+                patch.object(brand_flet_web, "_same_bytes", return_value=True),
+                caplog.at_level(logging.WARNING, logger="branding.brand_flet_web"),
+            ):
+                brand_flet_web.brand()
+        assert "has no favicon block to replace" in caplog.text
+
+    def test_an_already_branded_index_does_not_warn(self, caplog):
+        branded_html = brand_flet_web._FAVICON_BLOCK + "\n\n  <title>App</title>\n"
+        branded_manifest = {**brand_flet_web.MANIFEST, "icons": [brand_flet_web.MONOCHROME_ICON]}
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _make_web_dir(tmpdir, manifest=branded_manifest, html=branded_html)
+            with (
+                _patch_flet_web(tmpdir),
+                patch.object(brand_flet_web, "_same_bytes", return_value=True),
+                caplog.at_level(logging.WARNING, logger="branding.brand_flet_web"),
+            ):
+                brand_flet_web.brand()
+        assert "has no favicon block" not in caplog.text

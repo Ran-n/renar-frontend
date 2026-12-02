@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:59.189700
-Revised: 2026/11/25 11:34:47.783270
+Revised: 2026/11/30 03:36:26.980185
 
 Stats detail: full most-watched shows ranking.
 """
+# File-size reason: functions over the clean-code limits (`stats_shows_view`, `fill`) until the split planned in
+# BACKLOG.md B60 lands.
 
 import flet as ft
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/10 22:29:06.929782
-Revised: 2026/11/25 10:53:00.430116
+Revised: 2026/11/30 08:44:04.050913
 
 Tests for flet_thread_safety.py: Flet session writes made from worker threads
 run on the session's event loop, one at a time, and the caller still sees the
@@ -21,12 +21,13 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import MagicMock
 
 import flet as ft
-import flet_thread_safety
 import msgpack
 import pytest
 from flet.controls.base_control import BaseControl
 from flet.messaging.protocol import configure_encode_object_for_msgpack
 from flet.messaging.session import Session
+
+import flet_thread_safety
 from flet_thread_safety import install, run_on_loop, wait_for
 
 

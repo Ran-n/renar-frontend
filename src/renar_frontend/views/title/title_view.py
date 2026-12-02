@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/11/25 11:34:47.889077
+Revised: 2026/12/01 11:00:37.611597
 
 Unified title page: identical for every film/show, whether tracked or not.
 
 Only the action area changes: an Add button when the title is not in your
 library, your tracking controls (status, grade, episodes, favorite) when it is.
 """
+# File-size reason: over 500 lines until its split, planned in BACKLOG.md B36, lands.
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
@@ -16,9 +17,11 @@ from concurrent.futures import ThreadPoolExecutor
 import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
+from api_params import BulkEpisodes, EpisodeKey, EpisodeWrite
 from branding.themes import accents
 from i18n import get_lang, tr
 from media_labels import (
+    active_status_options,
     episodes_text,
     format_air_date,
     is_future_episode,
@@ -29,6 +32,8 @@ from media_labels import (
     upcoming_fact,
 )
 from share import share_episode_grid_card, share_season_card, share_title_card
+from share_grid_card import GridCard
+from share_title_cards import SeasonCard, TitleCard
 from views.confirm_dialog import Confirmation, open_confirm_dialog
 from views.lazy_list import PROGRESSIVE_FIRST, cancel_fill, fill_progressively, isolate, update_with_row
 from views.library.lists_view import open_add_to_list_dialog
@@ -36,6 +41,7 @@ from views.single_action import SingleAction
 from views.title.backdrop_picker import open_backdrop_picker
 from views.title.comments_widget import build_comments
 from views.title.episode_grid import SOURCE_OWN, SOURCE_RENAR, SOURCE_TMDB, load_episode_grid
+from views.title.episode_state import watched_index
 from views.title.mark_earlier_dialog import open_mark_earlier_dialog, open_unmark_later_dialog
 from views.title.people_row import build_people_row
 from views.title.poster_picker import open_poster_picker
@@ -45,11 +51,17 @@ from views.title.rating_widget import clamp_rating, make_rating_arc_shapes, rati
 from views.title.relink_dialog import open_relink_dialog
 from views.title.reviews_widget import build_reviews
 from views.title.rewatch_widget import make_rewatch_arc_shapes, open_rewatch_history_dialog, rewatch_icon_button
+from views.title.watch_date import film_watch_date, watch_date_line
+from views.title.watch_place import WatchPlaceChip, date_and_place
+from views.title.watch_place_marks import place_of
 from views.ui import (
+    accent_text_style,
+    api_error_message,
     back_button,
     backdrop_banner,
     corner_edit_button,
     countdown_pill,
+    halo_style,
     handle_401,
     loading_row,
     make_notifier,
@@ -60,6 +72,10 @@ from views.ui import (
 )
 
 _log = logging.getLogger(__name__)
+
+# TMDB's crew job for a show's creators (routers/tmdb.py sends it). A value to
+# compare against, never shown: the screen shows the translated "Creator".
+_CREATOR_ROLE = "Created by"
 
 
 def title_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -95,6 +111,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         "ratings": {},
         "rewatch_count": 0,
         "details_failed": False,
+        "film_watch": None,  # a completed film's newest watch: date and place (watch_date.film_watch_date)
     }
 
     body = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=18)
@@ -217,6 +234,28 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         api.cache_invalidate("home")
         build()
 
+    def refresh_film_date():
+        """A completed film's watch date and place, read again after anything that can move them. Off the UI loop."""
+        state["film_watch"] = film_watch_date(api, state["item"])
+
+    def film_watch_controls() -> list[ft.Control]:
+        """The date line under a completed film's controls, with its place chip once it has a watch."""
+        watch = state["film_watch"]
+        if watch is None:
+            return []
+
+        def saved():
+            refresh_film_date()
+            build()
+
+        item_id = state["item"]["id"]
+        line = watch_date_line(page, api, watch.date, lambda moment: api.set_watch_date(item_id, moment), saved)
+        where = place_of(watch.newest)
+        chip = None
+        if line is not None and where is not None:
+            chip = WatchPlaceChip(page, api, where, lambda new: api.set_watch_place(item_id, new), saved)
+        return date_and_place(line, chip)
+
     def patch_item(payload: dict, needs_summary: bool = False):
         # api.update_media already returns the full updated item, so a plain
         # field patch (favorite, status) needs nothing further — only a
@@ -237,6 +276,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             # invalidate the episode/rewatch paths already get.
             if payload.get("status") in ("watching", "completed"):
                 api.cache_invalidate("home")
+            if "status" in payload:
+                refresh_film_date()
             build()
 
         def on_refused(msg: str):
@@ -257,6 +298,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         def on_rewatched():
             apply_summary(holder["s"])
+            refresh_film_date()
             apply_item_status(holder["s"])
             notify(_('Marked "{title}" as rewatched').format(title=display_title()))
             page.update()
@@ -276,6 +318,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         # be removed rather than only ever the most recent one.
         def on_changed(summary: dict):
             apply_summary(summary)
+            refresh_film_date()
             apply_item_status(summary)
             page.update()
 
@@ -299,6 +342,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             # re-render grade_btn with it.
             if state["item"] is not None:
                 state["item"]["rating"] = summary.get("overall_rating")
+            refresh_film_date()
             refresh_summary()
             refresh_ratings()
             build()
@@ -452,7 +496,13 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 share_episode_grid_card(
                     page,
                     api,
-                    show_title=display_title(),
+                    GridCard(
+                        show_title=display_title(),
+                        kind=_("TV Show · Episode grades"),
+                        source_label=source_label,
+                        poster_url=card_source.get("poster_url") or details.get("poster_url"),
+                        backdrop_url=card_source.get("backdrop_url") or details.get("backdrop_url"),
+                    ),
                     load_seasons=lambda: load_episode_grid(
                         api,
                         tmdb_id=id_,
@@ -461,10 +511,6 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         source=source,
                         lang=lang,
                     ),
-                    kind=f"{_('TV Show')} · {_('Episode grades')}",
-                    source_label=source_label,
-                    poster_url=card_source.get("poster_url") or details.get("poster_url"),
-                    backdrop_url=card_source.get("backdrop_url") or details.get("backdrop_url"),
                 )
 
             return handler
@@ -591,19 +637,21 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 share_season_card(
                     page,
                     api,
-                    # "TV Show · Season" — same reasoning as the episode
-                    # card's own eyebrow (episode_view.py): seasons only
-                    # ever belong to a TV show, so the media-type word leads.
-                    season_label=f"{_('TV Show')} · {_('Season')}",
-                    show_title=show_title,
-                    show_status=show_status,
-                    season_title=info["name"],
-                    meta=episodes_text(info.get("episode_count") or 0, _),
-                    backdrop_url=source.get("backdrop_url") or details.get("backdrop_url"),
-                    poster_url=source.get("poster_url") or details.get("poster_url"),
-                    extra_meta=[bit for bit in (date_range, season_status_text) if bit],
-                    season_status_kind=season_status_kind,
-                    rating=season_grade,
+                    SeasonCard(
+                        # "TV Show · Season" — same reasoning as the episode
+                        # card's own eyebrow (episode_view.py): seasons only
+                        # ever belong to a TV show, so the media-type word leads.
+                        season_label=_("TV Show · Season"),
+                        show_title=show_title,
+                        show_status=show_status,
+                        season_title=info["name"],
+                        meta=episodes_text(info.get("episode_count") or 0, _),
+                        backdrop_url=source.get("backdrop_url") or details.get("backdrop_url"),
+                        poster_url=source.get("poster_url") or details.get("poster_url"),
+                        extra_meta=[bit for bit in (date_range, season_status_text) if bit],
+                        season_status_kind=season_status_kind,
+                        rating=season_grade,
+                    ),
                 )
 
             page.run_thread(work)
@@ -668,10 +716,11 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             if season_status_kind == "unaired":
                 season_status_text.value = f"{_('Unaired')} · {date_range}" if date_range else _("Unaired")
                 season_status_text.color = accents(page)["yellow"]
+                season_status_text.style = halo_style(season_status_text.color)
                 season_status_text.visible = True
             else:
                 season_status_text.visible = False
-            watched = {(w["season"], w["episode"]): w for w in watched_data.get("watched") or []}
+            watched = watched_index(watched_data.get("watched") or [])
             if can_mark:
                 apply_summary(watched_data)
                 season_grades["ratings"] = {r["season"]: r["rating"] for r in watched_data.get("season_ratings") or []}
@@ -785,6 +834,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     ]
 
                     earlier_gap: dict[int, list[int]] = {}
+                    unreadable: list[int] = []
                     if ep["season"] > 1:
                         with ThreadPoolExecutor(max_workers=4) as pool:
                             futures = {
@@ -796,6 +846,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                                     season_eps = fut.result()
                                 except Exception:
                                     log_api_failure(_log, "could not load season %d while checking earlier gaps", s)
+                                    unreadable.append(s)
                                     continue
                                 missing = [
                                     e["episode"]
@@ -804,6 +855,16 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 ]
                                 if missing:
                                     earlier_gap[s] = missing
+                    if unreadable:
+                        # a season that didn't load would silently drop out of the
+                        # count offered below: refuse instead of under-counting
+                        notify(
+                            _("Could not load seasons {seasons} to check earlier episodes. Try again.").format(
+                                seasons=", ".join(str(s) for s in sorted(unreadable))
+                            ),
+                            error=True,
+                        )
+                        return
 
                     total_gap = len(current_gap) + sum(len(v) for v in earlier_gap.values())
                     if total_gap == 0:
@@ -815,17 +876,19 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         def mark_all_gaps():
                             for s, episodes in earlier_gap.items():
                                 try:
-                                    api.bulk_episodes(item["id"], s, episodes, watched=True)
+                                    api.bulk_episodes(BulkEpisodes(item["id"], s, episodes, watched=True))
                                 except Exception:
                                     log_api_failure(_log, "could not bulk-mark season %d", s)
                                     errors.append(s)
                             if current_gap:
                                 try:
                                     api.bulk_episodes(
-                                        item["id"],
-                                        ep["season"],
-                                        [prev["episode"] for prev in current_gap],
-                                        watched=True,
+                                        BulkEpisodes(
+                                            item["id"],
+                                            ep["season"],
+                                            [prev["episode"] for prev in current_gap],
+                                            watched=True,
+                                        )
                                     )
                                 except Exception:
                                     log_api_failure(_log, "could not bulk-mark season %d", ep["season"])
@@ -874,7 +937,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                                 by_season.setdefault(s, []).append(e)
                             for s, episodes in by_season.items():
                                 try:
-                                    api.bulk_episodes(item["id"], s, episodes, watched=False)
+                                    api.bulk_episodes(BulkEpisodes(item["id"], s, episodes, watched=False))
                                 except Exception:
                                     log_api_failure(_log, "could not bulk-unmark season %d", s)
                                     errors.append(s)
@@ -960,6 +1023,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         render()
                         push()
                         apply_item_status(holder["s"])
+                        render_mark_show()
                         if now_watched:
                             mark_earlier_gap()
                         else:
@@ -967,7 +1031,10 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
                     saving.run(
                         lambda: holder.__setitem__(
-                            "s", api.set_episode(item["id"], ep["season"], ep["episode"], watched=now_watched)
+                            "s",
+                            api.set_episode(
+                                EpisodeKey(item["id"], ep["season"], ep["episode"]), EpisodeWrite(watched=now_watched)
+                            ),
                         ),
                         on_toggled,
                     )
@@ -993,7 +1060,10 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                             api,
                             lambda: holder.__setitem__(
                                 "s",
-                                api.set_episode(item["id"], ep["season"], ep["episode"], watched=True, rating=value),
+                                api.set_episode(
+                                    EpisodeKey(item["id"], ep["season"], ep["episode"]),
+                                    EpisodeWrite(watched=True, rating=value),
+                                ),
                             ),
                             on_error=lambda msg: notify(msg, error=True),
                             unreachable_msg=_("Cannot reach server"),
@@ -1109,6 +1179,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                         f"{_('Unaired')} · {format_air_date(ep['air_date'], _)}",
                         size=11,
                         color=accents(page)["yellow"],
+                        style=halo_style(accents(page)["yellow"]),
                         weight=ft.FontWeight.W_600,
                     )
                     if is_future_episode(ep.get("air_date"))
@@ -1186,7 +1257,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     api,
                     lambda: holder.__setitem__(
                         "s",
-                        api.bulk_episodes(item["id"], season_num, episode_numbers, watched=watched_value),
+                        api.bulk_episodes(BulkEpisodes(item["id"], season_num, episode_numbers, watched=watched_value)),
                     ),
                     on_error=on_mark_error,
                     unreachable_msg=_("Cannot reach server"),
@@ -1198,11 +1269,14 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 # Whole-show toggle state comes from the item's own counters
                 # (already fetched, no extra request) rather than from every
                 # season's watched set, which isn't loaded at once anywhere.
-                total = item.get("total_episodes") if item else None
-                mark_show_btn.visible = bool(item) and bool(total)
+                # Read at render time: `item` is this season's load-time
+                # snapshot, and episode toggles update state["item"]'s counters.
+                current = state["item"]
+                total = current.get("total_episodes") if current else None
+                mark_show_btn.visible = bool(current) and bool(total)
                 if not mark_show_btn.visible:
                     return
-                all_watched = (item.get("episodes_watched") or 0) >= total
+                all_watched = (current.get("episodes_watched") or 0) >= total
                 mark_show_btn.icon = ft.Icons.DONE_ALL
                 mark_show_btn.icon_color = ft.Colors.PRIMARY if all_watched else ft.Colors.ON_SURFACE_VARIANT
                 mark_show_btn.tooltip = (
@@ -1256,7 +1330,9 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                             if not episode_numbers:
                                 continue
                             try:
-                                api.bulk_episodes(item["id"], season_num_, episode_numbers, watched=watched_value)
+                                api.bulk_episodes(
+                                    BulkEpisodes(item["id"], season_num_, episode_numbers, watched=watched_value)
+                                )
                             except Exception:
                                 log_api_failure(_log, "could not bulk-mark season %d for whole show", season_num_)
                                 failed_seasons.append(season_num_)
@@ -1442,16 +1518,18 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         share_button.on_click = lambda e: share_title_card(
             page,
             api,
-            title=display_title(),
-            poster_url=source.get("poster_url") or details.get("poster_url"),
-            backdrop_url=backdrop_url,
-            year=year,
-            rating=share_rating,
-            rating_source=share_rating_source,
-            kind=_("Film") if media_type() == "film" else _("TV Show"),
-            extra_meta=facts,
-            status_ended=status_ended,
-            # read at tap time: the user may have rated since this was built
+            TitleCard(
+                title=display_title(),
+                poster_url=source.get("poster_url") or details.get("poster_url"),
+                backdrop_url=backdrop_url,
+                year=year,
+                rating=share_rating,
+                rating_source=share_rating_source,
+                kind=_("Film") if media_type() == "film" else _("TV Show"),
+                extra_meta=facts,
+                show_ended=status_ended,
+            ),
+            # read at tap time: the user may have rated since this was built,
             own_rating=clamp_rating((state["item"] or {}).get("rating")),
         )
         add_to_list_button.on_click = lambda e: open_add_to_list_dialog(
@@ -1524,7 +1602,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
 
         # show_facts() always appends the ongoing/ended fact last, when
-        # there is one — colored green/red like share_image.py's own share
+        # there is one — colored green/red like the share cards' own
         # cards already do, rather than blending into the same dim color as
         # the season/episode-count facts around it.
         if status_ended is not None and facts:
@@ -1533,7 +1611,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             spans = []
             if lead:
                 spans.append(ft.TextSpan(lead + " · ", style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT)))
-            spans.append(ft.TextSpan(facts[-1], style=ft.TextStyle(color=status_color)))
+            spans.append(ft.TextSpan(facts[-1], style=accent_text_style(status_color)))
             facts_text = ft.Text(spans=spans, size=13, visible=bool(facts))
         else:
             facts_text = ft.Text(" · ".join(facts), size=13, color=ft.Colors.ON_SURFACE_VARIANT, visible=bool(facts))
@@ -1634,6 +1712,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     spacing=12,
                 ),
             ]
+            action_controls += film_watch_controls()
 
             if item["media_type"] == "tv_show" and item.get("total_episodes"):
                 eps = item.get("episodes_watched") or 0
@@ -1668,7 +1747,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 dense=True,
                 options=[
                     ft.dropdown.Option(v, _(lbl))
-                    for v, lbl in status_options(media_type(), include_dropped=False, show_status=show_status)
+                    for v, lbl in active_status_options(media_type(), show_status=show_status)
                 ],
             )
 
@@ -1773,7 +1852,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         if cast or directors:
             cast_controls = [section(_("Cast & crew"))]
             if cached["cast_row"] is None:
-                is_creator = state["credits"].get("director_role") == "Created by"
+                is_creator = state["credits"].get("director_role") == _CREATOR_ROLE
                 director_role = _("Creator") if is_creator else _("Director")
                 people = [{**d, "character": director_role} for d in directors] + cast
                 cached["cast_row"] = build_people_row(people, api)
@@ -1848,7 +1927,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            body.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+            body.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
         except Exception:
@@ -1864,6 +1943,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         fetches = {
             "ratings": lambda: api.title_ratings(media_type(), tmdb_id(), canonical_title()),
             "can_review": lambda: api.me().get("can_review", False),
+            "film_watch": lambda: film_watch_date(api, state["item"]),
         }
         if media_type() in ("film", "tv_show") and tmdb_id():
             fetches["details"] = lambda: api.tmdb_details(media_type(), tmdb_id(), language=get_lang(page))

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:19:59.666454
-Revised: 2026/11/15 02:45:29.999573
+Revised: 2026/12/01 11:00:37.988978
 
 Visual regression: screenshot a known, static screen and diff it
 pixel-by-pixel against a checked-in baseline PNG (tests/integration/
@@ -26,8 +26,17 @@ Screens covered:
   light_theme_library_screen — Library tab, one seeded film, "Gruvbox light"
     theme (a premium-gated theme, so also exercises that the premium theme
     switch itself renders correctly, not just light-vs-dark colors)
+  profile_about_dark / profile_about_light — Profile scrolled to its About
+    section (Breren mark, author, license, third-party licenses, report a problem)
   premium_style_screen — Premium page under an active premium account with a
     non-default ring color + username color applied
+  film_watch_date_{dark,light,eo_360} — a finished film's page with its watch
+    date line (item 52): dark, "Gruvbox light", and Esperanto at 360 px
+  episode_watch_date_{dark,light,eo_360} — the same line on an episode's page
+    (TMDB-backed: skipped without a TMDB key), compared on the band around the
+    watch controls only, since the still and photos load at their own pace
+  film_watch_place_{closed,open}_{dark,light,eo_360} — the place chip beside
+    that line (item 53), closed and opened in the page
 
 Explore is intentionally omitted: the initial view loads TMDB trending/popular
 data and the plain `live_backend`/`live_web` fixtures start the backend without
@@ -39,11 +48,16 @@ all visual tests into TMDB network dependency.
 
 import io
 import os
+import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
 import pytest
 from PIL import Image, ImageChops
+
+from api_client import ApiClient
+from api_params import EpisodeKey, PremiumStyle, WatchPlaceKey
 
 from .conftest import TEST_PASSWORD, register_and_login
 
@@ -60,6 +74,20 @@ _NAV_EXPLORE = (384, 745)
 _NAV_UPCOMING = (640, 745)
 _NAV_STATS = (896, 745)
 _NAV_PROFILE = (1152, 745)
+
+
+def _settled_png(page, seconds: float = 10) -> bytes:
+    """The screenshot once two frames in a row match: a screen still loading its images under load is not the state
+    the baseline shows."""
+    deadline = time.monotonic() + seconds
+    previous = page.screenshot()
+    while time.monotonic() < deadline:
+        page.wait_for_timeout(500)
+        current = page.screenshot()
+        if current == previous:
+            return current
+        previous = current
+    return previous
 
 
 def _compare_to_baseline(name: str, png_bytes: bytes) -> None:
@@ -228,7 +256,7 @@ def test_light_theme_library_screen_matches_baseline(page, live_web, live_backen
 
     page.mouse.click(*_NAV_LIBRARY)
     page.wait_for_timeout(2500)
-    _compare_to_baseline("light_theme_library_screen", page.screenshot())
+    _compare_to_baseline("light_theme_library_screen", _settled_png(page))
 
 
 # ---------------------------------------------------------------------------
@@ -244,7 +272,7 @@ def test_premium_style_screen_matches_baseline(page, live_web, live_backend, api
     needs deterministic colors, not whichever swatch a click lands on)."""
     username = register_and_login(api_client, live_backend)
     httpx.post(f"{live_backend}/_itest/set_premium/{username}", timeout=5).raise_for_status()
-    api_client.update_premium_style(ring_color="#E91E63", name_color="#3F51B5")
+    api_client.update_premium_style(PremiumStyle(ring_color="#E91E63", name_color="#3F51B5"))
 
     _login_and_skip_tour(page, live_web, username)
     page.mouse.click(*_NAV_PROFILE)
@@ -257,3 +285,208 @@ def test_premium_style_screen_matches_baseline(page, live_web, live_backend, api
     page.mouse.click(640, 321)  # Premium tile (Profile > Premium section)
     page.wait_for_timeout(2000)
     _compare_to_baseline("premium_style_screen", page.screenshot())
+
+
+# ---------------------------------------------------------------------------
+# Profile → About — the end of the Profile list, dark and light
+# ---------------------------------------------------------------------------
+
+
+def _scroll_profile_to_about(page) -> None:
+    """Scroll Profile to its end, where the About section is."""
+    page.mouse.move(640, 400)
+    for _ in range(25):
+        page.mouse.wheel(0, 400)
+        page.wait_for_timeout(120)
+    page.wait_for_timeout(800)
+
+
+def test_profile_about_dark_matches_baseline(page, live_web, live_backend, api_client):
+    """Profile scrolled to the About section for a fresh account in the default
+    dark theme: the Breren mark (dark copy), the author, the license, the
+    third-party licenses and Report a problem rows."""
+    username = register_and_login(api_client, live_backend)
+
+    _login_and_skip_tour(page, live_web, username)
+    page.mouse.click(*_NAV_PROFILE)
+    page.wait_for_timeout(1500)
+    _scroll_profile_to_about(page)
+    _compare_to_baseline("profile_about_dark", page.screenshot())
+
+
+def test_profile_about_light_matches_baseline(page, live_web, live_backend, api_client):
+    """The same About section under "Gruvbox light" (premium, picked in the real
+    Theme dialog): the Breren mark switches to the light copy."""
+    username = register_and_login(api_client, live_backend)
+    httpx.post(f"{live_backend}/_itest/set_premium/{username}", timeout=5).raise_for_status()
+
+    _login_and_skip_tour(page, live_web, username)
+    page.mouse.click(*_NAV_PROFILE)
+    page.wait_for_timeout(1500)
+    page.mouse.move(640, 400)
+    for _ in range(3):
+        page.mouse.wheel(0, 150)
+        page.wait_for_timeout(150)
+    page.wait_for_timeout(500)
+    page.mouse.click(640, 592)  # Theme row (Profile > Appearance section)
+    page.wait_for_timeout(1000)
+    page.mouse.click(526, 290)  # "Gruvbox light" row in the Theme dialog
+    page.wait_for_timeout(1500)
+
+    page.mouse.click(*_NAV_PROFILE)
+    page.wait_for_timeout(1500)
+    _scroll_profile_to_about(page)
+    _compare_to_baseline("profile_about_light", page.screenshot())
+
+
+# ---------------------------------------------------------------------------
+# Watch date line (item 52) — a finished film's and an episode's page, dark,
+# light, and Esperanto (the longest labels) at the 360 px minimum width
+# ---------------------------------------------------------------------------
+
+# A fixed moment on a fixed clock, so the line reads the same on every machine: "Watched 02 Mar 2015 21:40".
+_DATED = datetime(2015, 3, 2, 21, 40, tzinfo=timezone(timedelta(hours=1)))
+# Around the episode page's watch controls and date line: the still and guest photos above and below load from
+# TMDB at their own pace, so only this band is compared.
+_EPISODE_CONTROLS = {"x": 0, "y": 390, "width": 640, "height": 120}
+
+
+def _switch_to_light_theme(page) -> None:
+    """Profile > Theme > "Gruvbox light", through the real dialog (the account must be premium)."""
+    page.mouse.click(*_NAV_PROFILE)
+    page.wait_for_timeout(1500)
+    page.mouse.move(640, 400)
+    for _ in range(3):
+        page.mouse.wheel(0, 150)
+        page.wait_for_timeout(150)
+    page.wait_for_timeout(500)
+    page.mouse.click(640, 592)  # Theme row (Profile > Appearance section)
+    page.wait_for_timeout(1000)
+    page.mouse.click(526, 290)  # "Gruvbox light" row in the Theme dialog
+    page.wait_for_timeout(1500)
+
+
+def _open_first_title(page, wait_ms: int = 2500) -> None:
+    page.mouse.click(*_NAV_LIBRARY)
+    page.wait_for_timeout(2500)
+    page.mouse.click(224, 490)  # the only card
+    page.wait_for_timeout(wait_ms)
+
+
+def _prepare(live_backend, client, look: str) -> str:
+    """Account, language and theme for `look` ("dark", "light" or "eo_360"); logs in and returns the username."""
+    username = register_and_login(client, live_backend)
+    if look == "light":
+        httpx.post(f"{live_backend}/_itest/set_premium/{username}", timeout=5).raise_for_status()
+    return username
+
+
+def _switch_to_esperanto(page) -> None:
+    """Profile > Language > "Esperanto", through the real dialog (coordinates as in test_e2e_language.py)."""
+    page.mouse.click(*_NAV_PROFILE)
+    page.wait_for_timeout(1500)
+    page.mouse.move(640, 400)
+    for _ in range(7):
+        page.mouse.wheel(0, 150)
+        page.wait_for_timeout(150)
+    page.wait_for_timeout(500)
+    page.mouse.click(640, 576)  # Language tile
+    page.wait_for_timeout(1000)
+    page.mouse.click(600, 510)  # "Esperanto" row
+    page.wait_for_timeout(2000)
+
+
+def _show_in_look(page, live_web, username, look: str) -> None:
+    _login_and_skip_tour(page, live_web, username)
+    if look == "light":
+        _switch_to_light_theme(page)
+    if look == "eo_360":
+        _switch_to_esperanto(page)
+
+
+@pytest.mark.parametrize("look", ["dark", "light", "eo_360"])
+def test_film_watch_date_matches_baseline(page, live_web, live_backend, api_client, look):
+    """A finished film's page with its dated watch under the controls."""
+    username = _prepare(live_backend, api_client, look)
+    film = api_client.create_media({"media_type": "film", "title": "Dated Film", "status": "completed"})
+    api_client.set_watch_date(film["id"], _DATED)
+
+    _show_in_look(page, live_web, username, look)
+    _open_first_title(page)
+    if look == "eo_360":
+        page.set_viewport_size({"width": 360, "height": 800})
+        page.wait_for_timeout(1500)
+    shot = _settled_png(page)
+    assert _ink_in_band(shot, top=398, bottom=418) > 200, "no date line drawn under the watch controls"
+    _compare_to_baseline(f"film_watch_date_{look}", shot)
+
+
+@pytest.mark.parametrize("look", ["dark", "light", "eo_360"])
+def test_episode_watch_date_matches_baseline(page, live_web_with_tmdb, live_backend_with_tmdb, look):
+    """An episode's page (TMDB-backed): its check, rate and rewatch buttons and the date line under them."""
+    client = ApiClient(base_url=live_backend_with_tmdb)
+    try:
+        username = _prepare(live_backend_with_tmdb, client, look)
+        show = client.create_media({
+            "media_type": "tv_show",
+            "title": "Succession",
+            "tmdb_id": 76331,
+            "status": "watching",
+        })
+        client.set_episode(EpisodeKey(show["id"], 1, 1))
+        client.set_watch_date(show["id"], _DATED, 1, 1)
+
+        _show_in_look(page, live_web_with_tmdb, username, look)
+        _open_first_title(page, wait_ms=8000)
+        page.mouse.wheel(0, -9999)
+        page.wait_for_timeout(300)
+        for _ in range(5):
+            page.mouse.wheel(0, 150)
+            page.wait_for_timeout(100)
+        page.wait_for_timeout(500)
+        page.mouse.click(400, 283)  # episode 1's row
+        page.wait_for_timeout(5000)
+        if look == "eo_360":
+            page.set_viewport_size({"width": 360, "height": 800})
+            page.wait_for_timeout(1500)
+        clip = {**_EPISODE_CONTROLS, "width": 360} if look == "eo_360" else _EPISODE_CONTROLS
+        _compare_to_baseline(f"episode_watch_date_{look}", page.screenshot(clip=clip))
+    finally:
+        client.logout()
+        client.close()
+
+
+def _ink_in_band(png: bytes, top: int, bottom: int) -> int:
+    """How many pixels of the band differ from the page background (read at the bottom-left corner)."""
+    image = Image.open(io.BytesIO(png)).convert("RGB")
+    background = image.getpixel((4, image.height - 4))
+    band = image.crop((0, top, image.width, bottom))
+    diff = ImageChops.difference(band, Image.new("RGB", band.size, background)).convert("L")
+    return diff.point(lambda p: 255 if p > 40 else 0).histogram()[255]
+
+
+@pytest.mark.parametrize("opened", [False, True], ids=["closed", "open"])
+@pytest.mark.parametrize("look", ["dark", "light", "eo_360"])
+def test_film_watch_place_matches_baseline(page, live_web, live_backend, api_client, look, opened):
+    """Item 53: the place chip beside a finished film's date ("Cinema"), closed
+    and open. Offline there is no TMDB, so the open choices show the five places
+    and "Could not load the services" with "Try again": the state a server
+    without TMDB gives. The chip (250,407) is opened at 1280 px, before a
+    360 px look narrows the window."""
+    username = _prepare(live_backend, api_client, look)
+    film = api_client.create_media({"media_type": "film", "title": "Placed Film", "status": "completed"})
+    api_client.set_watch_date(film["id"], _DATED)
+    api_client.set_watch_place(film["id"], WatchPlaceKey("cinema"))
+
+    _show_in_look(page, live_web, username, look)
+    _open_first_title(page)
+    if opened:
+        page.mouse.click(250, 407)
+        page.wait_for_timeout(3000)
+    if look == "eo_360":
+        page.set_viewport_size({"width": 360, "height": 800})
+        page.wait_for_timeout(1500)
+    shot = _settled_png(page)
+    assert _ink_in_band(shot, top=398, bottom=418) > 200, "no date line and place chip drawn under the controls"
+    state = "open" if opened else "closed"
+    _compare_to_baseline(f"film_watch_place_{state}_{look}", shot)

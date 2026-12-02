@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.925444
-Revised: 2026/11/14 22:43:31.775460
+Revised: 2026/12/01 11:00:37.856903
 
 Unit tests for views/stats/diary_view.py — the watch log: day headers, row
 content, opening an entry, the type and date filters with their
@@ -12,16 +12,19 @@ MagicMock ApiClient; SharedPreferences is an in-memory stand-in.
 """
 
 import asyncio
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import flet as ft
+import httpx
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
 from api_client import ApiClient, ApiError
+from api_params import DiaryQuery
+from client_clock import local_utc_offset_minutes
 from media_labels import format_date
 from views.stats import diary_view as diary_module
 from views.stats.diary_view import (
@@ -29,7 +32,6 @@ from views.stats.diary_view import (
     diary_view,
     entry_day,
     load_diary_filters,
-    local_utc_offset_minutes,
     mark_day_starts,
     range_utc_offsets,
     save_diary_filters,
@@ -165,20 +167,35 @@ class TestPureHelpers:
         now = datetime.now().astimezone()
         assert local_utc_offset_minutes() == round(now.utcoffset().total_seconds() / 60)
 
-    @pytest.mark.parametrize("hours", [-3, 0, 2, 5.75])
-    def test_local_utc_offset_is_whole_minutes_east_of_utc(self, monkeypatch, hours):
-        zone = timezone(timedelta(hours=hours))
+    @pytest.mark.parametrize(("offset", "day"), [(120, date(2026, 5, 11)), (-300, date(2026, 5, 10))])
+    def test_a_row_with_its_own_offset_is_listed_on_that_clock_s_day(self, offset, day):
+        """23:00 UTC on 10 May is the 11th at +120 and still the 10th at -300."""
+        entry = {"watched_at": "2026-05-10T23:00:00+00:00", "utc_offset_minutes": offset}
+        assert entry_day(entry) == day
 
-        class FakeDatetime(datetime):
-            @classmethod
-            def now(cls, tz=None):
-                return cls(2026, 5, 10, 12, 0, tzinfo=zone)
+    def test_a_row_without_an_offset_uses_this_device_s_clock(self):
+        stamp = "2026-05-10T23:00:00+00:00"
+        for entry in ({"watched_at": stamp}, {"watched_at": stamp, "utc_offset_minutes": None}):
+            assert entry_day(entry) == datetime.fromisoformat(stamp).astimezone().date()
 
+    @pytest.mark.regression
+    def test_a_watch_at_half_past_midnight_stays_on_its_own_day(self, monkeypatch):
+        """Regression (item 51): an episode marked at 00:30 on a +120 phone was
+        grouped by the clock of the device showing the diary (here UTC), so it
+        was listed on the day before."""
+
+        class UtcDevice(datetime):
             def astimezone(self, tz=None):
-                return self  # this device's zone is `zone`
+                return super().astimezone(tz or UTC)
 
-        monkeypatch.setattr("views.stats.diary_view.datetime", FakeDatetime)
-        assert local_utc_offset_minutes() == round(hours * 60)
+        monkeypatch.setattr("views.stats.diary_view.datetime", UtcDevice)
+        entry = {"watched_at": "2026-05-09T22:30:00+00:00", "utc_offset_minutes": 120}
+        assert entry_day(entry) == date(2026, 5, 10)
+        assert entry_day({"watched_at": "2026-05-09T22:30:00+00:00"}) == date(2026, 5, 9)
+
+    def test_range_offsets_are_none_where_the_device_can_t_tell(self, monkeypatch):
+        monkeypatch.setattr("views.stats.diary_view.local_utc_offset_minutes", lambda day=None: None)
+        assert range_utc_offsets(date(2026, 5, 1), date(2026, 5, 2)) == (None, None)
 
     def test_range_offsets_follow_a_clock_change_inside_the_range(self, monkeypatch):
         """Regression: one offset (today's) was sent for both ends, so a
@@ -199,7 +216,7 @@ class TestPureHelpers:
             def combine(cls, day, at):
                 return cls(day.year, day.month, day.day, at.hour, at.minute)
 
-        monkeypatch.setattr("views.stats.diary_view.datetime", FakeDatetime)
+        monkeypatch.setattr("client_clock.datetime", FakeDatetime)
         # 24 Oct opens at UTC+2; 26 Oct closes (midnight of the 27th) at UTC+1
         assert range_utc_offsets(date(2026, 10, 24), date(2026, 10, 26)) == (120, 60)
         assert range_utc_offsets(date(2026, 10, 24), date(2026, 10, 24)) == (120, 120)
@@ -322,20 +339,22 @@ class TestFilters:
     def test_first_fetch_is_unfiltered_page_one(self):
         _view, api, _page = build()
         api.diary.assert_called_once_with(
-            page=1,
-            page_size=PAGE_SIZE,
-            kind=None,
-            since=None,
-            until=None,
-            lang="en",
-            utc_offset=local_utc_offset_minutes(),
-            utc_offset_to=local_utc_offset_minutes(),
+            DiaryQuery(
+                page=1,
+                page_size=PAGE_SIZE,
+                kind=None,
+                since=None,
+                until=None,
+                lang="en",
+                utc_offset=local_utc_offset_minutes(),
+                utc_offset_to=local_utc_offset_minutes(),
+            )
         )
 
     def test_type_chip_refetches_and_persists(self, memory_prefs):
         view, api, _page = build([[], []])
         chips(view)[1].on_click(None)  # Films
-        assert api.diary.call_args.kwargs["kind"] == "film"
+        assert api.diary.call_args.args[0].kind == "film"
         assert memory_prefs["renar.diary.filter_type.7"] == "film"
         assert texts(rows(view)[0]) == ["Nothing watched matches these filters"]
 
@@ -347,14 +366,16 @@ class TestFilters:
         })
         view, api, _page = build()
         api.diary.assert_called_once_with(
-            page=1,
-            page_size=PAGE_SIZE,
-            kind="episode",
-            since=date(2026, 5, 1),
-            until=date(2026, 5, 31),
-            lang="en",
-            utc_offset=local_utc_offset_minutes(date(2026, 5, 1)),
-            utc_offset_to=local_utc_offset_minutes(date(2026, 6, 1)),
+            DiaryQuery(
+                page=1,
+                page_size=PAGE_SIZE,
+                kind="episode",
+                since=date(2026, 5, 1),
+                until=date(2026, 5, 31),
+                lang="en",
+                utc_offset=local_utc_offset_minutes(date(2026, 5, 1)),
+                utc_offset_to=local_utc_offset_minutes(date(2026, 6, 1)),
+            )
         )
         from_button, to_button, clear_button = date_controls(view)
         assert from_button.content.value == "01 May 2026"
@@ -364,12 +385,12 @@ class TestFilters:
     def test_saved_filters_are_per_account(self, memory_prefs):
         memory_prefs["renar.diary.filter_type.8"] = "film"
         _view, api, _page = build(user_id=7)
-        assert api.diary.call_args.kwargs["kind"] is None
+        assert api.diary.call_args.args[0].kind is None
 
     def test_junk_saved_values_are_ignored(self, memory_prefs):
         memory_prefs.update({"renar.diary.filter_type.7": "show", "renar.diary.filter_from.7": "soon"})
         _view, api, _page = build()
-        assert (api.diary.call_args.kwargs["kind"], api.diary.call_args.kwargs["since"]) == (None, None)
+        assert (api.diary.call_args.args[0].kind, api.diary.call_args.args[0].since) == (None, None)
 
     def _pick(self, view, page, index: int, day):
         date_controls(view)[index].on_click(None)
@@ -383,13 +404,29 @@ class TestFilters:
         assert (from_button.content.value, to_button.content.value) == ("From", "To")
         assert clear_button.visible is False
         self._pick(view, page, 0, datetime(2026, 5, 1))  # the picker hands back a datetime
-        assert api.diary.call_args.kwargs["since"] == date(2026, 5, 1)
+        assert api.diary.call_args.args[0].since == date(2026, 5, 1)
         self._pick(view, page, 1, date(2026, 5, 31))
-        assert api.diary.call_args.kwargs["until"] == date(2026, 5, 31)
+        assert api.diary.call_args.args[0].until == date(2026, 5, 31)
         assert memory_prefs["renar.diary.filter_from.7"] == "2026-05-01"
         assert memory_prefs["renar.diary.filter_to.7"] == "2026-05-31"
         assert from_button.content.value == "01 May 2026"
         assert clear_button.visible is True
+
+    @pytest.mark.regression
+    def test_a_picked_day_east_of_utc_is_that_day(self, monkeypatch):
+        """Regression: the picker sends the local midnight of the day picked as a
+        UTC instant; on a +01:00 clock, 2 Mar arrived as 1 Mar 23:00 UTC and the
+        filter started a day early."""
+        plus_one = timezone(timedelta(hours=1))
+
+        class PlusOneDevice(datetime):
+            def astimezone(self, tz=None):
+                return super().astimezone(tz or plus_one)
+
+        monkeypatch.setattr("client_clock.datetime", PlusOneDevice)
+        view, api, page = build([[], []])
+        self._pick(view, page, 0, PlusOneDevice(2026, 3, 1, 23, 0, tzinfo=UTC))
+        assert api.diary.call_args.args[0].since == date(2026, 3, 2)
 
     def test_picker_cannot_go_past_today(self):
         view, _api, page = build()
@@ -401,23 +438,23 @@ class TestFilters:
         view, api, page = build([[], [], []])
         self._pick(view, page, 1, date(2026, 5, 10))
         self._pick(view, page, 0, date(2026, 5, 20))
-        kwargs = api.diary.call_args.kwargs
-        assert (kwargs["since"], kwargs["until"]) == (date(2026, 5, 20), date(2026, 5, 20))
+        kwargs = api.diary.call_args.args[0]
+        assert (kwargs.since, kwargs.until) == (date(2026, 5, 20), date(2026, 5, 20))
 
     def test_end_before_start_moves_the_start(self):
         view, api, page = build([[], [], []])
         self._pick(view, page, 0, date(2026, 5, 20))
         self._pick(view, page, 1, date(2026, 5, 10))
-        kwargs = api.diary.call_args.kwargs
-        assert (kwargs["since"], kwargs["until"]) == (date(2026, 5, 10), date(2026, 5, 10))
+        kwargs = api.diary.call_args.args[0]
+        assert (kwargs.since, kwargs.until) == (date(2026, 5, 10), date(2026, 5, 10))
 
     def test_clear_dates_resets_both_and_refetches(self, memory_prefs):
         memory_prefs.update({"renar.diary.filter_from.7": "2026-05-01", "renar.diary.filter_to.7": "2026-05-31"})
         view, api, _page = build([[], []])
         from_button, to_button, clear_button = date_controls(view)
         clear_button.on_click(None)
-        kwargs = api.diary.call_args.kwargs
-        assert (kwargs["since"], kwargs["until"]) == (None, None)
+        kwargs = api.diary.call_args.args[0]
+        assert (kwargs.since, kwargs.until) == (None, None)
         assert memory_prefs["renar.diary.filter_from.7"] == ""
         assert (from_button.content.value, clear_button.visible) == ("From", False)
 
@@ -458,7 +495,7 @@ class TestPagingAndErrors:
             if column.on_scroll is None:
                 break
             column.on_scroll(SimpleNamespace(pixels=10**6, max_scroll_extent=10**6, viewport_dimension=800))
-        pages_asked = [c.kwargs["page"] for c in api.diary.call_args_list]
+        pages_asked = [c.args[0].page for c in api.diary.call_args_list]
         assert pages_asked[:2] == [1, 2]
         assert any("1×99 · Lies" in texts(r) for r in rows(view))
 
@@ -474,7 +511,7 @@ class TestPagingAndErrors:
         api = MagicMock(spec=ApiClient)
         api.user_id = 7
         api.me.return_value = {"is_premium": False}
-        api.diary.side_effect = OSError("down")
+        api.diary.side_effect = httpx.ConnectError("down")
         view = diary_view(fake_page(), api)
         assert texts(rows(view)[0]) == ["Cannot reach server"]
 
@@ -487,3 +524,49 @@ class TestPagingAndErrors:
         with patch("views.stats.diary_view.handle_401", return_value=True) as handled:
             diary_view(page, api)
         handled.assert_called_once()
+
+
+class TestPlaces:
+    """Item 53: a row shows where it was watched, the service's name as tooltip."""
+
+    @staticmethod
+    def _tooltips(control) -> list:
+        found = [getattr(control, "tooltip", None)] if isinstance(control, ft.Container) else []
+        for child in getattr(control, "controls", None) or []:
+            found += TestPlaces._tooltips(child)
+        content = getattr(control, "content", None)
+        if isinstance(content, ft.Control):
+            found += TestPlaces._tooltips(content)
+        return [t for t in found if t]
+
+    def _build(self, entries, providers):
+        api = MagicMock(spec=ApiClient)
+        api.user_id = 7
+        api.poster_src.return_value = None
+        api.me.return_value = {"is_premium": False}
+        api.diary.side_effect = [entries]
+        if isinstance(providers, Exception):
+            api.streaming_providers.side_effect = providers
+        else:
+            api.streaming_providers.return_value = providers
+        return diary_view(fake_page(), api), api
+
+    def test_a_service_shows_with_its_name(self):
+        view, _api = self._build(
+            [make_entry(place="streaming", provider_id=8)], [{"id": 8, "name": "Netflix", "logo_url": None}]
+        )
+        assert "Netflix" in self._tooltips(rows(view)[0])
+
+    def test_a_place_shows_its_name(self):
+        view, _api = self._build([make_film(place="cinema", provider_id=None)], [])
+        assert "Cinema" in self._tooltips(rows(view)[0])
+
+    def test_no_mark_when_not_said(self):
+        view, _api = self._build([make_entry(place=None, provider_id=None)], [])
+        assert not {"Cinema", "Streaming", "Netflix"} & set(self._tooltips(rows(view)[0]))
+
+    def test_without_the_services_a_streaming_row_still_shows_a_mark(self, caplog):
+        with caplog.at_level("WARNING"):
+            view, _api = self._build([make_entry(place="streaming", provider_id=8)], httpx.ConnectError("down"))
+        assert "Streaming" in self._tooltips(rows(view)[0])
+        assert "could not load the streaming services" in caplog.text

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:10:31.365310
-Revised: 2026/11/25 11:34:48.714989
+Revised: 2026/12/01 11:00:37.822358
 
 Unit tests for views/title/title_view.py — covers view construction (route,
 appbar, fav_button visibility), load() API wiring for both tracked and untracked
@@ -12,7 +12,10 @@ build() structural invariants for both film and TV-show items. Builds the real
 view with a fake synchronous Page and a MagicMock ApiClient so a renamed/removed
 method fails the test immediately instead of silently returning a stub.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
+import asyncio
+from datetime import date, datetime, time, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -21,6 +24,7 @@ import pytest
 from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
+from api_params import WatchPlaceKey
 from views.title.title_view import title_view
 
 
@@ -3354,7 +3358,7 @@ class TestSeasonRating:
         ]
         watched_checks[0].on_click(None)
         api.set_episode.assert_called_once()
-        assert api.set_episode.call_args.kwargs["watched"] is False
+        assert api.set_episode.call_args.args[1].watched is False
         assert _rate_holder(view).visible is False
 
     def test_season_share_card_carries_the_grade(self):
@@ -3363,13 +3367,13 @@ class TestSeasonRating:
         )
         with patch("views.title.title_view.share_season_card") as share:
             _season_header(view).controls[4].on_click(None)
-        assert share.call_args.kwargs["rating"] == 88
+        assert share.call_args.args[2].rating == 88
 
     def test_ungraded_season_shares_without_a_grade(self):
         view, _page, _api, _notify = _build_show({"completed_seasons": [], "season_ratings": []})
         with patch("views.title.title_view.share_season_card") as share:
             _season_header(view).controls[4].on_click(None)
-        assert share.call_args.kwargs["rating"] is None
+        assert share.call_args.args[2].rating is None
 
 
 @pytest.mark.parametrize(("count", "meta"), [(1, "1 episode"), (2, "2 episodes"), (None, "0 episodes")])
@@ -3380,7 +3384,7 @@ def test_a_shared_season_of_one_episode_is_singular(count, meta):
         view, _page, _api, _notify = _build_show({"completed_seasons": [], "season_ratings": []})
     with patch("views.title.title_view.share_season_card") as share:
         _season_header(view).controls[4].on_click(None)
-    assert share.call_args.kwargs["meta"] == meta
+    assert share.call_args.args[2].meta == meta
 
 
 @pytest.mark.parametrize(("total", "text"), [(1, "1/1 episode · 100%"), (2, "1/2 episodes · 50%")])
@@ -3391,3 +3395,114 @@ def test_the_progress_of_a_one_episode_show_is_singular(total, text):
     api.tmdb_season.return_value = []
     view = title_view(page, api)
     assert text in [c.value for c in _all_controls(_body(view)) if isinstance(c, ft.Text)]
+
+
+class TestTitleViewFilmWatchDate:
+    """Item 52: a completed film's page says when it was watched, and a tap changes it."""
+
+    EVENT = {
+        "id": 7,
+        "watched_at": "2026-01-05T20:40:00+00:00",
+        "rating": None,
+        "is_initial": True,
+        "utc_offset_minutes": 60,
+    }
+
+    def _build(self, events, status="completed"):
+        page = fake_page({"item_id": 42, "back": "/library"})
+        api = make_api()
+        api.client_utc_offset.return_value = 60
+        api.get_media.return_value = make_film_item(id=42, status=status)
+        api.update_media.return_value = make_film_item(id=42, status="completed")
+        api.tmdb_details.return_value = make_film_details()
+        api.list_rewatch_events.return_value = events
+        view = title_view(page, api)
+        return view, page, api
+
+    @staticmethod
+    def _labels(view) -> list[str]:
+        return [
+            c.content.controls[0].value
+            for c in _all_controls(_body(view))
+            if isinstance(c, ft.Container) and c.tooltip == "Change the date"
+        ]
+
+    def test_a_completed_film_shows_its_newest_watch(self):
+        view, _page, api = self._build([self.EVENT])
+        assert self._labels(view) == ["Watched 05 Jan 2026 21:40"]
+        api.list_rewatch_events.assert_called_with(42)
+
+    def test_a_completed_film_without_a_watch_asks_for_its_date(self):
+        view, _page, _api = self._build([])
+        assert self._labels(view) == ["Add the date you watched it"]
+
+    def test_no_line_before_the_film_is_finished(self):
+        view, _page, api = self._build([], status="watching")
+        assert self._labels(view) == []
+        api.list_rewatch_events.assert_not_called()
+
+    def test_no_line_from_a_server_without_dates(self):
+        old = {k: v for k, v in self.EVENT.items() if k != "utc_offset_minutes"}
+        view, _page, _api = self._build([old])
+        assert self._labels(view) == []
+
+    def test_a_picked_moment_is_saved_and_the_page_shows_it(self):
+        view, page, api = self._build([self.EVENT])
+        api.list_rewatch_events.return_value = [{**self.EVENT, "watched_at": "2015-03-02T21:15:00+00:00"}]
+        line = next(
+            c for c in _all_controls(_body(view)) if isinstance(c, ft.Container) and c.tooltip == "Change the date"
+        )
+        line.on_click(None)
+        for value in (date(2015, 3, 2), time(22, 15)):
+            picker = page._dialogs[-1]
+            picker.value = value
+            picker.on_change(SimpleNamespace(control=picker))
+        api.set_watch_date.assert_called_once_with(
+            42, datetime(2015, 3, 2, 22, 15, tzinfo=timezone(timedelta(hours=1)))
+        )
+        assert self._labels(view) == ["Watched 02 Mar 2015 22:15"]
+
+    def test_finishing_the_film_shows_the_line(self):
+        view, _page, api = self._build([], status="watching")
+        api.list_rewatch_events.return_value = [self.EVENT]
+        status_dd = next(c for c in _all_controls(_body(view)) if isinstance(c, ft.Dropdown))
+        status_dd.on_select(SimpleNamespace(control=SimpleNamespace(value="completed")))
+        assert self._labels(view) == ["Watched 05 Jan 2026 21:40"]
+
+
+class TestTitleViewFilmWatchPlace:
+    """Item 53: a finished film's newest watch says where it was watched; a choice saves it for the film."""
+
+    EVENT = {**TestTitleViewFilmWatchDate.EVENT, "place": "disc", "provider_id": None}
+
+    @staticmethod
+    def _chips(view) -> list:
+        return [
+            c for c in _all_controls(_body(view)) if isinstance(c, ft.Container) and c.tooltip == "Where you watched it"
+        ]
+
+    def test_the_place_sits_beside_the_date(self):
+        view, _page, _api = TestTitleViewFilmWatchDate()._build([self.EVENT])
+        (chip,) = self._chips(view)
+        assert chip.content.controls[1].value == "Disc"
+
+    def test_a_film_never_dated_has_no_place_to_set(self):
+        view, _page, _api = TestTitleViewFilmWatchDate()._build([])
+        assert self._chips(view) == []
+
+    def test_no_chip_from_a_server_without_places(self):
+        view, _page, _api = TestTitleViewFilmWatchDate()._build([TestTitleViewFilmWatchDate.EVENT])
+        assert self._chips(view) == []
+
+    def test_a_choice_is_saved_for_the_film(self):
+        view, page, api = TestTitleViewFilmWatchDate()._build([self.EVENT])
+        page.run_task = lambda fn, *a, **k: asyncio.run(fn(*a, **k))
+        api.streaming_providers.return_value = []
+        api.list_rewatch_events.return_value = [{**self.EVENT, "place": "file"}]
+        self._chips(view)[0].on_click(None)
+        file_choice = next(
+            c for c in _all_controls(_body(view)) if isinstance(c, ft.Container) and c.data == WatchPlaceKey("file")
+        )
+        file_choice.on_click(None)
+        api.set_watch_place.assert_called_once_with(42, WatchPlaceKey("file"))
+        assert self._chips(view)[0].content.controls[1].value == "File"

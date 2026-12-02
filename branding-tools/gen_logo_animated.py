@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:42:12.832656
-Revised: 2026/07/21 09:51:25.489160
+Revised: 2026/12/02 15:12:42.715697
 
 Generates an animated (spinning) version of the Renar spiral mark.
 
@@ -69,7 +69,7 @@ def main():
         with tempfile.TemporaryDirectory() as frames_dir:
             render_frames(frames_dir, mark, ring, dot, bg)
             assemble(frames_dir, OUT, name, transparent)
-        print(f"wrote {name}.*")
+        sys.stdout.write(f"wrote {name}.*\n")
 
 
 if __name__ == "__main__":

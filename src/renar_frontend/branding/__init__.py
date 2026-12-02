@@ -2,21 +2,38 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/11/25 09:21:17.647454
+Revised: 2026/12/01 11:00:37.389830
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
 """
+# File-size reason: over 500 lines until the split by concern planned in BACKLOG.md B45 lands.
 
 import base64
 import logging
 import struct
 import weakref
+from enum import Enum
 from pathlib import Path
 
 _log = logging.getLogger(__name__)
 
 _ASSETS = Path(__file__).parent.parent / "assets"
+
+
+class Look(Enum):
+    """The two looks a logo and its frames come in: the one for a dark page and the one for a light page."""
+
+    DARK = "dark"
+    LIGHT = "light"
+
+
+def page_look(page) -> Look:
+    """The look `page` shows: the light one for a light theme, else the dark one."""
+    import flet as ft
+
+    return Look.LIGHT if page.theme_mode == ft.ThemeMode.LIGHT else Look.DARK
+
 
 # Image.src is a plain data URI that Flet never re-resolves on page.update()
 # the way theme-color tokens (ft.Colors.PRIMARY, ...) are, so a logo built
@@ -24,6 +41,10 @@ _ASSETS = Path(__file__).parent.parent / "assets"
 # flips it explicitly. Track every mounted logo per page (weakly, so views
 # popped off page.views don't leak) and let apply_theme() re-point them.
 _page_logos: weakref.WeakKeyDictionary[object, weakref.WeakSet] = weakref.WeakKeyDictionary()
+
+# The same for every interactive mark (drawing_logo, home_button): registered when it mounts, given the new look's
+# image and frames by look_changed() on a theme switch.
+_page_marks: weakref.WeakKeyDictionary[object, weakref.WeakSet] = weakref.WeakKeyDictionary()
 
 
 def _mounted_page(control) -> object | None:
@@ -129,10 +150,26 @@ def draw_frames_for(page) -> list[tuple[str, int]] | None:
 
 def _frames_in_look(dark_set: str, page):
     """`dark_set` or its light counterpart, loading only the one shown."""
-    import flet as ft
+    return _look_frames(dark_set, page_look(page) if page is not None else Look.DARK)
 
-    on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
-    return (_frames(f"{dark_set}_LIGHT") if on_light else None) or _frames(dark_set)
+
+def _look_frames(dark_set: str, look: Look):
+    """`dark_set` or its light counterpart for `look`, loading only that one."""
+    return (_frames(f"{dark_set}_LIGHT") if look is Look.LIGHT else None) or _frames(dark_set)
+
+
+def _look_loaded(look: Look) -> bool:
+    """True once the look's draw and spin frame sets are in memory, so a theme switch can show them without reading
+    the disk on the UI loop."""
+    suffix = "_LIGHT" if look is Look.LIGHT else ""
+    return f"DRAW_LOGO_FRAMES{suffix}" in globals() and f"SPIN_LOGO_FRAMES{suffix}" in globals()
+
+
+def mark_look(look: Look) -> tuple[str | None, list | None, list | None]:
+    """(resting image, draw frames, spin frames) of the interactive mark in one look. The one choice drawing_logo
+    and a theme switch both make, so a switched mark shows exactly what a cold start would."""
+    b64 = (LOGO_LIGHT_B64 if look is Look.LIGHT else LOGO_B64) or LOGO_B64
+    return b64, _look_frames("DRAW_LOGO_FRAMES", look), _look_frames("SPIN_LOGO_FRAMES", look)
 
 
 def load_frame_sets(names: tuple[str, ...]) -> None:
@@ -182,12 +219,40 @@ def logo(size: int, page=None) -> object:
     return ft.Icon(ft.Icons.PLAY_CIRCLE, size=size)
 
 
+def follow_theme(page, control, pick, attr: str = "src") -> None:
+    """Keep `control.<attr>` in step with the theme: after every theme change
+    (sync_logo_theme) it is set to `pick(page)`. For pictures that depend on
+    the theme's brightness but aren't the app's PNG logos (the Breren mark in
+    Profile → About), and for a view's background (`attr="bgcolor"`). A pick
+    that returns None leaves the control as it is."""
+    control._theme_pick = pick
+    control._theme_attr = attr
+    followers = getattr(page, "_theme_followers", None)
+    if followers is None:
+        followers = page._theme_followers = weakref.WeakSet()
+    followers.add(control)
+
+
+def _refresh_followers(page) -> None:
+    for control in list(getattr(page, "_theme_followers", ())):
+        value = control._theme_pick(page)
+        if value is not None:
+            setattr(control, getattr(control, "_theme_attr", "src"), value)
+
+
+def _refresh_marks(page) -> None:
+    for mark in list(_page_marks.get(page, ())):
+        mark.look_changed(page_look(page))
+
+
 def sync_logo_theme(page) -> None:
     """Re-point every logo mounted on `page` at the light/dark PNG matching
     its current theme_mode. Call after changing page.theme_mode so logos
     built under the previous theme don't keep showing the wrong variant."""
     import flet as ft
 
+    _refresh_followers(page)
+    _refresh_marks(page)
     logos = _page_logos.get(page)
     if not logos:
         return
@@ -199,134 +264,12 @@ def sync_logo_theme(page) -> None:
         img.src = b64
 
 
-def interactive_mark(
-    b64: str | None, draw_frames, spin_frames, size: int, *, auto_draw: bool = False, on_tap=None
-) -> object:
-    """Tap replays the self-drawing reveal; double-tap spins the mark one
-    full turn. Until the first reveal the plain static mark (`b64`) shows;
-    a reveal ends holding its last frame, which draws the same mark.
+def interactive_mark(look: object, size: int, options: object | None = None) -> object:
+    """Self-drawing, tap-to-replay, double-tap-to-spin mark for `look` (see branding.mark_gesture.InteractiveMark).
+    Loaded lazily: the gesture module imports flet at import time, and this package does not."""
+    from branding.mark_gesture import MarkOptions, build_interactive_mark
 
-    `on_tap`, when given, fires alongside every tap (e.g. `home_button`'s
-    navigation) — the draw reveal is the tap's visual feedback, not a
-    separate ripple layered on top of it.
-
-    The reveal is real raster content change (spiral tracing out frame by
-    frame) so it has to be server-driven, one `img.src` swap per frame. The
-    spin isn't: the ring layer is a plain circle, rotation-invariant, so
-    turning the *whole* mark 360 degrees looks identical to the old
-    approach of only rotating the mark+dot across 24 discrete frames — but
-    a client-side `rotate` transform gets Flutter to interpolate the turn
-    at its own frame rate instead of us pushing ~10 src swaps/sec over the
-    socket and having the animation stutter on every round trip that misses
-    its slot. So spin uses `animate_rotation`, draw still steps frames.
-
-    A `_playing` guard (shared by both gestures) drops a tap mid-spin or a
-    double-tap mid-reveal rather than queueing or overlapping it with the
-    one in flight. `gapless_playback` keeps the previous draw frame on
-    screen while the next decodes, so a src swap never blanks the image for
-    a beat (a visible flicker at ~30 updates/sec).
-
-    Pass `auto_draw=True` to play the reveal once on mount (login/register's
-    splash use) instead of waiting for a first tap (about page's preview
-    tiles, which start on the plain static mark).
-
-    Shared by `drawing_logo` (theme-aware: picks light/dark frames itself)
-    and about_view's light/dark mark previews (explicit b64/frames per fixed
-    ground) — same gesture plumbing, different frame source.
-    """
-    import asyncio
-    import math
-
-    import flet as ft
-
-    if not b64:
-        return ft.GestureDetector(
-            content=ft.Icon(ft.Icons.PLAY_CIRCLE, size=size), on_tap=on_tap, mouse_cursor=ft.MouseCursor.CLICK
-        )
-
-    # Matches the total runtime of the old 24-frame/100ms spin sequence, so
-    # the turn still takes as long as it used to — only the smoothness
-    # changes, not the pacing.
-    spin_ms = sum(duration for _, duration in spin_frames) if spin_frames else 0
-
-    img = ft.Image(src=b64, width=size, height=size, fit=ft.BoxFit.CONTAIN, gapless_playback=True)
-    spin_host = ft.Container(
-        content=img,
-        width=size,
-        height=size,
-        alignment=ft.Alignment.CENTER,
-        rotate=0.0,
-        animate_rotation=ft.Animation(spin_ms or 1, ft.AnimationCurve.EASE_IN_OUT),
-    )
-
-    class _InteractiveMark(ft.GestureDetector):
-        _generation = 0
-        _playing = False
-        _spin_angle = 0.0
-
-        def did_mount(self):
-            if auto_draw:
-                self._start_draw()
-
-        async def _play_draw(self, generation: int) -> None:
-            self._playing = True
-            try:
-                last = len(draw_frames) - 1
-                for i, (src, duration_ms) in enumerate(draw_frames):
-                    if generation != self._generation or _mounted_page(self) is None:
-                        return  # superseded by a newer gesture, or unmounted mid-reveal
-                    img.src = src
-                    try:
-                        img.update()
-                    except RuntimeError:
-                        return  # session torn down mid-reveal, before will_unmount ran
-                    if i == last:
-                        return
-                    await asyncio.sleep(duration_ms / 1000)
-            finally:
-                if generation == self._generation:
-                    self._playing = False
-
-        def _start_draw(self) -> None:
-            page = _mounted_page(self)
-            if self._playing or not draw_frames or page is None:
-                return
-            self._generation += 1
-            page.run_task(self._play_draw, self._generation)
-
-        def draw(self, e: object | None = None) -> None:
-            # A real tap: fire the caller's own handler (e.g. home_button's
-            # navigate) alongside the reveal. did_mount's auto-play calls
-            # _start_draw directly instead of this — it isn't a tap, so it
-            # must not re-fire on_tap (home_button's navigate would loop:
-            # mount -> navigate("/home") -> remount -> navigate again).
-            if on_tap is not None:
-                on_tap(e)
-            self._start_draw()
-
-        def spin(self, e: object | None = None) -> None:
-            if self._playing or not spin_frames or _mounted_page(self) is None:
-                return
-            self._playing = True
-            self._spin_angle += 2 * math.pi
-            spin_host.rotate = ft.Rotate(self._spin_angle)
-            spin_host.update()
-
-        def _spin_done(self, e: object | None = None) -> None:
-            self._playing = False
-
-    mark = _InteractiveMark(
-        content=spin_host,
-        on_tap=lambda e: e.control.draw(),
-        # Wiring on_double_tap at all makes Flutter hold every single tap for
-        # the double-tap timeout before firing it, waiting to see if a second
-        # tap follows — worth it where spin is actually reachable, but for
-        # home_button (no spin_frames) that would just delay navigation.
-        on_double_tap=(lambda e: e.control.spin()) if spin_frames else None,
-        mouse_cursor=ft.MouseCursor.CLICK,
-    )
-    spin_host.on_animation_end = mark._spin_done
-    return mark
+    return build_interactive_mark(look, size, options or MarkOptions())
 
 
 def drawing_logo(size: int, page=None) -> object:
@@ -346,15 +289,15 @@ def drawing_logo(size: int, page=None) -> object:
     """
     import flet as ft
 
-    on_light = page is not None and page.theme_mode == ft.ThemeMode.LIGHT
-    draw_frames = draw_frames_for(page)
-    spin_frames = _frames_in_look("SPIN_LOGO_FRAMES", page)
+    from branding.mark_gesture import MarkLook, MarkOptions
+
+    look = page_look(page) if page is not None else Look.DARK
+    b64, draw_frames, spin_frames = mark_look(look)
     if not draw_frames:
         return logo(size, page=page)
-    b64 = (LOGO_LIGHT_B64 if on_light else LOGO_B64) or LOGO_B64
 
     return ft.Container(
-        content=interactive_mark(b64, draw_frames, spin_frames, size, auto_draw=True),
+        content=interactive_mark(MarkLook(b64, draw_frames, spin_frames, look), size, MarkOptions(auto_draw=True)),
         width=size,
         height=size,
         border_radius=size // 2,
@@ -591,6 +534,12 @@ def avatar(user: dict, radius: int, api=None) -> object:
         border_radius=radius * 2,
         shadow=_ring_halo() if needs_halo(ring) else None,
     )
+
+
+def edge_halo():
+    """The hairline glow `_ring_halo` draws, for any tile that could lose its
+    edge on the surface (a streaming service's logo)."""
+    return _ring_halo()
 
 
 def _ring_halo():

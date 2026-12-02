@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:57.902260
-Revised: 2026/11/10 09:48:06.159622
+Revised: 2026/11/30 22:27:50.147703
 
 Shared test setup: the app uses flat imports (`from i18n import tr`) with
 src/renar_frontend on the path — mirror that here.
@@ -52,3 +52,14 @@ class OverlapProbe:
 @pytest.fixture
 def overlap() -> OverlapProbe:
     return OverlapProbe()
+
+
+@pytest.fixture
+def trust_test_key(monkeypatch):
+    """Trust only the throwaway test key (tests_support_signing.py) in place
+    of the built-in release keys while a test runs."""
+    from tests_support_signing import TEST_KEY  # noqa: PLC0415 -- needs SRC on sys.path, set above
+
+    import update_signature  # noqa: PLC0415 -- flat app module, importable once SRC is on sys.path
+
+    monkeypatch.setattr(update_signature, "RELEASE_KEYS", (TEST_KEY,))

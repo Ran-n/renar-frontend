@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/07/09 08:00:53.945793 )
-[//]: # (+ Revised: 	2026/11/28 20:09:40.095150 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/07/09 08:00:53.945793
++ Revised: 	2026/12/02 15:13:25.324692
+-->
 
 # Changelog
 
@@ -11,6 +11,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+
+- See and change when you watched something
+- Say where you watched something
+
+### Changed
+
+- App updates are installed only when they carry the project's release signature
+- Older comments, notifications, feed entries and profile titles load as you scroll
+- The app starts without waiting for the HTTPS certificates to load
+- The library keeps loading when the server gives smaller pages than asked for
+- A notice about new legal texts shows a gavel and opens the Terms when tapped
+- Updated the libraries the app is built on (httpx 0.29, uvicorn 0.55, cryptography 51)
+
+### Fixed
+
+- Stats and the diary follow your local time
+- Web: the server no longer keeps memory of visitors who left
+- Android: the start-up screen shows Renar's look again (Flet 1.1's named boot screen replaces the build-time patches)
+- Web: a closed browser tab releases its connections, cached results and events stream at once; a closed desktop window cancels a running update download
+- Web: a closed browser tab's session is released after 5 minutes instead of an hour (`FLET_SESSION_TIMEOUT` overrides it)
+- Web: an error in one visitor's connection no longer pauses the app for the others
+- Android builds carry a build number that rises with every version
+- Web: an empty `FLET_SESSION_TIMEOUT` in `.env` keeps the 5-minute default; `.env.example` now lists it
 
 ## [0.26.0] - 2026-11-28
 

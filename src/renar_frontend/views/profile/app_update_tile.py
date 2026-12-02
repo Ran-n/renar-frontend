@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:54.420211
-Revised: 2026/11/22 01:52:34.155139
+Revised: 2026/11/30 08:43:39.930256
 
 Profile → About "App version" tile: shows the running version, and on a
 sideloaded Android build with a newer release published, "0.22.0 · 0.23.0
@@ -14,7 +14,8 @@ module only renders its state).
 import flet as ft
 
 import app_update
-from api_client import frontend_version
+from api_client import build_channel, build_identifier, frontend_version
+from licenses import build_label
 from views.ui import loading_row
 from views.update_actions import downloading_text, is_downloading, run_install, update_tap_handler
 
@@ -23,18 +24,23 @@ __all__ = ["app_version_tile", "run_install"]
 
 def app_version_tile(page: ft.Page, view_ref: dict, notify, _) -> ft.ListTile:
     """`view_ref["view"]` is filled in by the caller once its View exists, so
-    the progress listener can drop itself when that View is left."""
+    the progress listener can drop itself when that View is left. The title is
+    the app's name; the subtitle reads "version · build · channel" (for example
+    "0.22.0 · build 1a2b3c4 · Sideloaded APK") until an update is offered."""
     current = frontend_version()
+    label = _("{version} · build {build} · {channel}").format(
+        version=current, build=build_identifier(), channel=build_label(build_channel(), _)
+    )
     ctl = app_update.controller()
-    subtitle = ft.Text(current, size=12, color=ft.Colors.ON_SURFACE_VARIANT)
-    tile = ft.ListTile(leading=ft.Icon(ft.Icons.PHONE_ANDROID), title=ft.Text(_("App version")), subtitle=subtitle)
+    subtitle = ft.Text(label, size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+    tile = ft.ListTile(leading=ft.Icon(ft.Icons.PHONE_ANDROID), title=ft.Text("Renar"), subtitle=subtitle)
     if ctl is None:
         return tile
     on_update_click = update_tap_handler(page, ctl, notify, _)
 
     def render(snap: app_update.Snapshot) -> None:
         if snap.release is None:
-            subtitle.value, tile.trailing = current, None
+            subtitle.value, tile.trailing = label, None
             return
         latest = snap.release["version"]
         if is_downloading(snap):

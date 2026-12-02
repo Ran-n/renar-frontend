@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.657860
-Revised: 2026/11/25 11:34:49.231112
+Revised: 2026/11/29 22:29:48.039379
 
 Tests for views/file_intake.py: picking a file on every platform, and what a
 forged upload event can't do.
@@ -165,7 +165,7 @@ class TestDirectRead:
         mine.write_bytes(b"mine")
         assert h.pick(path=str(mine), name="mine.zip") is True
         assert h.got == [(b"mine", "mine.zip")]
-        assert len(h.page.threaded) == 1
+        assert [fn.__name__ for fn in h.page.threaded].count("_deliver") == 1
         assert mine.exists()
 
     def test_an_unreadable_path_says_so(self, h, tmp_path):

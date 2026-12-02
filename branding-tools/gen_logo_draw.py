@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:41:57.117605
-Revised: 2026/07/21 09:51:25.613935
+Revised: 2026/12/02 15:12:42.767640
 
 Generates a "hand-drawn" reveal of the Renar spiral mark: the two orbit
 rings are on screen from frame one, the central dot pops in, then the line
@@ -23,8 +23,6 @@ import shutil
 import sys
 import tempfile
 
-from PIL import Image, ImageDraw
-
 from gen_logo import (
     DOT,
     DOT_LIGHT,
@@ -41,6 +39,7 @@ from gen_logo import (
     smoothstep,
 )
 from logo_video import FPS, assemble
+from PIL import Image, ImageDraw
 
 OUT = os.path.join(os.path.dirname(__file__), "logo_out", "animated")
 os.makedirs(OUT, exist_ok=True)
@@ -168,7 +167,7 @@ def main():
         with tempfile.TemporaryDirectory() as frames_dir:
             render_frames(frames_dir, mark, ring, dot, bg)
             assemble(frames_dir, OUT, name, transparent)
-        print(f"wrote {name}.*")
+        sys.stdout.write(f"wrote {name}.*\n")
 
 
 if __name__ == "__main__":

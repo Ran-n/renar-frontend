@@ -2,12 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/20 00:00:00.000000
-Revised: 2026/11/22 01:52:34.392866
+Revised: 2026/11/30 03:36:22.844750
 
 Legal view: third-party data attribution and links to our policies —
 split out of about_view.py so the brand story isn't sharing a screen
 with compliance boilerplate.
 """
+# File-size reason: functions over the clean-code limits (`legal_view`) until the split planned in BACKLOG.md
+# B37 lands.
 
 import base64
 import logging

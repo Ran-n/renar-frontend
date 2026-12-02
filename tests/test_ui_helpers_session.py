@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:22:13.275039
-Revised: 2026/11/25 09:23:42.924369
+Revised: 2026/11/30 08:44:14.896258
 
 Tests for views/ui.py: ended sessions, double taps, labels of icon controls.
 """
@@ -154,3 +154,26 @@ class TestHomeButton:
         with patch.object(branding, "_frames", side_effect=lambda name: loaded.append(name) or [("src", 1)]):
             ui.home_button(SimpleNamespace(theme_mode=ft.ThemeMode.DARK, navigate=MagicMock()))
         assert loaded == ["DRAW_LOGO_FRAMES"]
+
+    def test_the_mark_takes_the_look_of_the_page(self):
+        page = SimpleNamespace(theme_mode=ft.ThemeMode.LIGHT, navigate=MagicMock())
+        with (
+            patch.object(branding, "_frames", return_value=[("src", 1)]),
+            patch.object(branding, "LOGO_B64", "dark-img"),
+            patch.object(branding, "LOGO_LIGHT_B64", "light-img"),
+        ):
+            mark = ui.home_button(page).content
+        assert mark._look is branding.Look.LIGHT
+        assert mark.content.content.src == "light-img"
+
+    def test_a_switch_to_the_look_it_already_shows_leaves_the_mark_alone(self):
+        page = SimpleNamespace(theme_mode=ft.ThemeMode.LIGHT, navigate=MagicMock())
+        with (
+            patch.object(branding, "_frames", return_value=[("src", 1)]),
+            patch.object(branding, "LOGO_B64", "dark-img"),
+            patch.object(branding, "LOGO_LIGHT_B64", "light-img"),
+        ):
+            mark = ui.home_button(page).content
+        with patch.object(mark, "set_look") as set_look:
+            mark.look_changed(branding.Look.LIGHT)
+        set_look.assert_not_called()

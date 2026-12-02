@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:24:17.533644
-Revised: 2026/11/15 17:59:40.491089
+Revised: 2026/12/01 14:18:13.439303
 
 E2E coverage for the four Stats drill-down pages (Activity, Most watched
 shows, Ratings, Genres), driving the real Flet web renderer with Playwright
@@ -93,7 +93,9 @@ def _seed_stats_data(api_client) -> None:
         "status": "watching",
         "genres": ["Sci-Fi"],
     })
-    api_client._request("POST", f"/media/{show['id']}/episodes/bulk", json={"season": 1, "episodes": [1, 2, 3]})
+    # one at a time: the backend leaves watches marked in bulk out of activity
+    for episode in (1, 2, 3):
+        api_client._request("PUT", f"/media/{show['id']}/episodes/1/{episode}", json={"watched": True})
 
 
 def _login_and_scroll_to_stats_tiles(page, live_web, username):
@@ -178,3 +180,44 @@ def test_genres_drilldown_lists_seeded_genre_chips(page, live_web, live_backend,
     # a given pixel) changes from run to run.
     row = [_pixel(page, x, 89) for x in range(24, 140, 4)]
     assert GENRE_CHIP_FILL in row, "expected a genre chip, not the empty page background"
+
+
+def test_the_web_app_sends_no_clock(page, live_web, live_backend, api_client):
+    """Item 51: the web app runs in the web server's process, whose clock isn't
+    the visitor's, so it sends no X-UTC-Offset. A rewatch logged in the browser
+    is stored without an offset; one sent with the header would carry the web
+    server's. Stats need a watch to count, and this is the one write a film page
+    makes with a single tap: Library card (224,490), then Rewatch (309,357)."""
+    username = register_and_login(api_client, live_backend)
+    film = api_client.create_media({
+        "media_type": "film",
+        "title": f"Clockless {uuid.uuid4().hex[:8]}",
+        "status": "completed",
+    })
+
+    _login_and_open_first_title(page, live_web, username)
+    page.mouse.click(309, 357)  # Rewatch
+    page.wait_for_timeout(2000)
+
+    events = api_client.list_rewatch_events(film["id"])
+    rewatches = [e for e in events if not e["is_initial"]]
+    assert len(rewatches) == 1, f"expected the browser's rewatch to be recorded, got {events!r}"
+    assert "utc_offset_minutes" in rewatches[0]
+    assert rewatches[0]["utc_offset_minutes"] is None, "the web app sent the web server's clock"
+
+
+def _login_and_open_first_title(page, live_web, username):
+    page.goto(live_web)
+    page.wait_for_selector("flt-glass-pane", state="attached", timeout=20000)
+    page.wait_for_function("document.title === 'Renar'", timeout=20000)
+    page.wait_for_timeout(1500)
+    _fill(page, 639, 423, username)
+    _fill(page, 639, 481, TEST_PASSWORD)
+    page.mouse.click(639, 559)  # Log in
+    page.wait_for_timeout(2000)
+    page.mouse.click(52, 628)  # Skip welcome tour
+    page.wait_for_timeout(1000)
+    page.mouse.click(128, 745)  # bottom nav: Library
+    page.wait_for_timeout(2500)
+    page.mouse.click(224, 490)  # the only card
+    page.wait_for_timeout(2500)

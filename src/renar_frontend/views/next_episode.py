@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.139747
-Revised: 2026/11/25 11:34:49.127166
+Revised: 2026/11/30 08:43:37.937328
 
 "Mark the next episode watched", as Home's card and the library's menu do it
 without opening the show.
@@ -14,6 +14,7 @@ by hand, which the server's recount doesn't know, finishes an ended show here.
 """
 
 from api_client import ApiClient
+from api_params import EpisodeKey, EpisodeWrite
 from media_labels import SHOW_ENDED_STATUSES
 
 
@@ -22,7 +23,7 @@ def mark_next_episode_watched(api: ApiClient, item: dict) -> dict:
     season, episode = item.get("next_season"), item.get("next_episode")
     if season is None or episode is None:
         return api.update_media(item["id"], _counted_by_hand(item))
-    summary = api.set_episode(item["id"], season, episode, watched=True)
+    summary = api.set_episode(EpisodeKey(item["id"], season, episode), EpisodeWrite(watched=True))
     changes = _kept_progress(item, summary)
     return api.update_media(item["id"], changes) if changes else api.get_media(item["id"])
 

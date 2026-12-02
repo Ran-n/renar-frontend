@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/11/28 18:17:33.550835
+Revised: 2026/11/30 08:43:59.468453
 
 Tests for views/auth/auth_views.py.
 
@@ -12,6 +12,7 @@ complete_login (all navigation branches), login_view (do_login paths,
 field wiring, registration-visibility loading), and register_view
 (load_registration_status paths, do_register paths, back button).
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
 from types import SimpleNamespace
@@ -19,11 +20,13 @@ from unittest.mock import MagicMock
 
 import flet as ft
 import flet_secure_storage as fss
+import httpx
 import pytest
 from tests_support_account import Question
 from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
+from api_params import ProfileUpdate
 from views.auth.auth_views import (
     _language_selector,
     _save_draft,
@@ -54,6 +57,7 @@ class FakePage:
         self.navigate = lambda route: None
         self.show_dialog = lambda d: None
         self.push_route = lambda route: None
+        self.route = "/register"
         self._auth_draft = {}
         self.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None, get=lambda *a, **k: None))
 
@@ -408,7 +412,7 @@ class TestCompleteLogin:
             "show_original_titles": False,
         }
         asyncio.run(complete_login(page, api))
-        api.update_profile.assert_called_with(language="es")
+        api.update_profile.assert_called_with(ProfileUpdate(language="es"))
 
     def test_language_sync_exception_still_navigates(self, monkeypatch):
         navigated = []
@@ -639,7 +643,7 @@ class TestLoginView:
         page = FakePage()
         page.run_task = lambda fn, *a, **k: None
         api = make_api()
-        api.login.side_effect = RuntimeError("network down")
+        api.login.side_effect = httpx.ConnectError("network down")
         view = login_view(page, api)
         self._get_username(view).value = "alice"
         self._get_password(view).value = "pw"
@@ -652,7 +656,7 @@ class TestLoginView:
         page = FakePage()
         page.run_task = lambda fn, *a, **k: None
         api = make_api()
-        api.login.side_effect = RuntimeError("network down")
+        api.login.side_effect = httpx.ConnectError("network down")
         view = login_view(page, api)
         server_field = self._get_form(view).controls[6]
         server_field.visible = True
@@ -910,7 +914,7 @@ class TestRegisterView:
         page = FakePage()
         page.run_task = lambda fn, *a, **k: None
         api = make_api()
-        api.register.side_effect = RuntimeError("network down")
+        api.register.side_effect = httpx.ConnectError("network down")
         view = register_view(page, api)
         self._get_username(view).value = "alice"
         self._get_email(view).value = "a@example.com"
@@ -1054,7 +1058,7 @@ class TestRegisterView:
         self._get_password(view).value = "password1"
         self._tick(view)
         asyncio.run(self._get_register_button(view).on_click(None))
-        assert api.register.call_args.args[-1] is True
+        assert api.register.call_args.args[0].accepts_terms is True
 
     def test_consent_is_not_saved_in_the_draft(self):
         page = FakePage()
@@ -1100,3 +1104,22 @@ def test_signed_out_screens_keep_clear_of_the_system_bars(build):
     assert isinstance(safe, ft.SafeArea)
     assert safe.expand is True and safe.content.expand is True
     assert safe.avoid_intrusions_top and safe.avoid_intrusions_bottom
+
+
+class TestSignedOutViewBackground:
+    """Sign in and create account paint the Gruvbox tonal surface of the look on screen, the same on a cold start and
+    after a switch (item 41)."""
+
+    def _page(self, mode):
+        page = FakePage()
+        page.run_task = lambda fn, *a, **k: None
+        page.theme_mode = mode
+        return page
+
+    def test_login_view_paints_the_dark_tonal_surface(self):
+        view = login_view(self._page(ft.ThemeMode.DARK), make_api())
+        assert view.bgcolor == "#17130b"
+
+    def test_register_view_paints_the_light_tonal_surface(self):
+        view = register_view(self._page(ft.ThemeMode.LIGHT), make_api())
+        assert view.bgcolor == "#fff8f4"

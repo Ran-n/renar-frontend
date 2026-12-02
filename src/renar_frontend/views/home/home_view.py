@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/11/25 11:34:46.635380
+Revised: 2026/11/30 08:43:36.358879
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -10,20 +10,37 @@ in-progress title, plus a short list of everything else in progress.
 Browsing/filtering the whole catalog is Library's job, not this screen's —
 Home has no search, type tabs, or status chips on purpose.
 """
+# File-size reason: over 500 lines until its split, planned in BACKLOG.md B38, lands.
 
 import logging
 import threading
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure, submit_all
+from api_client import ApiClient, ApiError, submit_all
+from api_params import MediaQuery
 from branding import needs_halo
-from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, DEFAULT_PROGRESS_STYLE, accents, format_episode_label
+from branding.themes import (
+    DEFAULT_EPISODE_LABEL_STYLE,
+    DEFAULT_PROGRESS_STYLE,
+    accents,
+    contrast_on,
+    format_episode_label,
+)
 from i18n import tr
 from media_labels import TYPE_ICONS
 from views.nav import build_home_bottom_bar
 from views.next_episode import is_caught_up, mark_next_episode_watched
-from views.ui import halo_style, handle_401, home_button, loading_row, make_notifier, poster_image, run_action
+from views.ui import (
+    api_error_message,
+    halo_style,
+    handle_401,
+    home_button,
+    loading_row,
+    make_notifier,
+    poster_image,
+    run_action,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -363,7 +380,7 @@ def render_hero_card(
                                     _("CONTINUE"),
                                     size=10,
                                     weight=ft.FontWeight.W_800,
-                                    color=ft.Colors.BLACK,
+                                    color=contrast_on(status_color),
                                 ),
                                 bgcolor=status_color,
                                 border_radius=999,
@@ -404,12 +421,12 @@ def render_hero_card(
                                     ft.Container(
                                         content=ft.Row(
                                             [
-                                                ft.Icon(ft.Icons.CHECK, size=14, color=ft.Colors.BLACK),
+                                                ft.Icon(ft.Icons.CHECK, size=14, color=contrast_on(status_color)),
                                                 ft.Text(
                                                     watch_label,
                                                     size=12,
                                                     weight=ft.FontWeight.W_800,
-                                                    color=ft.Colors.BLACK,
+                                                    color=contrast_on(status_color),
                                                 ),
                                             ],
                                             spacing=6,
@@ -699,7 +716,9 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         if _first_paint_kicked[0]:
             return
         _first_paint_kicked[0] = True
-        threading.Timer(0.4, lambda: page.run_thread(page.update)).start()
+        timer = threading.Timer(0.4, lambda: page.run_thread(page.update))
+        timer.daemon = True  # never holds the app open on quit
+        timer.start()
 
     def render(items: list[dict]) -> None:
         last_items[:] = items
@@ -772,22 +791,30 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
     # refresh() below used to just give up — the spinner stays up forever
     # until the user notices and manually navigates away and back. Retried
     # a few times with backoff instead, same shape as
-    # events_stream.py's reconnect loop; a no-op once something has rendered (`loaded[0]`)
-    # or the user has left this screen.
+    # events_stream.py's reconnect loop. The check runs again when each timer
+    # fires, not only when it is scheduled: a retry that comes due after
+    # something rendered or after the user left this screen does nothing.
     _RETRY_BACKOFFS_S = (2.0, 5.0, 10.0)
     _retry = {"attempt": 0}
+
+    def _retry_wanted() -> bool:
+        return not loaded[0] and api.token is not None and page.route == "/home"
+
+    def _fire_retry() -> None:
+        if _retry_wanted():
+            page.run_thread(refresh)
 
     def _retry_if_stuck() -> bool:
         """True if another attempt was scheduled — callers use this to know
         whether giving up here should also repaint an error state, or leave
         that to the retry that's still coming."""
-        if loaded[0] or api.token is None or page.route != "/home":
+        if not _retry_wanted():
             return False
         attempt = _retry["attempt"]
         if attempt >= len(_RETRY_BACKOFFS_S):
             return False
         _retry["attempt"] = attempt + 1
-        timer = threading.Timer(_RETRY_BACKOFFS_S[attempt], lambda: page.run_thread(refresh))
+        timer = threading.Timer(_RETRY_BACKOFFS_S[attempt], _fire_retry)
         timer.daemon = True  # a pending retry must never hold the app open on quit
         timer.start()
         return True
@@ -811,7 +838,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
             # independent calls: one round trip, not two
             me_future, items_future = submit_all(
                 api.me,
-                lambda: api.list_media(status_filter="watching", order_by="last_watched", limit=_MAX_FETCH),
+                lambda: api.list_media(MediaQuery(status_filter="watching", order_by="last_watched", limit=_MAX_FETCH)),
             )
             user = me_future.result()
             fresh_hero = bool(user.get("home_hero_enabled", True))
@@ -830,26 +857,18 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
             # screen, hero off) — how many of these actually show is decided
             # per-render by _visible_row_count, not by what's fetched here.
             items = items_future.result()
-        except ApiError as err:
-            if handle_401(page, api, err):
+        except Exception as err:
+            if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
             retrying = _retry_if_stuck()
             if cached is None:
-                notify(err.detail, error=True)
+                message = api_error_message(err, _)
+                notify(message, error=True)
                 # retry budget exhausted with nothing ever painted — leaving
                 # `body` on the spinner here means it stays that way forever,
                 # since nothing else will repaint this screen on its own
                 if not retrying:
-                    body.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
-                    page.update()
-            return
-        except Exception:
-            log_api_failure(_log, "could not load home")
-            retrying = _retry_if_stuck()
-            if cached is None:
-                notify(_("Cannot reach server"), error=True)
-                if not retrying:  # see the ApiError branch above
-                    body.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+                    body.controls = [ft.Text(message, color=ft.Colors.ERROR)]
                     page.update()
             return
         _retry["attempt"] = 0
@@ -883,7 +902,14 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
     # calls poster_image() per row, which does a synchronous disk-cache stat
     # per poster — inline on the resize/rotate event thread that would jank
     # the gesture itself, especially on a rapid window drag.
-    page.on_resize = lambda e: page.run_thread(render, last_items) if loaded[0] else None
+    def _on_resize(e) -> None:
+        if page.route != "/home":  # left this screen: drop the handler instead of repainting it
+            page.on_resize = None
+            return
+        if loaded[0]:
+            page.run_thread(render, last_items)
+
+    page.on_resize = _on_resize
 
     body.controls = [loading_row(page)]
     page.run_thread(refresh)

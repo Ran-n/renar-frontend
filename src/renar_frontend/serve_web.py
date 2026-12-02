@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.653291
-Revised: 2026/11/25 13:49:55.631539
+Revised: 2026/12/02 14:40:43.782997
 
 Runs the frontend as a FastAPI/uvicorn web server directly, instead of
 `flet run --web` shelling out to the Flet CLI's own web-server subprocess.
@@ -35,6 +35,7 @@ load_dotenv(find_dotenv(usecwd=True))
 _PACKAGE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(_PACKAGE_DIR))
 
+import async_logging  # noqa: E402
 from anti_abuse import AbuseGuardMiddleware  # noqa: E402
 from launcher import DEFAULT_PORT  # noqa: E402
 
@@ -59,16 +60,26 @@ class CrossOriginIsolationMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# How long a closed tab's Flet session is kept, for a reconnect after a network drop, before Flet evicts it with its
+# page and controls. Flet's own default is an hour, during which every closed tab kept its controls in memory (see
+# design-decisions.md, "Web server memory per visitor"). An operator's FLET_SESSION_TIMEOUT wins.
+DISCONNECTED_SESSION_SECONDS = 300
+
+
 def run() -> None:
     # deferred: main.py sets up logging/env/branding on import
+    import session_exit
+
+    import branding
     import prewarm
+    import web_disconnect
     from main import VIEW_MODULES
     from main import main as flet_main
 
-    import branding
-    import web_disconnect
-
     web_disconnect.install()
+    session_exit.track_page_tasks()  # a deleted session cancels the tasks it still runs (see session_exit)
+    if not os.environ.get("FLET_SESSION_TIMEOUT"):  # empty, as .env.example ships it, counts as unset
+        os.environ["FLET_SESSION_TIMEOUT"] = str(DISCONNECTED_SESSION_SECONDS)  # read by FletApp when it is made
     port = int(os.environ.get("RENAR_FRONTEND_PORT", DEFAULT_PORT))
     host = os.environ.get("FLET_SERVER_IP", "0.0.0.0")
 
@@ -106,4 +117,17 @@ def run() -> None:
     # Ctrl+C for those sockets to close themselves (they won't, if a tab
     # is just left open), so "INFO: Shutting down" hangs forever instead
     # of exiting.
-    uvicorn.run(app, host=host, port=port, timeout_graceful_shutdown=5)
+    uvicorn.run(app, host=host, port=port, timeout_graceful_shutdown=5, **_uvicorn_logging())
+
+
+def _uvicorn_logging() -> dict:
+    """Uvicorn's logging arguments: none of its own handlers while the app's
+    log is written on its own thread.
+
+    Uvicorn's default config gives its loggers handlers that write on the event
+    loop serving every visitor; a traceback from a closed tab held it for
+    seconds. With ``log_config=None`` its records go up to the root logger,
+    whose only handler queues them for async_logging's thread, so they come
+    out in the app's format and order. Without that thread (``configure()``
+    found handlers already) uvicorn keeps its own logging."""
+    return {"log_config": None} if async_logging.is_running() else {}

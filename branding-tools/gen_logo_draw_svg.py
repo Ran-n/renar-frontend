@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:42:12.574868
-Revised: 2026/07/23 09:55:46.352444
+Revised: 2026/12/02 15:12:42.876086
 
 Generates renar-mark-draw.svg: a scalable, SMIL-animated version of the
 "line drawn from the dot" reveal produced by gen_logo_draw.py.
@@ -17,6 +17,7 @@ draws once the dot has popped in.
 
 import math
 import os
+import sys
 
 from gen_logo import STANDARD, build_geometry
 
@@ -81,4 +82,4 @@ if __name__ == "__main__":
     svg = build_svg()
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(svg)
-    print(f"wrote {OUT}")
+    sys.stdout.write(f"wrote {OUT}\n")

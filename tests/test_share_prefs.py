@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:45.520832
-Revised: 2026/11/14 00:22:45.520832
+Revised: 2026/11/30 08:44:12.922279
 
 Tests for the "my rating on share cards" option: the stored preference and
 the badge choice (share_prefs.py), share_title_card honouring it, the three
@@ -10,6 +10,7 @@ call sites handing over the viewer's own rating, and the Profile switch.
 """
 
 import asyncio
+import dataclasses
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -20,8 +21,9 @@ from hypothesis import strategies as st
 
 import share
 import share_prefs
+import share_title_cards
 from api_client import ApiClient
-from share_prefs import OWN_SOURCE, load_share_own_rating, pick_share_rating, save_share_own_rating
+from share_prefs import OWN_SOURCE, RatingChoice, load_share_rating_choice, pick_share_rating, save_share_rating_choice
 
 
 class _MemoryPrefs:
@@ -49,52 +51,52 @@ def _api(user_id: int | None = 7) -> MagicMock:
 
 class TestPickShareRating:
     def test_default_is_the_aggregate(self):
-        assert pick_share_rating(90, 74, "renar", use_own=False) == (74, "renar")
+        assert pick_share_rating(90, 74, "renar", choice=RatingChoice.APP) == (74, "renar")
 
     def test_own_rating_when_asked_and_rated(self):
-        assert pick_share_rating(90, 74, "renar", use_own=True) == (90, OWN_SOURCE)
+        assert pick_share_rating(90, 74, "renar", choice=RatingChoice.OWN) == (90, OWN_SOURCE)
 
     def test_unrated_falls_back_to_the_aggregate(self):
         """Asking for your own rating on something you haven't rated still
         gives a badge, not an empty one."""
-        assert pick_share_rating(None, 74, "tmdb", use_own=True) == (74, "tmdb")
+        assert pick_share_rating(None, 74, "tmdb", choice=RatingChoice.OWN) == (74, "tmdb")
 
     def test_nothing_at_all_is_an_empty_badge(self):
-        assert pick_share_rating(None, None, None, use_own=True) == (None, None)
+        assert pick_share_rating(None, None, None, choice=RatingChoice.OWN) == (None, None)
 
     def test_own_source_has_no_glyph(self):
         """The viewer's grade carries no Renar/TMDB mark: those mean the
         sources' averages."""
-        import share_image
+        import share_icons
 
-        assert share_image._source_glyph(OWN_SOURCE, 20) is None
+        assert share_icons._source_glyph(OWN_SOURCE, 20) is None
 
     @pytest.mark.property
     @given(
         own=st.one_of(st.none(), st.integers(1, 100)),
         aggregate=st.one_of(st.none(), st.integers(1, 100)),
-        use_own=st.booleans(),
+        choice=st.sampled_from(list(RatingChoice)),
     )
-    def test_never_invents_a_rating(self, own, aggregate, use_own):
-        rating, source = pick_share_rating(own, aggregate, "renar" if aggregate else None, use_own)
+    def test_never_invents_a_rating(self, own, aggregate, choice):
+        rating, source = pick_share_rating(own, aggregate, "renar" if aggregate else None, choice)
         assert rating in (own, aggregate)
         if source == OWN_SOURCE:
-            assert use_own
+            assert choice is RatingChoice.OWN
             assert rating == own
             assert own is not None
 
 
 class TestStorage:
     def test_defaults_to_off(self):
-        assert asyncio.run(load_share_own_rating(_api())) is False
+        assert asyncio.run(load_share_rating_choice(_api())) is RatingChoice.APP
 
     def test_round_trip_per_account(self, memory_prefs):
-        assert asyncio.run(save_share_own_rating(_api(7), True)) is True
+        assert asyncio.run(save_share_rating_choice(_api(7), RatingChoice.OWN)) is True
         assert memory_prefs == {"renar.share.own_rating.7": True}
-        assert asyncio.run(load_share_own_rating(_api(7))) is True
-        assert asyncio.run(load_share_own_rating(_api(8))) is False
-        asyncio.run(save_share_own_rating(_api(7), False))
-        assert asyncio.run(load_share_own_rating(_api(7))) is False
+        assert asyncio.run(load_share_rating_choice(_api(7))) is RatingChoice.OWN
+        assert asyncio.run(load_share_rating_choice(_api(8))) is RatingChoice.APP
+        asyncio.run(save_share_rating_choice(_api(7), RatingChoice.APP))
+        assert asyncio.run(load_share_rating_choice(_api(7))) is RatingChoice.APP
 
     def test_broken_store_is_logged_and_means_off(self, monkeypatch, caplog):
         class _Broken:
@@ -106,8 +108,8 @@ class TestStorage:
 
         monkeypatch.setattr(share_prefs.ft, "SharedPreferences", _Broken)
         with caplog.at_level("WARNING"):
-            assert asyncio.run(load_share_own_rating(_api())) is False
-            assert asyncio.run(save_share_own_rating(_api(), True)) is False
+            assert asyncio.run(load_share_rating_choice(_api())) is RatingChoice.APP
+            assert asyncio.run(save_share_rating_choice(_api(), RatingChoice.OWN)) is False
         assert "could not read the share-card rating preference" in caplog.text
         assert "could not save the share-card rating preference" in caplog.text
 
@@ -142,20 +144,25 @@ def _share_page() -> MagicMock:
 
 
 def _share(tmp_path, **kwargs) -> dict:
-    """Run share_title_card and return the kwargs build_title_card got."""
+    """Run share_title_card and return the fields of the TitleCard build_title_card got."""
     card = tmp_path / "card.png"
     card.write_bytes(b"png")
     sheet = MagicMock()
     sheet.share_files = AsyncMock(return_value=None)
+    own_rating = kwargs.pop("own_rating", None)
     with (
         patch.object(share, "tr", side_effect=lambda page: lambda s: s),
         patch.object(share, "make_notifier", return_value=MagicMock()),
-        patch.object(share.share_image, "build_title_card", return_value=card) as build,
+        patch.object(share.share_title_cards, "build_title_card", return_value=card) as build,
         patch.object(share.ft, "Share", return_value=sheet),
     ):
-        share.share_title_card(_share_page(), _api(), title="Heat", poster_url=None, **kwargs)
-    build.assert_called_once()
-    return build.call_args[1]
+        share.share_title_card(
+            _share_page(),
+            _api(),
+            share_title_cards.TitleCard(title="Heat", poster_url=None, **kwargs),
+            own_rating=own_rating,
+        )
+    return dataclasses.asdict(build.call_args.args[1])
 
 
 class TestShareTitleCard:
@@ -184,20 +191,25 @@ class TestShareTitleCard:
         differs from the aggregate one only around the badge."""
         from PIL import Image, ImageChops
 
-        import share_image
+        import share_files
+        import share_title_cards
 
         api = MagicMock()
         api.poster_src.return_value = None
-        share_image.init(str(tmp_path))
+        share_files.init(str(tmp_path))
         try:
             aggregate = Image.open(
-                share_image.build_title_card(api, title="Heat", poster_url=None, rating=74, rating_source="renar")
+                share_title_cards.build_title_card(
+                    api, share_title_cards.TitleCard(title="Heat", poster_url=None, rating=74, rating_source="renar")
+                )
             ).convert("RGB")
             own = Image.open(
-                share_image.build_title_card(api, title="Heat", poster_url=None, rating=90, rating_source=OWN_SOURCE)
+                share_title_cards.build_title_card(
+                    api, share_title_cards.TitleCard(title="Heat", poster_url=None, rating=90, rating_source=OWN_SOURCE)
+                )
             ).convert("RGB")
         finally:
-            share_image._cache_dir = None
+            share_files._cache_dir = None
         left, _top, _right, bottom = ImageChops.difference(aggregate, own).getbbox()
         assert left > aggregate.width // 2
         assert bottom < aggregate.height // 2
@@ -221,9 +233,9 @@ class TestCallSites:
         assert build_episode_share(rating=66).kwargs["own_rating"] == 66
 
     def test_episode_page_unwatched_hands_over_none(self):
-        from tests_support_title import build_episode_share
+        from tests_support_title import build_unwatched_episode_share
 
-        assert build_episode_share(rating=None, watched=False).kwargs["own_rating"] is None
+        assert build_unwatched_episode_share().kwargs["own_rating"] is None
 
     def test_library_card_hands_over_the_item_rating(self):
         from tests_support_title import build_library_share
@@ -232,11 +244,11 @@ class TestCallSites:
 
 
 def _profile_switch(memory_prefs_value=None):
-    from test_library_page_size import _open_profile, _tiles
+    from test_library_page_size import FREE_ME, _open_profile, _tiles
 
     if memory_prefs_value is not None:
         _MemoryPrefs.store["renar.share.own_rating.7"] = memory_prefs_value
-    view, page, notify = _open_profile(premium=False)
+    view, page, notify = _open_profile(FREE_ME)
     tile = next(t for t in _tiles(view.controls[0]) if getattr(t.title, "value", None) == "My rating on share cards")
     return tile, notify
 

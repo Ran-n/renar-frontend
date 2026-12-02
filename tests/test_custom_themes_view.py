@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/25 10:53:00.009363
+Revised: 2026/11/30 06:54:11.605605
 
 Tests for views/profile/custom_themes_view.py — the saved-themes list,
 share-code encode/decode, import dialog, and fill() variations.
@@ -10,6 +10,7 @@ Async load() is driven via asyncio.run(); SharedPreferences functions
 (list_custom_themes, apply_custom_theme, delete_custom_theme,
 revert_to_last_theme, save_custom_theme) are patched throughout.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
 import base64

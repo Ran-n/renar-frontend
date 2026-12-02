@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 20:15:32.333588
-Revised: 2026/11/22 03:03:53.646838
+Revised: 2026/11/30 08:43:54.197220
 
 Full user-journey E2E test: register -> log in -> search Explore -> add a
 title -> rate it -> sign out -> log back in, driving the real Flet web
@@ -25,14 +25,55 @@ the same account — e.g. "rating saved" is confirmed by `GET /media`, not by
 reading pixels back off the gauge.
 """
 
+import logging
+import time
+
 import httpx
 import pytest
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
+_log = logging.getLogger("renar_frontend.tests.journey")
+
 USERNAME = "e2ejourney"
 PASSWORD = "IntegrationTest123!"
 AMBER_BUTTON = (250, 189, 47)  # the login/register button's fill color
+
+
+def _wait_for_library(live_backend, headers, seconds=20):
+    """The library as the server has it once the add lands: polled, so a slow search result or write can't race."""
+    deadline = time.monotonic() + seconds
+    while True:
+        response = httpx.get(f"{live_backend}/media", headers=headers, timeout=10)
+        response.raise_for_status()
+        entries = response.json()
+        if entries or time.monotonic() > deadline:
+            return entries
+        time.sleep(0.5)
+
+
+def _wait_until_still(page, seconds: float = 10) -> None:
+    """Return once two screenshots in a row match, or after the time limit: an animation (a dialog opening) is over."""
+    deadline = time.monotonic() + seconds
+    previous = page.screenshot()
+    while time.monotonic() < deadline:
+        page.wait_for_timeout(400)
+        current = page.screenshot()
+        if current == previous:
+            return
+        previous = current
+
+
+def _wait_for_rating(live_backend, headers, item_id, seconds=20):
+    """The rating the server holds for the item once Save lands: polled, so a save still in flight can't race."""
+    deadline = time.monotonic() + seconds
+    while True:
+        response = httpx.get(f"{live_backend}/media/{item_id}", headers=headers, timeout=10)
+        response.raise_for_status()
+        rating = response.json()["rating"]
+        if rating is not None or time.monotonic() > deadline:
+            return rating
+        time.sleep(0.5)
 
 
 def _fill(page, x, y, text):
@@ -50,6 +91,17 @@ def _pixel(page, x, y):
     return Image.open(io.BytesIO(page.screenshot())).convert("RGB").getpixel((x, y))
 
 
+def _wait_for_pixel(page, x, y, color, seconds: float = 20) -> float | None:
+    """Poll until the pixel at (x, y) shows `color`, the screen a tap leads to. Seconds taken, or None on timeout."""
+    started = time.monotonic()
+    deadline = started + seconds
+    while _pixel(page, x, y) != color:
+        if time.monotonic() > deadline:
+            return None
+        page.wait_for_timeout(200)
+    return time.monotonic() - started
+
+
 def test_register_add_rate_and_sign_out_journey(page, live_web_with_tmdb, live_backend_with_tmdb):
     live_web, live_backend = live_web_with_tmdb, live_backend_with_tmdb
 
@@ -58,7 +110,17 @@ def test_register_add_rate_and_sign_out_journey(page, live_web_with_tmdb, live_b
     page.wait_for_function("document.title === 'Renar'", timeout=20000)
     page.wait_for_timeout(1500)
 
-    # ---------- register ----------
+    login_r = _register_in_ui(page, live_backend)
+    _log_in_and_skip_prompts(page)
+    headers = {"Authorization": f"Bearer {login_r.json()['access_token']}"}
+    item_id = _add_heat_from_explore(page, live_backend, headers)
+    _rate_in_ui(page, live_backend, headers, item_id)
+    _sign_out(page)
+    _log_back_in_and_check(page, live_backend, item_id)
+
+
+def _register_in_ui(page, live_backend):
+    """Register through the sign-up form; returns the login the backend answers for the new account."""
     page.mouse.click(639, 614)  # "add person" icon below the login button
     page.wait_for_timeout(1000)
     _fill(page, 639, 371, USERNAME)
@@ -71,9 +133,12 @@ def test_register_add_rate_and_sign_out_journey(page, live_web_with_tmdb, live_b
 
     login_r = httpx.post(f"{live_backend}/auth/login", data={"username": USERNAME, "password": PASSWORD}, timeout=10)
     assert login_r.status_code == 200, "registering through the UI did not create a working account"
+    return login_r
 
-    # ---------- log in (skip email confirmation — see the workflow memory: ----------
-    # an unconfirmed account can already log in, it just has a grace period)
+
+def _log_in_and_skip_prompts(page):
+    """Log in without confirming the email (see the workflow memory: an unconfirmed account can already log in, it
+    just has a grace period), then skip the welcome tour and dismiss the email banner."""
     page.mouse.click(639, 733)  # back arrow: skip confirmation
     page.wait_for_timeout(1000)
     _fill(page, 639, 423, USERNAME)
@@ -86,38 +151,40 @@ def test_register_add_rate_and_sign_out_journey(page, live_web_with_tmdb, live_b
     page.mouse.click(1240, 678)  # dismiss the "confirm your email" banner
     page.wait_for_timeout(500)
 
-    # ---------- search Explore and add a real title, for real, through the UI ----------
+
+def _add_heat_from_explore(page, live_backend, headers):
+    """Search Explore and add a real title, for real, through the UI; returns the new library entry's id."""
     page.mouse.click(384, 745)  # bottom nav: Explore
     page.wait_for_timeout(1500)
     page.mouse.click(400, 86)  # search field
     page.keyboard.type("Heat")
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(3000)
     page.mouse.click(138, 508)  # add button on the first result ("Heat", 1995)
-    page.wait_for_timeout(1500)
 
-    headers = {"Authorization": f"Bearer {login_r.json()['access_token']}"}
-    library_r = httpx.get(f"{live_backend}/media", headers=headers, timeout=10)
-    library_r.raise_for_status()
-    entries = library_r.json()
+    entries = _wait_for_library(live_backend, headers)
     assert len(entries) == 1, "the Explore add button didn't create exactly one library entry"
-    item_id = entries[0]["id"]
     assert entries[0]["title"] == "Heat"
+    return entries[0]["id"]
 
-    # ---------- open it and rate it, for real, through the UI ----------
+
+def _rate_in_ui(page, live_backend, headers, item_id):
+    """Open the added title from the Library and save a rating through the rating dialog."""
     page.mouse.click(128, 745)  # bottom nav: Library
     page.wait_for_timeout(1000)
     page.mouse.click(224, 490)  # the added card (only entry, top-left of the grid)
     page.wait_for_timeout(1500)
     page.mouse.click(238, 358)  # "Rate" button
-    page.wait_for_timeout(1000)
+    _wait_until_still(page)  # the dialog animates in; Flutter ignores a tap on it until it has settled
     page.mouse.click(770, 528)  # checkmark: save the gauge's default rating
-    page.wait_for_timeout(1000)
+    rating = _wait_for_rating(live_backend, headers, item_id, seconds=5)
+    if rating is None:  # a tap that landed while the dialog was still settling is lost: save once more (idempotent)
+        page.mouse.click(770, 528)
+        rating = _wait_for_rating(live_backend, headers, item_id)
+    assert rating is not None, "rating dialog's Save didn't persist a rating"
 
-    entry_r = httpx.get(f"{live_backend}/media/{item_id}", headers=headers, timeout=10)
-    entry_r.raise_for_status()
-    assert entry_r.json()["rating"] is not None, "rating dialog's Save didn't persist a rating"
 
-    # ---------- sign out ----------
+def _sign_out(page):
+    """Sign out from Profile and wait for the sign-in screen to paint."""
     page.mouse.click(28, 28)  # back arrow to Library
     page.wait_for_timeout(1000)
     page.mouse.click(1152, 745)  # bottom nav: Profile
@@ -126,15 +193,19 @@ def test_register_add_rate_and_sign_out_journey(page, live_web_with_tmdb, live_b
     for _ in range(6):  # scroll to the "Session" section
         page.mouse.wheel(0, 600)
         page.wait_for_timeout(200)
-    # Scrolled to the bottom, Sign out sits above the About section (About
-    # Renar, Legal, App version, Server version); 445 is now About Renar.
-    page.mouse.click(98, 381)  # "Sign out"
-    page.wait_for_timeout(1500)
+    _wait_until_still(page)  # the scroll glides on after the wheel events: wait for it to stop before tapping
+    # Scrolled to the bottom, Sign out is the first row, above the About section (About Renar through Report a problem).
+    page.mouse.click(98, 93)  # "Sign out"
+    # the login screen is ready when its button is painted: poll for that instead of a fixed pause
+    elapsed = _wait_for_pixel(page, 639, 550, AMBER_BUTTON)
+    _log.info("sign out: login screen painted after %s s", None if elapsed is None else round(elapsed, 2))
+    assert elapsed is not None, "sign out did not return to the login screen"
+    _wait_until_still(page)
 
-    assert _pixel(page, 639, 550) == AMBER_BUTTON, "sign out did not return to the login screen"
 
-    # ---------- log back in: proves sign-out actually cleared the session, ----------
-    # and that the title/rating added through the UI survived the round trip
+def _log_back_in_and_check(page, live_backend, item_id):
+    """Log back in: proves sign-out actually cleared the session, and that the title and rating added through the UI
+    survived the round trip."""
     _fill(page, 639, 423, USERNAME)
     _fill(page, 639, 481, PASSWORD)
     page.mouse.click(639, 559)  # Log in

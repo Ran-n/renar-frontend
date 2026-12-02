@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/11/25 14:05:22.773384
+Revised: 2026/11/30 06:54:17.475885
 
 Comprehensive tests for views/ui.py pushing branch coverage toward 90%+.
 Covers: image_file_picker callbacks, hex_color_field/hex_field_with_swatch
@@ -11,6 +11,7 @@ sync_own_settings branches, run_action 401-return and no-on_success branches,
 poster_image cache paths, open_zoom_dialog, backdrop_banner overlay/edit branches,
 make_follow_button callbacks, and open_alternate_image_picker internals.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
 import inspect

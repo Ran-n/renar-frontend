@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:07:52.624156
-Revised: 2026/11/25 15:03:09.500842
+Revised: 2026/12/01 12:47:15.745918
 
 Tests for ApiClient's non-network logic: the per-view result cache with
 change detection, poster/image URL building, and TMDB URL resizing. No
@@ -359,8 +359,8 @@ def test_an_import_counts_as_this_sessions_own_write():
     [
         ({"detail": [{"msg": "too short"}, "plain"]}, "too short; plain"),
         ({"detail": "no"}, "no"),
-        ([1], "raw"),
-        ({}, "raw"),
+        ([1], ""),
+        ({}, ""),
     ],
 )
 def test_error_detail_of_any_shape(body, expected):
@@ -378,3 +378,74 @@ def test_stale_session_is_logged_in_one_line(caplog):
         except StaleSessionError:
             log_api_failure(logging.getLogger("t"), "could not load %s", "home")
     assert "could not load home" in caplog.text and "Traceback" not in caplog.text
+
+
+# ---------- result cache bound ----------
+
+
+def test_the_cache_drops_its_least_recently_used_entry_past_its_size():
+    api = make_client()
+    for index in range(32):
+        api.cache_set_changed(f"view-{index}", [index])
+    api.cache_set_changed("view-32", [32])  # the 33rd: the oldest one goes
+    assert api.cache_get("view-0") is None
+    assert api.cache_get("view-1") == [1]
+    assert api.cache_get("view-32") == [32]
+    assert len(api._result_cache) == 32
+
+
+def test_reading_an_entry_keeps_it_from_being_dropped():
+    api = make_client()
+    for index in range(32):
+        api.cache_set_changed(f"view-{index}", [index])
+    api.cache_get("view-0")  # now the most recently used
+    api.cache_set_changed("view-32", [32])
+    assert api.cache_get("view-0") == [0]
+    assert api.cache_get("view-1") is None
+
+
+# ---------- the device's clock (item 51) ----------
+
+
+def _sent_headers(api: ApiClient) -> dict:
+    request = MagicMock(return_value=httpx.Response(200, json={}))
+    api._client.request = request
+    api.me()
+    return request.call_args.kwargs["headers"]
+
+
+def test_an_app_sends_its_utc_offset_signed_out_too(monkeypatch):
+    monkeypatch.setattr("api_client.local_utc_offset_minutes", lambda: 120)
+    api = ApiClient(base_url="http://test.invalid", sends_clock=True)
+    assert _sent_headers(api) == {"X-UTC-Offset": "120"}
+    api.token = "tok"
+    assert _sent_headers(api) == {"Authorization": "Bearer tok", "X-UTC-Offset": "120"}
+
+
+def test_the_web_app_sends_no_utc_offset(monkeypatch):
+    """serve_web.py runs the app in a server process, whose clock isn't the visitor's."""
+    monkeypatch.setattr("api_client.local_utc_offset_minutes", lambda: 120)
+    api = ApiClient(base_url="http://test.invalid")
+    api.token = "tok"
+    assert _sent_headers(api) == {"Authorization": "Bearer tok"}
+    assert api.client_utc_offset() is None
+
+
+def test_the_offset_is_read_again_for_each_request(monkeypatch):
+    """Daylight saving: an offset is never kept from one request to the next."""
+    offsets = iter([60, 120])
+    monkeypatch.setattr("api_client.local_utc_offset_minutes", lambda: next(offsets))
+    api = ApiClient(base_url="http://test.invalid", sends_clock=True)
+    assert _sent_headers(api)["X-UTC-Offset"] == "60"
+    assert _sent_headers(api)["X-UTC-Offset"] == "120"
+
+
+def test_a_device_that_can_t_tell_sends_no_header(monkeypatch):
+    monkeypatch.setattr("api_client.local_utc_offset_minutes", lambda: None)
+    api = ApiClient(base_url="http://test.invalid", sends_clock=True)
+    assert _sent_headers(api) == {}
+
+
+def test_sends_clock_is_declared_on_the_class_for_spec_mocks():
+    assert MagicMock(spec=ApiClient).sends_clock is not None
+    assert ApiClient.sends_clock is False

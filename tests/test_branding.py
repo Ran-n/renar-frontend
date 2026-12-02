@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/11/25 09:21:23.093229
+Revised: 2026/11/30 08:43:59.869751
 
 Tests for branding/__init__.py: logo variants, badges, avatar, username
 controls, animated logo inner classes, and interactive-mark gesture
@@ -16,8 +16,10 @@ returns None for unmounted controls, so the methods exit early/cleanly
 without a real server — see individual test docstrings for the exact path
 each covers.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
+import weakref
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -25,6 +27,8 @@ import flet as ft
 import pytest
 
 import branding
+from branding import Look, mark_gesture
+from branding.mark_gesture import MarkLook, MarkOptions
 
 
 class FakePage(SimpleNamespace):
@@ -169,53 +173,55 @@ class TestSyncLogoTheme:
 
 class TestInteractiveMark:
     def test_returns_gesture_detector_when_no_b64(self):
-        result = branding.interactive_mark(None, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        result = branding.interactive_mark(MarkLook(None, _FAKE_FRAMES, _FAKE_FRAMES), 40)
         assert isinstance(result, ft.GestureDetector)
 
     def test_returns_interactive_mark_with_b64(self):
-        result = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
-        assert type(result).__name__ == "_InteractiveMark"
+        result = branding.interactive_mark(MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40)
+        assert type(result).__name__ == "InteractiveMark"
 
     def test_no_double_tap_when_no_spin_frames(self):
-        result = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, [], 40)
+        result = branding.interactive_mark(MarkLook(_FAKE_B64, _FAKE_FRAMES, []), 40)
         assert result.on_double_tap is None
 
     def test_double_tap_wired_when_spin_frames_present(self):
-        result = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        result = branding.interactive_mark(MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40)
         assert result.on_double_tap is not None
 
     def test_draw_calls_on_tap_when_provided(self):
         fired = []
-        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40, on_tap=lambda e: fired.append(e))
+        mark = branding.interactive_mark(
+            MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40, MarkOptions(on_tap=lambda e: fired.append(e))
+        )
         mark.draw(None)
         assert len(fired) == 1
 
     def test_draw_without_on_tap_does_not_raise(self):
-        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40, on_tap=None)
+        mark = branding.interactive_mark(MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40, MarkOptions(on_tap=None))
         mark.draw(None)
 
     def test_spin_returns_early_when_not_mounted(self):
-        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        mark = branding.interactive_mark(MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40)
         mark.spin(None)
         assert mark._playing is False
 
     def test_spin_done_clears_playing_flag(self):
-        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        mark = branding.interactive_mark(MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40)
         mark._playing = True
         mark._spin_done()
         assert mark._playing is False
 
     def test_start_draw_returns_early_when_not_mounted(self):
-        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        mark = branding.interactive_mark(MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40)
         mark._start_draw()
 
     def test_play_draw_exits_early_when_not_mounted(self):
-        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        mark = branding.interactive_mark(MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40)
         asyncio.run(mark._play_draw(mark._generation))
         assert mark._playing is False
 
     def test_play_draw_runtime_error_on_update_is_handled(self):
-        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        mark = branding.interactive_mark(MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40)
         mark._generation = 5
 
         class FakeMountedControl:
@@ -223,16 +229,12 @@ class TestInteractiveMark:
             def page(self):
                 return "mounted"
 
-        with patch.object(branding, "_mounted_page", return_value="mounted"):
+        with patch.object(mark_gesture, "_mounted_page", return_value="mounted"):
             asyncio.run(mark._play_draw(5))
 
     def test_did_mount_triggers_auto_draw_when_flagged(self):
         mark = branding.interactive_mark(
-            _FAKE_B64,
-            _FAKE_FRAMES,
-            _FAKE_FRAMES,
-            40,
-            auto_draw=True,
+            MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40, MarkOptions(auto_draw=True)
         )
         calls = []
         with patch.object(mark, "_start_draw", side_effect=lambda: calls.append(1)):
@@ -240,46 +242,48 @@ class TestInteractiveMark:
         assert len(calls) == 1
 
     def test_did_mount_no_auto_draw_skips_start_draw(self):
-        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40, auto_draw=False)
+        mark = branding.interactive_mark(
+            MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40, MarkOptions(auto_draw=False)
+        )
         calls = []
         with patch.object(mark, "_start_draw", side_effect=lambda: calls.append(1)):
             mark.did_mount()
         assert calls == []
 
     def test_start_draw_schedules_task_when_page_is_mounted(self):
-        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        mark = branding.interactive_mark(MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40)
         run_calls = []
         fake_page = SimpleNamespace(run_task=lambda fn, *a: run_calls.append(fn))
-        with patch.object(branding, "_mounted_page", return_value=fake_page):
+        with patch.object(mark_gesture, "_mounted_page", return_value=fake_page):
             mark._start_draw()
         assert len(run_calls) == 1
 
     def test_spin_executes_when_mounted(self):
-        mark = branding.interactive_mark(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, 40)
+        mark = branding.interactive_mark(MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40)
         mark.content.update = lambda: None
         fake_page = SimpleNamespace(run_task=lambda fn, *a: None)
-        with patch.object(branding, "_mounted_page", return_value=fake_page):
+        with patch.object(mark_gesture, "_mounted_page", return_value=fake_page):
             mark.spin(None)
         assert mark._spin_angle > 0
 
     def test_play_draw_completes_all_frames_when_update_succeeds(self):
         frames = [("data:image/png;base64,a", 1), ("data:image/png;base64,b", 1)]
-        mark = branding.interactive_mark(_FAKE_B64, frames, frames, 40)
+        mark = branding.interactive_mark(MarkLook(_FAKE_B64, frames, frames), 40)
         mark.content.content.update = lambda: None
         fake_page = SimpleNamespace(run_task=lambda fn, *a: None)
         mark._generation = 0
-        with patch.object(branding, "_mounted_page", return_value=fake_page):
+        with patch.object(mark_gesture, "_mounted_page", return_value=fake_page):
             asyncio.run(mark._play_draw(0))
         assert mark._playing is False
         assert mark.content.content.src == frames[-1][0]
 
     def test_play_draw_leaves_playing_set_when_superseded(self):
         frames = [("data:image/png;base64,a", 1)]
-        mark = branding.interactive_mark(_FAKE_B64, frames, frames, 40)
+        mark = branding.interactive_mark(MarkLook(_FAKE_B64, frames, frames), 40)
         mark.content.content.update = lambda: None
         fake_page = SimpleNamespace(run_task=lambda fn, *a: None)
         mark._generation = 1
-        with patch.object(branding, "_mounted_page", return_value=fake_page):
+        with patch.object(mark_gesture, "_mounted_page", return_value=fake_page):
             asyncio.run(mark._play_draw(0))
         assert mark._playing is True
 
@@ -704,3 +708,222 @@ class TestFramesOfOneLook:
         page = SimpleNamespace(theme_mode=ft.ThemeMode.LIGHT)
         with patch.object(branding, "_frames", side_effect=lambda name: None if "LIGHT" in name else [("d", 1)]):
             assert branding.draw_frames_for(page) == [("d", 1)]
+
+
+# ---------- a mark on a light/dark switch (item 41) ----------
+
+
+def _mounted_on(page):
+    return patch.object(mark_gesture, "_mounted_page", return_value=page)
+
+
+class TestMarkLook:
+    def test_each_look_gets_its_own_image_and_frames(self):
+        dark, light = [("d", 1)], [("l", 1)]
+
+        def fake_frames(name):
+            return light if name.endswith("_LIGHT") else dark
+
+        with (
+            patch.object(branding, "_frames", side_effect=fake_frames),
+            patch.object(branding, "LOGO_B64", "dark-img"),
+            patch.object(branding, "LOGO_LIGHT_B64", "light-img"),
+        ):
+            assert branding.mark_look(Look.LIGHT) == ("light-img", light, light)
+            assert branding.mark_look(Look.DARK) == ("dark-img", dark, dark)
+
+    def test_a_light_look_without_its_own_frames_falls_back_to_the_dark_ones(self):
+        def fake_frames(name):
+            return None if name.endswith("_LIGHT") else [("d", 1)]
+
+        with patch.object(branding, "_frames", side_effect=fake_frames):
+            assert branding.mark_look(Look.LIGHT)[1] == [("d", 1)]
+
+    def test_look_loaded_needs_both_sets_in_memory(self, monkeypatch):
+        monkeypatch.delitem(branding.__dict__, "SPIN_LOGO_FRAMES_LIGHT", raising=False)
+        assert not branding._look_loaded(Look.LIGHT)
+        monkeypatch.setitem(branding.__dict__, "SPIN_LOGO_FRAMES_LIGHT", [])
+        monkeypatch.setitem(branding.__dict__, "DRAW_LOGO_FRAMES_LIGHT", [])
+        assert branding._look_loaded(Look.LIGHT)
+
+
+class TestInteractiveMarkLookChanges:
+    def _mark(self, look=Look.DARK):
+        return branding.interactive_mark(MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES, look), 40)
+
+    def test_did_mount_registers_the_mark_for_theme_sync(self):
+        page = make_page(ft.ThemeMode.DARK)
+        mark = self._mark()
+        with _mounted_on(page):
+            mark.did_mount()
+        assert mark in branding._page_marks[page]
+
+    def test_a_mark_mounted_in_the_other_look_is_refreshed_on_mount(self):
+        page = make_page(ft.ThemeMode.LIGHT)
+        mark = self._mark()
+        with (
+            _mounted_on(page),
+            patch.object(mark, "set_look") as set_look,
+            patch.object(mark_gesture, "_look_loaded", return_value=True),
+            patch.object(mark_gesture, "mark_look", return_value=("b", "d", "s")),
+        ):
+            mark.did_mount()
+        set_look.assert_called_once_with("b", "d", "s")
+        assert mark._look is Look.LIGHT
+
+    def test_a_registered_mark_gets_the_new_look_on_a_switch(self):
+        page = make_page(ft.ThemeMode.LIGHT)
+        mark = self._mark()
+        branding._page_marks.setdefault(page, weakref.WeakSet()).add(mark)
+        with (
+            patch.object(mark, "set_look") as set_look,
+            patch.object(mark_gesture, "_look_loaded", return_value=True),
+            patch.object(mark_gesture, "mark_look", return_value=("b", "d", "s")),
+        ):
+            branding.sync_logo_theme(page)
+        set_look.assert_called_once_with("b", "d", "s")
+        assert mark._look is Look.LIGHT
+
+    def test_a_mark_already_showing_the_look_is_left_alone(self):
+        page = make_page(ft.ThemeMode.DARK)
+        mark = self._mark()
+        branding._page_marks.setdefault(page, weakref.WeakSet()).add(mark)
+        with patch.object(mark, "set_look") as set_look:
+            branding.sync_logo_theme(page)
+        set_look.assert_not_called()
+
+    def test_an_unloaded_look_is_read_on_a_worker_thread_not_the_ui_loop(self):
+        page = make_page(ft.ThemeMode.LIGHT)
+        page.run_thread = MagicMock()
+        mark = self._mark()
+        with (
+            _mounted_on(page),
+            patch.object(mark_gesture, "_look_loaded", return_value=False),
+            patch.object(mark_gesture, "mark_look") as mark_look,
+        ):
+            mark.look_changed(Look.LIGHT)
+        page.run_thread.assert_called_once_with(mark._load_look, Look.LIGHT, page)
+        mark_look.assert_not_called()
+
+    def test_a_loaded_look_that_the_page_no_longer_shows_is_not_applied(self):
+        page = make_page(ft.ThemeMode.DARK)
+        mark = self._mark()
+        with (
+            patch.object(mark, "set_look") as set_look,
+            patch.object(mark_gesture, "mark_look", return_value=("b", "d", "s")),
+        ):
+            mark._load_look(Look.LIGHT, page)
+        set_look.assert_not_called()
+        assert mark._look is Look.DARK
+
+    def test_a_loaded_look_the_page_shows_is_applied(self):
+        page = make_page(ft.ThemeMode.LIGHT)
+        mark = self._mark()
+        with (
+            patch.object(mark, "set_look") as set_look,
+            patch.object(mark_gesture, "mark_look", return_value=("b", "d", "s")),
+        ):
+            mark._load_look(Look.LIGHT, page)
+        set_look.assert_called_once_with("b", "d", "s")
+        assert mark._look is Look.LIGHT
+
+    def test_set_look_ends_a_reveal_in_progress_and_swaps_the_image(self):
+        mark = self._mark()
+        generation = mark._generation
+        mark._playing = True
+        mark.set_look("new", [("n", 1)], [("m", 1)])
+        assert mark._generation == generation + 1
+        assert mark._playing is False
+        assert mark._draw_frames == [("n", 1)]
+        assert mark._spin_frames == [("m", 1)]
+        assert mark.content.content.src == "new"
+
+    def test_set_look_updates_the_picture_when_mounted(self):
+        mark = self._mark()
+        with _mounted_on(make_page()), patch.object(mark.content.content, "update") as update:
+            mark.set_look("x", [], [])
+        update.assert_called_once()
+
+    def test_set_look_survives_a_session_torn_down_mid_update(self):
+        mark = self._mark()
+        with (
+            _mounted_on(make_page()),
+            patch.object(mark.content.content, "update", side_effect=RuntimeError("torn down")),
+        ):
+            mark.set_look("x", [], [])
+        assert mark.content.content.src == "x"
+
+    def test_a_tap_after_a_switch_starts_the_new_reveal(self):
+        mark = self._mark()
+        mark.set_look("x", [("n", 1), ("o", 1)], None)
+        started = []
+        fake_page = SimpleNamespace(run_task=lambda fn, *args: started.append((fn, args)))
+        with _mounted_on(fake_page):
+            mark._start_draw()
+        assert started == [(mark._play_draw, (mark._generation,))]
+
+
+class TestDrawingLogoLook:
+    def test_drawing_logo_in_light_uses_the_light_frames(self):
+        page = make_page(ft.ThemeMode.LIGHT)
+
+        def fake_frames(name):
+            return [("light-frame", 1)] if name.endswith("_LIGHT") else [("dark-frame", 1)]
+
+        with (
+            patch.object(branding, "_frames", side_effect=fake_frames),
+            patch.object(branding, "LOGO_LIGHT_B64", "light-img"),
+            patch.object(branding, "LOGO_B64", "dark-img"),
+        ):
+            container = branding.drawing_logo(40, page=page)
+        mark = container.content
+        assert mark._look is Look.LIGHT
+        assert mark.content.content.src == "light-img"
+        assert mark._draw_frames == [("light-frame", 1)]
+
+
+class TestFixedLookMark:
+    """A mark built with no look (the About previews' "always light" and "always dark") keeps its own drawing: a mount
+    or a theme switch must never swap it for the page's look."""
+
+    def _fixed_mark(self):
+        return branding.interactive_mark(MarkLook(_FAKE_B64, _FAKE_FRAMES, _FAKE_FRAMES), 40)
+
+    def test_a_fixed_look_mark_keeps_its_drawing_after_mount(self):
+        page = make_page(ft.ThemeMode.LIGHT)
+        mark = self._fixed_mark()
+        with (
+            _mounted_on(page),
+            patch.object(mark, "set_look") as set_look,
+            patch.object(mark_gesture, "_look_loaded", return_value=True),
+            patch.object(mark_gesture, "mark_look", return_value=("other", "d", "s")),
+        ):
+            mark.did_mount()
+        set_look.assert_not_called()
+        assert mark._look is None
+        assert mark.content.content.src == _FAKE_B64
+        assert mark._draw_frames == _FAKE_FRAMES
+
+    def test_a_fixed_look_mark_keeps_its_drawing_after_a_theme_switch(self):
+        page = make_page(ft.ThemeMode.DARK)
+        mark = self._fixed_mark()
+        with _mounted_on(page):
+            mark.did_mount()
+        page.theme_mode = ft.ThemeMode.LIGHT
+        with (
+            patch.object(mark, "set_look") as set_look,
+            patch.object(mark_gesture, "_look_loaded", return_value=True),
+            patch.object(mark_gesture, "mark_look", return_value=("other", "d", "s")),
+        ):
+            branding.sync_logo_theme(page)
+            mark.look_changed(Look.DARK)
+        set_look.assert_not_called()
+        assert mark.content.content.src == _FAKE_B64
+        assert mark not in branding._page_marks.get(page, ())
+
+    def test_a_fixed_look_mark_is_not_registered_for_theme_sync(self):
+        page = make_page(ft.ThemeMode.LIGHT)
+        mark = self._fixed_mark()
+        with _mounted_on(page):
+            mark.did_mount()
+        assert mark not in branding._page_marks.get(page, ())

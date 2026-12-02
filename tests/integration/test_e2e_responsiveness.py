@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 17:09:18.357234
-Revised: 2026/11/24 09:15:50.870203
+Revised: 2026/11/30 08:43:55.439663
 
 Responsiveness budget: using the app with a large library must never hold its
 UI loop for long.
@@ -84,13 +84,7 @@ def test_large_library_never_holds_the_ui_loop(page, live_web, live_backend, api
     page.wait_for_function("document.title === 'Renar'", timeout=20000)
     page.wait_for_timeout(1500)
 
-    _fill(page, 639, 423, username)
-    _fill(page, 639, 481, TEST_PASSWORD)
-    page.mouse.click(639, 559)  # Log in
-    _wait_for_route(page, "/welcome", timeout=30000)
-    page.wait_for_timeout(1000)  # Flutter ignores taps while the screen animates in
-    page.mouse.click(52, 628)  # "Skip" the first-run welcome tour
-    _wait_for_route(page, "/home")
+    _sign_in_to_home(page, username)
     # Starting up is not what this test is about: a cold process loads Flet
     # and the first screens under the splash. The budget starts once the app
     # is up and has had the moment it takes to load the other screens' code
@@ -99,14 +93,44 @@ def test_large_library_never_holds_the_ui_loop(page, live_web, live_backend, api
     page.wait_for_timeout(8000)
     before = len(ui_stalls(live_web))
 
-    # Every tab once, at a human pace: first visits, each with its own loads.
+    _visit_every_tab(page)
+    _scroll_library(page)
+    _open_title_and_back(page)
+    _switch_tabs_quickly(page)
+
+    # still answering
+    page.mouse.click(TABS["/stats"], NAV_Y)
+    _wait_for_route(page, "/stats")
+
+    stalls = ui_stalls(live_web)[before:]
+    over = [s for s in stalls if s["ms"] > BUDGET_MS and not s.get("startup")]
+    assert not over, "UI loop held past the budget:\n" + "\n".join(
+        f"  {s['ms']} ms in {' > '.join(s['stack'][-6:])}" for s in sorted(over, key=lambda s: -s["ms"])
+    )
+
+
+def _sign_in_to_home(page, username):
+    """Log in and skip the welcome tour, landing on Home."""
+    _fill(page, 639, 423, username)
+    _fill(page, 639, 481, TEST_PASSWORD)
+    page.mouse.click(639, 559)  # Log in
+    _wait_for_route(page, "/welcome", timeout=30000)
+    page.wait_for_timeout(1000)  # Flutter ignores taps while the screen animates in
+    page.mouse.click(52, 628)  # "Skip" the first-run welcome tour
+    _wait_for_route(page, "/home")
+
+
+def _visit_every_tab(page):
+    """Every tab once, at a human pace: first visits, each with its own loads."""
     for route, x in TABS.items():
         page.mouse.click(x, NAV_Y)
         _wait_for_route(page, route)
         page.wait_for_timeout(2000)
 
-    # Scroll the whole library: every page of tiles is built and sent, and
-    # each scroll event used to re-diff all the tiles already on screen.
+
+def _scroll_library(page):
+    """Scroll the whole library: every page of tiles is built and sent, and each scroll event used to re-diff all the
+    tiles already on screen."""
     page.mouse.click(TABS["/library"], NAV_Y)
     _wait_for_route(page, "/library")
     page.wait_for_timeout(2500)
@@ -120,8 +144,10 @@ def test_large_library_never_holds_the_ui_loop(page, live_web, live_backend, api
         page.wait_for_timeout(50)
     page.wait_for_timeout(1000)
 
-    # Open a title over the fully loaded library and come back: the library
-    # stays in the navigation stack, where it used to slow every update down.
+
+def _open_title_and_back(page):
+    """Open a title over the fully loaded library and come back: the library stays in the navigation stack, where it
+    used to slow every update down."""
     page.mouse.click(224, 490)  # top-left card
     _wait_for_route(page, "/title")
     page.wait_for_timeout(2500)
@@ -133,19 +159,11 @@ def test_large_library_never_holds_the_ui_loop(page, live_web, live_backend, api
     _wait_for_route(page, "/library")
     page.wait_for_timeout(2500)
 
-    # Tab switching faster than any screen loads.
+
+def _switch_tabs_quickly(page):
+    """Tab switching faster than any screen loads."""
     order = list(TABS.values())
     for i in range(30):
         page.mouse.click(order[i % len(order)], NAV_Y)
         page.wait_for_timeout(60)
     page.wait_for_timeout(3000)
-
-    # still answering
-    page.mouse.click(TABS["/stats"], NAV_Y)
-    _wait_for_route(page, "/stats")
-
-    stalls = ui_stalls(live_web)[before:]
-    over = [s for s in stalls if s["ms"] > BUDGET_MS and not s.get("startup")]
-    assert not over, "UI loop held past the budget:\n" + "\n".join(
-        f"  {s['ms']} ms in {' > '.join(s['stack'][-6:])}" for s in sorted(over, key=lambda s: -s["ms"])
-    )

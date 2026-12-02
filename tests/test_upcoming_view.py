@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/11/25 10:53:02.381104
+Revised: 2026/11/30 06:54:17.846893
 
 Tests for views/home/upcoming_view.py.
 
@@ -14,6 +14,7 @@ Covers:
   no real Flutter runtime, so data-loading paths (fill_chunked / run_task)
   are left to integration tests.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import threading
 import time
@@ -21,6 +22,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import flet as ft
+import httpx
 import pytest
 
 from api_client import ApiClient, ApiError
@@ -275,48 +277,6 @@ class TestUpcomingViewStructure:
 
 
 # ---------------------------------------------------------------------------
-# Async SharedPreferences functions — unreachable without Flutter runtime
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.xfail(
-    reason=(
-        "save_upcoming_filters / load_upcoming_filters use ft.SharedPreferences "
-        "which requires a live Flutter/Flet app runtime."
-    )
-)
-def test_save_upcoming_filters_requires_runtime():
-    raise AssertionError
-
-
-@pytest.mark.xfail(
-    reason="load_and_apply_filters is async and calls ft.SharedPreferences; requires a live Flutter/Flet app runtime."
-)
-def test_load_and_apply_filters_requires_runtime():
-    raise AssertionError
-
-
-@pytest.mark.xfail(
-    reason="_show_hide_overlay is async and calls asyncio.sleep; not driveable from a synchronous pytest process."
-)
-def test_show_hide_overlay_requires_runtime():
-    raise AssertionError
-
-
-@pytest.mark.xfail(
-    reason="_apply_history_insert_hidden is async and uses asyncio.Event + "
-    "asyncio.wait_for + scroll_to coroutines; not reachable from a plain pytest."
-)
-def test_apply_history_insert_hidden_requires_runtime():
-    raise AssertionError
-
-
-@pytest.mark.xfail(reason="back_to_today.go() is async and calls items_column.scroll_to; requires a live Flet runtime.")
-def test_back_to_today_requires_runtime():
-    raise AssertionError
-
-
-# ---------------------------------------------------------------------------
 # tile() and section_divider() — renderer helpers
 # ---------------------------------------------------------------------------
 
@@ -451,8 +411,7 @@ class TestTileRendering:
         stack = view.controls[2]
         items_column = stack.controls[0]
         tiles = [c for c in items_column.controls if isinstance(c, ft.Container) and c.key and "upcoming-" in c.key]
-        if not tiles:
-            pytest.skip("no tile rendered")
+        assert tiles, "no tile rendered"
         tile = tiles[0]
         row = tile.content
         col = row.controls[1]
@@ -483,8 +442,7 @@ class TestTileRendering:
         stack = view.controls[2]
         items_column = stack.controls[0]
         tiles = [c for c in items_column.controls if isinstance(c, ft.Container) and c.key and "upcoming-" in c.key]
-        if not tiles:
-            pytest.skip("no tile rendered")
+        assert tiles, "no tile rendered"
         tiles[0].on_click(SimpleNamespace())
         page.navigate.assert_called_with("/episode")
 
@@ -510,8 +468,7 @@ class TestTileRendering:
         stack = view.controls[2]
         items_column = stack.controls[0]
         tiles = [c for c in items_column.controls if isinstance(c, ft.Container) and c.key and "upcoming-" in c.key]
-        if not tiles:
-            pytest.skip("no tile rendered")
+        assert tiles, "no tile rendered"
         tiles[0].on_click(SimpleNamespace())
         page.navigate.assert_called_with("/title")
 
@@ -536,8 +493,7 @@ class TestTileRendering:
         stack = view.controls[2]
         items_column = stack.controls[0]
         tiles = [c for c in items_column.controls if isinstance(c, ft.Container) and c.key and "upcoming-" in c.key]
-        if not tiles:
-            pytest.skip("no tile rendered")
+        assert tiles, "no tile rendered"
         tile = tiles[0]
         leading_container = tile.content.controls[0]
         leading_container.on_click(SimpleNamespace())
@@ -961,7 +917,6 @@ class TestOnHistorySizeChange:
         # just verify it doesn't raise
 
     def test_size_change_sets_event_when_settling(self):
-        import asyncio
         from unittest.mock import patch as _patch
 
         api = MagicMock(spec=ApiClient)
@@ -981,13 +936,6 @@ class TestOnHistorySizeChange:
         stack = view.controls[2]
         items_column = stack.controls[0]
         history_column = items_column.controls[1]
-        # put an asyncio.Event in settle dict by simulating what
-        # _apply_history_insert_hidden would do (we just need the event.set() path)
-        # manually inject the event into the closure's settle dict
-        # by calling on_size_change with the event already wired
-        # (we can't directly set history_settle["event"], but calling
-        # on_size_change is the public interface — no event set = OK)
-        _ = asyncio.Event()  # ensure asyncio imported (xfail path not exercised here)
         history_column.on_size_change(SimpleNamespace(height=50.0))
 
 
@@ -1388,34 +1336,6 @@ class TestHistoryChangedPath:
 
 
 # ---------------------------------------------------------------------------
-# xfail: lines inside async/deferred closures not reachable synchronously
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.xfail(
-    reason=(
-        "Line 242 (evt.set() inside on_history_size_change) is only reachable "
-        "when _apply_history_insert_hidden places an asyncio.Event in "
-        "history_settle['event'] before calling mutate() — that coroutine "
-        "requires an async runtime; unreachable from a plain pytest process."
-    )
-)
-def test_history_settle_event_set_unreachable():
-    raise AssertionError
-
-
-@pytest.mark.xfail(
-    reason=(
-        "Line 518 (history_column.controls = list(history['controls']) inside "
-        "the reveal mutate() closure) is only called by _apply_history_insert_hidden "
-        "which is async and not runnable in a synchronous pytest process."
-    )
-)
-def test_reveal_mutate_closure_unreachable():
-    raise AssertionError
-
-
-# ---------------------------------------------------------------------------
 # Fix fetch_more_history to use EMPTY initial history so it actually runs
 # ---------------------------------------------------------------------------
 
@@ -1513,40 +1433,6 @@ class TestUpcomingExceptionWithCache:
         stack = view.controls[2]
         items_column = stack.controls[0]
         assert not any(isinstance(c, ft.Text) and c.color == ft.Colors.ERROR for c in items_column.controls)
-
-
-# ---------------------------------------------------------------------------
-# xfail: MAX_HISTORY_ITEMS guard (line 491) — needs 500+ history tiles
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.xfail(
-    reason=(
-        "Line 491 (history['exhausted'] = True inside "
-        "`if len(history['controls']) >= _MAX_HISTORY_ITEMS`) requires building "
-        "500+ history tiles in a single test run, which is impractical for a "
-        "unit test."
-    )
-)
-def test_max_history_items_exhaustion_unreachable():
-    raise AssertionError
-
-
-# ---------------------------------------------------------------------------
-# xfail: fetch_more mutate() body (lines 494-497) — only called via async
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.xfail(
-    reason=(
-        "Lines 494-497 are the body of the `mutate()` closure defined inside "
-        "fetch_more_history(). That closure is only called by "
-        "_apply_history_insert_hidden(), which is an async coroutine run via "
-        "page.run_task() — not callable from a synchronous pytest process."
-    )
-)
-def test_fetch_more_mutate_body_unreachable():
-    raise AssertionError
 
 
 # ---------------------------------------------------------------------------
@@ -1799,46 +1685,6 @@ class TestLoadAndApplyFiltersUpcoming:
         assert tabs.selected_index == 0
 
 
-# ---------------------------------------------------------------------------
-# xfail: SharedPreferences-dependent functions (91-98, 104-116, 242)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.xfail(
-    reason=(
-        "Lines 91-98 (save_upcoming_filters) and 104-116 (load_upcoming_filters) "
-        "both instantiate ft.SharedPreferences(), which requires a live Flutter "
-        "runtime. No synchronous test harness can provide that."
-    )
-)
-def test_save_and_load_upcoming_filters_unreachable():
-    raise AssertionError("dead code — SharedPreferences requires Flutter runtime")
-
-
-@pytest.mark.xfail(
-    reason=(
-        "Lines 292-294 (`await items_column.scroll_to(delta=delta, duration=0)` "
-        "inside _apply_history_insert_hidden) require `delta > 0`, which means "
-        "history_column must have changed its rendered height. That size change is "
-        "reported by the Flutter layout engine via on_history_size_change — not "
-        "triggerable in a synchronous test harness without a live Flutter runtime."
-    )
-)
-def test_apply_history_insert_scroll_delta_unreachable():
-    raise AssertionError("dead code — history_column size change requires Flutter layout events")
-
-
-@pytest.mark.xfail(
-    reason=(
-        "Line 242 (`evt.set()`) is inside on_history_size_change(), which fires "
-        "only when the Flutter engine reports a layout size change for history_column. "
-        "No synchronous test harness can trigger that."
-    )
-)
-def test_history_size_change_evt_set_unreachable():
-    raise AssertionError("dead code — on_history_size_change requires Flutter layout events")
-
-
 class TestUpcomingParallelFetch:
     def test_upcoming_starts_alongside_me(self, overlap):
         from unittest.mock import patch as _patch
@@ -2035,7 +1881,7 @@ class TestHistoryPaging:
     def test_a_failed_page_says_so_and_can_be_asked_again(self):
         with _Screen(initial_limit=0) as screen:
             screen.pick(1)
-            screen.api.upcoming_history.side_effect = ConnectionError("down")
+            screen.api.upcoming_history.side_effect = httpx.ConnectError("down")
             screen.load_older()
             assert screen.notices == [("Cannot reach server", True)]
             screen.api.upcoming_history.side_effect = [[_base_entry(title="Old", date="2025-05-05")]]

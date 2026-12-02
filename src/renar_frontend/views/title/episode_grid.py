@@ -2,17 +2,20 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.680778
-Revised: 2026/11/14 00:22:44.680778
+Revised: 2026/11/30 08:43:45.701519
 
 Gathers a whole show's episode grades for the episode-grade share card
-(share_image.build_episode_grid_card), from the source the user picked at
+(share_grid_card.build_episode_grid_card), from the source the user picked at
 share time: their own grades, Renar's community average, or TMDB's.
 """
+# File-size reason: functions over the clean-code limits (`load_episode_grid` (6 params)) until the split
+# planned in BACKLOG.md B36 lands.
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
 
 from api_client import ApiClient
+from views.title.episode_state import watched_index
 
 _log = logging.getLogger(__name__)
 
@@ -64,7 +67,7 @@ def load_episode_grid(
     elif source == SOURCE_OWN:
         if item_id is None:
             raise ValueError("own grades need a library entry")
-        grades = {(w["season"], w["episode"]): w.get("rating") for w in api.list_episodes(item_id)["watched"]}
+        grades = {key: w.get("rating") for key, w in watched_index(api.list_episodes(item_id)["watched"]).items()}
     else:
         raise ValueError(f"unknown grade source {source!r}")
     return grades_grid(season_episodes, grades)

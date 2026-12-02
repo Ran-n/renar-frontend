@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:14:21.401999
-Revised: 2026/11/22 03:03:53.750351
+Revised: 2026/12/01 11:00:37.889571
 
 Contract test: every request ApiClient can issue must be a route the live
 backend actually documents in its own OpenAPI schema, under the same HTTP
@@ -31,9 +31,11 @@ validated across the four functions below. docs/design-decisions.md's
 Testing section lists the other 20: some can't run in this env (`/svc/*`,
 the image-upload PUTs, Turnstile), the rest just aren't validated yet.
 """
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import ast
 import uuid
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -915,3 +917,163 @@ def test_block_and_report_contract(live_backend):
     r = httpx.delete(f"{live_backend}/users/{other_id}/block", headers=headers, timeout=10)
     assert r.status_code == 204, f"unblock: {r.text}"
     assert httpx.get(f"{live_backend}/users/{other_id}", headers=headers, timeout=10).status_code == 200
+
+
+def test_watch_clock_and_dates_contract(live_backend):
+    """Items 51 and 52: the X-UTC-Offset header is stored with a watch and read
+    back as `utc_offset_minutes` (episode list, rewatch events, diary); the
+    stats take `utc_offset`; the two date routes ApiClient calls answer the
+    documented summary, and the bodies ApiClient sends are the ones they take."""
+    openapi = httpx.get(f"{live_backend}/openapi.json", timeout=10).json()
+    _, headers = _register_account(live_backend, "ctclock")
+    clocked = {**headers, "X-UTC-Offset": "120"}
+
+    r = httpx.post(
+        f"{live_backend}/media",
+        json={"media_type": "tv_show", "title": f"Clock {uuid.uuid4().hex[:8]}", "status": "watching"},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 201, f"create show: {r.text}"
+    show_id = r.json()["id"]
+    r = httpx.put(f"{live_backend}/media/{show_id}/episodes/1/1", json={"watched": True}, headers=clocked, timeout=10)
+    assert r.status_code == 200, f"mark episode: {r.text}"
+
+    r = httpx.get(f"{live_backend}/media/{show_id}/episodes", headers=headers, timeout=10)
+    _assert_valid(openapi, "/media/{item_id}/episodes", "GET", 200, r.json())
+    assert r.json()["watched"][0]["utc_offset_minutes"] == 120
+    r = httpx.get(f"{live_backend}/diary", headers=headers, timeout=10)
+    assert r.json()[0]["utc_offset_minutes"] == 120
+    r = httpx.get(f"{live_backend}/stats", params={"utc_offset": 120}, headers=headers, timeout=10)
+    assert r.status_code == 200, f"stats: {r.text}"
+    _assert_valid(openapi, "/stats", "GET", 200, r.json())
+
+    # --- PATCH /media/{id}/watch-date: an episode, with the body set_watch_date sends ---
+    moment = {"watched_at": "2015-03-02T22:15:00-05:00", "utc_offset_minutes": -300}
+    r = httpx.patch(
+        f"{live_backend}/media/{show_id}/watch-date",
+        json={**moment, "season": 1, "episode": 1},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"watch-date: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/watch-date", "PATCH", 200, r.json())
+    watched = httpx.get(f"{live_backend}/media/{show_id}/episodes", headers=headers, timeout=10).json()["watched"][0]
+    assert datetime.fromisoformat(watched["watched_at"]) == datetime.fromisoformat(moment["watched_at"])
+    assert watched["utc_offset_minutes"] == -300
+
+    # --- a completed film without a watch gets its first one; then one watch-through is re-dated ---
+    r = httpx.post(
+        f"{live_backend}/media",
+        json={"media_type": "film", "title": f"Clock film {uuid.uuid4().hex[:8]}", "status": "completed"},
+        headers=headers,
+        timeout=10,
+    )
+    film_id = r.json()["id"]
+    r = httpx.patch(f"{live_backend}/media/{film_id}/watch-date", json=moment, headers=headers, timeout=10)
+    assert r.status_code == 200, f"film watch-date: {r.text}"
+    events = httpx.get(f"{live_backend}/media/{film_id}/rewatch-events", headers=headers, timeout=10).json()
+    _assert_valid(openapi, "/media/{item_id}/rewatch-events", "GET", 200, events)
+    later = {"watched_at": "2016-04-01T10:00:00+00:00", "utc_offset_minutes": 0}
+    r = httpx.patch(
+        f"{live_backend}/media/{film_id}/rewatch-events/{events[0]['id']}/date", json=later, headers=headers, timeout=10
+    )
+    assert r.status_code == 200, f"event date: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/rewatch-events/{event_id}/date", "PATCH", 200, r.json())
+    events = httpx.get(f"{live_backend}/media/{film_id}/rewatch-events", headers=headers, timeout=10).json()
+    assert datetime.fromisoformat(events[0]["watched_at"]) == datetime.fromisoformat(later["watched_at"])
+    assert events[0]["utc_offset_minutes"] == 0
+
+    # --- a moment the server refuses is a 422 (the app shows its own text for it) ---
+    r = httpx.patch(
+        f"{live_backend}/media/{film_id}/watch-date",
+        json={"watched_at": "1899-12-31T10:00:00+00:00", "utc_offset_minutes": 0},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 422
+
+
+def test_watch_place_contract(live_backend):
+    """Item 53: the place routes ApiClient calls take the bodies it sends and
+    answer the documented summary; the place comes back on the episode list,
+    the watch events and the diary; marking the next episode copies it; a
+    server without TMDB answers the services list with a 502 (the five places
+    still work)."""
+    openapi = httpx.get(f"{live_backend}/openapi.json", timeout=10).json()
+    _, headers = _register_account(live_backend, "ctplace")
+    r = httpx.post(
+        f"{live_backend}/media",
+        json={"media_type": "tv_show", "title": f"Place {uuid.uuid4().hex[:8]}", "status": "watching"},
+        headers=headers,
+        timeout=10,
+    )
+    show_id = r.json()["id"]
+    httpx.put(f"{live_backend}/media/{show_id}/episodes/1/1", json={"watched": True}, headers=headers, timeout=10)
+
+    r = httpx.put(
+        f"{live_backend}/media/{show_id}/watch-place",
+        json={"place": "cinema", "provider_id": None, "season": 1, "episode": 1},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"watch-place: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/watch-place", "PUT", 200, r.json())
+    httpx.put(f"{live_backend}/media/{show_id}/episodes/1/2", json={"watched": True}, headers=headers, timeout=10)
+    watched = httpx.get(f"{live_backend}/media/{show_id}/episodes", headers=headers, timeout=10).json()["watched"]
+    assert {(w["episode"], w["place"]) for w in watched} == {(1, "cinema"), (2, "cinema")}
+    diary = httpx.get(f"{live_backend}/diary", headers=headers, timeout=10).json()
+    assert {row["place"] for row in diary} == {"cinema"}
+
+    events = httpx.get(
+        f"{live_backend}/media/{show_id}/rewatch-events",
+        params={"season": 1, "episode": 2},
+        headers=headers,
+        timeout=10,
+    ).json()
+    r = httpx.put(
+        f"{live_backend}/media/{show_id}/rewatch-events/{events[0]['id']}/place",
+        json={"place": None, "provider_id": None},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"event place: {r.text}"
+    _assert_valid(openapi, "/media/{item_id}/rewatch-events/{event_id}/place", "PUT", 200, r.json())
+
+    r = httpx.put(
+        f"{live_backend}/media/{show_id}/watch-place",
+        json={"place": "streaming", "provider_id": None, "season": 1, "episode": 1},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 422
+    r = httpx.get(f"{live_backend}/streaming/providers", headers=headers, timeout=20)
+    assert r.status_code == 502, f"services without TMDB: {r.status_code} {r.text}"
+
+
+def test_streaming_place_contract(live_backend_with_tmdb):
+    """Item 53 with TMDB: the services list matches its schema, and a service
+    from it can be set as an episode's place and comes back."""
+    base = live_backend_with_tmdb
+    openapi = httpx.get(f"{base}/openapi.json", timeout=10).json()
+    _, headers = _register_account(base, "ctstream")
+    r = httpx.get(f"{base}/streaming/providers", headers=headers, timeout=30)
+    assert r.status_code == 200, f"providers: {r.text}"
+    _assert_valid(openapi, "/streaming/providers", "GET", 200, r.json())
+    service = r.json()[0]
+    show_id = httpx.post(
+        f"{base}/media",
+        json={"media_type": "tv_show", "title": f"Stream {uuid.uuid4().hex[:8]}", "status": "watching"},
+        headers=headers,
+        timeout=10,
+    ).json()["id"]
+    httpx.put(f"{base}/media/{show_id}/episodes/1/1", json={"watched": True}, headers=headers, timeout=10)
+    r = httpx.put(
+        f"{base}/media/{show_id}/watch-place",
+        json={"place": "streaming", "provider_id": service["id"], "season": 1, "episode": 1},
+        headers=headers,
+        timeout=10,
+    )
+    assert r.status_code == 200, f"streaming place: {r.text}"
+    watched = httpx.get(f"{base}/media/{show_id}/episodes", headers=headers, timeout=10).json()["watched"][0]
+    assert (watched["place"], watched["provider_id"]) == ("streaming", service["id"])

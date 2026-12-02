@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.439340
-Revised: 2026/11/25 10:53:02.916178
+Revised: 2026/12/01 10:32:40.700052
 
 The dialog that lists one title's (or episode's) watch-throughs, shared by the
 rewatch history and the rating history: it opens at once with a spinner, loads
@@ -12,6 +12,7 @@ off the UI loop, and runs one change at a time, reloading after each.
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 
 import flet as ft
 
@@ -44,6 +45,10 @@ class WatchEventsDialog:
         self.row: Callable[[dict], ft.Control] = lambda event: ft.Text(event["watched_at"])
         self.shows: Callable[[dict], bool] = lambda event: True
         self.load_failed = ""
+
+    @property
+    def page(self) -> ft.Page:
+        return self._page
 
     def open(self, title: str, width: int) -> None:
         _ = tr(self._page)
@@ -103,3 +108,16 @@ class WatchEventsDialog:
     @staticmethod
     def _note(text: str) -> ft.Text:
         return ft.Text(text, size=13, color=ft.Colors.ON_SURFACE_VARIANT)
+
+
+def redate_handler(dialog: WatchEventsDialog, api: ApiClient, item_id: int, event: dict) -> Callable[[datetime], None]:
+    """What a history row's date pencil does with the moment picked: the
+    dialog saves it, one change at a time, and reloads."""
+
+    def redate(moment: datetime) -> None:
+        dialog.change(
+            lambda: api.set_watch_event_date(item_id, event["id"], moment),
+            tr(dialog.page)("Could not change the date — please try again."),
+        )
+
+    return redate

@@ -2,12 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:29:06.116896
-Revised: 2026/11/15 02:45:23.652216
+Revised: 2026/11/30 03:36:24.400604
 
 Reporting to the moderators, shared by everything reportable (comments,
 reviews, profiles): one menu entry and one toggle, so the three behave the
 same. The report is a toggle: choosing it again takes the report back.
 """
+# File-size reason: functions over the clean-code limits (`toggle_report` (7 params)) until the split planned in
+# BACKLOG.md B61 lands.
 
 from collections.abc import Callable
 from dataclasses import dataclass

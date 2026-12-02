@@ -2,14 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.671344
-Revised: 2026/11/25 11:34:45.594510
+Revised: 2026/12/01 10:32:40.396464
 
 Status wording. Labels are type-neutral ("Planned", "In progress") so the
 same word works for films and shows alike.
 """
 
 import logging
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 
 import flet as ft
 
@@ -30,20 +30,24 @@ _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
 
 
 def format_date(day: date, _) -> str:
-    """ "05 Jan 2010", with the month in the UI language: the one
-    human-readable date format the app shows. Not strftime("%b"): that
+    """ "05 Jan 2010", with the month in the UI language. The order of the
+    day, month and year is a translatable template ("{day} {month} {year}"),
+    so a language can put them in its own order. Not strftime("%b"): that
     follows the process locale, which is never the language the user
     picked in the app, so every language used to get English months."""
-    return f"{day.day:02d} {_(_MONTHS[day.month - 1])} {day.year}"
+    return _("{day} {month} {year}").format(day=f"{day.day:02d}", month=_(_MONTHS[day.month - 1]), year=day.year)
 
 
-def _local_moment(iso_ts: str) -> datetime:
-    """The server's timestamps are UTC; people read their own clock. Some
-    platforms' clocks have no years before 1970 or after 3000 (premium granted
-    for good ends in 9999): those stay in UTC."""
+def _local_moment(iso_ts: str, utc_offset_minutes: int | None = None) -> datetime:
+    """The server's timestamps are UTC; people read their own clock: the one
+    the moment was recorded on (`utc_offset_minutes`) when it is known, else
+    this device's. Some platforms' clocks have no years before 1970 or after
+    3000 (premium granted for good ends in 9999): those stay in UTC."""
     moment = datetime.fromisoformat(iso_ts)
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
+    if utc_offset_minutes is not None:
+        return moment.astimezone(timezone(timedelta(minutes=utc_offset_minutes)))
     try:
         return moment.astimezone()
     except (OSError, OverflowError):
@@ -51,14 +55,17 @@ def _local_moment(iso_ts: str) -> datetime:
         return moment
 
 
-def format_moment_day(iso_ts: str, _) -> str:
+def format_moment_day(iso_ts: str, _, utc_offset_minutes: int | None = None) -> str:
     """ "05 Jan 2010" for a server timestamp, the day it was locally."""
-    return format_date(_local_moment(iso_ts).date(), _)
+    return format_date(_local_moment(iso_ts, utc_offset_minutes).date(), _)
 
 
-def format_moment(iso_ts: str, _) -> str:
-    """ "05 Jan 2010 14:30" for a server timestamp, in local time."""
-    return f"{format_moment_day(iso_ts, _)} {_local_moment(iso_ts):%H:%M}"
+def format_moment(iso_ts: str, _, utc_offset_minutes: int | None = None) -> str:
+    """ "05 Jan 2010 14:30" for a server timestamp, on the clock it was
+    recorded on (`utc_offset_minutes`, minutes east of UTC) when it is
+    known, else in this device's local time."""
+    moment = _local_moment(iso_ts, utc_offset_minutes)
+    return f"{format_date(moment.date(), _)} {moment:%H:%M}"
 
 
 # valid forward transitions out of each status. "completed" and "dropped" are
@@ -95,11 +102,18 @@ def allowed_statuses(media_type: str | None, show_status: str | None, values: li
     return list(values)
 
 
-def status_options(
-    media_type: str | None, include_dropped: bool = True, show_status: str | None = None
-) -> list[tuple[str, str]]:
-    values = [v for v in STATUS_VALUES if include_dropped or v != "dropped"]
+def _status_pairs(media_type: str | None, values: list[str], show_status: str | None) -> list[tuple[str, str]]:
     return [(v, status_label(v)) for v in allowed_statuses(media_type, show_status, values)]
+
+
+def status_options(media_type: str | None, show_status: str | None = None) -> list[tuple[str, str]]:
+    """Every status a title of this type can take, as (value, label) pairs."""
+    return _status_pairs(media_type, list(STATUS_VALUES), show_status)
+
+
+def active_status_options(media_type: str | None, show_status: str | None = None) -> list[tuple[str, str]]:
+    """Every status except "dropped", for a title that is not being dropped."""
+    return _status_pairs(media_type, [v for v in STATUS_VALUES if v != "dropped"], show_status)
 
 
 _VERBS = {
@@ -115,11 +129,11 @@ def status_verb(entry: dict) -> str:
     return _VERBS.get(entry["status"], entry["status"])
 
 
-# TMDB production status -> the English source string we localize. Unknown
-# values fall through untranslated rather than hiding information.
-
+# TMDB statuses that mean a show will not air new episodes
 SHOW_ENDED_STATUSES = ("Ended", "Canceled")
 
+# TMDB production status -> the English source string we localize. Unknown
+# values fall through untranslated rather than hiding information.
 _SHOW_STATUS_LABELS = {
     "Returning Series": "Airing",
     "Ended": "Ended",

@@ -2,23 +2,27 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.091201
-Revised: 2026/11/25 09:42:28.338519
+Revised: 2026/11/30 22:16:17.596719
 
 Social view: activity feed of followed users, user search, following list.
 """
+# File-size reason: functions over the clean-code limits (`social_view`, `load_following`) until the split
+# planned in BACKLOG.md B61 lands.
 
 import logging
 import threading
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import FEED_PAGE_SIZE, ApiClient, ApiError, log_api_failure
 from branding import avatar, username_controls
 from i18n import tr
 from media_labels import format_moment_day, status_verb
 from views.lazy_list import fill_chunked
+from views.offset_pages import OffsetPages
 from views.title.rating_widget import mini_arc_badge
 from views.ui import (
+    api_error_message,
     back_button,
     handle_401,
     loading_row,
@@ -29,6 +33,29 @@ from views.ui import (
 )
 
 _log = logging.getLogger(__name__)
+
+# the Feed / Find / Following tab last open, kept per account across runs
+_TAB_KEY = "renar.social.tab"
+
+
+def _tab_key(user_id: int | None) -> str:
+    return f"{_TAB_KEY}.{user_id}" if user_id is not None else _TAB_KEY
+
+
+async def save_social_tab(api: ApiClient, index: int) -> None:
+    try:
+        await ft.SharedPreferences().set(_tab_key(api.user_id), index)
+    except Exception:
+        # the tab still switches this session; it just won't be remembered
+        _log.warning("could not save the social tab", exc_info=True)
+
+
+async def load_social_tab(api: ApiClient) -> int | None:
+    try:
+        return await ft.SharedPreferences().get(_tab_key(api.user_id))
+    except Exception:
+        _log.warning("could not read the saved social tab — using the default", exc_info=True)
+        return None
 
 
 def social_view(page: ft.Page, api: ApiClient) -> ft.View:
@@ -51,8 +78,11 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
         verb = _(status_verb(entry))
         text_parts = []
         if entry["media_type"] == "tv_show" and entry.get("episodes_watched"):
-            total = f"/{entry['total_episodes']}" if entry.get("total_episodes") else ""
-            text_parts.append(_("{eps}{total} eps").format(eps=entry["episodes_watched"], total=total))
+            eps = entry["episodes_watched"]
+            if entry.get("total_episodes"):
+                text_parts.append(_("{eps}/{total} eps").format(eps=eps, total=entry["total_episodes"]))
+            else:
+                text_parts.append(_("{eps} eps").format(eps=eps))
         leading = poster_image(api, entry.get("poster_url"), ft.Icons.MOVIE, width=40, height=60, border_radius=4)
 
         # Build subtitle: text parts + optional arc rating badge + date fallback.
@@ -87,12 +117,25 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             )
         )
 
+    def feed_pages(first: list[dict]) -> OffsetPages:
+        """The feed's pages after `first`, asked for as the user scrolls to the end."""
+        return OffsetPages(
+            lambda offset: api.feed(offset=offset),
+            FEED_PAGE_SIZE,
+            len(first),
+            on_failure=lambda err: isinstance(err, ApiError) and handle_401(page, api, err),
+        )
+
     def render_feed(entries: list[dict]) -> None:
+        # a copy: the lazy list appends later pages to the list it is given,
+        # and the cache must keep only the first page
+        entries = list(entries)
         fill_chunked(
             page,
             feed_column,
             entries,
             feed_tile,
+            load_more=feed_pages(entries).load_more,
             empty_state=ft.Container(
                 content=ft.Text(_("Your feed is empty — follow people in Find!"), color=ft.Colors.ON_SURFACE_VARIANT),
                 padding=30,
@@ -110,13 +153,12 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             if handle_401(page, api, err):
                 return
             if cached is None:
-                feed_column.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+                feed_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
                 page.update()
             return
-        except Exception:
-            log_api_failure(_log, "could not load social feed")
+        except Exception as err:
             if cached is None:
-                feed_column.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+                feed_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
                 page.update()
             return
         if api.cache_set_changed("feed", entries):
@@ -147,11 +189,10 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
         try:
             users = api.search_users(q)
         except Exception as err:
-            log_api_failure(_log, "user search failed")
             if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
             if latest_search["token"] is token:
-                notify(err.detail if isinstance(err, ApiError) else _("Cannot reach server"), error=True)
+                notify(api_error_message(err, _), error=True)
             return
         if latest_search["token"] is not token:
             return  # a newer search is on its way: its results win
@@ -181,12 +222,11 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            following_column.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+            following_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
-        except Exception:
-            log_api_failure(_log, "could not resolve user_id for following list")
-            following_column.controls = [ft.Text(_("Cannot reach server"))]
+        except Exception as err:
+            following_column.controls = [ft.Text(api_error_message(err, _))]
             page.update()
             return
 
@@ -198,12 +238,11 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            following_column.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+            following_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
-        except Exception:
-            log_api_failure(_log, "could not load following list")
-            following_column.controls = [ft.Text(_("Cannot reach server"))]
+        except Exception as err:
+            following_column.controls = [ft.Text(api_error_message(err, _))]
             page.update()
             return
 
@@ -249,6 +288,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     def on_tab_change(e: ft.ControlEvent):
         idx = e.control.selected_index
+        page.run_task(save_social_tab, api, idx)
         content.content = [feed_tab, find_tab, following_tab][idx]
         if idx == 0:
             page.run_thread(load_feed)
@@ -280,6 +320,21 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
         ),
         controls=[tabs, content],
     )
+
+    async def restore_tab():
+        # reopen the tab used last time (the feed loads on its own when the
+        # default is kept, the following list when it is the restored one)
+        idx = await load_social_tab(api)
+        if idx not in (1, 2):
+            page.run_thread(load_feed)
+            return
+        tabs.selected_index = idx
+        content.content = [feed_tab, find_tab, following_tab][idx]
+        if idx == 2:
+            following_column.controls = [loading_row(page)]
+            page.run_thread(load_following)
+        page.update()
+
     feed_column.controls = [loading_row(page)]
-    page.run_thread(load_feed)
+    page.run_task(restore_tab)
     return view

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/23 09:38:01.259504
-Revised: 2026/07/23 09:39:22.792482
+Revised: 2026/12/02 15:12:42.984284
 
 Generates renar-mark-pulse.svg: a scalable, CSS-animated version of the
 breathing mark used by branding.pulsing_logo().
@@ -22,6 +22,7 @@ live client-side transform isn't an option.
 """
 
 import os
+import sys
 
 from gen_logo import STANDARD, build_geometry
 
@@ -80,4 +81,4 @@ if __name__ == "__main__":
     svg = build_svg()
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(svg)
-    print(f"wrote {OUT}")
+    sys.stdout.write(f"wrote {OUT}\n")

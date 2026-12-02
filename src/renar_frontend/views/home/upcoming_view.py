@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.507483
-Revised: 2026/11/25 11:34:47.253558
+Revised: 2026/11/30 01:17:36.670626
 
 Upcoming view: countdowns to next episodes and film releases (TV Time
 style). Future items load up front; a generous window of aired episodes /
@@ -21,6 +21,7 @@ ruled out timing and pointed squarely at the estimate itself. So the
 inserted block is measured for real via Flet's on_size_change instead of
 guessed — see history_column below.
 """
+# File-size reason: over 500 lines until its split, planned in BACKLOG.md B38, lands.
 
 import asyncio
 import logging
@@ -36,7 +37,15 @@ from views.home.upcoming_history import HistoryPages
 from views.lazy_list import fill_chunked
 from views.nav import build_navbar
 from views.status_chips import build_status_chip_bar
-from views.ui import countdown_pill, handle_401, home_button, loading_row, make_notifier, poster_image
+from views.ui import (
+    api_error_message,
+    countdown_pill,
+    handle_401,
+    home_button,
+    loading_row,
+    make_notifier,
+    poster_image,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -473,7 +482,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
                 history["loading"] = False
                 render_load_older_row()
                 page.update()
-                notify(err.detail if isinstance(err, ApiError) else _("Cannot reach server"), error=True)
+                notify(api_error_message(err, _), error=True)
             return
         if history["pages"] is not pages:
             return  # the filters changed meanwhile: these are another list's rows
@@ -650,13 +659,12 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
             if handle_401(page, api, err):
                 return
             if cached is None and latest["token"] is token:
-                items_column.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+                items_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
                 page.update()
             return
-        except Exception:
-            log_api_failure(_log, "could not load upcoming items")
+        except Exception as err:
             if cached is None and latest["token"] is token:
-                items_column.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+                items_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
                 page.update()
             return
         # the episode label style can flip between two loads even when the

@@ -2,26 +2,30 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.642563
-Revised: 2026/11/25 09:42:27.509948
+Revised: 2026/11/30 22:16:17.630010
 
 Public profile of another user: info, follow button, their library, and
 an overflow menu to report or block them.
 """
+# File-size reason: functions over the clean-code limits (`user_profile_view`, `load`) until the split planned
+# in BACKLOG.md B37 lands.
 
 import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import USER_MEDIA_PAGE_SIZE, ApiClient, ApiError
 from branding import avatar, profile_header_stack, username_controls
 from i18n import tr
 from media_labels import TYPE_ICONS, status_label
 from views.lazy_list import fill_chunked
+from views.offset_pages import OffsetPages
 from views.social.block_action import block_menu_item, confirm_block
 from views.social.report_action import ReportCalls, report_menu_item, toggle_report
 from views.stats.stats_shared import format_watch_time
 from views.title.rating_widget import mini_arc_badge
 from views.ui import (
+    api_error_message,
     back_button,
     go_back,
     handle_401,
@@ -80,8 +84,11 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         if item.get("year"):
             text_parts.append(str(item["year"]))
         if item["media_type"] == "tv_show" and item.get("episodes_watched"):
-            total = f"/{item['total_episodes']}" if item.get("total_episodes") else ""
-            text_parts.append(_("{eps}{total} eps").format(eps=item["episodes_watched"], total=total))
+            eps = item["episodes_watched"]
+            if item.get("total_episodes"):
+                text_parts.append(_("{eps}/{total} eps").format(eps=eps, total=item["total_episodes"]))
+            else:
+                text_parts.append(_("{eps} eps").format(eps=eps))
         sub_controls: list[ft.Control] = [ft.Text(" · ".join(text_parts), size=12, color=ft.Colors.ON_SURFACE_VARIANT)]
         if item.get("rating"):
             sub_controls += [
@@ -111,12 +118,11 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            content.controls = [ft.Text(err.detail, color=ft.Colors.ERROR)]
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
-        except Exception:
-            log_api_failure(_log, "could not load user profile for user_id=%r", user_id)
-            content.controls = [ft.Text(_("Cannot reach server"), color=ft.Colors.ERROR)]
+        except Exception as err:
+            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
             page.update()
             return
 
@@ -158,11 +164,18 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=8,
         )
+        pages = OffsetPages(
+            lambda offset: api.user_media(user_id, offset=offset),
+            USER_MEDIA_PAGE_SIZE,
+            len(items),
+            on_failure=lambda err: isinstance(err, ApiError) and handle_401(page, api, err),
+        )
         fill_chunked(
             page,
             content,
             items,
             item_card,
+            load_more=pages.load_more,
             prefix=[
                 profile_header_stack(user, api, header_col, padding=10),
                 ft.Text(_("Library"), size=16, weight=ft.FontWeight.W_600),

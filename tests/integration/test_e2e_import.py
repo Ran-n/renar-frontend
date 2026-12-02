@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:42:00.247802
-Revised: 2026/09/05 16:42:00.247802
+Revised: 2026/11/30 08:43:53.723950
 
 E2E coverage for the Import flow (Renar-export source), driving the real
 Flet web renderer with Playwright the same way test_e2e_journey.py does
@@ -104,6 +104,18 @@ def test_import_renar_export_recognizes_existing_library_entry(page, live_web, l
 
     export_path = _download_own_export(live_backend, auth_headers, tmp_path)
 
+    _import_export_in_ui(page, live_web, username, export_path)
+    st = _wait_for_import(live_backend, auth_headers)
+    _assert_self_reimport(st)
+
+    page.wait_for_timeout(1000)  # let the UI's own poll loop repaint the result screen before this final check
+    # the "Import complete" checkmark badge (amber circle) — confirms the UI
+    # actually repainted the result screen, not just that the backend finished
+    assert _pixel(page, 296, 94) == (210, 160, 46), "expected the amber 'Import complete' checkmark badge to render"
+
+
+def _import_export_in_ui(page, live_web, username, export_path):
+    """Sign in, skip the welcome tour, open Profile → Import and choose the Renar export file."""
     page.goto(live_web)
     page.wait_for_selector("flt-glass-pane", state="attached", timeout=20000)
     page.wait_for_function("document.title === 'Renar'", timeout=20000)
@@ -130,6 +142,9 @@ def test_import_renar_export_recognizes_existing_library_entry(page, live_web, l
         page.mouse.click(640, 564)  # Choose export file
     fc_info.value.set_files(str(export_path))
 
+
+def _wait_for_import(live_backend, auth_headers):
+    """Poll the import status for up to 30 seconds; returns the last status read."""
     deadline = time.monotonic() + 30
     st = None
     while time.monotonic() < deadline:
@@ -141,7 +156,11 @@ def test_import_renar_export_recognizes_existing_library_entry(page, live_web, l
         if st.get("kind") and st.get("finished"):
             break
         time.sleep(1)
+    return st
 
+
+def _assert_self_reimport(st):
+    """The import ran, finished without error, and recognized the one seeded film as already present."""
     assert st is not None and st.get("kind") is not None, f"import never started: {st!r}"
     assert st.get("finished") is True, f"import never finished: {st!r}"
     assert st.get("error") is None, f"import failed: {st.get('error')!r}"
@@ -149,11 +168,6 @@ def test_import_renar_export_recognizes_existing_library_entry(page, live_web, l
     summary = st.get("summary") or {}
     assert summary.get("library_skipped") == 1, f"expected the seeded film recognized as already-present: {summary!r}"
     assert summary.get("library_entries") == 0, f"expected no new entries added on a self-reimport: {summary!r}"
-
-    page.wait_for_timeout(1000)  # let the UI's own poll loop repaint the result screen before this final check
-    # the "Import complete" checkmark badge (amber circle) — confirms the UI
-    # actually repainted the result screen, not just that the backend finished
-    assert _pixel(page, 296, 94) == (210, 160, 46), "expected the amber 'Import complete' checkmark badge to render"
 
 
 def _pixel(page, x, y):

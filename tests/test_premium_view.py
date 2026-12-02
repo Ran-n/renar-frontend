@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/25 09:42:40.255968
+Revised: 2026/11/30 08:44:09.963728
 
 Tests for views/premium/premium_view.py.
 """
@@ -11,7 +11,6 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import flet as ft
-import pytest
 
 from api_client import ApiClient, ApiError
 from views.premium.premium_view import premium_view
@@ -123,7 +122,7 @@ class TestPremiumViewConstruction:
     def test_generic_exception_shows_server_error(self):
         view = premium_view(fake_page(), make_api(error=RuntimeError("boom")))
         texts = collect_texts(view.controls[0])
-        assert any("Cannot reach server" in t for t in texts)
+        assert any("Something went wrong" in t for t in texts)
 
 
 class TestPremiumFreeUser:
@@ -270,8 +269,8 @@ class TestPremiumViewImagePicker:
             captured["on_status"] = on_status
             return ft.Container()
 
-        def fake_open_position_dialog(pg, raw, *, aspect, on_confirm, _, avatar_overlay=False, **kw):
-            on_confirm(raw, None)  # immediately confirm with no crop
+        def fake_open_position_dialog(pg, raw, **options):
+            options["on_confirm"](raw, None)  # immediately confirm with no crop
 
         api = make_api(PREMIUM_USER)
         page = fake_page()
@@ -294,8 +293,8 @@ class TestPremiumViewImagePicker:
             captured["on_status"] = on_status
             return ft.Container()
 
-        def fake_open_position_dialog(pg, raw, *, aspect, on_confirm, _, avatar_overlay=False, **kw):
-            on_confirm(raw, None)
+        def fake_open_position_dialog(pg, raw, **options):
+            options["on_confirm"](raw, None)
 
         api = make_api(PREMIUM_USER)
         api.update_profile.side_effect = Exception("upload failed")
@@ -311,15 +310,6 @@ class TestPremiumViewImagePicker:
         if "on_status" in captured:
             captured["on_status"]("Applying…")
         assert view is not None  # must not crash
-
-
-class TestPremiumViewCardDeadCode:
-    @pytest.mark.xfail(
-        reason="card() in premium_view.py is always called with title=_(...); "
-        "the if-title=False branch (line 70->72) is dead code unreachable in this module"
-    )
-    def test_card_without_title_branch_is_dead_code(self):
-        raise AssertionError("dead code — card() is never called with title=None here")
 
 
 class TestPremiumParallelFetch:

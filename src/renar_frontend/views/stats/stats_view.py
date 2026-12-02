@@ -2,10 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.234829
-Revised: 2026/11/25 09:42:31.070399
+Revised: 2026/11/30 03:36:27.298254
 
 Stats overview: watch time at a glance, with links into detail pages.
 """
+# File-size reason: functions over the clean-code limits (`stats_view`, `fill`, `_ranking_row` (5 params)) until
+# the split planned in BACKLOG.md B60 lands.
 
 import logging
 import threading

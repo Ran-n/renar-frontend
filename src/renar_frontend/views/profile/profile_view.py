@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/11/25 14:05:21.930066
+Revised: 2026/11/30 08:43:43.560420
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
+# File-size reason: over 500 lines until the split into small modules planned in BACKLOG.md B37 lands.
 
 import asyncio
 import logging
@@ -14,7 +15,8 @@ import flet as ft
 import flet_secure_storage as fss
 
 import app_update
-from api_client import ApiClient, ApiError, log_api_failure, submit_all
+from api_client import ApiClient, ApiError, frontend_version, log_api_failure, submit_all
+from api_params import ProfileUpdate
 from branding import display_user, premium_icon, profile_header_stack, tappable_avatar, username_controls
 from branding.themes import (
     DEFAULT_EPISODE_LABEL_STYLE,
@@ -26,9 +28,9 @@ from branding.themes import (
     format_episode_label,
     get_theme,
 )
-from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_show_original_titles, tr
+from i18n import LANGUAGES, TitleNames, apply_lang, flag_image, get_lang, set_title_names, tr
 from media_labels import format_moment_day
-from share_prefs import load_share_own_rating, save_share_own_rating
+from share_prefs import RatingChoice, load_share_rating_choice, save_share_rating_choice
 from views.auth.current_account import open_confirm_email, refresh_account
 from views.library.page_size import (
     DEFAULT_PAGE_SIZE,
@@ -38,6 +40,16 @@ from views.library.page_size import (
     save_page_size,
 )
 from views.nav import build_navbar
+from views.profile.about_rows import (
+    AUTHOR_EMAIL,
+    AUTHOR_NAME,
+    BREREN_SITE,
+    BREREN_URL,
+    author_mailto,
+    breren_logo,
+    license_title,
+    problem_mailto,
+)
 from views.profile.app_update_tile import app_version_tile
 from views.profile.blocked_users_view import BLOCKED_USERS_ICON
 from views.profile.blocked_users_view import ROUTE as BLOCKED_USERS_ROUTE
@@ -48,6 +60,7 @@ from views.ui import (
     home_button,
     loading_row,
     make_notifier,
+    open_url,
     run_action,
     set_field_error,
     sync_own_settings,
@@ -188,7 +201,8 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             wanted = sw.value
 
             async def persist():
-                if not await save_share_own_rating(api, wanted):
+                choice = RatingChoice.OWN if wanted else RatingChoice.APP
+                if not await save_share_rating_choice(api, choice):
                     sw.value = not wanted
                     notify(_("Could not save this setting"), error=True)
                     page.update()
@@ -196,7 +210,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             page.run_task(persist)
 
         async def restore():
-            saved = await load_share_own_rating(api)
+            saved = await load_share_rating_choice(api) is RatingChoice.OWN
             if sw.value != saved:
                 sw.value = saved
                 page.update()
@@ -295,7 +309,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             result = {}
 
             def do_choose():
-                result["user"] = api.update_profile(theme=name)
+                result["user"] = api.update_profile(ProfileUpdate(theme=name))
 
             def on_synced():
                 sync_own_settings(page, result["user"])
@@ -469,7 +483,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                     # must complete before we move on: the server is the source of
                     # truth on next cold start (see main.py), so a language change
                     # that isn't confirmed saved here can silently revert on relaunch
-                    await asyncio.to_thread(api.update_profile, language=code)
+                    await asyncio.to_thread(api.update_profile, ProfileUpdate(language=code))
                     synced = True
                 except Exception:
                     log_api_failure(_log, "could not sync language to backend")
@@ -728,20 +742,20 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                 _("Open on Home"),
                 _("Launch into Home instead of Library."),
                 user.get("home_on_launch", True),
-                lambda v: api.update_profile(home_on_launch=v),
+                lambda v: api.update_profile(ProfileUpdate(home_on_launch=v)),
             ),
         ]
 
         def toggle_hero(v: bool) -> dict:
-            fresh = api.update_profile(home_hero_enabled=v)
+            fresh = api.update_profile(ProfileUpdate(home_hero_enabled=v))
             api.cache_invalidate("home")
             return fresh
 
         def toggle_original_titles(v: bool) -> dict:
-            fresh = api.update_profile(show_original_titles=v)
+            fresh = api.update_profile(ProfileUpdate(show_original_titles=v))
             # picked at render time by library_view.shown_title() — the
             # next Library visit reflects it, no cache to bust
-            set_show_original_titles(page, v)
+            set_title_names(page, TitleNames.ORIGINAL if v else TitleNames.LOCALIZED)
             return fresh
 
         content.controls.extend([
@@ -862,6 +876,34 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
                         None,
                         subtitle=server["version"] if server else _("Unavailable"),
                         trailing_chevron=False,
+                    ),
+                    tile(
+                        breren_logo(page),
+                        _("Made by Breren"),
+                        lambda e: open_url(page, BREREN_URL),
+                        subtitle=BREREN_SITE,
+                    ),
+                    tile(
+                        ft.Icons.PERSON_OUTLINE,
+                        AUTHOR_NAME,
+                        lambda e: open_url(page, author_mailto()),
+                        subtitle=AUTHOR_EMAIL,
+                    ),
+                    tile(
+                        ft.Icons.DESCRIPTION_OUTLINED,
+                        license_title(_),
+                        lambda e: page.navigate("/license"),
+                    ),
+                    tile(
+                        ft.Icons.INVENTORY_2_OUTLINED,
+                        _("Third-party licenses"),
+                        lambda e: page.navigate("/licenses"),
+                        subtitle=_("Every package in the app, with its license"),
+                    ),
+                    tile(
+                        ft.Icons.BUG_REPORT_OUTLINED,
+                        _("Report a problem"),
+                        lambda e: open_url(page, problem_mailto(frontend_version())),
                     ),
                 ],
             ),

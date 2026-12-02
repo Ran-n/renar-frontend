@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:58.101951
-Revised: 2026/11/25 09:42:39.121829
+Revised: 2026/12/01 10:32:41.911222
 
 media_labels: status labels, per-type feed verbs and show production status.
 """
@@ -15,6 +15,7 @@ from i18n.translations import TRANSLATIONS
 from media_labels import (
     SHOW_ENDED_STATUSES,
     STATUS_VALUES,
+    active_status_options,
     allowed_statuses,
     episode_air_status_fact,
     format_air_date,
@@ -73,8 +74,8 @@ def test_status_options_cover_all_statuses():
     assert values == STATUS_VALUES
 
 
-def test_status_options_can_exclude_dropped():
-    values = [v for v, _label in status_options("film", include_dropped=False)]
+def test_active_status_options_exclude_dropped():
+    values = [v for v, _label in active_status_options("film")]
     assert "dropped" not in values
     assert values == [v for v in STATUS_VALUES if v != "dropped"]
 
@@ -322,6 +323,16 @@ def madrid(monkeypatch):
 def test_moments_are_shown_on_the_local_clock(madrid, iso, expected):
     assert format_moment(iso, str) == expected
     assert format_moment_day(iso, str) == expected[:11]
+
+
+@pytest.mark.parametrize(
+    ("offset", "expected"),
+    [(60, "05 Jan 2026 21:40"), (-300, "05 Jan 2026 15:40"), (330, "06 Jan 2026 02:10"), (0, "05 Jan 2026 20:40")],
+)
+def test_a_moment_is_shown_on_the_clock_it_was_recorded_on(madrid, offset, expected):
+    """Item 52: a watch shows on its own clock, whatever this device's zone (here Madrid's)."""
+    assert format_moment("2026-01-05T20:40:00Z", str, offset) == expected
+    assert format_moment_day("2026-01-05T20:40:00Z", str, offset) == expected[:11]
 
 
 @pytest.mark.parametrize(("iso", "year"), [("9999-06-01T00:00:00Z", "9999"), ("1960-06-01T00:00:00Z", "1960")])

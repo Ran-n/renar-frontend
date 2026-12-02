@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/11/09 11:43:55.422000 )
-[//]: # (+ Revised: 	2026/11/25 09:45:21.479274 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/11/09 11:43:55.422000
++ Revised: 	2026/12/02 18:45:58.426194
+-->
 
 # TODO
 
@@ -25,9 +25,9 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **16** | **56** |
+| **13** | **59** |
 
-Next item number: 54
+Next item number: 59
 
 ## Index
 
@@ -38,15 +38,12 @@ Next item number: 54
 - [42. Fail a build that carries the build machine's user name](#42-fail-a-build-that-carries-the-build-machines-user-name)
 - [43. Raise the Android build number with every release](#43-raise-the-android-build-number-with-every-release)
 - [44. Confirm sign-up on a real phone](#44-confirm-sign-up-on-a-real-phone)
-- [45. Keep uvicorn's log writing off the UI loop](#45-keep-uvicorns-log-writing-off-the-ui-loop)
-- [46. Load the HTTPS certificates once, off the UI loop](#46-load-the-https-certificates-once-off-the-ui-loop)
-- [47. Leave nothing behind when a test server fails to start](#47-leave-nothing-behind-when-a-test-server-fails-to-start)
-- [48. Measure and bound the web server's memory per visitor](#48-measure-and-bound-the-web-servers-memory-per-visitor)
-- [49. Give the welcome tour a light look](#49-give-the-welcome-tour-a-light-look)
 - [50. Decide what to do with the old releases that carry the Windows user name](#50-decide-what-to-do-with-the-old-releases-that-carry-the-windows-user-name)
 - [51. Send the device's UTC offset and show each watch on its own local day](#51-send-the-devices-utc-offset-and-show-each-watch-on-its-own-local-day)
 - [52. Show and edit when something was watched](#52-show-and-edit-when-something-was-watched)
 - [53. Choose where something was watched](#53-choose-where-something-was-watched)
+- [54. Check a release signature before installing an APK update](#54-check-a-release-signature-before-installing-an-apk-update)
+- [56. Brand the boot screen again on Flet 1.1](#56-brand-the-boot-screen-again-on-flet-11)
 
 ## Adding an item
 
@@ -114,7 +111,7 @@ Next item number: 54
 
 ## 25. Finish the Play Console setup and start the closed test
 
-**[Blocking for 1.0]** · Area: Publishing (app stores, web, going public)
+**[Pending manual review]** · Area: Publishing (app stores, web, going public)
 
 All 11 setup tasks on the app dashboard are done (2026-11-14): privacy
 policy (<https://renar.app/privacy/>), reviewer login (`playreview`, premium
@@ -205,7 +202,7 @@ the `aab` manifest check.
 
 ## 39. Complete Profile's About section: build, author, Breren, licenses and links
 
-**[Blocking for 1.0]** · Area: Profile, legal
+**[Pending manual review]** · Area: Profile, legal
 
 **Why:** `~/.claude/memory/feedback_about_section.md` asks every app for an About section with the app's name,
 icon and one-line description; its version and which build it is; the author and contact; the publisher, Breren,
@@ -226,9 +223,11 @@ Flet, httpx, Pillow and dozens of other packages inside the APK/AAB, and most of
 bundled package with its version, license and full notice, and a way to report a problem.
 
 ### Behaviour
-- **App version** keeps its update button; its subtitle gains the build: `0.24.1 · Sideloaded APK`. The build comes
-  from `api_client.build_channel()`: `apk` → "Sideloaded APK", `aab` → "Google Play", `web` → "Web", any other
-  stamped value → that value title-cased, `source` → "Built from source".
+- **App version** keeps its update button; its subtitle gains the build and the channel: `0.24.1 · build 1a2b3c4 ·
+  Sideloaded APK` (the template is "{version} · build {build} · {channel}"). The build identifier comes from
+  `api_client.build_identifier()` (`"unknown"` for a source checkout). The channel comes from
+  `api_client.build_channel()` through `licenses.build_label()`: `apk` → "Sideloaded APK", `aab` → "Google Play",
+  `web` → "Web", any other stamped value → that value title-cased, `source` → "Built from source".
 - A **Made by Breren** row: the logo at 40 px (the rule's 40–56 px range; never the simplified square mark), title
   "Made by Breren", subtitle `breren.com`; tapping opens `https://breren.com` with `views.ui.open_url`. The logo
   uses the dark-background colours on a dark theme and the light ones on a light theme, whatever theme is active
@@ -279,8 +278,8 @@ bundled package with its version, license and full notice, and a way to report a
    already runs a second pass for the splash, so stamp the Flutter part before that pass and check with
    `unzip -l` that the APK's bundled app holds a `_licenses.json` with a non-empty Flutter list. Stop the build
    (`SystemExit` naming the package) when any bundled package has no license text.
-4. `views/profile/app_update_tile.py`: subtitle `"{version} · {build}"` using `build_label`; the update states stay
-   as they are.
+4. `views/profile/app_update_tile.py`: subtitle `"{version} · build {build} · {channel}"`, with `build` from
+   `build_identifier()` and `channel` from `build_label(build_channel(), _)`; the update states stay as they are.
 5. `views/profile/profile_view.py`: add the Made by Breren, Author, License, Third-party licenses and Report a
    problem rows to the About section after Server version, through the existing `tile()` helper (line 100);
    extend `tile()` with an optional `leading: ft.Control | None` for the logo rather than writing a second helper.
@@ -298,7 +297,7 @@ bundled package with its version, license and full notice, and a way to report a
   with no license file stops the build with its name in the message.
 - `tests/test_profile_view.py`: the About section has the new rows in order; tapping Made by Breren and Report a
   problem calls `open_url` with `https://breren.com` and the `mailto:` link (fake Page + `MagicMock(spec=ApiClient)`).
-- `tests/test_app_update_tile.py`: subtitle shows `version · build` for `apk`, `aab` and `source`.
+- `tests/test_app_update_tile.py`: subtitle shows `version · build <id> · channel` for `apk`, `aab` and `source`.
 - `tests/test_license_view.py`, `tests/test_third_party_licenses_view.py` (new): text shown; list sorted and
   grouped; expanding shows the notice.
 - `tests/test_breren_logo.py` (new): the bundled `breren-logo.svg` is byte-identical to the original in
@@ -314,13 +313,25 @@ bundled package with its version, license and full notice, and a way to report a
 - Changelog: "Added the build, author, Breren, license and third-party licenses to Profile → About".
 
 ### Done when
-- [ ] Profile → About shows every row in Behaviour, dark and light (screenshots from `uv run web`).
+- [x] Profile → About shows every row in Behaviour, dark and light (screenshots from `uv run web`). Evidence:
+      `tests/integration/visual_baselines/profile_about_{dark,light}.png` and the sub-pages' screenshots.
 - [ ] An APK from `uv run build apk --split` opens both license pages offline on the emulator, and the Flutter
-      group is not empty.
-- [ ] The build stops on a package without license text (test).
-- [ ] All new strings in every locale; full unit suite green; lint, format and headers done.
+      group is not empty. Open: the emulator (`renar_test`) booted and the x86_64 APK installed offline, but the app only reaches Profile signed in, and the APK points at `https://api.renar.app/` (production), so the license pages could not be opened. Needs a test session or a build against a reachable test backend, to be decided.
+      Checked 2026-11-30 without a device: `build/apk/renar-frontend-x86_64.apk`'s `assets/app.zip` holds
+      `_licenses.json` with 17 Python and 154 Flutter notices. Left for the owner: install that APK on a phone or the
+      `renar_test` emulator, sign in to a real account, turn on airplane mode, open Profile → About → License and
+      → Third-party licenses, and check both pages open and the "Engine and plugins (Flutter/Dart)" group is listed.
+- [x] The build stops on a package without license text (test).
+- [x] All new strings in every locale; full unit suite green; lint, format and headers done.
+
+Built so far, where the Implementation steps differ: the Breren copies keep their colours as `stroke`/`fill`
+attributes on each element, because flutter_svg ignores the `<style>` block altogether (not only its media
+queries); the mark follows theme changes through `branding.follow_theme`; the Flutter list is stamped after the
+first flet pass, with one more pass when `pubspec.lock` was not there before.
 
 ## 41. Show the sign-in logo and background of the new look after a light/dark switch
+
+**[Pending manual review]**
 
 **Why:** since 0.25.2 a signed-out screen follows a device that switches between light and dark while it's open,
 but two things stay behind (seen on the emulator, 2026-11-24). The logo keeps the other look's drawing
@@ -336,30 +347,40 @@ opened in that look.
 - The background is the theme's surface, the same on every signed-out screen, however the theme came to be on it.
 - Nothing typed is lost (the screen is not rebuilt).
 - The same holds for a theme picked in Appearance, which uses the same functions.
+- The same holds for the mark in every signed-in screen's top app bar (Profile, Library, ...): `branding/__init__.py` `interactive_mark` picks the light or dark image when the bar is built and never registers it for theme sync, so after a switch the light theme shows the dark look's pale ring (seen 2026-11-29 on Profile in `uv run web`).
 
 ### Out of scope
 - The About page's light and dark previews, which show a fixed ground each on purpose.
 
 ### Implementation
-1. `src/renar_frontend/branding/__init__.py` `interactive_mark`: keep the mark's image and its draw and spin
-   frames on `_InteractiveMark` (`set_look(b64, draw_frames, spin_frames)`: raises `_generation` so a reveal in
-   progress ends, clears `_playing`, sets `img.src`), and read the frames from `self` instead of the closure.
-2. Same file, `drawing_logo`: when `page` is given, register the mark in a weak set next to `_page_logos`.
-3. Same file, `sync_logo_theme`: call `set_look` on every registered mark with the frames for the page's mode (the
-   choice now in `drawing_logo`, moved to one helper both use). Load the frames off the UI loop if they aren't
-   loaded yet: a device only pre-loads its own look's sets (`prewarm.py`, `branding.load_frame_sets`).
-4. `src/renar_frontend/branding/themes.py` `show_theme`: stop the background difference at its source.
-   `page.bgcolor` only reaches the view on screen, while every other view paints the theme's surface colour. Set
-   `page.bgcolor = None` in `show_theme` and `apply_theme`, give each spec's `bgcolor` to the theme's
-   `color_scheme.surface` instead, and have `cache_splash_colors` and the banner colours (`themes.py`, the two
-   readers of `page.bgcolor` / `spec["bgcolor"]`) read the spec. Check every theme on Home, Library and a title in
-   screenshots before and after: where the surface changes, take the spec's colour.
+1. `src/renar_frontend/branding/mark_gesture.py` (`InteractiveMark`, with `MarkLook` and `MarkOptions`): the mark keeps
+   its image, draw and spin frames and the look they belong to. `set_look(b64, draw, spin)` ends a reveal in progress
+   (raises `_generation`, clears `_playing`) and then sets `img.src`. `branding/__init__.py` `interactive_mark` is the
+   lazy entry point.
+2. `InteractiveMark.did_mount` registers the mark in `branding._page_marks` (a weak set per page) and calls
+   `look_changed(page_look(page))`. A mark built with no look (`MarkLook.look` None, the About previews, fixed on
+   purpose) is not registered and ignores every change. `views/ui.py` `home_button` passes `page_look(page)`, so the
+   app bar's mark follows the theme too.
+3. `branding/__init__.py` `sync_logo_theme` calls `_refresh_marks(page)`, which gives every registered mark
+   `look_changed(page_look(page))`. A look whose frames are not in memory yet is read on a worker thread
+   (`page.run_thread(self._load_look, ...)`), never on the UI loop. `mark_look(look)` picks a look's image and frame
+   sets.
+4. Background: `page.bgcolor` is kept, not cleared. `show_theme` still sets it to the spec's colour, so the signed-in
+   screens keep the Gruvbox cream `#fbf1c7` on the light look. The signed-out screens do not use it: `branding/themes.py`
+   `signed_out_view(page, **kwargs)` builds each sign-in, sign-up and confirm-email `ft.View` with
+   `signed_out_background(page)` (`#17130b` dark, `#fff8f4` light, and None for any theme that is not a Gruvbox look,
+   which keeps its own background). `branding.follow_theme` repaints that `bgcolor` on every switch, so nothing typed
+   is lost.
 5. `ruff format` and `ruff check` by hand, `metadata -m` on each edited file.
 
 ### Tests
-- `tests/test_branding.py`: a registered mark gets the new look's image and frames; a reveal in progress ends; a
-  mark whose frames aren't loaded yet gets them without blocking.
-- `tests/test_themes.py`: `show_theme` leaves `page.bgcolor` unset; the splash colours are unchanged.
+- `tests/test_branding.py` `TestInteractiveMarkLookChanges`: a registered mark gets the new look's image and frames;
+  a reveal in progress ends; a look whose frames aren't loaded is read on a worker thread. `TestFixedLookMark`: a
+  fixed-look mark keeps its drawing after mount and after a theme switch.
+- `tests/test_ui_helpers_session.py` `TestHomeButton`: the app-bar mark takes the page's look, and a switch to the look
+  it already shows leaves it alone.
+- `tests/test_signed_out_background.py`: the signed-out background per look, and a theme that is not a signed-out look
+  keeps its background.
 - `tests/integration/test_e2e_signed_out_themes.py` `test_a_switch_while_signed_out_repaints_the_screen`: the
   background after the switch equals the one of a page opened in that look, and the logo's area has contrast of at
   least 3:1 with it.
@@ -371,9 +392,34 @@ opened in that look.
 
 ### Done when
 - [ ] On a device: switch both ways on sign-in and on sign-up; screenshots equal a cold start's in each look.
-- [ ] The whole suite passes.
+      Open: no device run yet. `uv run web` evidence: `test_a_switch_while_signed_out_repaints_the_screen` (switched
+      sign-in equals a cold start's background, mark at 3:1 or more) and screenshots before and after a live switch.
+- [x] The whole suite passes. Evidence: `uv run pytest -q -p no:cacheprovider` 3770 passed, 76 deselected;
+      `-m "integration or ui or visual"` 74 passed, 0 failed. The startup frame was the splash taking the default
+      dark theme's colour before a theme was loaded; fixed. Timing waits in the journey, premium-image, social and
+      visual tests now wait for the state they check.
+
+Built as described, with one deliberate difference from step 4. Step 4 (clearing `page.bgcolor` in `show_theme`) was
+not done, and that is the decision: `page.bgcolor` stays set to the spec's colour, so the signed-in screens keep the
+Gruvbox cream `#fbf1c7` on the light look. The signed-out screens do not depend on it: each takes `signed_out_view`
+(`branding/themes.py`), whose background is the tonal surface a cold start paints for the Gruvbox look (`#17130b`
+dark, `#fff8f4` light), and `branding.follow_theme` keeps it in step on a switch. A switch therefore looks the same as
+a cold start in either look, and a cold start is unchanged. The step-4 test idea (page.bgcolor unset, splash reads the
+spec) does not apply; `tests/test_auth_views.py`, `tests/test_confirm_email_view.py` and `tests/test_themes.py` check
+the signed-out view background instead. The marks live in `branding/mark_gesture.py`, and `InteractiveMark.did_mount`
+registers each mark when it mounts, so the app bar's home button is covered too. Follow-up: B59 (loading rings keep the other
+look's frames). Open: the device line in Done when; the item stays open until it is run on a device.
 
 ## 42. Fail a build that carries the build machine's user name
+
+**[Pending manual review]**
+
+**Done on 2026-11-30:** `build_paths.py`, `RENAR_BUILD_TMP`, the check in `build()` before
+`--publish`/`--tg`, tests (`test_build_paths.py`, `test_launcher_release_build.py`), README and
+`.env.example`. On the APKs built from this checkout it refuses: "carries this machine's user folder
+name in 2238 file(s)". Left for the next release build (memory "Release build"): build from a copy
+outside the user folder with `RENAR_BUILD_TMP` set there too (and `flutter_packages/` inside that copy:
+`flet_apk_installer`'s `direct_url.json` records its path) and see the check pass.
 
 **Why:** every release up to 0.24.1 carried the Windows user folder of the build machine: Python keeps each
 module's source path in its compiled code (`C:\Users\<user>\AppData\Local\Temp\serious_python_temp…`, about 700
@@ -417,6 +463,14 @@ a neutral folder with `TMP` and `TEMP` pointing inside it. Nothing makes the nex
 - [ ] The whole suite passes.
 
 ## 43. Raise the Android build number with every release
+
+**[Pending manual review]**
+
+**Done on 2026-11-30:** `_android_build_number`/`_with_android_build_number` in `launcher.py`, tests in
+`test_launcher_release_build.py`, README, design decision, changelog. `aapt dump badging` on a
+`uv run build apk --split` of 0.26.0: armeabi-v7a 3600, arm64-v8a 4600, x86_64 6600 (2600 plus
+Flutter's per-ABI offset). Left: on the `renar_test` emulator, `adb install -r` of the next release's
+x86_64 APK over 0.25.2 works, and 0.25.2 over it is refused.
 
 **Why:** Android tells versions apart by a whole number (versionCode), not by "0.25.2". Nothing sets it: the build
 passes no `--build-number` and `pyproject.toml` has no `tool.flet.build_number`, so every release is build 1 (the
@@ -492,204 +546,6 @@ Cloudflare doesn't pass an emulator as a person. So sign-up on 0.25.2 has not be
 - [ ] An account was created on a real phone on 0.25.2 or later, code included.
 - [ ] The human check finished on Wi-Fi and on mobile data.
 
-## 45. Keep uvicorn's log writing off the UI loop
-
-**Why:** `async_logging.py` writes the app's log on its own thread so a slow disk can't freeze the screen, but
-uvicorn has handlers of its own and doesn't use it. When a browser tab closes with an error, uvicorn
-(`websockets_sansio_impl.run_asgi`) writes the whole traceback on the event loop that also serves every visitor. In
-the rendered tests of 2026-11-23 that held the loop for 6.2 s and 4.5 s.
-**Goal:** an error logged by uvicorn never holds the web app's event loop.
-
-### Behaviour
-- Uvicorn's and the app's lines come out in one stream, in order and in the app's format.
-- The access log stays as it is now (shown or not), in the same format as the rest.
-- On Ctrl+C the last lines are still written.
-- If `async_logging` isn't running (`configure()` returned False), uvicorn keeps its own logging.
-
-### Out of scope
-- Why the tab's error happens (B24).
-- Android and Windows builds, which don't run uvicorn.
-
-### Implementation
-1. `src/renar_frontend/serve_web.py` `run()`: pass `log_config=None` to `uvicorn.run(...)` so uvicorn adds no
-   handlers. Its loggers then pass their records to the root logger, whose only handler puts them on the queue.
-   Importing `main` (already done above that line) is what configured it.
-2. Same place: when the root logger has no `async_logging` handler, leave `log_config` at uvicorn's default. Add
-   `async_logging.is_running() -> bool` for that.
-3. `ruff format` and `ruff check` by hand, `metadata -m` on each edited file.
-
-### Tests
-- `tests/test_async_logging.py`: `is_running()` before, during and after; a record with a traceback logged through
-  `uvicorn.error` returns at once while the output handler is blocked, and comes out formatted once it's let go.
-- `tests/test_serve_web.py` (new): `run()` with `uvicorn.run` replaced gets `log_config=None` when logging runs and
-  the default when it doesn't.
-- `tests/integration/`: existing runs show uvicorn's "Started server process" line in the server log.
-
-### Docs
-- `docs/design-decisions.md` "Logging runs on its own thread": add uvicorn. Changelog (Fixed): "Web: an error in one
-  visitor's connection no longer pauses the app for the others".
-
-### Done when
-- [ ] The rendered suite shows no UI-loop hold whose stack is in `logging`.
-- [ ] The whole suite passes.
-
-## 46. Load the HTTPS certificates once, off the UI loop
-
-**Why:** each session builds its own `httpx.Client` (`api_client.py`, `ApiClient.__init__` calling `_new_client()`),
-and each one reads and parses the whole list of trusted certificates. It happens in `main.py` (`api = ApiClient(...)`,
-about line 375) on the UI loop: 924 ms measured on a cold disk, repeated for each visitor on the web and added to the
-start on a phone.
-**Goal:** the certificates are read once per process, and never on the UI loop.
-
-### Behaviour
-- Start-up and a new web session don't wait for certificates before the first frame.
-- The first request waits for them if they aren't ready.
-- Certificate checking is exactly as strict as now; the same list (certifi, httpx's default) is used.
-- `set_base_url()` (the phone app pointed at a PC) reuses them.
-- If loading fails, the first request raises it, as today, and it is logged.
-
-### Out of scope
-- Closing clients on quit (B23).
-- Clients made outside `ApiClient`: grep `httpx.` and leave any that aren't on the UI loop.
-
-### Implementation
-1. `src/renar_frontend/api_client.py`: a module function `_tls_context() -> ssl.SSLContext`, cached once per process
-   behind a lock (`httpx.create_ssl_context()`, not cached when it raises).
-2. Same file: `_client` becomes a property that builds the client on first use under an instance lock, with
-   `verify=_tls_context()`. Grep every use of `_client`, in tests too: several replace it directly, so keep a setter.
-   `set_base_url` drops the built client instead of building a new one.
-3. `src/renar_frontend/main.py`: start `_tls_context` on a worker thread next to the prewarm thread, so it's ready by
-   the first request.
-4. `ruff format` and `ruff check` by hand, `metadata -m` on each edited file.
-
-### Tests
-- `tests/test_api_client.py`: making an `ApiClient` doesn't load certificates; two clients share one context; two
-  threads asking at once load it once; a failure is raised and the next try loads again; `set_base_url` closes the
-  old client and the next call uses the new address; certificate checking is on (`verify_mode`, `check_hostname`).
-- `tests/integration/`: `no_ui_freeze` reports no hold in `create_default_context` or `load_verify_locations`.
-
-### Docs
-- `docs/design-decisions.md`: one paragraph by the logging one. Changelog (Changed): "The app starts without waiting
-  for the HTTPS certificates to load".
-
-### Done when
-- [ ] A cold web start shows no UI-loop hold in `ssl`.
-- [ ] The whole suite passes.
-
-## 47. Leave nothing behind when a test server fails to start
-
-**Why:** `tests/integration/conftest.py` deletes a server's log, schema and process only when the test session ends
-normally. If `_wait_ready` or `_wait_prewarmed` fails, the log file stays open and stays on disk, and after a failed
-`_wait_prewarmed` the web server itself keeps running. Temp holds 180 `renar-itest-*.log`, 11
-`renar-itest-stalls-*.jsonl` and about 500 `renar-itest-*` folders from such runs and from runs that were killed.
-**Goal:** a failed start, or an interrupted run, leaves no process, file or schema.
-
-### Behaviour
-- A start that fails shows the same message as now, log included, then removes the process, the log, the stall log
-  and the schema.
-- Starting the suite removes what killed runs left: `renar-itest-*` entries in Temp older than a day and not in use.
-- A removal that fails is logged, and never fails a test.
-- Only names starting `renar-itest-` are touched.
-
-### Out of scope
-- The backend's own suite (backend item 55).
-
-### Implementation
-1. `tests/integration/conftest.py`: make one context manager `_server(...)` that starts a process, yields, and in
-   `finally` stops it, closes and deletes its log. `_start_backend`, `_start_web` and their stop functions use it, so
-   the failing paths and the normal one are the same code. Keep the drop-schema call before the stop.
-2. Same file: `_remove_old_leftovers()`, called once from a session fixture, `shutil.rmtree` or `unlink` by age.
-3. `ruff format` and `ruff check` by hand, `metadata -m` on the file.
-
-### Tests
-- `tests/test_integration_servers.py` (new, no browser): a process that exits at once and one that never answers
-  (short timeout) leave no process and no file; a failed prewarm wait does the same; old leftovers go, while new
-  ones, ones in use and other names stay.
-
-### Docs
-- None. Changelog: none (tests only).
-
-### Done when
-- [ ] Temp has the same `renar-itest-*` entries before and after a run that fails to start and one that passes.
-- [ ] The whole suite passes.
-
-## 48. Measure and bound the web server's memory per visitor
-
-**Why:** in the rendered run of 2026-11-23 that hung for seven hours, the web server process was seen at 2.7 GB.
-Nothing shows whether that was the hang or what each visitor normally leaves behind. Each session keeps its own
-`ApiClient` with an unlimited `_result_cache`, and nothing is closed when the tab goes (B23).
-**Goal:** how much memory one visitor takes and gives back is known, written down and held by a test.
-
-### Behaviour
-- After a warm-up of 10 sessions, 100 more sessions opened and closed grow the process by less than 50 MB in all.
-- If it grows more, what keeps growing is found and fixed here, unless it is B23's clients and threads: then B23 is
-  promoted and this item waits for it.
-
-### Out of scope
-- Memory of the Android and Windows apps.
-
-### Implementation
-1. New `tests/integration/test_web_memory.py`: against its own web server, 10 warm-up sessions then 100 in a row,
-   each signing in, opening Home, Library and a title, and closing its page. Read the process's private bytes with
-   `psutil` (add it to the dev group) after the warm-up and at the end. Mark it so it runs with the slow group.
-2. If over the limit, run the server under `tracemalloc`, compare snapshots, and fix the top growing entry. Repeat.
-3. Give `ApiClient._result_cache` a limit (least recently used, 200 entries) whatever the result, since nothing
-   bounds it today.
-4. `ruff format` and `ruff check` by hand, `metadata -c` on the new file, `metadata -m` on the rest.
-
-### Tests
-- The test above.
-- `tests/test_api_client.py`: the 201st entry drops the least recently used one; reading an entry keeps it.
-
-### Docs
-- `docs/design-decisions.md`: the measured numbers with their date. Changelog (Fixed), only if something grew: "Web:
-  the server no longer keeps memory of visitors who left".
-
-### Done when
-- [ ] The memory test passes twice in a row.
-- [ ] The numbers are in `docs/design-decisions.md`.
-
-## 49. Give the welcome tour a light look
-
-**Why:** every screen must have a light and a dark look, and since 0.25.2 the signed-out screens follow the device.
-The tour shown right after the first sign-in doesn't: `views/auth/welcome_view.py` uses Gruvbox dark colours
-(`_GB_*`) whatever the device or the account's theme. On a light phone, sign-up is cream, the tour is dark grey.
-**Goal:** the tour has a light and a dark look, and changes when the device does.
-
-### Behaviour
-- No theme chosen: light on a light device, dark on a dark one, as the signed-out screens do (`match_signed_out_theme`).
-- A theme chosen on this device or for the account: the tour uses its light or dark look to match that theme.
-- The device switches while the tour is open: colours change in place, on the same page of the tour.
-- Text has a contrast of at least 4.5 to 1 on its ground, icons and dots 3 to 1, in both.
-- The theme the app has after the tour doesn't change because of this item.
-
-### Out of scope
-- The Next button while disabled (B46): keep its colours coming from one place so that item stays small.
-- The tour's text.
-
-### Implementation
-1. `src/renar_frontend/views/auth/welcome_view.py`: replace the `_GB_*` constants with a `_TourColors` dataclass and
-   two instances, made from `GRUVBOX` and from the Gruvbox light palette in `branding/themes.py`.
-2. Same file: `_tour_colors(page)` picks one, and a `recolor()` on the view sets every control's colours. Call it on
-   build and from the page's brightness handler (grep `platform_brightness_change`; its event is plain data, read it
-   as `ft.Brightness(e.data)`).
-3. The logo: the mark and frames for the look shown (`branding.drawing_logo`; see item 41).
-4. Reword the comment at the top of the file's constants, which explains why it was always dark.
-5. `ruff format` and `ruff check` by hand, `metadata -m` on each edited file.
-
-### Tests
-- `tests/test_welcome_view.py`: the look picked for each device and theme; `recolor()` keeps the page of the tour;
-  contrast of every pair in both looks.
-- `tests/integration/test_e2e_signed_out_themes.py`: the tour in light, dark and after a switch, with screenshots.
-
-### Docs
-- `docs/design-decisions.md` "Signed-out screens follow the OS light/dark…": its last sentence says the tour stays
-  dark. Changelog (Added): "The welcome tour has a light look".
-
-### Done when
-- [ ] Screenshots of every page of the tour, light and dark, web and Android.
-- [ ] The whole suite passes.
-
 ## 50. Decide what to do with the old releases that carry the Windows user name
 
 **[Pending manual review]**
@@ -728,7 +584,7 @@ stops it from happening again but leaves the old files as they are.
 
 ## 51. Send the device's UTC offset and show each watch on its own local day
 
-**[Blocking for 1.0]** · Area: Watch history
+**[Pending manual review]** · Area: Watch history
 
 **Why:** the app half of renar-backend's item 59. The server can't know the user's clock, so stats count in UTC days,
 and the diary groups every watch by the device's clock of today (`entry_day` in `views/stats/diary_view.py`), which is
@@ -769,12 +625,23 @@ wrong for a watch made in another time zone.
 
 ### Done when
 - [ ] On an emulator set to +120, an episode marked at 00:30 is listed on that day and counts for it in Stats.
-- [ ] The app works against a server without item 59.
-- [ ] The whole suite passes, and the integration and rendered groups.
+  Steps: start the backend with item 59 (`uv run dev` in renar-backend) and the AVD; `adb shell settings put global
+  auto_time_zone 0`, `adb shell setprop persist.sys.timezone Africa/Cairo` (UTC+2 in winter, so +120); set the
+  emulator clock to 00:25 local (`adb shell su 0 date MMDD0025YYYY.00` on a userdebug image, else Settings → System
+  → Date & time); install `uv run build apk --split` and sign in; at 00:30 mark an episode watched. Check: Stats →
+  Diary lists it under today's date (not yesterday's), and Stats → Activity counts it for today's weekday and
+  streak. Then restore `auto_time_zone 1` and the time zone, and quit the emulator (`adb emu kill`).
+- [x] The app works against a server without item 59: an older server ignores the header and sends no
+  `utc_offset_minutes`; rows without it fall back to the device's clock (`test_diary_view.py`
+  `test_a_row_without_an_offset_uses_this_device_s_clock`), and `stats` only adds a query parameter.
+- [x] Unit (`test_client_clock.py`, `test_api_client.py`, `test_diary_view.py`, `test_property.py`,
+  `test_stats_shared.py`, `test_stats_activity_view.py`, `test_main_bootstrap.py`, snapshot), integration
+  (`test_contract.py::test_watch_clock_and_dates_contract`, `test_api_live.py::TestWatchClock`) and browser
+  (`test_e2e_stats.py::test_the_web_app_sends_no_clock`) tests pass. The whole suite: left to the owner's run.
 
 ## 52. Show and edit when something was watched
 
-**[Blocking for 1.0]** · Area: Watch history
+**[Pending manual review]** · Area: Watch history
 
 **Why:** the app half of renar-backend's item 60. The date of a first watch is only visible in the diary, and no date
 can be changed, so what is marked late is dated wrong for good.
@@ -823,13 +690,23 @@ can be changed, so what is marked late is dated wrong for good.
   you watched something".
 
 ### Done when
-- [ ] On Android and web, a film dated to 2015 shows there in the diary.
-- [ ] Screenshots in light and dark.
-- [ ] The whole suite passes, and the integration and rendered groups.
+- [ ] On Android and web, a film dated to 2015 shows there in the diary. Web: done by
+  `test_e2e_episodes.py::test_a_watch_date_changed_in_the_browser_reaches_the_api_and_the_diary` (types 03/02/2015
+  in the browser's date picker, then reads the date back from the API and the diary). Android steps: start the
+  backend with item 60 and the AVD, install `uv run build apk --split`, sign in, open a finished film, tap "Watched …"
+  under its controls, pick 2 Mar 2015 and any time; check the line shows it, then Stats → Diary → "Films" lists the
+  film under 02 Mar 2015. Repeat once with the emulator in light mode (`adb shell cmd uimode night no`) and look at
+  the line; restore `night yes` and quit the emulator (`adb emu kill`).
+- [x] Screenshots in light and dark: `tests/integration/visual_baselines/film_watch_date_{dark,light,eo_360}.png`
+  and `episode_watch_date_{dark,light,eo_360}.png` (Esperanto, the longest labels, at 360 px), reviewed.
+- [x] Unit (`test_watch_date.py`, `test_media_labels.py`, `test_episode_view.py`, `test_title_view.py`,
+  `test_rewatch_widget.py`, `test_rating_history_dialog.py`, `test_api_client_endpoints.py`, `test_translations.py`,
+  snapshots), integration (`test_contract.py`, `test_api_live.py`), browser (`test_e2e_episodes.py`) and rendered
+  (`test_visual.py -k watch_date`) tests pass. The whole suite: left to the owner's run.
 
 ## 53. Choose where something was watched
 
-**[Blocking for 1.0]** · Area: Watch history
+**[Pending manual review]** · Area: Watch history
 
 **Why:** the app half of renar-backend's item 66, a user priority since 2026-07-21. There is nowhere to say on which
 service or place something was watched.
@@ -871,6 +748,145 @@ item 52.
 - `docs/design-decisions.md`. Changelog (Added): "Say where you watched something".
 
 ### Done when
-- [ ] On Android and web, the place set on one episode appears on the next one marked, and can be cleared.
-- [ ] Screenshots in light and dark.
-- [ ] The whole suite passes, and the integration and rendered groups.
+- [x] On web, the place set on one episode appears on the next one marked, and can be cleared:
+  `test_e2e_episodes.py::test_a_service_set_on_an_episode_carries_to_the_next_one_marked_and_clears` sets TMDB's
+  first service in the browser, checks its logo is drawn in the chip, marks the next episode (same service) and
+  clears it; `test_contract.py::test_streaming_place_contract` passes.
+- [ ] On Android, the same. Steps: start the backend (with TMDB) and the AVD, install `uv run build apk --split`,
+  sign in, open a watched episode, tap "Where?" beside its date, pick a service (its logo shows in the chip), mark
+  the next episode from the show page and open it: the same service; tap the chip, tap the service again:
+  "Where?". Check once in light mode (`adb shell cmd uimode night no`, back to `yes` after), then quit the
+  emulator (`adb emu kill`).
+- [x] Screenshots in light and dark: `tests/integration/visual_baselines/film_watch_place_{closed,open}_{dark,light,
+  eo_360}.png` (Esperanto at 360 px; open offline, so the services row shows its failure with "Try again"), reviewed.
+- [x] Unit (`test_watch_place.py`, `test_watch_place_marks.py`, `test_watch_place_prefs.py`, `test_diary_view.py`,
+  `test_episode_view.py`, `test_title_view.py`, `test_watch_date.py`, `test_api_client_endpoints.py`,
+  `test_translations.py`, snapshots), integration (`test_contract.py::test_watch_place_contract`,
+  `test_api_live.py::TestWatchPlace`), browser and rendered tests pass. The whole suite: left to the owner's run.
+
+## 54. Check a release signature before installing an APK update
+
+**[Pending manual review]**
+
+**Copies for the backup (2026-12-02):** every renar key still waiting for KeePass is also in `~/Desktop/claudeshareme/renar-release-keys/` (admin, backend and frontend minisign keys, the admin keystore and its `.pass.gpg`). After saving them in KeePass, delete that folder as well (`shred -u ~/Desktop/claudeshareme/renar-release-keys/*`, then remove the folder).
+
+**Done on 2026-11-30 (frontend):** `ed25519.py`, `update_signature.py`, `release_sign.py`
+(`uv run renar-sign`), signing in `--publish`, the app's checks in `app_update.py`, tests
+(`test_ed25519.py`, `test_update_signature.py`, `test_app_update_signature.py`,
+`test_release_sign.py`), README "Release signing" with both public keys. The key pair is in
+`~/.release-keys/` (signing key also as `renar-frontend-release-signing.key.gpg`, checked
+byte-identical). Left:
+1. Owner: save `~/.release-keys/renar-frontend-release-signing.key` and
+   `…-backup.key` in KeePass, then say so; then shred both plain files
+   (`shred -u -z -n 3 <file>`), keeping the `.gpg`.
+2. Backend (renar-backend): accept the `signature` form field on `POST <ADMIN_PATH>/app-releases`,
+   store it, and return it with `blake3` from `GET /app-releases/latest`. Until then the app offers
+   no update (none is signed), so this frontend version must not reach users before that backend
+   is on prod (release gate).
+3. On the test phone: a signed update installs and an unsigned one is not offered.
+
+**Why:** `src/renar_frontend/app_update.py` downloads the APK the backend's
+`GET /app-releases/latest` names and checks only its size and SHA-256, both taken from that same
+JSON answer. Anyone who can change that answer (a compromised backend or admin token) can hand out
+any APK with a matching hash; only Android's own check that the APK is signed with the same
+certificate stands in the way. The updater standard (`~/.claude/memory/feedback_in_app_updater.md`,
+section 4) requires a minisign-format signature over the BLAKE3 digest, checked with a public key
+built into the app, before the update is offered.
+**Goal:** the Profile tile and the start-up SnackBar offer only APKs signed with the renar release
+key; an unsigned or wrongly signed one is never offered and the log says why.
+
+### Behaviour
+- `GET /app-releases/latest` also returns `blake3` (it already does: renar-backend
+  `schemas.py` `AppReleaseOut`) and the `.minisig` text (backend half: add a `signature` field,
+  filled from the `.minisig` uploaded with the APK by `uv run build apk --split --publish`).
+- The app verifies the signature over `blake3` with its built-in key before showing the offer,
+  and checks the downloaded file's BLAKE3 against it (SHA-256 is kept as well while older backends
+  answer without `blake3`). Android has no blake3 wheel: use a pure-Python BLAKE3 or have the
+  backend sign the SHA-256 instead; decide by measuring a 40 MB APK on the test phone (under 3 s
+  is acceptable) and record the choice in `docs/design-decisions.md`.
+- No signature, a bad one or a digest mismatch: no offer, a WARNING log line naming the reason.
+
+### Out of scope
+- The backend's own one-click update (renar-backend item 69), though both use the same key format.
+
+### Implementation
+1. renar-backend: store and return the `.minisig` for each uploaded APK (migration, schema field).
+2. `src/renar_frontend/launcher.py`: sign each APK at `--publish` time with the key in
+   `~/.release-keys` and upload the `.minisig`.
+3. `src/renar_frontend/app_update.py`: built-in public key, minisign parsing and Ed25519 check
+   before `AVAILABLE`; digest check after download.
+
+### Tests
+- `tests/test_app_update.py`: good signature offered; missing, tampered and wrong-key ones not
+  offered, each with its log reason; a download whose digest differs is discarded.
+
+### Docs
+- `README.md`: the public key and how to verify an APK by hand. Changelog: "App updates are
+  installed only when they carry the project's release signature".
+
+### Done when
+- [ ] On the test phone, a signed update installs and an unsigned one is not offered.
+- [ ] Both suites pass.
+
+## 56. Brand the boot screen again on Flet 1.1
+
+**[Pending manual review]**
+
+**Status 2026-12-01:** the code is done and tested (Flet 1.1 extension route: `flutter_packages/flet_apk_installer` `createBootScreen` + `lib/src/boot_screen.dart`, `launcher._stamp_boot_screen()`, `[tool.flet.boot_screen] name = "renar"`, the build-time patches removed; tests `tests/test_boot_screen_wiring.py`, `TestBootScreenStamp` in `tests/test_launcher_build_tooling.py`). Not verified here: this machine has no Dart/Flutter SDK, no Android SDK and no emulator, so the Dart is not compiled yet. Open steps are below.
+
+**Why:** found while building for items 42 and 43 on 2026-11-30: every `uv run build apk` now logs
+"build/flutter/lib/main.dart has no 'final showAppBootScreen = …': Flet's template changed, its startup
+screen stays" (four such lines) and "…flet-1.1.2/lib/src/widgets/loading_page.dart is missing: this build
+keeps Flet's own loading screen". Flet 1.1.2 replaced both things `launcher.py` patches: the boot and startup
+screens are no longer constants in `main.dart` (`_patch_startup_screen`, `_STARTUP_SCREEN_PATCHES`) and
+`loading_page.dart` is gone (`_patch_loading_page`, `_branded_loading_page_dart`). So the app shows Flet's
+stock boot screen (a spinner on Flet's default colours) instead of Renar's themed one, and both patches do
+nothing.
+**Goal:** from the tap on the icon to the first screen, the app shows Renar's branded boot screen in the
+saved theme, as before Flet 1.1, and the build no longer logs those warnings.
+
+### Behaviour
+- The boot screen reads the saved theme (`renar.theme` / `renar.custom_theme` in SharedPreferences) and
+  paints its background and accent from it, exactly as `_branded_loading_page_dart()` did; no saved theme:
+  the default theme, light or dark following the OS.
+- It covers both boot stages Flet 1.1 has (`BootStage.preparing`, the first-run unpack, and `startingUp`)
+  and shows Flet's error view on a boot error.
+- Web and Windows builds are unchanged (they don't use the boot screen).
+
+### Out of scope
+- The OS-level launch splash (`[tool.flet.splash]`), which is a static image and still works.
+
+### Implementation
+1. Flet 1.1 (`flet_cli/commands/build_base.py` `_resolve_boot_screen`) reads `[tool.flet.boot_screen]`:
+   `name` picks the screen, `[tool.flet.boot_screen.<name>]` its options, and a `FletExtension` provides
+   a named screen by overriding `createBootScreen(name, options, status)`
+   (`flet-1.1.2/lib/src/flet_extension.dart`). Add that override to the local extension
+   `flutter_packages/flet_apk_installer/src/flutter/flet_apk_installer/lib/src/extension.dart`, returning a
+   `RenarBootScreen` for the name `renar` (new file `lib/src/boot_screen.dart` there, the Dart that
+   `_branded_loading_page_dart()` generates today, adapted to a widget that takes `status`).
+2. The theme table that Dart needs is generated from `branding/themes.py` (`_theme_splash_table()`): write it
+   into the extension's Dart at build time (a generated `lib/src/boot_themes.dart`, stamped by `launcher.py`
+   before `_stage_flutter_extensions()`), or pass it through the boot screen's options in `pyproject.toml`;
+   choose the stamp if the table is over 2 KB (the options are base64 JSON in `flet_generated.dart`).
+3. `pyproject.toml`: `[tool.flet.boot_screen] name = "renar"`.
+4. `launcher.py`: delete `_patch_startup_screen`, `_STARTUP_SCREEN_PATCHES`, `_patch_loading_page`,
+   `_resolve_flet_package_dir` if nothing else uses it, and their rebuild triggers in `build()`; grep their
+   tests (`tests/test_launcher_build_tooling.py`) and replace them with tests of the stamp.
+5. `ruff format` and `ruff check` by hand, `metadata -m` on each edited file, `-c` on new ones.
+
+### Tests
+- `tests/test_launcher_build_tooling.py`: the stamp writes every theme from `THEMES` with its colours;
+  `build()` no longer calls the removed patches.
+- `tests/test_pyproject_flet.py` (or the existing pyproject test): `[tool.flet.boot_screen]` names `renar`.
+- Emulator (`renar_test`): cold start of a fresh install and of an update, light and dark OS, a saved custom
+  theme: screenshots show the branded boot screen in that theme.
+
+### Docs
+- `docs/design-decisions.md`, "Startup-screen changes are verified by measuring a real cold start" and the
+  loading-page entry: the Flet 1.1 extension route replaces the patches. Changelog (Fixed): "Android: the
+  start-up screen shows Renar's look again".
+
+### Done when
+- [ ] `uv run build apk --split` logs none of the warnings above. Open: needs the Android SDK and Flutter; the build also compiles the Dart above for the first time.
+- [ ] Emulator screenshots show the branded boot screen in light, dark and a custom theme. Open: needs an emulator (`renar_test`). Steps: `adb install -r build/apk/renar-frontend-x86_64.apk`, `adb shell am force-stop app.renar`, then `adb shell monkey -p app.renar -c android.intent.category.LAUNCHER 1` (cold start) and screenshot the first frames for light and dark OS, and for a saved custom theme (set it in Appearance, then force-stop and cold-start).
+- [ ] The whole suite passes.

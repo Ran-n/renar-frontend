@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/12/02 19:34:18.138873
+Revised: 2026/12/02 21:21:33.372071
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -32,6 +32,7 @@ from urllib.parse import urlparse
 from dotenv import find_dotenv, load_dotenv
 
 from renar_frontend.build_paths import files_with_name, leak_message, neutral_temp
+from renar_frontend.local_port import DEFAULT_PORT
 from renar_frontend.release_sign import decrypt_signing_key, published_apk_name, signature_text, signing_key_problem
 
 _log = logging.getLogger(__name__)
@@ -48,8 +49,6 @@ def _remove_tree(path: Path) -> None:
     except OSError:
         _log.warning("could not remove %s — a stale copy may be used", path, exc_info=True)
 
-
-DEFAULT_PORT = "8550"
 
 _BUILD_PLATFORM_DIRS = {"Windows": "windows", "Darwin": "macos", "Linux": "linux"}
 _FLET_VERSION_STAMP = Path("build") / ".flet_build_version"

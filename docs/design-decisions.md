@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/01 18:48:36.268748
++ Revised: 	2026/12/02 21:22:13.453746
 -->
 
 # Design decisions
@@ -619,6 +619,14 @@ if no flag is given. `uv run app` / `uv run web` (defined in
 `[project.scripts]`) load `.env`, then re-invoke `flet run` with
 `--port <RENAR_FRONTEND_PORT>` inserted, so the app consistently serves
 on a predictable port without every developer needing to remember the flag.
+
+The default port lives in `local_port.py`, not in `launcher.py`: main.py
+reads it too, and main.py runs on the phone, where launcher.py's imports of
+the installed `renar_frontend` package don't resolve (the packaged app is
+the bare folder of modules). 0.27.1 imported it from launcher.py and
+stopped at start. `tests/test_packaged_imports.py` follows every import
+main.py and the screens can reach and fails on `renar_frontend.*` or
+`launcher`.
 
 ### `uv run web` builds the ASGI app itself instead of shelling out to `flet run --web`
 

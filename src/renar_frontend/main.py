@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/01 10:32:40.364116
+Revised: 2026/12/02 21:21:33.835185
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -957,7 +957,7 @@ if __name__ == "__main__":
     # unix socket (FLET_SERVER_UDS_PATH); an explicit port would make flet
     # open a TCP server instead and the host would never connect.
     if not os.environ.get("FLET_SERVER_UDS_PATH"):
-        from launcher import DEFAULT_PORT
+        from local_port import DEFAULT_PORT
 
         app_kwargs["port"] = int(os.environ.get("RENAR_FRONTEND_PORT", DEFAULT_PORT))
     ft.run(

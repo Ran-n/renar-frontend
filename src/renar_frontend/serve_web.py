@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.653291
-Revised: 2026/12/02 14:40:43.782997
+Revised: 2026/12/02 21:21:35.374441
 
 Runs the frontend as a FastAPI/uvicorn web server directly, instead of
 `flet run --web` shelling out to the Flet CLI's own web-server subprocess.
@@ -37,7 +37,7 @@ sys.path.insert(0, str(_PACKAGE_DIR))
 
 import async_logging  # noqa: E402
 from anti_abuse import AbuseGuardMiddleware  # noqa: E402
-from launcher import DEFAULT_PORT  # noqa: E402
+from local_port import DEFAULT_PORT  # noqa: E402
 
 _log = logging.getLogger(__name__)
 

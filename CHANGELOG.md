@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/02 19:48:41.750821
++ Revised: 	2026/12/02 21:21:56.607109
 -->
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Android: the app opens again (0.27.1 stopped at start with "No module named 'renar_frontend'", so 0.27.1 has no release)
 
 ## [0.27.1] - 2026-12-02
 

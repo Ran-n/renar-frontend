@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/02 21:39:50.211466
++ Revised: 	2026/12/02 22:58:54.883606
 -->
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- Android: the boot screen has the look of the screen that follows it; with no theme picked it used to flash the dark default before a light sign-in screen
 
 ## [0.27.2] - 2026-12-02
 

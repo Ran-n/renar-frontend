@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/30 17:58:03.050976
-Revised: 2026/11/30 06:54:16.680505
+Revised: 2026/12/02 23:02:43.407339
 
 Tests for branding/themes.py's color helpers: _shift's hex blending and
 surface_colors' theme-driven (bgcolor, text_color) pair, used by the
@@ -62,6 +62,7 @@ class FakePage(SimpleNamespace):
 
     __hash__ = object.__hash__
     web = False
+    platform = None  # no boot screen (branding/boot_look.py), as on a desktop
 
 
 def fake_page(theme: str | None = "gruvbox") -> FakePage:

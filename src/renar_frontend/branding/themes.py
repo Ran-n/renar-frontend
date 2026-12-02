@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/11/30 06:05:29.727958
+Revised: 2026/12/02 22:47:37.938040
 
 App themes. Gruvbox dark is the default.
 """
@@ -806,6 +806,11 @@ _SIGNED_OUT_TONAL = {ft.ThemeMode.DARK: "#17130b", ft.ThemeMode.LIGHT: "#fff8f4"
 _SIGNED_OUT_THEMES = ("gruvbox", SIGNED_OUT_LIGHT_THEME)
 
 
+def signed_out_tonal(is_light: bool) -> str:
+    """The signed-out surface of a light or dark look (the boot screen paints it too, see boot_look.py)."""
+    return _SIGNED_OUT_TONAL[ft.ThemeMode.LIGHT if is_light else ft.ThemeMode.DARK]
+
+
 def is_light_theme(page: ft.Page) -> bool:
     """The active theme's brightness: a light theme, or the system's light mode when the theme follows it."""
     if page.theme_mode == ft.ThemeMode.SYSTEM:
@@ -857,6 +862,9 @@ def match_signed_out_theme(page: ft.Page, session: Session) -> bool:
     the theme changed, so the caller knows the views on screen need rebuilding."""
     if theme_was_chosen(page):
         return False
+    from .boot_look import remember_boot_look
+
+    remember_boot_look(page, session in _FOLLOWS_OS)
     light_os = page.platform_brightness == ft.Brightness.LIGHT
     wanted = SIGNED_OUT_LIGHT_THEME if light_os and session in _FOLLOWS_OS else DEFAULT_THEME
     if get_theme(page) == wanted:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/12/02 21:21:33.372071
+Revised: 2026/12/02 22:47:37.079280
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -472,8 +472,14 @@ def _boot_themes_dart() -> str:
     dark_logo = base64.b64encode((assets_dir / "icon_small.png").read_bytes()).decode()
     light_logo = base64.b64encode((assets_dir / "icon_small_light.png").read_bytes()).decode()
 
+    from renar_frontend.branding.boot_look import BOOT_FOLLOWS_OS_KEY, signed_out_boot_looks
     from renar_frontend.branding.themes import CUSTOM_THEME_KEY, DEFAULT_THEME, THEME_KEY
 
+    signed_out = {
+        is_light: f"BootThemeSplash(isLight: {str(is_light).lower()}, bg: {_dart_color(bg)}, "
+        f"accent: {_dart_color(accent) if accent else 'null'})"
+        for is_light, (bg, accent) in signed_out_boot_looks().items()
+    }
     entries = "\n".join(
         f"  '{name}': BootThemeSplash(isLight: {str(is_light).lower()}, bg: {_dart_color(bg)}, "
         f"accent: {_dart_color(accent) if accent else 'null'}),"
@@ -488,6 +494,12 @@ import 'dart:typed_data';
 const String kThemeKey = "{THEME_KEY}";
 const String kCustomThemeKey = "{CUSTOM_THEME_KEY}";
 const String kDefaultThemeName = "{DEFAULT_THEME}";
+
+// With no saved theme: whether the first screen follows the OS (branding/boot_look.py; missing on a first launch,
+// which is signed out, so it counts as true), and the look it then has for a light and a dark OS.
+const String kBootFollowsOsKey = "{BOOT_FOLLOWS_OS_KEY}";
+const BootThemeSplash kSignedOutLight = {signed_out[True]};
+const BootThemeSplash kSignedOutDark = {signed_out[False]};
 
 // A theme with no bgcolor of its own, and a custom theme (which never sets one), use these.
 const int kFallbackBgLight = {_dart_color(_BOOT_BG_LIGHT)};

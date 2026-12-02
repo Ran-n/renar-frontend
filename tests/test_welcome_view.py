@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:03:13.966228
-Revised: 2026/11/30 08:44:16.042860
+Revised: 2026/12/02 23:02:43.434212
 
 Tests for views/auth/welcome_view.py: the pixel-to-Alignment-fraction
 conversion and the full onboarding tour (view construction, per-step
@@ -46,6 +46,8 @@ class FakePage:
 
     def __init__(self):
         self._renar_lang = "en"
+        self.web = False
+        self.platform = None  # no boot screen (branding/boot_look.py), as on a desktop
         self.theme_mode = ft.ThemeMode.DARK
         self.width = 480
         self.height = 850

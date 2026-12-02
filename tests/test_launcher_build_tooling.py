@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/12/02 19:34:37.661703
+Revised: 2026/12/02 22:47:35.818767
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
@@ -979,6 +979,23 @@ class TestBootScreenStamp:
         assert f'const String kThemeKey = "{THEME_KEY}";' in text
         assert f'const String kCustomThemeKey = "{CUSTOM_THEME_KEY}";' in text
         assert f'const String kDefaultThemeName = "{DEFAULT_THEME}";' in text
+
+    def test_the_boot_look_key_is_the_one_the_app_writes(self):
+        from renar_frontend.branding.boot_look import BOOT_FOLLOWS_OS_KEY
+
+        assert f'const String kBootFollowsOsKey = "{BOOT_FOLLOWS_OS_KEY}";' in _boot_themes_dart()
+
+    def test_the_signed_out_looks_are_the_sign_in_screens(self):
+        from renar_frontend.branding.boot_look import signed_out_boot_looks
+
+        text = _boot_themes_dart()
+        looks = signed_out_boot_looks()
+        for const, is_light in (("kSignedOutLight", True), ("kSignedOutDark", False)):
+            bg, accent = looks[is_light]
+            assert (
+                f"const BootThemeSplash {const} = BootThemeSplash(isLight: {str(is_light).lower()}, "
+                f"bg: 0xFF{bg[1:].upper()}, accent: 0xFF{accent[1:].upper()});"
+            ) in text
 
     def test_the_fallback_backgrounds_are_the_material_defaults(self):
         text = _boot_themes_dart()

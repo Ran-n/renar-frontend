@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 18:59:01.804313
-+ Revised: 	2026/12/02 18:59:01.804313
++ Revised: 	2026/12/02 22:47:37.962114
 */
 
 import 'dart:convert';
@@ -37,8 +37,8 @@ _Look _lookOf(BootThemeSplash splash) => (
 class _RenarBootScreenState extends State<RenarBootScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _pulse;
 
-  // The default theme until the saved one is read: most installs use it, and the read is quick.
-  _Look _look = _lookOf(kBootThemes[kDefaultThemeName]!);
+  // A first launch's look until the saved one is read (the read is quick): signed out, following the OS.
+  _Look _look = _signedOutLook();
 
   @override
   void initState() {
@@ -66,7 +66,8 @@ class _RenarBootScreenState extends State<RenarBootScreen> with SingleTickerProv
   }
 
   /// The saved look: a custom theme (its JSON says the mode and the seed colour, and always gets the fallback
-  /// background, as the app's own splash does), else the named built-in theme.
+  /// background, as the app's own splash does), else the named built-in theme. With neither, the look the app's first
+  /// screen had last time: following the OS (signed out; also a first launch, which has no record) or the default.
   _Look _savedLook(SharedPreferences prefs) {
     final customRaw = prefs.getString(kCustomThemeKey);
     if (customRaw != null) {
@@ -79,8 +80,20 @@ class _RenarBootScreenState extends State<RenarBootScreen> with SingleTickerProv
         accent: (seed is String && seed.startsWith('#')) ? _fromHex(seed) : null,
       );
     }
-    final name = prefs.getString(kThemeKey) ?? kDefaultThemeName;
-    return _lookOf(kBootThemes[name] ?? kBootThemes[kDefaultThemeName]!);
+    final name = prefs.getString(kThemeKey);
+    if (name != null) {
+      return _lookOf(kBootThemes[name] ?? kBootThemes[kDefaultThemeName]!);
+    }
+    if (prefs.getBool(kBootFollowsOsKey) ?? true) {
+      return _signedOutLook();
+    }
+    return _lookOf(kBootThemes[kDefaultThemeName]!);
+  }
+
+  /// The signed-out look for the OS's brightness, as the sign-in screen paints it.
+  static _Look _signedOutLook() {
+    final brightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    return _lookOf(brightness == Brightness.light ? kSignedOutLight : kSignedOutDark);
   }
 
   Color _fromHex(String hex) {

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/02 21:22:13.453746
++ Revised: 	2026/12/02 22:59:07.478046
 -->
 
 # Design decisions
@@ -1367,6 +1367,14 @@ no explicit bg of its own (built-in seed-only themes, every custom theme) falls 
 default, the same literal `main.py`'s `splash_bg` uses, so the two never drift apart. The accent is each theme's own
 "yellow" role, since Dart cannot reproduce Material's HCT algorithm from a seed; Midnight and Light, whose accents are
 named Material colours, show a neutral grey bar. A boot error is handed to Flet's own `FletBootScreen` error view.
+
+With no theme picked on the device, the first screen has a look of its own: signed out or on the welcome tour it
+follows the OS (Gruvbox light or the dark default, on the signed-out tonal surface); signed in it's the default theme.
+The theme keys can't tell those apart, so `branding/boot_look.py` records which one the app showed under
+`renar.boot_follows_os` (a bool, written once per change from `match_signed_out_theme`), and the boot screen paints
+`kSignedOutLight` / `kSignedOutDark` (the OS's brightness) or the default to match. A first launch has no record and
+is signed out, so a missing key counts as "follows the OS". Before this, 0.27.2 painted the dark default before a
+light sign-in screen on every fresh install; the Flet 1.0 loading page had the same gap.
 
 Verifying it takes a real cold start on the emulator (light, dark and a custom theme): the Dart can only be compiled by
 `uv run build apk --split`, which needs the Android SDK and Flutter.

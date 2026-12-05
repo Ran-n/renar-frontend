@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/02 18:45:58.426194
++ Revised: 	2026/12/05 21:10:35.722797
 -->
 
 # TODO
@@ -25,9 +25,9 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **13** | **59** |
+| **14** | **59** |
 
-Next item number: 59
+Next item number: 60
 
 ## Index
 
@@ -44,6 +44,7 @@ Next item number: 59
 - [53. Choose where something was watched](#53-choose-where-something-was-watched)
 - [54. Check a release signature before installing an APK update](#54-check-a-release-signature-before-installing-an-apk-update)
 - [56. Brand the boot screen again on Flet 1.1](#56-brand-the-boot-screen-again-on-flet-11)
+- [59. Name Breren as the Windows app's company, moving the data folder](#59-name-breren-as-the-windows-apps-company-moving-the-data-folder)
 
 ## Adding an item
 
@@ -887,6 +888,50 @@ saved theme, as before Flet 1.1, and the build no longer logs those warnings.
   start-up screen shows Renar's look again".
 
 ### Done when
-- [ ] `uv run build apk --split` logs none of the warnings above. Open: needs the Android SDK and Flutter; the build also compiles the Dart above for the first time.
-- [ ] Emulator screenshots show the branded boot screen in light, dark and a custom theme. Open: needs an emulator (`renar_test`). Steps: `adb install -r build/apk/renar-frontend-x86_64.apk`, `adb shell am force-stop app.renar`, then `adb shell monkey -p app.renar -c android.intent.category.LAUNCHER 1` (cold start) and screenshot the first frames for light and dark OS, and for a saved custom theme (set it in Appearance, then force-stop and cold-start).
+- [x] `uv run build apk --split` logs none of the warnings above (2026-12-02, 0.27.2 + the boot-look fix: none in the build log).
+- [ ] Emulator screenshots show the branded boot screen in light, dark and a custom theme. Light and dark checked on 2026-12-02 (`renar_test`, fresh install and a second cold start, signed out: the boot screen has the sign-in screen's look). Open: a saved custom theme and a signed-in cold start with no theme picked (the default look), which need an account on the emulator. Steps: `adb install -r build/apk/renar-frontend-x86_64.apk`, `adb shell am force-stop app.renar`, then `adb shell monkey -p app.renar -c android.intent.category.LAUNCHER 1` (cold start) and screenshot the first frames for light and dark OS, and for a saved custom theme (set it in Appearance, then force-stop and cold-start).
+- [x] The whole suite passes (2026-12-02 on the boot-look fix: unit 4286, integration 32, visual 21, security 2, UI 73).
+
+## 59. Name Breren as the Windows app's company, moving the data folder
+
+**[Blocking for 1.0]**
+
+**Why:** found on 2026-12-02 while checking the 0.27.2 Windows build: `pyproject.toml`'s `[tool.flet]` has `product`
+and `org` but no `company`, so Flet uses its placeholder. The Windows app keeps its data in
+`%APPDATA%\Your Company\Renar\data` (the splash colour cache, `.splash_colors.json`) and logs to
+`%LOCALAPPDATA%\Your Company\Renar\console.log`, and the exe's file properties say "Your Company". After 1.0, moving
+the folder means migrating real users' data, so it is done now.
+**Goal:** the Windows build names Breren as its company everywhere Windows shows it, and an update from a version
+that used `Your Company\Renar` keeps everything it had there.
+
+### Behaviour
+- Data in `%APPDATA%\Breren\Renar`, logs in `%LOCALAPPDATA%\Breren\Renar`; the exe's Properties → Details show
+  Breren as the company and in the copyright line.
+- First start after the update: when `%APPDATA%\Your Company\Renar` exists and the Breren folder doesn't, its
+  contents move over (a move, not a copy, so no stale twin is left), logged at INFO; a failed move is logged as a
+  warning and the app starts with the new, empty folder.
+- Android, iOS and web are unchanged (their data paths don't contain the company).
+
+### Implementation
+1. `pyproject.toml` `[tool.flet]`: `company = "Breren"` and `copyright = "Copyright (C) <year> Breren"`. Check in
+   Flet 1.1.2's `flet_cli/commands/build_base.py` which keys feed the Windows runner's version resource and the app
+   data path, and that `org` and `bundle_id` stay as they are (the Android applicationId must never change).
+2. A small module (e.g. `src/renar_frontend/platform_data.py`) with the one-time move, called early in `main.py`
+   on Windows only (`page.platform == ft.PagePlatform.WINDOWS and not page.web`), before anything reads the data
+   folder (`cached_splash_colors()`); the move runs off the UI loop.
+3. `ruff format` and `ruff check` by hand, `metadata -m` on each edited file, `-c` on new ones.
+
+### Tests
+- Unit: the move with an old folder only, a new folder only, both (nothing moves), and a failing move (logged).
+- Build: `uv run build windows`, then the exe's version resource (PowerShell
+  `(Get-Item renar-frontend.exe).VersionInfo`) names Breren; start it with an old `Your Company\Renar` folder
+  present and check the files arrive under `Breren\Renar`.
+
+### Docs
+- `docs/design-decisions.md`: where the Windows app keeps its data and why it moved. Changelog (Changed): "Windows:
+  the app keeps its data under Breren; an update moves it there".
+
+### Done when
+- [ ] The Windows exe's properties and both folders say Breren.
+- [ ] An update from 0.27.x keeps the splash cache (no first-launch look on the next start).
 - [ ] The whole suite passes.

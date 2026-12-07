@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 00:30:00.000000
-Revised: 2026/11/30 08:43:05.286537
+Revised: 2026/12/07 17:22:55.426483
 
 The Renar footer mark of the share cards: the logo with the RENAR wordmark stacked under it, bottom-right on every card.
 """
@@ -18,6 +18,9 @@ from share_palette import _FG_DIM
 from share_text import TextLook, _draw_tracked_halo, _font, _tracked_width
 
 _log = logging.getLogger(__name__)
+
+
+_WORDMARK = "RENAR"
 
 
 @dataclass(frozen=True)
@@ -46,7 +49,7 @@ def _paste_logo(canvas, footer: _Footer) -> None:
             logo = Image.open(BytesIO(base64.b64decode(LOGO_B64))).convert("RGBA")
             logo.thumbnail((footer.logo_size, footer.logo_size), Image.LANCZOS)
             shadow_spec = Shadow(blur=round(14 * footer.scale), alpha=130)
-            shadow, spad = _drop_shadow(logo.width, logo.height, logo.width // 2, shadow_spec)
+            shadow, spad = _drop_shadow(logo.width, logo.height, logo.width // 2, shadow=shadow_spec)
             lx = footer.x + round((footer.w - logo.width) / 2)
             _paste(canvas, shadow, (lx - spad, footer.y - spad + round(6 * footer.scale)))
             _paste(canvas, logo, (lx, footer.y))
@@ -54,7 +57,7 @@ def _paste_logo(canvas, footer: _Footer) -> None:
         _log.warning("could not paste logo watermark onto share card", exc_info=True)
 
 
-def _branding_mark(canvas, right_x: float, bottom_y: float, scale: float = 1.0) -> None:
+def _branding_mark(canvas, right_x: float, bottom_y: float, *, scale: float = 1.0) -> None:
     """Renar logo, bigger, with the "RENAR" wordmark stacked *below* it
     rather than beside it — the mark leads, the name is a caption under it.
     No backing plate: legibility comes from a soft drop shadow under the logo
@@ -65,15 +68,18 @@ def _branding_mark(canvas, right_x: float, bottom_y: float, scale: float = 1.0) 
     smaller size — every card ends on the same brand mark."""
     draw = _pil()[1].Draw(canvas)
     logo_size = round(88 * scale)
-    text = "RENAR"
     text_font = _font("extrabold", max(12, round(24 * scale)))
-    text_w = _tracked_width(draw, text, text_font, 3)
-    gap, text_h = round(12 * scale), round(30 * scale)
+    text_w = _tracked_width(draw, _WORDMARK, text_font, tracking=3)
     box_w = round(max(logo_size, text_w))
     box_h = _branding_box_h(scale)
-    box_x = round(right_x - box_w)
-    box_y = round(bottom_y - box_h)
-    _paste_logo(canvas, _Footer(box_x, box_y, box_w, logo_size, scale))
-    tx = box_x + box_w / 2 - text_w / 2
-    ty = box_y + logo_size + gap + text_h / 2  # anchor="lm": y is the glyph's vertical center, not its top
-    _draw_tracked_halo(canvas, (tx, ty), text, TextLook(font=text_font, fill=_FG_DIM, tracking=3))
+    footer = _Footer(round(right_x - box_w), round(bottom_y - box_h), box_w, logo_size, scale)
+    _paste_logo(canvas, footer)
+    _paint_wordmark(canvas, footer, font=text_font, text_w=text_w)
+
+
+def _paint_wordmark(canvas, footer: _Footer, *, font, text_w: float) -> None:
+    """The "RENAR" caption centred under the logo, over its dark halo."""
+    gap, text_h = round(12 * footer.scale), round(30 * footer.scale)
+    tx = footer.x + footer.w / 2 - text_w / 2
+    ty = footer.y + footer.logo_size + gap + text_h / 2  # anchor="lm": y is the glyph's vertical center, not its top
+    _draw_tracked_halo(canvas, (tx, ty), _WORDMARK, look=TextLook(font=font, fill=_FG_DIM, tracking=3))

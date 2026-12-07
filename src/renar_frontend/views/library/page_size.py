@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.403069
-Revised: 2026/11/30 03:36:20.050683
+Revised: 2026/12/07 17:22:56.224313
 
 Library page size: how many items the Library loads per request.
 
@@ -11,8 +11,6 @@ account) rather than on the server: it only tunes how this client pages
 through GET /media. Free accounts always use the default; a size saved
 while premium is kept but ignored once premium lapses.
 """
-# File-size reason: functions over the clean-code limits (`effective_page_size` (bool flag `premium`)) until the
-# split planned in BACKLOG.md B38 lands.
 
 import logging
 

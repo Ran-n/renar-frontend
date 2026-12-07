@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/16 09:21:34.634563
-Revised: 2026/11/30 08:43:34.959078
+Revised: 2026/12/07 17:22:55.874557
 
 First-login welcome tour: a handful of steps introducing the app's main
 sections, shown once (has_seen_welcome flips server-side so it doesn't
@@ -20,8 +20,6 @@ only way in this framework to actually darken it. Tapping the revealed
 chrome advances the tour instead of navigating for real, so the walkthrough
 stays in control of pacing.
 """
-# File-size reason: functions over the clean-code limits (`_steps`, `_mock_bottom_tabs`, `welcome_view`, `item`
-# (bool flag `selected`), `render`) until the split planned in BACKLOG.md B39 lands.
 
 import logging
 
@@ -94,6 +92,7 @@ _BOTTOM_BAR_HEIGHT = 140
 _DEFAULT_PAGE_SIZE = (480, 850)  # main.py's desktop window size, used as a fallback
 
 
+# Size reason: over the limits until BACKLOG B39 splits it.
 def _steps(_):
     # (kind, tab_index, tour_title, tour_description)
     # kind: "intro" (no chrome, no spotlight), "home" (mock of Home's own
@@ -177,10 +176,12 @@ def _mock_top_bar(page: ft.Page, title: str, on_tap) -> ft.Container:
     )
 
 
+# Size reason: over the limits until BACKLOG B39 splits it.
 def _mock_bottom_tabs(selected_index: int, _, on_tap) -> ft.Container:
     """Stand-in for the real bottom NavigationBar (same icons/order/labels
     as nav.destinations), one tab marked selected."""
 
+    # Size reason: over the limits until BACKLOG B39 splits it.
     def item(icon, selected_icon, label, selected: bool) -> ft.Control:
         return ft.Container(
             content=ft.Column(
@@ -266,6 +267,7 @@ def _mock_home_bottom_bar(_, on_tap) -> ft.Container:
     )
 
 
+# Size reason: over the limits until BACKLOG B39 splits it.
 def _spot_alignment(target_x: float, target_y: float, page_w: float, page_h: float) -> ft.Alignment:
     """Pixel coordinate -> Alignment fraction in [-1, 1] x [-1, 1], the
     coordinate space RadialGradient.center is expressed in."""
@@ -274,7 +276,8 @@ def _spot_alignment(target_x: float, target_y: float, page_w: float, page_h: flo
     return ft.Alignment(ax, ay)
 
 
-def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B39 splits it.
+def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B39 splits it
     _ = tr(page)
     steps = _steps(_)
     state = {"index": 0, "home_on_launch": True, "busy": False}
@@ -360,7 +363,8 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:
             stops=[0.0, _HOLE_RADIUS_PX / _EDGE_RADIUS_PX, 1.0],
         )
 
-    def render():
+    # Size reason: over the limits until BACKLOG B39 splits it.
+    def render():  # noqa: PLR0915 until BACKLOG B39 splits it
         kind, tab_index, title, desc = steps[state["index"]]
         page_w = page.width or _DEFAULT_PAGE_SIZE[0]
         page_h = page.height or _DEFAULT_PAGE_SIZE[1]

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/11/30 21:44:32.818338
+Revised: 2026/12/07 17:22:56.162055
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -64,6 +64,7 @@ def _filter_keys(user_id: int | None) -> tuple[str, str, str]:
     return _TYPE_KEY + suffix, _STATUS_KEY + suffix, _FAV_KEY + suffix
 
 
+# Size reason: over the limits until BACKLOG B38 splits it.
 async def save_library_filters(api: ApiClient, media_type: str | None, status: str | None, favorites: bool) -> None:
     type_key, status_key, fav_key = _filter_keys(api.user_id)
     try:
@@ -116,7 +117,8 @@ def season_episode_label(item: dict, style: str, page: ft.Page) -> str | None:
     return format_episode_label(style, season, episode, page)
 
 
-def library_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B38 splits it.
+def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B38 splits it
     _ = tr(page)
     # premium-gated display prefs (per-status color overrides, episode label
     # style); defaults until load_premium_prefs() completes, so the first
@@ -367,7 +369,8 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
             )
         )
 
-    def refresh():
+    # Size reason: over the limits until BACKLOG B38 splits it.
+    def refresh():  # noqa: C901, PLR0915 until BACKLOG B38 splits it
         token = latest["token"] = object()
         key = cache_key()
         cached = api.cache_get(key)
@@ -560,7 +563,8 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         page.session.store.set("title_ctx", {"item_id": it["id"], "back": "/library"})
         page.navigate("/title")
 
-    def media_tile(item: dict) -> ft.Control:
+    # Size reason: over the limits until BACKLOG B38 splits it.
+    def media_tile(item: dict) -> ft.Control:  # noqa: PLR0914, PLR0915 until BACKLOG B38 splits it
         def toggle_favorite(e, it=item):
             token = latest["token"]
             result: dict = {}
@@ -697,7 +701,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:
         # a scrim behind these icons is needed regardless of the poster
         # underneath — the top-right corner sits above the gradient overlay,
         # so a bright/light poster would otherwise wash out a plain icon
-        corner_scrim = lambda control: ft.Container(  # noqa: E731
+        corner_scrim = lambda control: ft.Container(  # noqa: E731 until BACKLOG B38 splits it
             content=control,
             bgcolor=ft.Colors.with_opacity(0.45, ft.Colors.BLACK),
             border_radius=12,

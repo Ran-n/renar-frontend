@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 17:09:18.357234
-Revised: 2026/11/30 08:43:55.439663
+Revised: 2026/12/07 16:22:45.335979
 
 Responsiveness budget: using the app with a large library must never hold its
 UI loop for long.
@@ -39,6 +39,7 @@ NAV_Y = 745
 TABS = {"/library": 128, "/explore": 384, "/upcoming": 640, "/stats": 896, "/profile": 1152}
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")

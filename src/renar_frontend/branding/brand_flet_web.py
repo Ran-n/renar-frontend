@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.256058
-Revised: 2026/11/29 16:25:41.268516
+Revised: 2026/12/07 17:22:54.932825
 
 Copy the app icons over flet_web's defaults (favicon, PWA icons, splash).
 
@@ -66,7 +66,7 @@ def _same_bytes(a: str, b: str) -> bool:
         return False
 
 
-def brand() -> bool:
+def brand() -> bool:  # noqa: PLR0914, PLR0915 until BACKLOG B45 splits it
     """Overwrite flet_web's default images/manifest in site-packages.
 
     Idempotent: only writes what differs. Returns True if anything changed.

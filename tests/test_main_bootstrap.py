@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/12/01 12:52:03.710725
+Revised: 2026/12/07 16:22:47.112323
 
 Tests for main.py — the Flet app entry point.
 
@@ -89,6 +89,7 @@ def _make_storage_mock(get_return=None):
     return storage
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 async def _run_main(page: FakePage, *, saved_token=None, me_result=None, me_error=None):
     """Run main.main(page) with all Flet/network I/O mocked."""
     splash = {"light": False, "bg": "#282828", "accent": "#d65d0e"}
@@ -306,6 +307,7 @@ def _stub_view(route: str):
     return build
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _run_main_with_stub_views(page, *, saved_token=None):
     """Run main() after patching all view builders to return minimal stubs.
 

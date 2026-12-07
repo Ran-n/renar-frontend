@@ -2,12 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/16 09:21:34.561040
-Revised: 2026/12/01 10:32:40.608686
+Revised: 2026/12/07 17:22:56.886491
 
 Shared helpers for the stats overview page and its drill-down detail pages.
 """
-# File-size reason: functions over the clean-code limits (`nav_link_row` (5 params)) until the split planned in
-# BACKLOG.md B60 lands.
 
 import logging
 from collections.abc import Callable
@@ -51,6 +49,7 @@ def stats_content_column() -> ft.Column:
     return ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
 
 
+# Size reason: over the limits until BACKLOG B60 splits it.
 def stat_card(value: str, label: str, icon: str, color: str) -> ft.Container:
     return ft.Container(
         content=ft.Column(
@@ -69,6 +68,7 @@ def stat_card(value: str, label: str, icon: str, color: str) -> ft.Container:
     )
 
 
+# Size reason: over the limits until BACKLOG B60 splits it.
 def nav_link_row(
     icon: str,
     title: str,
@@ -100,6 +100,7 @@ def nav_link_row(
     )
 
 
+# Size reason: over the limits until BACKLOG B60 splits it.
 def load_stats(
     page: ft.Page,
     api: ApiClient,

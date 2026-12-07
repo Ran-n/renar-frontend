@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/11/29 16:25:48.133960
+Revised: 2026/12/07 16:22:46.806158
 
 Tests for image_disk_cache.py — init, _key, cached_path, and warm (including
 the _fetch closure that is submitted to the thread pool).
@@ -254,6 +254,7 @@ class TestWhatIsKept:
 
 
 class TestPrune:
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def _file(self, folder, name: str, age: float, size: int = 10):
         path = folder / name
         path.write_bytes(b"x" * size)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:16:18.208809
-Revised: 2026/11/30 22:27:50.014876
+Revised: 2026/12/07 17:22:55.711619
 
 Release signatures in minisign's format, as the in-app updater standard asks:
 anyone can check a download with ``minisign -Vm <file> -P <key>``.
@@ -124,6 +124,7 @@ def parse(text: str) -> Minisig:
     )
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def check_statement(
     text: str, version: str, file_name: str, blake3_hex: str, keys: tuple[ReleaseKey, ...] | None = None
 ) -> tuple[Minisig, ReleaseKey]:
@@ -154,6 +155,7 @@ def new_blake2b() -> hashlib.blake2b:
     return hashlib.blake2b(digest_size=64)
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def sign(secret: bytes, key: ReleaseKey, blake2b_512: bytes, comment: str) -> str:
     """A ``.minisig`` text for a file whose BLAKE2b-512 hash is ``blake2b_512``."""
     if "\n" in comment or "\r" in comment:

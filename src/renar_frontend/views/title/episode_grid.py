@@ -2,14 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.680778
-Revised: 2026/11/30 08:43:45.701519
+Revised: 2026/12/07 17:22:57.054660
 
 Gathers a whole show's episode grades for the episode-grade share card
 (share_grid_card.build_episode_grid_card), from the source the user picked at
 share time: their own grades, Renar's community average, or TMDB's.
 """
-# File-size reason: functions over the clean-code limits (`load_episode_grid` (6 params)) until the split
-# planned in BACKLOG.md B36 lands.
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
@@ -40,6 +38,7 @@ def grades_grid(
     ]
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def load_episode_grid(
     api: ApiClient,
     *,

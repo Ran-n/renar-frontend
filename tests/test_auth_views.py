@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/11/30 08:43:59.468453
+Revised: 2026/12/07 16:22:46.124045
 
 Tests for views/auth/auth_views.py.
 
@@ -331,6 +331,7 @@ class TestLanguageSelector:
 
 
 class TestCompleteLogin:
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def _run(self, monkeypatch, api=None, user=None, navigate_calls=None):
         page = FakePage()
         if navigate_calls is not None:

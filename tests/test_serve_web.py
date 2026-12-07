@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 21:50:46.332339
-Revised: 2026/12/02 14:40:43.810289
+Revised: 2026/12/07 16:22:47.406190
 
 serve_web.run() hands uvicorn no logging config of its own while the app's
 log is written on its own thread, so uvicorn's records (a closed tab's
@@ -18,7 +18,7 @@ import pytest
 def _run_with(running: bool) -> dict:
     """serve_web.run() with uvicorn, Flet and the prewarm thread replaced; the
     keyword arguments uvicorn.run got."""
-    import serve_web  # noqa: PLC0415 -- importing it loads main, as the real entry point does
+    import serve_web  # importing it loads main, as the real entry point does
 
     with (
         patch.object(serve_web.ft, "run", return_value=MagicMock()),

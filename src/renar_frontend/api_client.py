@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/12/01 11:00:37.331351
+Revised: 2026/12/07 17:22:54.809616
 
 HTTP client for the Renar backend API.
 """
@@ -889,6 +889,7 @@ class ApiClient:
             params["media_type"] = media_type
         return self._request("GET", "/upcoming", params=params)
 
+    # Size reason: over the limits until BACKLOG B44 splits it.
     def upcoming_history(
         self,
         status_filter: str | None = None,
@@ -1015,6 +1016,7 @@ class ApiClient:
             json={"rating": rating},
         )
 
+    # Size reason: over the limits until BACKLOG B44 splits it.
     def set_watch_date(
         self, item_id: int, moment: datetime, season: int | None = None, episode: int | None = None
     ) -> dict:
@@ -1043,6 +1045,7 @@ class ApiClient:
         name, `[{id, name, logo_url}]` in TMDB's display order (item 66)."""
         return self._request("GET", "/streaming/providers")
 
+    # Size reason: over the limits until BACKLOG B44 splits it.
     def set_watch_place(
         self, item_id: int, where: WatchPlaceKey, season: int | None = None, episode: int | None = None
     ) -> dict:
@@ -1267,6 +1270,7 @@ class ApiClient:
     def delete_list(self, list_id: int) -> None:
         self._request("DELETE", f"/lists/{list_id}")
 
+    # Size reason: over the limits until BACKLOG B44 splits it.
     def add_list_item(self, list_id: int, media_type: str, tmdb_id: int | None, title: str) -> dict:
         payload = {"media_type": media_type, "title": title}
         if tmdb_id:

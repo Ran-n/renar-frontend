@@ -2,12 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.234829
-Revised: 2026/11/30 03:36:27.298254
+Revised: 2026/12/07 17:22:56.945267
 
 Stats overview: watch time at a glance, with links into detail pages.
 """
-# File-size reason: functions over the clean-code limits (`stats_view`, `fill`, `_ranking_row` (5 params)) until
-# the split planned in BACKLOG.md B60 lands.
 
 import logging
 import threading
@@ -32,6 +30,7 @@ from views.ui import handle_401, home_button, loading_row
 _log = logging.getLogger(__name__)
 
 
+# Size reason: over the limits until BACKLOG B60 splits it.
 def _fill_rank_badge(badge: ft.Container, r: dict | None, _, on_click_locked) -> None:
     """A small pill tucked right next to the label — a nod, not a
     distraction from the watch-time number itself. Full rank/percentile
@@ -70,6 +69,7 @@ def _fill_rank_badge(badge: ft.Container, r: dict | None, _, on_click_locked) ->
     badge.visible = True
 
 
+# Size reason: over the limits until BACKLOG B60 splits it.
 def _ranking_row(r: dict | None, _, acc, on_click, on_click_unlocked) -> ft.Container:
     """A premium user's rank card, or a locked teaser for free accounts.
     Free accounts get 403 from /stats/ranking — this mirrors that gate,
@@ -119,7 +119,8 @@ def _ranking_row(r: dict | None, _, acc, on_click, on_click_unlocked) -> ft.Cont
 _SKIP = object()  # sentinel: ranking fetch failed outright, leave the slot untouched
 
 
-def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B60 splits it.
+def stats_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B60 splits it
     _ = tr(page)
     content = stats_content_column()
     # Populated fresh by each fill() call, then mutated in place once the
@@ -176,6 +177,7 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:
         ranking_thread.join()
         apply_ranking(ranking_result[0])
 
+    # Size reason: over the limits until BACKLOG B60 splits it.
     def fill(s: dict | None):
         if s is None:
             content.controls.append(ft.Text(_("Could not load stats"), color=ft.Colors.ERROR))

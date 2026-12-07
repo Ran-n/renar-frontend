@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:46:34.295585
-Revised: 2026/11/30 01:17:26.067632
+Revised: 2026/12/07 17:22:55.088293
 
 Build-side collection of the Flutter packages' notices: every package in the
 flet build's pubspec.lock (from the pub cache, or a local path), and the Flutter
@@ -73,6 +73,7 @@ class _PackageParse:
     in_description: bool = False
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def _package_field(parse: _PackageParse, indent: int, key: str, value: str) -> None:
     """Files one indented line of the `packages:` block: a new package, one of its fields, or a field of its
     `description` (the lines that follow a `description:` key until the next field)."""

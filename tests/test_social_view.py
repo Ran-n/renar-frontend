@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/30 08:44:13.730650
+Revised: 2026/12/07 16:22:47.559818
 
 Tests for views/social/social_view.py.
 """
@@ -81,6 +81,7 @@ MINIMAL_USER = {
 }
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def make_api(feed=None, users=None, user_id=1, following=None) -> MagicMock:
     """`feed` is the list of entries the feed returns, or the exception the feed call raises."""
     api = MagicMock(spec=ApiClient)
@@ -366,6 +367,7 @@ class TestFetchMoreFollowing:
 
         captured = [None]
 
+        # Size reason: over the limits until BACKLOG B63 splits it.
         def _capturing(pg, col, items, row_fn, **options):
             load_more = options.get("load_more")
             if load_more is not None:

@@ -2,15 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:30:14.250068
-Revised: 2026/11/30 08:43:35.437141
+Revised: 2026/12/07 17:22:55.944248
 
 Episode label style: pick how season/episode numbers are shown next to
 episode titles (Upcoming, Title, Episode) — e.g. "1×05" vs "S01E05" vs
 "Season 1 · Episode 5". Same premium-gated style-picker shape as
 home_progress_style_view.py, just without the color pickers.
 """
-# File-size reason: functions over the clean-code limits (`episode_label_style_view`, `fill`) until the split
-# planned in BACKLOG.md B38 lands.
 
 import logging
 
@@ -37,11 +35,13 @@ _PREVIEW_SEASON = 1
 _PREVIEW_EPISODE = 5
 
 
-def episode_label_style_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B38 splits it.
+def episode_label_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B38 splits it
     _ = tr(page)
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=14)
     notify = make_notifier(page)
 
+    # Size reason: over the limits until BACKLOG B38 splits it.
     def fill(user: dict):
         premium = bool(user.get("is_premium"))
         current_style = (

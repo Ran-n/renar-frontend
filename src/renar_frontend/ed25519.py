@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:16:18.181368
-Revised: 2026/11/30 22:16:18.181368
+Revised: 2026/12/07 17:22:55.025757
 
 Ed25519 (RFC 8032) in pure Python, standard library only.
 
@@ -32,7 +32,7 @@ def _sha512_int(*parts: bytes) -> int:
     return int.from_bytes(hashlib.sha512(b"".join(parts)).digest(), "little")
 
 
-def _add(a: Point, b: Point) -> Point:
+def _add(a: Point, b: Point) -> Point:  # noqa: PLR0914 until BACKLOG B67 splits it
     x1, y1, z1, t1 = a
     x2, y2, z2, t2 = b
     ea = (y1 - x1) * (y2 - x2) % _P

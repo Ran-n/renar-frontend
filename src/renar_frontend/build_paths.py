@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 21:47:20.742942
-Revised: 2026/11/30 22:28:39.310829
+Revised: 2026/12/07 17:22:54.994182
 
 Keeps the build machine's user name out of what `uv run build` produces.
 
@@ -42,7 +42,7 @@ def name_pattern(name: str) -> re.Pattern[bytes]:
 
 def _hits_in_bytes(label: str, data: bytes, pattern: re.Pattern[bytes]) -> Iterator[str]:
     """``label`` when ``data`` holds the name; each hit inside it when it is a zip."""
-    if data[:2] == b"PK":
+    if data[:2] == b"PK":  # noqa: PLR1702 until BACKLOG B67 splits it
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 for member in archive.infolist():

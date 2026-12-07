@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:42:12.832656
-Revised: 2026/12/02 15:12:42.715697
+Revised: 2026/12/07 16:22:35.953987
 
 Generates an animated (spinning) version of the Renar spiral mark.
 
@@ -41,6 +41,7 @@ DURATION_S = 2.4  # one full rotation
 FRAMES = round(FPS * DURATION_S)
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def render_frames(frames_dir, mark, ring, dot, bg):
     for i in range(FRAMES):
         rot = 2 * math.pi * (i / FRAMES)

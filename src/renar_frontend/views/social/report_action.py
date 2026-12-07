@@ -2,14 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:29:06.116896
-Revised: 2026/11/30 03:36:24.400604
+Revised: 2026/12/07 17:22:56.715514
 
 Reporting to the moderators, shared by everything reportable (comments,
 reviews, profiles): one menu entry and one toggle, so the three behave the
 same. The report is a toggle: choosing it again takes the report back.
 """
-# File-size reason: functions over the clean-code limits (`toggle_report` (7 params)) until the split planned in
-# BACKLOG.md B61 lands.
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -41,6 +39,7 @@ def report_menu_item(_: Callable[[str], str], target: dict, on_click: Callable) 
     )
 
 
+# Size reason: over the limits until BACKLOG B61 splits it.
 def toggle_report(
     page: ft.Page,
     api: ApiClient,

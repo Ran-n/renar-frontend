@@ -2,12 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.787609
-Revised: 2026/12/01 09:57:38.897494
+Revised: 2026/12/07 17:22:56.684877
 
 Notification center: new-episode alerts for tracked shows.
 """
-# File-size reason: functions over the clean-code limits (`notifications_view`, `tile`) until the split planned
-# in BACKLOG.md B61 lands.
 
 import logging
 import re
@@ -45,7 +43,8 @@ def first_link(body: str) -> str | None:
     return match.group(0) if match else None
 
 
-def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B61 splits it.
+def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B61 splits it
     _ = tr(page)
     items_column = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO, expand=True)
 
@@ -57,7 +56,8 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:
     # and rebuilding every tile just to flip one flag or drop one row
     latest_notifs: list = []
 
-    def tile(n: dict) -> ft.Card:
+    # Size reason: over the limits until BACKLOG B61 splits it.
+    def tile(n: dict) -> ft.Card:  # noqa: C901, PLR0915 until BACKLOG B61 splits it
         def navigate():
             if n.get("media_item_id"):
                 page.session.store.set("title_ctx", {"item_id": n["media_item_id"], "back": "/notifications"})

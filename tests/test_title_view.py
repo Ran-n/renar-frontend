@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:10:31.365310
-Revised: 2026/12/01 11:00:37.822358
+Revised: 2026/12/07 16:22:47.638877
 
 Unit tests for views/title/title_view.py — covers view construction (route,
 appbar, fav_button visibility), load() API wiring for both tracked and untracked
@@ -412,7 +412,7 @@ class TestTitleViewFavoriteToggle:
 class TestTitleViewStatusChange:
     def _find_status_dropdown(self, view: ft.View) -> ft.Dropdown | None:
         body = _body(view)
-        for c in body.controls:
+        for c in body.controls:  # noqa: PLR1702 until BACKLOG B63 splits it
             if isinstance(c, ft.Column):
                 for sub in c.controls:
                     if isinstance(sub, ft.Row):
@@ -1749,6 +1749,7 @@ class TestTitleViewMarkAllAndMarkShow:
         mark_all_btns[0].on_click(None)
         api.bulk_episodes.assert_called()
 
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def test_mark_show_calls_bulk_episodes_for_all_seasons(self):
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
@@ -2613,7 +2614,7 @@ class TestTitleViewCheckBtnEdgeCases:
     def test_long_press_unwatched_ep_does_nothing(self):
         view, page, api = build_show_view()
         all_c = _all_controls(_body(view))
-        for c in all_c:
+        for c in all_c:  # noqa: PLR1702 until BACKLOG B63 splits it
             if isinstance(c, ft.Container) and getattr(c, "border_radius", None) == 8:
                 row = c.content
                 if isinstance(row, ft.Row) and row.controls and isinstance(row.controls[0], ft.IconButton):
@@ -2721,6 +2722,7 @@ class TestTitleViewSeason2EarlierGap:
     """Covers lines 614-631 (ThreadPoolExecutor fetch of earlier seasons in mark_earlier_gap)
     and line 647->exit (current_gap is empty so that branch is skipped)."""
 
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def _build_season2_show(self) -> tuple:
         # Two seasons; ep1 of season 1 already watched → pick_default_season jumps to season 2
         ctx = {"item_id": 43, "back": "/library"}
@@ -2790,6 +2792,7 @@ class TestTitleViewSeason2EarlierGap:
         alert_dialogs = [d for d in page._dialogs if isinstance(d, ft.AlertDialog)]
         assert len(alert_dialogs) >= 1
 
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def test_s2ep1_earlier_gap_confirm_calls_bulk_for_season1(self):
         view, page, api = self._build_season2_show()
         api.bulk_episodes.return_value = {
@@ -2894,6 +2897,7 @@ class TestTitleViewSeason2EarlierGap:
         alert_dialogs = [d for d in page._dialogs if isinstance(d, ft.AlertDialog)]
         assert len(alert_dialogs) == 0
 
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def test_s2ep1_season1_all_watched_no_gap(self):
         # season 1 ep is already in watched → missing=[] → branch 630->619 (no gap)
         ctx = {"item_id": 43, "back": "/library"}
@@ -2960,6 +2964,7 @@ class TestTitleViewSeason2EarlierGap:
 class TestTitleViewMarkLaterGapEarlyReturn:
     """Covers line 691->exit: mark_later_gap returns early when no later episodes are watched."""
 
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def test_unwatching_only_watched_ep_skips_later_dialog(self):
         # ep1 watched, ep2 NOT watched → unwatching ep1 has no later watched → early return
         ctx = {"item_id": 43, "back": "/library"}
@@ -3023,7 +3028,8 @@ class TestTitleViewMarkLaterGapEarlyReturn:
 class TestTitleViewMarkLaterGapBulkError:
     """Covers lines 703-705 (bulk_episodes exception in unmark_all_later) and line 712 (error notify)."""
 
-    def test_later_gap_bulk_error_logs_and_notifies(self):
+    # Size reason: over the limits until BACKLOG B63 splits it.
+    def test_later_gap_bulk_error_logs_and_notifies(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()

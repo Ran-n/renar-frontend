@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.045170
-Revised: 2026/11/29 22:29:48.009713
+Revised: 2026/12/07 17:22:55.910468
 
 Takes one file the user picks and hands its bytes to a view: read directly
 on desktop and Android, uploaded to the Flet server first on web (browsers
@@ -118,6 +118,7 @@ class FileIntake:
     """A file picker for one file. `on_file(data, name)` runs on a worker
     thread; `set_status(text, error=...)` gets every step in between."""
 
+    # Size reason: over the limits until BACKLOG B67 splits it.
     def __init__(
         self,
         page: ft.Page,

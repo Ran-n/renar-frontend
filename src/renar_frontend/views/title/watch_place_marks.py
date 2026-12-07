@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:45:28.321602
-Revised: 2026/12/01 11:00:37.528317
+Revised: 2026/12/07 17:22:57.580295
 
 Where a watch happened, as data and as a mark (item 53): the place of a watch
 row, this session's streaming services (fetched once), their order in the
@@ -85,6 +85,7 @@ def place_name(where: WatchPlaceKey, providers: list[dict] | None, _) -> str:
     return _(PLACES.get(where.place, (None, "Other"))[1])
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def place_mark(api: ApiClient, where: WatchPlaceKey, providers: list[dict] | None, size: int = 20) -> ft.Control:
     """The service's logo, or the place's icon. A logo gets a hairline halo, so
     a dark logo on a dark theme (or a light one on a light theme) keeps an edge."""
@@ -103,6 +104,7 @@ def logo_tile(api: ApiClient, logo_url: str, size: int) -> ft.Control:
     return tile
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def diary_place_mark(api: ApiClient, entry: dict, providers: list[dict] | None, _) -> ft.Control | None:
     """The diary row's place: its mark with the name as tooltip; None when not said."""
     where = place_of(entry)

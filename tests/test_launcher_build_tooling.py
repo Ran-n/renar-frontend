@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/12/02 22:47:35.818767
+Revised: 2026/12/07 16:22:46.887585
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
@@ -294,6 +294,7 @@ class TestProjectVersion:
         assert _project_version(tmp_path / "pyproject.toml") == "unknown"
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _make_apk(
     path: Path,
     abi: str,
@@ -301,7 +302,7 @@ def _make_apk(
     has_certifi: bool = True,
     flet_1_layout: bool = False,
 ) -> None:
-    with zipfile.ZipFile(path, "w") as apk:
+    with zipfile.ZipFile(path, "w") as apk:  # noqa: PLR1702 until BACKLOG B63 splits it
         if has_site_packages:
             inner_buf = io.BytesIO()
             with zipfile.ZipFile(inner_buf, "w") as inner:
@@ -642,6 +643,7 @@ class TestBuild:
         mock_run.assert_called_once()
         assert exc_info.value.code == 0
 
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def _run_build_mocked(self, monkeypatch, argv=None, env_extras=None, licenses_results=None):
         if argv is not None:
             monkeypatch.setattr(sys, "argv", argv)
@@ -1225,6 +1227,7 @@ def _keyring(values: dict | None):
 class TestPublish:
     """`uv run build apk --split --publish [notes]` (TODO item 30)."""
 
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def _run_build(self, monkeypatch, argv, *, signing=True, keyring_values=None, flet_build=None):
         monkeypatch.setattr(sys, "argv", argv)
         monkeypatch.setenv("RENAR_BUILD_API_URL", f"https://{_HOST}")

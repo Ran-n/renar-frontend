@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/12/01 10:32:42.143893
+Revised: 2026/12/07 16:22:47.327894
 
 Unit tests for views/title/rating_history_dialog.py — covers
 open_rating_history_dialog: initial load (events, no-events, API error),
@@ -111,7 +111,7 @@ class TestRatingHistoryRateAction:
         edit_btn.on_click(None)
         assert len(page._dialogs) == 2
 
-    def test_rate_success_calls_on_changed_and_refreshes(self):
+    def test_rate_success_calls_on_changed_and_refreshes(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         ev = make_event(id=7, rating=55)
         page, dialog, api, on_changed = _open(events=[ev])
         summary = {"rewatch_count": 1}

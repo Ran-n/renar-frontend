@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/05 21:10:35.722797
++ Revised: 	2026/12/07 23:08:00.197730
 -->
 
 # TODO
@@ -25,9 +25,9 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **14** | **59** |
+| **15** | **59** |
 
-Next item number: 60
+Next item number: 69
 
 ## Index
 
@@ -45,6 +45,7 @@ Next item number: 60
 - [54. Check a release signature before installing an APK update](#54-check-a-release-signature-before-installing-an-apk-update)
 - [56. Brand the boot screen again on Flet 1.1](#56-brand-the-boot-screen-again-on-flet-11)
 - [59. Name Breren as the Windows app's company, moving the data folder](#59-name-breren-as-the-windows-apps-company-moving-the-data-folder)
+- [68. Authenticator code at login, and anyone can turn one on](#68-authenticator-code-at-login-and-anyone-can-turn-one-on)
 
 ## Adding an item
 
@@ -935,3 +936,47 @@ that used `Your Company\Renar` keeps everything it had there.
 - [ ] The Windows exe's properties and both folders say Breren.
 - [ ] An update from 0.27.x keeps the splash cache (no first-launch look on the next start).
 - [ ] The whole suite passes.
+
+## 68. Authenticator code at login, and anyone can turn one on
+
+Area: Auth / Profile
+
+**Goal:** after the password, an account with an authenticator sees a code screen; an admin without one is taken
+through setting one up before the app opens; in Profile, anyone can turn an authenticator on or off and manage
+recovery codes.
+
+**Why:** the owner asked for it on 2026-12-07: the code is asked of those who set one up, and required for admins.
+Today the app signs in on the password alone, which for an admin account opens everything but the panel.
+
+**Today:** `ApiClient.login` (`api_client.py`) posts `/auth/login` and stores the token; the screens are in
+`views/auth/auth_views.py`. Needs renar-backend item 77 (`code_required` / `authenticator_required` answers, the
+`/auth/login/code` and `/auth/authenticator/*` routes).
+
+### Behaviour
+- Login answer `code_required`: a code screen (6 digits or a recovery code, the one-time-code autofill hint, paste
+  works), a wrong code shows the error and keeps the screen; "Back" returns to the password.
+- `authenticator_required`: a set-up screen with the QR code, the key as text with a copy button, a code field; then
+  the ten recovery codes once, with copy and "I saved them".
+- Profile › Security: turn on (same set-up screens), new recovery codes, turn off (asks a code; hidden for admins).
+- The same on Android, desktop and web, light and dark, in every locale.
+- Older backends without item 77: login works as today (no new answer ever arrives).
+
+### Out of scope
+- The backend (renar-backend item 77).
+
+### Implementation
+1. `api_client.py`: the code step and the authenticator calls; typed results for the two new answers.
+2. `views/auth/`: code screen and set-up screen; Profile: a Security section.
+3. Every locale file: the new strings.
+
+### Tests
+- Unit: each login answer routes to the right screen; wrong code keeps it; recovery codes shown once.
+- Rendered tests (web and Android, light and dark): code screen, set-up screen, recovery codes, Profile › Security.
+
+### Docs
+- `README.md` (sign-in), user docs. Changelog: "Login asks for your authenticator code when you have one; admins
+  must set one up".
+
+### Done when
+- [ ] Signing in as an admin on a real phone asks for the code, and the panel's code works there.
+- [ ] All locales are complete; the full suite and the rendered tests pass.

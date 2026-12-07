@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 00:30:00.000000
-Revised: 2026/11/30 08:43:32.666545
+Revised: 2026/12/07 17:22:55.550633
 
 The small drawn icons of the share cards: the Renar and TMDB source marks shown under a grade, and the like/dislike
 reaction pill.
@@ -94,25 +94,30 @@ def _triangle(direction: str, tw: int, th: int):
     return tri_layer
 
 
+def _paste_triangle(canvas, reaction: Reaction, *, size: tuple[float, float]) -> None:
+    """The like/dislike triangle, `size` = (width, half height), with its left edge at the reaction's x.
+
+    Drawn on its own 4x-supersampled tile and downsampled with LANCZOS: at this ~15-24px size a plain `polygon()`
+    triangle's angled edges stair-step visibly (the count text next to it is already anti-aliased by Pillow's own
+    text rendering, so only the shape needs this treatment)."""
+    Image = _pil()[0]
+    tri_w, tri_half = size
+    tw, th = round(tri_w * SUPERSAMPLE), round(2 * tri_half * SUPERSAMPLE)
+    tri_layer = _triangle(reaction.direction, tw, th)
+    tri_layer = tri_layer.resize((round(tri_w), round(2 * tri_half)), Image.LANCZOS)
+    _paste(canvas, tri_layer, (round(reaction.x), round(reaction.cy - tri_half)))
+
+
 def _reaction_pill(canvas, draw, reaction: Reaction) -> float:
     """Like/dislike as a triangle + count, drawn straight onto the card —
     no separate tinted chip floating over the background behind it. `cy` is
     the shared vertical center both the triangle and the count text are drawn
     against, so the arrow tip/base and the digits align on the same line.
     Returns the pill's width."""
-    Image, _, _, _ = _pil()
     scale = reaction.scale
     font = _font("medium", round(16 * scale))
     tri_w, tri_half = 15 * scale, 7 * scale
-    # Triangle drawn on its own 4x-supersampled tile and downsampled with
-    # LANCZOS — at this ~15-24px size a plain `polygon()` triangle's angled
-    # edges stair-step visibly (the count text next to it is already
-    # anti-aliased by Pillow's own text rendering, so only the shape needs
-    # this treatment).
-    tw, th = round(tri_w * SUPERSAMPLE), round(2 * tri_half * SUPERSAMPLE)
-    tri_layer = _triangle(reaction.direction, tw, th)
-    tri_layer = tri_layer.resize((round(tri_w), round(2 * tri_half)), Image.LANCZOS)
-    _paste(canvas, tri_layer, (round(reaction.x), round(reaction.cy - tri_half)))
+    _paste_triangle(canvas, reaction, size=(tri_w, tri_half))
     text = str(reaction.count or 0)
     text_x = reaction.x + tri_w + 10 * scale
     draw.text((text_x, reaction.cy), text, font=font, fill=_FG, anchor="lm")

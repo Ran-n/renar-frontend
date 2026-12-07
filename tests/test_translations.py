@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:57.998852
-Revised: 2026/07/12 03:03:34.910405
+Revised: 2026/12/07 16:22:47.796843
 
 i18n completeness: every user-facing string must exist in every locale.
 
@@ -28,7 +28,7 @@ def _sourced_strings() -> set[str]:
     for py in SRC.rglob("*.py"):
         for node in ast.walk(ast.parse(py.read_text(encoding="utf-8"))):
             if (
-                isinstance(node, ast.Call)
+                isinstance(node, ast.Call)  # noqa: PLR0916 until BACKLOG B63 splits it
                 and isinstance(node.func, ast.Name)
                 and node.func.id == "_"
                 and len(node.args) == 1

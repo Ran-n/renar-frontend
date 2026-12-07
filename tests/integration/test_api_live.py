@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:42:04.817960
-Revised: 2026/12/01 11:00:37.922968
+Revised: 2026/12/07 16:22:44.071774
 
 ApiClient exercised against a real, running renar-backend (see
 tests/integration/conftest.py) instead of a mocked transport — catches
@@ -143,8 +143,8 @@ class TestCommentPages:
     def test_all_120_comments_of_a_thread_can_be_paged_to(self, logged_in_client):
         """The thread holds 100 top-level comments a page; the app asks for
         the next from where the last ended until a page is short."""
-        from api_client import COMMENT_PAGE_SIZE  # noqa: PLC0415 -- tests/conftest.py puts the app on sys.path
-        from api_params import ThreadRef  # noqa: PLC0415
+        from api_client import COMMENT_PAGE_SIZE  # tests/conftest.py puts the app on sys.path
+        from api_params import ThreadRef
 
         thread = ThreadRef("film", None, f"Paging Film {uuid.uuid4().hex[:8]}")
         for i in range(120):

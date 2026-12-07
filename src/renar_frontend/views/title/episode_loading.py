@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.764932
-Revised: 2026/11/30 08:43:46.532348
+Revised: 2026/12/07 17:22:57.110274
 
 Getting the episode screen's data: the fetch behind a load (season, watch history, label style and community rating,
 together) and the draw that follows it. Runs on a worker thread; navigation between episodes lives in episode_nav.py.
@@ -22,7 +22,7 @@ from views.ui import handle_401
 _log = logging.getLogger(__name__)
 
 
-def load(screen: ScreenPort) -> None:
+def load(screen: ScreenPort) -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B36 splits it
     """Fetch the season, the watch history, the viewer's label style and the episode's community rating together, so
     the spinner shows for one round-trip, then draw the episode."""
     screen.cached["comments"] = None  # a fresh load is always a different episode

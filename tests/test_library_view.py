@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/11/30 21:44:32.844537
+Revised: 2026/12/07 16:22:47.048033
 
 Tests for views/library/library_view.py.
 
@@ -398,7 +398,7 @@ class TestFavoritesFilterButton:
 
 
 class TestConfirmRemoveDialog:
-    def test_remove_opens_dialog(self):
+    def test_remove_opens_dialog(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         api = MagicMock(spec=ApiClient)
         api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
@@ -424,7 +424,7 @@ class TestConfirmRemoveDialog:
         remove_item.on_click(None)
         assert len(page._dialogs) == 1
 
-    def test_remove_confirmed_calls_delete_media(self):
+    def test_remove_confirmed_calls_delete_media(self):  # noqa: PLR0914, PLR0915 until BACKLOG B63 splits it
         api = MagicMock(spec=ApiClient)
         api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
@@ -805,7 +805,7 @@ class TestMediaTileActions:
 
 
 class TestApplyLocalUpdate:
-    def test_set_status_updates_item_in_place(self):
+    def test_set_status_updates_item_in_place(self):  # noqa: PLR0914, PLR0915 until BACKLOG B63 splits it
         item = make_item(id=20, media_type="film", status="watching")
         updated = {**item, "status": "completed"}
         api = MagicMock(spec=ApiClient)
@@ -950,7 +950,7 @@ class TestUpdateBell:
 
 
 class TestLoadAndApplyFilters:
-    def test_load_and_apply_restores_saved_filters(self):
+    def test_load_and_apply_restores_saved_filters(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         api = MagicMock(spec=ApiClient)
         api.list_media_page.side_effect = pages_as_asked(api)
         api.user_id = 1
@@ -1203,7 +1203,7 @@ class TestUpdateBellExceptionDuringConstruction:
 
 
 class TestMatchesActiveFilters:
-    def test_status_filter_keeps_matching_item_via_apply_local_update(self):
+    def test_status_filter_keeps_matching_item_via_apply_local_update(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         # Set up: item watching, status chip → "watching" filter active,
         # then toggle_favorite returns same item → apply_local_update keeps it
         item = make_item(id=30, media_type="film", status="watching", is_favorite=False)
@@ -1234,7 +1234,7 @@ class TestMatchesActiveFilters:
                 fav_item.on_click(None)
         api.update_media.assert_called()
 
-    def test_status_change_removes_item_when_not_matching_filter(self):
+    def test_status_change_removes_item_when_not_matching_filter(self):  # noqa: PLR0914, PLR0915 until BACKLOG B63 splits it
         # Item watching, filter watching; change to completed → item dropped from view
         item = make_item(id=31, media_type="film", status="watching")
         updated = {**item, "status": "completed"}
@@ -1266,7 +1266,7 @@ class TestMatchesActiveFilters:
                 # item should be removed from grid (filter active, item no longer matches)
                 api.update_media.assert_called()
 
-    def test_type_filter_removes_item_when_type_mismatches(self):
+    def test_type_filter_removes_item_when_type_mismatches(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         """Cover line 405: matches_active_filters() returns False (type mismatch).
 
         Set the type tab to 'film', then trigger apply_local_update with a tv_show item
@@ -1285,7 +1285,7 @@ class TestMatchesActiveFilters:
         api.unread_count.return_value = 0
         api.update_media.return_value = updated
         page = fake_page_no_thread()
-        with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
+        with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):  # noqa: PLR1702 until BACKLOG B63 splits it
             view = library_view(page, api)
             # Switch to "Films" tab — selected_type[0] becomes "film"
             tabs_control = view.controls[1].content
@@ -1303,7 +1303,7 @@ class TestMatchesActiveFilters:
                     # after apply_local_update: tv_show item removed from film-filtered grid
                     api.update_media.assert_called()
 
-    def test_apply_local_update_item_id_not_in_data_loops_without_break(self):
+    def test_apply_local_update_item_id_not_in_data_loops_without_break(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         """Cover line 422->434: for loop exits normally when updated_item's id
         is not in data (no break taken).  api.update_media returns id=999 which
         is not in data ([id=50]) → loop finishes without matching, falls through."""
@@ -1334,7 +1334,7 @@ class TestMatchesActiveFilters:
                     fav_item.on_click(None)
                 api.update_media.assert_called()
 
-    def test_apply_local_update_second_item_hit_covers_loop_continue(self):
+    def test_apply_local_update_second_item_hit_covers_loop_continue(self):  # noqa: PLR0914, PLR0915 until BACKLOG B63 splits it
         """Cover line 423->422: for loop continues past the first item (False
         branch of the id-match check) because the matching item is at index 1.
         Two items in data; update targets the second one."""
@@ -1416,6 +1416,7 @@ def _capture_fetch_more_fn():
 
     captured = [None]
 
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def _capturing(pg, col, items, row_fn, *, empty_state=None, load_more=None, **k):
         if load_more is not None:
             captured[0] = load_more
@@ -1598,6 +1599,7 @@ def _library_with_fetches(answers: list) -> SimpleNamespace:
     script = list(answers)
     lib = SimpleNamespace(api=api, painted=[], tile=None, page=fake_page_no_thread(), view=None, refresh={})
 
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def record(pg, col, items, row_fn, **kwargs):
         lib.painted.append([item["title"] for item in items])
         lib.tile = row_fn

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 02:41:09.226800
-Revised: 2026/11/30 08:43:51.956764
+Revised: 2026/12/07 16:22:44.322700
 
 E2E coverage for blocking a user from their comment and unblocking them
 from Profile → Blocked users, driving the real Flet web renderer with
@@ -44,6 +44,7 @@ BLOCK_TITLE = "E2E Block Author Film"
 COMMENT_TEXT = "comment by the account that gets blocked"
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")
@@ -88,7 +89,7 @@ def _open_blocked_users(page):
     page.wait_for_timeout(2000)
 
 
-def test_block_author_from_comment_then_unblock_from_profile(page, live_web, live_backend, api_client):
+def test_block_author_from_comment_then_unblock_from_profile(page, live_web, live_backend, api_client):  # noqa: PLR0915 until BACKLOG B63 splits it
     from api_client import ApiClient
 
     other = ApiClient(base_url=live_backend)

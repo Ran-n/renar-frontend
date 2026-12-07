@@ -2,12 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:58.235121
-Revised: 2026/11/30 03:36:25.930410
+Revised: 2026/12/07 17:22:56.831548
 
 Stats detail: recent activity, streaks, and weekday breakdown.
 """
-# File-size reason: functions over the clean-code limits (`stats_activity_view`, `fill`) until the split planned
-# in BACKLOG.md B60 lands.
 
 import flet as ft
 
@@ -21,6 +19,7 @@ WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", 
 WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
+# Size reason: over the limits until BACKLOG B60 splits it.
 def stats_activity_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     content = stats_content_column()
@@ -28,6 +27,7 @@ def stats_activity_view(page: ft.Page, api: ApiClient) -> ft.View:
     def load():
         load_stats(page, api, content, fill)
 
+    # Size reason: over the limits until BACKLOG B60 splits it.
     def fill(s: dict | None):
         if s is None:
             content.controls.append(ft.Text(_("Could not load stats"), color=ft.Colors.ERROR))

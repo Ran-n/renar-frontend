@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.856878
-Revised: 2026/11/30 01:17:58.304914
+Revised: 2026/12/07 16:22:47.717690
 
 Tests for views/title/title_view.py: marking seasons and whole shows, and the
 states where that would lose data.
@@ -20,6 +20,7 @@ from views.title.title_view import title_view
 _SUMMARY = {"watched": [], "rewatch_count": 0, "episode_avg": None, "combined_score": None}
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _episode(season, episode, name=None, air_date="2022-01-05") -> dict:
     return {
         "season": season,

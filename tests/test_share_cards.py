@@ -186,42 +186,42 @@ class TestWrap:
         self.font = share_text._font("regular", 28)
 
     def test_wrap_empty_text_returns_original(self):
-        result = share_text._wrap(self.draw, "", self.font, share_text.LineFit(300, 3))
+        result = share_text._wrap(self.draw, "", self.font, fit=share_text.LineFit(300, 3))
         assert result == [""]
 
     def test_wrap_whitespace_returns_original(self):
-        result = share_text._wrap(self.draw, "   ", self.font, share_text.LineFit(300, 3))
+        result = share_text._wrap(self.draw, "   ", self.font, fit=share_text.LineFit(300, 3))
         assert result == ["   "]
 
     def test_wrap_single_word_fits(self):
-        result = share_text._wrap(self.draw, "Hello", self.font, share_text.LineFit(300, 3))
+        result = share_text._wrap(self.draw, "Hello", self.font, fit=share_text.LineFit(300, 3))
         assert result == ["Hello"]
 
     def test_wrap_two_words_on_one_line(self):
-        result = share_text._wrap(self.draw, "Hello World", self.font, share_text.LineFit(600, 3))
+        result = share_text._wrap(self.draw, "Hello World", self.font, fit=share_text.LineFit(600, 3))
         assert len(result) == 1
         assert "Hello" in result[0]
         assert "World" in result[0]
 
     def test_wrap_long_text_splits_across_lines(self):
         text = "The quick brown fox jumps over the lazy dog"
-        result = share_text._wrap(self.draw, text, self.font, share_text.LineFit(200, 3))
+        result = share_text._wrap(self.draw, text, self.font, fit=share_text.LineFit(200, 3))
         assert len(result) >= 2
         assert all(isinstance(line, str) for line in result)
 
     def test_wrap_truncates_with_ellipsis_when_max_lines_exceeded(self):
         text = "word " * 30
-        result = share_text._wrap(self.draw, text, self.font, share_text.LineFit(200, 2))
+        result = share_text._wrap(self.draw, text, self.font, fit=share_text.LineFit(200, 2))
         assert len(result) <= 2
         assert result[-1].endswith("…")
 
     def test_wrap_respects_max_lines(self):
         text = "a b c d e f g h i j k l m n o p"
-        result = share_text._wrap(self.draw, text, self.font, share_text.LineFit(60, 1))
+        result = share_text._wrap(self.draw, text, self.font, fit=share_text.LineFit(60, 1))
         assert len(result) == 1
 
     def test_wrap_very_narrow_truncates_single_word(self):
-        result = share_text._wrap(self.draw, "Supercalifragilistic", self.font, share_text.LineFit(3, 1))
+        result = share_text._wrap(self.draw, "Supercalifragilistic", self.font, fit=share_text.LineFit(3, 1))
         assert len(result) == 1
 
 
@@ -236,23 +236,25 @@ class TestTrackedWidthAndDraw:
         self.font = share_text._font("extrabold", 28)
 
     def test_tracked_width_empty_string_returns_zero(self):
-        assert share_text._tracked_width(self.draw, "", self.font, 3) == 0.0
+        assert share_text._tracked_width(self.draw, "", self.font, tracking=3) == 0.0
 
     def test_tracked_width_single_char(self):
-        w = share_text._tracked_width(self.draw, "A", self.font, 3)
+        w = share_text._tracked_width(self.draw, "A", self.font, tracking=3)
         assert w > 0
 
     def test_tracked_width_multi_char_adds_tracking(self):
-        w1 = share_text._tracked_width(self.draw, "AB", self.font, 0)
-        w3 = share_text._tracked_width(self.draw, "AB", self.font, 3)
+        w1 = share_text._tracked_width(self.draw, "AB", self.font, tracking=0)
+        w3 = share_text._tracked_width(self.draw, "AB", self.font, tracking=3)
         assert w3 > w1
 
     def test_draw_tracked_does_not_raise(self):
-        share_text._draw_tracked(self.draw, (10, 50), "HELLO", share_text.TextLook(self.font, (235, 219, 178)))
+        share_text._draw_tracked(self.draw, (10, 50), "HELLO", look=share_text.TextLook(self.font, (235, 219, 178)))
 
     def test_draw_tracked_halo_paints_onto_the_canvas(self):
         before = self.canvas.tobytes()
-        share_text._draw_tracked_halo(self.canvas, (10, 50), "WORLD", share_text.TextLook(self.font, (254, 128, 25)))
+        share_text._draw_tracked_halo(
+            self.canvas, (10, 50), "WORLD", look=share_text.TextLook(self.font, (254, 128, 25))
+        )
         assert self.canvas.tobytes() != before
 
 
@@ -423,21 +425,21 @@ class TestFetchCover:
 class TestBackdropLayer:
     def test_no_url_returns_empty_backdrop(self):
         api = MagicMock()
-        result = share_cover._backdrop_layer(api, None, 200, 100)
+        result = share_cover._backdrop_layer(api, None, 200, h=100)
         assert result.size == (200, 100)
         assert result.mode == "RGBA"
 
     def test_failed_fetch_returns_empty_backdrop(self):
         api = MagicMock()
         api.poster_src.return_value = None
-        result = share_cover._backdrop_layer(api, "http://x.com/bg.jpg", 200, 100)
+        result = share_cover._backdrop_layer(api, "http://x.com/bg.jpg", 200, h=100)
         assert result.size == (200, 100)
 
     def test_successful_fetch_returns_rgba(self):
         api = _fake_api()
         resp = _mock_http_response(_png_bytes(200, 100))
         with patch.object(share_cover._client, "get", return_value=resp):
-            result = share_cover._backdrop_layer(api, "http://x.com/bg.jpg", 200, 100)
+            result = share_cover._backdrop_layer(api, "http://x.com/bg.jpg", 200, h=100)
         assert result.mode == "RGBA"
         assert result.size == (200, 100)
 
@@ -472,7 +474,7 @@ class TestPosterTile:
     def test_missing_photo_returns_panel_fill(self):
         api = MagicMock()
         api.poster_src.return_value = None
-        tile = share_cover._poster_tile(api, None, (60, 90), 8)
+        tile = share_cover._poster_tile(api, None, (60, 90), radius=8)
         assert tile.size == (60, 90)
         assert tile.mode == "RGBA"
 
@@ -480,13 +482,13 @@ class TestPosterTile:
         api = _fake_api()
         resp = _mock_http_response(_png_bytes(60, 90))
         with patch.object(share_cover._client, "get", return_value=resp):
-            tile = share_cover._poster_tile(api, "http://x.com/p.jpg", (60, 90), 8)
+            tile = share_cover._poster_tile(api, "http://x.com/p.jpg", (60, 90), radius=8)
         assert tile.size == (60, 90)
 
     def test_corners_are_masked(self):
         api = MagicMock()
         api.poster_src.return_value = None
-        tile = share_cover._poster_tile(api, None, (60, 90), 30)
+        tile = share_cover._poster_tile(api, None, (60, 90), radius=30)
         _, _, _, a = tile.getpixel((0, 0))
         assert a == 0
 
@@ -594,7 +596,7 @@ class TestDrawStatusSuffixed:
             self.canvas,
             (10, 50),
             share_hero.StatusLine("My Show", status),
-            share_text.TextLook(self.font, share_palette._FG),
+            look=share_text.TextLook(self.font, share_palette._FG),
         )
         return self.canvas.tobytes() != before
 
@@ -621,12 +623,12 @@ class TestDrawAvatar:
 
     def test_no_avatar_url_uses_initial(self):
         share_avatar._draw_avatar(
-            self.canvas, self.api, share_avatar.Avatar(None, "Alice", None), share_marks.Circle(100, 100, 30)
+            self.canvas, self.api, share_avatar.Avatar(None, "Alice", None), spot=share_marks.Circle(100, 100, 30)
         )
 
     def test_with_ring_color(self):
         share_avatar._draw_avatar(
-            self.canvas, self.api, share_avatar.Avatar(None, "Bob", "#ff8019"), share_marks.Circle(100, 100, 30)
+            self.canvas, self.api, share_avatar.Avatar(None, "Bob", "#ff8019"), spot=share_marks.Circle(100, 100, 30)
         )
 
     def test_with_photo(self):
@@ -637,12 +639,12 @@ class TestDrawAvatar:
                 self.canvas,
                 api,
                 share_avatar.Avatar("http://x.com/av.jpg", "Carol", None),
-                share_marks.Circle(100, 100, 30),
+                spot=share_marks.Circle(100, 100, 30),
             )
 
     def test_empty_author_name_uses_question_mark(self):
         share_avatar._draw_avatar(
-            self.canvas, self.api, share_avatar.Avatar(None, "", None), share_marks.Circle(100, 100, 30)
+            self.canvas, self.api, share_avatar.Avatar(None, "", None), spot=share_marks.Circle(100, 100, 30)
         )
 
 
@@ -1156,7 +1158,7 @@ class TestNeutralAvatarRing:
     def _ring_edge(self, ring_color):
         canvas, _ = _make_canvas(200, 200)
         share_avatar._draw_avatar(
-            canvas, MagicMock(), share_avatar.Avatar(None, "A", ring_color), share_marks.Circle(100, 100, 50)
+            canvas, MagicMock(), share_avatar.Avatar(None, "A", ring_color), spot=share_marks.Circle(100, 100, 50)
         )
         return max(min(canvas.getpixel((x, 100))[:3]) for x in range(50, 53))
 

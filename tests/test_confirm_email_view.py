@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/11/30 07:03:06.601732
+Revised: 2026/12/07 16:22:46.347728
 
 Tests for views/auth/confirm_email_view.py.
 
@@ -82,6 +82,7 @@ def _stamp(page: FakePage, age: float = 0.0) -> None:
     page._persisted_confirm_code = {"sent_at": time.time() - age, "email": normalized(owner)}
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _build(
     page: FakePage | None = None,
     token: str | None = None,
@@ -455,7 +456,7 @@ class TestResendCooldown:
         resend_link = _get_resend_link(view)
         assert resend_link.disabled is not True
 
-    def test_a_tick_superseded_during_its_wait_stops_without_another_wait(self, monkeypatch):
+    def test_a_tick_superseded_during_its_wait_stops_without_another_wait(self, monkeypatch):  # noqa: PLR0914 until BACKLOG B63 splits it
         """Regression: a cooldown tick outlived the resend that re-armed it and kept counting down."""
         tasks: list = []
         page = FakePage()
@@ -838,7 +839,7 @@ class TestDoEditEmail:
         asyncio.run(fn(*a, **k))
         assert dialogs
 
-    def test_edit_email_save_success_updates_info_row(self):
+    def test_edit_email_save_success_updates_info_row(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         view, page, api = _build()
         dialogs: list = []
         page.show_dialog = dialogs.append
@@ -859,7 +860,7 @@ class TestDoEditEmail:
         info_row = _get_email_line(view).controls[0]
         assert any("new@example.com" in getattr(c, "value", "") for c in info_row.controls)
 
-    def test_edit_email_empty_shows_dialog_error(self):
+    def test_edit_email_empty_shows_dialog_error(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         view, page, api = _build()
         dialogs: list = []
         page.show_dialog = dialogs.append
@@ -880,7 +881,7 @@ class TestDoEditEmail:
         dialog_error = dialog.content.controls[1]
         assert dialog_error.visible is True
 
-    def test_edit_email_api_error_shows_dialog_error(self):
+    def test_edit_email_api_error_shows_dialog_error(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         view, page, api = _build()
         api.change_unconfirmed_email.side_effect = ApiError(400, "Invalid email")
         dialogs: list = []
@@ -902,7 +903,7 @@ class TestDoEditEmail:
         dialog_error = dialog.content.controls[1]
         assert dialog_error.visible is True
 
-    def test_edit_email_network_error_shows_dialog_error(self):
+    def test_edit_email_network_error_shows_dialog_error(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         view, page, api = _build()
         api.change_unconfirmed_email.side_effect = RuntimeError("network down")
         dialogs: list = []
@@ -939,7 +940,7 @@ class TestDoEditEmail:
         cancel_btn.on_click(None)
         assert dialog.open is False
 
-    def test_edit_email_session_mode_uses_session_endpoint(self):
+    def test_edit_email_session_mode_uses_session_endpoint(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         page = FakePage()
         page.run_task = lambda fn, *a, **k: None
         page._auth_draft = {

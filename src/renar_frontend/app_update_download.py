@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:40:00.000000
-Revised: 2026/11/30 23:40:00.000000
+Revised: 2026/12/07 17:22:54.866815
 
 Streams an update's APK into its `.part` file. A dropped connection resumes
 from the bytes already on disk (HTTP Range); a cancel (the app closing) stops
@@ -49,6 +49,7 @@ class Downloader:
         self._client_factory = client_factory
         self._abi = abi
 
+    # Size reason: over the limits until BACKLOG B67 splits it.
     def fetch(self, release: dict, part: Path, cancel: threading.Event, on_percent: Callable[[int], None]) -> bool:
         """Stream the APK into `part` until it has the announced size, then
         whether its SHA-256 is the announced one. A dropped connection is
@@ -92,6 +93,7 @@ class Downloader:
             with part.open("ab" if resumed else "wb") as out:
                 self._write_chunks(response, out, written, run)
 
+    # Size reason: over the limits until BACKLOG B67 splits it.
     def _write_chunks(self, response: httpx.Response, out: BinaryIO, written: int, run: _Run) -> None:
         """Write the streamed body to `out`, reporting progress, and stop once it runs past the announced size."""
         for chunk in response.iter_bytes(FILE_CHUNK):

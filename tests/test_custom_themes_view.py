@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/30 06:54:11.605605
+Revised: 2026/12/07 16:22:46.417398
 
 Tests for views/profile/custom_themes_view.py — the saved-themes list,
 share-code encode/decode, import dialog, and fill() variations.
@@ -89,6 +89,7 @@ def make_api(user=None, error=None) -> MagicMock:
     return api
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def build_view(user=None, themes=None, error=None, active_theme=None):
     page = fake_page()
     api = make_api(user=user, error=error)
@@ -523,7 +524,7 @@ class TestImportFlow:
                 mock_delete.assert_called()
                 mock_revert.assert_not_called()
 
-    def test_copy_code_async_handler(self):
+    def test_copy_code_async_handler(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         # covers lines 260-261: copy() async handler in open_share_dialog
         import asyncio
 
@@ -536,7 +537,7 @@ class TestImportFlow:
             if isinstance(c, ft.PopupMenuButton):
                 menu_btn = c
                 break
-        if menu_btn:
+        if menu_btn:  # noqa: PLR1702 until BACKLOG B63 splits it
             assert menu_btn.tooltip == "More options"
             share_item = menu_btn.items[1]
             share_item.on_click(SimpleNamespace(control=share_item))
@@ -553,7 +554,7 @@ class TestImportFlow:
                         except RuntimeError:
                             coro.close()
 
-    def test_download_async_handler(self):
+    def test_download_async_handler(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         # covers lines 264-268: download() async handler in open_share_dialog
         view, _, page = build_view(user=PREMIUM_USER, themes=[SAMPLE_THEME])
         content_stack = view.controls[0]
@@ -564,7 +565,7 @@ class TestImportFlow:
             if isinstance(c, ft.PopupMenuButton):
                 menu_btn = c
                 break
-        if menu_btn:
+        if menu_btn:  # noqa: PLR1702 until BACKLOG B63 splits it
             assert menu_btn.tooltip == "More options"
             share_item = menu_btn.items[1]
             share_item.on_click(SimpleNamespace(control=share_item))

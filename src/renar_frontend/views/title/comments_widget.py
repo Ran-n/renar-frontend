@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.941965
-Revised: 2026/11/30 22:16:17.661020
+Revised: 2026/12/07 17:22:57.000536
 
 Shared comment thread, used by both the title page and the episode page.
 
@@ -12,8 +12,6 @@ be replied to (the server returns replies nested under their parent), and
 any other user's comment can be reported for moderation (the flag is a
 toggle: tapping it again retracts the report) or its author blocked.
 """
-# File-size reason: functions over the clean-code limits (`build_comments` (13 params), `comment_tile`) until
-# the split planned in BACKLOG.md B36 lands.
 
 import asyncio
 import logging
@@ -65,7 +63,8 @@ async def load_comments_sort(api: ApiClient) -> str:
     return saved if saved in (SORT_NEWEST, SORT_OLDEST) else SORT_NEWEST
 
 
-def build_comments(
+# Size reason: over the limits until BACKLOG B36 splits it.
+def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
     page: ft.Page,
     api: ApiClient,
     notify,
@@ -99,7 +98,8 @@ def build_comments(
     reactions = ReactionCalls(api.like_comment, api.unlike_comment, api.dislike_comment, api.undislike_comment)
     report_calls = ReportCalls(api.report_comment, api.unreport_comment, _("Comment reported"))
 
-    def comment_tile(cm: dict, depth: int = 0) -> ft.Container:
+    # Size reason: over the limits until BACKLOG B36 splits it.
+    def comment_tile(cm: dict, depth: int = 0) -> ft.Container:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
         def open_author(e, cm=cm):
             open_user_profile(page, cm["user_id"])
 

@@ -2,15 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.356981
-Revised: 2026/11/30 03:36:29.779645
+Revised: 2026/12/07 17:22:57.222187
 
 Horizontally scrolling row of person cards (photo + name + role).
 
 Shared by the title page's cast/crew section and the episode page's guest
 star section, so the layout only exists in one place.
 """
-# File-size reason: functions over the clean-code limits (`build_people_row`) until the split planned in
-# BACKLOG.md B36 lands.
 
 import flet as ft
 
@@ -20,6 +18,7 @@ from image_disk_cache import cached_path, warm
 CARD_HEIGHT = 132
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def build_people_row(people: list[dict], api: ApiClient) -> ft.Container:
     cards = []
     for p in people:

@@ -2,12 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:58.875573
-Revised: 2026/11/30 03:36:26.274679
+Revised: 2026/12/07 17:22:56.859248
 
 Stats detail: full rating distribution.
 """
-# File-size reason: functions over the clean-code limits (`stats_ratings_view`, `fill`) until the split planned
-# in BACKLOG.md B60 lands.
 
 import flet as ft
 
@@ -18,6 +16,7 @@ from views.stats.stats_shared import load_stats, stat_card, stats_content_column
 from views.ui import back_button, loading_row
 
 
+# Size reason: over the limits until BACKLOG B60 splits it.
 def stats_ratings_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     content = stats_content_column()
@@ -25,6 +24,7 @@ def stats_ratings_view(page: ft.Page, api: ApiClient) -> ft.View:
     def load():
         load_stats(page, api, content, fill)
 
+    # Size reason: over the limits until BACKLOG B60 splits it.
     def fill(s: dict | None):
         if s is None:
             content.controls.append(ft.Text(_("Could not load stats"), color=ft.Colors.ERROR))

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:42:13.088028
-Revised: 2026/07/21 09:51:25.993930
+Revised: 2026/12/07 16:22:36.351910
 
 Shared ffmpeg frame-sequence -> video/GIF/APNG assembly, used by every
 gen_logo_*_animated.py script so the encoding settings stay in one place.
@@ -19,6 +19,7 @@ def ffmpeg(*args):
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def assemble(frames_dir, out_dir, name, transparent, fps=FPS):
     """Encode frames named f%04d.png in frames_dir into {name}.* in out_dir.
 

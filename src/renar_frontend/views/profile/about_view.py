@@ -2,12 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/18 00:00:00.000000
-Revised: 2026/11/30 03:36:20.766407
+Revised: 2026/12/07 17:22:56.317284
 
 About view: the story behind the name, the mark, and the palette.
 """
-# File-size reason: functions over the clean-code limits (`about_view`, `lockup` (5 params)) until the split
-# planned in BACKLOG.md B37 lands.
 
 import flet as ft
 
@@ -45,7 +43,8 @@ _LIGHT_GROUND = "#edebe4"
 _COLLAPSE_RANGE = 90.0
 
 
-def about_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B37 splits it.
+def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BACKLOG B37 splits it
     _ = tr(page)
     on_light = page.theme_mode == ft.ThemeMode.LIGHT
 
@@ -104,6 +103,7 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:
     def section_divider() -> ft.Divider:
         return ft.Divider(height=1, thickness=1, color=ft.Colors.OUTLINE_VARIANT)
 
+    # Size reason: over the limits until BACKLOG B37 splits it.
     def lockup(b64: str | None, draw_frames, spin_frames, ground: str, caption: str) -> ft.Column:
         return ft.Column(
             [

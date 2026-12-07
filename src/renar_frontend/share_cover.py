@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:12:41.335172
-Revised: 2026/11/30 08:42:59.854720
+Revised: 2026/12/07 17:22:55.392576
 
 Cover art for the share cards: fetching the poster or backdrop image, the empty-backdrop fallback,
 the bottom scrim and the poster tile.
@@ -24,7 +24,25 @@ _log = logging.getLogger(__name__)
 _client = httpx.Client(timeout=15, follow_redirects=True)
 
 
-def _fetch_cover(api: ApiClient, url: str | None, box: tuple[int, int], size: str | None = None):
+def _cover_fit(img, box: tuple[int, int]):
+    """`img` scaled to cover `box` and centre-cropped to it (BoxFit.COVER)."""
+    Image = _pil()[0]
+    box_w, box_h = box
+    src_ratio = img.width / img.height
+    box_ratio = box_w / box_h
+    if src_ratio > box_ratio:
+        new_h = box_h
+        new_w = round(new_h * src_ratio)
+    else:
+        new_w = box_w
+        new_h = round(new_w / src_ratio)
+    img = img.resize((new_w, new_h), Image.LANCZOS)
+    left = (new_w - box_w) // 2
+    top = (new_h - box_h) // 2
+    return img.crop((left, top, left + box_w, top + box_h))
+
+
+def _fetch_cover(api: ApiClient, url: str | None, box: tuple[int, int], *, size: str | None = None):
     """Poster/backdrop/still/avatar bytes, cropped to fill `box` (cover-fit,
     like ui.py's poster_image with BoxFit.COVER) — or None if there's nothing
     to fetch or the fetch fails, letting the caller fall back to a flat panel.
@@ -60,20 +78,7 @@ def _fetch_cover(api: ApiClient, url: str | None, box: tuple[int, int], size: st
     try:
         resp = _client.get(src)
         resp.raise_for_status()
-        img = Image.open(BytesIO(resp.content)).convert("RGB")
-        box_w, box_h = box
-        src_ratio = img.width / img.height
-        box_ratio = box_w / box_h
-        if src_ratio > box_ratio:
-            new_h = box_h
-            new_w = round(new_h * src_ratio)
-        else:
-            new_w = box_w
-            new_h = round(new_w / src_ratio)
-        img = img.resize((new_w, new_h), Image.LANCZOS)
-        left = (new_w - box_w) // 2
-        top = (new_h - box_h) // 2
-        return img.crop((left, top, left + box_w, top + box_h))
+        return _cover_fit(Image.open(BytesIO(resp.content)).convert("RGB"), box)
     except Exception:
         _log.warning("could not fetch/crop %s for a share card", src, exc_info=True)
         return None
@@ -88,12 +93,7 @@ def _empty_backdrop(w: int, h: int):
     corner at low opacity as a background *texture* rather than a stamped
     watermark sitting alone in the middle."""
     Image, ImageDraw, ImageFilter, _ = _pil()
-    top, bottom = (46, 43, 40), (21, 19, 17)
-    grad = Image.new("RGB", (1, h))
-    grad.putdata([
-        tuple(round(top[i] + (bottom[i] - top[i]) * (y / max(1, h - 1))) for i in range(3)) for y in range(h)
-    ])
-    canvas = grad.resize((w, h)).convert("RGBA")
+    canvas = _warm_gradient(w, h)
 
     glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     ImageDraw.Draw(glow).ellipse((w * 0.35, -h * 0.4, w * 1.2, h * 0.55), fill=(*_ACCENT, 40))
@@ -101,18 +101,35 @@ def _empty_backdrop(w: int, h: int):
 
     try:
         if LOGO_B64:
-            logo = Image.open(BytesIO(base64.b64decode(LOGO_B64))).convert("RGBA")
-            sz = round(w * 0.62)
-            logo.thumbnail((sz, sz), Image.LANCZOS)
-            r, g, b, a = logo.split()
-            logo.putalpha(a.point(lambda v: int(v * 0.10)))
-            canvas.alpha_composite(logo, (w - round(logo.width * 0.55), -round(logo.height * 0.35)))
+            _paste_logo_texture(canvas, w)
     except Exception:
         _log.warning("could not paste empty-state logo texture onto share card", exc_info=True)
     return canvas
 
 
-def _backdrop_layer(api: ApiClient, backdrop_url: str | None, w: int, h: int):
+def _warm_gradient(w: int, h: int):
+    """A warm dark vertical gradient filling `w` x `h`."""
+    Image = _pil()[0]
+    top, bottom = (46, 43, 40), (21, 19, 17)
+    grad = Image.new("RGB", (1, h))
+    grad.putdata([
+        tuple(round(top[i] + (bottom[i] - top[i]) * (y / max(1, h - 1))) for i in range(3)) for y in range(h)
+    ])
+    return grad.resize((w, h)).convert("RGBA")
+
+
+def _paste_logo_texture(canvas, w: int) -> None:
+    """The brand mark at 10% opacity, bleeding off the top-right corner."""
+    Image = _pil()[0]
+    logo = Image.open(BytesIO(base64.b64decode(LOGO_B64))).convert("RGBA")
+    sz = round(w * 0.62)
+    logo.thumbnail((sz, sz), Image.LANCZOS)
+    alpha = logo.split()[3]
+    logo.putalpha(alpha.point(lambda v: int(v * 0.10)))
+    canvas.alpha_composite(logo, (w - round(logo.width * 0.55), -round(logo.height * 0.35)))
+
+
+def _backdrop_layer(api: ApiClient, backdrop_url: str | None, w: int, *, h: int):
     Image, _, _, _ = _pil()
     # "original" — the full-bleed backdrop is the single biggest element on
     # the card (the whole 2160x1200 canvas); the w780 bucket baked into a
@@ -148,7 +165,7 @@ def _bottom_scrim(canvas, size: tuple[int, int]):
     return Image.alpha_composite(canvas, scrim)
 
 
-def _poster_tile(api: ApiClient, poster_url: str | None, size: tuple[int, int], radius: int):
+def _poster_tile(api: ApiClient, poster_url: str | None, size: tuple[int, int], *, radius: int):
     """Corner mask and hairline outline are built at 4x and downsampled with
     LANCZOS (`tile`'s own photo pixels are left alone — they're already at
     native/upscaled-via-LANCZOS resolution from `_fetch_cover`, so only the

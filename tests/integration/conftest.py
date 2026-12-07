@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:40:13.639899
-Revised: 2026/12/01 14:52:06.878609
+Revised: 2026/12/07 16:22:43.926156
 
 Fixtures for integration tests: a live renar-backend instance (isolated
 Postgres schema, real HTTP) for ApiClient-level tests, and — for `ui`-marked
@@ -191,7 +191,7 @@ def _wait_prewarmed(server: Server, timeout: float = 120.0) -> None:
 
 
 @contextlib.contextmanager
-def web_server(backend_url: str) -> Iterator[str]:
+def web_server(backend_url: str) -> Iterator[str]:  # noqa: PLR0915 until BACKLOG B63 splits it
     """A live Flet web server (this app) pointed at `backend_url`; yields its
     base URL and, however this ends, stops it and removes its log and stall
     log, keeping the stalls for the end-of-run summary."""

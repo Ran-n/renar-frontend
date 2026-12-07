@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/02 23:04:00.719139
++ Revised: 	2026/12/07 23:08:00.236785
 -->
 
 # Backlog
@@ -14,9 +14,9 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **14** | **59** |
+| **15** | **59** |
 
-Next backlog number: 66
+Next backlog number: 68
 
 ## Index
 
@@ -49,8 +49,7 @@ Next backlog number: 66
 - [B29. Run lint and the unit suite in CI on GitHub and GitLab](#b29-run-lint-and-the-unit-suite-in-ci-on-github-and-gitlab)
 - [B31. Give every screen a web baseline, at narrow width and in the longest locale](#b31-give-every-screen-a-web-baseline-at-narrow-width-and-in-the-longest-locale)
 - [B32. Run the rendered UI suite on Android too](#b32-run-the-rendered-ui-suite-on-android-too)
-- [B33. Propose a source skeleton for Flet apps and get it approved](#b33-propose-a-source-skeleton-for-flet-apps-and-get-it-approved)
-- [B34. Configure the clean-code lint limits](#b34-configure-the-clean-code-lint-limits)
+- [B33. Move the source into the approved Flet layout](#b33-move-the-source-into-the-approved-flet-layout)
 - [B35. Set logging up to the standard](#b35-set-logging-up-to-the-standard)
 - [B36. Split `views/title/` into small modules](#b36-split-viewstitle-into-small-modules)
 - [B37. Split `views/profile/` into small modules](#b37-split-viewsprofile-into-small-modules)
@@ -79,6 +78,7 @@ Next backlog number: 66
 - [B63. Split the test modules over 500 lines by behaviour](#b63-split-the-test-modules-over-500-lines-by-behaviour)
 - [B64. Move to Flet 1.1.4](#b64-move-to-flet-114)
 - [B65. Wait for the screen, not the clock, in the pixel UI tests](#b65-wait-for-the-screen-not-the-clock-in-the-pixel-ui-tests)
+- [B67. Bring the updater, signing, tooling and shared view helpers within the clean-code limits](#b67-bring-the-updater-signing-tooling-and-shared-view-helpers-within-the-clean-code-limits)
 
 ## Using the backlog
 
@@ -794,39 +794,29 @@ default), through a target-neutral driver shared with the web suite, and must pa
 - `adb shell input tap` doesn't touch the host's mouse (`feedback_ui_tests_no_input_hijack.md`).
 - Android baselines get their own folder.
 
-## B33. Propose a source skeleton for Flet apps and get it approved
+## B33. Move the source into the approved Flet layout
 
-**Added:** 2026-11-21 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_source_organization.md` has no approved skeleton for Python + Flet: it asks to
-research one (Flet's and Python packaging's official docs first), propose it as an instance of the base skeleton
-(app, model, ui, platform, tools; one-way dependencies; build-enforced packages) and get the user's choice. Today
-`src/renar_frontend/` mixes layers in one package: API and model code (`api_client.py`, `media_labels.py`,
-`app_update.py`), platform code (`image_disk_cache.py`, `share.py`), tools (`launcher.py`) and UI (`views/`,
-`branding/`), imported as top-level modules (`from api_client import ...`), with nothing enforcing direction.
-**Goal:** an approved Flet skeleton saved in the global memory and in `docs/design-decisions.md`, and a move plan
-for this repo split into items.
-
-### Notes
-- Comes before B36-B45, so the big files are split into the approved layout once, not twice.
-- `flet build` takes one app path (`[tool.flet.app] path`) and bundles every runtime dependency; test whether uv
-  workspace packages survive `flet build` before proposing them.
-
-## B34. Configure the clean-code lint limits
-
-**Added:** 2026-11-21 · Area: Code quality
-**Why:** `~/.claude/memory/feedback_clean_code.md` and `reference_lint_configs.md` give Python's limits as ruff
-settings (`C901`, `PLR0911`-`PLR0917`, `PLR1702`, `max-complexity = 10`, `max-args = 4`, `max-statements = 25`,
-`max-nested-blocks = 3`, and the rest) plus `pylint C0302` at 500 lines, with a reason on every suppression.
-`pyproject.toml` selects only `E, F, I, B, UP, SIM`. With the limits on, ruff 0.17 reports 682 violations in
-`src/` and `tests/` (188 PLR0917, 137 PLR0915, 103 PLR0913, 65 C901, 152 boolean positional arguments, 20
-PLR1702); 22 source files are over 500 lines and 189 functions over 40 lines.
-**Goal:** the limits are in `pyproject.toml`, each remaining violation carries a `# noqa: <CODE> <reason>` or is
-fixed, and CI (B29) fails on a new one.
+**Added:** 2026-11-21 · Area: Code structure · **Layout approved 2026-12-07**
+**Why:** the user approved the Python + Flet skeleton (docs/design-decisions.md, "Source layout: a package under
+`src/`"): app path `src/` with a thin `src/main.py` and `src/assets/`, the code in one package
+`src/renar_frontend/{app,model,ui,platform,tools}` imported absolutely, `tools/` left out of the bundle, boundaries
+as `import-linter` contracts. Today `src/renar_frontend/` is the app path and one flat folder of top-level modules
+(`from api_client import ...`) with nothing enforcing direction.
+**Goal:** the tree in that layout, every import absolute, the contracts passing in a test, and the Android, web and
+Windows builds working from it.
 
 ### Notes
-- Either after the refactors that remove most violations (B36-B45), or now with a shrinking
-  `[tool.ruff.lint.per-file-ignores]` list whose entries each name their item.
-- `i18n/translations.py` (4502 lines) is a data table: a written exception, not a split (B45).
+- Checked 2026-12-07 with a probe app in this layout (Flet 1.1.2): on the `renar_test` emulator and in Chromium the
+  package imports from `src/main.py` work, Python's own `platform` module is untouched by `<pkg>/platform/`, and
+  `src/assets/` files load. `exclude` needs both spellings on Windows: Flet 1.1.2 passes each entry to its packager
+  unchanged and the packager matches Windows paths with backslashes, so `exclude = ["renar_frontend/tools",
+  'renar_frontend	ools']` (forward for Linux/macOS builds). Add a build check that the bundled `app.zip` holds no
+  `renar_frontend/tools/`.
+- Move in steps that each keep the suite green: the package skeleton and `main.py` first, then `tools/` (launcher,
+  release_sign, build_paths, serve_web), then `platform/`, `model/`, and `ui/` last, so each later split (B36-B45,
+  B60-B62) lands in its final place.
+- `[tool.ruff.lint.isort] known-first-party` (the flat module list) goes once every import is absolute.
+- Comes before B36-B45 and B60-B62.
 
 ## B35. Set logging up to the standard
 
@@ -864,7 +854,7 @@ default), with libraries at WARNING.
   `rewatch_widget.py` and `episode_grid.py` (`load_episode_grid`, cc 13): 40 function hits in all. The latest pass
   moved the call sites in `views/title/` onto the API parameter objects (`EpisodeKey`, `EpisodeWrite`, `BulkEpisodes`,
   `ThreadRef`) and split `status_options` into `status_options` and `active_status_options`; none of these files is split yet.
-- Named for the file-size reasons (each file carries its `# File-size reason:` line until this lands): `episode_watch.py`
+- Named for the file-size reasons (every function over the limits carries `# noqa: <codes> until BACKLOG B36 splits it` or `# Size reason: over the limits until BACKLOG B36 splits it.` (`grep -rn "BACKLOG B36" src tests` lists them), and a file over 500 lines its `# File-size reason:` until this lands): `episode_watch.py`
   (`_check_tooltip`, bool flag `unaired`), `image_pickers.py` (`open_episode_still_picker`, 10 params), `people_row.py`
   (`build_people_row`, 46 code lines), `rating_history_dialog.py` (`open_rating_history_dialog`, 7 params), `comments_widget.py`
   (`build_comments` 278 code lines, 13 params, cc 40; `comment_tile` 166 lines, cc 21), `episode_grid.py` (`load_episode_grid`,
@@ -886,7 +876,7 @@ default), with libraries at WARNING.
 **Goal:** no file in `views/profile/` over 500 lines and no function over 40, behaviour unchanged.
 
 ### Notes
-- Named for the file-size reasons (each file carries its `# File-size reason:` line until this lands): `about_view.py`
+- Named for the file-size reasons (every function over the limits carries `# noqa: <codes> until BACKLOG B37 splits it` or `# Size reason: over the limits until BACKLOG B37 splits it.` (`grep -rn "BACKLOG B37" src tests` lists them), and a file over 500 lines its `# File-size reason:` until this lands): `about_view.py`
   (`about_view` 266 code lines; `lockup`, 5 params), `blocked_users_view.py` (`blocked_users_view` 61 lines),
   `edit_profile_view.py` (`edit_profile_view` 243 lines, cc 29; `set_status`, bool flag `error`; `open_delete_account` 47 lines),
   `export_data_view.py` (`export_data_view` 231 lines, cc 30; `_set_action`, bool flag `disabled`; `poll_status` 44 lines,
@@ -904,7 +894,7 @@ default), with libraries at WARNING.
 **Goal:** none over 500 lines, no function over 40, behaviour and measured speed unchanged.
 
 ### Notes
-- Named for the file-size reasons (each file carries its `# File-size reason:` line until this lands): `home/episode_label_style_view.py`
+- Named for the file-size reasons (every function over the limits carries `# noqa: <codes> until BACKLOG B38 splits it` or `# Size reason: over the limits until BACKLOG B38 splits it.` (`grep -rn "BACKLOG B38" src tests` lists them), and a file over 500 lines its `# File-size reason:` until this lands): `home/episode_label_style_view.py`
   (`episode_label_style_view` 116 lines, cc 15; `fill` 85 lines, cc 12), `home/home_progress_style_view.py`
   (`home_progress_style_view` 290 lines, cc 25; `fill` 210 lines, cc 20; `style_radio`, bool flags `is_default` and `locked`),
   `library/lists_view.py` (`open_add_to_list_dialog` 64 lines, 6 params; `lists_view` 98 lines; `list_detail_view` 118 lines,
@@ -920,7 +910,7 @@ default), with libraries at WARNING.
 **Goal:** none over 500 lines, no function over 40, behaviour unchanged.
 
 ### Notes
-- Named for the file-size reasons (each file carries its `# File-size reason:` line until this lands): `views/auth/consent_field.py`
+- Named for the file-size reasons (every function over the limits carries `# noqa: <codes> until BACKLOG B39 splits it` or `# Size reason: over the limits until BACKLOG B39 splits it.` (`grep -rn "BACKLOG B39" src tests` lists them), and a file over 500 lines its `# File-size reason:` until this lands): `views/auth/consent_field.py`
   (`set_disabled`, bool flag `disabled`); `welcome_view.py` (`welcome_view` 155 lines, cc 18; `_steps` and `_mock_bottom_tabs`
   47 lines each; `render` 44 lines; `item`, bool flag `selected`).
 - After B33. The confirm-email state survives restarts (design decision "A sent confirmation code survives
@@ -1187,7 +1177,7 @@ cc 11), `stats_ratings_view.py` (`stats_ratings_view` 70 lines; `fill` 53 lines)
 **Goal:** no function in `views/stats/` over those limits, behaviour unchanged, tests green.
 
 ### Notes
-- After B33. Each file carries its `# File-size reason:` line under this item until the split lands.
+- After B33. Every function over the limits carries `# noqa: <codes> until BACKLOG B60 splits it` or `# Size reason: over the limits until BACKLOG B60 splits it.` (`grep -rn "BACKLOG B60" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands.
 
 ## B61. Split `views/social/` into small modules
 
@@ -1198,7 +1188,7 @@ cc 11), `stats_ratings_view.py` (`stats_ratings_view` 70 lines; `fill` 53 lines)
 **Goal:** no function in `views/social/` over those limits, behaviour unchanged, tests green.
 
 ### Notes
-- After B33. Each file carries its `# File-size reason:` line under this item until the split lands.
+- After B33. Every function over the limits carries `# noqa: <codes> until BACKLOG B61 splits it` or `# Size reason: over the limits until BACKLOG B61 splits it.` (`grep -rn "BACKLOG B61" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands.
 
 ## B62. Split the premium, update and image-position views into small modules
 
@@ -1211,7 +1201,7 @@ cc 11), `stats_ratings_view.py` (`stats_ratings_view` 70 lines; `fill` 53 lines)
 **Goal:** no function in those files over the limits, behaviour unchanged, tests green.
 
 ### Notes
-- After B33. Each file carries its `# File-size reason:` line under this item until the split lands.
+- After B33. Every function over the limits carries `# noqa: <codes> until BACKLOG B62 splits it` or `# Size reason: over the limits until BACKLOG B62 splits it.` (`grep -rn "BACKLOG B62" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands.
 
 ## B63. Split the test modules over 500 lines by behaviour
 
@@ -1229,7 +1219,7 @@ the same tests passing.
 ### Notes
 - Split a screen's tests together with the screen when its own split item (B36–B39, B60–B62) lands; the rest stand
   alone. Shared fixtures go in a `conftest.py` beside them, not copied.
-- Each module carries its `# File-size reason:` line under this item until its split lands. Test functions with
+- Every function over the limits carries `# noqa: <codes> until BACKLOG B63 splits it` or `# Size reason: over the limits until BACKLOG B63 splits it.` (`grep -rn "BACKLOG B63" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands. Test functions with
   pytest-injected fixture arguments are dependency injection, not a parameter list. This exception is documented in
   `docs/design-decisions.md` (Testing, "Clean-code limits in tests"): a `test_*` function's fixtures and
   `@pytest.mark.parametrize` arguments do not count toward the four-parameter limit; every other test function and
@@ -1259,3 +1249,18 @@ alone): a TMDB search not back yet, a file chooser opened late, a sign-out still
 - Poll the server state the step changes (as `test_e2e_journey.py`'s library poll and `_poll` in
   `test_e2e_premium_images.py` do), or the screen (pixels, `document.title`), with a deadline.
 - Start with `test_e2e_episodes.py`, `test_e2e_journey.py`, `test_e2e_import.py` and `test_e2e_account.py`.
+
+## B67. Bring the updater, signing, tooling and shared view helpers within the clean-code limits
+
+**Added:** 2026-12-07 · Area: Code quality
+**Why:** the modules no split item covers had functions over the limits when they were turned on (2026-12-07): `app_update.py`,
+`app_update_download.py`, `update_signature.py`, `ed25519.py`, `release_sign.py`, `build_paths.py`,
+`serve_web.py`, `license_flutter.py`, `ui_responsiveness.py`, `views/file_intake.py`, `views/offset_pages.py`,
+`views/status_chips.py` and `branding-tools/`. Each one is parked with `# noqa: <codes> until BACKLOG B67 splits it` or
+`# Size reason: over the limits until BACKLOG B67 splits it.`.
+**Goal:** no park naming B67 is left.
+
+### Notes
+- `grep -rn "BACKLOG B67" src tests branding-tools flutter_packages` lists what's left. The updater and signature code is security-relevant:
+  its tests (`test_app_update*.py`, `test_update_signature.py`, `test_ed25519.py`) must stay green, and a fourth
+  positional parameter made keyword-only needs every caller checked, including `page.run_thread`/`Thread(args=…)`.

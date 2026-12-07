@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/27 00:00:00.000000
-Revised: 2026/11/30 01:17:39.650155
+Revised: 2026/12/07 17:22:56.541650
 
 One upload button for every import origin Renar understands (a Renar
 export, a TV Time GDPR export, and whatever gets added later) — the backend
@@ -187,6 +187,7 @@ def _source_mark(kind: str, page: ft.Page) -> ft.Control:
     return _icon_mark(ft.Icons.UPLOAD_FILE)
 
 
+# Size reason: over the limits until BACKLOG B37 splits it.
 def _source_card(mark: ft.Control, label: str, selected: bool, on_click, mark_size: int = _MARK_SLOT) -> ft.Container:
     bleed = (mark_size - _MARK_SLOT) / 2
     mark_slot = ft.Stack(
@@ -258,7 +259,8 @@ def _recap_row(icon, label: str, value: str) -> ft.Container:
     )
 
 
-def import_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B37 splits it.
+def import_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B37 splits it
     _ = tr(page)
     upload_status_text = ft.Text("", size=14)
     overall_label = ft.Text(_("Overall progress"), size=12, color=ft.Colors.ON_SURFACE_VARIANT, visible=False)
@@ -342,6 +344,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
         upload_status_text.color = ft.Colors.ERROR if error else None
         page.update()
 
+    # Size reason: over the limits until BACKLOG B37 splits it.
     def build_result(kind: str, s: dict, width: float) -> list:
         header = ft.Row(
             [
@@ -460,7 +463,8 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:
         sources_section.visible = True
         page.update()
 
-    def poll_status():
+    # Size reason: over the limits until BACKLOG B37 splits it.
+    def poll_status():  # noqa: C901, PLR0911, PLR0912, PLR0914, PLR0915 until BACKLOG B37 splits it
         def safe_update() -> bool:
             try:
                 page.update()

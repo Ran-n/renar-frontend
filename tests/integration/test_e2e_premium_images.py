@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 17:20:26.623708
-Revised: 2026/11/30 08:43:55.040261
+Revised: 2026/12/07 16:22:45.084253
 
 E2E coverage for Premium's custom poster/backdrop/episode-still pickers
 (views/title/image_pickers.py's `open_poster_picker`/`open_backdrop_picker`/
@@ -84,6 +84,7 @@ def _poll(page, fetch, ready):
         waited += 500
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")
@@ -91,6 +92,7 @@ def _fill(page, x, y, text):
     page.keyboard.type(text)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _register_premium_and_login(page, live_web, live_backend, username):
     r = httpx.post(
         f"{live_backend}/auth/register",
@@ -265,6 +267,7 @@ def _open_episode_one(page):
     page.wait_for_timeout(3000)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _pick_second_still(page, live_backend, item_id, auth_headers):
     """Open the episode's still picker, pick the second still, and return the episodes once it is saved."""
     page.mouse.click(1242, 94)  # still edit button (same corner as the backdrop banner's)

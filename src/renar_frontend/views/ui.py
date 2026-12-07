@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/11/30 08:43:50.550050
+Revised: 2026/12/07 17:22:57.610705
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -32,6 +32,7 @@ UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)  # flet won't create it, and uploads fail without it
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def image_file_picker(page: ft.Page, on_bytes: Callable[[bytes], None], set_status: Callable[..., None], _) -> Callable:
     """FilePicker wired for a single image file; returns the async pick()
     entry point. Shared by the avatar picker and the premium custom-poster
@@ -180,6 +181,7 @@ def make_notifier(page: ft.Page) -> Callable[..., None]:
     app's ColorScheme, so on a dark theme it renders as a pale box no matter
     how the rest of the screen looks."""
 
+    # Size reason: over the limits until BACKLOG B40 splits it.
     def notify(
         msg: str,
         error: bool = False,
@@ -249,6 +251,7 @@ def is_valid_hex_color(value: str) -> bool:
     return bool(_HEX_COLOR_RE.fullmatch(value))
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def color_swatch(
     color: str | None,
     selected: bool,
@@ -310,6 +313,7 @@ def color_swatch(
     return swatch
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def color_swatch_row(
     current: str | None,
     palette: list[str],
@@ -378,6 +382,7 @@ def color_swatch_row(
     return row
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def hex_color_field(
     page: ft.Page, current: str | None, on_pick: Callable[[str], None], key: str | None = None
 ) -> ft.TextField:
@@ -475,7 +480,8 @@ def hex_color_field(
     return field
 
 
-def hex_field_with_swatch(
+# Size reason: over the limits until BACKLOG B40 splits it.
+def hex_field_with_swatch(  # noqa: PLR0915 until BACKLOG B40 splits it
     page: ft.Page,
     current: str | None,
     on_pick: Callable[[str], None],
@@ -611,6 +617,7 @@ def hex_field_with_swatch(
     return [wrapper]
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def trailing_hex_field(
     page: ft.Page,
     current: str | None,
@@ -625,6 +632,7 @@ def trailing_hex_field(
     return hex_field_with_swatch(page, current, on_pick, default_color, key_prefix=key_prefix)
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def synced_color_swatch_row(
     page: ft.Page,
     palette: list[str],
@@ -731,6 +739,7 @@ def synced_color_swatch_row(
     return swatch_row
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def color_picker_with_hex(
     page: ft.Page,
     label: str,
@@ -765,6 +774,7 @@ def color_picker_with_hex(
     return column
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def notice_row(icon: str, color: str, text: str, trailing: ft.Control | None = None) -> ft.Row:
     """Icon in its own tinted badge, next to the message — the shared look
     for every small inline notice in the app (paired with notice_card()
@@ -805,6 +815,7 @@ def notice_row(icon: str, color: str, text: str, trailing: ft.Control | None = N
     )
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def notice_card(
     icon: str,
     color: str,
@@ -875,6 +886,7 @@ def notice_card(
     )
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def confirm_email_notice(page: ft.Page) -> ft.Control:
     """The in-layout "please confirm your email" nudge, spliced into the
     top of qualifying screens (see main.py's _EMAIL_NOTICE_ROUTES) instead
@@ -1060,6 +1072,7 @@ POLL_RETRY_S = 3.0
 POLL_FAILURE_LIMIT = 5
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def run_action(
     page: ft.Page,
     api: ApiClient,
@@ -1143,6 +1156,7 @@ def loading_row(page: ft.Page | None = None) -> ft.Row:
     return ft.Row([animated_logo(40, page=page)], alignment=ft.MainAxisAlignment.CENTER)
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def poster_image(
     api: ApiClient,
     poster_url: str | None,
@@ -1205,6 +1219,7 @@ def poster_image(
     )
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def open_zoom_dialog(page: ft.Page, api: ApiClient, src: str | None, width: int, size: str = "w1280") -> None:
     """Show `src` full-size in a dialog. Shared by every tap-to-zoom backdrop/poster.
 
@@ -1238,6 +1253,7 @@ def open_zoom_dialog(page: ft.Page, api: ApiClient, src: str | None, width: int,
     page.show_dialog(dialog)
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def backdrop_banner(
     page: ft.Page,
     api: ApiClient,
@@ -1361,6 +1377,7 @@ def corner_edit_button(icon: str, tooltip: str, on_click, **position) -> ft.Cont
     )
 
 
+# Size reason: over the limits until BACKLOG B40 splits it.
 def make_follow_button(
     user: dict,
     user_id: int,
@@ -1408,7 +1425,8 @@ def make_follow_button(
     return btn
 
 
-def open_alternate_image_picker(
+# Size reason: over the limits until BACKLOG B40 splits it.
+def open_alternate_image_picker(  # noqa: C901, PLR0915 until BACKLOG B40 splits it
     page: ft.Page,
     api: ApiClient,
     *,
@@ -1472,7 +1490,8 @@ def open_alternate_image_picker(
         )
         page.show_dialog(dialog)
 
-    def show_picker():
+    # Size reason: over the limits until BACKLOG B40 splits it.
+    def show_picker():  # noqa: C901, PLR0914, PLR0915 until BACKLOG B40 splits it
         holder: dict = {}
         status_text = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         buttons: list[ft.Control] = []
@@ -1553,7 +1572,8 @@ def open_alternate_image_picker(
         grid = ft.Row(wrap=True, spacing=8, run_spacing=8)
         grid_holder = ft.Column([], spacing=6)
 
-        def load_alternates():
+        # Size reason: over the limits until BACKLOG B40 splits it.
+        def load_alternates():  # noqa: PLR0915 until BACKLOG B40 splits it
             try:
                 alternates = tmdb_alternates()
             except Exception as err:

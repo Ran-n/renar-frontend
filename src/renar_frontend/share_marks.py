@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 00:30:00.000000
-Revised: 2026/11/30 01:17:31.555463
+Revised: 2026/12/07 17:22:55.584150
 
 The drawn badge marks of the share cards: the premium crown, the verified seal and the seen tick. Each is redrawn in
 Pillow from its source artwork, supersampled and downsampled so its edges read smooth at card size.
@@ -50,7 +50,9 @@ _BADGE_SVG_SPAN = 22.0  # both source SVGs are ~22 units across their artwork
 _WHITE = (255, 255, 255)
 
 
-def _to_layer(xy: tuple[float, float], centre: float, origin: tuple[float, float], scale: float) -> tuple[float, float]:
+def _to_layer(
+    xy: tuple[float, float], centre: float, origin: tuple[float, float], *, scale: float
+) -> tuple[float, float]:
     """A point of a source SVG (about `origin`) placed on a layer whose middle is `centre`, at `scale`."""
     return (centre + (xy[0] - origin[0]) * scale, centre + (xy[1] - origin[1]) * scale)
 
@@ -59,7 +61,7 @@ def _paint_premium(draw, centre: float, scale: float) -> None:
     """The premium crown: its studs, its crown, its base bar and its gem."""
 
     def pt(x, y):
-        return _to_layer((x, y), centre, _PREMIUM_CENTER, scale)
+        return _to_layer((x, y), centre, _PREMIUM_CENTER, scale=scale)
 
     for (sx, sy), rad in _PREMIUM_STUDS:
         px, py = pt(sx, sy)
@@ -72,11 +74,11 @@ def _paint_premium(draw, centre: float, scale: float) -> None:
     draw.polygon([pt(x, y) for x, y in _PREMIUM_GEM], fill=_PREMIUM_GEM_COLOR)
 
 
-def _paint_verified(draw, centre: float, scale: float, width_px: int) -> None:
+def _paint_verified(draw, centre: float, scale: float, *, width_px: int) -> None:
     """The verified seal: a scalloped polygon with a white checkmark stroked over it."""
 
     def pt(x, y):
-        return _to_layer((x, y), centre, _VERIFIED_CENTER, scale)
+        return _to_layer((x, y), centre, _VERIFIED_CENTER, scale=scale)
 
     draw.polygon([pt(x, y) for x, y in _VERIFIED_SEAL], fill=_VERIFIED_COLOR)
     check = [pt(x, y) for x, y in _VERIFIED_CHECK]
@@ -102,9 +104,19 @@ def _draw_badge_glyph(canvas, spot: Circle, kind: str) -> None:
     if kind == "premium":
         _paint_premium(draw, d / 2, scale)
     else:
-        _paint_verified(draw, d / 2, scale, max(2, round(spot.r * SUPERSAMPLE * 0.26)))
+        _paint_verified(draw, d / 2, scale, width_px=max(2, round(spot.r * SUPERSAMPLE * 0.26)))
     down = layer.resize((round(d / SUPERSAMPLE), round(d / SUPERSAMPLE)), Image.LANCZOS)
     _paste(canvas, down, (round(spot.cx - down.width / 2), round(spot.cy - down.height / 2)))
+
+
+def _draw_check(draw, center: float, *, rs: float) -> None:
+    """The white checkmark, with round caps, inside a circle of radius `rs` centred at (`center`, `center`)."""
+    check = [_to_layer((x, y), center, _VERIFIED_CENTER, scale=rs / 11) for x, y in _VERIFIED_CHECK]
+    width = max(2, round(rs * 0.3))
+    draw.line(check, fill=_WHITE, width=width, joint="curve")
+    for p in check:
+        rr = width / 2
+        draw.ellipse((p[0] - rr, p[1] - rr, p[0] + rr, p[1] + rr), fill=_WHITE)
 
 
 def _draw_seen_glyph(canvas, spot: Circle) -> None:
@@ -119,15 +131,9 @@ def _draw_seen_glyph(canvas, spot: Circle) -> None:
     d = round(2 * spot.r * SUPERSAMPLE) + 2 * pad
     layer = Image.new("RGBA", (d, d), (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
-    lcx = lcy = d / 2
+    mid = d / 2  # the circle's centre on the layer, both x and y
     rs = spot.r * SUPERSAMPLE
-    draw.ellipse((lcx - rs, lcy - rs, lcx + rs, lcy + rs), fill=_GREEN)
-    scale = rs / 11
-    check = [_to_layer((x, y), lcx, _VERIFIED_CENTER, scale) for x, y in _VERIFIED_CHECK]
-    width = max(2, round(rs * 0.3))
-    draw.line(check, fill=_WHITE, width=width, joint="curve")
-    for p in check:
-        rr = width / 2
-        draw.ellipse((p[0] - rr, p[1] - rr, p[0] + rr, p[1] + rr), fill=_WHITE)
+    draw.ellipse((mid - rs, mid - rs, mid + rs, mid + rs), fill=_GREEN)
+    _draw_check(draw, mid, rs=rs)
     down = layer.resize((round(d / SUPERSAMPLE), round(d / SUPERSAMPLE)), Image.LANCZOS)
     _paste(canvas, down, (round(spot.cx - down.width / 2), round(spot.cy - down.height / 2)))

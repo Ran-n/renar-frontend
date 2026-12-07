@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/12/01 11:00:37.389830
+Revised: 2026/12/07 17:22:54.900315
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -219,6 +219,7 @@ def logo(size: int, page=None) -> object:
     return ft.Icon(ft.Icons.PLAY_CIRCLE, size=size)
 
 
+# Size reason: over the limits until BACKLOG B45 splits it.
 def follow_theme(page, control, pick, attr: str = "src") -> None:
     """Keep `control.<attr>` in step with the theme: after every theme change
     (sync_logo_theme) it is set to `pick(page)`. For pictures that depend on
@@ -455,6 +456,7 @@ def pulsing_logo(size: int, page=None) -> object:
     return _PulsingLogo(content=img, width=size, height=size, alignment=ft.Alignment.CENTER)
 
 
+# Size reason: over the limits until BACKLOG B45 splits it.
 def primary_button(icon, tooltip: str, on_click=None, width: int = 320) -> object:
     """Wide filled icon button used for a page's main action (log in, save…).
 
@@ -559,6 +561,7 @@ _VERIFIED_BADGE_COLOR = "#0090FF"
 _REVIEWER_BADGE_COLOR = "#46A758"
 
 
+# Size reason: over the limits until BACKLOG B45 splits it.
 def _badge_image(b64: str | None, fallback_icon, fallback_color: str, size: int, tooltip: str | None) -> object:
     import flet as ft
 
@@ -652,6 +655,7 @@ def display_user(user: dict) -> dict:
     return {**user, "ring_color": None, "name_color": None, "background": None}
 
 
+# Size reason: over the limits until BACKLOG B45 splits it.
 def tappable_avatar(user: dict, radius: int, api, on_tap, *, camera_badge: bool = False) -> object:
     """Avatar wrapped in a GestureDetector for tap-to-edit interactions.
 
@@ -689,6 +693,7 @@ def tappable_avatar(user: dict, radius: int, api, on_tap, *, camera_badge: bool 
     return ft.GestureDetector(content=pic, on_tap=on_tap, mouse_cursor=ft.MouseCursor.CLICK)
 
 
+# Size reason: over the limits until BACKLOG B45 splits it.
 def profile_header_stack(user: dict, api, foreground, padding=None) -> object:
     """Profile header that renders a background image (premium flair) when present.
 
@@ -813,6 +818,7 @@ def _name_halo():
     )
 
 
+# Size reason: over the limits until BACKLOG B45 splits it.
 def username_controls(
     user: dict, size: int = 13, weight=None, badge_size: int = 14, _=None, expand: bool = False
 ) -> list:

@@ -78,7 +78,7 @@ class TestPickShareRating:
         choice=st.sampled_from(list(RatingChoice)),
     )
     def test_never_invents_a_rating(self, own, aggregate, choice):
-        rating, source = pick_share_rating(own, aggregate, "renar" if aggregate else None, choice)
+        rating, source = pick_share_rating(own, aggregate, "renar" if aggregate else None, choice=choice)
         assert rating in (own, aggregate)
         if source == OWN_SOURCE:
             assert choice is RatingChoice.OWN

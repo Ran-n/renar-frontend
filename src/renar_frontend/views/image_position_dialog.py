@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 00:00:00.000000
-Revised: 2026/11/30 03:36:19.328072
+Revised: 2026/12/07 17:22:56.101740
 
 Position picker: lets the user drag an oversized image within a fixed-aspect
 frame before it's uploaded, so they choose what part survives the server's
@@ -16,8 +16,6 @@ region of the original image is visible. That fraction is uploaded alongside
 the bytes and the backend crops it with Pillow, which it
 already depends on for thumbnailing.
 """
-# File-size reason: functions over the clean-code limits (`_compute_crop` (7 params), `open_position_dialog` and
-# `_open_dialog` (7 params, bool flags)) until the split planned in BACKLOG.md B62 lands.
 
 import base64
 from collections.abc import Callable
@@ -35,6 +33,7 @@ def _clamp(v: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, v))
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def _compute_display(
     img_w: int,
     img_h: int,
@@ -56,6 +55,7 @@ def _compute_display(
     return scale, disp_w, disp_h, max_off_x, max_off_y
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def _compute_crop(
     ox: float,
     oy: float,
@@ -79,6 +79,7 @@ def _compute_crop(
     }
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def open_position_dialog(
     page: ft.Page,
     raw: bytes,
@@ -124,7 +125,8 @@ def open_position_dialog(
         page.run_thread(lambda: show(raw=upright(raw)))
 
 
-def _open_dialog(
+# Size reason: over the limits until BACKLOG B67 splits it.
+def _open_dialog(  # noqa: PLR0914, PLR0915 until BACKLOG B67 splits it
     page: ft.Page,
     *,
     raw: bytes,

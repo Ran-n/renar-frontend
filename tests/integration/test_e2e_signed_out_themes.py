@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/23 00:09:00.683621
-Revised: 2026/11/30 06:05:33.682624
+Revised: 2026/12/07 16:22:45.417215
 
 The signed-out screens (sign in, create account, confirm e-mail opened
 without an account) in both looks, in the real web app. Before sign-in
@@ -52,6 +52,7 @@ def _contrast(a, b) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _check_look(page, scheme: str, screen: str, box=TITLE_BOX) -> None:
     shot = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
     background = shot.getpixel(BACKGROUND)
@@ -117,6 +118,7 @@ def _cold_start(browser, url: str, scheme: str) -> Image.Image:
         context.close()
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _check_matches_cold_start(page, browser, url: str, scheme: str) -> None:
     """After a switch, the background equals a cold start's, and the mark has at least 3:1 contrast with it."""
     switched = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
@@ -174,6 +176,7 @@ def _shots_dir(name: str, tmp_path) -> Path:
     return path
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _sign_in_to_tour(page, live_web, live_backend, api_client) -> None:
     """Sign a fresh account in through the sign-in screen: the first sign-in lands on the welcome tour."""
     username = register_and_login(api_client, live_backend)
@@ -196,7 +199,7 @@ def _tour_shot(page) -> Image.Image:
     return Image.open(io.BytesIO(page.screenshot())).convert("RGB")
 
 
-def _check_tour_page(shot: Image.Image, scheme: str, index: int) -> None:
+def _check_tour_page(shot: Image.Image, scheme: str, index: int) -> None:  # noqa: PLR0914 until BACKLOG B63 splits it
     """One tour page in `scheme`: its background is that look's, the title and description text reach 4.5:1 on it, and
     every dot (the current one and the others) reaches 3:1."""
     background = shot.getpixel(TOUR_BACKGROUND)

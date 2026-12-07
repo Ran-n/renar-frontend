@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:45:13.678931
-Revised: 2026/12/01 11:00:37.499040
+Revised: 2026/12/07 17:22:57.549081
 
 Where something was watched (renar-backend item 66), chosen in the page.
 
@@ -48,6 +48,7 @@ class WatchPlaceChip:
     line). `save(where)` runs off the UI loop and sends the new place;
     `on_saved` then repaints the page."""
 
+    # Size reason: over the limits until BACKLOG B36 splits it.
     def __init__(
         self,
         page: ft.Page,

@@ -2,15 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/03 00:00:00.000000
-Revised: 2026/12/01 10:32:40.744673
+Revised: 2026/12/07 17:22:57.434626
 
 Rewatch icon button and history dialog — a canvas-drawn tally-mark glyph
 ("bold & chunky" variant: two thick verticals struck through) instead of the
 generic Material "replay" icon, plus a dialog listing individual rewatch
 events (with per-event delete) backed by GET/DELETE /media/{id}/rewatch-events.
 """
-# File-size reason: functions over the clean-code limits (`rewatch_icon_button` (bool flag `visible`),
-# `open_rewatch_history_dialog`) until the split planned in BACKLOG.md B36 lands.
 
 import flet as ft
 import flet.canvas as cv
@@ -46,6 +44,7 @@ def make_rewatch_arc_shapes(count: int) -> list:
     ]
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def rewatch_icon_button(
     count: int,
     on_click=None,
@@ -101,6 +100,7 @@ def _rewatch_row(page: ft.Page, when: ft.Control, on_remove) -> ft.Row:
     return row
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def open_rewatch_history_dialog(
     page: ft.Page,
     api,

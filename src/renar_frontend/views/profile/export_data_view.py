@@ -2,15 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 00:00:00.000000
-Revised: 2026/11/30 03:36:22.501368
+Revised: 2026/12/07 17:22:56.513482
 
 Export your personal data (GDPR Art. 20 — the right to data portability).
 Available to every account regardless of premium status: premium only
 affects how quickly a queued job is picked up (see the backend's
 users/export_queue.py), never whether the export exists at all.
 """
-# File-size reason: functions over the clean-code limits (`export_data_view`, `_set_action` (bool flag),
-# `poll_status`) until the split planned in BACKLOG.md B37 lands.
 
 import asyncio
 import logging
@@ -77,7 +75,8 @@ def _category_chip(icon, label: str) -> ft.Container:
     )
 
 
-def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B37 splits it.
+def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B37 splits it
     _ = tr(page)
     notify = make_notifier(page)
 
@@ -140,6 +139,7 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
         status_card.visible = True
         page.update()
 
+    # Size reason: over the limits until BACKLOG B37 splits it.
     def _set_action(icon, tooltip: str, on_click, disabled: bool = False) -> None:
         action_btn.icon = icon
         action_btn.tooltip = tooltip
@@ -151,7 +151,8 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:
         set_status(api_error_message(err, _), state="failed")
         _reset_buttons()
 
-    def poll_status():
+    # Size reason: over the limits until BACKLOG B37 splits it.
+    def poll_status():  # noqa: C901, PLR0911, PLR0912, PLR0915 until BACKLOG B37 splits it
         # Only hidden once a fresh build is actually confirmed under way —
         # not pre-emptively in request_export(), which would hide it even
         # when the request itself gets rejected (e.g. the cooldown 429 below)

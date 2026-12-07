@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.507483
-Revised: 2026/11/30 01:17:36.670626
+Revised: 2026/12/07 17:22:56.071799
 
 Upcoming view: countdowns to next episodes and film releases (TV Time
 style). Future items load up front; a generous window of aired episodes /
@@ -127,7 +127,7 @@ async def load_upcoming_filters(api: ApiClient) -> tuple[str | None, str | None]
     return media_type, status
 
 
-def _countdown(days: int, _, colors: dict[str, str] | None = None) -> tuple[str, str]:
+def _countdown(days: int, _, colors: dict[str, str] | None = None) -> tuple[str, str]:  # noqa: PLR0911 until BACKLOG B38 splits it
     """(big label, color) for the countdown badge. Negative days = past.
 
     `colors` (premium's countdown_colors) maps a countdown tier —
@@ -168,7 +168,8 @@ def _countdown(days: int, _, colors: dict[str, str] | None = None) -> tuple[str,
     return _("{n} YRS AGO" if years > 1 else "{n} YR AGO").format(n=years), color
 
 
-def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B38 splits it.
+def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B38 splits it
     _ = tr(page)
     notify = make_notifier(page)
     selected_status: list[str | None] = ["watching"]
@@ -308,6 +309,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
             await _show_hide_overlay(False)
             history["transition_active"] = False
 
+    # Size reason: over the limits until BACKLOG B38 splits it.
     def tile(entry: dict) -> ft.Control:
         if "_divider" in entry:
             # marks the boundary between today's items and later ones — see
@@ -462,7 +464,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
             load_older_row.on_click = on_load_older_click
         load_older_row.visible = history["load_older_seen"] and not history["exhausted"]
 
-    def fetch_more_history() -> None:
+    def fetch_more_history() -> None:  # noqa: PLR0915 until BACKLOG B38 splits it
         # runs on a background thread (dispatched from on_load_older_click)
         # once the prefetched initial window is already revealed and
         # exhausted — pages in the next batch beyond it
@@ -536,7 +538,8 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
         page.update()
         page.run_thread(fetch_more_history)
 
-    def render(entries: list[dict]) -> None:
+    # Size reason: over the limits until BACKLOG B38 splits it.
+    def render(entries: list[dict]) -> None:  # noqa: PLR0915 until BACKLOG B38 splits it
         # fill_chunked below rebuilds items_column from scratch, which resets
         # its scroll offset to 0 — capture where the user is now so it can be
         # restored after the rebuild instead of flinging the list to the top
@@ -620,7 +623,8 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:
     # repaint over a newer one
     latest = {"token": None}
 
-    def load():
+    # Size reason: over the limits until BACKLOG B38 splits it.
+    def load():  # noqa: C901, PLR0911, PLR0912, PLR0914, PLR0915 until BACKLOG B38 splits it
         token = latest["token"] = object()
         # read now: by the time /auth/me answers, the user may have moved on
         # to another filter, and these rows must not be filed under that one

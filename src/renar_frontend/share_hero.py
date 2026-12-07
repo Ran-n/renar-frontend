@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 00:30:00.000000
-Revised: 2026/11/30 08:43:31.143853
+Revised: 2026/12/07 17:22:55.518817
 
 The hero layout shared by the title, episode and season cards: a full-bleed backdrop behind a bottom scrim, the poster
 tile top-left, the grade badge top-right and the eyebrow, subtitle, title and meta lines bottom-left.
@@ -10,6 +10,7 @@ tile top-left, the grade badge top-right and the eyebrow, subtitle, title and me
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 from api_client import ApiClient
 from share_badges import Grade, GradeBadge, _grade_badge
@@ -80,55 +81,80 @@ class _HeroText:
     text_top: float
 
 
+class _HeroEyebrow(NamedTuple):
+    line: str | None
+    h: int
+    font: object
+
+
+class _HeroSubtitle(NamedTuple):
+    line: str | None
+    h: int
+    suffix: str | None
+    font: object
+
+
+def _hero_eyebrow(draw, card: HeroCard, *, content_w: float) -> _HeroEyebrow:
+    """The eyebrow row, upper-cased and cut to one line, and the height it takes (0 without one)."""
+    eyebrow_size = 34
+    font = _font("extrabold", eyebrow_size)
+    line = _wrap(draw, card.eyebrow.upper(), font, fit=LineFit(content_w, 1))[0] if card.eyebrow else None
+    return _HeroEyebrow(line, round(eyebrow_size * 1.53) if line else 0, font)
+
+
+def _hero_subtitle(draw, card: HeroCard, *, content_w: float) -> _HeroSubtitle:
+    """The subtitle row with its status suffix, cut to one line, and the height it takes (0 without one)."""
+    subtitle_size = 46
+    font = _font("semibold", subtitle_size)
+    suffix = f" · {card.subtitle_status[0]}" if card.subtitle and card.subtitle_status else None
+    full = f"{card.subtitle}{suffix}" if suffix else card.subtitle
+    line = _wrap(draw, full, font, fit=LineFit(content_w, 1))[0] if full else None
+    return _HeroSubtitle(line, round(subtitle_size * 1.45) if line else 0, suffix, font)
+
+
 def _measure_hero(draw, card: HeroCard) -> _HeroText:
     """Wraps every row of the card against its width and works out where the stack starts (`text_top`)."""
     content_w = _CARD_W - 2 * MARGIN - 260
     title_content_w = _CARD_W - 2 * MARGIN - 150
-    eyebrow_size, subtitle_size = 34, 46
-    eyebrow_font = _font("extrabold", eyebrow_size)
-    eyebrow_line = _wrap(draw, card.eyebrow.upper(), eyebrow_font, LineFit(content_w, 1))[0] if card.eyebrow else None
-    eyebrow_h = round(eyebrow_size * 1.53) if eyebrow_line else 0
-
-    subtitle_font = _font("semibold", subtitle_size)
-    suffix = f" · {card.subtitle_status[0]}" if card.subtitle and card.subtitle_status else None
-    full = f"{card.subtitle}{suffix}" if suffix else card.subtitle
-    subtitle_line = _wrap(draw, full, subtitle_font, LineFit(content_w, 1))[0] if full else None
-    subtitle_h = round(subtitle_size * 1.45) if subtitle_line else 0
+    eyebrow = _hero_eyebrow(draw, card, content_w=content_w)
+    subtitle = _hero_subtitle(draw, card, content_w=content_w)
 
     title_font = _font("extrabold", 76)
-    lines = _wrap(draw, card.title, title_font, LineFit(title_content_w, card.title_max_lines))
+    lines = _wrap(draw, card.title, title_font, fit=LineFit(title_content_w, card.title_max_lines))
     meta_font = _font("regular", 38)
     # one fact per line: each already-complete fact only gets wrapped if it alone is too wide for the card
-    facts = [(_wrap(draw, text, meta_font, LineFit(content_w, 1))[0], color) for text, color in card.meta_lines if text]
-    text_top = _CARD_H - MARGIN - len(facts) * 48 - len(lines) * 92 - subtitle_h - eyebrow_h
+    facts = [
+        (_wrap(draw, text, meta_font, fit=LineFit(content_w, 1))[0], color) for text, color in card.meta_lines if text
+    ]
+    text_top = _CARD_H - MARGIN - len(facts) * 48 - len(lines) * 92 - subtitle.h - eyebrow.h
     return _HeroText(
-        eyebrow_line,
-        eyebrow_h,
-        subtitle_line,
-        subtitle_h,
-        suffix,
+        eyebrow.line,
+        eyebrow.h,
+        subtitle.line,
+        subtitle.h,
+        subtitle.suffix,
         lines,
         facts,
-        eyebrow_font,
-        subtitle_font,
+        eyebrow.font,
+        subtitle.font,
         title_font,
         meta_font,
         text_top,
     )
 
 
-def _paste_poster(canvas, api: ApiClient, card: HeroCard, text_top: float) -> None:
+def _paste_poster(canvas, api: ApiClient, card: HeroCard, *, text_top: float) -> None:
     """The poster tile top-left, sized off the measured text stack (`text_top`): a text-light card gets a bigger one."""
     poster_r = 28
     poster_h = max(_POSTER_H_MIN, min(_POSTER_H_MAX, text_top - MARGIN - _POSTER_GAP))
     poster_w = min(_POSTER_W_MAX, round(poster_h * 2 / 3))
     poster_h = round(poster_w * 3 / 2)
-    shadow, spad = _drop_shadow(poster_w, poster_h, poster_r, Shadow(blur=38, alpha=150))
+    shadow, spad = _drop_shadow(poster_w, poster_h, poster_r, shadow=Shadow(blur=38, alpha=150))
     _paste(canvas, shadow, (MARGIN - spad, MARGIN - spad + 14))
-    _paste(canvas, _poster_tile(api, card.poster_url, (poster_w, poster_h), poster_r), (MARGIN, MARGIN))
+    _paste(canvas, _poster_tile(api, card.poster_url, (poster_w, poster_h), radius=poster_r), (MARGIN, MARGIN))
 
 
-def _draw_status_suffixed(canvas, xy, line: StatusLine, look: TextLook) -> None:
+def _draw_status_suffixed(canvas, xy, line: StatusLine, *, look: TextLook) -> None:
     """The subtitle row's own draw call: `line.text` (normal case, the title lines' own dark-stroke halo) in
     `look.fill`, then — if `line.status` is set — a dim " · " separator followed by the status text, green, or red when
     the status says ended. Used by the season card's show-name subtitle, which appends the show's own airing/ended
@@ -162,7 +188,10 @@ def _paint_text(canvas, card: HeroCard, text: _HeroText) -> None:
     ty = text.text_top
     if text.eyebrow_line:
         _draw_tracked_halo(
-            canvas, (tx, ty + text.eyebrow_h / 2), text.eyebrow_line, TextLook(text.eyebrow_font, _ACCENT, tracking=3)
+            canvas,
+            (tx, ty + text.eyebrow_h / 2),
+            text.eyebrow_line,
+            look=TextLook(text.eyebrow_font, _ACCENT, tracking=3),
         )
         ty += text.eyebrow_h
     if text.subtitle_line:
@@ -171,17 +200,23 @@ def _paint_text(canvas, card: HeroCard, text: _HeroText) -> None:
             main = text.subtitle_line[: -len(text.subtitle_suffix)]
             status = card.subtitle_status
         _draw_status_suffixed(
-            canvas, (tx, ty + text.subtitle_h / 2), StatusLine(main, status), TextLook(text.subtitle_font, _FG)
+            canvas, (tx, ty + text.subtitle_h / 2), StatusLine(main, status), look=TextLook(text.subtitle_font, _FG)
         )
         ty += text.subtitle_h
     for line in text.lines:
         _halo_text(
-            canvas, (tx, ty), line, TextLook(text.title_font, _FG, "lt", stroke_width=3, stroke_fill=(0, 0, 0, 150))
+            canvas,
+            (tx, ty),
+            line,
+            look=TextLook(text.title_font, _FG, "lt", stroke_width=3, stroke_fill=(0, 0, 0, 150)),
         )
         ty += 92
     for fact, color in text.facts:
         _halo_text(
-            canvas, (tx, ty), fact, TextLook(text.meta_font, color, "lt", stroke_width=2, stroke_fill=(0, 0, 0, 130))
+            canvas,
+            (tx, ty),
+            fact,
+            look=TextLook(text.meta_font, color, "lt", stroke_width=2, stroke_fill=(0, 0, 0, 130)),
         )
         ty += 48
 
@@ -193,9 +228,9 @@ def _hero_card(api: ApiClient, card: HeroCard) -> Path:
     home screen. Titles always wrap to fit rather than truncating early — see `title_max_lines`. `eyebrow` is a short,
     fixed category word ("TV SHOW", "EPISODE", "SEASON"); `subtitle` is the proper name (a show), drawn bigger in normal
     case. `meta_lines` are one fact per line, each coloured by the caller."""
-    canvas = _bottom_scrim(_backdrop_layer(api, card.backdrop_url, _CARD_W, _CARD_H), (_CARD_W, _CARD_H))
+    canvas = _bottom_scrim(_backdrop_layer(api, card.backdrop_url, _CARD_W, h=_CARD_H), (_CARD_W, _CARD_H))
     text = _measure_hero(_pil()[1].Draw(canvas), card)
-    _paste_poster(canvas, api, card, text.text_top)
+    _paste_poster(canvas, api, card, text_top=text.text_top)
     if card.badge is not None:
         _grade_badge(canvas, GradeBadge(_CARD_W - MARGIN, MARGIN, card.badge, r=_BADGE_R))
     _paint_text(canvas, card, text)

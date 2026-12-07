@@ -2,15 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:01.902083
-Revised: 2026/11/30 03:36:19.699419
+Revised: 2026/12/07 17:22:56.192727
 
 Custom lists: "My Lists" overview (create/rename/delete) and a single
 list's browse screen (remove item, reorder via up/down). Independent of
 LibraryEntry's own tracking status — a title can sit in any number of a
 user's lists regardless of whether/how they're tracking it.
 """
-# File-size reason: functions over the clean-code limits (`open_add_to_list_dialog`, `lists_view`,
-# `list_detail_view`, `item_row`) until the split planned in BACKLOG.md B38 lands.
 
 import logging
 from collections.abc import Callable
@@ -29,6 +27,7 @@ _LIST_ROW_PX = 56  # a one-line ListTile
 _LIST_PICKER_MAX_PX = 360
 
 
+# Size reason: over the limits until BACKLOG B38 splits it.
 def _name_dialog(page: ft.Page, title: str, initial: str, on_submit) -> None:
     """`on_submit(name, save_button, close)` runs for every accepted tap."""
     _ = tr(page)
@@ -61,7 +60,8 @@ def _name_dialog(page: ft.Page, title: str, initial: str, on_submit) -> None:
     page.show_dialog(dialog)
 
 
-def open_add_to_list_dialog(
+# Size reason: over the limits until BACKLOG B38 splits it.
+def open_add_to_list_dialog(  # noqa: C901, PLR0915 until BACKLOG B38 splits it
     page: ft.Page,
     api: ApiClient,
     notify,
@@ -151,7 +151,8 @@ def open_add_to_list_dialog(
     page.run_thread(load)
 
 
-def lists_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B38 splits it.
+def lists_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B38 splits it
     _ = tr(page)
     notify = make_notifier(page)
     saving = SingleAction(page, api, lambda msg: notify(msg, error=True))
@@ -262,7 +263,8 @@ def lists_view(page: ft.Page, api: ApiClient) -> ft.View:
     return view
 
 
-def list_detail_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B38 splits it.
+def list_detail_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B38 splits it
     _ = tr(page)
     notify = make_notifier(page)
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=4)
@@ -304,6 +306,7 @@ def list_detail_view(page: ft.Page, api: ApiClient) -> ft.View:
             on_success=done,
         )
 
+    # Size reason: over the limits until BACKLOG B38 splits it.
     def item_row(item: dict, index: int, total: int) -> ft.Container:
         def do_remove(e):
             saving.run(lambda: api.remove_list_item(list_id, item["id"]), load)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/11/30 06:54:17.846893
+Revised: 2026/12/07 16:22:47.953686
 
 Tests for views/home/upcoming_view.py.
 
@@ -390,7 +390,7 @@ class TestTileRendering:
         tiles = [c for c in items_column.controls if isinstance(c, ft.Container) and c.key and "upcoming-" in c.key]
         assert len(tiles) >= 1
 
-    def test_film_tile_shows_film_release_text(self):
+    def test_film_tile_shows_film_release_text(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         from unittest.mock import patch as _patch
 
         api = MagicMock(spec=ApiClient)
@@ -501,6 +501,7 @@ class TestTileRendering:
 
 
 class TestLoadBranches:
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def _load(self, entries=None, history_entries=None, error=None, hist_error=None, user=None):
         from unittest.mock import patch as _patch
 
@@ -945,7 +946,7 @@ class TestOnHistorySizeChange:
 
 
 class TestRenderLoadOlderRowLoading:
-    def test_load_older_row_shows_spinner_when_loading(self):
+    def test_load_older_row_shows_spinner_when_loading(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         from unittest.mock import patch as _patch
 
         with _patch("views.home.upcoming_view._INITIAL_HISTORY_LIMIT", 0):
@@ -1066,7 +1067,7 @@ class TestFetchMoreHistoryPaths:
 
 
 class TestOnLoadOlderClickReveal:
-    def test_reveal_path_sets_revealed_true(self):
+    def test_reveal_path_sets_revealed_true(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         from unittest.mock import patch as _patch
 
         api = MagicMock(spec=ApiClient)
@@ -1441,7 +1442,7 @@ class TestUpcomingExceptionWithCache:
 
 
 class TestRestoreRenderScroll:
-    def test_render_with_nonzero_scroll_sets_transition_active_and_schedules_task(self):
+    def test_render_with_nonzero_scroll_sets_transition_active_and_schedules_task(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         import asyncio
         import contextlib
         from unittest.mock import patch as _patch
@@ -1543,7 +1544,7 @@ class TestBackToTodayGo:
         with contextlib.suppress(Exception):
             asyncio.run(coro)
 
-    def test_back_to_today_waits_when_transition_active(self):
+    def test_back_to_today_waits_when_transition_active(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         """Lines 736->740 and 739: loop body hit when transition_active=True.
 
         on_load_older_click sets transition_active=True synchronously before

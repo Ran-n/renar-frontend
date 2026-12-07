@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:12:48.753093
-Revised: 2026/09/05 16:12:48.753093
+Revised: 2026/12/07 16:22:44.852384
 
 E2E coverage for the notification center, driving the real Flet web renderer
 with Playwright the same way test_e2e_journey.py does (pixel-coordinate
@@ -45,6 +45,7 @@ from .conftest import TEST_PASSWORD, register_and_login
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")

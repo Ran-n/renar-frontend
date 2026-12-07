@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:12:41.343550
-Revised: 2026/11/30 01:17:29.007238
+Revised: 2026/12/07 17:22:55.362498
 
 Measures a comment share card before anything is drawn: fonts, fixed sizes, the wrapped header and
 quote lines, and the y position of every block.
@@ -10,7 +10,7 @@ quote lines, and the y position of every block.
 
 from dataclasses import dataclass
 
-from share_canvas import _pil
+from share_canvas import _measuring_draw
 from share_footer import _branding_box_h
 from share_text import LineFit, _font, _wrap
 
@@ -144,17 +144,17 @@ def _comment_metrics() -> _CommentMetrics:
     )
 
 
-def _comment_header(card: CommentCard, fonts: _CommentFonts, measure_draw, text_w: int) -> _CommentHeader:
+def _comment_header(card: CommentCard, fonts: _CommentFonts, measure_draw, *, text_w: int) -> _CommentHeader:
     eyebrow_line = (
-        _wrap(measure_draw, (card.kind or "").upper(), fonts.eyebrow, LineFit(text_w, 1))[0] if card.kind else None
+        _wrap(measure_draw, (card.kind or "").upper(), fonts.eyebrow, fit=LineFit(text_w, 1))[0] if card.kind else None
     )
     subtitle_line = (
-        _wrap(measure_draw, card.show_title, fonts.subtitle, LineFit(text_w, 1))[0]
+        _wrap(measure_draw, card.show_title, fonts.subtitle, fit=LineFit(text_w, 1))[0]
         if card.episode_label and card.show_title
         else None
     )
     display_title = f"{card.episode_label} · {card.title}" if card.episode_label else card.title
-    title_line = _wrap(measure_draw, display_title, fonts.title, LineFit(text_w, 2))
+    title_line = _wrap(measure_draw, display_title, fonts.title, fit=LineFit(text_w, 2))
     eyebrow_h = _cs(22) if eyebrow_line else 0
     eyebrow_gap = _cs(10) if eyebrow_line else 0
     subtitle_h = _cs(28) if subtitle_line else 0
@@ -176,7 +176,7 @@ def _comment_header(card: CommentCard, fonts: _CommentFonts, measure_draw, text_
 
 
 def _comment_flow(
-    card: CommentCard, header: _CommentHeader, quote_lines: list[str], m: _CommentMetrics
+    card: CommentCard, header: _CommentHeader, quote_lines: list[str], *, m: _CommentMetrics
 ) -> _CommentFlow:
     """The vertical flow of the card, in the order it is drawn: the rule under the header, the author row, the quote,
     the date, and the reactions band."""
@@ -191,17 +191,22 @@ def _comment_flow(
 
 def _measure_comment(card: CommentCard) -> _CommentLayout:
     """Every position and size of the card, before it is drawn."""
-    Image, ImageDraw, _, _ = _pil()
     fonts = _comment_fonts()
     m = _comment_metrics()
-    measure_draw = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-    quote_lines = _wrap(measure_draw, card.comment_text, fonts.quote, LineFit(m.panel_w - 2 * m.pad, 7))
+    measure_draw = _measuring_draw()
+    quote_lines = _wrap(measure_draw, card.comment_text, fonts.quote, fit=LineFit(m.panel_w - 2 * m.pad, 7))
     # the poster tile is 96 wide, with 24 of air before the text
-    header = _comment_header(card, fonts, measure_draw, m.panel_w - 2 * m.pad - _cs(96) - _cs(24))
-    flow = _comment_flow(card, header, quote_lines, m)
-    quote_block_h = m.quote_mark_h + len(quote_lines) * m.quote_line_h
+    header = _comment_header(card, fonts, measure_draw, text_w=m.panel_w - 2 * m.pad - _cs(96) - _cs(24))
+    flow = _comment_flow(card, header, quote_lines, m=m)
+    panel_h = _comment_panel_h(card, header, m=m, quote_line_count=len(quote_lines))
+    return _CommentLayout(panel_h=panel_h, metrics=m, fonts=fonts, quote_lines=quote_lines, header=header, flow=flow)
+
+
+def _comment_panel_h(card: CommentCard, header: _CommentHeader, *, m: _CommentMetrics, quote_line_count: int) -> int:
+    """The panel's height: the header, the author row, the quote, the date when there is one, the reactions band."""
+    quote_block_h = m.quote_mark_h + quote_line_count * m.quote_line_h
     date_block_h = (m.date_gap + m.date_line_h) if card.created_at else 0
-    panel_h = round(
+    return round(
         m.pad
         + header.h
         + m.divider_gap
@@ -213,4 +218,3 @@ def _measure_comment(card: CommentCard) -> _CommentLayout:
         + m.bottom_band_h
         + m.pad
     )
-    return _CommentLayout(panel_h=panel_h, metrics=m, fonts=fonts, quote_lines=quote_lines, header=header, flow=flow)

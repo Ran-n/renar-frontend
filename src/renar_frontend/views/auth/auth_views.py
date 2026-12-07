@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/11/30 08:43:33.977472
+Revised: 2026/12/07 17:22:55.745967
 
 Login and registration views.
 """
@@ -52,7 +52,8 @@ def _open_confirm_email(page: ft.Page, **draft: str) -> None:
     page.navigate("/confirm-email")
 
 
-def _secret_server_field(page: ft.Page, api: ApiClient) -> tuple[ft.TextField, callable, callable]:
+# Size reason: over the limits until BACKLOG B39 splits it.
+def _secret_server_field(page: ft.Page, api: ApiClient) -> tuple[ft.TextField, callable, callable]:  # noqa: PLR0915 until BACKLOG B39 splits it
     """Server-address field hidden behind a secret tap gesture, shared by
     login_view and register_view: tap the "Renar" name in quick succession
     to reveal/hide it (10 taps to open, 5 to close), instead of a plainly
@@ -117,6 +118,7 @@ def _secret_server_field(page: ft.Page, api: ApiClient) -> tuple[ft.TextField, c
     return server_field, name_tapped, apply_server
 
 
+# Size reason: over the limits until BACKLOG B39 splits it.
 def _language_selector(page: ft.Page) -> ft.Control:
     """Flag + name button that opens a language picker, for the pre-login
     screens. Picking a language here only switches the page's language —
@@ -218,7 +220,8 @@ async def complete_login(page: ft.Page, api: ApiClient) -> None:
         page.navigate("/welcome")
 
 
-def login_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B39 splits it.
+def login_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B39 splits it
     _ = tr(page)
     draft = getattr(page, "_auth_draft", {})
     username = ft.TextField(
@@ -252,7 +255,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
         loading_overlay.visible = busy
         page.update()
 
-    async def do_login(e):
+    async def do_login(e):  # noqa: PLR0915 until BACKLOG B39 splits it
         error_text.visible = False
         if not username.value or not password.value:
             set_field_error(page, error_text, _("Fill in both fields"))
@@ -349,7 +352,8 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:
     )
 
 
-def register_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B39 splits it.
+def register_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B39 splits it
     _ = tr(page)
     draft = getattr(page, "_auth_draft", {})
     username = ft.TextField(
@@ -451,7 +455,8 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:
         if status.get("turnstile_site_key"):
             await turnstile.configure()
 
-    async def do_register(e):
+    # Size reason: over the limits until BACKLOG B39 splits it.
+    async def do_register(e):  # noqa: PLR0915 until BACKLOG B39 splits it
         error_text.visible = False
         required = [username.value, email.value, password.value]
         if invite_code.visible:

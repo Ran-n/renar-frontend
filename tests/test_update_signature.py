@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:16:18.376090
-Revised: 2026/11/30 22:16:18.376090
+Revised: 2026/12/07 16:22:48.027554
 
 Release signatures in minisign's format (update_signature.py): accepted only
 for their own statement, file and key; every malformed or foreign signature
@@ -43,11 +43,13 @@ B2 = hashlib.blake2b(DATA, digest_size=64).digest()
 NAME = "renar-1.2.3-arm64-v8a.apk"
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _signed(data: bytes = DATA, version: str = "1.2.3", name: str = NAME, secret=SECRET, key=KEY) -> str:
     comment = us.trusted_comment(version, name, blake3.blake3(data).hexdigest())
     return us.sign(secret, key, hashlib.blake2b(data, digest_size=64).digest(), comment)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _check(text: str, version="1.2.3", name=NAME, b3=B3, keys=(KEY,)):
     return us.check_statement(text, version, name, b3, keys)
 

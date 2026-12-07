@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:21:18.423341
-Revised: 2026/11/30 08:43:40.582321
+Revised: 2026/12/07 17:22:56.372203
 
 Appearance colors: Library's per-status accent colors and the Upcoming
 screen's countdown pill color, switched between via an in-page tab bar.
@@ -10,8 +10,6 @@ Home's progress style (+ its own season/series colors) is a separate
 destination (home_progress_style_view.py) — it's a style *choice*, not just
 a color, so it doesn't belong lumped in with these two color-only pickers.
 """
-# File-size reason: functions over the clean-code limits (`appearance_colors_view`, `status_row`, `fill_status`,
-# `fill_pill`) until the split planned in BACKLOG.md B37 lands.
 
 import logging
 
@@ -75,7 +73,8 @@ async def load_appearance_tab(api: ApiClient) -> int | None:
         return None
 
 
-def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B37 splits it.
+def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B37 splits it
     _ = tr(page)
     status_content = ft.Column(
         scroll=ft.ScrollMode.AUTO, expand=True, spacing=14, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
@@ -140,6 +139,7 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
             ),
         )
 
+    # Size reason: over the limits until BACKLOG B37 splits it.
     def status_row(
         status: str,
         current: str | None,
@@ -202,7 +202,8 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
         row.data = {"set_value": swatch_row.data["set_value"]}
         return row
 
-    def fill_status(user: dict, palette: list[str]):
+    # Size reason: over the limits until BACKLOG B37 splits it.
+    def fill_status(user: dict, palette: list[str]):  # noqa: PLR0915 until BACKLOG B37 splits it
         premium = bool(user.get("is_premium"))
         stored = dict((user.get("status_colors") or {}) if premium else {})
         theme_accents = accents(page)
@@ -318,7 +319,8 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:
             )
         return ft.Row(cols, spacing=10, wrap=True, run_spacing=10)
 
-    def fill_pill(user: dict, palette: list[str]):
+    # Size reason: over the limits until BACKLOG B37 splits it.
+    def fill_pill(user: dict, palette: list[str]):  # noqa: PLR0915 until BACKLOG B37 splits it
         premium = bool(user.get("is_premium"))
         countdown_colors = dict((user.get("countdown_colors") or {}) if premium else {})
 

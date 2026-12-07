@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:16:19.732461
-Revised: 2026/12/02 14:36:55.005307
+Revised: 2026/12/07 16:22:45.806660
 
 The web server's memory per visitor: after a warm-up of 10 sessions, 100 more
 sessions (each signing in, opening Home, the Library and a title, then closing
@@ -48,6 +48,7 @@ def _private_mb(pid: int) -> float:
     return total / (1024 * 1024)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x: int, y: int, text: str) -> None:
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")
@@ -55,7 +56,7 @@ def _fill(page, x: int, y: int, text: str) -> None:
     page.keyboard.type(text)
 
 
-def _one_visit(browser, web_url: str, backend_url: str) -> None:
+def _one_visit(browser, web_url: str, backend_url: str) -> None:  # noqa: PLR0915 until BACKLOG B63 splits it
     """A new visitor: own account with one title, signs in, opens Home, the
     Library and the title, and closes the tab."""
     from api_client import ApiClient  # tests/conftest.py puts src/renar_frontend on sys.path

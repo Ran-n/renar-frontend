@@ -2,14 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.756102
-Revised: 2026/12/01 11:00:37.582845
+Revised: 2026/12/07 17:22:57.138485
 
 The watch controls of one episode as they are drawn: the check that marks it watched, the rating and
 rewatch buttons beside it, and when and where it was watched under them. Shown only for a show in the user's library.
 What the buttons do lives in episode_watch_handlers.py.
 """
-# File-size reason: functions over the clean-code limits (`_check_tooltip` (bool flag `unaired`)) until the
-# split planned in BACKLOG.md B36 lands.
 
 import flet as ft
 
@@ -88,6 +86,7 @@ def action_row(screen: ScreenPort, snap: EpisodeSnapshot, saving: SingleAction) 
     )
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def _check_button(screen: ScreenPort, snap: EpisodeSnapshot, handlers: WatchHandlers, rewatch_count: int) -> ft.Control:
     _ = tr(screen.page)
     watch = snap.watch
@@ -112,6 +111,7 @@ def _check_button(screen: ScreenPort, snap: EpisodeSnapshot, handlers: WatchHand
     )
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def _check_tooltip(screen: ScreenPort, snap: EpisodeSnapshot, rewatch_count: int, unaired: bool) -> str:
     _ = tr(screen.page)
     if unaired:
@@ -123,6 +123,7 @@ def _check_tooltip(screen: ScreenPort, snap: EpisodeSnapshot, rewatch_count: int
     return _("Tap to unmark · long-press to log a rewatch")
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def _grade_and_rewatch_buttons(
     screen: ScreenPort, handlers: WatchHandlers, snap: EpisodeSnapshot, rewatch_count: int
 ) -> list:

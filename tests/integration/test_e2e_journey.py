@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 20:15:32.333588
-Revised: 2026/11/30 08:43:54.197220
+Revised: 2026/12/07 16:22:44.710088
 
 Full user-journey E2E test: register -> log in -> search Explore -> add a
 title -> rate it -> sign out -> log back in, driving the real Flet web
@@ -64,6 +64,7 @@ def _wait_until_still(page, seconds: float = 10) -> None:
         previous = current
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _wait_for_rating(live_backend, headers, item_id, seconds=20):
     """The rating the server holds for the item once Save lands: polled, so a save still in flight can't race."""
     deadline = time.monotonic() + seconds
@@ -76,6 +77,7 @@ def _wait_for_rating(live_backend, headers, item_id, seconds=20):
         time.sleep(0.5)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")
@@ -91,6 +93,7 @@ def _pixel(page, x, y):
     return Image.open(io.BytesIO(page.screenshot())).convert("RGB").getpixel((x, y))
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _wait_for_pixel(page, x, y, color, seconds: float = 20) -> float | None:
     """Poll until the pixel at (x, y) shows `color`, the screen a tap leads to. Seconds taken, or None on timeout."""
     started = time.monotonic()
@@ -167,6 +170,7 @@ def _add_heat_from_explore(page, live_backend, headers):
     return entries[0]["id"]
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _rate_in_ui(page, live_backend, headers, item_id):
     """Open the added title from the Library and save a rating through the rating dialog."""
     page.mouse.click(128, 745)  # bottom nav: Library

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/01 20:05:00.000000
-Revised: 2026/11/30 01:17:38.560314
+Revised: 2026/12/07 17:22:56.427825
 
 Build a custom theme: one seed color (fed to Flet/Material's own scheme
 derivation, same as Nord/Dracula/etc. — see branding.themes.
@@ -94,7 +94,8 @@ def _hue_to_hex(hue: float, saturation: float = 0.6, lightness: float = 0.55) ->
     return f"#{round(r * 255):02x}{round(g * 255):02x}{round(b * 255):02x}"
 
 
-def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B37 splits it.
+def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B37 splits it
     _ = tr(page)
     notify = make_notifier(page)
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=16)
@@ -116,7 +117,8 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
         else {"mode": "dark", "seed_color": _DEFAULT_SEED, "accents": {}, "theme_colors": {}}
     )
 
-    def build(user: dict, palette: list[str]):
+    # Size reason: over the limits until BACKLOG B37 splits it.
+    def build(user: dict, palette: list[str]):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B37 splits it
         premium = bool(user.get("is_premium"))
         if not premium:
             content.controls = [
@@ -167,6 +169,7 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
                 "theme_colors": dict(state["theme_colors"]),
             }
 
+        # Size reason: over the limits until BACKLOG B37 splits it.
         def status_mini_card(color: str, label: str) -> ft.Column:
             # same gradient + bottom accent bar as the real Library card
             # (appearance_colors_view.py's status-colors tab mini_card) and
@@ -231,6 +234,7 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             )
 
+        # Size reason: over the limits until BACKLOG B37 splits it.
         def render_preview():
             spec = current_spec()
             theme = build_theme_from_palette(spec)
@@ -489,7 +493,7 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:
                 spacing=6,
             )
 
-        def do_save(e):
+        def do_save(e):  # noqa: PLR0915 until BACKLOG B37 splits it
             spec = current_spec()
             if not spec["label"].strip():
                 label_field.error = _("Required")

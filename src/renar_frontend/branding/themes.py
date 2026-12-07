@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/12/02 22:47:37.938040
+Revised: 2026/12/07 17:22:54.963210
 
 App themes. Gruvbox dark is the default.
 """
@@ -494,6 +494,7 @@ _SEASON_EPISODE_LETTERS = {
 }
 
 
+# Size reason: over the limits until BACKLOG B45 splits it.
 def format_episode_label(style: str, season: int, episode: int, page: ft.Page) -> str:
     if style == "literal":
         return f"S{season:02d}E{episode:02d}"

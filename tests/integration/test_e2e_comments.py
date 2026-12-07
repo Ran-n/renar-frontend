@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 20:13:20.315287
-Revised: 2026/11/30 08:43:52.424364
+Revised: 2026/12/07 16:22:44.396721
 
 E2E coverage for the comment thread's post/delete/like/reply round trips,
 driving the real Flet web renderer with Playwright the same way
@@ -66,6 +66,7 @@ REPLY_COMMENT_TEXT = "temporary e2e parent comment"
 REPLY_TEXT = "temporary e2e reply"
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")
@@ -73,6 +74,7 @@ def _fill(page, x, y, text):
     page.keyboard.type(text)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _navigate_to_comment_thread(page, live_web, username, title):
     """Log in, skip tour, open the seeded title's comment thread.
 

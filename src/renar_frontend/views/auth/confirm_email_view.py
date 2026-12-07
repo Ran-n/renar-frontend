@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/20 13:20:00.000000
-Revised: 2026/11/30 01:17:34.122399
+Revised: 2026/12/07 17:22:55.777548
 
 Email confirmation code entry — reached from register_view (right after
 account creation), from login_view (when /auth/login 403s with
@@ -65,7 +65,8 @@ _RESEND_COOLDOWN_SECONDS = 60
 _CREDENTIAL_REASONS = ("register", "login_blocked")
 
 
-def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B39 splits it.
+def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B39 splits it
     _ = tr(page)
     draft = getattr(page, "_auth_draft", {})
     username = (draft.get("username") or "").strip()
@@ -213,6 +214,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
     def show_address() -> None:
         info_row.controls = _sent_to_controls()
 
+    # Size reason: over the limits until BACKLOG B39 splits it.
     def set_stale(
         stale: bool,
         message: str | None = None,
@@ -371,12 +373,13 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:
     account_state_control = _notice_card(account_state_icon, account_state_color, account_state_text or "")
     account_state_control.visible = account_state_text is not None
 
-    async def do_edit_email(e):
+    # Size reason: over the limits until BACKLOG B39 splits it.
+    async def do_edit_email(e):  # noqa: PLR0915 until BACKLOG B39 splits it
         email_field = ft.TextField(label=_("Email"), value=target.email, width=280, autofocus=True)
         dialog_error = ft.Text(color=ft.Colors.ERROR, visible=False)
         saving = {"now": False}  # every save sends a code: a second tap must not
 
-        async def save(ev):
+        async def save(ev):  # noqa: PLR0915 until BACKLOG B39 splits it
             new_email = (email_field.value or "").strip()
             if saving["now"]:
                 return

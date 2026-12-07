@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/05 21:11:20.333664
++ Revised: 	2026/12/07 17:22:57.786607
 -->
 
 # Changelog
@@ -11,6 +11,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Changed
+
+- `uv run ruff check` enforces the clean-code limits (complexity, statements, branches, locals, nesting, returns) with renar-backend's settings, and `tests/test_code_limits.py` the rest (4 parameters, 40-line functions, 500-line files, a reason on every `noqa`); every function over them is marked with the BACKLOG item that splits it, and a new one over them fails
+- The share-card drawing code is split into named steps within the limits (a layout helper per row, the pill and cover steps shared), every card image unchanged
 
 ## [0.27.3] - 2026-12-05
 

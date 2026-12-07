@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.753472
-Revised: 2026/11/30 01:17:41.531035
+Revised: 2026/12/07 17:22:57.082580
 
 The top of the episode screen: the still with its air-date line, the community and TMDB score badges, the still
 edit button and the share button's facts. Every handler reads the screen's state when it runs, not when it is drawn.
@@ -25,7 +25,7 @@ def section_label(label: str) -> ft.Text:
     return ft.Text(label, size=16, weight=ft.FontWeight.W_600)
 
 
-def header_controls(screen: ScreenPort, here: Position, ep: dict) -> list:
+def header_controls(screen: ScreenPort, here: Position, ep: dict) -> list:  # noqa: PLR0914 until BACKLOG B36 splits it
     """The still (or, without one, the name and air line), the score badges when there are any, and the share button's
     handler."""
     _ = tr(screen.page)

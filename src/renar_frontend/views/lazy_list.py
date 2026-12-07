@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/11/30 08:43:36.814235
+Revised: 2026/12/07 17:22:56.132281
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -145,6 +145,7 @@ PROGRESSIVE_FIRST = 20
 PROGRESSIVE_STEP = 20
 
 
+# Size reason: over the limits until BACKLOG B38 splits it.
 def fill_progressively(
     page: ft.Page,
     column: ft.Column,
@@ -191,6 +192,7 @@ def fill_progressively(
     page.run_thread(append_rest)
 
 
+# Size reason: over the limits until BACKLOG B38 splits it.
 def replace_row(page: ft.Page, column: ft.Column | ft.GridView, index: int, item: dict) -> bool:
     """Rebuild the row of `items[index]` in a list `fill_chunked` filled,
     leaving every other row (and the scroll position) alone.
@@ -406,6 +408,7 @@ class _ChunkedFill:
     into the refilled column.
     """
 
+    # Size reason: over the limits until BACKLOG B38 splits it.
     def __init__(self, page: ft.Page, column, items: list[dict], options: _FillOptions):
         self._page = page
         self._column = column
@@ -647,6 +650,7 @@ class _ChunkedFill:
                 self._column.controls.remove(tile)
 
 
+# Size reason: over the limits until BACKLOG B38 splits it.
 def fill_chunked(
     page: ft.Page,
     column: ft.Column | ft.GridView,

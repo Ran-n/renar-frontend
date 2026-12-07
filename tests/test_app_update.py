@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:55.033984
-Revised: 2026/12/01 00:50:53.040832
+Revised: 2026/12/07 16:22:45.966620
 
 app_update.py: ABI mapping, version comparison, the check/download/verify/
 cleanup controller and the native installer's answer mapping.
@@ -66,6 +66,7 @@ class Reply:
     handler: Callable | None = None
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def make(tmp_path, api, reply: Reply | None = None, clock=None):
     reply = reply or Reply()
 

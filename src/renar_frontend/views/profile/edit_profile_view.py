@@ -2,12 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.097455
-Revised: 2026/11/30 08:43:41.986379
+Revised: 2026/12/07 17:22:56.486134
 
 Edit profile page: avatar with camera badge, name and email fields.
 """
-# File-size reason: functions over the clean-code limits (`edit_profile_view`, `set_status` (bool flag `error`),
-# `open_delete_account`) until the split planned in BACKLOG.md B37 lands.
 
 import base64
 import logging
@@ -45,7 +43,8 @@ from views.ui import (
 _log = logging.getLogger(__name__)
 
 
-def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B37 splits it.
+def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B37 splits it
     content = ft.Column(
         scroll=ft.ScrollMode.AUTO,
         expand=True,
@@ -172,6 +171,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     # ---------- danger zone ----------
 
+    # Size reason: over the limits until BACKLOG B37 splits it.
     def open_delete_account(e):
         username = current_account(page).get("username")
         confirm_tf = ft.TextField(

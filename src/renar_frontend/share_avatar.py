@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 00:30:00.000000
-Revised: 2026/11/30 08:42:58.466643
+Revised: 2026/12/07 17:22:55.239092
 
 The commenter's avatar on a share card: the photo cut to a disc, or the name's initial on an accent disc, with an
 optional ring.
@@ -35,7 +35,7 @@ def _avatar_photo(api: ApiClient, avatar: Avatar, size: int):
     return _fetch_cover(api, avatar.url, (size, size))
 
 
-def _paint_disc(disc, api: ApiClient, avatar: Avatar, ds: int) -> None:
+def _paint_disc(disc, api: ApiClient, avatar: Avatar, *, ds: int) -> None:
     """Fill the supersampled `disc`: the photo cut to a circle, or accent circle with the name's initial."""
     Image, ImageDraw, _, _ = _pil()
     photo = _avatar_photo(api, avatar, ds)
@@ -65,7 +65,7 @@ def _paint_ring(disc, ring_color: str, ds: int) -> None:
     )
 
 
-def _draw_avatar(canvas, api: ApiClient, avatar: Avatar, spot: Circle) -> None:
+def _draw_avatar(canvas, api: ApiClient, avatar: Avatar, *, spot: Circle) -> None:
     """Drawn supersampled and downsampled with LANCZOS — like every other
     circular/rounded element on this card. At this card's ~50px avatar radius,
     Pillow's plain `ellipse()` mask and ring outline rasterize with a visibly
@@ -76,7 +76,7 @@ def _draw_avatar(canvas, api: ApiClient, avatar: Avatar, spot: Circle) -> None:
     d = 2 * spot.r
     ds = d * SUPERSAMPLE
     disc = Image.new("RGBA", (ds, ds), (0, 0, 0, 0))
-    _paint_disc(disc, api, avatar, ds)
+    _paint_disc(disc, api, avatar, ds=ds)
     if avatar.ring_color:
         _paint_ring(disc, avatar.ring_color, ds)
     disc = disc.resize((round(d), round(d)), Image.LANCZOS)

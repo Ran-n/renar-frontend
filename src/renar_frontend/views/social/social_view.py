@@ -2,12 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.091201
-Revised: 2026/11/30 22:16:17.596719
+Revised: 2026/12/07 17:22:56.746306
 
 Social view: activity feed of followed users, user search, following list.
 """
-# File-size reason: functions over the clean-code limits (`social_view`, `load_following`) until the split
-# planned in BACKLOG.md B61 lands.
 
 import logging
 import threading
@@ -58,7 +56,8 @@ async def load_social_tab(api: ApiClient) -> int | None:
         return None
 
 
-def social_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B61 splits it.
+def social_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B61 splits it
     _ = tr(page)
     feed_column = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
     search_results = ft.Column(spacing=4, scroll=ft.ScrollMode.AUTO, expand=True)
@@ -214,7 +213,8 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:
             load_more=load_more,
         )
 
-    def load_following():
+    # Size reason: over the limits until BACKLOG B61 splits it.
+    def load_following():  # noqa: C901, PLR0915 until BACKLOG B61 splits it
         try:
             # me() already ran at login/startup and populated user_id — only
             # fall back to a fresh round-trip if it somehow hasn't

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/11/30 08:43:43.560420
+Revised: 2026/12/07 17:22:56.600678
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -97,7 +97,8 @@ def _count_col(value: str, label: str) -> ft.Column:
     )
 
 
-def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B37 splits it.
+def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B37 splits it
     _ = tr(page)
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=8)
 
@@ -129,6 +130,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
             page.run_task(do_restore)
 
+    # Size reason: over the limits until BACKLOG B37 splits it.
     def tile(icon, title, on_click, color=None, subtitle=None, trailing_chevron=True):
         # `icon` is an icon name, or a ready control (e.g. the premium crown image)
         return ft.ListTile(
@@ -228,6 +230,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             trailing=sw,
         )
 
+    # Size reason: over the limits until BACKLOG B37 splits it.
     def switch_tile(icon, title, subtitle, value: bool, on_toggle) -> ft.ListTile:
         """`on_toggle(new_value)` should return the fresh `user` dict from
         its own PATCH (or `None` if it doesn't touch a rendering field) —
@@ -284,7 +287,8 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     # ---------- dialogs ----------
 
-    def open_theme_dialog(e):
+    # Size reason: over the limits until BACKLOG B37 splits it.
+    def open_theme_dialog(e):  # noqa: C901, PLR0915 until BACKLOG B37 splits it
         current = get_theme(page)
         premium = state["premium"]
         mode_filter = {"value": "all"}
@@ -328,6 +332,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             close_dialog(page, dialog)
             page.navigate("/premium")
 
+        # Size reason: over the limits until BACKLOG B37 splits it.
         def theme_row(key: str, spec: dict) -> ft.Control:
             selected = key == current
             locked = spec.get("premium") and not premium
@@ -471,6 +476,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         page.show_dialog(dialog)
 
+    # Size reason: over the limits until BACKLOG B37 splits it.
     def open_language_dialog(e):
         current = get_lang(page)
 
@@ -584,7 +590,8 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     # ---------- layout ----------
 
-    def fill(user, s, social, server):
+    # Size reason: over the limits until BACKLOG B37 splits it.
+    def fill(user, s, social, server):  # noqa: C901, PLR0915 until BACKLOG B37 splits it
         if user is None:
             content.controls.append(ft.Text(_("Could not load profile"), color=ft.Colors.ERROR))
             return
@@ -909,7 +916,8 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             ),
         ])
 
-    def load():
+    # Size reason: over the limits until BACKLOG B37 splits it.
+    def load():  # noqa: C901, PLR0912, PLR0915 until BACKLOG B37 splits it
         cached = api.cache_get("profile")
         if cached is not None:
             content.controls.clear()

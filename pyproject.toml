@@ -266,8 +266,23 @@ line-length = 120
 preview = true
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM"]
+# The clean-code limits (complexity, statements, branches, locals, nesting, returns, boolean terms) and unused or
+# blanket suppressions, the same as renar-backend. Parameter counts, function length and file length are checked by
+# tests/test_code_limits.py instead: ruff can't leave out the arguments pytest injects (docs/design-decisions.md).
+select = [
+    "E", "F", "I", "B", "UP", "SIM",
+    "C901", "PLR0911", "PLR0912", "PLR0914", "PLR0915", "PLR0916", "PLR1702", "RUF100", "PGH004",
+]
 ignore = []
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-statements = 25
+max-branches = 10
+max-nested-blocks = 3
+max-locals = 10
 
 # flet is not packaged with an app prefix: these top-level modules are ours
 [tool.ruff.lint.isort]

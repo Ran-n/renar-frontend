@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/11/30 08:44:12.068704
+Revised: 2026/12/07 16:22:47.479171
 
 Share cards: translucent marks blend into the card instead of replacing its
 pixels (Pillow writes an RGBA fill onto an RGBA canvas as-is), the RENAR footer
@@ -44,7 +44,7 @@ def test_a_translucent_fill_drawn_directly_would_not_blend():
 def test_a_halo_drawn_through_the_layer_leaves_opaque_glyph_pixels_opaque():
     canvas = _white((120, 60))
     share_text._draw_tracked_halo(
-        canvas, (4, 30), "AB", share_text.TextLook(share_text._font("extrabold", 30), (0, 0, 0))
+        canvas, (4, 30), "AB", look=share_text.TextLook(share_text._font("extrabold", 30), (0, 0, 0))
     )
     painted = canvas.getpixel((15, 30))
     assert painted[3] == 255  # the canvas stays opaque
@@ -100,6 +100,7 @@ def _full_canvas_halo(canvas, xy, text, **style):
     canvas.alpha_composite(layer)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _full_canvas_tracked(canvas, xy, text, look):
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
@@ -116,7 +117,7 @@ def test_a_bounded_halo_paints_the_same_pixels_as_a_full_canvas_layer():
     style["stroke_fill"] = (0, 0, 0, 150)
     for xy, text in [((12.5, 20.25), "Halo"), ((-6, 3), "Clipped at the edge"), ((200, 110), "Past the corner")]:
         bounded, reference = _backdrop(), _backdrop()
-        share_text._halo_text(bounded, xy, text, share_text.TextLook(**style))
+        share_text._halo_text(bounded, xy, text, look=share_text.TextLook(**style))
         _full_canvas_halo(reference, xy, text, **style)
         assert bounded.tobytes() == reference.tobytes(), (xy, text)
 
@@ -126,7 +127,7 @@ def test_a_bounded_tracked_halo_paints_the_same_pixels_as_a_full_canvas_layer():
     for xy, text in [((8.5, 40.0), "KIND LABEL"), ((-4, 50), "EDGE")]:
         bounded, reference = _backdrop(), _backdrop()
         look = share_text.TextLook(font, (255, 160, 60, 255), tracking=3)
-        share_text._draw_tracked_halo(bounded, xy, text, look)
+        share_text._draw_tracked_halo(bounded, xy, text, look=look)
         _full_canvas_tracked(reference, xy, text, look)
         assert bounded.tobytes() == reference.tobytes(), (xy, text)
 
@@ -157,7 +158,7 @@ def test_the_layer_is_only_as_big_as_its_box(monkeypatch):
     font = share_text._font("extrabold", 30)
     monkeypatch.setattr(Image, "new", recording_new)
     share_text._halo_text(
-        canvas, (100, 100), "Small", share_text.TextLook(font=font, fill=(255, 255, 255, 255), anchor="lt")
+        canvas, (100, 100), "Small", look=share_text.TextLook(font=font, fill=(255, 255, 255, 255), anchor="lt")
     )
     layers = [size for size in sizes if size != (1, 1)]
     assert layers and all(width * height < 1080 * 1080 // 50 for width, height in layers)

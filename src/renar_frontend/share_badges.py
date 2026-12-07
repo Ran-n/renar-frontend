@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 00:30:00.000000
-Revised: 2026/11/30 01:17:27.885234
+Revised: 2026/12/07 17:22:55.271213
 
 The score pills of the share cards: the big grade badge pinned to a card corner, the small grade pill inline in a
 comment's author row, the like/dislike reaction pill, and the source mark drawn under a grade.
@@ -11,7 +11,7 @@ comment's author row, the like/dislike reaction pill, and the source mark drawn 
 import logging
 from dataclasses import dataclass
 
-from share_canvas import SUPERSAMPLE, _paste, _pil
+from share_canvas import SUPERSAMPLE, _measuring_draw, _paste, _pil
 from share_icons import _source_glyph
 from share_palette import _FG, _FG_DIM, _RAINBOW, _TYRIAN_PURPLE, _score_color
 from share_text import _font
@@ -63,18 +63,23 @@ def _text_on(color: tuple[int, int, int]) -> tuple[int, int, int]:
     return (28, 24, 20) if luma > 150 else _FG
 
 
-def _rainbow_capsule(box: tuple[int, int, int, int]):
-    """The capsule of a 100: a rainbow sweep across its whole width, translucent like every other capsule."""
-    Image, ImageDraw, _, _ = _pil()
+def _rainbow_pixels(width: int) -> list[tuple[int, ...]]:
+    """One row of the rainbow sweep, each pixel blended between its two neighbouring stops."""
     n = len(_RAINBOW) - 1
     pixels = []
-    for x in range(box[2]):
-        t = (x / max(1, box[2] - 1)) * n
+    for x in range(width):
+        t = (x / max(1, width - 1)) * n
         i = min(int(t), n - 1)
         c0, c1 = _RAINBOW[i], _RAINBOW[i + 1]
         pixels.append(tuple(round(c0[k] + (c1[k] - c0[k]) * (t - i)) for k in range(3)))
+    return pixels
+
+
+def _rainbow_capsule(box: tuple[int, int, int, int]):
+    """The capsule of a 100: a rainbow sweep across its whole width, translucent like every other capsule."""
+    Image, ImageDraw, _, _ = _pil()
     grad = Image.new("RGB", (box[2], 1))
-    grad.putdata(pixels)
+    grad.putdata(_rainbow_pixels(box[2]))
     grad = grad.resize((box[2], box[3])).convert("RGBA")
     mask = Image.new("L", box[2:], 0)
     ImageDraw.Draw(mask).rounded_rectangle(box, radius=box[3] / 2, fill=_CHIP_ALPHA)
@@ -106,6 +111,23 @@ def _grade_text(value: int | None) -> str:
     return "—" if value is None else str(max(0, min(100, round(float(value)))))
 
 
+def _pill_size(draw, text: str, font, *, r: float) -> tuple[float, float]:
+    """A grade pill's width and height: the number's box plus the padding every grade pill uses, scaled by `r`."""
+    tb = draw.textbbox((0, 0), text, font=font)
+    text_w, text_h = tb[2] - tb[0], tb[3] - tb[1]
+    pad_x, pad_y = r * 0.4, r * 0.34
+    return text_w + 2 * pad_x, text_h + 2 * pad_y
+
+
+def _pill_layer(value: int | None, size: tuple[float, float]):
+    """The pill drawn at `SUPERSAMPLE`x and scaled down for smooth corners, and the colour its number goes in."""
+    Image = _pil()[0]
+    pill_w, pill_h = size
+    box = (0, 0, round(pill_w * SUPERSAMPLE), round(pill_h * SUPERSAMPLE))
+    layer, color = _grade_fill(value, box)
+    return layer.resize((round(pill_w), round(pill_h)), Image.LANCZOS), color
+
+
 def _grade_badge(canvas, badge: GradeBadge) -> None:
     """Grade badge: a flat, translucent score-colored capsule around the
     number — matching compact_rating_chip's own look (rating_widget.py:
@@ -117,33 +139,30 @@ def _grade_badge(canvas, badge: GradeBadge) -> None:
     corners; the text is drawn at normal resolution on top. The source mark
     sits close underneath, its own separate glyph — mini_arc_badge's own
     layout puts its source icon below the arc too, not merged into it."""
-    Image, ImageDraw, _, _ = _pil()
     grade = badge.grade
     value = None if grade.value is None else max(0, min(100, round(float(grade.value))))
     text = _grade_text(grade.value)
 
     # No stroke/halo on the digits: the pill is a solid-enough background for the text to sit directly on.
     font = _font("extrabold", max(18, round(badge.r * 0.6)))
-    tb = ImageDraw.Draw(Image.new("RGBA", (1, 1))).textbbox((0, 0), text, font=font)
-    text_w, text_h = tb[2] - tb[0], tb[3] - tb[1]
+    size = _pill_size(_measuring_draw(), text, font, r=badge.r)
+    center = (badge.right_x - size[0] / 2, badge.top_y + size[1] / 2)
 
-    pad_x, pad_y = badge.r * 0.4, badge.r * 0.34
-    pill_w = text_w + 2 * pad_x
-    pill_h = text_h + 2 * pad_y
-    cx, ccy = badge.right_x - pill_w / 2, badge.top_y + pill_h / 2
+    layer, pill_color = _pill_layer(value, size)
+    _paste(canvas, layer, (round(center[0] - size[0] / 2), round(center[1] - size[1] / 2)))
 
-    box = (0, 0, round(pill_w * SUPERSAMPLE), round(pill_h * SUPERSAMPLE))
-    layer, pill_color = _grade_fill(value, box)
-    layer = layer.resize((round(pill_w), round(pill_h)), Image.LANCZOS)
-    _paste(canvas, layer, (round(cx - pill_w / 2), round(ccy - pill_h / 2)))
-
-    ImageDraw.Draw(canvas).text((cx, round(ccy)), text, font=font, fill=_text_on(pill_color), anchor="mm")
+    _pil()[1].Draw(canvas).text((center[0], round(center[1])), text, font=font, fill=_text_on(pill_color), anchor="mm")
 
     if value is not None and grade.source:
-        glyph = _source_glyph(grade.source, round(badge.r * 0.5))
-        if glyph is not None:
-            gy = round(ccy + pill_h / 2 + badge.r * 0.12)
-            _paste(canvas, glyph, (round(cx - glyph.width / 2), gy))
+        _source_mark_under(canvas, badge, (center[0], center[1] + size[1] / 2))
+
+
+def _source_mark_under(canvas, badge: GradeBadge, bottom_center: tuple[float, float]) -> None:
+    """The grade's source mark, centred a little below the pill's bottom edge."""
+    glyph = _source_glyph(badge.grade.source, round(badge.r * 0.5))
+    if glyph is not None:
+        gy = round(bottom_center[1] + badge.r * 0.12)
+        _paste(canvas, glyph, (round(bottom_center[0] - glyph.width / 2), gy))
 
 
 def _mini_grade_pill(canvas, draw, spot: MiniGrade) -> float:
@@ -157,19 +176,11 @@ def _mini_grade_pill(canvas, draw, spot: MiniGrade) -> float:
     (`cy`) since it sits inline in the author row rather than pinned to a
     card corner. Returns the pill's width so callers can lay out further
     elements to its left."""
-    Image, ImageDraw, _, _ = _pil()
     v = max(0, min(100, round(spot.value)))
     text = str(v)
     font = _font("extrabold", max(18, round(spot.r * 0.6)))
-    tb = draw.textbbox((0, 0), text, font=font)
-    text_w, text_h = tb[2] - tb[0], tb[3] - tb[1]
-    pad_x, pad_y = spot.r * 0.4, spot.r * 0.34
-    pill_w = text_w + 2 * pad_x
-    pill_h = text_h + 2 * pad_y
-
-    box = (0, 0, round(pill_w * SUPERSAMPLE), round(pill_h * SUPERSAMPLE))
-    layer, color = _grade_fill(v, box)
-    layer = layer.resize((round(pill_w), round(pill_h)), Image.LANCZOS)
+    pill_w, pill_h = _pill_size(draw, text, font, r=spot.r)
+    layer, color = _pill_layer(v, (pill_w, pill_h))
     _paste(canvas, layer, (round(spot.right_x - pill_w), round(spot.cy - pill_h / 2)))
     draw.text((spot.right_x - pill_w / 2, round(spot.cy)), text, font=font, fill=_text_on(color), anchor="mm")
     return pill_w

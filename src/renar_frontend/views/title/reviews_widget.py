@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:02.025136
-Revised: 2026/11/30 08:43:49.667439
+Revised: 2026/12/07 17:22:57.397693
 
 Reviews section for the title page: longer, considered write-ups distinct
 from the casual Comments thread. The composer is only shown to whitelisted
@@ -11,8 +11,6 @@ list read-only, no explanatory message for the missing composer (silent
 hiding, matching how other gated features in this app behave). Someone
 else's review can be reported for moderation, or its author blocked.
 """
-# File-size reason: functions over the clean-code limits (`_open_composer`, `build_reviews` (bool flag
-# `can_review`), `review_tile`) until the split planned in BACKLOG.md B36 lands.
 
 import logging
 
@@ -36,6 +34,7 @@ from views.ui import close_dialog, handle_401, loading_row, open_user_profile
 _log = logging.getLogger(__name__)
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def _open_composer(
     page: ft.Page,
     api: ApiClient,
@@ -93,7 +92,8 @@ def _open_composer(
     page.show_dialog(dialog)
 
 
-def build_reviews(
+# Size reason: over the limits until BACKLOG B36 splits it.
+def build_reviews(  # noqa: C901, PLR0915 until BACKLOG B36 splits it
     page: ft.Page,
     api: ApiClient,
     notify,
@@ -113,6 +113,7 @@ def build_reviews(
     latest_reviews: list = []
     composer_row = ft.Row(visible=False)
 
+    # Size reason: over the limits until BACKLOG B36 splits it.
     def review_tile(rv: dict) -> ft.Container:
         def open_author(e, rv=rv):
             open_user_profile(page, rv["user_id"])

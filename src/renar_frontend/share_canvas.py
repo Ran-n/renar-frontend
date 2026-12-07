@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 00:30:00.000000
-Revised: 2026/11/30 01:17:28.247602
+Revised: 2026/12/07 17:22:55.301114
 
 The Pillow side of the share cards: the lazy Pillow import, transparent layers that keep translucent marks from
 replacing the pixels under them, soft shadows, rounded panels and compositing.
@@ -25,6 +25,12 @@ def _pil():
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
     return Image, ImageDraw, ImageFilter, ImageFont
+
+
+def _measuring_draw():
+    """A drawing context on a 1x1 image, for measuring text before anything is drawn."""
+    Image, ImageDraw, _, _ = _pil()
+    return ImageDraw.Draw(Image.new("RGBA", (1, 1)))
 
 
 # Pixels a stroke or an anti-aliased edge reaches past its glyph box.
@@ -112,7 +118,7 @@ def _on_layer(canvas, box: tuple[float, float, float, float], paint) -> None:
     canvas.alpha_composite(layer, (left, top))
 
 
-def _rounded_panel(w: int, h: int, radius: int, top_accent: int = 3):
+def _rounded_panel(w: int, h: int, radius: int, *, top_accent: int = 3):
     """A floating sheet: near-solid fill, rounded on every corner, with a
     thin accent strip along the top edge — the small structural detail that
     reads as "a designed card" rather than a plain tinted box. Used by the
@@ -130,7 +136,7 @@ def _rounded_panel(w: int, h: int, radius: int, top_accent: int = 3):
     return panel.resize((w, h), Image.LANCZOS)
 
 
-def _drop_shadow(w: int, h: int, radius: int, shadow: Shadow = _DEFAULT_SHADOW):
+def _drop_shadow(w: int, h: int, radius: int, *, shadow: Shadow = _DEFAULT_SHADOW):
     """Soft blurred rounded-rect shadow, sized with `shadow.blur`-worth of padding
     so the blur itself doesn't clip at the edges. Paste centered under
     where the panel/poster will sit, offset a little further down for a

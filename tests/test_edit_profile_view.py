@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/30 08:44:01.194948
+Revised: 2026/12/07 16:22:46.574388
 
 Tests for views/profile/edit_profile_view.py.
 """
@@ -336,11 +336,13 @@ class TestEditProfileAvatarFlow:
     def test_apply_avatar_happy_path(self):
         captured: dict = {}
 
+        # Size reason: over the limits until BACKLOG B63 splits it.
         def fake_image_file_picker(pg, on_pick, on_status, _):
             captured["on_pick"] = on_pick
             captured["on_status"] = on_status
             return ft.Container()
 
+        # Size reason: over the limits until BACKLOG B63 splits it.
         def fake_open_position_dialog(pg, raw, *, aspect, on_confirm, _, circular=False, **kw):
             on_confirm(raw, None)  # immediately confirm with no crop
 
@@ -361,10 +363,12 @@ class TestEditProfileAvatarFlow:
         """Cover set_status(error=True) via the on_error callback in apply_avatar."""
         captured: dict = {}
 
+        # Size reason: over the limits until BACKLOG B63 splits it.
         def fake_image_file_picker(pg, on_pick, on_status, _):
             captured["on_pick"] = on_pick
             return ft.Container()
 
+        # Size reason: over the limits until BACKLOG B63 splits it.
         def fake_open_position_dialog(pg, raw, *, aspect, on_confirm, _, circular=False, **kw):
             on_confirm(raw, None)
 

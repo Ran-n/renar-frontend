@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/02 22:59:07.478046
++ Revised: 	2026/12/07 17:22:57.814889
 -->
 
 # Design decisions
@@ -3050,6 +3050,41 @@ dev environment complete.
 
 ## Package structure (Common Closure Principle)
 
+### Source layout: a package under `src/` (approved 2026-12-07)
+
+The user approved this layout for Python + Flet apps (BACKLOG B33 moves the tree into it):
+
+```
+src/
+├── main.py                 thin entry: `flet build` looks for it in the app path
+├── assets/                 Flet's asset folder
+└── renar_frontend/
+    ├── app/                startup, logging, wiring (composition root)
+    ├── model/              API client, labels, i18n, rules; never imports flet
+    ├── ui/shared/          theme, branding, controls
+    ├── ui/workspace/       navigation shell
+    ├── ui/<feature>/       title, library, profile, …
+    ├── platform/           disk cache, share files, updater I/O
+    └── tools/              launcher, release signing, web server: not bundled
+```
+
+`[tool.flet.app] path = "src"`, `exclude = ["renar_frontend/tools"]`; imports are absolute
+(`from renar_frontend.model.api_client import ApiClient`). Boundaries are `import-linter` contracts: layers
+`app > ui > model > platform`, `model` and `platform` never import flet, `tools` imports only `model` and nothing
+imports `tools`.
+
+**Why:** chosen over keeping `src/renar_frontend` as the app path with flat layer folders. Flet's publishing docs
+(flet.dev/docs/publish) show `src/` as the app path with `main.py` and `assets/` in it and take `exclude` paths
+"relative to the app path directory"; they are silent on `sys.path` and on package versus flat imports. The app path
+is on the import path at runtime, so a top-level `platform/` would shadow Python's own module; one real package
+avoids that and matches the PyQt skeleton the other Python apps use.
+
+**Checked before the move (2026-12-07, Flet 1.1.2):** a probe app in this layout ran on the Android emulator and in
+Chromium: package imports from `src/main.py`, Python's own `platform` module beside a `<pkg>/platform/` package, and
+an image from `src/assets/` all worked. `exclude` has to list each path twice, `"renar_frontend/tools"` and
+`'renar_frontend	ools'`: Flet passes the entries to its packager unchanged, and on Windows the packager only matches
+backslash paths (with the forward-slash form alone, `tools/` was bundled).
+
 ### Grouping flat root-level files into subpackages
 
 The 14 peer files at `src/renar_frontend/` were regrouped into two
@@ -3374,6 +3409,33 @@ dependency and make the fixture graph harder to read. Helpers receive their inpu
 `test_app_update.py`, `DistSpec` in `test_license_sources.py`, `OpenSetup` in `test_image_position_dialog.py`) or a
 `**options` bag read by key in a fake whose signature mirrors the production call; a long integration test became
 named step helpers, one per phase of the journey (`tests/integration/test_e2e_*.py`).
+
+### How the limits are enforced
+
+`uv run ruff check` enforces what ruff can measure (`pyproject.toml`, the same settings as renar-backend): complexity
+10 (`C901`), 25 statements, 10 branches, 10 locals, nesting of 3, 6 returns, 5 boolean terms, and no unused or
+blanket `noqa` (`RUF100`, `PGH004`). `tests/test_code_limits.py` (logic in `tests/_code_limits.py`, the same checker
+as renar-backend's) checks the rest over every Python folder: at most 4 parameters and 3 positional ones (pytest's
+injected arguments left out), 40 code lines per function, 500 lines per file, and a reason after the codes of every
+`# noqa`. Bool flag parameters aren't checked by either; reviews catch them.
+
+**Parked findings.** When the limits were turned on (2026-12-07), every function over them was parked on the function
+itself, naming the BACKLOG item that removes it: `# noqa: <codes> until BACKLOG Bnn splits it` on the `def` line for
+ruff, `# Size reason: over the limits until BACKLOG Bnn splits it.` above the `def` for the checker. A file over 500
+lines keeps its `# File-size reason:`. Both checks report a park on something within the limits (`RUF100` an unused
+`noqa`, the checker a stale reason), so a split must remove its parks, and `grep -rn "BACKLOG Bnn"` lists what an item
+has left. The view splits (B36-B45, B60-B62), the test modules (B63) and the remaining modules (B67) hold them
+all (the share cards, B66, were brought within the limits the same day, every card image byte-identical); a new function within the limits needs no marker, and a new one over them fails.
+
+**When a split makes a parameter keyword-only:** the unit tests won't notice a caller that still passes it
+positionally where the callee is mocked, because `MagicMock(spec=ApiClient)` checks names, not signatures. List every
+reference to the function that isn't a direct call (`page.run_thread(f, …)`, `page.run_task(f, …)`,
+`Thread(target=f, args=…)`, a callback stored under another name, a fake in a test) and fix each one, as
+renar-backend did (its design decisions, "How the limits are enforced").
+
+**Unused suppressions found on the way:** ruff's E402 already allows imports after a `sys.path` change, and
+`PLC0415`, `S105`, `E731` and `E501` markers named rules ruff reports as not enabled here, so those `noqa`s went and their reasons stayed
+as plain comments.
 
 ---
 

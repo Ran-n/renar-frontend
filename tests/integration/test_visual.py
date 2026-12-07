@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:19:59.666454
-Revised: 2026/12/01 11:00:37.988978
+Revised: 2026/12/07 16:22:45.733561
 
 Visual regression: screenshot a known, static screen and diff it
 pixel-by-pixel against a checked-in baseline PNG (tests/integration/
@@ -111,6 +111,7 @@ def _compare_to_baseline(name: str, png_bytes: bytes) -> None:
     )
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x: int, y: int, text: str) -> None:
     """Click a text field, clear it, and type `text`."""
     page.mouse.click(x, y)
@@ -396,6 +397,7 @@ def _switch_to_esperanto(page) -> None:
     page.wait_for_timeout(2000)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _show_in_look(page, live_web, username, look: str) -> None:
     _login_and_skip_tour(page, live_web, username)
     if look == "light":

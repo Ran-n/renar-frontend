@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:42:13.354265
-Revised: 2026/12/02 15:12:43.035655
+Revised: 2026/12/07 16:22:36.275604
 
 Generates the spinning-mark loading indicator as a packed frame sequence
 (same [u16 count][u32 len][u16 duration_ms][PNG] format gen_logo_draw's
@@ -31,6 +31,7 @@ FRAMES = 24
 FRAME_DURATION_MS = 100  # 24 * 100ms = 2.4s per rotation, looped forever by the player
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def pack_frames(path, mark, ring, dot):
     with open(path, "wb") as f:
         f.write(struct.pack(">H", FRAMES))

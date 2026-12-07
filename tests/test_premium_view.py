@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/30 08:44:09.963728
+Revised: 2026/12/07 16:22:47.177720
 
 Tests for views/premium/premium_view.py.
 """
@@ -264,6 +264,7 @@ class TestPremiumViewImagePicker:
         open_position_dialog to immediately confirm without a real dialog."""
         captured: dict = {}
 
+        # Size reason: over the limits until BACKLOG B63 splits it.
         def fake_image_file_picker(pg, on_pick, on_status, _):
             captured["on_pick"] = on_pick
             captured["on_status"] = on_status
@@ -289,6 +290,7 @@ class TestPremiumViewImagePicker:
         """Cover set_bg_status error=True branch (line 49) via on_error callback."""
         captured: dict = {}
 
+        # Size reason: over the limits until BACKLOG B63 splits it.
         def fake_image_file_picker(pg, on_pick, on_status, _):
             captured["on_status"] = on_status
             return ft.Container()

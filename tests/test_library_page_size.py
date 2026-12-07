@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:45.184916
-Revised: 2026/11/30 21:44:32.869554
+Revised: 2026/12/07 16:22:46.967379
 
 Tests for the configurable library page size: the stored preference
 (views/library/page_size.py), the Library paging with it, and the Profile
@@ -170,6 +170,7 @@ def _open_library(me: dict, items: list[dict]):
     api.poster_src.return_value = None
     captured = {}
 
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def capture(pg, col, shown, row_fn, **kwargs):
         captured["load_more"] = kwargs.get("load_more")
 
@@ -185,6 +186,7 @@ def _reopen(api: MagicMock):
     """Open the library again on an already configured ``api``."""
     captured = {}
 
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def capture(pg, col, shown, row_fn, **kwargs):
         captured["load_more"] = kwargs.get("load_more")
 

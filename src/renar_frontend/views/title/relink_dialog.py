@@ -2,14 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 00:00:00.000000
-Revised: 2026/11/30 03:36:30.870759
+Revised: 2026/12/07 17:22:57.370048
 
 "Link to catalog" dialog for an entry that came out of an import with no
 TMDB match (Title.tmdb_id is None — no poster, no episode tracking).
 Lets the user search TMDB and pick the right match by hand.
 """
-# File-size reason: functions over the clean-code limits (`open_relink_dialog`, `set_busy` and `set_status`
-# (bool flags)) until the split planned in BACKLOG.md B36 lands.
 
 import logging
 
@@ -22,7 +20,8 @@ from views.ui import api_error_message, close_dialog, handle_401, loading_row, m
 _log = logging.getLogger(__name__)
 
 
-def open_relink_dialog(
+# Size reason: over the limits until BACKLOG B36 splits it.
+def open_relink_dialog(  # noqa: C901, PLR0915 until BACKLOG B36 splits it
     page: ft.Page,
     api: ApiClient,
     *,

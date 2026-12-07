@@ -2,14 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:29:07.026508
-Revised: 2026/11/30 03:36:21.788003
+Revised: 2026/12/07 17:22:56.398738
 
 Profile → Blocked users: everyone the user blocked, each with an inline
 Unblock button. Blocking itself starts from the other person's profile,
 comment or review (views/social/block_action.py).
 """
-# File-size reason: functions over the clean-code limits (`blocked_users_view`) until the split planned in
-# BACKLOG.md B37 lands.
 
 import logging
 
@@ -28,7 +26,8 @@ ROUTE = "/profile/blocked"
 BLOCKED_USERS_ICON = ft.Icons.PERSON_OFF_OUTLINED
 
 
-def blocked_users_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B37 splits it.
+def blocked_users_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B37 splits it
     _ = tr(page)
     notify = make_notifier(page)
     rows = ft.Column(spacing=0, scroll=ft.ScrollMode.AUTO, expand=True)

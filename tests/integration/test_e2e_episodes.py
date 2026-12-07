@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/03 00:00:00.000000
-Revised: 2026/12/02 15:08:52.906590
+Revised: 2026/12/07 16:22:44.477191
 
 E2E coverage for episode-level tracking and rewatch, driving the real Flet
 web renderer with Playwright the same way test_e2e_journey.py does
@@ -82,6 +82,7 @@ _EPISODE = 1
 _PASSWORD = "IntegrationTest123!"
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")
@@ -367,7 +368,7 @@ def test_a_watch_date_changed_in_the_browser_reaches_the_api_and_the_diary(page,
     assert [datetime.fromisoformat(r["watched_at"]).astimezone(clock).date() for r in rows] == [date(2015, 3, 2)]
 
 
-def test_a_service_set_on_an_episode_carries_to_the_next_one_marked_and_clears(
+def test_a_service_set_on_an_episode_carries_to_the_next_one_marked_and_clears(  # noqa: PLR0915 until BACKLOG B63 splits it
     page, live_web_with_tmdb, live_backend_with_tmdb
 ):
     """Item 53: on an episode's page the chip beside the date opens the choices

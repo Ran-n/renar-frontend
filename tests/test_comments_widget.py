@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 20:30:00.000000
-Revised: 2026/11/30 08:44:00.390016
+Revised: 2026/12/07 16:22:46.281957
 
 Unit tests for the own-comment "more" menu in views/title/comments_widget.py
 — covers the rework from a single-item PopupMenuButton into a direct delete
@@ -566,7 +566,7 @@ class TestToggleReplies:
         replies_col = body_column.controls[5]
         assert replies_col.visible is False
 
-    def test_toggle_replies_with_scroll_container_attempts_scroll(self):
+    def test_toggle_replies_with_scroll_container_attempts_scroll(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         """Lines 327-329: when replies become visible and scroll_container is set, scroll_to attempted."""
         import asyncio
         import contextlib

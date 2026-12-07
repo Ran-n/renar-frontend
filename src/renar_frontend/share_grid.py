@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 00:30:00.000000
-Revised: 2026/11/30 01:17:30.098145
+Revised: 2026/12/07 17:22:55.459106
 
 The grid of the episode grid share card: how the grid is sized to its area, the coloured grade cells, and the painter
 that lays the season columns and labels down.
@@ -49,7 +49,7 @@ class _Grid:
     label_every: int
 
 
-def grid_cell_size(columns: int, rows: int, area_w: int, area_h: int) -> tuple[int, int]:
+def grid_cell_size(columns: int, rows: int, area_w: int, *, area_h: int) -> tuple[int, int]:
     """(cell, gap) in pixels for a `columns` x `rows` grid of square cells
     that fits `area_w` x `area_h`: as big as fits, never over
     _GRID_CELL_MAX, with a gap of about an eighth of a cell (at least 2px)."""
@@ -66,6 +66,19 @@ def grid_cell_size(columns: int, rows: int, area_w: int, area_h: int) -> tuple[i
     return cell, gap
 
 
+def _cell_fill(v: int | None, big: int):
+    """A `big`-sided square in the grade's colour (the rainbow for a 100, grey ungraded), and the colour the digits
+    are matched against."""
+    Image = _pil()[0]
+    if v == 100:
+        fill = Image.new("RGB", (len(_RAINBOW), 1))
+        fill.putdata(_RAINBOW)
+        fill = fill.resize((big, big), Image.BILINEAR).convert("RGBA")
+        return fill, (255, 235, 59)  # the gradient's light middle: dark digits read on all of it
+    color = _GRID_EMPTY if v is None else _score_color(v)
+    return Image.new("RGBA", (big, big), (*color, 255)), color
+
+
 def _grid_cell(size: int, value: int | float | None):
     """One square cell: score-colored (rainbow at 100, grey when ungraded),
     with the grade on it when the cell is big enough to read. Drawn at 4x
@@ -73,15 +86,7 @@ def _grid_cell(size: int, value: int | float | None):
     Image, ImageDraw, _, _ = _pil()
     big = size * SUPERSAMPLE
     v = None if value is None else max(0, min(100, round(float(value))))
-    if v == 100:
-        fill = Image.new("RGB", (len(_RAINBOW), 1))
-        fill.putdata(_RAINBOW)
-        fill = fill.resize((big, big), Image.BILINEAR).convert("RGBA")
-        text_base = (255, 235, 59)  # the gradient's light middle: dark digits read on all of it
-    else:
-        color = _GRID_EMPTY if v is None else _score_color(v)
-        fill = Image.new("RGBA", (big, big), (*color, 255))
-        text_base = color
+    fill, text_base = _cell_fill(v, big)
     mask = Image.new("L", (big, big), 0)
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, big, big), radius=round(big * 0.2), fill=255)
     fill.putalpha(mask)
@@ -94,7 +99,7 @@ def _grid_cell(size: int, value: int | float | None):
 
 def _grid_layout(area: _Area, columns: int, rows: int) -> _Grid | None:
     """Sizes the grid to fit `area`, centred across it; None when there is nothing to draw."""
-    cell, gap = grid_cell_size(columns, rows, area.w, area.h)
+    cell, gap = grid_cell_size(columns, rows, area.w, area_h=area.h)
     if cell <= 0:
         return None
     grid_w = columns * cell + (columns - 1) * gap
@@ -125,7 +130,7 @@ class _GridPainter:
             stroke_width=2,
             stroke_fill=(0, 0, 0, 130),
         )
-        _halo_text(self._canvas, (x + self._grid.cell / 2, self._grid.top - 14), str(number), look)
+        _halo_text(self._canvas, (x + self._grid.cell / 2, self._grid.top - 14), str(number), look=look)
 
     def column(self, x: int, grades: list[int | float | None]) -> None:
         """One season's column: a cell per episode, top to bottom."""

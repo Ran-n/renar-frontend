@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:29:25.040562
-Revised: 2026/11/14 16:40:51.257704
+Revised: 2026/12/07 16:22:44.928151
 
 E2E coverage for the Premium page's edit actions (ring/username color
 pickers, verification request), driving the real Flet web renderer with
@@ -48,6 +48,7 @@ from .conftest import TEST_PASSWORD, register_and_login
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")
@@ -55,6 +56,7 @@ def _fill(page, x, y, text):
     page.keyboard.type(text)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _login_and_open_premium(page, live_web, live_backend, username):
     r = httpx.post(f"{live_backend}/_itest/set_premium/{username}", timeout=5)
     r.raise_for_status()

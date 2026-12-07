@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:24:17.533644
-Revised: 2026/12/01 14:18:13.439303
+Revised: 2026/12/07 16:22:45.572662
 
 E2E coverage for the four Stats drill-down pages (Activity, Most watched
 shows, Ratings, Genres), driving the real Flet web renderer with Playwright
@@ -61,6 +61,7 @@ GENRE_CHIP_FILL = (60, 56, 54)  # tag_pill: SURFACE_CONTAINER_HIGHEST on the def
 EMPTY_BG = (23, 19, 11)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")

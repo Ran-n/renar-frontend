@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/12/01 11:00:37.759369
+Revised: 2026/12/07 16:22:45.888632
 
 Endpoint-level tests for ApiClient: HTTP method/URL/body, response parsing,
 and ApiError propagation. Complements test_api_client.py which covers the
@@ -43,6 +43,7 @@ def make_client(token: str | None = None) -> ApiClient:
     return api
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def stub(api: ApiClient, status_code: int = 200, body=None, text: str = "err"):
     """Swap api._client.request with a stub returning a preset response.
 
@@ -60,6 +61,7 @@ def stub(api: ApiClient, status_code: int = 200, body=None, text: str = "err"):
     return mock_req, mock_resp
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def stub_post(api: ApiClient, status_code: int = 200, body=None, text: str = "err"):
     """`stub` for an upload (import_data)."""
     mock_resp = MagicMock()
@@ -74,6 +76,7 @@ def stub_post(api: ApiClient, status_code: int = 200, body=None, text: str = "er
     return mock_post, mock_resp
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def stub_get(api: ApiClient, status_code: int = 200, body=None, text: str = "err", content: bytes = b"data"):
     """`stub` for a raw download (download_export)."""
     mock_resp = MagicMock()

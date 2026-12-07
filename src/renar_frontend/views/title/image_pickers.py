@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 00:00:00.000000
-Revised: 2026/11/30 08:43:49.286066
+Revised: 2026/12/07 17:22:57.194194
 
 Shared image-picker openers for poster, backdrop, and episode stills.
 
@@ -12,8 +12,6 @@ defined once rather than repeated across modules. The individual
 poster_picker / backdrop_picker / episode_still_picker modules re-export
 from here for backward-compatible callers.
 """
-# File-size reason: functions over the clean-code limits (`open_episode_still_picker` (10 params)) until the
-# split planned in BACKLOG.md B36 lands.
 
 import base64
 
@@ -30,6 +28,7 @@ def _encode_image(raw: bytes) -> str:
     return base64.b64encode(raw).decode()
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def open_poster_picker(page: ft.Page, api: ApiClient, item: dict, on_changed) -> None:
     """Open the picker for `item` (an owned library entry). Calls
     `on_changed(updated_item)` after the poster is set or cleared."""
@@ -62,6 +61,7 @@ def open_poster_picker(page: ft.Page, api: ApiClient, item: dict, on_changed) ->
     )
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def open_backdrop_picker(page: ft.Page, api: ApiClient, item: dict, on_changed) -> None:
     """Open the picker for `item` (an owned library entry). Calls
     `on_changed(updated_item)` after the backdrop is set or cleared."""
@@ -90,6 +90,7 @@ def open_backdrop_picker(page: ft.Page, api: ApiClient, item: dict, on_changed) 
     )
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def open_episode_still_picker(
     page: ft.Page,
     api: ApiClient,

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/19 00:00:00.000000
-Revised: 2026/11/30 08:43:34.451398
+Revised: 2026/12/07 17:22:55.841862
 
 Cloudflare Turnstile widget for register_view(). Styled as one more outlined
 field (same border/radius as the TextFields around it) wrapping a WebView
@@ -91,7 +91,7 @@ class TurnstileField:
         )
         self._poll_generation = 0
 
-    async def configure(self) -> None:
+    async def configure(self) -> None:  # noqa: PLR0915 until BACKLOG B39 splits it
         _ = self._
         inline = self.page.platform in _INLINE_WEBVIEW_PLATFORMS or self.page.web
 

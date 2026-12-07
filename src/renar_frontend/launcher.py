@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/12/02 22:47:37.079280
+Revised: 2026/12/07 17:22:55.057514
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -460,6 +460,7 @@ def _theme_splash_table() -> list[tuple[str, bool, str, str | None]]:
     return table
 
 
+# Size reason: over the limits until BACKLOG B42 splits it.
 def _boot_themes_dart() -> str:
     """Dart for the Renar boot screen's theme table, generated from THEMES.
 
@@ -558,6 +559,7 @@ def _run_flet_build() -> None:
     if not getattr(BaseBuildCommand, "_renar_extension_staging", False):
         original_run = BaseBuildCommand.run
 
+        # Size reason: over the limits until BACKLOG B42 splits it.
         def run_with_staged_extensions(self, args, cwd, env=None, capture_output=True):
             if "serious_python:main" in args:
                 _stage_flutter_extensions()
@@ -605,7 +607,7 @@ def _verify_android_dependencies_bundled(target_platform: str, requested_archs: 
     if target_platform != "apk":
         return
     apk_dir = Path("build") / "apk"
-    for apk_path in sorted(apk_dir.glob("*.apk")):
+    for apk_path in sorted(apk_dir.glob("*.apk")):  # noqa: PLR1702 until BACKLOG B42 splits it
         apk_abi = next((abi for abi in _ANDROID_ABIS if abi in apk_path.stem), None)
         if requested_archs and apk_abi is not None and apk_abi not in requested_archs:
             # --arch restricted *packaging* to other ABI(s); --split-per-abi
@@ -641,7 +643,8 @@ def _process_listing(command: list[str]) -> str | None:
         return None
 
 
-def _kill_stale_dev_processes() -> None:
+# Size reason: over the limits until BACKLOG B42 splits it.
+def _kill_stale_dev_processes() -> None:  # noqa: C901, PLR0912, PLR0914, PLR0915 until BACKLOG B42 splits it
     """`flet run`'s file-watcher supervisor (flet_cli/commands/run.py) never
     verifies its own child app process actually started, and never exits
     itself when the visible window is closed by anything other than Flet's
@@ -883,7 +886,7 @@ def _send_apk_to_telegram(message: str | None) -> None:
 # '<host>:cf_access_client_secret', stored both or neither.
 _ADMIN_KEYRING_SERVICE = "renar-backend-admin"
 _CF_ACCESS_ID_HEADER = "CF-Access-Client-Id"
-_CF_ACCESS_SECRET_HEADER = "CF-Access-Client-Secret"  # noqa: S105 (a header name, not a secret)
+_CF_ACCESS_SECRET_HEADER = "CF-Access-Client-Secret"  # a header name, not a secret
 # What Cloudflare Access answers a request it doesn't let through: a
 # redirect to its login page (browsers) or a plain refusal.
 _CF_ACCESS_BLOCK_STATUSES = frozenset({302, 403})
@@ -930,7 +933,8 @@ def _take_flag_message(raw_args: list[str], flag: str, skip_indices: set[int]) -
     return True, " ".join(words) or None
 
 
-def _publish_credentials(target_platform: str | None, args: list[str]) -> PublishTarget:
+# Size reason: over the limits until BACKLOG B42 splits it.
+def _publish_credentials(target_platform: str | None, args: list[str]) -> PublishTarget:  # noqa: PLR0915 until BACKLOG B42 splits it
     """Every --publish refusal that can be known before the slow build.
 
     Returns the target backend's admin path and API token from the keyring.
@@ -988,7 +992,8 @@ def _publish_credentials(target_platform: str | None, args: list[str]) -> Publis
     )
 
 
-def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None:
+# Size reason: over the limits until BACKLOG B42 splits it.
+def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None:  # noqa: C901, PLR0912, PLR0914, PLR0915 until BACKLOG B42 splits it
     """Upload each per-ABI APK in build/apk to the backend this build targets.
 
     The universal APK is skipped: installed apps ask for their own ABI. A
@@ -1010,7 +1015,7 @@ def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None
     secret = decrypt_signing_key()
     owns_client = client is None
     client = client or httpx.Client(timeout=_PUBLISH_TIMEOUT_SECONDS)
-    try:
+    try:  # noqa: PLR1702 until BACKLOG B42 splits it
         for abi in _ANDROID_ABIS:
             platform_name = f"android-{abi}"
             apk_path = next((p for p in sorted(apk_dir.glob("*.apk")) if abi in p.stem), None)
@@ -1060,7 +1065,8 @@ def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None
             client.close()
 
 
-def build() -> None:
+# Size reason: over the limits until BACKLOG B42 splits it.
+def build() -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B42 splits it
     if platform.system() == "Windows" and os.environ.get("PYTHONUTF8") != "1":
         # flet build's console output includes Unicode status glyphs that crash on
         # Windows' default cp1252 console encoding. PYTHONUTF8 only takes effect at

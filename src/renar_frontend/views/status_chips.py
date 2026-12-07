@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/11/09 15:59:26.884883
+Revised: 2026/12/07 17:22:56.973424
 
 Status filter chip bar shared by library and upcoming views.
 """
@@ -18,6 +18,7 @@ from media_labels import status_label
 FILTER_ORDER = ["watching", "want_to_watch", "paused", "completed", "dropped"]
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def build_chip_bar(
     page: ft.Page,
     selected: list[str | None],

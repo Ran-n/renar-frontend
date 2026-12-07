@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.533851
-Revised: 2026/12/01 11:00:37.444637
+Revised: 2026/12/07 17:22:56.776098
 
 Diary: everything the user has watched, newest first, grouped by day.
 
@@ -11,8 +11,6 @@ poster, the date and the user's own grade. Filterable by type (everything,
 films, episodes) and by a date range; both filters are remembered per
 account. Rows load a page at a time as the list is scrolled.
 """
-# File-size reason: functions over the clean-code limits (`diary_view`, `entry_row`, `show_message` (bool flag
-# `error`), `refresh`) until the split planned in BACKLOG.md B60 lands.
 
 import logging
 import threading
@@ -58,6 +56,7 @@ def _parse_day(raw) -> date | None:
         return None
 
 
+# Size reason: over the limits until BACKLOG B60 splits it.
 async def save_diary_filters(api: ApiClient, kind: str | None, since: date | None, until: date | None) -> None:
     type_key, from_key, to_key = _filter_keys(api.user_id)
     try:
@@ -118,7 +117,8 @@ def mark_day_starts(entries: list[dict], previous_day: date | None) -> date | No
     return previous_day
 
 
-def diary_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B60 splits it.
+def diary_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B60 splits it
     _ = tr(page)
     selected_type: list[str | None] = [None]
     dates: dict[str, date | None] = {"from": None, "to": None}
@@ -166,6 +166,7 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:
         label = format_episode_label(prefs_state["episode_style"], entry["season"], entry["episode"], page)
         return f"{label} · {entry['episode_name']}" if entry.get("episode_name") else label
 
+    # Size reason: over the limits until BACKLOG B60 splits it.
     def entry_row(entry: dict) -> ft.Control:
         trailing = []
         place = diary_place_mark(api, entry, prefs_state["providers"], _)
@@ -240,7 +241,8 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:
         ]
         page.update()
 
-    def refresh():
+    # Size reason: over the limits until BACKLOG B60 splits it.
+    def refresh():  # noqa: C901, PLR0915 until BACKLOG B60 splits it
         token = latest["token"] = object()
         entries_column.on_scroll = None
         entries_column.controls = [loading_row(page)]

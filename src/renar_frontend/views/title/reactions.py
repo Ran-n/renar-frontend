@@ -2,14 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.784892
-Revised: 2026/11/30 03:36:30.493460
+Revised: 2026/12/07 17:22:57.343081
 
 Like/dislike controls shared by everything a user can react to on a title
 page (comments and reviews): the tinted pill, the local state update a tap
 implies, and the wiring of both pills to their API calls.
 """
-# File-size reason: functions over the clean-code limits (`reaction_pill` (bool flag `active`),
-# `build_reaction_pills` (7 params)) until the split planned in BACKLOG.md B36 lands.
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -40,6 +38,7 @@ def action_button(**kwargs) -> ft.IconButton:
     return ft.IconButton(icon_size=18, width=32, height=32, padding=4, **kwargs)
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def reaction_pill(
     *, active_icon, inactive_icon, active: bool, count: int, color: str, tooltip: str, on_click
 ) -> ft.Container:
@@ -86,6 +85,7 @@ def apply_reaction(item: dict, kind: str) -> None:
         item[other_mine] = False
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def build_reaction_pills(
     page: ft.Page,
     api: ApiClient,

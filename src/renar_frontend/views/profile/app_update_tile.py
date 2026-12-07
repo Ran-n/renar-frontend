@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:54.420211
-Revised: 2026/11/30 08:43:39.930256
+Revised: 2026/12/07 17:22:56.345016
 
 Profile → About "App version" tile: shows the running version, and on a
 sideloaded Android build with a newer release published, "0.22.0 · 0.23.0
@@ -22,7 +22,8 @@ from views.update_actions import downloading_text, is_downloading, run_install, 
 __all__ = ["app_version_tile", "run_install"]
 
 
-def app_version_tile(page: ft.Page, view_ref: dict, notify, _) -> ft.ListTile:
+# Size reason: over the limits until BACKLOG B37 splits it.
+def app_version_tile(page: ft.Page, view_ref: dict, notify, _) -> ft.ListTile:  # noqa: PLR0915 until BACKLOG B37 splits it
     """`view_ref["view"]` is filled in by the caller once its View exists, so
     the progress listener can drop itself when that View is left. The title is
     the app's name; the subtitle reads "version · build · channel" (for example

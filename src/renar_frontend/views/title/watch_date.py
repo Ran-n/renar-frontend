@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:07:38.333016
-Revised: 2026/12/01 11:00:37.471952
+Revised: 2026/12/07 17:22:57.492508
 
 When something was watched, shown and changed in place (renar-backend item 60).
 
@@ -77,6 +77,7 @@ class WatchDate:
         return datetime.fromisoformat(self.watched_at).astimezone(zone).replace(second=0, microsecond=0)
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def pick_moment(
     page: ft.Page,
     start: datetime,
@@ -117,6 +118,7 @@ class WatchDateLine:
     hands it to `on_picked`. `compact` is the history rows' form: the moment
     alone, without "Watched"."""
 
+    # Size reason: over the limits until BACKLOG B36 splits it.
     def __init__(
         self,
         page: ft.Page,
@@ -180,6 +182,7 @@ class WatchDateLine:
         self._page.update()
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def watch_date_line(
     page: ft.Page,
     api: ApiClient,
@@ -237,6 +240,7 @@ def film_watch_date(api: ApiClient, item: dict | None) -> FilmWatch | None:
     return FilmWatch(WatchDate.of_film(events), events[0] if events else None)
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def event_date_control(page: ft.Page, api: ApiClient, event: dict, on_picked: Callable[[datetime], None]) -> ft.Control:
     """The moment of one row of the rewatch or rating history, with its pencil;
     plain text from a server without dates (no clock field on its watches)."""

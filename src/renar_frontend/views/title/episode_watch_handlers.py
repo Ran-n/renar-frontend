@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.758274
-Revised: 2026/12/01 10:32:40.898024
+Revised: 2026/12/07 17:22:57.166774
 
 What the watch buttons of one episode do when pressed: mark or unmark it, undo a rewatch, rate it, log a rewatch and
 open the two history dialogs. Each handler acts on the episode the build was drawn for (`EpisodeSnapshot.here`).
@@ -76,6 +76,7 @@ def _toggle_handler(screen: ScreenPort, snap: EpisodeSnapshot, saving: SingleAct
     return toggle
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def _undo_last_rewatch(screen: ScreenPort, snap: EpisodeSnapshot, saving: SingleAction, w: dict):
     """Already rewatched at least once: step down one rewatch instead of jumping to fully unwatched, same as the
     season-list rows. The backend also clears any rating on this same tap (see undo_rewatch's docstring)."""

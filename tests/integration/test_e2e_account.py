@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/02 00:00:00.000000
-Revised: 2026/09/02 17:07:24.888405
+Revised: 2026/12/07 16:22:44.229349
 
 E2E coverage for account-management flows — password change and account
 deletion — driving the real Flet web renderer with Playwright the same way
@@ -54,6 +54,7 @@ pytestmark = [pytest.mark.ui, pytest.mark.regression]
 NEW_PASSWORD = "NewPass789!"
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")

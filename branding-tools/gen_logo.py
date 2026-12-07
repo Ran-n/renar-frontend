@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:41:13.887704
-Revised: 2026/12/02 15:12:42.661958
+Revised: 2026/12/07 16:22:35.879385
 
 Generates Renar spiral-mark PNG/ICO/SVG assets, reproducing the exact
 geometry from the approved artifact's drawSpiral() canvas routine.
@@ -30,7 +30,8 @@ def hex_to_rgba(h, alpha=255):
     return (r, g, b, alpha)
 
 
-def build_geometry(
+# Size reason: over the limits until BACKLOG B67 splits it.
+def build_geometry(  # noqa: PLR0914, PLR0915 until BACKLOG B67 splits it
     scale,
     rOuterFrac,
     rInnerFrac,
@@ -123,6 +124,7 @@ def round_corners(img, radius_frac=ROUNDING_FRAC):
     return out
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def render(size, geom_kwargs, mark_rgba, ring_rgba, dot_rgba, bg_rgba, rounded=False):
     S = size * SS
     geom = build_geometry(S, **geom_kwargs)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/03 00:00:00.000000
-Revised: 2026/11/30 08:43:55.867303
+Revised: 2026/12/07 16:22:45.500312
 
 E2E coverage for the social follow/unfollow journey and activity feed,
 driving the real Flet web renderer with Playwright the same way
@@ -59,6 +59,7 @@ import pytest
 from .conftest import TEST_PASSWORD, register_and_login
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _wait_for_ids(read, wanted: bool, user_id: int, seconds: float = 20):
     """Poll the server's list of ids until `user_id` is in it (or not, when `wanted` is False): a follow or unfollow
     the page just sent lands on the server a moment later, so one read right after the click can race it."""
@@ -75,6 +76,7 @@ pytestmark = [pytest.mark.ui, pytest.mark.regression]
 FEED_FILM_TITLE = "E2E Social Feed Film"
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")

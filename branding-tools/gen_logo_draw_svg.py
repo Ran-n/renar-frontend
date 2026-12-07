@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:42:12.574868
-Revised: 2026/12/02 15:12:42.876086
+Revised: 2026/12/07 16:22:36.142161
 
 Generates renar-mark-draw.svg: a scalable, SMIL-animated version of the
 "line drawn from the dot" reveal produced by gen_logo_draw.py.
@@ -41,7 +41,7 @@ def path_length(points):
     return sum(math.hypot(x1 - x0, y1 - y0) for (x0, y0), (x1, y1) in zip(points, points[1:], strict=False))
 
 
-def build_svg():
+def build_svg():  # noqa: PLR0914 until BACKLOG B67 splits it
     geom = build_geometry(SCALE, **STANDARD)
     centerline = list(reversed(geom["centerline"]))  # dot -> outer tip
     length = path_length(centerline)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/29 16:25:50.846093
+Revised: 2026/12/07 16:22:48.098334
 
 Tests for views/profile/user_profile_view.py.
 """
@@ -93,6 +93,7 @@ def make_api(user=None, items=None, error=None) -> MagicMock:
 _COMMIT_PATCH = "views.lazy_list._commit"
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def build_view(user=None, items=None, error=None, is_me=False) -> tuple:
     page = fake_page()
     page.session.store.set("profile_user_id", 99)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:14:21.401999
-Revised: 2026/12/01 11:00:37.889571
+Revised: 2026/12/07 16:22:44.149622
 
 Contract test: every request ApiClient can issue must be a route the live
 backend actually documents in its own OpenAPI schema, under the same HTTP
@@ -141,6 +141,7 @@ def _inline_refs(node: Any, components: dict, _seen: frozenset[str] | None = Non
     return node
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _response_schema(openapi: dict, path: str, method: str, status: int) -> dict:
     """Return the fully inlined jsonschema for *path*/*method*/*status* from an
     OpenAPI 3.x document, or raise ``KeyError`` if any level of that nesting
@@ -152,6 +153,7 @@ def _response_schema(openapi: dict, path: str, method: str, status: int) -> dict
     return _inline_refs(raw, components)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _assert_valid(openapi: dict, path: str, method: str, status: int, body: Any) -> None:
     """Validate *body* against the OpenAPI response schema for *path*/*method*/*status*.
 
@@ -167,7 +169,8 @@ def _assert_valid(openapi: dict, path: str, method: str, status: int, body: Any)
 # ---------------------------------------------------------------------------
 
 
-def test_documented_response_schemas_match_reality(live_backend):
+# Size reason: over the limits until BACKLOG B63 splits it.
+def test_documented_response_schemas_match_reality(live_backend):  # noqa: PLR0915 until BACKLOG B63 splits it
     """For every endpoint that declares ``response_model=`` in its FastAPI
     decorator (the only ones with a real schema in ``app.openapi()``), call the
     live backend and assert the real response body validates against the
@@ -334,7 +337,8 @@ def test_documented_response_schemas_match_reality(live_backend):
     _assert_valid(openapi, "/upcoming", "GET", 200, r.json())
 
 
-def test_documented_response_schemas_match_reality_batch_two(live_backend):
+# Size reason: over the limits until BACKLOG B63 splits it.
+def test_documented_response_schemas_match_reality_batch_two(live_backend):  # noqa: PLR0914, PLR0915 until BACKLOG B63 splits it
     """Second probe batch, grown 2026-09-05 from 19 to ~60 endpoints — split
     into its own test (rather than extending the one above further) to keep
     each function's linear setup-order reasoning manageable. Covers every
@@ -700,7 +704,8 @@ def test_documented_response_schemas_match_reality_batch_two(live_backend):
 # ---------------------------------------------------------------------------
 
 
-def test_documented_response_schemas_match_reality_tmdb(live_backend_with_tmdb):
+# Size reason: over the limits until BACKLOG B63 splits it.
+def test_documented_response_schemas_match_reality_tmdb(live_backend_with_tmdb):  # noqa: PLR0915 until BACKLOG B63 splits it
     """Every `response_model`-declared endpoint under `/tmdb/*`
     (`routers/tmdb.py`), closing the gap the two offline batches above
     explicitly left open. Uses known-good TMDB ids stable enough for a
@@ -784,7 +789,7 @@ def test_documented_response_schemas_match_reality_tmdb(live_backend_with_tmdb):
     _assert_valid(openapi, "/tmdb/season", "GET", 200, r.json())
 
 
-def test_admin_app_release_upload_contract(live_backend, tmp_path, monkeypatch):
+def test_admin_app_release_upload_contract(live_backend, tmp_path, monkeypatch):  # noqa: PLR0915 until BACKLOG B63 splits it
     """`uv run build apk --publish` (launcher._publish_apks) and the in-app
     updater (ApiClient.latest_app_release) against the real backend: upload
     throwaway 0.0.1 APKs, read the shape the updater relies on, download one,
@@ -855,7 +860,8 @@ def _register_account(live_backend: str, prefix: str, *, reviewer: bool = False)
     return user_id, {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 
-def test_block_and_report_contract(live_backend):
+# Size reason: over the limits until BACKLOG B63 splits it.
+def test_block_and_report_contract(live_backend):  # noqa: PLR0915 until BACKLOG B63 splits it
     """`GET /users/blocked` matches its schema, and `reported_by_me` is a
     real, documented field on ReviewOut and PublicUserOut that follows the
     report endpoints (the frontend's report toggle reads it)."""
@@ -919,7 +925,8 @@ def test_block_and_report_contract(live_backend):
     assert httpx.get(f"{live_backend}/users/{other_id}", headers=headers, timeout=10).status_code == 200
 
 
-def test_watch_clock_and_dates_contract(live_backend):
+# Size reason: over the limits until BACKLOG B63 splits it.
+def test_watch_clock_and_dates_contract(live_backend):  # noqa: PLR0914, PLR0915 until BACKLOG B63 splits it
     """Items 51 and 52: the X-UTC-Offset header is stored with a watch and read
     back as `utc_offset_minutes` (episode list, rewatch events, diary); the
     stats take `utc_offset`; the two date routes ApiClient calls answer the
@@ -994,6 +1001,7 @@ def test_watch_clock_and_dates_contract(live_backend):
     assert r.status_code == 422
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def test_watch_place_contract(live_backend):
     """Item 53: the place routes ApiClient calls take the bodies it sends and
     answer the documented summary; the place comes back on the episode list,

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:42:00.247802
-Revised: 2026/11/30 08:43:53.723950
+Revised: 2026/12/07 16:22:44.632664
 
 E2E coverage for the Import flow (Renar-export source), driving the real
 Flet web renderer with Playwright the same way test_e2e_journey.py does
@@ -60,6 +60,7 @@ from .conftest import TEST_PASSWORD, register_and_login
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")
@@ -114,6 +115,7 @@ def test_import_renar_export_recognizes_existing_library_entry(page, live_web, l
     assert _pixel(page, 296, 94) == (210, 160, 46), "expected the amber 'Import complete' checkmark badge to render"
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _import_export_in_ui(page, live_web, username, export_path):
     """Sign in, skip the welcome tour, open Profile → Import and choose the Renar export file."""
     page.goto(live_web)

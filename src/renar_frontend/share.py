@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/13 15:47:29.504115
-Revised: 2026/11/30 01:17:27.155543
+Revised: 2026/12/07 17:22:55.208746
 
 Flet-facing half of the Share feature: builds a card via the share_*.py modules off
 the UI thread, then hands it to the platform's native share sheet, falling
@@ -57,7 +57,7 @@ def _do_share(page: ft.Page, path, share_title: str) -> None:
     page.run_task(go)
 
 
-def share_title_card(page: ft.Page, api: ApiClient, card: TitleCard, own_rating: int | None = None) -> None:
+def share_title_card(page: ft.Page, api: ApiClient, card: TitleCard, *, own_rating: int | None = None) -> None:
     """Build and share a title/episode card (backdrop + poster + title, plus a grade badge). The badge shows the
     `card.rating`/`card.rating_source` the caller resolved (Renar community average, falling back to TMDB), unless the
     viewer chose to share their own rating (share_prefs.py) and has one: then it shows `own_rating`, the viewer's grade
@@ -81,7 +81,7 @@ def share_title_card(page: ft.Page, api: ApiClient, card: TitleCard, own_rating:
 
     async def with_preference():
         choice = await load_share_rating_choice(api)
-        page.run_thread(work, *pick_share_rating(own_rating, card.rating, card.rating_source, choice))
+        page.run_thread(work, *pick_share_rating(own_rating, card.rating, card.rating_source, choice=choice))
 
     page.run_task(with_preference)
 
@@ -104,7 +104,7 @@ def share_season_card(page: ft.Page, api: ApiClient, card: SeasonCard) -> None:
     page.run_thread(work)
 
 
-def share_episode_grid_card(page: ft.Page, api: ApiClient, card: GridCard, load_seasons: Callable[[], list]) -> None:
+def share_episode_grid_card(page: ft.Page, api: ApiClient, card: GridCard, *, load_seasons: Callable[[], list]) -> None:
     """Build and share the whole-show episode-grade grid card.
 
     `load_seasons()` returns the `(season number, grades)` list

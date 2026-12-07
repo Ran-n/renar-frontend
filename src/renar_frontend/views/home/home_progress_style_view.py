@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:47:01.453992
-Revised: 2026/11/30 08:43:35.908989
+Revised: 2026/12/07 17:22:56.012319
 
 Home progress style: pick how the per-item progress indicator on Home looks
 (rings / capsule bar / percent chips). A compact 3-way selector applies the
@@ -13,8 +13,6 @@ Premium also unlocks custom colors for the two values (season progress,
 series progress), picked here too instead of being split off onto a
 separate page.
 """
-# File-size reason: functions over the clean-code limits (`home_progress_style_view`, `fill`, `style_radio`
-# (bool flags)) until the split planned in BACKLOG.md B38 lands.
 
 import logging
 
@@ -51,7 +49,8 @@ _STYLE_ICONS = {
 }
 
 
-def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B38 splits it.
+def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B38 splits it
     _ = tr(page)
     content = ft.Column(
         scroll=ft.ScrollMode.AUTO,
@@ -113,7 +112,8 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
             watch_tooltip=_("Watched next episode"),
         )
 
-    def fill(user: dict, palette: list[str]):
+    # Size reason: over the limits until BACKLOG B38 splits it.
+    def fill(user: dict, palette: list[str]):  # noqa: C901, PLR0915 until BACKLOG B38 splits it
         premium = bool(user.get("is_premium"))
         current_style = user.get("home_progress_style", DEFAULT_PROGRESS_STYLE) if premium else DEFAULT_PROGRESS_STYLE
         # Live preview colors — always resolved (never None), unlike the raw
@@ -245,6 +245,7 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
         }
         colors_pickers: dict[str, ft.Column] = {}
 
+        # Size reason: over the limits until BACKLOG B38 splits it.
         def apply_color(key: str, api_field: str, default_key: str, color: str | None):
             """Moves the live preview and fires the PATCH in the background,
             instead of routing through sync_and_refill like mark_default
@@ -285,6 +286,7 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:
                 on_success=on_synced,
             )
 
+        # Size reason: over the limits until BACKLOG B38 splits it.
         def revert_color(key: str, previous_raw: str | None, previous_preview: str, msg: str):
             raw_colors[key] = previous_raw
             preview_colors[key] = previous_preview

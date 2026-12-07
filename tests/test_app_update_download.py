@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:57:00.000000
-Revised: 2026/12/01 00:50:53.169099
+Revised: 2026/12/07 16:22:46.047018
 
 app_update_download.py and the cancel path of UpdateController: a download
 stops at its next chunk when the app closes, its thread ends, and its unfinished
@@ -140,7 +140,7 @@ def test_cancel_with_no_download_running_leaves_the_earlier_partial_file(tmp_pat
     assert part.read_bytes() == b"left by an earlier run", "an earlier run's partial file is kept for resuming"
 
 
-def test_a_download_started_after_a_cancel_runs_to_the_end(tmp_path, monkeypatch):
+def test_a_download_started_after_a_cancel_runs_to_the_end(tmp_path, monkeypatch):  # noqa: PLR0915 until BACKLOG B63 splits it
     monkeypatch.setattr(app_update, "_CANCEL_WAIT_S", 0.05)
     rel = release()
     gate = threading.Event()

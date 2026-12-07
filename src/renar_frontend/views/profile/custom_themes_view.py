@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/01 20:00:00.000000
-Revised: 2026/11/30 01:17:38.922348
+Revised: 2026/12/07 17:22:56.458266
 
 List of the user's saved custom themes: apply / share (export) / delete,
 plus the import entry point (paste a share code or pick a .json file). One
@@ -61,7 +61,8 @@ def _decode_share_code(code: str) -> dict:
     return payload
 
 
-def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B37 splits it.
+def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B37 splits it
     _ = tr(page)
     notify = make_notifier(page)
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
@@ -142,7 +143,8 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         return ft.Stack([swatch_box, mode_badge], width=48, height=48)
 
-    def theme_row(theme: dict, active: bool) -> ft.Container:
+    # Size reason: over the limits until BACKLOG B37 splits it.
+    def theme_row(theme: dict, active: bool) -> ft.Container:  # noqa: C901, PLR0915 until BACKLOG B37 splits it
         def do_apply(e):
             async def apply_and_refresh():
                 # page.run_task swallows exceptions from this coroutine
@@ -239,6 +241,7 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
             padding=12,
         )
 
+    # Size reason: over the limits until BACKLOG B37 splits it.
     def open_share_dialog(theme: dict) -> None:
         code = _encode_share_code(theme)
         # styled like a code block (monospace, filled, own border) rather
@@ -430,6 +433,7 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
         ft.Icons.CONTENT_PASTE, tooltip=_("Paste from clipboard"), icon_size=18, on_click=paste_import_code
     )
 
+    # Size reason: over the limits until BACKLOG B37 splits it.
     def open_import_dialog(e):
         import_field.value = ""
         import_preview.visible = False
@@ -501,6 +505,7 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:
 
         page.run_task(unselect_and_refresh)
 
+    # Size reason: over the limits until BACKLOG B37 splits it.
     def fill(user: dict, themes: list[dict]):
         premium = bool(user.get("is_premium"))
         active = get_custom_theme(page)

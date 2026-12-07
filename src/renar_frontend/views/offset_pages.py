@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:14:53.061660
-Revised: 2026/11/30 22:14:53.061660
+Revised: 2026/12/07 17:22:56.256636
 
 Pages a server list by offset for the lazy list (views/lazy_list.py): hand
 ``pages.load_more`` to ``fill_chunked`` with the first page, and each scroll to
@@ -26,6 +26,7 @@ _log = logging.getLogger(__name__)
 class OffsetPages:
     """The pages after a first one of ``first_count`` entries."""
 
+    # Size reason: over the limits until BACKLOG B67 splits it.
     def __init__(
         self,
         fetch: Callable[[int], list[dict]],

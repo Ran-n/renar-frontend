@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.296307
-Revised: 2026/11/30 01:17:32.275405
+Revised: 2026/12/07 17:22:55.616087
 
 Which grade a share card's badge shows.
 
@@ -64,6 +64,7 @@ def pick_share_rating(
     own: int | None,
     aggregate: int | float | None,
     aggregate_source: str | None,
+    *,
     choice: RatingChoice,
 ) -> tuple[int | float | None, str | None]:
     """The (rating, source) pair for a card's badge: the viewer's own grade

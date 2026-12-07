@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/22 01:51:04.712250
-Revised: 2026/11/30 03:36:17.664414
+Revised: 2026/12/07 17:22:55.810339
 
 The sign-up consent checkbox for register_view(): "I'm 14 or older and I
 accept the Terms of Service and the Privacy Policy", with both names as
@@ -11,8 +11,6 @@ links that open the pages in the browser. The minimum age is the Terms'
 every visit and is never saved in the sign-up draft, so every sign-up is a
 fresh consent; the server refuses an account without it.
 """
-# File-size reason: functions over the clean-code limits (`set_disabled` (bool flag `disabled`)) until the split
-# planned in BACKLOG.md B39 lands.
 
 import re
 from collections.abc import Callable

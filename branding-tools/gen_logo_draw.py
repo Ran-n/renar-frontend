@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:41:57.117605
-Revised: 2026/12/02 15:12:42.767640
+Revised: 2026/12/07 16:22:36.018237
 
 Generates a "hand-drawn" reveal of the Renar spiral mark: the two orbit
 rings are on screen from frame one, the central dot pops in, then the line
@@ -56,7 +56,8 @@ TOTAL_S = DRAW_START_S + DRAW_S + HOLD_S
 FRAMES = round(FPS * TOTAL_S)
 
 
-def render_frame(size, mark_rgba, ring_rgba, dot_rgba, bg_rgba, t):
+# Size reason: over the limits until BACKLOG B67 splits it.
+def render_frame(size, mark_rgba, ring_rgba, dot_rgba, bg_rgba, t):  # noqa: PLR0914, PLR0915 until BACKLOG B67 splits it
     S = size * SS
     geom = build_geometry(S, **STANDARD)
     centerline = list(reversed(geom["centerline"]))  # dot (index 0) -> outer tip
@@ -139,6 +140,7 @@ def render_frame(size, mark_rgba, ring_rgba, dot_rgba, bg_rgba, t):
     return composited.resize((size, size), Image.LANCZOS)
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def render_frames(frames_dir, mark, ring, dot, bg):
     for i in range(FRAMES):
         t = TOTAL_S * (i / FRAMES)

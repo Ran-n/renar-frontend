@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/12/01 11:00:37.611597
+Revised: 2026/12/07 17:22:57.464418
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -78,7 +78,8 @@ _log = logging.getLogger(__name__)
 _CREATOR_ROLE = "Created by"
 
 
-def title_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B36 splits it.
+def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
     _ = tr(page)
     ctx: dict = page.session.store.get("title_ctx") or {}
     back_route: str = ctx.get("back", "/library")
@@ -391,7 +392,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         page.navigate("/episode")
 
-    def build_episodes(*, initial: bool = False):
+    # Size reason: over the limits until BACKLOG B36 splits it.
+    def build_episodes(*, initial: bool = False):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
         episodes_section.controls = []
         if media_type() != "tv_show":
             return
@@ -607,7 +609,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 season_grades["completed"].discard(season_num)
             render_season_rate()
 
-        def share_season(e):
+        def share_season(e):  # noqa: PLR0914 until BACKLOG B36 splits it
             season_num = int(season_dd.value)
             info = next((s for s in seasons if s["season"] == season_num), None)
             if info is None:
@@ -683,7 +685,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             """The season on screen by now, not the one a write was started from."""
             load_season(int(season_dd.value))
 
-        def load_season_work(item, season_num: int, token: object):
+        # Size reason: over the limits until BACKLOG B36 splits it.
+        def load_season_work(item, season_num: int, token: object):  # noqa: C901, PLR0912, PLR0915 until BACKLOG B36 splits it
             try:
                 eps = api.tmdb_season(tmdb_id(), season_num, language=get_lang(page))
             except Exception as err:
@@ -726,7 +729,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 season_grades["ratings"] = {r["season"]: r["rating"] for r in watched_data.get("season_ratings") or []}
                 season_grades["completed"] = set(watched_data.get("completed_seasons") or [])
 
-            def episode_row(ep: dict) -> ft.Container:
+            # Size reason: over the limits until BACKLOG B36 splits it.
+            def episode_row(ep: dict) -> ft.Container:  # noqa: C901, PLR0915 until BACKLOG B36 splits it
                 key = (ep["season"], ep["episode"])
                 row_state = {"w": watched.get(key)}
 
@@ -759,7 +763,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     # changes need its own update; the page's covers the rest.
                     update_with_row(page, row_container)
 
-                def render():
+                # Size reason: over the limits until BACKLOG B36 splits it.
+                def render():  # noqa: PLR0915 until BACKLOG B36 splits it
                     w = row_state["w"]
                     rw = (w or {}).get("rewatch_count") or 0
                     unaired = w is None and is_future_episode(ep.get("air_date"))
@@ -819,7 +824,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                     number_badge.content.color = ft.Colors.PRIMARY if w else ft.Colors.ON_SURFACE_VARIANT
                     row_container.bgcolor = ft.Colors.with_opacity(0.05, ft.Colors.PRIMARY) if w else None
 
-                def mark_earlier_gap():
+                # Size reason: over the limits until BACKLOG B36 splits it.
+                def mark_earlier_gap():  # noqa: C901, PLR0915 until BACKLOG B36 splits it
                     # Offer to catch up any unwatched episodes before this
                     # one — within the currently loaded season, and in every
                     # earlier season too (fetched fresh here since only the
@@ -835,7 +841,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
                     earlier_gap: dict[int, list[int]] = {}
                     unreadable: list[int] = []
-                    if ep["season"] > 1:
+                    if ep["season"] > 1:  # noqa: PLR1702 until BACKLOG B36 splits it
                         with ThreadPoolExecutor(max_workers=4) as pool:
                             futures = {
                                 s: pool.submit(api.tmdb_season, tmdb_id(), s, get_lang(page))
@@ -960,7 +966,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
                     open_unmark_later_dialog(page, len(later), on_confirm)
 
-                def toggle(e):
+                # Size reason: over the limits until BACKLOG B36 splits it.
+                def toggle(e):  # noqa: PLR0915 until BACKLOG B36 splits it
                     w = row_state["w"]
                     rw = (w or {}).get("rewatch_count") or 0
 
@@ -1292,7 +1299,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
                 )
                 open_confirm_dialog(page, words, lambda: mark_whole_show(False))
 
-            def mark_whole_show(watched_value: bool):
+            # Size reason: over the limits until BACKLOG B36 splits it.
+            def mark_whole_show(watched_value: bool):  # noqa: PLR0915 until BACKLOG B36 splits it
                 seasons_now = state["details"].get("seasons") or []
                 failed_seasons: list[int] = []
 
@@ -1424,7 +1432,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
         src = (state["item"] or state["catalog"]).get("poster_url") or state["details"].get("poster_url")
         open_zoom_dialog(page, api, src, 430, size="w780")
 
-    def build():
+    # Size reason: over the limits until BACKLOG B36 splits it.
+    def build():  # noqa: C901, PLR0912, PLR0914, PLR0915 until BACKLOG B36 splits it
         item, cat, details = state["item"], state["catalog"], state["details"]
         source = item or cat
         title_text.value = display_title()
@@ -1918,7 +1927,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
 
     # ---------- load ----------
 
-    def load():
+    # Size reason: over the limits until BACKLOG B36 splits it.
+    def load():  # noqa: C901, PLR0915 until BACKLOG B36 splits it
         try:
             if ctx.get("item_id"):
                 state["item"] = api.get_media(ctx["item_id"])
@@ -1949,7 +1959,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:
             fetches["details"] = lambda: api.tmdb_details(media_type(), tmdb_id(), language=get_lang(page))
             fetches["credits"] = lambda: api.tmdb_credits(media_type(), tmdb_id())
         failed: set[str] = set()
-        with ThreadPoolExecutor(max_workers=len(fetches)) as pool:
+        with ThreadPoolExecutor(max_workers=len(fetches)) as pool:  # noqa: PLR1702 until BACKLOG B36 splits it
             futures = {key: pool.submit(fn) for key, fn in fetches.items()}
             for key, future in futures.items():
                 try:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/11/30 06:54:12.804252
+Revised: 2026/12/07 16:22:46.738127
 
 Tests for views/home/explore_view.py.
 
@@ -204,6 +204,7 @@ class TestExploreViewResultCard:
 
         captured: dict = {}
 
+        # Size reason: over the limits until BACKLOG B63 splits it.
         def fake_fill_chunked(pg, column, items, tile_fn, **kwargs):
             captured["tile_fn"] = tile_fn
             captured["items"] = items
@@ -229,6 +230,7 @@ class TestExploreViewResultCard:
 
         captured: dict = {}
 
+        # Size reason: over the limits until BACKLOG B63 splits it.
         def fake_fill_chunked(pg, column, items, tile_fn, **kwargs):
             captured["tile_fn"] = tile_fn
 
@@ -239,7 +241,7 @@ class TestExploreViewResultCard:
             card = captured["tile_fn"](make_result())
             assert isinstance(card, ft.Container)
 
-    def test_add_button_is_disabled_for_already_added_item(self):
+    def test_add_button_is_disabled_for_already_added_item(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         api = MagicMock(spec=ApiClient)
         api.user_id = 1
         result = make_result(tmdb_id=949, media_type="film")
@@ -250,6 +252,7 @@ class TestExploreViewResultCard:
 
         captured: dict = {}
 
+        # Size reason: over the limits until BACKLOG B63 splits it.
         def fake_fill_chunked(pg, column, items, tile_fn, **kwargs):
             captured["tile_fn"] = tile_fn
 
@@ -430,7 +433,8 @@ class TestSearchCallbacks:
 # ---------------------------------------------------------------------------
 
 
-def _trigger_load(media_type_index=1, results=None, ratings=None, error=None, feed="trending"):
+# Size reason: over the limits until BACKLOG B63 splits it.
+def _trigger_load(media_type_index=1, results=None, ratings=None, error=None, feed="trending"):  # noqa: PLR0915 until BACKLOG B63 splits it
     from unittest.mock import patch as _patch
 
     api = MagicMock(spec=ApiClient)
@@ -692,7 +696,7 @@ class TestAddItemCallbacks:
         add_btn.on_click(SimpleNamespace())
         assert add_btn.disabled
 
-    def test_api_error_re_enables_button(self):
+    def test_api_error_re_enables_button(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         from unittest.mock import patch as _patch
 
         api = MagicMock(spec=ApiClient)
@@ -757,7 +761,7 @@ class TestAddItemCallbacks:
 
 
 class TestOpenCatalog:
-    def test_card_click_navigates_to_title(self):
+    def test_card_click_navigates_to_title(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         from unittest.mock import patch as _patch
 
         session_store = {}
@@ -1131,7 +1135,7 @@ class TestAlreadyAddedCard:
 
 
 class TestSecondLoadCoverage:
-    def test_second_load_with_library_keys_cached(self):
+    def test_second_load_with_library_keys_cached(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         from unittest.mock import patch as _patch
 
         api = MagicMock(spec=ApiClient)
@@ -1166,7 +1170,7 @@ class TestSecondLoadCoverage:
         loading = view.controls[2].controls[1]
         assert not loading.visible  # 470-471: else branch executed
 
-    def test_second_load_with_api_error_no_key_thread(self):
+    def test_second_load_with_api_error_no_key_thread(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         from unittest.mock import patch as _patch
 
         api = MagicMock(spec=ApiClient)
@@ -1201,7 +1205,7 @@ class TestSecondLoadCoverage:
         # 426->428 branch: key_load_thread=None (already loaded) → no join
         assert len(dialogs) > 0  # snackbar shown
 
-    def test_second_load_with_connection_error_no_key_thread(self):
+    def test_second_load_with_connection_error_no_key_thread(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         from unittest.mock import patch as _patch
 
         api = MagicMock(spec=ApiClient)

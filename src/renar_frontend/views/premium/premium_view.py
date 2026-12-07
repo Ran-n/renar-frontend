@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/10 18:25:42.810938
-Revised: 2026/11/30 08:43:38.644757
+Revised: 2026/12/07 17:22:56.287469
 
 Premium settings: subscription status, live style preview, the ring/name
 color pickers (palette comes from the server) and the verified-badge
@@ -11,8 +11,6 @@ request flow.
 Free accounts see everything, dimmed and locked — the backend enforces the
 gate; this page just mirrors it and explains what premium unlocks.
 """
-# File-size reason: functions over the clean-code limits (`premium_view`, `fill`, `color_picker`, `swatch`,
-# `set_bg_status` (bool flags)) until the split planned in BACKLOG.md B62 lands.
 
 import base64
 import logging
@@ -41,7 +39,8 @@ BACKGROUND_ASPECT = 1280 / 480  # matches BACKGROUND_MAX in the backend's auth r
 _log = logging.getLogger(__name__)
 
 
-def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B62 splits it.
+def premium_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B62 splits it
     _ = tr(page)
     content = ft.Column(
         scroll=ft.ScrollMode.AUTO,
@@ -90,6 +89,7 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
             padding=14,
         )
 
+    # Size reason: over the limits until BACKLOG B62 splits it.
     def swatch(color: str | None, selected: bool, on_pick, enabled: bool) -> ft.Container:
         inner = None if color else ft.Icon(ft.Icons.BLOCK, size=16, color=ft.Colors.ON_SURFACE_VARIANT)
         return ft.Container(
@@ -104,6 +104,7 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
             ink=enabled,
         )
 
+    # Size reason: over the limits until BACKLOG B62 splits it.
     def color_picker(label: str, palette: list[str], current: str | None, on_pick, enabled: bool) -> ft.Column:
         return ft.Column(
             [
@@ -119,7 +120,8 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
             spacing=6,
         )
 
-    def fill(user: dict, palette: list[str]):
+    # Size reason: over the limits until BACKLOG B62 splits it.
+    def fill(user: dict, palette: list[str]):  # noqa: PLR0914, PLR0915 until BACKLOG B62 splits it
         premium = bool(user.get("is_premium"))
         bg_status.value = ""  # clear any upload status from a previous interaction
 
@@ -359,7 +361,7 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:
             ft.Text(
                 _(
                     # the msgid is a translation key in every locale — keep it whole
-                    "Verification is a Premium add-on for public figures: opt in and your badge upgrades from Premium to Verified."  # noqa: E501
+                    "Verification is a Premium add-on for public figures: opt in and your badge upgrades from Premium to Verified."  # noqa: E501 until BACKLOG B62 splits it
                 ),
                 size=12,
                 color=ft.Colors.ON_SURFACE_VARIANT,

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/23 00:00:00.000000
-Revised: 2026/12/02 15:12:42.932008
+Revised: 2026/12/07 16:22:36.207108
 
 Generates the pulsating-mark loading indicator as a packed frame sequence
 (same format gen_logo_spin_frames/gen_logo_draw_frames pack — see
@@ -29,6 +29,7 @@ FRAME_DURATION_MS = 75  # 24 * 75ms = 1.8s per breath, looped forever by the pla
 AMPLITUDE = 0.08  # peak growth at the mid-breath, matching the CSS mockup's scale(1.08)
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def pack_frames(path, mark, ring, dot):
     with open(path, "wb") as f:
         f.write(struct.pack(">H", FRAMES))

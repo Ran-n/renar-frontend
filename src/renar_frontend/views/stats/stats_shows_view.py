@@ -2,12 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:59.189700
-Revised: 2026/11/30 03:36:26.980185
+Revised: 2026/12/07 17:22:56.915449
 
 Stats detail: full most-watched shows ranking.
 """
-# File-size reason: functions over the clean-code limits (`stats_shows_view`, `fill`) until the split planned in
-# BACKLOG.md B60 lands.
 
 import flet as ft
 
@@ -19,6 +17,7 @@ from views.stats.stats_shared import format_watch_time, load_stats, stats_conten
 from views.ui import back_button, loading_row, poster_image
 
 
+# Size reason: over the limits until BACKLOG B60 splits it.
 def stats_shows_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     content = stats_content_column()
@@ -26,6 +25,7 @@ def stats_shows_view(page: ft.Page, api: ApiClient) -> ft.View:
     def load():
         load_stats(page, api, content, fill)
 
+    # Size reason: over the limits until BACKLOG B60 splits it.
     def fill(s: dict | None):
         if s is None:
             content.controls.append(ft.Text(_("Could not load stats"), color=ft.Colors.ERROR))

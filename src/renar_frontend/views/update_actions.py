@@ -2,14 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/16 12:00:00.000000
-Revised: 2026/11/30 03:36:32.105979
+Revised: 2026/12/07 17:22:57.639699
 
 What an "Update" tap does and what the status line says, shared by the
 Profile "App version" tile and the bottom update banner, so both drive the
 same download and show the same progress (app_update.py holds the logic).
 """
-# File-size reason: functions over the clean-code limits (`on_download_done` (nesting 4)) until the split
-# planned in BACKLOG.md B62 lands.
 
 import logging
 from collections.abc import Callable
@@ -21,6 +19,7 @@ import app_update
 _log = logging.getLogger(__name__)
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 async def run_install(page: ft.Page, path, notify, _) -> None:
     """Hand a verified APK to Android's installer and report the outcome."""
     from flet_apk_installer import ApkInstaller
@@ -37,6 +36,7 @@ async def run_install(page: ft.Page, path, notify, _) -> None:
         notify(_("Couldn't start the installer."), error=True)
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def update_tap_handler(page: ft.Page, ctl: app_update.UpdateController, notify, _) -> Callable:
     """on_click for an Update button: install a verified download, or start
     downloading and install once it is verified."""

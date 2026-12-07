@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:34:24.469461
-Revised: 2026/11/30 08:43:53.299762
+Revised: 2026/12/07 16:22:44.555618
 
 E2E coverage for the "Export your data" flow, driving the real Flet web
 renderer with Playwright the same way test_e2e_journey.py does
@@ -46,6 +46,7 @@ from .conftest import TEST_PASSWORD, register_and_login
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")

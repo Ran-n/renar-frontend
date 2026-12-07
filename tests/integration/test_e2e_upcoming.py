@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:18:15.740842
-Revised: 2026/09/05 16:18:15.740842
+Revised: 2026/12/07 16:22:45.650219
 
 E2E coverage for the Upcoming view (countdown tiers + media-type filter),
 driving the real Flet web renderer with Playwright the same way
@@ -51,6 +51,7 @@ CARD_BG = (60, 56, 54)  # SURFACE_CONTAINER_HIGHEST — tile background when an 
 EMPTY_BG = (23, 19, 11)  # page background showing through the empty state (no card there)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")

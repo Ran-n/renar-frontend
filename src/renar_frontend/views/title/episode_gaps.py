@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.762608
-Revised: 2026/11/30 08:43:45.283284
+Revised: 2026/12/07 17:22:57.027204
 
 The two catch-up offers after a watch change: marking the unwatched episodes before one just marked (in this season and
 every earlier one), and unmarking the watched episodes after one just unmarked. Both act through the server and then
@@ -89,6 +89,7 @@ def _earlier_season_gaps(screen: ScreenPort, here_season: int) -> tuple[dict[int
     return earlier, unreadable
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def _earlier_confirm(screen: ScreenPort, here: Position, current_gap: list, earlier_gap: dict):
     _ = tr(screen.page)
 
@@ -118,6 +119,7 @@ def _earlier_confirm(screen: ScreenPort, here: Position, current_gap: list, earl
     return on_confirm
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def _mark_earlier_on_server(
     screen: ScreenPort, here: Position, current_gap: list, earlier_gap: dict[int, list[int]]
 ) -> list[int]:

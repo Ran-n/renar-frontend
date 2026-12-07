@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:16:18.240307
-Revised: 2026/12/02 14:36:54.909491
+Revised: 2026/12/07 17:22:55.150334
 
 ``uv run renar-sign``: makes and checks the release signatures the in-app
 updater trusts (minisign's format, see update_signature.py).
@@ -33,9 +33,9 @@ _APP_DIR = Path(__file__).resolve().parent
 if str(_APP_DIR) not in sys.path:
     sys.path.append(str(_APP_DIR))  # the app's modules import each other flat, as on the device
 
-import ed25519  # noqa: E402
-import update_signature  # noqa: E402
-from update_signature import ReleaseKey, SignatureError  # noqa: E402
+import ed25519  # noqa: E402 until BACKLOG B67 splits it
+import update_signature  # noqa: E402 until BACKLOG B67 splits it
+from update_signature import ReleaseKey, SignatureError  # noqa: E402 until BACKLOG B67 splits it
 
 _log = logging.getLogger(__name__)
 _CHUNK = 1 << 16
@@ -82,14 +82,14 @@ def parse_secret(text: str) -> bytes:
 
 def key_id(public: bytes) -> bytes:
     """minisign key id: the first 8 bytes of the BLAKE3 hash of the public key."""
-    import blake3  # noqa: PLC0415 -- dev-only dependency, never bundled in the app
+    import blake3  # dev-only dependency, never bundled in the app
 
     return blake3.blake3(public).digest()[: update_signature.KEY_ID_BYTES]
 
 
 def published_apk_name(version: str, abi: str) -> str:
     """The name the app downloads an APK under, which its signature states."""
-    import app_update  # noqa: PLC0415 -- pulls in httpx; only --publish needs it
+    import app_update  # pulls in httpx; only --publish needs it
 
     return app_update.apk_filename(version, abi)
 
@@ -100,7 +100,7 @@ def release_key(public: bytes) -> ReleaseKey:
 
 def file_hashes(path: Path) -> tuple[str, bytes]:
     """BLAKE3 (hex) and BLAKE2b-512 (bytes) of a file, in one pass."""
-    import blake3  # noqa: PLC0415 -- dev-only dependency, never bundled in the app
+    import blake3  # dev-only dependency, never bundled in the app
 
     b3, b2 = blake3.blake3(), update_signature.new_blake2b()
     with path.open("rb") as f:
@@ -124,6 +124,7 @@ def checkout_version(pyproject: Path = Path("pyproject.toml")) -> str:
         return tomllib.load(f)["project"]["version"]
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def signature_text(secret: bytes, asset: Path, version: str, name: str | None = None) -> str:
     """The ``.minisig`` text for ``asset``, stating ``version`` and its file name
     (``name`` when it is published under another one)."""

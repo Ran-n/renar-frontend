@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 00:30:00.000000
-Revised: 2026/11/30 01:17:32.642841
+Revised: 2026/12/07 17:22:55.647755
 
 Text for the share cards: the bundled Poppins weights, greedy word-wrap measured against the real glyphs, manual
 letter-spacing, and the dark-halo lines drawn over backdrop art.
@@ -66,7 +66,7 @@ class TextLook:
         return kwargs
 
 
-def _wrap_words(draw, words: list[str], font, fit: LineFit) -> tuple[list[str], int]:
+def _wrap_words(draw, words: list[str], font, *, fit: LineFit) -> tuple[list[str], int]:
     """Greedy word-wrap of `words` against the real glyph widths. Returns the lines and how many words were used."""
     lines: list[str] = []
     current = ""
@@ -84,21 +84,21 @@ def _wrap_words(draw, words: list[str], font, fit: LineFit) -> tuple[list[str], 
     return lines, i
 
 
-def _shorten_to(draw, text: str, font, max_width: int) -> str:
+def _shorten_to(draw, text: str, font, *, max_width: int) -> str:
     """`text` cut one character at a time until it fits `max_width`."""
     while draw.textlength(text, font=font) > max_width and len(text) > 1:
         text = text[:-1]
     return text
 
 
-def _shorten_with_ellipsis(draw, text: str, font, max_width: int) -> str:
+def _shorten_with_ellipsis(draw, text: str, font, *, max_width: int) -> str:
     """`text` cut back until it fits with a trailing "…" appended."""
     while draw.textlength(text + "…", font=font) > max_width and len(text) > 1:
         text = text[:-1]
     return text + "…"
 
 
-def _wrap(draw, text: str, font, fit: LineFit) -> list[str]:
+def _wrap(draw, text: str, font, *, fit: LineFit) -> list[str]:
     # Greedy word-wrap measured against the real font's glyph widths, not
     # textwrap's char-count approximation — that used an "M"-repeated
     # average (the widest common glyph) to guess chars-per-line, which
@@ -107,20 +107,20 @@ def _wrap(draw, text: str, font, fit: LineFit) -> list[str]:
     words = text.split()
     if not words:
         return [text]
-    lines, used = _wrap_words(draw, words, font, fit)
-    fitted = [_shorten_to(draw, line, font, fit.max_width) for line in lines[: fit.max_lines]]
+    lines, used = _wrap_words(draw, words, font, fit=fit)
+    fitted = [_shorten_to(draw, line, font, max_width=fit.max_width) for line in lines[: fit.max_lines]]
     if used < len(words) and fitted:
-        fitted[-1] = _shorten_with_ellipsis(draw, fitted[-1], font, fit.max_width)
+        fitted[-1] = _shorten_with_ellipsis(draw, fitted[-1], font, max_width=fit.max_width)
     return fitted
 
 
-def _tracked_width(draw, text: str, font, tracking: int) -> float:
+def _tracked_width(draw, text: str, font, *, tracking: int) -> float:
     if not text:
         return 0.0
     return sum(draw.textlength(ch, font=font) + tracking for ch in text) - tracking
 
 
-def _draw_tracked(draw, xy: tuple[float, float], text: str, look: TextLook) -> None:
+def _draw_tracked(draw, xy: tuple[float, float], text: str, *, look: TextLook) -> None:
     """Manual letter-spacing: Pillow has no native tracking, and a tight
     uppercase eyebrow label reads noticeably better with a little air
     between the letters than jammed at the font's own default advance."""
@@ -135,13 +135,13 @@ def _text_box(xy, text: str, look: TextLook) -> tuple[float, float, float, float
     return _measure_draw().textbbox(xy, text, font=look.font, anchor=look.anchor, stroke_width=look.stroke_width)
 
 
-def _halo_text(canvas, xy: tuple[float, float], text: str, look: TextLook) -> None:
+def _halo_text(canvas, xy: tuple[float, float], text: str, *, look: TextLook) -> None:
     """One line of text drawn with its own (possibly translucent) stroke."""
     box = _padded(_text_box(xy, text, look))
     _on_layer(canvas, box, lambda draw: draw.text(xy, text, **look.draw_kwargs()))
 
 
-def _draw_tracked_halo(canvas, xy: tuple[float, float], text: str, look: TextLook) -> None:
+def _draw_tracked_halo(canvas, xy: tuple[float, float], text: str, *, look: TextLook) -> None:
     """`_draw_tracked` with a dark stroke halo under each glyph — for
     tracked labels sitting directly on backdrop art with no panel behind
     them to guarantee contrast."""

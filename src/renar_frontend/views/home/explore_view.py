@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/11/30 01:17:35.587751
+Revised: 2026/12/07 17:22:55.978680
 
 Explore view: trending/popular films & shows (TMDB), one-tap add.
 """
@@ -65,7 +65,8 @@ async def load_explore_filters(api: ApiClient) -> tuple[str | None, str | None]:
     return media_type, feed
 
 
-def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B38 splits it.
+def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B38 splits it
     _ = tr(page)
     # a search started from Library (via the "Search Explore" prompt) arrives
     # here with a pending query and type filter to pick up where it left off;
@@ -171,7 +172,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
         title = (r.get("title") or "").strip().lower()
         return (mt, "title", title)
 
-    def add_item(r: dict, btn: ft.IconButton | None = None):
+    def add_item(r: dict, btn: ft.IconButton | None = None):  # noqa: PLR0915 until BACKLOG B38 splits it
         media_type = r.get("media_type", state["media_type"])
         payload = {
             "media_type": media_type,
@@ -215,6 +216,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
                 btn.disabled = False
                 update_with_row(page, btn)
 
+    # Size reason: over the limits until BACKLOG B38 splits it.
     def result_card(r: dict) -> ft.Container:
         poster = poster_image(
             api,
@@ -366,7 +368,8 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:
     # without this a slow stale response would repaint over a newer one
     latest = {"token": None}
 
-    def load():
+    # Size reason: over the limits until BACKLOG B38 splits it.
+    def load():  # noqa: C901, PLR0912, PLR0914, PLR0915 until BACKLOG B38 splits it
         token = latest["token"] = object()
         key = cache_key()
         searched_type = state["media_type"]

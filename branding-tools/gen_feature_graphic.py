@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/09
-Revised: 2026/12/02 15:12:42.608564
+Revised: 2026/12/07 16:22:35.816647
 
 Renders the 1024x500 Play Console feature graphic from the app's own
 spiral mark and brand palette (see about_view.py's _SLATE_INK/_PATINA/
@@ -29,7 +29,7 @@ def font(name: str, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(ASSETS / "fonts" / name), size)
 
 
-def main() -> None:
+def main() -> None:  # noqa: PLR0914 until BACKLOG B67 splits it
     img = Image.new("RGB", (W, H), BG)
     draw = ImageDraw.Draw(img)
 

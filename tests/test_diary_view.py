@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.925444
-Revised: 2026/12/01 11:00:37.856903
+Revised: 2026/12/07 16:22:46.498122
 
 Unit tests for views/stats/diary_view.py — the watch log: day headers, row
 content, opening an entry, the type and date filters with their
@@ -10,6 +10,8 @@ persistence, paging on scroll, and the empty and error states. Fake Page
 (synchronous run_thread/run_task, lazy_list's _commit applied inline) and a
 MagicMock ApiClient; SharedPreferences is an in-memory stand-in.
 """
+
+# File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -392,6 +394,7 @@ class TestFilters:
         _view, api, _page = build()
         assert (api.diary.call_args.args[0].kind, api.diary.call_args.args[0].since) == (None, None)
 
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def _pick(self, view, page, index: int, day):
         date_controls(view)[index].on_click(None)
         picker = page.dialogs[-1]

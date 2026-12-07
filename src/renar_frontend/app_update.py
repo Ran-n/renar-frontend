@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:53.996038
-Revised: 2026/12/01 00:50:52.885747
+Revised: 2026/12/07 17:22:54.838738
 
 In-app updates for sideloaded Android builds (no Flet controls here, so all of
 it is unit testable; the Profile tile and the startup SnackBar render what
@@ -351,6 +351,7 @@ def update_supported(platform: str, channel: str) -> bool:
 _controller: UpdateController | None = None
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def init_controller(api, cache_dir: Path, current_version: str, machine: str | None = None) -> UpdateController | None:
     """The run's controller; None (and a WARNING) on an unknown ABI.
 

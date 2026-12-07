@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 21:43:47.125358
-Revised: 2026/12/01 10:32:40.781446
+Revised: 2026/12/07 17:22:57.286552
 
 Per-rewatch rating history dialog.
 
@@ -14,8 +14,6 @@ Reuses open_rating_dialog for the per-row rating gauge so the gauge UI stays
 DRY; mirrors open_rewatch_history_dialog's list/refresh/error pattern for
 consistency.
 """
-# File-size reason: functions over the clean-code limits (`open_rating_history_dialog` (7 params)) until the
-# split planned in BACKLOG.md B36 lands.
 
 import flet as ft
 
@@ -26,6 +24,7 @@ from views.title.watch_date import event_date_control
 from views.title.watch_events_dialog import WatchEventsDialog, WatchScope, redate_handler
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def open_rating_history_dialog(
     page: ft.Page,
     api,
@@ -62,6 +61,7 @@ def open_rating_history_dialog(
     dialog.open(_("Rating history"), 300)
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def _rating_row(page: ft.Page, event: dict, on_rated, date_control: ft.Control) -> ft.Row:
     _ = tr(page)
     when = format_moment(event["watched_at"], _, event.get("utc_offset_minutes"))

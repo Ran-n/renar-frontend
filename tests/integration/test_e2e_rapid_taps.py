@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/10 22:39:04.220771
-Revised: 2026/11/10 22:39:12.431092
+Revised: 2026/12/07 16:22:45.244983
 
 Rapid-tap smoke test: tapping between tabs faster than their screens load
 must leave the app working.
@@ -27,6 +27,7 @@ NAV_Y = 745
 TABS = {"/library": 128, "/explore": 384, "/upcoming": 640, "/stats": 896, "/profile": 1152}
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")

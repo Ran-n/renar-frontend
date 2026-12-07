@@ -2,13 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.642563
-Revised: 2026/11/30 22:16:17.630010
+Revised: 2026/12/07 17:22:56.629089
 
 Public profile of another user: info, follow button, their library, and
 an overflow menu to report or block them.
 """
-# File-size reason: functions over the clean-code limits (`user_profile_view`, `load`) until the split planned
-# in BACKLOG.md B37 lands.
 
 import logging
 
@@ -41,7 +39,8 @@ _log = logging.getLogger(__name__)
 _FALLBACK_ROUTE = "/social"
 
 
-def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B37 splits it.
+def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B37 splits it
     _ = tr(page)
     user_id = page.session.store.get("profile_user_id")
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=12)
@@ -111,6 +110,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:
             )
         )
 
+    # Size reason: over the limits until BACKLOG B37 splits it.
     def load():
         try:
             user = api.get_user(user_id)

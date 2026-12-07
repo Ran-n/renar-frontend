@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:45:15.694432
-Revised: 2026/12/02 11:01:06.884243
+Revised: 2026/12/07 16:22:44.786251
 
 E2E coverage for the language switcher (Profile > Language dialog), driving
 the real Flet web renderer with Playwright the same way test_e2e_journey.py
@@ -45,6 +45,7 @@ from .conftest import TEST_PASSWORD, register_and_login
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")
@@ -52,7 +53,7 @@ def _fill(page, x, y, text):
     page.keyboard.type(text)
 
 
-def test_picking_a_language_persists_to_backend(page, live_web, live_backend, api_client):
+def test_picking_a_language_persists_to_backend(page, live_web, live_backend, api_client):  # noqa: PLR0915 until BACKLOG B63 splits it
     """Picking "Español" in the Language dialog saves it as the account's
     language on the backend.
 

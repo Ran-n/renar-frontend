@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/11/30 06:54:17.475885
+Revised: 2026/12/07 16:22:47.873299
 
 Comprehensive tests for views/ui.py pushing branch coverage toward 90%+.
 Covers: image_file_picker callbacks, hex_color_field/hex_field_with_swatch
@@ -656,6 +656,7 @@ class TestImageFilePicker:
 
 
 class TestOpenAlternateImagePicker:
+    # Size reason: over the limits until BACKLOG B63 splits it.
     def _call(self, api, *, tmdb_alternates=None, apply_upload=None, clear_custom=None, current_url=None):
         page = fake_page()
         changed_items = []
@@ -740,7 +741,7 @@ class TestOpenAlternateImagePicker:
         column = dialog.content.controls[0]
         assert isinstance(column, ft.Column)
 
-    def test_choose_tmdb_tile_tap_triggers_on_changed(self):
+    def test_choose_tmdb_tile_tap_triggers_on_changed(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         api = make_api()
         api.me.return_value = {"is_premium": True}
         api.poster_src.return_value = "http://cdn/img.jpg"
@@ -959,7 +960,8 @@ class TestOpenAlternateImagePickerRemainingBranches:
         detector.on_tap(None)
         assert len(changed) == 1
 
-    def test_upload_bytes_triggers_apply_upload(self):
+    # Size reason: over the limits until BACKLOG B63 splits it.
+    def test_upload_bytes_triggers_apply_upload(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         api = make_api()
         api.me.return_value = {"is_premium": True}
         upload_calls = []
@@ -978,6 +980,7 @@ class TestOpenAlternateImagePickerRemainingBranches:
             with patch("views.ui.image_file_picker") as mock_ifp:
                 on_bytes_holder = {}
 
+                # Size reason: over the limits until BACKLOG B63 splits it.
                 def fake_ifp(pg, on_bytes, set_status, tr_fn):
                     on_bytes_holder["fn"] = on_bytes
 

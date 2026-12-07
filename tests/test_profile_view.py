@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.866443
-Revised: 2026/11/30 07:03:07.340755
+Revised: 2026/12/07 16:22:47.248729
 
 Unit tests for views/profile/profile_view.py.
 Tests the _count_col pure helper directly, and the full view-construction
@@ -45,6 +45,7 @@ def fake_page() -> SimpleNamespace:
     return page
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def make_api(user=None, stats=None, social=None, server=None, me_error=None) -> MagicMock:
     api = MagicMock(spec=ApiClient)
     api.cache_get.return_value = None

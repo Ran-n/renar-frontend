@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/02 21:21:33.835185
+Revised: 2026/12/07 17:22:55.120858
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -566,7 +566,8 @@ def _theme_session(api: ApiClient, route: str | None) -> Session:
     return Session.ONBOARDING if route == "/welcome" else Session.SIGNED_IN
 
 
-async def main(page: ft.Page):
+# Size reason: over the limits until BACKLOG B41 splits it.
+async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41 splits it
     page.title = "Renar"
 
     # Log anything that holds the UI loop long enough to be felt as a freeze.
@@ -703,7 +704,7 @@ async def main(page: ft.Page):
 
     exit_guard = ExitGuard(page)
 
-    def route_change(e: ft.RouteChangeEvent):
+    def route_change(e: ft.RouteChangeEvent):  # noqa: PLR0915 until BACKLOG B41 splits it
         route = page.route
         # before building, so the new screen is built in the right theme —
         # signed-out screens and the welcome tour follow the OS light/dark (see themes.py)

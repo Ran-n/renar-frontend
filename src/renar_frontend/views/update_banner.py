@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/16 12:00:00.000000
-Revised: 2026/11/30 03:36:32.465246
+Revised: 2026/12/07 17:22:57.667079
 
 Bottom update banner, shown at start when a newer APK is published. Unlike a
 SnackBar it stays until closed with its ✕: tapping Update downloads in place
@@ -10,8 +10,6 @@ and the banner shows the progress the Profile tile shows ("Downloading…
 42%"), then hands the verified APK to Android's installer. It lives in
 page.overlay, so it stays put while the user moves between screens.
 """
-# File-size reason: functions over the clean-code limits (`show_update_banner`) until the split planned in
-# BACKLOG.md B62 lands.
 
 from collections.abc import Callable
 
@@ -28,7 +26,8 @@ SIDE_MARGIN = 12
 BOTTOM_OFFSET = SIDE_MARGIN
 
 
-def show_update_banner(page: ft.Page, notify, _, on_dismiss: Callable[[str], None]) -> ft.Container | None:
+# Size reason: over the limits until BACKLOG B67 splits it.
+def show_update_banner(page: ft.Page, notify, _, on_dismiss: Callable[[str], None]) -> ft.Container | None:  # noqa: PLR0914, PLR0915 until BACKLOG B67 splits it
     """Add the banner to page.overlay; `on_dismiss(version)` runs when its ✕
     is tapped. None when there is no controller or no newer release."""
     ctl = app_update.controller()

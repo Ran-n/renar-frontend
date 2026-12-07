@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:32:18.464416
-Revised: 2026/12/02 15:12:42.822599
+Revised: 2026/12/07 16:22:36.080293
 
 Packs the self-drawing reveal (see gen_logo_draw.py) into the frame-sequence
 format `branding._load_frames()` reads (`logo_draw_frames_{dark,light}.bin`) —
@@ -34,6 +34,7 @@ SIZE = 384
 STEP_S = 1 / FPS
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def pack_frames(path, mark, ring, dot, bg):
     import io
 

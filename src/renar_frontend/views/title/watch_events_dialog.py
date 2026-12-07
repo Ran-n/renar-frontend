@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.439340
-Revised: 2026/12/01 10:32:40.700052
+Revised: 2026/12/07 17:22:57.520334
 
 The dialog that lists one title's (or episode's) watch-throughs, shared by the
 rewatch history and the rating history: it opens at once with a spinner, loads
@@ -33,6 +33,7 @@ class WatchScope:
 
 
 class WatchEventsDialog:
+    # Size reason: over the limits until BACKLOG B36 splits it.
     def __init__(self, page: ft.Page, api: ApiClient, scope: WatchScope, on_changed: Callable[[dict], None]):
         self._page = page
         self._api = api
@@ -110,6 +111,7 @@ class WatchEventsDialog:
         return ft.Text(text, size=13, color=ft.Colors.ON_SURFACE_VARIANT)
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def redate_handler(dialog: WatchEventsDialog, api: ApiClient, item_id: int, event: dict) -> Callable[[datetime], None]:
     """What a history row's date pencil does with the moment picked: the
     dialog saves it, one change at a time, and reloads."""

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/11/30 08:43:36.358879
+Revised: 2026/12/07 17:22:56.042607
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -86,6 +86,7 @@ def next_episode_label(item: dict, style: str, page: ft.Page) -> str | None:
     return format_episode_label(style, season, episode, page)
 
 
+# Size reason: over the limits until BACKLOG B38 splits it.
 def _ring_badge(season_progress, show_progress, season_color, series_color, size: int, track_color: str, backed: bool):
     """Two concentric ProgressRings: outer = series (whole-show) progress,
     inner = season progress.
@@ -173,6 +174,7 @@ def _ring_badge(season_progress, show_progress, season_color, series_color, size
     )
 
 
+# Size reason: over the limits until BACKLOG B38 splits it.
 def _capsule_bar(season_progress, show_progress, season_color, series_color, height: int, track_color: str):
     """One rounded pill made of two half-height bands stacked with no gap —
     not one bar overlaid on another.
@@ -235,6 +237,7 @@ def _chip(text: str, color: str) -> ft.Container:
     )
 
 
+# Size reason: over the limits until BACKLOG B38 splits it.
 def _percent_chips(season_progress, show_progress, season_color, series_color):
     chips = []
     if season_progress is not None:
@@ -244,6 +247,7 @@ def _percent_chips(season_progress, show_progress, season_color, series_color):
     return ft.Row(chips, spacing=6) if chips else None
 
 
+# Size reason: over the limits until BACKLOG B38 splits it.
 def progress_control(style: str, season_progress, show_progress, season_color: str, series_color: str, *, context: str):
     """Dispatches to the style the user picked (Profile → Home → Progress
     style). `context` is "hero" or "row" — controls sizing/backing so the
@@ -266,6 +270,7 @@ def progress_control(style: str, season_progress, show_progress, season_color: s
     )
 
 
+# Size reason: over the limits until BACKLOG B38 splits it.
 def render_hero_card(
     api: ApiClient,
     _,
@@ -464,6 +469,7 @@ def render_hero_card(
     return card
 
 
+# Size reason: over the limits until BACKLOG B38 splits it.
 def render_continuing_row(
     api: ApiClient,
     *,
@@ -572,7 +578,8 @@ def render_continuing_row(
     return row
 
 
-def home_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B38 splits it.
+def home_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B38 splits it
     _ = tr(page)
     notify = make_notifier(page)
     body = ft.Column(spacing=10, scroll=ft.ScrollMode.AUTO, expand=True)
@@ -720,6 +727,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         timer.daemon = True  # never holds the app open on quit
         timer.start()
 
+    # Size reason: over the limits until BACKLOG B38 splits it.
     def render(items: list[dict]) -> None:
         last_items[:] = items
         loaded[0] = True
@@ -819,7 +827,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:
         timer.start()
         return True
 
-    def refresh():
+    def refresh():  # noqa: PLR0915 until BACKLOG B38 splits it
         cached = api.cache_get("home")
         if cached is not None:
             hero_enabled[0], fresh_prefs, items = cached

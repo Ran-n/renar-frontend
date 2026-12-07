@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 21:55:39.931038
-Revised: 2026/11/30 23:08:36.135491
+Revised: 2026/12/07 16:22:43.995845
 
 The test servers' lifecycle: start a process with its output in a temp log,
 wait for it, and on every way out (a passing run, a failed start, an
@@ -166,6 +166,7 @@ def _run_step(step: Callable[[Server], None] | None, server: Server, what: str) 
         _log.warning("%s the test server failed", what, exc_info=True)
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 @contextlib.contextmanager
 def logged_server(args: list[str], cwd: Path, env: dict, hooks: Hooks) -> Iterator[Server]:
     """Start a server, wait with `hooks.ready`, yield it; then, however this

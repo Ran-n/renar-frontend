@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:59.517635
-Revised: 2026/11/30 03:36:25.487638
+Revised: 2026/12/07 17:22:56.803694
 
 Stats detail: full ranking / leaderboard standing.
 
@@ -11,8 +11,6 @@ more than total watch time — /stats/ranking/metrics tells us which
 leaderboards exist, and the tab strip below only appears once there's more
 than one to switch between.
 """
-# File-size reason: functions over the clean-code limits (`ranking_view`, `render_ranking`) until the split
-# planned in BACKLOG.md B60 lands.
 
 import logging
 
@@ -57,7 +55,8 @@ def _format_value(value: int, unit: str, _) -> str:
     return str(value)
 
 
-def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
+# Size reason: over the limits until BACKLOG B60 splits it.
+def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B60 splits it
     _ = tr(page)
     content = stats_content_column()
 
@@ -91,6 +90,7 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
         )
         page.update()
 
+    # Size reason: over the limits until BACKLOG B60 splits it.
     def render_ranking(metrics: list[dict], metric: str, r: dict):
         content.controls.clear()
         acc = accents(page)
@@ -150,7 +150,7 @@ def ranking_view(page: ft.Page, api: ApiClient) -> ft.View:
     async def load_saved_metric() -> None:
         page.run_thread(load, await load_ranking_metric(api))
 
-    def load(metric: str | None = None):
+    def load(metric: str | None = None):  # noqa: PLR0911 until BACKLOG B60 splits it
         token = latest["token"] = object()
         content.controls.clear()
         content.controls.append(loading_row(page))

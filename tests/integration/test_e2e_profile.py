@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/02 22:18:00.000000
-Revised: 2026/09/02 16:29:39.438990
+Revised: 2026/12/07 16:22:45.163021
 
 E2E coverage for the profile editing flow, driving the real Flet web renderer
 with Playwright the same way test_e2e_journey.py does (pixel-coordinate clicks
@@ -49,6 +49,7 @@ from .conftest import TEST_PASSWORD, register_and_login
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _fill(page, x, y, text):
     page.mouse.click(x, y)
     page.keyboard.press("Control+A")

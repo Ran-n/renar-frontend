@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/02 22:47:34.963177
-Revised: 2026/12/02 22:47:34.963177
+Revised: 2026/12/07 16:22:46.204626
 
 Tests for branding/boot_look.py: the app records whether its first screen follows the OS, for the phone's boot screen
 to paint the same look before Python runs (0.27.2 painted the dark default before a light sign-in screen), and the
@@ -34,6 +34,7 @@ class FakePage(SimpleNamespace):
     __hash__ = object.__hash__
 
 
+# Size reason: over the limits until BACKLOG B63 splits it.
 def _page(platform=ft.PagePlatform.ANDROID, web=False, brightness=ft.Brightness.LIGHT, chosen=False) -> FakePage:
     page = FakePage(platform=platform, web=web, platform_brightness=brightness, _renar_theme_chosen=chosen)
     page.tasks = []

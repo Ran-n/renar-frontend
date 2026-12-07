@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:45.077410
-Revised: 2026/11/30 08:44:02.064047
+Revised: 2026/12/07 16:22:46.658559
 
 Tests for the whole-show episode-grade share card: gathering the grades
 (views/title/episode_grid.py), drawing the grid (share_grid_card), sharing it
@@ -107,22 +107,22 @@ class TestLoadEpisodeGrid:
 
 class TestCellSize:
     def test_small_show_is_capped(self):
-        cell, gap = share_grid.grid_cell_size(3, 4, 1400, 800)
+        cell, gap = share_grid.grid_cell_size(3, 4, 1400, area_h=800)
         assert cell == share_grid._GRID_CELL_MAX
         assert gap == 12
 
     def test_tall_show_is_limited_by_its_rows(self):
-        cell, gap = share_grid.grid_cell_size(3, 8, 1400, 800)
+        cell, gap = share_grid.grid_cell_size(3, 8, 1400, area_h=800)
         assert (cell, gap) == (90, 11)
 
     def test_empty_grid(self):
-        assert share_grid.grid_cell_size(0, 0, 1400, 800) == (0, 0)
+        assert share_grid.grid_cell_size(0, 0, 1400, area_h=800) == (0, 0)
 
     @pytest.mark.property
     @given(columns=st.integers(1, 60), rows=st.integers(1, 60))
     def test_grid_always_fits_its_area(self, columns, rows):
         """Whatever the show's shape, the whole grid stays inside the area."""
-        cell, gap = share_grid.grid_cell_size(columns, rows, 1400, 800)
+        cell, gap = share_grid.grid_cell_size(columns, rows, 1400, area_h=800)
         assert 1 <= cell <= share_grid._GRID_CELL_MAX
         assert columns * cell + (columns - 1) * gap <= 1400
         assert rows * cell + (rows - 1) * gap <= 800
@@ -187,7 +187,7 @@ class TestBuildGridCard:
         assert path.name.startswith("grid-")
         assert img.size == (share_palette._CARD_W, share_palette._CARD_H)
 
-    def test_each_grade_lands_in_its_own_column_and_row(self, tmp_path):
+    def test_each_grade_lands_in_its_own_column_and_row(self, tmp_path):  # noqa: PLR0914 until BACKLOG B63 splits it
         """Season 1 is the first column, its episodes go down it; the cell
         of each (season, episode) has that grade's color."""
         seasons = [(1, [10, 72]), (2, [95])]
@@ -195,7 +195,7 @@ class TestBuildGridCard:
         margin, side_w, header_h = 80, 520, 54
         area_x, area_y = margin + side_w + 60, margin + header_h
         area_w = share_palette._CARD_W - margin - area_x
-        cell, gap = share_grid.grid_cell_size(2, 2, area_w, share_palette._CARD_H - margin - 150 - area_y)
+        cell, gap = share_grid.grid_cell_size(2, 2, area_w, area_h=share_palette._CARD_H - margin - 150 - area_y)
         x0 = area_x + (area_w - (2 * cell + gap)) // 2
 
         def at(column: int, row: int):

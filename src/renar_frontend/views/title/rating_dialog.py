@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 18:07:57.524679
-Revised: 2026/11/25 10:52:59.261884
+Revised: 2026/12/07 17:22:57.257690
 
 Shared 1-100 semicircle gauge rating dialog, used by the title and episode pages.
 """
@@ -14,6 +14,7 @@ from views.title.rating_widget import build_rating_gauge
 from views.ui import close_dialog
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def open_rating_dialog(page: ft.Page, title: str, current: int | None, on_save):
     _ = tr(page)
 

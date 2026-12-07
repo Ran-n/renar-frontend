@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 17:09:17.485598
-Revised: 2026/11/30 01:17:33.379717
+Revised: 2026/12/07 17:22:55.678289
 
 Keep the UI's event loop responsive, and say so when it isn't.
 
@@ -178,6 +178,7 @@ def _report(stall: Stall) -> None:
         _log.warning("could not write the stall log %s", path, exc_info=True)
 
 
+# Size reason: over the limits until BACKLOG B67 splits it.
 def _sample_until_answered(
     loop: asyncio.AbstractEventLoop, answered: threading.Event, loop_thread_id: int, sent: float
 ) -> tuple[list[str], int] | None:

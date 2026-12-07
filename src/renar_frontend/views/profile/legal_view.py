@@ -2,14 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/20 00:00:00.000000
-Revised: 2026/11/30 03:36:22.844750
+Revised: 2026/12/07 17:22:56.570953
 
 Legal view: third-party data attribution and links to our policies —
 split out of about_view.py so the brand story isn't sharing a screen
 with compliance boilerplate.
 """
-# File-size reason: functions over the clean-code limits (`legal_view`) until the split planned in BACKLOG.md
-# B37 lands.
 
 import base64
 import logging
@@ -55,6 +53,7 @@ def legal_url(page: ft.Page, url: str) -> str:
     return _SITE + lang + "/" + url.removeprefix(_SITE)
 
 
+# Size reason: over the limits until BACKLOG B37 splits it.
 def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
 

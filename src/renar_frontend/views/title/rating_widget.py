@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/03 00:00:00.000000
-Revised: 2026/11/30 01:17:43.756236
+Revised: 2026/12/07 17:22:57.314744
 
 Shared rating gauge controls: draggable semicircle gauge (input) and compact
 read-only arc badges (display).
@@ -52,12 +52,14 @@ def clamp_rating(value: int | float | None) -> int | None:
     return max(1, min(100, round(float(value))))
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def _arc_point(cx: float, cy: float, r: float, value: int) -> tuple[float, float]:
     """Canvas (x, y) for *value* (0–100) on the semicircle arc."""
     theta = math.pi * (1 - value / 100)
     return cx + r * math.cos(theta), cy - r * math.sin(theta)
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def _value_from_pointer(cx: float, cy: float, px: float, py: float) -> int:
     """Integer value 1–100 from a pointer position relative to the arc centre."""
     dx = px - cx
@@ -71,6 +73,7 @@ def _value_from_pointer(cx: float, cy: float, px: float, py: float) -> int:
     return max(1, min(100, raw))
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def _arc_shapes(
     cx: float,
     cy: float,
@@ -128,7 +131,8 @@ def _arc_shapes(
 # ---------------------------------------------------------------------------
 
 
-def build_rating_gauge(page: ft.Page, initial_value: int | None, on_change) -> ft.Control:
+# Size reason: over the limits until BACKLOG B36 splits it.
+def build_rating_gauge(page: ft.Page, initial_value: int | None, on_change) -> ft.Control:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
     """
     Draggable semicircle gauge for 1-100 rating input.
 
@@ -264,6 +268,7 @@ def build_rating_gauge(page: ft.Page, initial_value: int | None, on_change) -> f
 # ---------------------------------------------------------------------------
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def _source_icon(page: ft.Page, source: str, icon_size: float) -> ft.Control:
     """Small glyph identifying a rating source."""
     sz = icon_size
@@ -323,7 +328,8 @@ def _source_icon(page: ft.Page, source: str, icon_size: float) -> ft.Control:
     return ft.Container(width=sz, height=sz)
 
 
-def mini_arc_badge(
+# Size reason: over the limits until BACKLOG B36 splits it.
+def mini_arc_badge(  # noqa: PLR0914 until BACKLOG B36 splits it
     page: ft.Page,
     value: int | float | None,
     source: str | None = None,
@@ -606,6 +612,7 @@ _LABEL_BOX: float = 58.0
 _LABEL_RADIUS: float = 18.0
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def toolbar_icon_button(
     icon: ft.Control,
     icon_w: float,
@@ -661,6 +668,7 @@ def toolbar_icon_button(
     )
 
 
+# Size reason: over the limits until BACKLOG B36 splits it.
 def rating_icon_button(
     user_rating: int | None,
     on_click=None,

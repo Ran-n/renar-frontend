@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 02:41:09.226800
-Revised: 2026/12/07 16:22:44.322700
+Revised: 2026/12/08 14:54:10.165197
 
 E2E coverage for blocking a user from their comment and unblocking them
 from Profile → Blocked users, driving the real Flet web renderer with
@@ -89,6 +89,21 @@ def _open_blocked_users(page):
     page.wait_for_timeout(2000)
 
 
+def _blocked_names_settle(page, api_client, expected: list[str], *, timeout_ms: int = 10_000) -> list[str]:
+    """The blocked usernames once they equal ``expected``, or as they are at the deadline.
+
+    A fixed wait failed under load (a 43-minute ``-m ui`` run, 2026-12-08): the click had landed but the
+    request hadn't reached the server two seconds later. Polling keeps the test fast when the app is.
+    """
+    names: list[str] = []
+    for _ in range(timeout_ms // 250):
+        names = [u["username"] for u in api_client.blocked_users()]
+        if names == expected:
+            return names
+        page.wait_for_timeout(250)
+    return names
+
+
 def test_block_author_from_comment_then_unblock_from_profile(page, live_web, live_backend, api_client):  # noqa: PLR0915 until BACKLOG B63 splits it
     from api_client import ApiClient
 
@@ -116,17 +131,14 @@ def test_block_author_from_comment_then_unblock_from_profile(page, live_web, liv
         page.wait_for_timeout(1000)
         assert api_client.blocked_users() == [], "blocked before the confirmation dialog was answered"
         page.mouse.click(909, 448)  # Block, in the confirmation dialog
-        page.wait_for_timeout(2000)
-
-        assert [u["username"] for u in api_client.blocked_users()] == [other_name], "confirming didn't block the author"
+        blocked = _blocked_names_settle(page, api_client, [other_name])
+        assert blocked == [other_name], "confirming didn't block the author"
         assert visible_comments() == [], "the blocked author's comment is still served"
 
         # ---------- unblock from Profile → Blocked users ----------
         _open_blocked_users(page)
         page.mouse.click(1214, 98)  # Unblock on the only row
-        page.wait_for_timeout(2000)
-
-        assert api_client.blocked_users() == [], "the inline Unblock button didn't unblock"
+        assert _blocked_names_settle(page, api_client, []) == [], "the inline Unblock button didn't unblock"
         assert visible_comments() == [COMMENT_TEXT], "the comment didn't come back after unblocking"
     finally:
         # both throwaway accounts go, whatever happened above

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:16:18.451841
-Revised: 2026/11/30 22:16:18.451841
+Revised: 2026/12/08 21:40:50.283207
 
 The in-app updater offers and installs only releases signed with a release
 key: an unsigned, foreign or mismatched signature means no offer and a log
@@ -70,11 +70,11 @@ def test_unreadable_signature_text_is_not_offered(tmp_path, caplog):
 
 def test_a_download_that_is_not_the_signed_file_is_discarded(tmp_path, caplog):
     """The statement is genuine (for other bytes), the served bytes match the
-    announced size and SHA-256, but they are not what was signed."""
+    announced size and SHA-256, but they are not what was signed: UNSIGNED, not DAMAGED."""
     rel = release(**signature_fields(b"the bytes that were signed", "0.23.0", "arm64-v8a"))
     ctl = make(tmp_path, FakeApi(rel))
     ctl.check_now()
-    assert download_sync(ctl) is DownloadResult.DAMAGED
+    assert download_sync(ctl) is DownloadResult.UNSIGNED
     assert "not the signed release" in caplog.text
     assert not (tmp_path / "updates" / apk_filename("0.23.0", "arm64-v8a")).exists()
     assert ctl.snapshot().state is State.AVAILABLE

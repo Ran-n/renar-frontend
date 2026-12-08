@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/08 19:21:20.692009
++ Revised: 	2026/12/08 20:40:43.736629
 -->
 
 # Renar Frontend
@@ -80,9 +80,10 @@ uv sync --extra desktop
 cp .env.example .env   # adjust RENAR_FRONTEND_PORT / RENAR_API_URL
 ```
 
-`RENAR_BUILD_API_URL` is a separate setting for packaged builds (APK/IPA):
-`uv run build` stamps it into the app since packaged builds have no runtime
-`.env` — set it to your PC's LAN IP before building an APK for phone testing.
+`RENAR_BUILD_API_URL` is a separate setting for packaged builds (APK, Windows,
+Linux, macOS, iOS, web): `uv run build` stamps it into the app since packaged
+builds have no runtime `.env`. It must be an `https://` address; `uv run build`
+refuses any other, so a copy can never be built against a plain-http backend.
 
 `FLET_MAX_UPLOAD_SIZE` (bytes) caps what a browser can upload to `uv run web`
 (profile pictures, imports); keep it set on any public server.

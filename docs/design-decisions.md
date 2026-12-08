@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/08 19:13:41.172335
++ Revised: 	2026/12/08 20:40:43.701440
 -->
 
 # Design decisions
@@ -724,15 +724,19 @@ reach, including ones inside its own network. `RENAR_API_URL` sets it there.
 ### Built copies talk https only
 
 In every built copy (the APK, the Play bundle, the Windows, Linux and macOS
-downloads, the web build; `release_channels.py`), the hidden Server field
-refuses an address that isn't `https://` ("Use an https:// address") and
-hints at one, and a plain-http address saved by an older version is ignored
-at startup with a WARNING. Sign-in sends a password, so a copy people
-install must never send it unencrypted. Only a source checkout keeps plain
-http, and its hint, for a backend on the computer or the local network.
-`launcher.py` also refuses to build the store and phone releases (`apk`,
-`aab`) against a plain-http backend; a desktop build may still be made
-against one for local testing and keeps that baked-in address.
+downloads, the iOS builds, the web build; `release_channels.py`), the hidden
+Server field refuses an address that isn't `https://` ("Use an https://
+address") and hints at one, and a plain-http address saved by an older version
+is ignored at startup with a WARNING. The address baked in at build time is
+checked at startup too: a plain-http one raises an error instead of being used,
+and a plain-http `RENAR_API_URL` is logged at ERROR and ignored. Sign-in sends
+a password, so a copy people install must never send it unencrypted. Only a
+source checkout keeps plain http, and its hint, for a backend on the computer
+or the local network.
+`launcher.py` refuses to build any target (an unset target included) against a
+plain-http `RENAR_BUILD_API_URL`, before it stamps anything. This reverses the
+earlier exemption that let a desktop build keep a plain-http address for local
+testing: a copy built that way would have sent its users' passwords in the clear.
 
 ### Web uploads are size-limited
 
@@ -851,7 +855,7 @@ manifest's `<application>` tag, so the register screen's Turnstile WebView
 blocks cleartext WebView traffic by default since API 28, and the server
 field's hint invited typing a LAN `http://` address. Neither holds any more:
 every apk and aab build targets an https backend (`launcher.py`'s
-`_check_release_api_url`), and built copies refuse an `http://` server
+`_check_release_api_url`, now every target), and built copies refuse an `http://` server
 address and show an https hint (`release_channels.py`). So the permission
 only widened what the app may send in the clear. `_patch_android_manifest()`
 now removes it from a manifest an older build patched (`build/flutter` is

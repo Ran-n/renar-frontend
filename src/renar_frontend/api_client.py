@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/12/08 18:47:54.767799
+Revised: 2026/12/08 20:40:43.805523
 
 HTTP client for the Renar backend API.
 """
@@ -45,6 +45,7 @@ from api_params import (
     WatchPlaceKey,
 )
 from client_clock import UTC_OFFSET_HEADER, local_utc_offset_minutes
+from release_channels import server_address_allowed
 
 _log = logging.getLogger(__name__)
 
@@ -154,14 +155,32 @@ def configured_base_url() -> str:
     `RENAR_BUILD_API_URL` value `launcher.build()` freezes into
     `_api_url.py` at build time, falling back to DEFAULT_BASE_URL for
     source checkouts that were never built (`uv run app`/`uv run web`).
+
+    Raises RuntimeError when a built copy carries a plain-http address: no
+    build makes one, so such a stamp is broken and must not be used.
     """
     try:
         from _api_url import api_url
-
-        return api_url
     except ImportError:
         _log.debug("no _api_url.py stamp: using %s", DEFAULT_BASE_URL)
         return DEFAULT_BASE_URL
+    channel = build_channel()
+    if not server_address_allowed(api_url, channel):
+        _log.error("the baked-in backend address is not https, and a %s build talks https only", channel)
+        raise RuntimeError(f"this {channel} build has a plain-http backend address baked in; rebuild it with https")
+    return api_url
+
+
+def startup_base_url(env_url: str | None) -> str:
+    """The backend the app starts with: a `RENAR_API_URL` value when this build may use it, else the baked-in one.
+
+    A plain-http environment value is logged at ERROR and ignored in a built copy.
+    """
+    if env_url:
+        if server_address_allowed(env_url, build_channel()):
+            return env_url
+        _log.error("ignored RENAR_API_URL: a %s build talks https only", build_channel())
+    return configured_base_url()
 
 
 _TMDB_PREFIX = "https://image.tmdb.org/t/p/"

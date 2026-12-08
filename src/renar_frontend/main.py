@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/08 19:34:27.226650
+Revised: 2026/12/08 20:40:43.842632
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -100,9 +100,9 @@ from api_client import (
     ApiClient,
     ApiError,
     build_channel,
-    configured_base_url,
     frontend_version,
     log_api_failure,
+    startup_base_url,
     stop_fetch_pool,
     warm_tls,
 )
@@ -680,7 +680,7 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
     cache_dir = await _init_image_caches(page)
 
     # the web app runs in a server process, whose clock isn't the visitor's: it sends none
-    api = ApiClient(base_url=os.environ.get("RENAR_API_URL", configured_base_url()), sends_clock=not page.web)
+    api = ApiClient(base_url=startup_base_url(os.environ.get("RENAR_API_URL")), sends_clock=not page.web)
 
     await _apply_saved_server(api, page)
 

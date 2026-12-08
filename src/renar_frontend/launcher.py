@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/12/08 19:22:33.269118
+Revised: 2026/12/08 20:40:12.563783
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -34,7 +34,7 @@ from dotenv import find_dotenv, load_dotenv
 
 from renar_frontend.build_paths import files_with_name, leak_message, neutral_temp
 from renar_frontend.local_port import DEFAULT_PORT
-from renar_frontend.release_channels import RELEASE_CHANNELS
+from renar_frontend.release_channels import server_address_allowed
 from renar_frontend.release_sign import decrypt_signing_key, published_apk_name, signature_text, signing_key_problem
 
 _log = logging.getLogger(__name__)
@@ -164,20 +164,16 @@ def _build_api_url() -> str:
     return os.environ.get("RENAR_BUILD_API_URL", "http://127.0.0.1:8000")
 
 
-# Targets users install (release_channels.py): their build bakes in
-# RENAR_BUILD_API_URL, so an unset (localhost) or plain-http address would ship
-# a release that can't reach the real backend, or that sends sign-in traffic
-# unencrypted.
-_RELEASE_TARGETS = RELEASE_CHANNELS
-
-
+# Every build (release_channels.py) bakes in RENAR_BUILD_API_URL and talks to
+# it only over https, so an unset (localhost) or plain-http address would ship
+# a copy that can't reach the real backend, or that sends sign-in traffic
+# unencrypted. The check reads the value that _stamp_api_url() writes.
 def _check_release_api_url(target_platform: str | None) -> None:
-    if target_platform not in _RELEASE_TARGETS:
-        return
-    url = os.environ.get("RENAR_BUILD_API_URL", "")
-    if not url.startswith("https://"):
+    url = _build_api_url()
+    channel = target_platform or "unknown"
+    if not server_address_allowed(url, channel):
         raise SystemExit(
-            f"`{target_platform}` release builds need RENAR_BUILD_API_URL set to an https:// backend address "
+            f"`{channel}` builds need RENAR_BUILD_API_URL set to an https:// backend address "
             f"(it is frozen into the app); got {url!r}"
         )
 
@@ -1061,8 +1057,9 @@ def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None
             client.close()
 
 
-# Size reason: over the limits until BACKLOG B42 splits it.
 def build() -> None:
+    # refused before anything is stamped, and before the re-run below, so a refused build leaves no stamp behind
+    _check_release_api_url(_build_target(sys.argv[1:]))
     if platform.system() == "Windows" and os.environ.get("PYTHONUTF8") != "1":
         # flet build's console output includes Unicode status glyphs that crash on
         # Windows' default cp1252 console encoding. PYTHONUTF8 only takes effect at
@@ -1099,13 +1096,17 @@ def _remove_build_stamps() -> None:
         stamp.unlink(missing_ok=True)
 
 
-def _build() -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B42 splits it
+def _configure_build_logging() -> None:
     if not logging.getLogger().handlers:
         # So the launcher's own status lines (published/sent) reach the console.
         logging.basicConfig(level=logging.INFO, format="%(message)s")
     # httpx logs every request's URL, and Telegram's carries the bot token
     logging.getLogger("httpx").setLevel(logging.WARNING)
     load_dotenv(find_dotenv(usecwd=True))
+
+
+def _stamp_build_inputs() -> None:
+    """Stamp and clean the source tree so the flet build packages this checkout's state."""
     _clear_app_pycache()
     _stamp_app_version()
     _stamp_api_url()
@@ -1113,6 +1114,11 @@ def _build() -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B42 splits it
     _clear_package_hash()
     _stage_flutter_extensions()
     _stamp_boot_screen()
+
+
+def _build() -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B42 splits it
+    _configure_build_logging()
+    _stamp_build_inputs()
     raw_args = sys.argv[1:]
     skip_indices: set[int] = set()
     send_to_telegram, tg_message = _take_flag_message(raw_args, "--tg", skip_indices)
@@ -1140,7 +1146,6 @@ def _build() -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B42 splits it
     # Refuse bad flag combinations before the slow build, not after it.
     if send_to_telegram and target_platform != "apk":
         raise SystemExit("--tg is only supported for `uv run build apk`")
-    _check_release_api_url(target_platform)
     publish_credentials = _publish_credentials(target_platform, args) if publish else None
     _stamp_build_channel(target_platform)
     flutter_licenses_stamped = _stamp_licenses()

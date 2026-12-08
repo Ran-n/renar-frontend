@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/11/29 16:25:48.431929
+Revised: 2026/12/08 20:40:43.964827
 
 Launcher guards: a store release refuses to build without an https backend
 address (it is frozen into the app), a build folder that cannot be removed is
@@ -19,21 +19,41 @@ import renar_frontend.launcher as launcher_mod
 
 
 class TestReleaseApiUrl:
-    @pytest.mark.parametrize("target", ["windows", "linux", "web", None])
-    def test_non_store_targets_need_no_address(self, monkeypatch, target):
-        monkeypatch.delenv("RENAR_BUILD_API_URL", raising=False)
-        launcher_mod._check_release_api_url(target)
-
-    @pytest.mark.parametrize("target", ["apk", "aab"])
-    def test_a_store_release_with_an_https_address_passes(self, monkeypatch, target):
+    @pytest.mark.parametrize("target", ["apk", "aab", "ipa", "ios-simulator", "web", "windows", "macos", "linux", None])
+    def test_every_build_target_with_an_https_address_passes(self, monkeypatch, target):
         monkeypatch.setenv("RENAR_BUILD_API_URL", "https://api.renar.app")
         launcher_mod._check_release_api_url(target)
 
-    @pytest.mark.parametrize("address", ["", "http://api.renar.app", "api.renar.app"])
-    def test_a_store_release_refuses_anything_but_https(self, monkeypatch, address):
+    @pytest.mark.parametrize("target", ["apk", "windows", "linux", "web", None])
+    def test_an_unset_address_is_refused(self, monkeypatch, target):
+        monkeypatch.delenv("RENAR_BUILD_API_URL", raising=False)
+        with pytest.raises(SystemExit, match="need RENAR_BUILD_API_URL set to an https://"):
+            launcher_mod._check_release_api_url(target)
+
+    @pytest.mark.parametrize("target", ["windows", "linux", "macos", "web", "apk", None])
+    @pytest.mark.parametrize("address", ["http://api.renar.app", "http://127.0.0.1:8000", "api.renar.app", ""])
+    def test_a_build_refuses_anything_but_https(self, monkeypatch, target, address):
         monkeypatch.setenv("RENAR_BUILD_API_URL", address)
         with pytest.raises(SystemExit, match="need RENAR_BUILD_API_URL set to an https://"):
-            launcher_mod._check_release_api_url("apk")
+            launcher_mod._check_release_api_url(target)
+
+    def test_the_refusal_names_the_channel_and_the_address(self, monkeypatch):
+        monkeypatch.setenv("RENAR_BUILD_API_URL", "http://192.168.0.50:8000")
+        with pytest.raises(SystemExit, match=r"`windows` builds.*'http://192\.168\.0\.50:8000'"):
+            launcher_mod._check_release_api_url("windows")
+
+    def test_a_refused_build_stamps_nothing_and_stops_before_the_build(self, monkeypatch):
+        monkeypatch.setenv("RENAR_BUILD_API_URL", "http://127.0.0.1:8000")
+        monkeypatch.setattr(sys, "argv", ["build", "windows"])
+        with (
+            patch.object(launcher_mod.platform, "system", return_value="Linux"),
+            patch.object(launcher_mod, "_stamp_api_url") as stamp,
+            patch.object(launcher_mod, "_stamp_app_version") as version,
+            pytest.raises(SystemExit, match="need RENAR_BUILD_API_URL"),
+        ):
+            launcher_mod.build()
+        stamp.assert_not_called()
+        version.assert_not_called()
 
 
 class TestRemoveTree:

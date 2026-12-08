@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 22:30:00.000000
-Revised: 2026/12/08 23:45:53.676870
+Revised: 2026/12/09 00:56:42.653313
 
 The anti-abuse secret (X-Internal-Secret) goes only over https, or to a
 loopback address. Any other backend address is refused at the call: the error
@@ -51,13 +51,43 @@ def test_the_secret_may_go_to_https_loopback_or_a_local_network(monkeypatch, sec
     assert anti_abuse._secret_headers() == {"X-Internal-Secret": MARKER}
 
 
-def test_the_plain_http_local_network_use_is_warned_once(monkeypatch, secret, caplog):
+def test_the_plain_http_local_use_is_warned_once(monkeypatch, secret, caplog):
     monkeypatch.setattr(anti_abuse, "_PLAIN_HTTP_WARNED", False)
     _backend(monkeypatch, "http://192.0.2.10:8000")
     with caplog.at_level(logging.WARNING, logger="anti_abuse"):
         anti_abuse._secret_headers()
         anti_abuse._secret_headers()
-    assert caplog.text.count("sent over plain http to a local-network backend") == 1
+    assert caplog.text.count("sent over plain http to a backend on this computer or the local network") == 1
+
+
+def _channel(monkeypatch, channel: str) -> None:
+    monkeypatch.setattr(anti_abuse, "build_channel", lambda: channel)
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["https://api.renar.app", "http://127.0.0.1:8000", "http://[::1]:8000", "http://localhost:8000"],
+)
+def test_a_built_copy_sends_the_secret_over_https_or_loopback(monkeypatch, secret, url):
+    _channel(monkeypatch, "apk")
+    _backend(monkeypatch, url)
+    assert anti_abuse._secret_headers() == {"X-Internal-Secret": MARKER}
+
+
+@pytest.mark.parametrize("url", ["http://192.0.2.10:8000", "http://198.51.100.7", "http://[2001:db8::1]:8000"])
+def test_a_built_copy_never_sends_the_secret_over_plain_http_to_the_lan(monkeypatch, secret, url, caplog):
+    _channel(monkeypatch, "apk")
+    _backend(monkeypatch, url)
+    with caplog.at_level(logging.ERROR, logger="anti_abuse"), pytest.raises(InsecureBackendError):
+        anti_abuse._secret_headers()
+    assert MARKER not in caplog.text
+
+
+@pytest.mark.parametrize("url", ["http://192.0.2.10:8000", "http://203.0.113.9:8000", "http://[2001:db8::1]:8000"])
+def test_a_source_checkout_may_send_the_secret_over_plain_http_to_the_lan(monkeypatch, secret, url):
+    _channel(monkeypatch, "source")
+    _backend(monkeypatch, url)
+    assert anti_abuse._secret_headers() == {"X-Internal-Secret": MARKER}
 
 
 @pytest.mark.parametrize(

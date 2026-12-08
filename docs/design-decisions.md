@@ -699,9 +699,9 @@ server has no auth endpoints and Flet's SPA fallback answers `200` for
 almost any path (so 404-based probe counting wouldn't mean much here).
 
 The shared-ban secret (`RENAR_INTERNAL_SECRET`, sent as `X-Internal-Secret`) goes
-over `https://`, or over plain http only to a local address: loopback, or a
-private-network or link-local IP literal (a backend on the LAN, as a source
-checkout uses). The first plain-http use is logged once at WARNING. For any other
+over `https://`, or over plain http only to a loopback address (a backend on this computer); in a source
+checkout also to a private-network or link-local IP literal (a backend on the LAN). A built copy takes https only: the
+request hook of the client factory refuses plain http to any address, loopback included. The first plain-http use is logged once at WARNING. For any other
 `RENAR_API_URL` (a public plain-http address, or a hostname) the secret is not
 sent: the call raises `InsecureBackendError` and logs at ERROR; the permaban and
 strike reports then fall back to the local ban, and the startup preload raises so

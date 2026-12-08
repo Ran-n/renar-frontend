@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 22:30:00.000000
-Revised: 2026/12/08 22:30:00.000000
+Revised: 2026/12/08 21:44:26.818461
 
 The anti-abuse secret (X-Internal-Secret) goes only over https, or to a
 loopback address. Any other backend address is refused at the call: the error
@@ -66,18 +66,20 @@ def test_the_secret_is_refused_for_any_other_address(monkeypatch, secret, url, c
     assert MARKER not in caplog.text
 
 
-def test_a_permaban_report_sends_nothing_to_a_plain_http_backend(monkeypatch, secret):
+def test_a_permaban_report_sends_nothing_to_a_plain_http_backend_and_keeps_the_ban(monkeypatch, secret, caplog):
     _backend(monkeypatch, "http://api.renar.app")
-    with patch.object(anti_abuse.httpx, "post") as post, pytest.raises(InsecureBackendError):
+    with caplog.at_level(logging.ERROR, logger="anti_abuse"), patch.object(anti_abuse.httpx, "post") as post:
         anti_abuse._report_permaban("203.0.113.7", "test")
     post.assert_not_called()
+    assert "RENAR_INTERNAL_SECRET not sent" in caplog.text
 
 
-def test_a_strike_report_sends_nothing_to_a_plain_http_backend(monkeypatch, secret):
+def test_a_strike_report_to_a_plain_http_backend_falls_back_to_a_local_ban(monkeypatch, secret, caplog):
     _backend(monkeypatch, "http://api.renar.app")
-    with patch.object(anti_abuse.httpx, "post") as post, pytest.raises(InsecureBackendError):
-        anti_abuse._report_strike("203.0.113.7", "test")
+    with caplog.at_level(logging.ERROR, logger="anti_abuse"), patch.object(anti_abuse.httpx, "post") as post:
+        assert anti_abuse._report_strike("203.0.113.7", "test") is None
     post.assert_not_called()
+    assert "RENAR_INTERNAL_SECRET not sent" in caplog.text
 
 
 def test_the_startup_preload_sends_nothing_to_a_plain_http_backend(monkeypatch, secret):

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.841369
-Revised: 2026/11/28 18:17:31.580636
+Revised: 2026/12/08 21:44:26.756115
 
 AbuseGuardMiddleware for the frontend's web server: a scaled-down mirror of
 renar-backend's guard (honeypots + flood/soft-limit throttling), plus

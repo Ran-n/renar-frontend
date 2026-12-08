@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.478655
-Revised: 2026/12/08 21:31:03.744696
+Revised: 2026/12/08 21:44:26.699630
 
 Scaled-down copy of renar-backend's AbuseGuardMiddleware for this web
 server (a raw Flet/FastAPI app on its own port, scanned independently of
@@ -164,7 +164,10 @@ def _report_permaban(ip: str, reason: str) -> None:
         return
     if not _is_shareable(ip, "permaban"):
         return
-    headers = _secret_headers()
+    try:
+        headers = _secret_headers()
+    except InsecureBackendError:
+        return  # logged at ERROR where it was raised; the ban itself stays in place
     try:
         resp = httpx.post(
             f"{BACKEND_URL}/svc/bans",
@@ -207,7 +210,10 @@ def _report_strike(ip: str, reason: str) -> dict | None:
         return None
     if not _is_shareable(ip, "strike"):
         return None
-    headers = _secret_headers()
+    try:
+        headers = _secret_headers()
+    except InsecureBackendError:
+        return None  # logged at ERROR where it was raised; the caller bans locally, as when unshared
     try:
         resp = httpx.post(
             f"{BACKEND_URL}/svc/strikes",

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/12/07 17:22:54.809616
+Revised: 2026/12/08 18:47:54.767799
 
 HTTP client for the Renar backend API.
 """
@@ -202,26 +202,24 @@ class StaleSessionError(ApiError):
         super().__init__(0, "the session this request belonged to has ended")
 
 
-_RAW_BODY_LOG_CHARS = 200
-
-
 def _error_detail(resp: httpx.Response) -> str:
     """The server's JSON `detail` in an error answer, or "" when it has none.
 
     The raw body (a proxy's HTML page, a plain-text 500) is never returned:
-    it would reach the UI as-is. It is logged, truncated, for diagnosis, and
-    views show a generic line with the HTTP status instead (`views.ui.error_text`).
+    it would reach the UI as-is. It isn't logged either, at any level: it can
+    echo what the user typed (a password included). Its status, type and
+    length are, and views show a generic line with the HTTP status instead
+    (`views.ui.error_text`).
     """
     try:
         detail = resp.json()["detail"]
     except ValueError, KeyError, TypeError:
-        # The body can echo what the user typed, so only its status and type are logged at WARNING
         _log.warning(
-            "error answer (HTTP %s, content type %s) carries no JSON detail",
+            "error answer (HTTP %s, content type %s, %d bytes) carries no JSON detail",
             resp.status_code,
             resp.headers.get("content-type", "none"),
+            len(resp.content),
         )
-        _log.debug("error answer body: %s", resp.text[:_RAW_BODY_LOG_CHARS])
         return ""
     if isinstance(detail, list):  # pydantic validation errors
         return "; ".join(str(e.get("msg", e)) if isinstance(e, dict) else str(e) for e in detail)

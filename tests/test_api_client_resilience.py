@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/11/29 22:29:48.035603
+Revised: 2026/12/08 18:47:54.801523
 
 ApiClient's failure handling, with the HTTP layer faked by httpx.MockTransport:
 a non-JSON error body never becomes the message, the result cache is bounded,
@@ -59,19 +59,15 @@ def test_validation_list_detail_is_joined_into_one_message():
     assert caught.value.detail == "field required; value is not a valid email"
 
 
-def test_raw_body_is_logged_truncated(caplog):
-    api = client_with(lambda request: reply(500, text="x" * 1000))
-    with caplog.at_level(logging.DEBUG, logger="api_client"), pytest.raises(ApiError):
+def test_the_raw_body_is_never_logged(caplog):
+    """The body can echo what the user typed (a password): no record at any
+    level holds it, only its status, type and length."""
+    api = client_with(lambda request: reply(500, text="secret-typed-text " * 50))
+    with caplog.at_level(logging.DEBUG), pytest.raises(ApiError):
         api.stats()
-    warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
-    assert any("carries no JSON detail" in message and "HTTP 500" in message for message in warnings)
-    # the body can echo what the user typed: it never reaches WARNING
-    assert not any("xxxx" in message for message in warnings)
-    body = next(
-        r.getMessage() for r in caplog.records if r.levelno == logging.DEBUG and "error answer body" in r.getMessage()
-    )
-    assert "x" * 200 in body
-    assert "x" * 201 not in body
+    messages = [r.getMessage() for r in caplog.records]
+    assert any("carries no JSON detail" in m and "HTTP 500" in m and "900 bytes" in m for m in messages)
+    assert not any("secret-typed-text" in m for m in messages)
 
 
 def test_a_json_body_without_detail_is_not_shown_either():

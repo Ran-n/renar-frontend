@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/22 01:52:37.216853
+Revised: 2026/12/09 00:02:18.842337
 
 Tests for views/profile/legal_view.py.
 """
@@ -148,5 +148,9 @@ class TestPolicyLinks:
 
 class TestTmdbLogo:
     def test_tmdb_logo_b64_ioerror_returns_none(self):
-        with patch("pathlib.Path.read_bytes", side_effect=OSError("missing")):
-            assert _tmdb_logo_b64() is None
+        _tmdb_logo_b64.cache_clear()  # read once per run: clear so this read really happens
+        try:
+            with patch("pathlib.Path.read_bytes", side_effect=OSError("missing")):
+                assert _tmdb_logo_b64() is None
+        finally:
+            _tmdb_logo_b64.cache_clear()

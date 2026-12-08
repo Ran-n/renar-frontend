@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:46:37.150493
-Revised: 2026/11/29 17:46:37.150493
+Revised: 2026/12/09 00:02:18.707319
 
 views/profile/about_rows.py: the Breren logo in the brightness of the active theme,
 the author's contact links and the license title.
@@ -28,6 +28,16 @@ def _page(mode: ft.ThemeMode, platform=ft.Brightness.DARK) -> SimpleNamespace:
 
 def _logo_bytes(control: ft.Image) -> bytes:
     return base64.b64decode(control.src)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_logo_cache():
+    """The logo copies are read once per run (views are built on the UI loop);
+    each test starts and ends with nothing cached, so a test's own asset folder
+    or failing read is really read."""
+    about_rows._svg_data.cache_clear()
+    yield
+    about_rows._svg_data.cache_clear()
 
 
 class TestBrerenLogo:

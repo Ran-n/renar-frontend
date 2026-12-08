@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/12/08 18:45:39.395588
+Revised: 2026/12/08 18:50:17.209714
 
 Login and registration views.
 """
@@ -20,7 +20,7 @@ from api_params import ProfileUpdate, Registration
 from branding import animated_logo, drawing_logo, primary_button
 from branding.themes import signed_out_view
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_title_names, title_names_of, tr
-from release_channels import server_address_allowed
+from release_channels import SOURCE_CHANNEL, server_address_allowed
 from views.auth.confirm_code import normalized, stamp_code_sent
 from views.auth.consent_field import ConsentField
 from views.auth.current_account import outdate_answers, refresh_account
@@ -77,7 +77,12 @@ def _secret_server_field(page: ft.Page, api: ApiClient) -> tuple[ft.TextField, c
         dense=True,
         prefix_icon=ft.Icons.DNS,
         visible=False,
-        helper=_("e.g. http://192.168.0.50:8000 from your phone"),
+        # only a source checkout may use plain http (release_channels.py)
+        helper=(
+            _("e.g. http://192.168.0.50:8000 from your phone")
+            if build_channel() == SOURCE_CHANNEL
+            else _("e.g. https://api.example.org")
+        ),
     )
 
     def toggle_server(e):

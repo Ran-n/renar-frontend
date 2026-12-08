@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/12/08 18:46:41.167189
+Revised: 2026/12/08 18:52:52.278706
 
 Tests for views/auth/auth_views.py.
 
@@ -198,6 +198,7 @@ class TestSecretServerField:
         api.set_base_url.assert_not_called()
 
     def test_apply_server_updates_when_url_changed(self, monkeypatch):
+        monkeypatch.setattr("views.auth.auth_views.build_channel", lambda: "source")  # plain http: source only
         page = FakePage()
         api = make_api()
         _, _, apply_server = _secret_server_field(page, api)
@@ -218,8 +219,8 @@ class TestSecretServerField:
         asyncio.run(_run())
         api.set_base_url.assert_called_once_with("http://192.168.0.50:8000")
 
-    @pytest.mark.parametrize("channel", ["apk", "aab"])
-    def test_a_release_build_refuses_a_plain_http_address(self, monkeypatch, channel):
+    @pytest.mark.parametrize("channel", ["apk", "aab", "windows", "linux", "macos", "web"])
+    def test_a_built_copy_refuses_a_plain_http_address(self, monkeypatch, channel):
         page = FakePage()
         api = make_api()
         monkeypatch.setattr("views.auth.auth_views.build_channel", lambda: channel)
@@ -230,6 +231,15 @@ class TestSecretServerField:
 
         api.set_base_url.assert_not_called()
         assert server_field.error == "Use an https:// address"
+
+    @pytest.mark.parametrize(
+        ("channel", "hint"),
+        [("source", "e.g. http://192.168.0.50:8000 from your phone"), ("windows", "e.g. https://api.example.org")],
+    )
+    def test_the_hint_only_suggests_plain_http_in_a_source_checkout(self, monkeypatch, channel, hint):
+        monkeypatch.setattr("views.auth.auth_views.build_channel", lambda: channel)
+        server_field, _, _ = _secret_server_field(FakePage(), make_api())
+        assert server_field.helper == hint
 
     def test_a_release_build_takes_an_https_address(self, monkeypatch):
         page = FakePage()

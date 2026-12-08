@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/08 18:47:21.371630
++ Revised: 	2026/12/08 18:50:17.141220
 -->
 
 # Design decisions
@@ -720,16 +720,18 @@ only work in installed apps. On web the API calls come from the web server
 itself, so the field let any visitor make it connect to any address it can
 reach, including ones inside its own network. `RENAR_API_URL` sets it there.
 
-### Release builds talk https only
+### Built copies talk https only
 
-In the builds people install (`apk`, `aab`; `release_channels.py`), the
-hidden Server field refuses an address that isn't `https://` ("Use an
-https:// address"), and a plain-http address saved by an older version is
-ignored at startup with a WARNING. Sign-in sends a password, so a release
-must never send it unencrypted. Source checkouts and other builds keep plain
-http for a backend on the computer or the local network (the field's hint).
-`launcher.py` refuses to build a release against a plain-http backend with
-the same channel list.
+In every built copy (the APK, the Play bundle, the Windows, Linux and macOS
+downloads, the web build; `release_channels.py`), the hidden Server field
+refuses an address that isn't `https://` ("Use an https:// address") and
+hints at one, and a plain-http address saved by an older version is ignored
+at startup with a WARNING. Sign-in sends a password, so a copy people
+install must never send it unencrypted. Only a source checkout keeps plain
+http, and its hint, for a backend on the computer or the local network.
+`launcher.py` also refuses to build the store and phone releases (`apk`,
+`aab`) against a plain-http backend; a desktop build may still be made
+against one for local testing and keeps that baked-in address.
 
 ### Web uploads are size-limited
 

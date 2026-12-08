@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/12/08 18:46:41.131222
+Revised: 2026/12/08 18:52:52.311931
 
 Tests for main.py — the Flet app entry point.
 
@@ -673,8 +673,9 @@ class TestEventsStream:
 
 class TestSavedServer:
     @pytest.mark.parametrize(("web", "used"), [(False, True), (True, False)])
-    def test_only_an_installed_app_follows_it(self, web, used):
+    def test_only_an_installed_app_follows_it(self, web, used, monkeypatch):
         # on web the server would call whatever address the visitor's browser holds
+        monkeypatch.setattr(main_mod, "build_channel", lambda: "source")  # a plain-http address: source only
         page = FakePage()
         page.web = web
         api, *_ = asyncio.run(_main_with_listener(page, saved_server="http://192.168.0.1:8000"))

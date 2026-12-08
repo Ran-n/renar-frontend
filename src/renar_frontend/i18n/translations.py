@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/08 18:45:39.460646
+Revised: 2026/12/08 18:50:17.243401
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -1200,6 +1200,7 @@ GL = {
     "You can't report your own review": "Non podes denunciar a túa propia recensión",
     "You can't report yourself": "Non te podes denunciar a ti mesmo",
     "You cannot follow yourself": "Non te podes seguir a ti mesmo",
+    "e.g. https://api.example.org": "p. ex. https://api.example.org",
     "Use an https:// address": "Usa un enderezo https://",
 }
 
@@ -2387,6 +2388,7 @@ PT = {
     "You can't report your own review": "Não podes denunciar a tua própria crítica",
     "You can't report yourself": "Não te podes denunciar a ti próprio",
     "You cannot follow yourself": "Não te podes seguir a ti próprio",
+    "e.g. https://api.example.org": "p. ex. https://api.example.org",
     "Use an https:// address": "Usa um endereço https://",
 }
 
@@ -3584,6 +3586,7 @@ ES = {
     "You can't report your own review": "No puedes denunciar tu propia reseña",
     "You can't report yourself": "No puedes denunciarte a ti mismo",
     "You cannot follow yourself": "No puedes seguirte a ti mismo",
+    "e.g. https://api.example.org": "p. ej. https://api.example.org",
     "Use an https:// address": "Usa una dirección https://",
 }
 
@@ -4760,6 +4763,7 @@ EO = {
     "You can't report your own review": "Vi ne povas raporti vian propran recenzon",
     "You can't report yourself": "Vi ne povas raporti vin mem",
     "You cannot follow yourself": "Vi ne povas sekvi vin mem",
+    "e.g. https://api.example.org": "ekz. https://api.example.org",
     "Use an https:// address": "Uzu adreson https://",
 }
 

@@ -69,7 +69,7 @@ def test_flood_gets_banned():
 
 def test_flood_strike_reported_to_backend_when_secret_set(monkeypatch):
     monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
-    monkeypatch.setattr(anti_abuse, "BACKEND_URL", "http://backend.test")
+    monkeypatch.setattr(anti_abuse, "BACKEND_URL", "https://backend.test")
     calls = []
 
     class FakeResponse:
@@ -89,7 +89,7 @@ def test_flood_strike_reported_to_backend_when_secret_set(monkeypatch):
         client.get("/")
     assert len(calls) == 1
     args, kwargs = calls[0]
-    assert args[0] == "http://backend.test/svc/strikes"
+    assert args[0] == "https://backend.test/svc/strikes"
     assert kwargs["json"]["ip"] == "1.2.3.4"
     assert client.get("/").status_code == 429  # still banned, per the returned banned_until
 
@@ -152,14 +152,14 @@ def test_honeypot_ban_without_secret_stays_local_only(monkeypatch):
 
 def test_honeypot_ban_reported_to_backend_when_secret_set(monkeypatch):
     monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
-    monkeypatch.setattr(anti_abuse, "BACKEND_URL", "http://backend.test")
+    monkeypatch.setattr(anti_abuse, "BACKEND_URL", "https://backend.test")
     calls = []
     monkeypatch.setattr(anti_abuse.httpx, "post", lambda *a, **kw: calls.append((a, kw)))
     client = make_client()
     client.get("/.env")
     assert len(calls) == 1
     args, kwargs = calls[0]
-    assert args[0] == "http://backend.test/svc/bans"
+    assert args[0] == "https://backend.test/svc/bans"
     assert kwargs["json"]["ip"] == "1.2.3.4"
     assert "/.env" in kwargs["json"]["reason"]
     assert kwargs["headers"]["X-Internal-Secret"] == "shh"

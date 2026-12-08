@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/12/08 22:30:00.000000
+Revised: 2026/12/08 22:30:00.000000
+
+The anti-abuse secret (X-Internal-Secret) goes only over https, or to a
+loopback address. Any other backend address is refused at the call: the error
+is raised and logged at ERROR without the address or the secret, and no request
+is sent.
+"""
+
+import logging
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+import anti_abuse
+from anti_abuse import InsecureBackendError
+
+MARKER = "marker-value-0042"
+
+
+@pytest.fixture
+def secret(monkeypatch):
+    monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", MARKER)
+
+
+def _backend(monkeypatch, url: str) -> None:
+    monkeypatch.setattr(anti_abuse, "BACKEND_URL", url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://api.renar.app",
+        "https://api.renar.app:8443/base",
+        "http://127.0.0.1:8000",
+        "http://localhost:8000",
+        "HTTP://LOCALHOST:8000",
+        "http://[::1]:8000",
+    ],
+)
+def test_the_secret_may_go_to_https_or_loopback(monkeypatch, secret, url):
+    _backend(monkeypatch, url)
+    assert anti_abuse._secret_headers() == {"X-Internal-Secret": MARKER}
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://api.renar.app",
+        "http://192.168.0.50:8000",
+        "http://localhost.evil.example",
+        "http://127.0.0.1.evil.example",
+        "ftp://api.renar.app",
+        "api.renar.app",
+        "",
+    ],
+)
+def test_the_secret_is_refused_for_any_other_address(monkeypatch, secret, url, caplog):
+    _backend(monkeypatch, url)
+    with caplog.at_level(logging.ERROR, logger="anti_abuse"), pytest.raises(InsecureBackendError):
+        anti_abuse._secret_headers()
+    assert "RENAR_INTERNAL_SECRET not sent" in caplog.text
+    assert MARKER not in caplog.text
+
+
+def test_a_permaban_report_sends_nothing_to_a_plain_http_backend(monkeypatch, secret):
+    _backend(monkeypatch, "http://api.renar.app")
+    with patch.object(anti_abuse.httpx, "post") as post, pytest.raises(InsecureBackendError):
+        anti_abuse._report_permaban("203.0.113.7", "test")
+    post.assert_not_called()
+
+
+def test_a_strike_report_sends_nothing_to_a_plain_http_backend(monkeypatch, secret):
+    _backend(monkeypatch, "http://api.renar.app")
+    with patch.object(anti_abuse.httpx, "post") as post, pytest.raises(InsecureBackendError):
+        anti_abuse._report_strike("203.0.113.7", "test")
+    post.assert_not_called()
+
+
+def test_the_startup_preload_sends_nothing_to_a_plain_http_backend(monkeypatch, secret):
+    _backend(monkeypatch, "http://api.renar.app")
+    with patch.object(anti_abuse.httpx, "get") as get, pytest.raises(InsecureBackendError):
+        anti_abuse._load_shared_state()
+    get.assert_not_called()
+
+
+def test_a_permaban_report_to_https_carries_the_secret(monkeypatch, secret):
+    _backend(monkeypatch, "https://api.renar.app")
+    response = MagicMock()
+    with patch.object(anti_abuse.httpx, "post", return_value=response) as post:
+        anti_abuse._report_permaban("203.0.113.7", "test")
+    assert post.call_args.kwargs["headers"] == {"X-Internal-Secret": MARKER}
+    response.raise_for_status.assert_called_once()
+
+
+def test_the_secret_is_not_sent_when_none_is_configured(monkeypatch):
+    monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "")
+    _backend(monkeypatch, "http://api.renar.app")
+    with patch.object(anti_abuse.httpx, "post") as post:
+        anti_abuse._report_permaban("203.0.113.7", "test")
+    post.assert_not_called()

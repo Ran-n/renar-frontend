@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The anti-abuse guard never sends its internal secret to a backend address that is plain http and not on this computer
 - A plain-http server address saved by an older version is removed at start, with a notice, instead of being ignored every time without a word
 - An update larger than 200 MB is not downloaded: the Profile line says so, and the download message names the limit
 - An update that doesn't match its checksum or size, and one that isn't signed by Renar's release key, each say which in their own message, instead of both saying the download was damaged

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.478655
-Revised: 2026/11/30 01:17:22.583113
+Revised: 2026/12/08 21:31:03.744696
 
 Scaled-down copy of renar-backend's AbuseGuardMiddleware for this web
 server (a raw Flet/FastAPI app on its own port, scanned independently of
@@ -43,6 +43,7 @@ import logging
 import os
 import time
 from collections import defaultdict, deque
+from urllib.parse import urlsplit
 
 import httpx
 from starlette.responses import JSONResponse, Response
@@ -134,6 +135,27 @@ def _is_shareable(ip: str, what: str) -> bool:
     return True
 
 
+class InsecureBackendError(RuntimeError):
+    """The internal secret may not be sent to the configured backend address."""
+
+
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+
+
+def _secret_headers() -> dict[str, str]:
+    """The header that carries the internal secret, for the backend address this server talks to.
+
+    The secret goes only over https, or to a loopback address (the backend on this computer). Anything else is refused
+    at the call, logged at ERROR, and raised, so a misconfigured backend address can never receive the secret in the
+    clear. The address itself is kept out of the log.
+    """
+    parts = urlsplit(BACKEND_URL)
+    if parts.scheme != "https" and not (parts.scheme == "http" and parts.hostname in _LOOPBACK_HOSTS):
+        _log.error("RENAR_INTERNAL_SECRET not sent: RENAR_API_URL must be https:// unless it is a loopback address")
+        raise InsecureBackendError("the internal secret may only go over https or to a loopback backend")
+    return {"X-Internal-Secret": INTERNAL_SECRET}
+
+
 def _report_permaban(ip: str, reason: str) -> None:
     """Best-effort: the backend being unreachable must never break this
     server's own (in-memory) ban, only the cross-surface sharing of it."""
@@ -142,11 +164,12 @@ def _report_permaban(ip: str, reason: str) -> None:
         return
     if not _is_shareable(ip, "permaban"):
         return
+    headers = _secret_headers()
     try:
         resp = httpx.post(
             f"{BACKEND_URL}/svc/bans",
             json={"ip": ip, "reason": reason},
-            headers={"X-Internal-Secret": INTERNAL_SECRET},
+            headers=headers,
             timeout=5,
         )
         # a refusal (a wrong secret, a 500) means the ban isn't shared either
@@ -160,10 +183,11 @@ def _load_shared_state() -> tuple[set[str], dict[str, float]]:
     so a restart here doesn't grant amnesty to either kind."""
     if not INTERNAL_SECRET:
         return set(), {}
+    headers = _secret_headers()
     try:
         resp = httpx.get(
             f"{BACKEND_URL}/svc/bans",
-            headers={"X-Internal-Secret": INTERNAL_SECRET},
+            headers=headers,
             timeout=5,
         )
         resp.raise_for_status()
@@ -183,11 +207,12 @@ def _report_strike(ip: str, reason: str) -> dict | None:
         return None
     if not _is_shareable(ip, "strike"):
         return None
+    headers = _secret_headers()
     try:
         resp = httpx.post(
             f"{BACKEND_URL}/svc/strikes",
             json={"ip": ip, "reason": reason},
-            headers={"X-Internal-Secret": INTERNAL_SECRET},
+            headers=headers,
             timeout=5,
         )
         resp.raise_for_status()

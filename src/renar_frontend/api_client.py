@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/12/08 20:40:43.805523
+Revised: 2026/12/08 23:46:22.948636
 
 HTTP client for the Renar backend API.
 """
@@ -202,6 +202,18 @@ def _tmdb_resize(url: str, size: str | None) -> str:
     rest = url[len(_TMDB_PREFIX) :]  # "<size>/<filename>"
     _, _, filename = rest.partition("/")
     return f"{_TMDB_PREFIX}{size}/{filename}" if filename else url
+
+
+class InsecureRedirectError(httpx.HTTPError):
+    """A request was about to go to a plain-http address from a built copy. Not a transport error: never retried."""
+
+
+def refuse_plain_http_in_built_copy(request: httpx.Request) -> None:
+    """httpx request hook for every API request, redirect hops included. A built copy sends only to https; a
+    source checkout may use http. The address is left out of the message: it can carry a token."""
+    if not server_address_allowed(str(request.url), build_channel()):
+        _log.error("refused a request to a plain-http address from a %s build", build_channel())
+        raise InsecureRedirectError("a request was about to go to an address that isn't https")
 
 
 class ApiError(Exception):
@@ -443,7 +455,7 @@ class ApiClient:
             self._pool = client
 
     def _new_client(self) -> httpx.Client:
-        return httpx.Client(
+        client = httpx.Client(
             base_url=self.base_url,
             verify=_tls_context(),
             # an unreachable server fails within 5 s instead of the full 15
@@ -451,6 +463,9 @@ class ApiClient:
             follow_redirects=True,
             limits=httpx.Limits(max_connections=10, max_keepalive_connections=5),
         )
+        # a redirect is a new request: it must not carry a password or token to a plain-http address
+        client.event_hooks["request"].append(refuse_plain_http_in_built_copy)
+        return client
 
     def set_base_url(self, base_url: str) -> None:
         """Repoint the client (e.g. phone app connecting to a PC over LAN).

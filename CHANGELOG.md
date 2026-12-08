@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- An API request that the server redirects to a plain `http://` address is refused in a built copy, so a password or token is never sent in the clear
 - Copying a share card to the clipboard reads the card off the screen's thread, so the app doesn't pause while it does
 - The anti-abuse guard never sends its internal secret to a backend address that is plain http and not on this computer
 - A plain-http server address saved by an older version is removed at start, with a notice, instead of being ignored every time without a word

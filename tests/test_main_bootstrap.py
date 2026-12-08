@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/12/08 18:52:52.311931
+Revised: 2026/12/08 19:34:27.261965
 
 Tests for main.py — the Flet app entry point.
 
@@ -1334,3 +1334,25 @@ class TestSignedOutTheme:
             page.on_platform_brightness_change(_brightness_event("light"))
         match.assert_not_called()
         page.update.assert_not_called()
+
+
+@pytest.mark.parametrize("given", [None, ""])
+def test_missing_or_blank_upload_secret_gets_a_random_one(given):
+    """A blank FLET_SECRET_KEY (a copied .env line left empty) must not stop
+    uploads: it is treated like no key and replaced by a random one."""
+    environ = {} if given is None else {"FLET_SECRET_KEY": given}
+    main_mod.ensure_upload_secret(environ)
+    assert len(environ["FLET_SECRET_KEY"]) == 32
+
+
+def test_set_upload_secret_is_kept():
+    environ = {"FLET_SECRET_KEY": "chosen-by-the-operator"}
+    main_mod.ensure_upload_secret(environ)
+    assert environ["FLET_SECRET_KEY"] == "chosen-by-the-operator"
+
+
+def test_two_runs_get_different_random_secrets():
+    first, second = {}, {}
+    main_mod.ensure_upload_secret(first)
+    main_mod.ensure_upload_secret(second)
+    assert first["FLET_SECRET_KEY"] != second["FLET_SECRET_KEY"]

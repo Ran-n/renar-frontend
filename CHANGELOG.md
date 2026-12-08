@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/08 19:16:32.470600
++ Revised: 	2026/12/08 19:36:02.502456
 -->
 
 # Changelog
@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A source checkout no longer keeps the backend address and channel of the last build: `uv run build` removes both stamps when it ends, so `uv run app` never talks to prod by accident; a flag's value (such as the icon colour) is never taken for the build target
 - Share cards made in the web app (or wherever the app's cache folder can't be found) go to the app's own storage, or a private folder removed when the app quits, instead of a system temp folder every user of the machine shares
 - The server's error messages (a taken username, a wrong password, a title already in a list and 70 more) show in Galician, Portuguese, Spanish and Esperanto instead of English
+- The web app's file uploads keep working when `FLET_SECRET_KEY` is left blank in `.env`: a blank value counts as none and a random key is used
 
 ## [0.27.4] - 2026-12-08
 

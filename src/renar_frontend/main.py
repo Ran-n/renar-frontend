@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/08 18:45:39.426946
+Revised: 2026/12/08 19:34:27.226650
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -17,6 +17,7 @@ import secrets
 import threading
 import time
 import warnings
+from collections.abc import MutableMapping
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -40,10 +41,17 @@ _log = logging.getLogger(__name__)
 # phone, so it fails an assertion before the app starts.
 load_dotenv(find_dotenv(usecwd=True))
 
-# Flet web signs upload URLs with this; without it, file uploads
-# (profile pictures) fail silently. Random per process is fine —
-# the same process signs and verifies.
-os.environ.setdefault("FLET_SECRET_KEY", secrets.token_hex(16))
+
+def ensure_upload_secret(environ: MutableMapping[str, str]) -> None:
+    """Flet web signs upload URLs with FLET_SECRET_KEY; without one, file
+    uploads (profile pictures) fail silently. Random per process is fine: the
+    same process signs and verifies. An empty value (a copied `.env` line left
+    blank) counts as none, or every signature would use an empty key."""
+    if not environ.get("FLET_SECRET_KEY"):
+        environ["FLET_SECRET_KEY"] = secrets.token_hex(16)
+
+
+ensure_upload_secret(os.environ)
 
 # Silence noisy asyncio.iscoroutinefunction deprecation warnings raised
 # from within Flet's own internals (not our code) on Python 3.12+.

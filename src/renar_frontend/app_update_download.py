@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:40:00.000000
-Revised: 2026/12/08 21:13:55.893302
+Revised: 2026/12/08 23:46:22.986361
 
 Streams an update's APK into its `.part` file. A dropped connection resumes
 from the bytes already on disk (HTTP Range); a cancel (the app closing) stops
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 import httpx
-from app_update_release import FILE_CHUNK, MAX_RELEASE_BYTES, Verdict, file_verdict
+from app_update_release import MAX_RELEASE_BYTES, Verdict, file_verdict
 
 _log = logging.getLogger(__name__)
 
@@ -145,7 +145,8 @@ class Downloader:
     # Size reason: over the limits until BACKLOG B67 splits it.
     def _write_chunks(self, response: httpx.Response, out: BinaryIO, written: int, run: _Run) -> None:
         """Write the streamed body to `out`, reporting progress, and stop once it runs past the announced size."""
-        for chunk in response.iter_bytes(FILE_CHUNK):
+        # each piece as it arrives (not 64 KiB at a time), so a slow server still meets the cancel and deadline checks
+        for chunk in response.iter_bytes():
             if run.cancel.is_set():
                 raise DownloadCancelled
             self._check_deadline(run)

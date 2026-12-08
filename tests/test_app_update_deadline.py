@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 20:30:00.000000
-Revised: 2026/12/08 20:47:34.930559
+Revised: 2026/12/08 23:46:23.056756
 
 A download still running 30 minutes after it began stops with its own
 message, keeps its part file for the next Update, and is not retried as a
@@ -81,3 +81,21 @@ class TestDeadline:
     @pytest.mark.parametrize("result", [DownloadResult.OK, DownloadResult.CANCELLED])
     def test_a_download_that_ended_well_or_was_cancelled_shows_no_failure(self, result):
         assert download_failure_text(result, lambda s: s) is None
+
+
+def test_a_slow_trickle_is_stopped_at_the_deadline_not_at_the_next_64_kib(tmp_path):
+    """A server sending a byte at a time must still meet the deadline: the check runs per piece, not per chunk."""
+    clock = FakeClock()
+
+    class Trickle(httpx.SyncByteStream):
+        def __iter__(self):
+            for _ in range(100):
+                clock.now += 1000  # each byte takes 1000 s of the clock
+                yield b"x"
+
+    ctl = make(tmp_path, FakeApi(), handler=lambda request: httpx.Response(200, stream=Trickle()), clock=clock)
+    ctl._release = release(size=100)
+    ctl._state = State.AVAILABLE
+    assert run_download(ctl) is DownloadResult.TIMED_OUT
+    part = tmp_path / "updates" / "renar-0.23.0-arm64-v8a.apk.part"
+    assert part.stat().st_size < 10

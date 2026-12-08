@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/12/08 21:03:01.745857
+Revised: 2026/12/08 23:46:23.021176
 
 The APK download survives a dropped connection: it asks for the bytes it lacks
 (HTTP Range) and carries on from the file on disk, a server that ignores Range
@@ -187,8 +187,6 @@ def serving_cut_connections(received: list):
 def test_a_network_failure_keeps_the_part_so_the_next_update_resumes(tmp_path, monkeypatch):
     """Regression: the last TransportError used to delete the .part, so every retry started from zero."""
     monkeypatch.setattr(app_update_download, "_RETRY_PAUSE_S", 0.0)
-    # httpx hands over a body in chunks of this size: one chunk of each cut body reaches the file
-    monkeypatch.setattr(app_update_download, "FILE_CHUNK", CUT_AT)
     received = []
     ctl = make(tmp_path, serving_cut_connections(received))
     ctl._release = release()

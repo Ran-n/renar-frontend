@@ -124,3 +124,12 @@ class TestMessages:
 
     def test_the_profile_line_says_the_address_is_not_https(self):
         assert "https" in notice_text(Notice.RELEASE_NOT_HTTPS, lambda s: s)
+
+
+@pytest.mark.parametrize("url", ["files/renar.apk", "renar.apk", "//files.example.org/renar.apk"])
+def test_a_link_that_is_neither_absolute_nor_a_backend_path_is_malformed(url):
+    assert refusal_of(with_link(url)) is ReleaseRefusal.MALFORMED
+
+
+def test_a_backend_path_with_its_leading_slash_is_still_usable():
+    assert refusal_of(with_link("/app-releases/7/download")) is None

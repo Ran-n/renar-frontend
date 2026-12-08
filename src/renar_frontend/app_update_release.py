@@ -139,7 +139,14 @@ def refusal_of(release: dict) -> ReleaseRefusal | None:
         return ReleaseRefusal.TOO_LARGE
     if _is_plain_or_other_scheme(url):
         return ReleaseRefusal.NOT_HTTPS
+    if not urlsplit(url).scheme and not _is_backend_path(url):
+        return ReleaseRefusal.MALFORMED
     return None
+
+
+def _is_backend_path(url: str) -> bool:
+    """A path on the backend's own address: starts with one `/`, so `_full_url` joins it. `//host/...` is not one."""
+    return url.startswith("/") and not url.startswith("//")
 
 
 def _is_plain_or_other_scheme(url: str) -> bool:

@@ -4,10 +4,12 @@ Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 22:30:00.000000
 Revised: 2026/12/09 00:56:42.653313
 
-The anti-abuse secret (X-Internal-Secret) goes only over https, or to a
-loopback address. Any other backend address is refused at the call: the error
-is raised and logged at ERROR without the address or the secret, and no request
-is sent.
+The anti-abuse secret (X-Internal-Secret) goes over https, or over plain http only
+to a loopback address; in a source checkout also to a private-network or
+link-local address (a backend on the LAN). A built copy never sends it over plain
+http to the LAN. Any other backend address is refused at the call: the error is
+raised and logged at ERROR without the address or the secret, and no request is
+sent.
 """
 
 import logging

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/08 18:53:17.163024
++ Revised: 	2026/12/08 19:11:08.979021
 -->
 
 # Changelog
@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The TV Time and Renar import summary shows its episode, comment, match and rewatch counts in your language, not in English
 - The app's debug log no longer keeps the text of a server error page, which could repeat what you had typed
 - Every installed copy (APK, Play, Windows, Linux, macOS and web builds) refuses a plain `http://` server address and ignores one saved by an older version, so your password is never sent unencrypted; only a source checkout still takes one
 - A source checkout no longer keeps the backend address and channel of the last build: `uv run build` removes both stamps when it ends, so `uv run app` never talks to prod by accident; a flag's value (such as the icon colour) is never taken for the build target

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:57.998852
-Revised: 2026/12/07 16:22:47.796843
+Revised: 2026/12/08 19:10:55.384409
 
 i18n completeness: every user-facing string must exist in every locale.
 
@@ -37,6 +37,55 @@ def _sourced_strings() -> set[str]:
             ):
                 found.add(node.args[0].value)
     return found
+
+
+# Prose-looking strings in label tables that aren't shown as written: lookup
+# keys from TMDB (their displayed values are translated) and the brand name.
+_NOT_LABELS = frozenset({"Returning Series", "In Production", "Pilot", "Renar"})
+_PROSE = re.compile(r"^(?=.*[a-z])(?:[A-Z][a-z]|.*\s)")
+
+
+def _calls_translation_on_a_variable(tree: ast.Module) -> bool:
+    return any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "_"
+        and len(node.args) == 1
+        and not isinstance(node.args[0], ast.Constant)
+        for node in ast.walk(tree)
+    )
+
+
+def _table_labels() -> set[str]:
+    """Labels kept in module-level tables (KIND_RECAP, _CATEGORIES, ...) and
+    translated through `_(label)`, which the literal scan can't see: the
+    prose-looking strings of every module-level dict/list/tuple/set in a
+    module that calls `_()` on a variable."""
+    found = set()
+    for py in SRC.rglob("*.py"):
+        tree = ast.parse(py.read_text(encoding="utf-8"))
+        if not _calls_translation_on_a_variable(tree):
+            continue
+        for node in tree.body:
+            target = node.targets[0] if isinstance(node, ast.Assign) else getattr(node, "target", None)
+            name = getattr(target, "id", "")
+            value = getattr(node, "value", None)
+            if name.startswith("__") or not isinstance(value, ast.Dict | ast.List | ast.Tuple | ast.Set):
+                continue
+            found |= {
+                const.value
+                for const in ast.walk(value)
+                if isinstance(const, ast.Constant) and isinstance(const.value, str) and _PROSE.match(const.value)
+            }
+    return found - _NOT_LABELS
+
+
+def test_every_table_label_is_translated_everywhere():
+    labels = _table_labels()
+    assert "Rewatches recorded" in labels, "table scan found no import recap labels: scan is broken"
+    for lang, table in TRANSLATIONS.items():
+        missing = labels - set(table)
+        assert not missing, f"[{lang}] missing table labels: {sorted(missing)}"
 
 
 def test_all_locales_share_one_key_set():

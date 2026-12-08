@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/08 18:50:17.243401
+Revised: 2026/12/08 19:10:55.416477
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -602,6 +602,11 @@ GL = {
     "Importing library": "Importando a biblioteca",
     "Restoring follows": "Restaurando os seguidos",
     "Library entries added": "Elementos engadidos á biblioteca",
+    "Episodes recorded": "Episodios rexistrados",
+    "Comments imported": "Comentarios importados",
+    "Shows matched": "Series atopadas",
+    "Movies matched": "Películas atopadas",
+    "Rewatches recorded": "Revisionados rexistrados",
     "Follows restored": "Seguidos restaurados",
     "Blocks restored": "Bloqueos restaurados",
     "{n} entries already in your library": "{n} xa estaban na túa biblioteca",
@@ -1787,6 +1792,11 @@ PT = {
     "Importing library": "A importar a biblioteca",
     "Restoring follows": "A restaurar os seguimentos",
     "Library entries added": "Itens adicionados à biblioteca",
+    "Episodes recorded": "Episódios registados",
+    "Comments imported": "Comentários importados",
+    "Shows matched": "Séries encontradas",
+    "Movies matched": "Filmes encontrados",
+    "Rewatches recorded": "Revisualizações registadas",
     "Follows restored": "Seguimentos restaurados",
     "Blocks restored": "Bloqueios restaurados",
     "{n} entries already in your library": "{n} já estavam na sua biblioteca",
@@ -2979,6 +2989,11 @@ ES = {
     "Importing library": "Importando la biblioteca",
     "Restoring follows": "Restaurando los seguidos",
     "Library entries added": "Elementos añadidos a la biblioteca",
+    "Episodes recorded": "Episodios registrados",
+    "Comments imported": "Comentarios importados",
+    "Shows matched": "Series encontradas",
+    "Movies matched": "Películas encontradas",
+    "Rewatches recorded": "Revisionados registrados",
     "Follows restored": "Seguidos restaurados",
     "Blocks restored": "Bloqueos restaurados",
     "{n} entries already in your library": "{n} ya estaban en tu biblioteca",
@@ -4165,6 +4180,11 @@ EO = {
     "Importing library": "Importante la bibliotekon",
     "Restoring follows": "Restarigante sekvatojn",
     "Library entries added": "Bibliotekaj eroj aldonitaj",
+    "Episodes recorded": "Epizodoj registritaj",
+    "Comments imported": "Komentoj importitaj",
+    "Shows matched": "Serioj trovitaj",
+    "Movies matched": "Filmoj trovitaj",
+    "Rewatches recorded": "Revidoj registritaj",
     "Follows restored": "Sekvatoj restarigitaj",
     "Blocks restored": "Blokoj restarigitaj",
     "{n} entries already in your library": "{n} jam estis en via biblioteko",

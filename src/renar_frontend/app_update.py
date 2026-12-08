@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:53.996038
-Revised: 2026/12/08 21:13:54.886147
+Revised: 2026/12/08 21:15:18.713741
 
 In-app updates for sideloaded Android builds (no Flet controls here, so all of
 it is unit testable; the Profile tile and the startup SnackBar render what
@@ -18,8 +18,9 @@ verified file to the native ``ApkInstaller`` service and maps its answer with
 ``install_outcome()``.
 
 Only ``apk`` builds on Android ever check: Google Play policy forbids a Play
-(``aab``) install from updating itself outside Play, and the other targets
-aren't shipped to users.
+(``aab``) install from updating itself outside Play. The Windows, Linux, macOS
+and web builds are shipped to users too, but have no in-app updater yet
+(TODO 72).
 """
 
 import enum

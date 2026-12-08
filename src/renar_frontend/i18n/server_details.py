@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 18:39:28.077891
-Revised: 2026/12/08 18:39:28.077891
+Revised: 2026/12/08 22:23:27.183273
 
 The error details the backend (renar-backend) can send to the app, in its own
 English words. api_error_message (views/ui.py) shows `_(detail)`, so each one is a
@@ -61,6 +61,7 @@ SERVER_DETAILS = (
     "Streaming services are unavailable right now",
     "That image is too large",
     "That title was just linked by another request — refresh and try again",
+    "The import could not be started. Please try again shortly.",
     "This account has been banned",
     "Title already in this list",
     "TMDB is not configured — set TMDB_API_KEY in the backend .env",

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/08 21:26:21.692596
+Revised: 2026/12/08 22:23:27.146965
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -1207,6 +1207,9 @@ GL = {
     ),
     "Too many imports running right now. Please try again shortly.": (
         "Hai demasiadas importacións en curso agora mesmo. Inténtao de novo en breve."
+    ),
+    "The import could not be started. Please try again shortly.": (
+        "Non se puido iniciar a importación. Inténtao de novo en breve."
     ),
     "Too many new images": "Demasiadas imaxes novas",
     "Too many open event streams": "Hai demasiadas conexións de eventos abertas",
@@ -2428,6 +2431,9 @@ PT = {
     ),
     "Too many imports running right now. Please try again shortly.": (
         "Há demasiadas importações em curso de momento. Tenta de novo em breve."
+    ),
+    "The import could not be started. Please try again shortly.": (
+        "Não foi possível iniciar a importação. Tenta de novo em breve."
     ),
     "Too many new images": "Demasiadas imagens novas",
     "Too many open event streams": "Há demasiadas ligações de eventos abertas",
@@ -3659,6 +3665,9 @@ ES = {
     "Too many imports running right now. Please try again shortly.": (
         "Hay demasiadas importaciones en curso ahora mismo. Inténtalo de nuevo en breve."
     ),
+    "The import could not be started. Please try again shortly.": (
+        "No se pudo iniciar la importación. Inténtalo de nuevo en breve."
+    ),
     "Too many new images": "Demasiadas imágenes nuevas",
     "Too many open event streams": "Hay demasiadas conexiones de eventos abiertas",
     "Too many resend requests. Please wait before trying again.": (
@@ -4866,6 +4875,9 @@ EO = {
     ),
     "Too many imports running right now. Please try again shortly.": (
         "Tro multaj importoj okazas nun. Bonvolu reprovi baldaŭ."
+    ),
+    "The import could not be started. Please try again shortly.": (
+        "La importo ne povis komenciĝi. Bonvolu reprovi baldaŭ."
     ),
     "Too many new images": "Tro multaj novaj bildoj",
     "Too many open event streams": "Tro multaj malfermitaj eventfluoj",

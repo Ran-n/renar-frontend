@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/11/30 01:17:56.092197
+Revised: 2026/12/08 21:31:51.437692
 
 Tests for share.py: the Flet-facing half of the Share feature.
 Network/PIL work is delegated to the share_*.py modules (tested separately);
@@ -432,3 +432,42 @@ class TestShareCommentCard:
         assert card.episode_label == "3×05"
         assert card.show_title == "My Show"
         assert card.likes == 100
+
+
+class TestClipboardCopy:
+    """The clipboard fallback reads the card off the UI loop, and reports a card it can't read."""
+
+    def test_the_card_is_read_in_a_worker_thread(self, tmp_path):
+        card = tmp_path / "card.png"
+        card.write_bytes(b"PNGDATA")
+        page, notify = _make_page(), _fake_notify()
+        mock_share_inst = MagicMock(share_files=AsyncMock(side_effect=Exception("unsupported")))
+        mock_clip_inst = MagicMock(set_image=AsyncMock(return_value=None))
+
+        with (
+            patch.object(share, "tr", side_effect=lambda page: lambda text: text),
+            patch.object(share, "make_notifier", return_value=notify),
+            patch.object(share.ft, "Share", return_value=mock_share_inst),
+            patch.object(share.ft, "Clipboard", return_value=mock_clip_inst),
+            patch.object(share.asyncio, "to_thread", wraps=asyncio.to_thread) as to_thread,
+        ):
+            share._do_share(page, card, "My Title")
+
+        to_thread.assert_called_once_with(card.read_bytes)
+        mock_clip_inst.set_image.assert_awaited_once_with(b"PNGDATA")
+
+    def test_an_unreadable_card_is_reported_as_unsupported(self, tmp_path):
+        page, notify = _make_page(), _fake_notify()
+        mock_share_inst = MagicMock(share_files=AsyncMock(side_effect=Exception("unsupported")))
+        mock_clip_inst = MagicMock(set_image=AsyncMock(return_value=None))
+
+        with (
+            patch.object(share, "tr", side_effect=lambda page: lambda text: text),
+            patch.object(share, "make_notifier", return_value=notify),
+            patch.object(share.ft, "Share", return_value=mock_share_inst),
+            patch.object(share.ft, "Clipboard", return_value=mock_clip_inst),
+        ):
+            share._do_share(page, tmp_path / "missing.png", "My Title")
+
+        mock_clip_inst.set_image.assert_not_awaited()
+        assert notify.call_args.kwargs.get("error") is True

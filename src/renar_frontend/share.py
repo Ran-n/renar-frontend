@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/13 15:47:29.504115
-Revised: 2026/12/07 17:22:55.208746
+Revised: 2026/12/08 21:31:36.552640
 
 Flet-facing half of the Share feature: builds a card via the share_*.py modules off
 the UI thread, then hands it to the platform's native share sheet, falling
 back to a clipboard image copy where the share sheet isn't available.
 """
 
+import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import replace
@@ -48,7 +49,8 @@ def _do_share(page: ft.Page, path, share_title: str) -> None:
         except Exception:
             _log.info("native share sheet unavailable, falling back to clipboard", exc_info=True)
         try:
-            await ft.Clipboard().set_image(path.read_bytes())
+            # the card is read off the UI loop: an image is megabytes of disk I/O
+            await ft.Clipboard().set_image(await asyncio.to_thread(path.read_bytes))
             notify(_("Copied share image to clipboard"))
         except Exception:
             _log.warning("could not share or clipboard-copy the share image", exc_info=True)

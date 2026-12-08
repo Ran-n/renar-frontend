@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:53.996038
-Revised: 2026/12/08 20:47:31.289331
+Revised: 2026/12/08 20:55:26.731859
 
 In-app updates for sideloaded Android builds (no Flet controls here, so all of
 it is unit testable; the Profile tile and the startup SnackBar render what
@@ -32,7 +32,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
-from app_update_download import DownloadCancelled, Downloader, DownloadSetup, DownloadTimedOut, DownloadTooLarge
+from app_update_download import (
+    DownloadCancelled,
+    Downloader,
+    DownloadNotHttps,
+    DownloadSetup,
+    DownloadTimedOut,
+    DownloadTooLarge,
+)
 from app_update_release import (
     ReleaseRefusal,
     abi_for_machine,
@@ -66,12 +73,14 @@ class DownloadResult(enum.StrEnum):
     CANCELLED = "cancelled"  # the app closed while the download ran
     TIMED_OUT = "timed_out"  # still running after the 30-minute limit
     TOO_LARGE = "too_large"  # announced bigger than the 200 MiB limit
+    NOT_HTTPS = "not_https"  # the link, or a redirect it led to, isn't https
 
 
 class Notice(enum.StrEnum):
     """A standing message for the Profile update line, with nothing to download."""
 
     RELEASE_TOO_LARGE = "release_too_large"  # a newer release exists, over the size limit
+    RELEASE_NOT_HTTPS = "release_not_https"  # a newer release's download link isn't https
 
 
 class InstallOutcome(enum.StrEnum):
@@ -308,20 +317,8 @@ class UpdateController:
             intact = Downloader(self._api, setup).fetch(release, part, cancel, self._set_percent)
             if intact:
                 part.replace(final)
-        except DownloadCancelled:
-            _log.info("update %s download stopped (the app is closing); %s kept for resuming", release["version"], part)
-            return self._back_to_available(DownloadResult.CANCELLED)
-        except DownloadTimedOut as exc:
-            _log.warning("update %s download stopped: %s; %s kept for resuming", release["version"], exc, part)
-            return self._back_to_available(DownloadResult.TIMED_OUT)
-        except DownloadTooLarge as exc:
-            _log.error("update %s not downloaded: %s", release["version"], exc)
-            return self._back_to_available(DownloadResult.TOO_LARGE)
-        except Exception:
-            # whatever it was, the state must leave DOWNLOADING: nothing else
-            # would, and the Update button would stay a spinner until restart
-            _log.exception("downloading update %s failed", release["version"])
-            return self._give_up(part, DownloadResult.FAILED)
+        except Exception as exc:
+            return self._stopped(release, part, exc)
         if not intact:
             return self._give_up(part, DownloadResult.DAMAGED)
         _log.info("update %s downloaded and verified at %s", release["version"], final)
@@ -329,6 +326,25 @@ class UpdateController:
             self._state, self._percent, self._apk_path = State.READY, 100, final
         self._emit()
         return DownloadResult.OK
+
+    def _stopped(self, release: dict, part: Path, exc: Exception) -> DownloadResult:
+        """A download that raised: log why, and go back to AVAILABLE with the result that says why."""
+        # whatever it was, the state must leave DOWNLOADING: nothing else
+        # would, and the Update button would stay a spinner until restart
+        if isinstance(exc, DownloadCancelled):
+            _log.info("update %s download stopped (the app is closing); %s kept for resuming", release["version"], part)
+            return self._back_to_available(DownloadResult.CANCELLED)
+        if isinstance(exc, DownloadTimedOut):
+            _log.warning("update %s download stopped: %s; %s kept for resuming", release["version"], exc, part)
+            return self._back_to_available(DownloadResult.TIMED_OUT)
+        if isinstance(exc, DownloadTooLarge):
+            _log.error("update %s not downloaded: %s", release["version"], exc)
+            return self._back_to_available(DownloadResult.TOO_LARGE)
+        if isinstance(exc, DownloadNotHttps):
+            _log.error("update %s not downloaded: %s", release["version"], exc)
+            return self._back_to_available(DownloadResult.NOT_HTTPS)
+        _log.error("downloading update %s failed", release["version"], exc_info=exc)
+        return self._give_up(part, DownloadResult.FAILED)
 
     def _set_percent(self, percent: int) -> None:
         with self._lock:
@@ -382,7 +398,10 @@ def update_supported(platform: str, channel: str) -> bool:
     return platform == "android" and channel == "apk"
 
 
-_NOTICE_BY_REFUSAL = {ReleaseRefusal.TOO_LARGE: Notice.RELEASE_TOO_LARGE}
+_NOTICE_BY_REFUSAL = {
+    ReleaseRefusal.TOO_LARGE: Notice.RELEASE_TOO_LARGE,
+    ReleaseRefusal.NOT_HTTPS: Notice.RELEASE_NOT_HTTPS,
+}
 
 _controller: UpdateController | None = None
 

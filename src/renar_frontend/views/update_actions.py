@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/16 12:00:00.000000
-Revised: 2026/12/08 20:47:32.221818
+Revised: 2026/12/08 20:55:28.588825
 
 What an "Update" tap does and what the status line says, shared by the
 Profile "App version" tile and the bottom update banner, so both drive the
@@ -45,6 +45,7 @@ def download_failure_text(result: app_update.DownloadResult, _) -> str | None:
             "The download took longer than 30 minutes and was stopped. Tap Update to continue where it stopped."
         ),
         app_update.DownloadResult.TOO_LARGE: _("The update is larger than 200 MB, so it wasn't downloaded."),
+        app_update.DownloadResult.NOT_HTTPS: _("The update's download address isn't https, so it wasn't downloaded."),
     }
     return texts.get(result)
 
@@ -54,7 +55,10 @@ def notice_text(notice: app_update.Notice, _) -> str:
     texts = {
         app_update.Notice.RELEASE_TOO_LARGE: _(
             "A newer version is larger than 200 MB, so Renar can't download it here."
-        )
+        ),
+        app_update.Notice.RELEASE_NOT_HTTPS: _(
+            "A newer version's download address isn't https, so Renar won't download it."
+        ),
     }
     return texts[notice]
 

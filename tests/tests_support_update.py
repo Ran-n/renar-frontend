@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 20:40:00.000000
-Revised: 2026/12/08 20:47:34.507812
+Revised: 2026/12/08 20:55:30.108915
 
 Shared fakes for the in-app updater tests: a signed APK release, a fake
 backend API, a clock that the test sets, and a controller wired to a mock HTTP
@@ -33,8 +33,9 @@ def release(size=None, version="0.23.0"):
 
 
 class FakeApi:
-    def __init__(self, result=None):
+    def __init__(self, result=None, base="https://backend"):
         self.result = result
+        self.base = base
         self.calls = 0
 
     def latest_app_release(self, platform):
@@ -42,7 +43,7 @@ class FakeApi:
         return self.result
 
     def app_release_download_url(self, rel):
-        return f"http://backend{rel['download_url']}"
+        return f"{self.base}{rel['download_url']}"
 
 
 class FakeClock:
@@ -58,7 +59,10 @@ def make(tmp_path, api, *, handler=None, clock=None):
     return UpdateController(
         api,
         UpdateTarget(tmp_path, "0.22.0", "arm64-v8a"),
-        Transport(client_factory=lambda: httpx.Client(transport=transport), clock=clock or FakeClock()),
+        Transport(
+            client_factory=lambda: httpx.Client(transport=transport),
+            clock=clock or FakeClock(),
+        ),
     )
 
 

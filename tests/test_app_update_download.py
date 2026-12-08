@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:57:00.000000
-Revised: 2026/12/08 20:47:34.310505
+Revised: 2026/12/08 20:57:27.247075
 
 app_update_download.py and the cancel path of UpdateController: a download
 stops at its next chunk when the app closes, its thread ends, and its unfinished
@@ -42,7 +42,7 @@ def release(data=APK, version="0.23.0"):
 
 class _FakeApi:
     def app_release_download_url(self, rel):
-        return f"http://backend{rel['download_url']}"
+        return f"https://backend{rel['download_url']}"
 
 
 class _Body(httpx.SyncByteStream):

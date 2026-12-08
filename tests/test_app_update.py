@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:55.033984
-Revised: 2026/12/08 19:12:04.406701
+Revised: 2026/12/08 20:57:27.203048
 
 app_update.py: ABI mapping, version comparison, the check/download/verify/
 cleanup controller and the native installer's answer mapping.
@@ -54,7 +54,7 @@ class FakeApi:
         return self.result
 
     def app_release_download_url(self, rel):
-        return f"http://backend{rel['download_url']}"
+        return f"https://backend{rel['download_url']}"
 
 
 @dataclass(frozen=True)

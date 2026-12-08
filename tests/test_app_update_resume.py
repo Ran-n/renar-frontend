@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/12/01 00:50:53.015830
+Revised: 2026/12/08 20:57:27.289531
 
 The APK download survives a dropped connection: it asks for the bytes it lacks
 (HTTP Range) and carries on from the file on disk, a server that ignores Range
@@ -41,7 +41,7 @@ def release(data=APK, version="0.23.0"):
 
 class FakeApi:
     def app_release_download_url(self, rel):
-        return f"http://backend{rel['download_url']}"
+        return f"https://backend{rel['download_url']}"
 
 
 def make(tmp_path, handler, clock=lambda: 0.0):

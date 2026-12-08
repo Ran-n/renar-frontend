@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:40:00.000000
-Revised: 2026/12/08 20:47:31.527931
+Revised: 2026/12/08 20:55:27.753845
 
 Streams an update's APK into its `.part` file. A dropped connection resumes
 from the bytes already on disk (HTTP Range); a cancel (the app closing) stops
@@ -42,6 +42,19 @@ class DownloadTimedOut(Exception):
 
 class DownloadTooLarge(Exception):
     """Raised before any byte is requested when the release announces more than MAX_RELEASE_BYTES."""
+
+
+class DownloadNotHttps(Exception):
+    """Raised before a request is sent to an address that isn't https, including a redirect's next hop."""
+
+
+def refuse_plain_http(request: httpx.Request) -> None:
+    """httpx request hook: every request of a download, redirect hops included, must be https.
+
+    The address is left out of the message: a download link may carry a token.
+    """
+    if request.url.scheme != "https":
+        raise DownloadNotHttps("a request was about to go to an address that isn't https")
 
 
 @dataclass(frozen=True)
@@ -120,12 +133,14 @@ class Downloader:
         if offset >= run.expected:
             return
         headers = {"Range": f"bytes={offset}-"} if offset else {}
-        with self._client_factory() as client, client.stream("GET", url, headers=headers) as response:
-            response.raise_for_status()
-            resumed = offset > 0 and response.status_code == 206
-            written = offset if resumed else 0
-            with part.open("ab" if resumed else "wb") as out:
-                self._write_chunks(response, out, written, run)
+        with self._client_factory() as client:
+            client.event_hooks["request"].append(refuse_plain_http)
+            with client.stream("GET", url, headers=headers) as response:
+                response.raise_for_status()
+                resumed = offset > 0 and response.status_code == 206
+                written = offset if resumed else 0
+                with part.open("ab" if resumed else "wb") as out:
+                    self._write_chunks(response, out, written, run)
 
     # Size reason: over the limits until BACKLOG B67 splits it.
     def _write_chunks(self, response: httpx.Response, out: BinaryIO, written: int, run: _Run) -> None:

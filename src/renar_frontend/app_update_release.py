@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:40:00.000000
-Revised: 2026/12/08 20:47:31.641736
+Revised: 2026/12/08 20:55:27.929324
 
 The checks an update's release must pass, with no state and no network: which
 ABI a device takes, whether a release is newer than the running app, and
@@ -14,6 +14,7 @@ import enum
 import hashlib
 import logging
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from update_signature import SignatureError, check_file, check_statement, new_blake2b
 
@@ -40,6 +41,7 @@ class ReleaseRefusal(enum.StrEnum):
 
     MALFORMED = "malformed"  # the server's answer lacks a field a download needs
     TOO_LARGE = "too_large"  # bigger than MAX_RELEASE_BYTES
+    NOT_HTTPS = "not_https"  # an absolute download address that isn't https
 
 
 def _sha256_of(path: Path) -> str:
@@ -115,12 +117,21 @@ def apk_filename(version: str, abi: str) -> str:
 
 def refusal_of(release: dict) -> ReleaseRefusal | None:
     """Why a release that is newer than the running app must not be downloaded, or None when it may be."""
-    size, sha = release.get("size_bytes"), release.get("sha256")
-    if not isinstance(size, int) or not isinstance(sha, str) or not release.get("download_url"):
+    size, sha, url = release.get("size_bytes"), release.get("sha256"), release.get("download_url")
+    if not isinstance(size, int) or not isinstance(sha, str) or not isinstance(url, str) or not url:
         return ReleaseRefusal.MALFORMED
     if size > MAX_RELEASE_BYTES:
         return ReleaseRefusal.TOO_LARGE
+    if _is_plain_or_other_scheme(url):
+        return ReleaseRefusal.NOT_HTTPS
     return None
+
+
+def _is_plain_or_other_scheme(url: str) -> bool:
+    """True for an absolute address whose scheme is not https. A path relative to the backend (no scheme) is
+    fetched from the backend's own address, which a built copy takes only as https."""
+    scheme = urlsplit(url).scheme
+    return bool(scheme) and scheme != "https"
 
 
 def usable_release(release: dict | None, current: str) -> dict | None:

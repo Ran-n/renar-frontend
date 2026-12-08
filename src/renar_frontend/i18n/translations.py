@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/08 20:47:33.536041
+Revised: 2026/12/08 20:55:29.392088
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -515,6 +515,12 @@ GL = {
     ),
     "A newer version is larger than 200 MB, so Renar can't download it here.": (
         "Unha versión nova pesa máis de 200 MB, así que Renar non a pode descargar aquí."
+    ),
+    "The update's download address isn't https, so it wasn't downloaded.": (
+        "O enderezo de descarga da actualización non é https, así que non se descargou."
+    ),
+    "A newer version's download address isn't https, so Renar won't download it.": (
+        "O enderezo de descarga dunha versión nova non é https, así que Renar non a descargará."
     ),
     "Allow Renar to install updates, then tap Update again.": (
         "Permite que Renar instale actualizacións e despois toca Actualizar de novo."
@@ -1716,6 +1722,12 @@ PT = {
     ),
     "A newer version is larger than 200 MB, so Renar can't download it here.": (
         "Uma versão mais recente tem mais de 200 MB, por isso o Renar não a pode transferir aqui."
+    ),
+    "The update's download address isn't https, so it wasn't downloaded.": (
+        "O endereço de transferência da atualização não é https, por isso não foi transferida."
+    ),
+    "A newer version's download address isn't https, so Renar won't download it.": (
+        "O endereço de transferência de uma versão mais recente não é https, por isso o Renar não a transferirá."
     ),
     "Allow Renar to install updates, then tap Update again.": (
         "Permita que o Renar instale atualizações e depois toque em Atualizar novamente."
@@ -2924,6 +2936,12 @@ ES = {
     "A newer version is larger than 200 MB, so Renar can't download it here.": (
         "Una versión nueva pesa más de 200 MB, así que Renar no puede descargarla aquí."
     ),
+    "The update's download address isn't https, so it wasn't downloaded.": (
+        "La dirección de descarga de la actualización no es https, así que no se descargó."
+    ),
+    "A newer version's download address isn't https, so Renar won't download it.": (
+        "La dirección de descarga de una versión nueva no es https, así que Renar no la descargará."
+    ),
     "Allow Renar to install updates, then tap Update again.": (
         "Permite que Renar instale actualizaciones y luego toca Actualizar de nuevo."
     ),
@@ -4125,6 +4143,12 @@ EO = {
     ),
     "A newer version is larger than 200 MB, so Renar can't download it here.": (
         "Nova versio pesas pli ol 200 MB, do Renar ne povas elŝuti ĝin ĉi tie."
+    ),
+    "The update's download address isn't https, so it wasn't downloaded.": (
+        "La elŝutadreso de la ĝisdatigo ne estas https, do ĝi ne elŝutiĝis."
+    ),
+    "A newer version's download address isn't https, so Renar won't download it.": (
+        "La elŝutadreso de nova versio ne estas https, do Renar ne elŝutos ĝin."
     ),
     "Allow Renar to install updates, then tap Update again.": (
         "Permesu al Renar instali ĝisdatigojn, poste tuŝu Ĝisdatigi denove."

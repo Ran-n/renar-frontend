@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:53.996038
-Revised: 2026/12/08 21:03:01.710937
+Revised: 2026/12/08 21:08:47.158799
 
 In-app updates for sideloaded Android builds (no Flet controls here, so all of
 it is unit testable; the Profile tile and the startup SnackBar render what
@@ -81,6 +81,7 @@ class Notice(enum.StrEnum):
 
     RELEASE_TOO_LARGE = "release_too_large"  # a newer release exists, over the size limit
     RELEASE_NOT_HTTPS = "release_not_https"  # a newer release's download link isn't https
+    CHECK_FAILED = "check_failed"  # the last check failed and no release is known
 
 
 class InstallOutcome(enum.StrEnum):
@@ -147,7 +148,8 @@ class UpdateController:
         self._emit_lock = threading.RLock()
         self._listeners: list[Callable[[Snapshot], None]] = []
         self._release: dict | None = None
-        self._checked_at: float | None = None
+        self._checked_at: float | None = None  # the last check, successful or not: sets the cache's age
+        self._checked_ok = False  # a check has succeeded: cleanup() may then delete the other files
         self._state = State.IDLE
         self._percent = 0
         self._apk_path: Path | None = None
@@ -216,7 +218,7 @@ class UpdateController:
         except Exception as exc:
             status = getattr(exc, "status_code", None)
             _log.warning("update check for %s failed (status %s): %s", self.platform_name, status, exc)
-            return self.snapshot().release
+            return self._record_failure()
         notice = self._notice_for(release)
         newer = usable_release(release, self._current)
         problem = signature_problem(newer, self._abi) if newer else None
@@ -232,11 +234,22 @@ class UpdateController:
         refusal = refusal_of(release)
         return _NOTICE_BY_REFUSAL.get(refusal) if refusal else None
 
+    def _record_failure(self) -> dict | None:
+        """Keep a failed check's time, so the next 10 minutes of Profile opens use the cache instead of the backend,
+        and show CHECK_FAILED when no release is known. The known release and state stay as they were."""
+        with self._lock:
+            self._checked_at = self._clock()
+            self._notice = Notice.CHECK_FAILED
+            release = self._release
+        self._emit()
+        return release
+
     def _record_release(self, newer: dict | None, notice: Notice | None = None) -> dict | None:
         """Keep what a check found: the release, and READY when a verified download from an earlier run is on disk."""
         on_disk = self._verified_file(newer) if newer else None
         with self._lock:
             self._checked_at = self._clock()
+            self._checked_ok = True
             if self._state is State.DOWNLOADING:
                 # the download running is for this release; the next check
                 # after it ends picks up whatever is newer by then
@@ -374,7 +387,7 @@ class UpdateController:
         offline, no release is known, and the verified APK waiting to be
         installed would go too."""
         with self._lock:
-            if self._checked_at is None:
+            if not self._checked_ok:
                 return
             keep = self._files_in_use()
         if not self._dir.is_dir():

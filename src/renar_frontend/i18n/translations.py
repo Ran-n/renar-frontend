@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/08 20:55:29.392088
+Revised: 2026/12/08 21:08:47.875045
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -522,6 +522,7 @@ GL = {
     "A newer version's download address isn't https, so Renar won't download it.": (
         "O enderezo de descarga dunha versión nova non é https, así que Renar non a descargará."
     ),
+    "Couldn't check for updates. Try again later.": ("Non se puido buscar actualizacións. Téntao máis tarde."),
     "Allow Renar to install updates, then tap Update again.": (
         "Permite que Renar instale actualizacións e despois toca Actualizar de novo."
     ),
@@ -1729,6 +1730,7 @@ PT = {
     "A newer version's download address isn't https, so Renar won't download it.": (
         "O endereço de transferência de uma versão mais recente não é https, por isso o Renar não a transferirá."
     ),
+    "Couldn't check for updates. Try again later.": ("Não foi possível procurar atualizações. Tente mais tarde."),
     "Allow Renar to install updates, then tap Update again.": (
         "Permita que o Renar instale atualizações e depois toque em Atualizar novamente."
     ),
@@ -2942,6 +2944,7 @@ ES = {
     "A newer version's download address isn't https, so Renar won't download it.": (
         "La dirección de descarga de una versión nueva no es https, así que Renar no la descargará."
     ),
+    "Couldn't check for updates. Try again later.": ("No se pudieron buscar actualizaciones. Inténtalo más tarde."),
     "Allow Renar to install updates, then tap Update again.": (
         "Permite que Renar instale actualizaciones y luego toca Actualizar de nuevo."
     ),
@@ -4150,6 +4153,7 @@ EO = {
     "A newer version's download address isn't https, so Renar won't download it.": (
         "La elŝutadreso de nova versio ne estas https, do Renar ne elŝutos ĝin."
     ),
+    "Couldn't check for updates. Try again later.": ("Ne eblis serĉi ĝisdatigojn. Provu poste."),
     "Allow Renar to install updates, then tap Update again.": (
         "Permesu al Renar instali ĝisdatigojn, poste tuŝu Ĝisdatigi denove."
     ),

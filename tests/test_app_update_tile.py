@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:55.552051
-Revised: 2026/12/08 20:47:34.095168
+Revised: 2026/12/08 21:08:47.965631
 
 views/profile/app_update_tile.py: the Profile "App version" tile renders
 the update controller's state (none / available / downloading / ready).
@@ -142,3 +142,15 @@ def test_install_started_is_silent():
 def test_the_tile_is_titled_with_the_app_name():
     tile, _ = build(None)
     assert tile.title.value == "Renar"
+
+
+def test_a_failed_check_with_no_release_says_so():
+    tile, _ = build(fake_ctl(Snapshot(State.IDLE, "0.22.0", notice=Notice.CHECK_FAILED)))
+    assert tile.subtitle.value == "Couldn't check for updates. Try again later."
+    assert tile.trailing is None
+
+
+def test_a_failed_check_keeps_a_known_offer_and_its_button():
+    tile, _ = build(fake_ctl(Snapshot(State.AVAILABLE, "0.22.0", REL, notice=Notice.CHECK_FAILED)))
+    assert tile.subtitle.value == "0.22.0 · 0.23.0 available"
+    assert isinstance(tile.trailing, ft.FilledButton)

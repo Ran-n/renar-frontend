@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/16 12:00:00.000000
-Revised: 2026/12/08 20:55:28.588825
+Revised: 2026/12/08 21:08:47.906665
 
 What an "Update" tap does and what the status line says, shared by the
 Profile "App version" tile and the bottom update banner, so both drive the
@@ -53,6 +53,7 @@ def download_failure_text(result: app_update.DownloadResult, _) -> str | None:
 def notice_text(notice: app_update.Notice, _) -> str:
     """The Profile update line for a notice (see app_update.Notice)."""
     texts = {
+        app_update.Notice.CHECK_FAILED: _("Couldn't check for updates. Try again later."),
         app_update.Notice.RELEASE_TOO_LARGE: _(
             "A newer version is larger than 200 MB, so Renar can't download it here."
         ),

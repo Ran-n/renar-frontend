@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/08 22:23:27.146965
+Revised: 2026/12/08 23:56:03.155373
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -1196,6 +1196,7 @@ GL = {
         "Outra petición acaba de ligar ese título — recarga e inténtao de novo"
     ),
     "This account has been banned": "Esta conta foi suspendida",
+    "This account is suspended": "Esta conta está suspendida",
     "Title already in this list": "O título xa está nesta lista",
     "TMDB is not configured — set TMDB_API_KEY in the backend .env": (
         "TMDB non está configurado — pon TMDB_API_KEY no .env do servidor"
@@ -2420,6 +2421,7 @@ PT = {
         "Outro pedido acabou de ligar esse título — recarrega e tenta de novo"
     ),
     "This account has been banned": "Esta conta foi banida",
+    "This account is suspended": "Esta conta está suspensa",
     "Title already in this list": "O título já está nesta lista",
     "TMDB is not configured — set TMDB_API_KEY in the backend .env": (
         "O TMDB não está configurado — define TMDB_API_KEY no .env do servidor"
@@ -3653,6 +3655,7 @@ ES = {
         "Otra petición acaba de vincular ese título — recarga e inténtalo de nuevo"
     ),
     "This account has been banned": "Esta cuenta ha sido suspendida",
+    "This account is suspended": "Esta cuenta está suspendida",
     "Title already in this list": "El título ya está en esta lista",
     "TMDB is not configured — set TMDB_API_KEY in the backend .env": (
         "TMDB no está configurado — pon TMDB_API_KEY en el .env del servidor"
@@ -4864,6 +4867,7 @@ EO = {
         "Alia peto ĵus ligis tiun titolon — reŝargu kaj reprovu"
     ),
     "This account has been banned": "Ĉi tiu konto estas forbarita",
+    "This account is suspended": "Ĉi tiu konto estas suspendita",
     "Title already in this list": "La titolo jam estas en ĉi tiu listo",
     "TMDB is not configured — set TMDB_API_KEY in the backend .env": (
         "TMDB ne estas agordita — metu TMDB_API_KEY en la .env de la servilo"

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/12/07 16:22:48.098334
+Revised: 2026/12/08 23:56:03.195614
 
 Tests for views/profile/user_profile_view.py.
 """
@@ -262,3 +262,44 @@ class TestBlockFromProfile:
         social.alert_dialogs(page)[0].actions[1].on_click(None)
         assert social.snackbar_texts(page) == ["Server error"]
         assert page.navigated == []
+
+
+def _all_controls(control) -> list:
+    """Every control under `control`, the control itself included."""
+    found = [control]
+    for child in getattr(control, "controls", None) or []:
+        found += _all_controls(child)
+    return found
+
+
+_BUTTON_TYPES = (ft.IconButton, ft.Button, ft.FilledButton, ft.OutlinedButton, ft.TextButton)
+
+
+class TestSuspendedAccount:
+    def test_410_shows_the_notice_as_the_whole_screen(self):
+        view, _, _ = build_view(error=ApiError(410, "This account is suspended"))
+        content = view.controls[0]
+        assert len(content.controls) == 1
+        texts = [c.value for c in _all_controls(content) if isinstance(c, ft.Text)]
+        assert texts == ["This account is suspended"]
+
+    def test_410_has_no_follow_button_and_no_library(self):
+        view, api, _ = build_view(error=ApiError(410, "This account is suspended"))
+        controls = _all_controls(view.controls[0])
+        assert not [c for c in controls if isinstance(c, _BUTTON_TYPES)]
+        assert not [c for c in controls if isinstance(c, ft.Card)]
+        api.user_media.assert_not_called()
+
+    def test_410_has_no_report_or_block_menu(self):
+        view, _, _ = build_view(error=ApiError(410, "This account is suspended"))
+        assert not view.appbar.actions
+
+    def test_410_does_not_log_the_user_out(self):
+        _, api, _ = build_view(error=ApiError(410, "This account is suspended"))
+        api.logout.assert_not_called()
+
+    def test_404_still_shows_the_error_not_the_suspended_notice(self):
+        view, _, _ = build_view(error=ApiError(404, "User not found"))
+        texts = [c.value for c in _all_controls(view.controls[0]) if isinstance(c, ft.Text)]
+        assert "This account is suspended" not in texts
+        assert any("User not found" in (t or "") for t in texts)

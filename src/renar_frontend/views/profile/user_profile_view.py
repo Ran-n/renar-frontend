@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.642563
-Revised: 2026/12/07 17:22:56.629089
+Revised: 2026/12/08 23:56:03.078709
 
 Public profile of another user: info, follow button, their library, and
 an overflow menu to report or block them.
@@ -37,6 +37,27 @@ _log = logging.getLogger(__name__)
 
 # where Back (and leaving after a block) lands when /user is the first screen
 _FALLBACK_ROUTE = "/social"
+# the server answers 410 Gone for an account an admin suspended
+_SUSPENDED_STATUS = 410
+
+
+def _suspended_notice(_) -> ft.Column:
+    """The whole profile of a suspended account: one calm line, no name, library,
+    stats, follow button or report/block menu."""
+    return ft.Column(
+        [
+            ft.Icon(ft.Icons.PERSON_OFF_OUTLINED, size=48, color=ft.Colors.ON_SURFACE_VARIANT),
+            ft.Text(
+                _("This account is suspended"),
+                size=16,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+                text_align=ft.TextAlign.CENTER,
+            ),
+        ],
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        alignment=ft.MainAxisAlignment.CENTER,
+        expand=True,
+    )
 
 
 # Size reason: over the limits until BACKLOG B37 splits it.
@@ -116,6 +137,11 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
             user = api.get_user(user_id)
             items = api.user_media(user_id)
         except ApiError as err:
+            if err.status_code == _SUSPENDED_STATUS:
+                _log.info("profile answered 410: the account is suspended")
+                content.controls = [_suspended_notice(_)]
+                page.update()
+                return
             if handle_401(page, api, err):
                 return
             content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]

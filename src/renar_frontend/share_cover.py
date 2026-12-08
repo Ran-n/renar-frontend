@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:12:41.335172
-Revised: 2026/12/07 17:22:55.392576
+Revised: 2026/12/09 00:54:15.170186
 
 Cover art for the share cards: fetching the poster or backdrop image, the empty-backdrop fallback,
 the bottom scrim and the poster tile.
@@ -12,16 +12,14 @@ import base64
 import logging
 from io import BytesIO
 
-import httpx
-
-from api_client import ApiClient
+from api_client import ApiClient, new_http_client
 from branding import LOGO_B64
 from share_canvas import _pil
 from share_palette import _ACCENT, _FG, _PANEL_FILL
 
 _log = logging.getLogger(__name__)
 
-_client = httpx.Client(timeout=15, follow_redirects=True)
+_client = new_http_client(timeout=15, follow_redirects=True)
 
 
 def _cover_fit(img, box: tuple[int, int]):

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:22:13.051975
-Revised: 2026/12/01 12:47:15.671670
+Revised: 2026/12/09 00:54:16.811425
 
 The session's open connection to the backend's `GET /events` stream.
 
@@ -20,7 +20,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 
 import httpx
 
-from api_client import ApiClient, _tls_context
+from api_client import ApiClient, _tls_context, new_async_http_client
 
 _log = logging.getLogger(__name__)
 
@@ -77,7 +77,7 @@ class EventsListener:
     def _new_client(self) -> httpx.AsyncClient:
         """The stream's client, on the process's one TLS context: a client made without `verify` builds and loads
         a context of its own for every connection, and each one's certificate store stays in memory until it goes."""
-        return httpx.AsyncClient(base_url=self._api.base_url, timeout=_TIMEOUT, verify=_tls_context())
+        return new_async_http_client(base_url=self._api.base_url, timeout=_TIMEOUT, verify=_tls_context())
 
     async def _listen(self) -> None:
         """One connection, until it ends."""

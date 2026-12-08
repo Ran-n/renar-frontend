@@ -749,6 +749,11 @@ plain-http `RENAR_BUILD_API_URL`, before it stamps anything. This reverses the
 earlier exemption that let a desktop build keep a plain-http address for local
 testing: a copy built that way would have sent its users' passwords in the clear.
 
+Every HTTP client the app makes is built by one factory, `api_client.new_http_client` (and
+`new_async_http_client` for the events stream), whose request hook refuses a plain-http address in a built copy,
+redirect hops included. That covers the API, the image and share-card downloads, the update check and download,
+the events stream and the anti-abuse calls. Only `launcher.py`, the build and publish tool, makes its own client.
+
 ### Web uploads are size-limited
 
 `FLET_MAX_UPLOAD_SIZE` (bytes, read by Flet's web server) caps what a browser

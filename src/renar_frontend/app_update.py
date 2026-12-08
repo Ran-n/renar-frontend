@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:53.996038
-Revised: 2026/12/08 21:15:18.713741
+Revised: 2026/12/09 00:54:15.697771
 
 In-app updates for sideloaded Android builds (no Flet controls here, so all of
 it is unit testable; the Profile tile and the startup SnackBar render what
@@ -52,6 +52,8 @@ from app_update_release import (
     signature_problem,
     usable_release,
 )
+
+from api_client import new_http_client
 
 _log = logging.getLogger(__name__)
 
@@ -143,7 +145,7 @@ class UpdateController:
         self._dir = Path(target.cache_dir) / UPDATES_DIRNAME
         self._current = target.current_version
         self._abi = target.abi
-        self._client_factory = transport.client_factory or (lambda: httpx.Client(timeout=60, follow_redirects=True))
+        self._client_factory = transport.client_factory or (lambda: new_http_client(timeout=60, follow_redirects=True))
         self._clock = transport.clock
         self._lock = threading.Lock()
         # one delivery at a time: each snapshot is read inside it, so a

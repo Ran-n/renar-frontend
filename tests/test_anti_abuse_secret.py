@@ -83,7 +83,7 @@ def test_the_secret_is_refused_for_any_other_address(monkeypatch, secret, url, c
 
 def test_a_permaban_report_sends_nothing_to_a_plain_http_backend_and_keeps_the_ban(monkeypatch, secret, caplog):
     _backend(monkeypatch, "http://api.renar.app")
-    with caplog.at_level(logging.ERROR, logger="anti_abuse"), patch.object(anti_abuse.httpx, "post") as post:
+    with caplog.at_level(logging.ERROR, logger="anti_abuse"), patch.object(anti_abuse, "_backend_request") as post:
         anti_abuse._report_permaban("203.0.113.7", "test")
     post.assert_not_called()
     assert "RENAR_INTERNAL_SECRET not sent" in caplog.text
@@ -91,7 +91,7 @@ def test_a_permaban_report_sends_nothing_to_a_plain_http_backend_and_keeps_the_b
 
 def test_a_strike_report_to_a_plain_http_backend_falls_back_to_a_local_ban(monkeypatch, secret, caplog):
     _backend(monkeypatch, "http://api.renar.app")
-    with caplog.at_level(logging.ERROR, logger="anti_abuse"), patch.object(anti_abuse.httpx, "post") as post:
+    with caplog.at_level(logging.ERROR, logger="anti_abuse"), patch.object(anti_abuse, "_backend_request") as post:
         assert anti_abuse._report_strike("203.0.113.7", "test") is None
     post.assert_not_called()
     assert "RENAR_INTERNAL_SECRET not sent" in caplog.text
@@ -99,7 +99,7 @@ def test_a_strike_report_to_a_plain_http_backend_falls_back_to_a_local_ban(monke
 
 def test_the_startup_preload_sends_nothing_to_a_plain_http_backend(monkeypatch, secret):
     _backend(monkeypatch, "http://api.renar.app")
-    with patch.object(anti_abuse.httpx, "get") as get, pytest.raises(InsecureBackendError):
+    with patch.object(anti_abuse, "_backend_request") as get, pytest.raises(InsecureBackendError):
         anti_abuse._load_shared_state()
     get.assert_not_called()
 
@@ -107,7 +107,7 @@ def test_the_startup_preload_sends_nothing_to_a_plain_http_backend(monkeypatch, 
 def test_a_permaban_report_to_https_carries_the_secret(monkeypatch, secret):
     _backend(monkeypatch, "https://api.renar.app")
     response = MagicMock()
-    with patch.object(anti_abuse.httpx, "post", return_value=response) as post:
+    with patch.object(anti_abuse, "_backend_request", return_value=response) as post:
         anti_abuse._report_permaban("203.0.113.7", "test")
     assert post.call_args.kwargs["headers"] == {"X-Internal-Secret": MARKER}
     response.raise_for_status.assert_called_once()
@@ -116,6 +116,6 @@ def test_a_permaban_report_to_https_carries_the_secret(monkeypatch, secret):
 def test_the_secret_is_not_sent_when_none_is_configured(monkeypatch):
     monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "")
     _backend(monkeypatch, "http://api.renar.app")
-    with patch.object(anti_abuse.httpx, "post") as post:
+    with patch.object(anti_abuse, "_backend_request") as post:
         anti_abuse._report_permaban("203.0.113.7", "test")
     post.assert_not_called()

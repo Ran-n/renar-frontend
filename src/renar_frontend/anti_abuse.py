@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.478655
-Revised: 2026/12/08 23:45:53.639768
+Revised: 2026/12/09 00:54:18.024353
 
 Scaled-down copy of renar-backend's AbuseGuardMiddleware for this web
 server (a raw Flet/FastAPI app on its own port, scanned independently of
@@ -49,7 +49,7 @@ import httpx
 from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from api_client import log_api_failure
+from api_client import log_api_failure, new_http_client
 
 _log = logging.getLogger(__name__)
 
@@ -177,6 +177,12 @@ def _secret_headers() -> dict[str, str]:
     raise InsecureBackendError("the internal secret may only go over https or to a local-network backend")
 
 
+def _backend_request(method: str, url: str, **kwargs) -> httpx.Response:
+    """One call to the backend, through the app's one client factory (so the plain-http refusal applies)."""
+    with new_http_client(timeout=5) as client:
+        return client.request(method, url, **kwargs)
+
+
 def _report_permaban(ip: str, reason: str) -> None:
     """Best-effort: the backend being unreachable must never break this
     server's own (in-memory) ban, only the cross-surface sharing of it."""
@@ -190,12 +196,7 @@ def _report_permaban(ip: str, reason: str) -> None:
     except InsecureBackendError:
         return  # logged at ERROR where it was raised; the ban itself stays in place
     try:
-        resp = httpx.post(
-            f"{BACKEND_URL}/svc/bans",
-            json={"ip": ip, "reason": reason},
-            headers=headers,
-            timeout=5,
-        )
+        resp = _backend_request("POST", f"{BACKEND_URL}/svc/bans", json={"ip": ip, "reason": reason}, headers=headers)
         # a refusal (a wrong secret, a 500) means the ban isn't shared either
         resp.raise_for_status()
     except Exception:
@@ -209,11 +210,7 @@ def _load_shared_state() -> tuple[set[str], dict[str, float]]:
         return set(), {}
     headers = _secret_headers()
     try:
-        resp = httpx.get(
-            f"{BACKEND_URL}/svc/bans",
-            headers=headers,
-            timeout=5,
-        )
+        resp = _backend_request("GET", f"{BACKEND_URL}/svc/bans", headers=headers)
         resp.raise_for_status()
         data = resp.json()
         return set(data["ips"]), dict(data["temp_bans"])
@@ -236,11 +233,8 @@ def _report_strike(ip: str, reason: str) -> dict | None:
     except InsecureBackendError:
         return None  # logged at ERROR where it was raised; the caller bans locally, as when unshared
     try:
-        resp = httpx.post(
-            f"{BACKEND_URL}/svc/strikes",
-            json={"ip": ip, "reason": reason},
-            headers=headers,
-            timeout=5,
+        resp = _backend_request(
+            "POST", f"{BACKEND_URL}/svc/strikes", json={"ip": ip, "reason": reason}, headers=headers
         )
         resp.raise_for_status()
         return resp.json()

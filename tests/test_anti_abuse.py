@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.841369
-Revised: 2026/12/08 21:44:26.756115
+Revised: 2026/12/09 00:54:18.926845
 
 AbuseGuardMiddleware for the frontend's web server: a scaled-down mirror of
 renar-backend's guard (honeypots + flood/soft-limit throttling), plus
@@ -59,6 +59,18 @@ def test_soft_rate_limit_throttles_without_ban():
     assert set(codes[20:]) == {429}
 
 
+def _post_recorder(calls: list):
+    """Records the POST calls to the backend; the preload GET gets an empty ban list."""
+
+    def record(*a, **kw):
+        if a[0] == "POST":
+            calls.append((a, kw))
+            return None
+        return _FakeBansResponse([], {})
+
+    return record
+
+
 def test_flood_gets_banned():
     client = make_client()
     codes = [client.get("/").status_code for _ in range(41)]
@@ -80,16 +92,18 @@ def test_flood_strike_reported_to_backend_when_secret_set(monkeypatch):
             return {"permanent": False, "banned_until": 9999999999.0}
 
     def _post(*a, **kw):
+        if a[0] == "GET":
+            return _FakeBansResponse([], {})
         calls.append((a, kw))
         return FakeResponse()
 
-    monkeypatch.setattr(anti_abuse.httpx, "post", _post)
+    monkeypatch.setattr(anti_abuse, "_backend_request", _post)
     client = make_client()
     for _ in range(41):
         client.get("/")
     assert len(calls) == 1
     args, kwargs = calls[0]
-    assert args[0] == "https://backend.test/svc/strikes"
+    assert args[1] == "https://backend.test/svc/strikes"
     assert kwargs["json"]["ip"] == "1.2.3.4"
     assert client.get("/").status_code == 429  # still banned, per the returned banned_until
 
@@ -104,7 +118,7 @@ def test_flood_strike_permanent_promotes_to_permaban(monkeypatch):
         def json(self):
             return {"permanent": True, "banned_until": None}
 
-    monkeypatch.setattr(anti_abuse.httpx, "post", lambda *a, **kw: FakeResponse())
+    monkeypatch.setattr(anti_abuse, "_backend_request", lambda *a, **kw: FakeResponse())
     client = make_client()
     for _ in range(41):
         client.get("/")
@@ -117,7 +131,7 @@ def test_flood_strike_backend_unreachable_falls_back_to_local_ban(monkeypatch):
     def _raise(*a, **kw):
         raise anti_abuse.httpx.ConnectError("refused")
 
-    monkeypatch.setattr(anti_abuse.httpx, "post", _raise)
+    monkeypatch.setattr(anti_abuse, "_backend_request", _raise)
     client = make_client()
     codes = [client.get("/").status_code for _ in range(41)]
     assert codes[-1] == 429
@@ -144,7 +158,7 @@ def test_honeypot_prefix_instant_ban():
 
 def test_honeypot_ban_without_secret_stays_local_only(monkeypatch):
     calls = []
-    monkeypatch.setattr(anti_abuse.httpx, "post", lambda *a, **kw: calls.append((a, kw)))
+    monkeypatch.setattr(anti_abuse, "_backend_request", _post_recorder(calls))
     client = make_client()
     client.get("/.env")
     assert calls == []  # no secret configured: nothing to share with the backend
@@ -154,12 +168,12 @@ def test_honeypot_ban_reported_to_backend_when_secret_set(monkeypatch):
     monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
     monkeypatch.setattr(anti_abuse, "BACKEND_URL", "https://backend.test")
     calls = []
-    monkeypatch.setattr(anti_abuse.httpx, "post", lambda *a, **kw: calls.append((a, kw)))
+    monkeypatch.setattr(anti_abuse, "_backend_request", _post_recorder(calls))
     client = make_client()
     client.get("/.env")
     assert len(calls) == 1
     args, kwargs = calls[0]
-    assert args[0] == "https://backend.test/svc/bans"
+    assert args[1] == "https://backend.test/svc/bans"
     assert kwargs["json"]["ip"] == "1.2.3.4"
     assert "/.env" in kwargs["json"]["reason"]
     assert kwargs["headers"]["X-Internal-Secret"] == "shh"
@@ -171,7 +185,7 @@ def test_backend_unreachable_does_not_break_local_ban(monkeypatch):
     def _raise(*a, **kw):
         raise anti_abuse.httpx.ConnectError("refused")
 
-    monkeypatch.setattr(anti_abuse.httpx, "post", _raise)
+    monkeypatch.setattr(anti_abuse, "_backend_request", _raise)
     client = make_client()
     client.get("/.env")
     assert client.get("/").status_code == 403  # still banned locally
@@ -186,7 +200,7 @@ def test_preloads_shared_bans_on_startup(monkeypatch):
             return {"ips": ["9.9.9.9"], "temp_bans": {}}
 
     monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
-    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: FakeResponse())
+    monkeypatch.setattr(anti_abuse, "_backend_request", lambda *a, **kw: FakeResponse())
 
     app = FastAPI()
     app.add_middleware(AbuseGuardMiddleware)
@@ -208,7 +222,7 @@ def test_preloads_active_temp_bans_on_startup(monkeypatch):
             return {"ips": [], "temp_bans": {"8.8.8.8": 9999999999.0}}
 
     monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
-    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: FakeResponse())
+    monkeypatch.setattr(anti_abuse, "_backend_request", lambda *a, **kw: FakeResponse())
 
     app = FastAPI()
     app.add_middleware(AbuseGuardMiddleware)
@@ -227,7 +241,7 @@ def test_preload_failure_starts_with_empty_ban_list(monkeypatch):
     def _raise(*a, **kw):
         raise anti_abuse.httpx.ConnectError("refused")
 
-    monkeypatch.setattr(anti_abuse.httpx, "get", _raise)
+    monkeypatch.setattr(anti_abuse, "_backend_request", _raise)
     client = make_client()
     assert client.get("/").status_code == 200
 
@@ -248,12 +262,12 @@ def test_periodic_sync_picks_up_a_backend_only_permaban(monkeypatch):
     bait) *after* this process already started is picked up on the next
     periodic sync, without a restart here."""
     monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
-    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: _FakeBansResponse([], {}))
+    monkeypatch.setattr(anti_abuse, "_backend_request", lambda *a, **kw: _FakeBansResponse([], {}))
     middleware = AbuseGuardMiddleware(app=lambda *a, **kw: None)
     assert "203.0.113.30" not in middleware.permabanned  # not banned yet as of startup
 
     # the backend bans it sometime after this process's startup preload
-    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: _FakeBansResponse(["203.0.113.30"], {}))
+    monkeypatch.setattr(anti_abuse, "_backend_request", lambda *a, **kw: _FakeBansResponse(["203.0.113.30"], {}))
     asyncio.run(middleware._sync_once())
 
     assert "203.0.113.30" in middleware.permabanned
@@ -263,12 +277,12 @@ def test_periodic_sync_never_shortens_a_known_temp_ban(monkeypatch):
     """A stale periodic snapshot must only ever extend a temp ban this
     process already knows about, never shorten it."""
     monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
-    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: _FakeBansResponse([], {}))
+    monkeypatch.setattr(anti_abuse, "_backend_request", lambda *a, **kw: _FakeBansResponse([], {}))
     middleware = AbuseGuardMiddleware(app=lambda *a, **kw: None)
     middleware.banned_until["203.0.113.31"] = 9999999999.0  # fresher, longer, known locally
 
     stale = {"203.0.113.31": 100.0}  # backend's snapshot is older/shorter
-    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: _FakeBansResponse([], stale))
+    monkeypatch.setattr(anti_abuse, "_backend_request", lambda *a, **kw: _FakeBansResponse([], stale))
     asyncio.run(middleware._sync_once())
 
     assert middleware.banned_until["203.0.113.31"] == 9999999999.0
@@ -276,11 +290,11 @@ def test_periodic_sync_never_shortens_a_known_temp_ban(monkeypatch):
 
 def test_periodic_sync_extends_an_unknown_temp_ban(monkeypatch):
     monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
-    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: _FakeBansResponse([], {}))
+    monkeypatch.setattr(anti_abuse, "_backend_request", lambda *a, **kw: _FakeBansResponse([], {}))
     middleware = AbuseGuardMiddleware(app=lambda *a, **kw: None)
 
     fresh = {"203.0.113.32": 9999999999.0}
-    monkeypatch.setattr(anti_abuse.httpx, "get", lambda *a, **kw: _FakeBansResponse([], fresh))
+    monkeypatch.setattr(anti_abuse, "_backend_request", lambda *a, **kw: _FakeBansResponse([], fresh))
     asyncio.run(middleware._sync_once())
 
     assert middleware.banned_until["203.0.113.32"] == 9999999999.0
@@ -292,7 +306,7 @@ def test_periodic_sync_failure_leaves_existing_state_untouched(monkeypatch):
     def _raise(*a, **kw):
         raise anti_abuse.httpx.ConnectError("refused")
 
-    monkeypatch.setattr(anti_abuse.httpx, "get", _raise)
+    monkeypatch.setattr(anti_abuse, "_backend_request", _raise)
 
     middleware = AbuseGuardMiddleware(app=lambda *a, **kw: None)
     middleware.permabanned = {"203.0.113.33"}
@@ -387,7 +401,9 @@ def test_idle_visitors_and_ended_bans_are_forgotten():
 def test_a_permaban_the_backend_refuses_is_logged(monkeypatch, caplog):
     monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "wrong")
     request = anti_abuse.httpx.Request("POST", "http://backend/svc/bans")
-    monkeypatch.setattr(anti_abuse.httpx, "post", lambda *a, **kw: anti_abuse.httpx.Response(403, request=request))
+    monkeypatch.setattr(
+        anti_abuse, "_backend_request", lambda *a, **kw: anti_abuse.httpx.Response(403, request=request)
+    )
     anti_abuse._report_permaban("203.0.113.5", "honeypot")
     assert "could not report permaban for 203.0.113.5" in caplog.text
 
@@ -400,7 +416,7 @@ def test_a_client_address_that_is_not_an_ip_is_never_sent_to_the_backend(monkeyp
 
     monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
     calls = []
-    monkeypatch.setattr(anti_abuse.httpx, "post", lambda *a, **kw: calls.append((a, kw)))
+    monkeypatch.setattr(anti_abuse, "_backend_request", _post_recorder(calls))
     with caplog.at_level(logging.INFO, logger=anti_abuse.__name__):
         anti_abuse._report_permaban(ip, "honeypot")
         assert anti_abuse._report_strike(ip, "flood") is None
@@ -412,6 +428,6 @@ def test_a_client_address_that_is_not_an_ip_is_never_sent_to_the_backend(monkeyp
 def test_a_valid_ip_address_is_still_shared(monkeypatch, ip):
     monkeypatch.setattr(anti_abuse, "INTERNAL_SECRET", "shh")
     calls = []
-    monkeypatch.setattr(anti_abuse.httpx, "post", lambda *a, **kw: calls.append((a, kw)))
+    monkeypatch.setattr(anti_abuse, "_backend_request", _post_recorder(calls))
     anti_abuse._report_permaban(ip, "honeypot")
     assert len(calls) == 1 and calls[0][1]["json"]["ip"] == ip

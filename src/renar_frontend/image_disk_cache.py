@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/18 21:00:00.000000
-Revised: 2026/11/29 16:25:41.578089
+Revised: 2026/12/09 00:54:14.961704
 
 Persistent on-device cache for poster/avatar images.
 
@@ -26,7 +26,7 @@ import uuid
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
-import httpx
+from api_client import new_http_client
 
 _log = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ _inflight_lock = threading.Lock()
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="poster-warm")
 _pending_warmups: set[Future] = set()
 _pending_lock = threading.Lock()
-_client = httpx.Client(timeout=15, follow_redirects=True)
+_client = new_http_client(timeout=15, follow_redirects=True)
 
 
 # About 5,000 posters. Pruned at every start and every _PRUNE_EVERY images.

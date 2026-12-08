@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:50:00.000000
-Revised: 2026/12/01 12:47:15.599458
+Revised: 2026/12/08 23:53:51.174831
 
 What ends a session, and what a desktop window close ends.
 
@@ -25,6 +25,7 @@ import weakref
 import flet as ft
 
 import app_update
+import window_memory
 from api_client import ApiClient
 from events_stream import EventsListener
 
@@ -32,6 +33,7 @@ _log = logging.getLogger(__name__)
 
 # `page.window` is a desktop-only control: on Android or iOS there is no window to close.
 _DESKTOP = (ft.PagePlatform.WINDOWS, ft.PagePlatform.MACOS, ft.PagePlatform.LINUX)
+_GEOMETRY_EVENTS = (ft.WindowEventType.RESIZED, ft.WindowEventType.MOVED)
 
 # The futures of each session's `run_task` calls that are still running (see track_page_tasks). Keyed by the
 # session, held until it is deleted: a page can be collected while its loop task runs on, so the page is no key.
@@ -127,6 +129,9 @@ def wire_session_exit(page: ft.Page, api: ApiClient, events: EventsListener) -> 
 
 def _window_handler(page: ft.Page, api: ApiClient, events: EventsListener):
     async def window_event(e: ft.WindowEvent) -> None:
+        if e.type in _GEOMETRY_EVENTS:
+            await window_memory.remember(page)
+            return
         if e.type != ft.WindowEventType.CLOSE:
             return
         try:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/08 21:26:52.843038
+Revised: 2026/12/08 23:53:51.213605
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -96,6 +96,7 @@ except Exception:
 from session_exit import wire_session_exit
 
 import app_update
+import window_memory
 from api_client import (
     ApiClient,
     ApiError,
@@ -691,8 +692,7 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
 
     _correct_splash(page, splash, painted_mode)
 
-    page.window.width = 480
-    page.window.height = 850
+    await window_memory.restore(page)
 
     cache_dir = await _init_image_caches(page)
 

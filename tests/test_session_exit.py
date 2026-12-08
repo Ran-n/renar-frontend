@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:56:00.000000
-Revised: 2026/12/01 12:47:15.696273
+Revised: 2026/12/08 23:53:51.255202
 
 session_exit.py: a browser tab that leaves, a session that expires, a session
 that comes back, and a desktop window that closes each release what the session
@@ -23,6 +23,7 @@ from session_exit import release_session, wire_session_exit
 
 import app_update
 import web_disconnect
+import window_memory
 from api_client import ApiClient
 from events_stream import EventsListener
 
@@ -248,3 +249,15 @@ def test_ending_a_deleted_session_releases_its_client_stream_and_views(tracked, 
     api.close.assert_called_once_with()
     events.stop.assert_called_once_with()
     assert page.views == []
+
+
+@pytest.mark.parametrize("event", [ft.WindowEventType.RESIZED, ft.WindowEventType.MOVED])
+def test_moving_or_resizing_the_window_remembers_its_geometry_and_does_not_close_it(api, events, event, monkeypatch):
+    remember = AsyncMock()
+    monkeypatch.setattr(window_memory, "remember", remember)
+    page = _page(web=False)
+    wire_session_exit(page, api, events)
+    asyncio.run(page.window.on_event(SimpleNamespace(type=event)))
+    remember.assert_awaited_once_with(page)
+    page.window.destroy.assert_not_awaited()
+    api.close.assert_not_called()

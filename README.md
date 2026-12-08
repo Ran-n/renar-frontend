@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/08 20:40:43.736629
++ Revised: 	2026/12/08 23:49:47.324546
 -->
 
 # Renar Frontend
@@ -91,7 +91,7 @@ refuses any other, so a copy can never be built against a plain-http backend.
 `FLET_SERVER_IP` controls which interface `uv run web` binds to (default
 `0.0.0.0`; set to `127.0.0.1` when running behind a reverse proxy).
 
-`FLET_SECRET_KEY` signs `uv run web` upload URLs; unset, each process picks a
+`FLET_SECRET_KEY` signs `uv run web` upload URLs; unset or blank, each process picks a
 random key, which is all a single server needs.
 
 `RENAR_STALL_LOG` names a file the UI watchdog appends every event-loop stall

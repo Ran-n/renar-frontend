@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/08 23:46:22.909363
++ Revised: 	2026/12/08 23:49:47.287627
 -->
 
 # Design decisions
@@ -1253,7 +1253,7 @@ defaults instead of crashing.
 
 ### Random per-process `FLET_SECRET_KEY`
 
-`main.py` sets `FLET_SECRET_KEY` to a random value once at startup if unset.
+`main.py` sets `FLET_SECRET_KEY` to a random value once at startup if unset or blank (a blank `.env` value counts as unset).
 Flet's web build signs upload URLs (used for profile picture uploads) with
 this key; without it, uploads fail silently.
 

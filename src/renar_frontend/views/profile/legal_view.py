@@ -11,6 +11,7 @@ with compliance boilerplate.
 
 import base64
 import logging
+from functools import cache
 from pathlib import Path
 
 import flet as ft
@@ -24,6 +25,7 @@ _log = logging.getLogger(__name__)
 _ASSETS = Path(__file__).resolve().parent.parent.parent / "assets"
 
 
+@cache  # read once: the views are built on the UI loop
 def _tmdb_logo_b64() -> str | None:
     try:
         return base64.b64encode((_ASSETS / "tmdb_logo.svg").read_bytes()).decode()

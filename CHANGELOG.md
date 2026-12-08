@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Bundled logos and badges are read once rather than on every screen build
 - An update whose download link is neither an https address nor a path from the backend's root is not offered
 - A failed update check or a too-large update notice keeps the Profile version and build line, with the notice under it
 - The anti-abuse guard's shared secret may be sent over plain http to a local-network backend (with a one-time warning), so a web server on the LAN starts; a public plain-http address is still refused

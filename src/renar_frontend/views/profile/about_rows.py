@@ -11,6 +11,7 @@ links. Only public links are shown here; the repositories are private.
 
 import base64
 import logging
+from functools import cache
 from pathlib import Path
 
 import flet as ft
@@ -38,6 +39,7 @@ def problem_mailto(version: str) -> str:
     return f"mailto:{AUTHOR_EMAIL}?subject=Renar%20{version}%20problem"
 
 
+@cache  # read once: the views are built on the UI loop
 def _svg_data(name: str) -> str | None:
     try:
         return base64.b64encode((_ASSETS / name).read_bytes()).decode()

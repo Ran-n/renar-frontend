@@ -14,6 +14,7 @@ import logging
 import struct
 import weakref
 from enum import Enum
+from functools import cache
 from pathlib import Path
 
 _log = logging.getLogger(__name__)
@@ -58,6 +59,7 @@ def _mounted_page(control) -> object | None:
         return None
 
 
+@cache
 def _asset_b64(filename: str) -> str | None:
     try:
         return base64.b64encode((_ASSETS / filename).read_bytes()).decode()

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:57:00.000000
-Revised: 2026/12/08 19:12:35.402547
+Revised: 2026/12/08 20:47:34.310505
 
 app_update_download.py and the cancel path of UpdateController: a download
 stops at its next chunk when the app closes, its thread ends, and its unfinished
@@ -17,7 +17,7 @@ from unittest.mock import MagicMock
 
 import httpx
 import pytest
-from app_update_download import DownloadCancelled, Downloader, _Run
+from app_update_download import DownloadCancelled, Downloader, DownloadSetup, _Run
 from tests_support_signing import signature_fields
 
 import app_update
@@ -82,7 +82,7 @@ def test_the_write_stops_once_the_announced_size_is_passed():
     out = io.BytesIO()
     on_percent = MagicMock()
     run = _Run(5, threading.Event(), on_percent)
-    Downloader(_FakeApi(), MagicMock(), "arm64-v8a")._write_chunks(response, out, 0, run)
+    Downloader(_FakeApi(), DownloadSetup(MagicMock(), "arm64-v8a"))._write_chunks(response, out, 0, run)
     assert out.getvalue() == b"abcdefgh"  # the chunk that passes the size is written, then the loop stops
     on_percent.assert_called_once_with(60)
 
@@ -94,7 +94,9 @@ def test_a_cancel_set_before_a_chunk_writes_nothing_more():
     cancel.set()
     out = io.BytesIO()
     with pytest.raises(DownloadCancelled):
-        Downloader(_FakeApi(), MagicMock(), "arm64-v8a")._write_chunks(response, out, 0, _Run(9, cancel, MagicMock()))
+        Downloader(_FakeApi(), DownloadSetup(MagicMock(), "arm64-v8a"))._write_chunks(
+            response, out, 0, _Run(9, cancel, MagicMock())
+        )
     assert out.getvalue() == b""
 
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:55.552051
-Revised: 2026/11/29 22:29:48.037091
+Revised: 2026/12/08 20:47:34.095168
 
 views/profile/app_update_tile.py: the Profile "App version" tile renders
 the update controller's state (none / available / downloading / ready).
@@ -14,7 +14,7 @@ from unittest.mock import MagicMock, patch
 import flet as ft
 import pytest
 
-from app_update import Snapshot, State
+from app_update import Notice, Snapshot, State
 from views.profile import app_update_tile as tile_mod
 
 REL = {"version": "0.23.0"}
@@ -73,6 +73,12 @@ def test_available_shows_subtitle_and_enabled_update_button():
     assert tile.trailing.content == "Update" and not tile.trailing.disabled
     tile.trailing.on_click(None)
     ctl.start_download.assert_called_once()
+
+
+def test_a_notice_replaces_the_offer_and_its_button():
+    tile, _ = build(fake_ctl(Snapshot(State.IDLE, "0.22.0", notice=Notice.RELEASE_TOO_LARGE)))
+    assert tile.subtitle.value == "A newer version is larger than 200 MB, so Renar can't download it here."
+    assert tile.trailing is None
 
 
 def test_downloading_shows_spinner_and_percent():

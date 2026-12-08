@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:40:00.000000
-Revised: 2026/12/07 17:22:54.866815
+Revised: 2026/12/08 20:47:31.527931
 
 Streams an update's APK into its `.part` file. A dropped connection resumes
 from the bytes already on disk (HTTP Range); a cancel (the app closing) stops
@@ -11,14 +11,16 @@ is checked here, by `app_update_release.file_problem`.
 """
 
 import logging
+import math
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
 import httpx
-from app_update_release import FILE_CHUNK, file_problem
+from app_update_release import FILE_CHUNK, MAX_RELEASE_BYTES, file_problem
 
 _log = logging.getLogger(__name__)
 
@@ -26,39 +28,66 @@ _log = logging.getLogger(__name__)
 # times in all, pausing a little longer before each try.
 _DOWNLOAD_ATTEMPTS = 3
 _RETRY_PAUSE_S = 2.0
+# The whole download, retries included, must finish within this many seconds.
+DOWNLOAD_DEADLINE_S = 30 * 60
 
 
 class DownloadCancelled(Exception):
     """Raised inside a download once its cancel event is set."""
 
 
+class DownloadTimedOut(Exception):
+    """Raised when a download runs past DOWNLOAD_DEADLINE_S. Not a transport error, so it is never retried."""
+
+
+class DownloadTooLarge(Exception):
+    """Raised before any byte is requested when the release announces more than MAX_RELEASE_BYTES."""
+
+
 @dataclass(frozen=True)
 class _Run:
-    """One download's announced size, its cancel switch and its progress callback."""
+    """One download's announced size, its cancel switch, its progress callback and its deadline on the clock."""
 
     expected: int
     cancel: threading.Event
     on_percent: Callable[[int], None]
+    deadline: float = math.inf
+
+
+@dataclass(frozen=True)
+class DownloadSetup:
+    """How a download reaches the server (`client_factory`), which CPU build it fetches (`abi`), and the `clock`
+    its deadline is read from."""
+
+    client_factory: Callable[[], httpx.Client]
+    abi: str
+    clock: Callable[[], float] = time.monotonic
 
 
 class Downloader:
     """Fetches one release's APK. Built per download, so a session that was swapped meanwhile is the one used."""
 
-    def __init__(self, api, client_factory: Callable[[], httpx.Client], abi: str):
+    def __init__(self, api, setup: DownloadSetup):
         self._api = api
-        self._client_factory = client_factory
-        self._abi = abi
+        self._client_factory = setup.client_factory
+        self._abi = setup.abi
+        self._clock = setup.clock
 
     # Size reason: over the limits until BACKLOG B67 splits it.
     def fetch(self, release: dict, part: Path, cancel: threading.Event, on_percent: Callable[[int], None]) -> bool:
         """Stream the APK into `part` until it has the announced size, then
         whether its SHA-256 is the announced one. A dropped connection is
         resumed, up to `_DOWNLOAD_ATTEMPTS` tries in all; the last failure
-        propagates. Raises DownloadCancelled when `cancel` is set."""
-        run = _Run(release["size_bytes"], cancel, on_percent)
+        propagates. Raises DownloadCancelled when `cancel` is set, DownloadTimedOut when
+        DOWNLOAD_DEADLINE_S has passed since the call began, and DownloadTooLarge for an
+        announced size over MAX_RELEASE_BYTES."""
+        run = _Run(release["size_bytes"], cancel, on_percent, self._clock() + DOWNLOAD_DEADLINE_S)
+        if run.expected > MAX_RELEASE_BYTES:
+            raise DownloadTooLarge(f"the release announces {run.expected} bytes")
         part.parent.mkdir(parents=True, exist_ok=True)
         url = self._api.app_release_download_url(release)
         for attempt in range(1, _DOWNLOAD_ATTEMPTS + 1):
+            self._check_deadline(run)
             try:
                 self._stream_into(url, part, run)
                 break
@@ -77,6 +106,11 @@ class Downloader:
         if problem:
             _log.error("downloaded update %s is damaged or not the signed release: %s", release["version"], problem)
         return problem is None
+
+    def _check_deadline(self, run: _Run) -> None:
+        """Raise DownloadTimedOut once the run's deadline has passed on the clock."""
+        if self._clock() > run.deadline:
+            raise DownloadTimedOut(f"not finished after {DOWNLOAD_DEADLINE_S} seconds")
 
     def _stream_into(self, url: str, part: Path, run: _Run) -> None:
         """Append the bytes `part` lacks: a Range request from its current end
@@ -99,6 +133,7 @@ class Downloader:
         for chunk in response.iter_bytes(FILE_CHUNK):
             if run.cancel.is_set():
                 raise DownloadCancelled
+            self._check_deadline(run)
             out.write(chunk)
             written += len(chunk)
             if written > run.expected:

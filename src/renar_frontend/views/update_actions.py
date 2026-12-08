@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/16 12:00:00.000000
-Revised: 2026/12/08 12:58:01.122370
+Revised: 2026/12/08 20:47:32.221818
 
 What an "Update" tap does and what the status line says, shared by the
 Profile "App version" tile and the bottom update banner, so both drive the
@@ -36,20 +36,43 @@ async def run_install(page: ft.Page, path, notify, _) -> None:
         notify(_("Couldn't start the installer."), error=True)
 
 
+def download_failure_text(result: app_update.DownloadResult, _) -> str | None:
+    """What to tell the user when a download didn't finish, or None for a download that did or was cancelled."""
+    texts = {
+        app_update.DownloadResult.DAMAGED: _("The download was damaged. Try again."),
+        app_update.DownloadResult.FAILED: _("Couldn't download the update. Check your connection and try again."),
+        app_update.DownloadResult.TIMED_OUT: _(
+            "The download took longer than 30 minutes and was stopped. Tap Update to continue where it stopped."
+        ),
+        app_update.DownloadResult.TOO_LARGE: _("The update is larger than 200 MB, so it wasn't downloaded."),
+    }
+    return texts.get(result)
+
+
+def notice_text(notice: app_update.Notice, _) -> str:
+    """The Profile update line for a notice (see app_update.Notice)."""
+    texts = {
+        app_update.Notice.RELEASE_TOO_LARGE: _(
+            "A newer version is larger than 200 MB, so Renar can't download it here."
+        )
+    }
+    return texts[notice]
+
+
 # Size reason: over the limits until BACKLOG B62 splits it.
 def update_tap_handler(page: ft.Page, ctl: app_update.UpdateController, notify, _) -> Callable:
     """on_click for an Update button: install a verified download, or start
     downloading and install once it is verified."""
 
     def on_download_done(result: app_update.DownloadResult) -> None:
-        if result is app_update.DownloadResult.DAMAGED:
-            notify(_("The download was damaged. Try again."), error=True)
-        elif result is app_update.DownloadResult.FAILED:
-            notify(_("Couldn't download the update. Check your connection and try again."), error=True)
-        elif result is app_update.DownloadResult.OK:
+        if result is app_update.DownloadResult.OK:
             snap = ctl.snapshot()
             if snap.apk_path is not None:
                 page.run_task(run_install, page, snap.apk_path, notify, _)
+            return
+        text = download_failure_text(result, _)
+        if text is not None:
+            notify(text, error=True)
 
     def on_click(e) -> None:
         snap = ctl.snapshot()

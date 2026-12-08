@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:53.996038
-Revised: 2026/12/08 19:12:04.368253
+Revised: 2026/12/08 20:47:31.289331
 
 In-app updates for sideloaded Android builds (no Flet controls here, so all of
 it is unit testable; the Profile tile and the startup SnackBar render what
@@ -32,8 +32,17 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
-from app_update_download import DownloadCancelled, Downloader
-from app_update_release import abi_for_machine, apk_filename, file_problem, signature_problem, usable_release
+from app_update_download import DownloadCancelled, Downloader, DownloadSetup, DownloadTimedOut, DownloadTooLarge
+from app_update_release import (
+    ReleaseRefusal,
+    abi_for_machine,
+    apk_filename,
+    file_problem,
+    is_newer,
+    refusal_of,
+    signature_problem,
+    usable_release,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -55,6 +64,14 @@ class DownloadResult(enum.StrEnum):
     DAMAGED = "damaged"  # size, SHA-256 or signature mismatch
     FAILED = "failed"  # network error, HTTP error, full disk
     CANCELLED = "cancelled"  # the app closed while the download ran
+    TIMED_OUT = "timed_out"  # still running after the 30-minute limit
+    TOO_LARGE = "too_large"  # announced bigger than the 200 MiB limit
+
+
+class Notice(enum.StrEnum):
+    """A standing message for the Profile update line, with nothing to download."""
+
+    RELEASE_TOO_LARGE = "release_too_large"  # a newer release exists, over the size limit
 
 
 class InstallOutcome(enum.StrEnum):
@@ -83,6 +100,7 @@ class Snapshot:
     release: dict | None = None
     percent: int = 0
     apk_path: Path | None = None
+    notice: Notice | None = None
 
 
 @dataclass(frozen=True)
@@ -124,6 +142,7 @@ class UpdateController:
         self._state = State.IDLE
         self._percent = 0
         self._apk_path: Path | None = None
+        self._notice: Notice | None = None
         self._cancel = threading.Event()  # set by cancel(); each download gets a fresh one
         self._worker: threading.Thread | None = None
 
@@ -137,7 +156,7 @@ class UpdateController:
 
     def snapshot(self) -> Snapshot:
         with self._lock:
-            return Snapshot(self._state, self._current, self._release, self._percent, self._apk_path)
+            return Snapshot(self._state, self._current, self._release, self._percent, self._apk_path, self._notice)
 
     def subscribe(self, listener: Callable[[Snapshot], None]) -> None:
         with self._lock:
@@ -189,14 +208,22 @@ class UpdateController:
             status = getattr(exc, "status_code", None)
             _log.warning("update check for %s failed (status %s): %s", self.platform_name, status, exc)
             return self.snapshot().release
+        notice = self._notice_for(release)
         newer = usable_release(release, self._current)
         problem = signature_problem(newer, self._abi) if newer else None
         if problem:
             _log.warning("update %s for %s not offered: %s", newer["version"], self.platform_name, problem)
             newer = None
-        return self._record_release(newer)
+        return self._record_release(newer, notice)
 
-    def _record_release(self, newer: dict | None) -> dict | None:
+    def _notice_for(self, release: dict | None) -> Notice | None:
+        """The notice for a newer release that may not be offered, or None."""
+        if not release or not is_newer(release.get("version", ""), self._current):
+            return None
+        refusal = refusal_of(release)
+        return _NOTICE_BY_REFUSAL.get(refusal) if refusal else None
+
+    def _record_release(self, newer: dict | None, notice: Notice | None = None) -> dict | None:
         """Keep what a check found: the release, and READY when a verified download from an earlier run is on disk."""
         on_disk = self._verified_file(newer) if newer else None
         with self._lock:
@@ -209,6 +236,7 @@ class UpdateController:
             self._state = State.READY if on_disk else State.AVAILABLE if newer else State.IDLE
             self._percent = 100 if on_disk else 0
             self._apk_path = on_disk
+            self._notice = notice
         self._emit()
         return newer
 
@@ -276,14 +304,19 @@ class UpdateController:
         final = self._dir / apk_filename(release["version"], self._abi)
         part = self._part_of(release)
         try:
-            intact = Downloader(self._api, self._client_factory, self._abi).fetch(
-                release, part, cancel, self._set_percent
-            )
+            setup = DownloadSetup(self._client_factory, self._abi, self._clock)
+            intact = Downloader(self._api, setup).fetch(release, part, cancel, self._set_percent)
             if intact:
                 part.replace(final)
         except DownloadCancelled:
             _log.info("update %s download stopped (the app is closing); %s kept for resuming", release["version"], part)
             return self._back_to_available(DownloadResult.CANCELLED)
+        except DownloadTimedOut as exc:
+            _log.warning("update %s download stopped: %s; %s kept for resuming", release["version"], exc, part)
+            return self._back_to_available(DownloadResult.TIMED_OUT)
+        except DownloadTooLarge as exc:
+            _log.error("update %s not downloaded: %s", release["version"], exc)
+            return self._back_to_available(DownloadResult.TOO_LARGE)
         except Exception:
             # whatever it was, the state must leave DOWNLOADING: nothing else
             # would, and the Update button would stay a spinner until restart
@@ -348,6 +381,8 @@ def update_supported(platform: str, channel: str) -> bool:
     """Only sideloaded APK builds on Android (`platform` "android") update themselves."""
     return platform == "android" and channel == "apk"
 
+
+_NOTICE_BY_REFUSAL = {ReleaseRefusal.TOO_LARGE: Notice.RELEASE_TOO_LARGE}
 
 _controller: UpdateController | None = None
 

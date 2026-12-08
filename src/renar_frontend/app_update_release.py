@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:40:00.000000
-Revised: 2026/11/30 23:40:00.000000
+Revised: 2026/12/08 20:47:31.641736
 
 The checks an update's release must pass, with no state and no network: which
 ABI a device takes, whether a release is newer than the running app, and
@@ -10,6 +10,7 @@ whether a file is the signed release (SHA-256 and the release signature).
 `app_update.py` decides with them; `app_update_download.py` streams the bytes.
 """
 
+import enum
 import hashlib
 import logging
 from pathlib import Path
@@ -29,6 +30,16 @@ _ABI_BY_MACHINE = {
 
 # Bytes read per step when a file is hashed or streamed.
 FILE_CHUNK = 64 * 1024
+
+# The largest release the updater will download (the spec's 200 MiB cap).
+MAX_RELEASE_BYTES = 200 * 1024 * 1024
+
+
+class ReleaseRefusal(enum.StrEnum):
+    """Why a newer release is not offered. The controller maps each one to the notice the Profile tile shows."""
+
+    MALFORMED = "malformed"  # the server's answer lacks a field a download needs
+    TOO_LARGE = "too_large"  # bigger than MAX_RELEASE_BYTES
 
 
 def _sha256_of(path: Path) -> str:
@@ -102,13 +113,25 @@ def apk_filename(version: str, abi: str) -> str:
     return f"renar-{version}-{abi}.apk"
 
 
-def usable_release(release: dict | None, current: str) -> dict | None:
-    """`release` when it is newer than `current` and carries all a download
-    needs, else None (a malformed one is logged)."""
-    if not release or not is_newer(release.get("version", ""), current):
-        return None
+def refusal_of(release: dict) -> ReleaseRefusal | None:
+    """Why a release that is newer than the running app must not be downloaded, or None when it may be."""
     size, sha = release.get("size_bytes"), release.get("sha256")
     if not isinstance(size, int) or not isinstance(sha, str) or not release.get("download_url"):
-        _log.error("the server's release %s is malformed; ignoring it", release.get("version"))
+        return ReleaseRefusal.MALFORMED
+    if size > MAX_RELEASE_BYTES:
+        return ReleaseRefusal.TOO_LARGE
+    return None
+
+
+def usable_release(release: dict | None, current: str) -> dict | None:
+    """`release` when it is newer than `current` and may be downloaded, else None.
+
+    A refused release is logged at ERROR with its reason (see `refusal_of`).
+    """
+    if not release or not is_newer(release.get("version", ""), current):
         return None
-    return release
+    refusal = refusal_of(release)
+    if refusal is None:
+        return release
+    _log.error("release %s not offered: %s", release.get("version"), refusal)
+    return None

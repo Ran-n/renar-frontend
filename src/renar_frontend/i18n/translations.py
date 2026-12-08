@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/08 19:15:22.215127
+Revised: 2026/12/08 20:47:33.536041
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -506,6 +506,15 @@ GL = {
     "The download was damaged. Try again.": "A descarga chegou danada. Téntao de novo.",
     "Couldn't download the update. Check your connection and try again.": (
         "Non se puido descargar a actualización. Comproba a conexión e téntao de novo."
+    ),
+    "The download took longer than 30 minutes and was stopped. Tap Update to continue where it stopped.": (
+        "A descarga tardou máis de 30 minutos e paroulase. Toca Actualizar para seguir onde quedou."
+    ),
+    "The update is larger than 200 MB, so it wasn't downloaded.": (
+        "A actualización pesa máis de 200 MB, así que non se descargou."
+    ),
+    "A newer version is larger than 200 MB, so Renar can't download it here.": (
+        "Unha versión nova pesa máis de 200 MB, así que Renar non a pode descargar aquí."
     ),
     "Allow Renar to install updates, then tap Update again.": (
         "Permite que Renar instale actualizacións e despois toca Actualizar de novo."
@@ -1697,6 +1706,16 @@ PT = {
     "The download was damaged. Try again.": "A transferência chegou danificada. Tente novamente.",
     "Couldn't download the update. Check your connection and try again.": (
         "Não foi possível transferir a atualização. Verifique a ligação e tente novamente."
+    ),
+    "The download took longer than 30 minutes and was stopped. Tap Update to continue where it stopped.": (
+        "A transferência demorou mais de 30 minutos e foi interrompida. "
+        "Toque em Atualizar para continuar de onde parou."
+    ),
+    "The update is larger than 200 MB, so it wasn't downloaded.": (
+        "A atualização tem mais de 200 MB, por isso não foi transferida."
+    ),
+    "A newer version is larger than 200 MB, so Renar can't download it here.": (
+        "Uma versão mais recente tem mais de 200 MB, por isso o Renar não a pode transferir aqui."
     ),
     "Allow Renar to install updates, then tap Update again.": (
         "Permita que o Renar instale atualizações e depois toque em Atualizar novamente."
@@ -2896,6 +2915,15 @@ ES = {
     "Couldn't download the update. Check your connection and try again.": (
         "No se pudo descargar la actualización. Comprueba la conexión e inténtalo de nuevo."
     ),
+    "The download took longer than 30 minutes and was stopped. Tap Update to continue where it stopped.": (
+        "La descarga tardó más de 30 minutos y se detuvo. Toca Actualizar para continuar donde se quedó."
+    ),
+    "The update is larger than 200 MB, so it wasn't downloaded.": (
+        "La actualización pesa más de 200 MB, así que no se descargó."
+    ),
+    "A newer version is larger than 200 MB, so Renar can't download it here.": (
+        "Una versión nueva pesa más de 200 MB, así que Renar no puede descargarla aquí."
+    ),
     "Allow Renar to install updates, then tap Update again.": (
         "Permite que Renar instale actualizaciones y luego toca Actualizar de nuevo."
     ),
@@ -4088,6 +4116,15 @@ EO = {
     "The download was damaged. Try again.": "La elŝuto alvenis difektita. Provu denove.",
     "Couldn't download the update. Check your connection and try again.": (
         "Ne eblis elŝuti la ĝisdatigon. Kontrolu la konekton kaj provu denove."
+    ),
+    "The download took longer than 30 minutes and was stopped. Tap Update to continue where it stopped.": (
+        "La elŝuto daŭris pli ol 30 minutojn kaj ĉesis. Tuŝu Ĝisdatigi por daŭrigi de kie ĝi ĉesis."
+    ),
+    "The update is larger than 200 MB, so it wasn't downloaded.": (
+        "La ĝisdatigo pesas pli ol 200 MB, do ĝi ne elŝutiĝis."
+    ),
+    "A newer version is larger than 200 MB, so Renar can't download it here.": (
+        "Nova versio pesas pli ol 200 MB, do Renar ne povas elŝuti ĝin ĉi tie."
     ),
     "Allow Renar to install updates, then tap Update again.": (
         "Permesu al Renar instali ĝisdatigojn, poste tuŝu Ĝisdatigi denove."

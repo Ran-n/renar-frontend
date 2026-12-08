@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/08 20:40:43.655179
++ Revised: 	2026/12/08 20:47:35.303929
 -->
 
 # Changelog
@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- An update larger than 200 MB is not downloaded: the Profile line says so, and the download message names the limit
+- An update download still running after 30 minutes stops with a message saying so, and continues where it stopped on the next Update
 - Every build, desktop, iOS and web included, refuses to be made against a plain `http://` backend address, and a built copy refuses a plain-http address baked into it or set in `RENAR_API_URL`, so no installed copy can send a password in the clear
 - The TV Time and Renar import summary shows its episode, comment, match and rewatch counts in your language, not in English
 - An update download stopped by closing the app (or by Android) continues where it stopped the next time you tap Update, instead of starting again from zero

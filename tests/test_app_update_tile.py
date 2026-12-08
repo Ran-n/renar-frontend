@@ -77,7 +77,10 @@ def test_available_shows_subtitle_and_enabled_update_button():
 
 def test_a_notice_replaces_the_offer_and_its_button():
     tile, _ = build(fake_ctl(Snapshot(State.IDLE, "0.22.0", notice=Notice.RELEASE_TOO_LARGE)))
-    assert tile.subtitle.value == "A newer version is larger than 200 MB, so Renar can't download it here."
+    assert tile.subtitle.value == (
+        "0.22.0 · build 1a2b3c4 · Built from source\n"
+        "A newer version is larger than 200 MB, so Renar can't download it here."
+    )
     assert tile.trailing is None
 
 
@@ -146,7 +149,9 @@ def test_the_tile_is_titled_with_the_app_name():
 
 def test_a_failed_check_with_no_release_says_so():
     tile, _ = build(fake_ctl(Snapshot(State.IDLE, "0.22.0", notice=Notice.CHECK_FAILED)))
-    assert tile.subtitle.value == "Couldn't check for updates. Try again later."
+    assert tile.subtitle.value == (
+        "0.22.0 · build 1a2b3c4 · Built from source\nCouldn't check for updates. Try again later."
+    )
     assert tile.trailing is None
 
 

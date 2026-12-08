@@ -41,7 +41,7 @@ def app_version_tile(page: ft.Page, view_ref: dict, notify, _) -> ft.ListTile:  
 
     def render(snap: app_update.Snapshot) -> None:
         if snap.notice is not None and snap.release is None and not is_downloading(snap):
-            subtitle.value, tile.trailing = notice_text(snap.notice, _), None
+            subtitle.value, tile.trailing = f"{label}\n{notice_text(snap.notice, _)}", None
             return
         if snap.release is None:
             subtitle.value, tile.trailing = label, None

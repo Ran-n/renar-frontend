@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/12/08 20:40:43.964827
+Revised: 2026/12/08 21:44:16.515854
 
 Launcher guards: a store release refuses to build without an https backend
 address (it is frozen into the app), a build folder that cannot be removed is
@@ -54,6 +54,39 @@ class TestReleaseApiUrl:
             launcher_mod.build()
         stamp.assert_not_called()
         version.assert_not_called()
+
+
+class _Stopped(Exception):
+    """Stops _build() right after the build check, before anything is stamped."""
+
+
+class TestBuildCheckOrder:
+    def test_the_check_reads_the_address_from_the_env_file(self, monkeypatch):
+        """A .env that holds the https address must count: the check runs after it is loaded."""
+        monkeypatch.delenv("RENAR_BUILD_API_URL", raising=False)
+        monkeypatch.setattr(sys, "argv", ["build", "windows"])
+
+        def load_env(*args, **kwargs):
+            monkeypatch.setenv("RENAR_BUILD_API_URL", "https://api.renar.app")
+
+        with (
+            patch.object(launcher_mod, "load_dotenv", side_effect=load_env),
+            patch.object(launcher_mod, "_stamp_build_inputs", side_effect=_Stopped) as stamp,
+            pytest.raises(_Stopped),
+        ):
+            launcher_mod._build()
+        stamp.assert_called_once()
+
+    def test_a_refused_address_is_refused_even_when_the_env_file_is_read(self, monkeypatch):
+        monkeypatch.setenv("RENAR_BUILD_API_URL", "http://127.0.0.1:8000")
+        monkeypatch.setattr(sys, "argv", ["build", "windows"])
+        with (
+            patch.object(launcher_mod, "load_dotenv"),
+            patch.object(launcher_mod, "_stamp_build_inputs") as stamp,
+            pytest.raises(SystemExit, match="need RENAR_BUILD_API_URL"),
+        ):
+            launcher_mod._build()
+        stamp.assert_not_called()
 
 
 class TestRemoveTree:

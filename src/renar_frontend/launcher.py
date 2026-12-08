@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/12/08 20:40:12.563783
+Revised: 2026/12/08 21:44:07.723650
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -1058,8 +1058,6 @@ def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None
 
 
 def build() -> None:
-    # refused before anything is stamped, and before the re-run below, so a refused build leaves no stamp behind
-    _check_release_api_url(_build_target(sys.argv[1:]))
     if platform.system() == "Windows" and os.environ.get("PYTHONUTF8") != "1":
         # flet build's console output includes Unicode status glyphs that crash on
         # Windows' default cp1252 console encoding. PYTHONUTF8 only takes effect at
@@ -1117,7 +1115,9 @@ def _stamp_build_inputs() -> None:
 
 
 def _build() -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B42 splits it
-    _configure_build_logging()
+    _configure_build_logging()  # loads .env, which may hold RENAR_BUILD_API_URL, so the check comes after it
+    # refused before anything is stamped, so a refused build leaves no stamp behind
+    _check_release_api_url(_build_target(sys.argv[1:]))
     _stamp_build_inputs()
     raw_args = sys.argv[1:]
     skip_indices: set[int] = set()

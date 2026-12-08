@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/15 17:38:22.479575
-Revised: 2026/11/30 08:44:12.482073
+Revised: 2026/12/08 18:44:05.197015
 
 Tests for the share card modules (share_avatar, share_badges, share_canvas, share_comment,
 share_comment_layout, share_cover, share_files, share_footer, share_hero, share_icons, share_marks,
@@ -14,8 +14,12 @@ their own entry points.
 
 import base64
 import os
+import tempfile
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 import share_avatar
 import share_badges
@@ -161,12 +165,33 @@ class TestInitAndOutputDir:
         assert share_files._cache_dir.is_dir()
         share_files._cache_dir = None  # restore for other tests
 
-    def test_output_dir_uses_temp_when_unset(self, tmp_path):
-        original = share_files._cache_dir
-        share_files._cache_dir = None
-        d = share_files._output_dir()
-        assert d.is_dir()
-        share_files._cache_dir = original
+    @pytest.mark.parametrize("variable", ["FLET_APP_STORAGE_CACHE", "FLET_APP_STORAGE_TEMP", "FLET_APP_STORAGE_DATA"])
+    def test_output_dir_uses_the_apps_own_storage_when_unset(self, tmp_path, monkeypatch, variable):
+        """Web has no StoragePaths, but Flet exports the app's folders: cards go there."""
+        for name in ("FLET_APP_STORAGE_CACHE", "FLET_APP_STORAGE_TEMP", "FLET_APP_STORAGE_DATA"):
+            monkeypatch.delenv(name, raising=False)
+        monkeypatch.setenv(variable, str(tmp_path))
+        monkeypatch.setattr(share_files, "_cache_dir", None)
+        assert share_files._output_dir() == tmp_path / "share"
+        assert (tmp_path / "share").is_dir()
+
+    def test_without_app_storage_cards_go_to_a_private_folder_removed_at_exit(self, monkeypatch):
+        for name in ("FLET_APP_STORAGE_CACHE", "FLET_APP_STORAGE_TEMP", "FLET_APP_STORAGE_DATA"):
+            monkeypatch.delenv(name, raising=False)
+        monkeypatch.setattr(share_files, "_cache_dir", None)
+        registered = []
+        monkeypatch.setattr(share_files.atexit, "register", lambda f, *args: registered.append((f, args)))
+
+        directory = share_files._output_dir()
+
+        assert directory.is_dir()
+        assert directory.name.startswith("renar-share-")
+        assert directory.parent == Path(tempfile.gettempdir())
+        assert share_files._output_dir() == directory  # one folder for the whole run
+        (directory / "card.png").write_bytes(b"png")
+        [(remove, args)] = registered
+        remove(*args)
+        assert not directory.exists()
 
     def test_output_dir_uses_cache_dir_when_set(self, tmp_path):
         share_files._cache_dir = tmp_path

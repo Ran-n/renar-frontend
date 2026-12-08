@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/08 21:03:01.627397
++ Revised: 	2026/12/08 21:45:12.138812
 -->
 
 # Design decisions
@@ -698,6 +698,12 @@ a strike, but there's no login-backoff or probe-detection logic since this
 server has no auth endpoints and Flet's SPA fallback answers `200` for
 almost any path (so 404-based probe counting wouldn't mean much here).
 
+The shared-ban secret (`RENAR_INTERNAL_SECRET`, sent as `X-Internal-Secret`) goes
+only over `https://` or to a loopback address. For any other `RENAR_API_URL` the
+secret is not sent: the call raises `InsecureBackendError` and logs at ERROR; the
+permaban and strike reports then fall back to the local ban, and the startup
+preload raises so the misconfiguration is loud (`anti_abuse._secret_headers`).
+
 **Why not give the frontend its own ban database?** This process has no
 database of its own at all — every ban decision is persisted on the backend
 instead, over `/svc/bans` and `/svc/strikes` (`RENAR_INTERNAL_SECRET`, must
@@ -989,8 +995,9 @@ it never reaches the packaged build — there is no runtime environment
 on-device to read `RENAR_API_URL` from either, and `main.py` would
 silently fall back to its localhost default. `RENAR_BUILD_API_URL` is a
 separate setting from the dev-side `RENAR_API_URL` specifically so a
-build can point at a phone-reachable LAN IP without touching the value
-used for local desktop/web runs.
+build can point at its https backend without touching the value used for
+local runs. (It used to allow a phone-reachable LAN IP; builds now take https
+only, so a LAN address needs a certificate or stays a source-checkout setting.)
 
 ### `uv run build` stamps the build channel into `_build_channel.py`
 

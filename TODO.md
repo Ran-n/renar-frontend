@@ -25,9 +25,9 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **18** | **59** |
+| **19** | **59** |
 
-Next item number: 72
+Next item number: 73
 
 ## Index
 
@@ -49,6 +49,7 @@ Next item number: 72
 - [69. Tell the signup whether the username is free while it is typed](#69-tell-the-signup-whether-the-username-is-free-while-it-is-typed)
 - [70. Give every screen a light and a dark rendered baseline](#70-give-every-screen-a-light-and-a-dark-rendered-baseline)
 - [71. Move old-package copies to the new app with a bridge release](#71-move-old-package-copies-to-the-new-app-with-a-bridge-release)
+- [72. Desktop in-app updater](#72-desktop-in-app-updater)
 
 ## Adding an item
 
@@ -1148,3 +1149,101 @@ download page. Their old copy stops offering updates.
 - [ ] On an emulator with v0.22.0 installed, the next update installs the
   bridge in place and its screen leads to the new app.
 - [ ] The tests above pass.
+
+## 72. Desktop in-app updater
+
+**Why:** only the Android sideloaded APK updates itself (`app_update.update_supported` allows
+`platform == "android"` and channel `apk`). The Windows, Linux and macOS copies, portable or installed, have no
+updater, so a user keeps an old version until they download it by hand. The house rule is that every app has an
+updater inside it, in every install mode. BACKLOG B52 covers only the Windows installer and the `.minisig` files, not
+the updater. This item settles the open choice that B52 and B27 leave: the updater checks the forges (GitHub and
+GitLab), as the spec says, not the backend.
+**Goal:** a Windows, Linux or macOS copy of Renar tells its user when a newer release exists, verifies it, and installs
+it from the app, whichever way the copy was installed. Android keeps its own install path (the APK installer).
+
+### Behaviour
+- Release builds have their target (`<os>-<arch>`) compiled in at build time. A build without one, or with an unknown
+  one, is a build from source: it never checks, never replaces itself, and Settings says "This copy was built from
+  source. Update it with git pull and a new build."
+- Checks ask GitHub (`GET https://api.github.com/repos/<owner>/<repo>/releases/latest`) and GitLab
+  (`GET https://gitlab.com/api/v4/projects/<owner>%2F<repo>/releases/permalink/latest`) at the same time over HTTPS
+  only, 10 s to connect and 30 s for the whole check. The newest version either reports is considered. A source that
+  fails is ignored while the other answers; only when both fail is the check failed, with each reason. Requests carry
+  only the URL, `Accept` and `User-Agent: Renar/<version>`.
+- A release is offered when it is newer and (not a pre-release, or the running copy is a pre-release). Its assets
+  are `renar-<version>-<target>-portable.zip` or `…-setup.exe` (the asset names of B25/B52), each with a `.b3` and a
+  `.minisig`. A release missing this target's binary, `.b3` or `.minisig` is shown as "has no build for this system
+  yet"; a release nobody signed is never offered.
+- The proof is checked before the binary is downloaded: the `.minisig` is in minisign's format (prehashed `ED`, a
+  trusted comment `renar-release-v2 version:<version> file:<asset> blake3:<hash>`, a second signature over the first
+  and the comment), signed by one of two Ed25519 keys compiled into the app. The `.b3` hash is compared with the
+  download's BLAKE3 after it arrives, and the first signature is checked over its BLAKE2b-512 hash.
+- The download streams in 64 KiB chunks to `<cache>/updates/renar-update-*`. It stops on cancel, when more than
+  200 MiB arrive, after 60 s with no data, or after 30 minutes in total. A bad file or signature deletes it.
+- Install: replace the running executable beside itself (Windows: move the old one aside and delete it after exit),
+  then start the new one detached with the arguments the user had open. Work in progress is never cut off: if the
+  app is busy the restart waits, and the banner says "Renar X is installed. It starts when you close Renar." with
+  **Restart now**.
+- Every install mode updates. A folder the user can't write to (an all-users install under `C:\Program Files`) is
+  swapped by the app's own executable run as administrator with a helper argument (`--replace-installed <exe>
+  <download> <blake3>`), handled before any window opens. The helper checks the copy's BLAKE3 again, updates the
+  all-users registry record, and reports by exit code. A user who refuses the prompt is told "no permission".
+- The banner and the update check run on every screen, the sign-in, lock and setup screens included. When the app
+  meets data written by a newer version, it checks at once, whatever the automatic setting, and a failure only
+  changes the Settings line.
+- Settings › Updates: running version and build, the status line (up to date, available, skipped, failed with each
+  reason, checked at 14:02), **Check for updates automatically** (on), **Check now**, **Skip this version**,
+  **Stop skipping**, **Update and restart** / **Cancel**. Automatic checks: 60 s after start, then every 24 h after a
+  success or 1 h after a failure.
+- A copy of an older all-users install left in another folder is found through the all-users registry record and
+  offered for removal (**Remove the old copy**, which runs that uninstaller with administrator rights).
+- Errors are plain sentences in every locale: a checksum mismatch, a signature by no trusted key, a failed replace
+  (with the download page to fall back on), a download that failed (with its reason and the page), and "the server
+  didn't use HTTPS".
+- Logging goes to one named logger, `renar::update`: info for check finished and download verified; warning for a
+  failed check or a slow download; error for a refused signature, a checksum mismatch or a failed replace.
+
+### Out of scope
+- The Android APK and Play paths (they stay as they are), the Windows installer itself (B52), and the signing keys:
+  the app's existing keys are reused, so no new pair is generated and no key is moved.
+- Pre-release channels beyond the pre-release rule above.
+
+### Implementation
+1. `src/renar_frontend/update/`, one module per concern: `target`, `release`,
+   `source` (one class per forge behind one `ReleaseSource` interface, one HTTP client), `check` (the status and the
+   decision), `signature` (minisign form, BLAKE3 + BLAKE2b-512 in one pass), `download`, `install`, `registration`.
+   Keep every file within the clean-code limits; the Android module `app_update*.py` stays as it is.
+2. Extend `app_update.update_supported` into one rule that accepts every desktop release target, and wire the
+   controller into `main.py` for those targets only.
+3. Reuse `release_sign.py` (the GPG-encrypted signing key, `signature_text`, the checkout-version rule) and
+   `update_signature.py` (the minisign format and the built-in public keys) for the desktop assets. Add no second
+   signing tool. If either can't sign or verify a desktop asset as it is, stop and report which part is missing.
+4. Read the built-in public keys from `update_signature.py` as they are; generate no new pair.
+5. Settings › Updates and the banner, with every string in gl, pt, es and eo (`i18n/translations.py`).
+6. Build: stamp the target into `_build_channel.py` (`launcher.py`), beside the existing channel stamp.
+
+### Tests
+- `tests/test_update_*.py` (unit, fakes for the sources): two-forge decision, one source failing, both failing with
+  each reason, pre-release rule, no build for this target, a release nobody signed.
+- Signature: a good `.minisig`, a wrong key, a changed trusted comment (other version, other asset, other hash), an
+  unreadable file, and the legacy `Ed` mode refused.
+- Download: checksum mismatch deletes the file, a signature failure deletes it, 200 MiB refused before any byte,
+  60 s stall and 30 min deadline stop it, cancel stops it, redirects to plain http refused.
+- Install (Windows, real files in a temporary folder): swap with the old one moved aside, the old one restored when the
+  copy fails, leftovers older than 40 minutes removed, a locked folder goes to the elevated helper (mocked elevation).
+- Registry record: written only when the folder matches, `DisplayVersion` last.
+- Widget tree (fake page): banner and Settings line for each status, and no controls on a build from source.
+- Rendered UI on Windows: the Settings line and the banner in light and dark (`tests/rendered`).
+- i18n: every key in gl, pt, es, eo.
+- Entry point: `--replace-installed` runs before any window and exits with 0, 1 or 2.
+
+### Docs
+- `docs/design-decisions.md`: the desktop updater and why it reads the forges, not the backend.
+- `README.md`: the public keys and how to check a download with `minisign -Vm`.
+- Changelog: "Windows, Linux and macOS copies check for, verify and install updates from inside the app".
+
+### Done when
+- [ ] A portable and an installed Windows copy each update from the banner, the all-users copy through the helper.
+- [ ] A build from source shows the source line and no update controls.
+- [ ] A tampered download is refused with its own message in every locale.
+- [ ] Every test in the list above passes, and the rendered baselines are reviewed.

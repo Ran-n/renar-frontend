@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/08 21:13:55.965188
+Revised: 2026/12/08 21:26:21.692596
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -528,6 +528,10 @@ GL = {
         "O enderezo de descarga dunha versión nova non é https, así que Renar non a descargará."
     ),
     "Couldn't check for updates. Try again later.": ("Non se puido buscar actualizacións. Téntao máis tarde."),
+    "A plain-http server address saved by an older version was removed: this app uses https servers only.": (
+        "Quitouse un enderezo de servidor en http simple gardado "
+        "por unha versión anterior: a app usa só servidores https."
+    ),
     "Allow Renar to install updates, then tap Update again.": (
         "Permite que Renar instale actualizacións e despois toca Actualizar de novo."
     ),
@@ -1742,6 +1746,10 @@ PT = {
         "O endereço de transferência de uma versão mais recente não é https, por isso o Renar não a transferirá."
     ),
     "Couldn't check for updates. Try again later.": ("Não foi possível procurar atualizações. Tente mais tarde."),
+    "A plain-http server address saved by an older version was removed: this app uses https servers only.": (
+        "Foi removido um endereço de servidor em http simples "
+        "guardado por uma versão anterior: a app usa apenas servidores https."
+    ),
     "Allow Renar to install updates, then tap Update again.": (
         "Permita que o Renar instale atualizações e depois toque em Atualizar novamente."
     ),
@@ -2962,6 +2970,10 @@ ES = {
         "La dirección de descarga de una versión nueva no es https, así que Renar no la descargará."
     ),
     "Couldn't check for updates. Try again later.": ("No se pudieron buscar actualizaciones. Inténtalo más tarde."),
+    "A plain-http server address saved by an older version was removed: this app uses https servers only.": (
+        "Se quitó una dirección de servidor en http sin cifrar "
+        "guardada por una versión anterior: la app solo usa servidores https."
+    ),
     "Allow Renar to install updates, then tap Update again.": (
         "Permite que Renar instale actualizaciones y luego toca Actualizar de nuevo."
     ),
@@ -4176,6 +4188,10 @@ EO = {
         "La elŝutadreso de nova versio ne estas https, do Renar ne elŝutos ĝin."
     ),
     "Couldn't check for updates. Try again later.": ("Ne eblis serĉi ĝisdatigojn. Provu poste."),
+    "A plain-http server address saved by an older version was removed: this app uses https servers only.": (
+        "Forigita estis adreso de servilo en simpla http, "
+        "konservita de malnova versio: la programo uzas nur https-servilojn."
+    ),
     "Allow Renar to install updates, then tap Update again.": (
         "Permesu al Renar instali ĝisdatigojn, poste tuŝu Ĝisdatigi denove."
     ),

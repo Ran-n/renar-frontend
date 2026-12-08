@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/12/08 19:34:27.261965
+Revised: 2026/12/08 21:26:43.971683
 
 Tests for main.py — the Flet app entry point.
 
@@ -889,8 +889,9 @@ class TestMainSplashCorrection:
 
 class TestMainSharedPreferences:
     @staticmethod
-    def _start_with_saved_server(channel: str) -> MagicMock:
-        """Runs main() with http://192.168.0.1:8000 saved, as a `channel` build; the API client."""
+    def _start_with_saved_server(channel: str, remove=None):
+        """Runs main() with http://192.168.0.1:8000 saved, as a `channel` build. Returns the API client, the
+        preferences and the notifier; `remove` is what `SharedPreferences.remove` does (AsyncMock by default)."""
         page = FakePage()
         api_mock = MagicMock()
         api_mock.token = None
@@ -903,6 +904,8 @@ class TestMainSharedPreferences:
 
         shared_prefs_mock = MagicMock()
         shared_prefs_mock.get = AsyncMock(side_effect=prefs_get)
+        shared_prefs_mock.remove = remove or AsyncMock()
+        notifier = MagicMock()
         secure_storage_mock = MagicMock()
         secure_storage_mock.get = AsyncMock(return_value=None)
         storage_paths_mock = MagicMock()
@@ -925,21 +928,34 @@ class TestMainSharedPreferences:
             patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
             patch.object(main_mod, "apply_lang", new=AsyncMock()),
             patch.object(main_mod, "set_title_names", MagicMock()),
-            patch.object(main_mod, "make_notifier", return_value=MagicMock()),
+            patch.object(main_mod, "make_notifier", return_value=notifier),
             patch.object(main_mod, "log_api_failure", MagicMock()),
             patch.object(main_mod, "build_channel", return_value=channel),
         ):
             asyncio.run(main_mod.main(page))
-        return api_mock
+        return SimpleNamespace(api=api_mock, prefs=shared_prefs_mock, notify=notifier)
 
     def test_sets_api_base_url_from_saved_server(self):
-        api_mock = self._start_with_saved_server("source")
-        api_mock.set_base_url.assert_called_once_with("http://192.168.0.1:8000")
+        started = self._start_with_saved_server("source")
+        started.api.set_base_url.assert_called_once_with("http://192.168.0.1:8000")
+        started.prefs.remove.assert_not_called()
+        started.notify.assert_not_called()
 
-    @pytest.mark.parametrize("channel", ["apk", "aab"])
-    def test_a_release_build_ignores_a_saved_plain_http_server(self, channel):
-        api_mock = self._start_with_saved_server(channel)
-        api_mock.set_base_url.assert_not_called()
+    @pytest.mark.parametrize("channel", ["apk", "aab", "windows"])
+    def test_a_built_copy_ignores_and_forgets_a_saved_plain_http_server(self, channel):
+        started = self._start_with_saved_server(channel)
+        started.api.set_base_url.assert_not_called()
+        started.prefs.remove.assert_awaited_once_with("renar.server")
+
+    def test_the_dropped_saved_server_is_announced_once_in_the_app(self):
+        started = self._start_with_saved_server("windows")
+        started.notify.assert_called_once()
+        assert "removed" in started.notify.call_args.args[0]
+
+    def test_a_failed_removal_is_logged_and_the_notice_still_shows(self, caplog):
+        started = self._start_with_saved_server("windows", remove=AsyncMock(side_effect=OSError("disk full")))
+        assert "could not delete the saved plain-http server address" in caplog.text
+        started.notify.assert_called_once()
 
     def test_persisted_confirm_code_populated_on_page(self):
         page = FakePage()

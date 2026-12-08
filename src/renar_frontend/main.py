@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/08 20:40:43.842632
+Revised: 2026/12/08 21:26:52.843038
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -499,7 +499,24 @@ async def _apply_saved_server(api: ApiClient, page: ft.Page) -> None:
         if server_address_allowed(saved_server, build_channel()):
             api.set_base_url(saved_server)
         else:
-            _log.warning("ignored a saved plain-http server address: a %s build talks https only", build_channel())
+            _log.warning("dropped a saved plain-http server address: a %s build talks https only", build_channel())
+            await _forget_saved_server(page)
+
+
+async def _forget_saved_server(page: ft.Page) -> None:
+    """Delete a plain-http server address saved by an older version, and say so once: the deletion is what stops
+    the notice coming back. A failed deletion is logged, and the notice still shows, so the address is never silently
+    kept."""
+    try:
+        await ft.SharedPreferences().remove("renar.server")
+    except Exception:
+        _log.error(
+            "could not delete the saved plain-http server address; it will be ignored again at the next start",
+            exc_info=True,
+        )
+    make_notifier(page)(
+        tr(page)("A plain-http server address saved by an older version was removed: this app uses https servers only.")
+    )
 
 
 def _account_routes() -> dict:

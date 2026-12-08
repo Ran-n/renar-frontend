@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/11/30 22:16:35.450179
-#+ Revised: 	2026/12/08 13:24:49.412769
+#+ Revised: 	2026/12/08 18:46:13.596308
 # ------------------------------------------------------------------------------
 
 [project]
@@ -286,7 +286,7 @@ max-locals = 10
 
 # flet is not packaged with an app prefix: these top-level modules are ours
 [tool.ruff.lint.isort]
-known-first-party = ["_api_url", "_build_channel", "_version", "android_restart", "anti_abuse", "api_client", "api_params", "app_update", "client_clock", "async_logging", "events_stream", "exit_guard", "flet_thread_safety", "image_disk_cache", "image_meta", "launcher", "license_data", "license_flutter", "license_python", "licenses", "local_port", "main", "media_labels", "prewarm", "serve_web", "share", "share_avatar", "share_badges", "share_canvas", "share_comment", "share_comment_layout", "share_cover", "share_files", "share_footer", "share_grid", "share_grid_card", "share_hero", "share_icons", "share_marks", "share_palette", "share_prefs", "share_text", "share_title_cards", "ui_responsiveness", "web_disconnect", "branding", "i18n", "views", "build_paths", "ed25519", "update_signature", "release_sign"]
+known-first-party = ["_api_url", "_build_channel", "_version", "android_restart", "anti_abuse", "api_client", "api_params", "app_update", "client_clock", "async_logging", "events_stream", "exit_guard", "flet_thread_safety", "image_disk_cache", "image_meta", "launcher", "license_data", "license_flutter", "license_python", "licenses", "local_port", "main", "media_labels", "prewarm", "serve_web", "share", "share_avatar", "share_badges", "share_canvas", "share_comment", "share_comment_layout", "share_cover", "share_files", "share_footer", "share_grid", "share_grid_card", "share_hero", "share_icons", "share_marks", "share_palette", "share_prefs", "share_text", "share_title_cards", "ui_responsiveness", "web_disconnect", "branding", "i18n", "views", "build_paths", "ed25519", "update_signature", "release_sign", "release_channels"]
 
 # main.py must configure logging/env/warnings and brand flet_web assets
 # before flet and the views are imported

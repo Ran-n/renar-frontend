@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/08 18:44:41.694769
++ Revised: 	2026/12/08 18:47:21.406333
 -->
 
 # Changelog
@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The installed app (APK or Play build) refuses a plain `http://` server address, and ignores one saved by an older version, so your password is never sent unencrypted
 - Share cards made in the web app (or wherever the app's cache folder can't be found) go to the app's own storage, or a private folder removed when the app quits, instead of a system temp folder every user of the machine shares
 - The server's error messages (a taken username, a wrong password, a title already in a list and 70 more) show in Galician, Portuguese, Spanish and Esperanto instead of English
 

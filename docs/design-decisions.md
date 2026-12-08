@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/08 18:41:34.133604
++ Revised: 	2026/12/08 18:47:21.371630
 -->
 
 # Design decisions
@@ -719,6 +719,17 @@ The sign-in screens' hidden Server field and the saved `renar.server` address
 only work in installed apps. On web the API calls come from the web server
 itself, so the field let any visitor make it connect to any address it can
 reach, including ones inside its own network. `RENAR_API_URL` sets it there.
+
+### Release builds talk https only
+
+In the builds people install (`apk`, `aab`; `release_channels.py`), the
+hidden Server field refuses an address that isn't `https://` ("Use an
+https:// address"), and a plain-http address saved by an older version is
+ignored at startup with a WARNING. Sign-in sends a password, so a release
+must never send it unencrypted. Source checkouts and other builds keep plain
+http for a backend on the computer or the local network (the field's hint).
+`launcher.py` refuses to build a release against a plain-http backend with
+the same channel list.
 
 ### Web uploads are size-limited
 

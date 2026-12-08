@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/12/07 17:22:55.745967
+Revised: 2026/12/08 18:45:39.395588
 
 Login and registration views.
 """
@@ -15,11 +15,12 @@ import time
 import flet as ft
 import flet_secure_storage as fss
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import ApiClient, ApiError, build_channel, log_api_failure
 from api_params import ProfileUpdate, Registration
 from branding import animated_logo, drawing_logo, primary_button
 from branding.themes import signed_out_view
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_title_names, title_names_of, tr
+from release_channels import server_address_allowed
 from views.auth.confirm_code import normalized, stamp_code_sent
 from views.auth.consent_field import ConsentField
 from views.auth.current_account import outdate_answers, refresh_account
@@ -109,11 +110,21 @@ def _secret_server_field(page: ft.Page, api: ApiClient) -> tuple[ft.TextField, c
             # duration, so a stale count would otherwise linger on screen
             notify(msg, duration_ms=700)
 
-    async def apply_server():
+    async def apply_server() -> bool:
+        """Points the client at the typed address; False (with the field's error
+        shown) when this build may not use it: release builds talk https only."""
         url = (server_field.value or "").strip()
-        if url and url != api.base_url and not page.web:
-            api.set_base_url(url)
-            await ft.SharedPreferences().set("renar.server", api.base_url)
+        if not url or url == api.base_url or page.web:
+            return True
+        if not server_address_allowed(url, build_channel()):
+            _log.warning("refused a plain-http server address in a %s build", build_channel())
+            server_field.error = _("Use an https:// address")
+            page.update()
+            return False
+        server_field.error = None
+        api.set_base_url(url)
+        await ft.SharedPreferences().set("renar.server", api.base_url)
+        return True
 
     return server_field, name_tapped, apply_server
 
@@ -260,7 +271,8 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         if not username.value or not password.value:
             set_field_error(page, error_text, _("Fill in both fields"))
             return
-        await apply_server()
+        if not await apply_server():
+            return
         set_busy(True)
         try:
             await asyncio.to_thread(api.login, username.value.strip(), password.value)
@@ -470,7 +482,8 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
         if not consent.accepted:
             set_field_error(page, error_text, _("Tick the box to accept the Terms and confirm your age"))
             return
-        await apply_server()
+        if not await apply_server():
+            return
         set_busy(True)
         try:
             await asyncio.to_thread(

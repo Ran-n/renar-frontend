@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/07 17:22:55.120858
+Revised: 2026/12/08 18:45:39.426946
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -105,6 +105,7 @@ from exit_guard import ExitGuard
 from i18n import apply_lang, get_lang, load_saved_lang, set_title_names, title_names_of, tr
 from image_disk_cache import init as init_image_disk_cache
 from image_disk_cache import stop as stop_image_warmups
+from release_channels import server_address_allowed
 from share_files import init as init_share_cards
 from views.auth.confirm_code import restore_code_sent
 from views.auth.current_account import awaits_confirmation, forget_account, refresh_account
@@ -487,7 +488,10 @@ async def _apply_saved_server(api: ApiClient, page: ft.Page) -> None:
     # address a visitor's browser had saved.
     saved_server = await _read_saved_server()
     if saved_server and not page.web:
-        api.set_base_url(saved_server)
+        if server_address_allowed(saved_server, build_channel()):
+            api.set_base_url(saved_server)
+        else:
+            _log.warning("ignored a saved plain-http server address: a %s build talks https only", build_channel())
 
 
 def _account_routes() -> dict:

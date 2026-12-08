@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/12/07 16:22:46.124045
+Revised: 2026/12/08 18:46:41.167189
 
 Tests for views/auth/auth_views.py.
 
@@ -217,6 +217,36 @@ class TestSecretServerField:
 
         asyncio.run(_run())
         api.set_base_url.assert_called_once_with("http://192.168.0.50:8000")
+
+    @pytest.mark.parametrize("channel", ["apk", "aab"])
+    def test_a_release_build_refuses_a_plain_http_address(self, monkeypatch, channel):
+        page = FakePage()
+        api = make_api()
+        monkeypatch.setattr("views.auth.auth_views.build_channel", lambda: channel)
+        server_field, _, apply_server = _secret_server_field(page, api)
+        server_field.value = "http://192.168.0.50:8000"
+
+        assert asyncio.run(apply_server()) is False
+
+        api.set_base_url.assert_not_called()
+        assert server_field.error == "Use an https:// address"
+
+    def test_a_release_build_takes_an_https_address(self, monkeypatch):
+        page = FakePage()
+        api = make_api()
+        monkeypatch.setattr("views.auth.auth_views.build_channel", lambda: "apk")
+
+        class _MockPrefs:
+            async def set(self, key, value):
+                pass
+
+        monkeypatch.setattr("views.auth.auth_views.ft.SharedPreferences", _MockPrefs)
+        server_field, _, apply_server = _secret_server_field(page, api)
+        server_field.value = "https://api.example.org"
+
+        assert asyncio.run(apply_server()) is True
+        api.set_base_url.assert_called_once_with("https://api.example.org")
+        assert server_field.error is None
 
 
 class TestLanguageSelector:

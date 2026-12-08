@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/12/07 17:22:55.057514
+Revised: 2026/12/08 18:45:39.363151
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -33,6 +33,7 @@ from dotenv import find_dotenv, load_dotenv
 
 from renar_frontend.build_paths import files_with_name, leak_message, neutral_temp
 from renar_frontend.local_port import DEFAULT_PORT
+from renar_frontend.release_channels import RELEASE_CHANNELS
 from renar_frontend.release_sign import decrypt_signing_key, published_apk_name, signature_text, signing_key_problem
 
 _log = logging.getLogger(__name__)
@@ -162,10 +163,11 @@ def _build_api_url() -> str:
     return os.environ.get("RENAR_BUILD_API_URL", "http://127.0.0.1:8000")
 
 
-# Targets users install: their build bakes in RENAR_BUILD_API_URL, so an unset
-# (localhost) or plain-http address would ship a release that can't reach the
-# real backend, or that sends sign-in traffic unencrypted.
-_RELEASE_TARGETS = ("apk", "aab")
+# Targets users install (release_channels.py): their build bakes in
+# RENAR_BUILD_API_URL, so an unset (localhost) or plain-http address would ship
+# a release that can't reach the real backend, or that sends sign-in traffic
+# unencrypted.
+_RELEASE_TARGETS = RELEASE_CHANNELS
 
 
 def _check_release_api_url(target_platform: str | None) -> None:

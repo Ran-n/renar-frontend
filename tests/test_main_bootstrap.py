@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/12/07 16:22:47.112323
+Revised: 2026/12/08 18:46:41.131222
 
 Tests for main.py — the Flet app entry point.
 
@@ -887,7 +887,9 @@ class TestMainSplashCorrection:
 
 
 class TestMainSharedPreferences:
-    def test_sets_api_base_url_from_saved_server(self):
+    @staticmethod
+    def _start_with_saved_server(channel: str) -> MagicMock:
+        """Runs main() with http://192.168.0.1:8000 saved, as a `channel` build; the API client."""
         page = FakePage()
         api_mock = MagicMock()
         api_mock.token = None
@@ -924,10 +926,19 @@ class TestMainSharedPreferences:
             patch.object(main_mod, "set_title_names", MagicMock()),
             patch.object(main_mod, "make_notifier", return_value=MagicMock()),
             patch.object(main_mod, "log_api_failure", MagicMock()),
+            patch.object(main_mod, "build_channel", return_value=channel),
         ):
             asyncio.run(main_mod.main(page))
+        return api_mock
 
+    def test_sets_api_base_url_from_saved_server(self):
+        api_mock = self._start_with_saved_server("source")
         api_mock.set_base_url.assert_called_once_with("http://192.168.0.1:8000")
+
+    @pytest.mark.parametrize("channel", ["apk", "aab"])
+    def test_a_release_build_ignores_a_saved_plain_http_server(self, channel):
+        api_mock = self._start_with_saved_server(channel)
+        api_mock.set_base_url.assert_not_called()
 
     def test_persisted_confirm_code_populated_on_page(self):
         page = FakePage()

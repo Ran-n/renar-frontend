@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/09 11:00:00.000000
-Revised: 2026/12/08 23:53:51.336015
+Revised: 2026/12/09 00:50:10.845819
 
 The desktop window's size and position, remembered between runs. The first run
 opens at the phone-sized 480 x 850; a saved geometry is applied only when it is
@@ -125,12 +125,13 @@ async def restore(page: ft.Page) -> None:
 
 
 async def remember(page: ft.Page) -> None:
-    """Store the window's current size and position, after a move or resize."""
-    window = page.window
-    values = {"width": window.width, "height": window.height, "left": window.left, "top": window.top}
-    if any(value is None for value in values.values()):
-        return
+    """Store the window's current size and position, after a move or resize. Never raises: a failed save is logged,
+    so the caller (the window close, which must still close) can rely on it."""
     try:
+        window = page.window
+        values = {"width": window.width, "height": window.height, "left": window.left, "top": window.top}
+        if any(value is None for value in values.values()):
+            return
         await ft.SharedPreferences().set(PREFS_KEY, json.dumps(values))
     except Exception:
         _log.warning("could not save the window geometry", exc_info=True)

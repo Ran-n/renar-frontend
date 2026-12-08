@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:56:00.000000
-Revised: 2026/12/08 23:53:51.255202
+Revised: 2026/12/09 00:50:10.893150
 
 session_exit.py: a browser tab that leaves, a session that expires, a session
 that comes back, and a desktop window that closes each release what the session
@@ -251,13 +251,109 @@ def test_ending_a_deleted_session_releases_its_client_stream_and_views(tracked, 
     assert page.views == []
 
 
+async def _settle(turns: int = 5) -> None:
+    """Let the loop run the scheduled saves to their next await."""
+    for _ in range(turns):
+        await asyncio.sleep(0)
+
+
+async def _no_wait() -> None:
+    await asyncio.sleep(0)
+
+
 @pytest.mark.parametrize("event", [ft.WindowEventType.RESIZED, ft.WindowEventType.MOVED])
-def test_moving_or_resizing_the_window_remembers_its_geometry_and_does_not_close_it(api, events, event, monkeypatch):
+def test_moving_or_resizing_the_window_saves_its_geometry_once_still_and_does_not_close_it(
+    api, events, event, monkeypatch
+):
+    remember = AsyncMock()
+    monkeypatch.setattr(window_memory, "remember", remember)
+    monkeypatch.setattr(session_exit, "_quiet_period", _no_wait)
+    page = _page(web=False)
+    wire_session_exit(page, api, events)
+
+    async def send():
+        await page.window.on_event(SimpleNamespace(type=event))
+        await _settle()
+
+    asyncio.run(send())
+    remember.assert_awaited_once_with(page)
+    page.window.destroy.assert_not_awaited()
+    api.close.assert_not_called()
+
+
+def test_a_burst_of_moves_and_resizes_is_saved_once(api, events, monkeypatch):
+    remember = AsyncMock()
+    monkeypatch.setattr(window_memory, "remember", remember)
+    monkeypatch.setattr(session_exit, "_quiet_period", _no_wait)
+    page = _page(web=False)
+    wire_session_exit(page, api, events)
+    burst = [ft.WindowEventType.RESIZED, ft.WindowEventType.MOVED, ft.WindowEventType.RESIZED]
+
+    async def send():
+        for kind in burst:
+            await page.window.on_event(SimpleNamespace(type=kind))
+        await _settle()
+
+    asyncio.run(send())
+    remember.assert_awaited_once_with(page)
+
+
+def test_a_save_waits_until_the_window_has_been_still(api, events, monkeypatch):
     remember = AsyncMock()
     monkeypatch.setattr(window_memory, "remember", remember)
     page = _page(web=False)
     wire_session_exit(page, api, events)
-    asyncio.run(page.window.on_event(SimpleNamespace(type=event)))
+
+    async def send_then_settle_then_still():
+        still = asyncio.Event()
+
+        async def wait_until_still():
+            await still.wait()
+
+        monkeypatch.setattr(session_exit, "_quiet_period", wait_until_still)
+        await page.window.on_event(SimpleNamespace(type=ft.WindowEventType.MOVED))
+        await _settle()
+        assert remember.await_count == 0
+        still.set()
+        await _settle()
+
+    asyncio.run(send_then_settle_then_still())
     remember.assert_awaited_once_with(page)
-    page.window.destroy.assert_not_awaited()
-    api.close.assert_not_called()
+
+
+def test_closing_saves_the_last_geometry_before_the_window_is_destroyed(api, events, monkeypatch):
+    order: list[str] = []
+    remember = AsyncMock(side_effect=lambda _page: order.append("saved"))
+    monkeypatch.setattr(window_memory, "remember", remember)
+    monkeypatch.setattr(app_update, "controller", lambda: None)
+
+    async def never_still():
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(session_exit, "_quiet_period", never_still)
+    page = _page(web=False)
+    page.window.destroy = AsyncMock(side_effect=lambda: order.append("destroyed"))
+    wire_session_exit(page, api, events)
+
+    async def send():
+        await page.window.on_event(SimpleNamespace(type=ft.WindowEventType.MOVED))
+        await page.window.on_event(SimpleNamespace(type=ft.WindowEventType.CLOSE))
+
+    asyncio.run(send())
+    assert order == ["saved", "destroyed"]
+
+
+def test_a_failed_save_at_close_is_logged_and_the_window_still_closes(api, events, caplog, monkeypatch):
+    class FailingPreferences:
+        async def set(self, key, value):
+            raise RuntimeError("disk full")
+
+    monkeypatch.setattr(ft, "SharedPreferences", FailingPreferences)
+    monkeypatch.setattr(app_update, "controller", lambda: None)
+    page = _page(web=False)
+    page.window.width, page.window.height, page.window.left, page.window.top = 600, 700, 10, 10
+    wire_session_exit(page, api, events)
+    with caplog.at_level(logging.WARNING):
+        asyncio.run(page.window.on_event(SimpleNamespace(type=ft.WindowEventType.CLOSE)))
+    page.window.destroy.assert_awaited_once()
+    assert any("could not save the window geometry" in r.getMessage() for r in caplog.records)

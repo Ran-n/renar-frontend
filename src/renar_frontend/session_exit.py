@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:50:00.000000
-Revised: 2026/12/08 23:53:51.174831
+Revised: 2026/12/09 00:50:10.795435
 
 What ends a session, and what a desktop window close ends.
 
@@ -34,6 +34,8 @@ _log = logging.getLogger(__name__)
 # `page.window` is a desktop-only control: on Android or iOS there is no window to close.
 _DESKTOP = (ft.PagePlatform.WINDOWS, ft.PagePlatform.MACOS, ft.PagePlatform.LINUX)
 _GEOMETRY_EVENTS = (ft.WindowEventType.RESIZED, ft.WindowEventType.MOVED)
+# a window's size and position are written once it has been still this long (seconds), not on every event
+GEOMETRY_QUIET_SECONDS = 0.5
 
 # The futures of each session's `run_task` calls that are still running (see track_page_tasks). Keyed by the
 # session, held until it is deleted: a page can be collected while its loop task runs on, so the page is no key.
@@ -127,14 +129,33 @@ def wire_session_exit(page: ft.Page, api: ApiClient, events: EventsListener) -> 
         page.window.on_event = _window_handler(page, api, events)
 
 
+async def _quiet_period() -> None:
+    """Wait until the window has been still for a while: a drag sends many move and resize events."""
+    await asyncio.sleep(GEOMETRY_QUIET_SECONDS)
+
+
 def _window_handler(page: ft.Page, api: ApiClient, events: EventsListener):
+    # the save the last move or resize scheduled; a newer event replaces it
+    pending: list[asyncio.Task] = []
+
+    def cancel_pending() -> None:
+        while pending:
+            pending.pop().cancel()
+
+    async def save_when_still() -> None:
+        await _quiet_period()
+        await window_memory.remember(page)
+
     async def window_event(e: ft.WindowEvent) -> None:
         if e.type in _GEOMETRY_EVENTS:
-            await window_memory.remember(page)
+            cancel_pending()
+            pending.append(asyncio.create_task(save_when_still()))
             return
         if e.type != ft.WindowEventType.CLOSE:
             return
         try:
+            cancel_pending()
+            await window_memory.remember(page)  # the last geometry, written before the window goes
             release_session(api, events, "window closed")
             controller = app_update.controller()
             if controller is not None:

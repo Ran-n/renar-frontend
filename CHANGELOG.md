@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The window's size and position are saved once a move or resize has settled, and written again when the window closes
 - A profile of a suspended account shows a calm "This account is suspended" notice instead of an error
 - The desktop window opens at the size and position you last left it, if they still fit on screen
 - A title page opens on the comments or reviews tab you last chose

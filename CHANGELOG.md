@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The anti-abuse guard's shared secret may be sent over plain http to a local-network backend (with a one-time warning), so a web server on the LAN starts; a public plain-http address is still refused
 - A download that is trickling in slowly stops at its 30-minute limit or on cancel, without waiting for a full 64 KB
 - An API request that the server redirects to a plain `http://` address is refused in a built copy, so a password or token is never sent in the clear
 - Copying a share card to the clipboard reads the card off the screen's thread, so the app doesn't pause while it does

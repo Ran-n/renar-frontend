@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 22:30:00.000000
-Revised: 2026/12/08 21:44:26.818461
+Revised: 2026/12/08 23:45:53.676870
 
 The anti-abuse secret (X-Internal-Secret) goes only over https, or to a
 loopback address. Any other backend address is refused at the call: the error
@@ -39,18 +39,33 @@ def _backend(monkeypatch, url: str) -> None:
         "http://localhost:8000",
         "HTTP://LOCALHOST:8000",
         "http://[::1]:8000",
+        # local-network literals; the documentation ranges stand in for RFC 1918 and ULA, which the leak scan refuses
+        "http://192.0.2.10:8000",
+        "http://198.51.100.7",
+        "http://203.0.113.9:8000",
+        "http://[2001:db8::1]:8000",
     ],
 )
-def test_the_secret_may_go_to_https_or_loopback(monkeypatch, secret, url):
+def test_the_secret_may_go_to_https_loopback_or_a_local_network(monkeypatch, secret, url):
     _backend(monkeypatch, url)
     assert anti_abuse._secret_headers() == {"X-Internal-Secret": MARKER}
+
+
+def test_the_plain_http_local_network_use_is_warned_once(monkeypatch, secret, caplog):
+    monkeypatch.setattr(anti_abuse, "_PLAIN_HTTP_WARNED", False)
+    _backend(monkeypatch, "http://192.0.2.10:8000")
+    with caplog.at_level(logging.WARNING, logger="anti_abuse"):
+        anti_abuse._secret_headers()
+        anti_abuse._secret_headers()
+    assert caplog.text.count("sent over plain http to a local-network backend") == 1
 
 
 @pytest.mark.parametrize(
     "url",
     [
         "http://api.renar.app",
-        "http://192.168.0.50:8000",
+        "http://8.8.8.8:8000",
+        "http://[2606:4700::1]:8000",
         "http://localhost.evil.example",
         "http://127.0.0.1.evil.example",
         "ftp://api.renar.app",

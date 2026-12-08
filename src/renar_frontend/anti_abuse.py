@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.478655
-Revised: 2026/12/08 21:44:26.699630
+Revised: 2026/12/08 23:45:53.639768
 
 Scaled-down copy of renar-backend's AbuseGuardMiddleware for this web
 server (a raw Flet/FastAPI app on its own port, scanned independently of
@@ -142,18 +142,39 @@ class InsecureBackendError(RuntimeError):
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 
 
+_PLAIN_HTTP_WARNED = False
+
+
+def _is_local_host(host: str | None) -> bool:
+    """Loopback, or a private-network / link-local IP literal (RFC 1918, fc00::/7, 169.254/16, fe80::/10)."""
+    if host in _LOOPBACK_HOSTS:
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except (TypeError, ValueError):
+        return False
+    return address.is_loopback or address.is_private or address.is_link_local
+
+
 def _secret_headers() -> dict[str, str]:
     """The header that carries the internal secret, for the backend address this server talks to.
 
-    The secret goes only over https, or to a loopback address (the backend on this computer). Anything else is refused
-    at the call, logged at ERROR, and raised, so a misconfigured backend address can never receive the secret in the
-    clear. The address itself is kept out of the log.
+    The secret goes over https, or over plain http only to a local address (loopback, or a private-network or
+    link-local IP: a backend on this computer or the LAN). The first plain-http use is logged once at WARNING. Any
+    other address is refused at the call, logged at ERROR, and raised, so the secret never travels over the internet
+    in the clear. The address itself is kept out of the log.
     """
+    global _PLAIN_HTTP_WARNED
     parts = urlsplit(BACKEND_URL)
-    if parts.scheme != "https" and not (parts.scheme == "http" and parts.hostname in _LOOPBACK_HOSTS):
-        _log.error("RENAR_INTERNAL_SECRET not sent: RENAR_API_URL must be https:// unless it is a loopback address")
-        raise InsecureBackendError("the internal secret may only go over https or to a loopback backend")
-    return {"X-Internal-Secret": INTERNAL_SECRET}
+    if parts.scheme == "https":
+        return {"X-Internal-Secret": INTERNAL_SECRET}
+    if parts.scheme == "http" and _is_local_host(parts.hostname):
+        if not _PLAIN_HTTP_WARNED:
+            _PLAIN_HTTP_WARNED = True
+            _log.warning("RENAR_INTERNAL_SECRET is sent over plain http to a local-network backend address")
+        return {"X-Internal-Secret": INTERNAL_SECRET}
+    _log.error("RENAR_INTERNAL_SECRET not sent: RENAR_API_URL must be https:// unless it is a local-network address")
+    raise InsecureBackendError("the internal secret may only go over https or to a local-network backend")
 
 
 def _report_permaban(ip: str, reason: str) -> None:

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/08 21:45:12.138812
++ Revised: 	2026/12/08 23:46:22.909363
 -->
 
 # Design decisions
@@ -699,10 +699,13 @@ server has no auth endpoints and Flet's SPA fallback answers `200` for
 almost any path (so 404-based probe counting wouldn't mean much here).
 
 The shared-ban secret (`RENAR_INTERNAL_SECRET`, sent as `X-Internal-Secret`) goes
-only over `https://` or to a loopback address. For any other `RENAR_API_URL` the
-secret is not sent: the call raises `InsecureBackendError` and logs at ERROR; the
-permaban and strike reports then fall back to the local ban, and the startup
-preload raises so the misconfiguration is loud (`anti_abuse._secret_headers`).
+over `https://`, or over plain http only to a local address: loopback, or a
+private-network or link-local IP literal (a backend on the LAN, as a source
+checkout uses). The first plain-http use is logged once at WARNING. For any other
+`RENAR_API_URL` (a public plain-http address, or a hostname) the secret is not
+sent: the call raises `InsecureBackendError` and logs at ERROR; the permaban and
+strike reports then fall back to the local ban, and the startup preload raises so
+the misconfiguration is loud (`anti_abuse._secret_headers`).
 
 **Why not give the frontend its own ban database?** This process has no
 database of its own at all — every ban decision is persisted on the backend

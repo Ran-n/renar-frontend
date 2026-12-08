@@ -25,9 +25,9 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **17** | **59** |
+| **18** | **59** |
 
-Next item number: 71
+Next item number: 72
 
 ## Index
 
@@ -48,6 +48,7 @@ Next item number: 71
 - [68. Authenticator code at login, and anyone can turn one on](#68-authenticator-code-at-login-and-anyone-can-turn-one-on)
 - [69. Tell the signup whether the username is free while it is typed](#69-tell-the-signup-whether-the-username-is-free-while-it-is-typed)
 - [70. Give every screen a light and a dark rendered baseline](#70-give-every-screen-a-light-and-a-dark-rendered-baseline)
+- [71. Move old-package copies to the new app with a bridge release](#71-move-old-package-copies-to-the-new-app-with-a-bridge-release)
 
 ## Adding an item
 
@@ -1094,3 +1095,56 @@ pixels.
 - [ ] Each screen in the Behaviour list has a reviewed `_dark` and `_light` baseline.
 - [ ] `uv run pytest -m visual tests/integration` passes twice in a row with no baseline written.
 - [ ] Ruff, the limits test and the full unit suite pass.
+
+## 71. Move old-package copies to the new app with a bridge release
+
+**Why:** v0.23.0 renamed the Android package from `com.breren.renar_frontend`
+to `app.renar` (commit `116c9b0`). A copy from v0.22.x still runs the old
+updater, which asks the backend's `GET /app-releases/latest?platform=...`
+(`app_update.py` `check()` at tag `v0.22.0`), downloads today's APK, and Android
+installs it as a second app beside the old one. The old copy never updates
+itself, so it offers the same update again on every start. Today the only
+help is a CHANGELOG note to uninstall by hand.
+**Goal:** a person on a v0.22.x copy is told once, in their language, to
+install the new app and uninstall the old one, with a button that opens the
+download page. Their old copy stops offering updates.
+
+### Behaviour
+- An old-package copy that checks for updates gets one last "bridge" build
+  under the old package id: same old app, plus a screen on start that says the
+  app moved, with **Get the new app** (opens the release page) and the steps
+  to sign in there and uninstall this one.
+- After the bridge, the old copy is never offered a newer build.
+- Copies under `app.renar` see no change.
+- Data: the new app signs in to the same account, so nothing is lost; the
+  screen says so.
+
+### Out of scope
+- Moving local-only settings between the two packages (Android doesn't allow
+  it without a shared signature and user ID).
+
+### Implementation
+1. Find how the backend can tell an old copy apart: check the request headers
+   v0.22.x sends (`api_client.py` at tag `v0.22.0`: User-Agent, app version
+   header) and pick the one that identifies it. If none does, the bridge must
+   be the newest build on the old platform names, served only to requests that
+   lack the header newer copies send.
+2. Build the bridge from tag `v0.22.0` on a branch: the "app moved" screen in
+   every locale, its updater switched off, version `0.22.99`, old package id.
+3. renar-backend: answer `GET /app-releases/latest` with the bridge for old
+   copies (rule from step 1), with a test for each kind of client.
+4. Publish the bridge to the updater only (not the forges' latest release).
+
+### Tests
+- Backend: an old client gets the bridge; a new client gets today's build;
+  the bridge is never offered to the bridge itself.
+- Bridge: the screen in every locale, light and dark; the button opens the
+  page; no update check runs.
+
+### Docs
+- README FAQ: "I have two Renar apps". CHANGELOG of both repos.
+
+### Done when
+- [ ] On an emulator with v0.22.0 installed, the next update installs the
+  bridge in place and its screen leads to the new app.
+- [ ] The tests above pass.

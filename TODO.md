@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/08 14:46:49.174217
++ Revised: 	2026/12/08 19:23:36.402914
 -->
 
 # TODO
@@ -25,9 +25,9 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **16** | **59** |
+| **17** | **59** |
 
-Next item number: 70
+Next item number: 71
 
 ## Index
 
@@ -47,6 +47,7 @@ Next item number: 70
 - [59. Name Breren as the Windows app's company, moving the data folder](#59-name-breren-as-the-windows-apps-company-moving-the-data-folder)
 - [68. Authenticator code at login, and anyone can turn one on](#68-authenticator-code-at-login-and-anyone-can-turn-one-on)
 - [69. Tell the signup whether the username is free while it is typed](#69-tell-the-signup-whether-the-username-is-free-while-it-is-typed)
+- [70. Give every screen a light and a dark rendered baseline](#70-give-every-screen-a-light-and-a-dark-rendered-baseline)
 
 ## Adding an item
 
@@ -1043,3 +1044,53 @@ light and dark.
 - [ ] Every Behaviour case has a passing test, the rendered ones in light and dark.
 - [ ] Checked by hand on web and on the Android emulator against a backend with item 79.
 - [ ] Ruff, the limits test and the full suite pass.
+
+## 70. Give every screen a light and a dark rendered baseline
+
+Today `tests/integration/test_visual.py` checks only a few screens, and most in one look. Library, the title page,
+Profile, Stats and the Premium style screen have one baseline each (dark). Only Profile → About and the watch date
+and place lines have both. Home, Explore, Upcoming, Social, Notifications, Import, Export, Edit profile, Legal,
+Licence, the Themes builder, the Stats sub-views, and the welcome and sign-in/sign-up screens have none. A colour that
+breaks in one look on one of those screens ships unnoticed. Every screen needs both looks, checked by its rendered
+pixels.
+
+### Behaviour
+- Every screen listed above has a `<screen>_dark` and a `<screen>_light` baseline in
+  `tests/integration/visual_baselines/`.
+- Library, title, Profile, Stats and Premium style gain the missing light one. The old single baselines become the
+  `_dark` ones: rename them, never re-shoot them blind.
+- The signed-out screens (welcome, sign-in, sign-up) follow the OS scheme, so their two looks come from the browser's
+  `color_scheme`. Signed-in screens get light from the "Gruvbox light" theme, the way
+  `test_light_theme_library_screen_matches_baseline` picks it.
+- Nothing personal on screen: seeded test accounts and titles only.
+
+### Out of scope
+- Android rendered checks (the web build is what these tests drive).
+- Changing any screen's look; a baseline that shows a real bug gets its own item.
+
+### Implementation
+1. `tests/integration/test_visual.py`: add a `scheme` parametrisation (`"dark"`, `"light"`) and a helper
+   `_use_light_theme(page)` lifted from the light Library test (the Theme row click, then "Gruvbox light"), so each
+   screen is one test that runs in both looks.
+2. Signed-out screens: open the context with `color_scheme=scheme`, as
+   `tests/integration/test_e2e_signed_out_themes.py` does.
+3. One test per screen in the Behaviour list: navigate there (reuse `_login_and_skip_tour`, the `_NAV_*` points),
+   wait with `_settled_png`, compare with `_compare_to_baseline(f"<screen>_{scheme}", ...)`. Seed through
+   `api_client` and the `_itest/*` endpoints so every screen shows content, not an empty state, except where the empty
+   state is the screen.
+4. Keep the file within the clean-code limits: split it by area (`test_visual_signed_out.py`,
+   `test_visual_library.py`, …) with the shared helpers in a support module once it grows past them.
+5. Create the baselines with `UPDATE_SNAPSHOTS=1`, look at every PNG in both looks before committing it, and list
+   them in the module docstring as the existing ones are.
+
+### Tests
+- The new tests are the work: `uv run pytest -m visual tests/integration` against a live backend.
+
+### Docs
+- `docs/design-decisions.md` (where `UPDATE_SNAPSHOTS` is described) and the README's test section: every screen has a
+  light and a dark baseline, and how to add one.
+
+### Done when
+- [ ] Each screen in the Behaviour list has a reviewed `_dark` and `_light` baseline.
+- [ ] `uv run pytest -m visual tests/integration` passes twice in a row with no baseline written.
+- [ ] Ruff, the limits test and the full unit suite pass.

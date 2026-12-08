@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.045170
-Revised: 2026/12/07 17:22:55.910468
+Revised: 2026/12/08 19:15:22.033247
 
 Takes one file the user picks and hands its bytes to a view: read directly
 on desktop and Android, uploaded to the Flet server first on web (browsers
@@ -114,6 +114,13 @@ def delete_upload(path: Path) -> None:
         _log.warning("could not delete uploaded temp file %s", path, exc_info=True)
 
 
+# The largest upload the backend takes from the app: its import limit
+# (renar-backend routers/imports.py MAX_UPLOAD_BYTES, 200 MiB). A bigger file
+# is refused here before it is read, so a phone never runs out of memory
+# loading a file the server would turn away anyway.
+MAX_FILE_BYTES = 200 * 1024 * 1024
+
+
 class FileIntake:
     """A file picker for one file. `on_file(data, name)` runs on a worker
     thread; `set_status(text, error=...)` gets every step in between."""
@@ -146,12 +153,19 @@ class FileIntake:
         elif picked.size == 0:
             # Flet reports no finished upload for it (see docs/design-decisions.md)
             self._refuse_empty()
+        elif picked.size > MAX_FILE_BYTES:
+            self._refuse_too_large(picked.size)
         else:
             await self._upload(picked.name)
         return True
 
     def _refuse_empty(self) -> None:
         self._set_status(tr(self._page)("That file is empty"), error=True)
+
+    def _refuse_too_large(self, size: int) -> None:
+        _log.warning("refused a picked file of %d bytes (limit %d)", size, MAX_FILE_BYTES)
+        text = tr(self._page)("That file is too large (over {mb} MB)").format(mb=MAX_FILE_BYTES // (1024 * 1024))
+        self._set_status(text, error=True)
 
     async def _upload(self, name: str) -> None:
         _ = tr(self._page)
@@ -186,6 +200,10 @@ class FileIntake:
     def _deliver(self, path: Path, name: str) -> None:
         _ = tr(self._page)
         try:
+            size = path.stat().st_size
+            if size > MAX_FILE_BYTES:
+                self._refuse_too_large(size)
+                return
             data = path.read_bytes()
         except OSError:
             _log.warning("could not read picked file %s", path, exc_info=True)

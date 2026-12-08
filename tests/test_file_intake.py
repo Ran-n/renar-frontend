@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.657860
-Revised: 2026/11/29 22:29:48.039379
+Revised: 2026/12/08 19:15:22.103756
 
 Tests for views/file_intake.py: picking a file on every platform, and what a
 forged upload event can't do.
@@ -16,6 +16,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import flet as ft
 import pytest
 
+from views import file_intake
 from views.file_intake import FileIntake
 
 
@@ -205,6 +206,40 @@ class TestEmptyFile:
         assert h.statuses[-1] == ("That file is empty", True)
         assert h.got == []
         assert not stored.exists()
+
+
+class TestTooLargeFile:
+    """A file over the backend's largest upload is refused before it is read
+    or sent, so a phone never runs out of memory on it."""
+
+    @pytest.fixture(autouse=True)
+    def small_limit(self, monkeypatch):
+        monkeypatch.setattr(file_intake, "MAX_FILE_BYTES", 4)
+
+    def test_a_picked_path_is_refused_unread(self, h, tmp_path):
+        (tmp_path / "big.zip").write_bytes(b"12345")
+        h.pick(path=str(tmp_path / "big.zip"), name="big.zip", size=5)
+        assert h.statuses == [("That file is too large (over 0 MB)", True)]
+        assert h.got == []
+
+    def test_on_web_it_is_refused_before_the_upload(self, h):
+        assert h.pick(path=None, name="big.zip", size=5) is True
+        h.picker.upload.assert_not_called()
+        assert h.statuses == [("That file is too large (over 0 MB)", True)]
+
+    def test_an_upload_that_arrived_too_large_is_refused_and_deleted(self, h):
+        h.pick(path=None, name="big.zip", size=3)  # the browser told a smaller size, so it went up
+        stored = h.folder / h.page.asked_for[-1]
+        stored.write_bytes(b"12345")
+        h.finish("big.zip")
+        assert h.statuses[-1] == ("That file is too large (over 0 MB)", True)
+        assert h.got == []
+        assert not stored.exists()
+
+    def test_a_file_at_the_limit_is_read(self, h, tmp_path):
+        (tmp_path / "ok.zip").write_bytes(b"1234")
+        h.pick(path=str(tmp_path / "ok.zip"), name="ok.zip", size=4)
+        assert h.got == [(b"1234", "ok.zip")]
 
 
 def test_another_file_can_be_picked_after_an_empty_one(h):

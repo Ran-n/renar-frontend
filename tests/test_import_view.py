@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/30 00:00:00.000000
-Revised: 2026/11/30 06:54:13.616383
+Revised: 2026/12/08 19:16:13.782764
 
 Tests for views/profile/import_view.py.
 
@@ -689,6 +689,7 @@ class TestUploadErrorsArePlain:
         f = MagicMock()
         f.path = None
         f.name = "export.zip"
+        f.size = 5  # Flet always tells a picked file's size
         mock_instance.pick_files = AsyncMock(return_value=[f])
         mock_instance.upload = AsyncMock(side_effect=RuntimeError("socket closed"))
         with caplog.at_level("WARNING", logger="views.file_intake"):

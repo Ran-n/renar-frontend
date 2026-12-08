@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/08 19:10:55.416477
+Revised: 2026/12/08 19:15:22.215127
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -1130,6 +1130,7 @@ GL = {
     ),
     "Email already taken": "Ese correo xa está en uso",
     "Entry is already linked to a catalog title": "A entrada xa está ligada a un título do catálogo",
+    "That file is too large (over {mb} MB)": "O ficheiro é demasiado grande (máis de {mb} MB)",
     "File too large": "O ficheiro é demasiado grande",
     "Incorrect username or password": "Nome de usuario ou contrasinal incorrectos",
     "Invalid admin API token": "O token da API de administración non é válido",
@@ -2323,6 +2324,7 @@ PT = {
     ),
     "Email already taken": "Esse e-mail já está em uso",
     "Entry is already linked to a catalog title": "A entrada já está ligada a um título do catálogo",
+    "That file is too large (over {mb} MB)": "O ficheiro é demasiado grande (mais de {mb} MB)",
     "File too large": "O ficheiro é demasiado grande",
     "Incorrect username or password": "Nome de utilizador ou palavra-passe incorretos",
     "Invalid admin API token": "O token da API de administração não é válido",
@@ -3526,6 +3528,7 @@ ES = {
     ),
     "Email already taken": "Ese correo ya está en uso",
     "Entry is already linked to a catalog title": "La entrada ya está vinculada a un título del catálogo",
+    "That file is too large (over {mb} MB)": "El archivo es demasiado grande (más de {mb} MB)",
     "File too large": "El archivo es demasiado grande",
     "Incorrect username or password": "Nombre de usuario o contraseña incorrectos",
     "Invalid admin API token": "El token de la API de administración no es válido",
@@ -4708,6 +4711,7 @@ EO = {
     ),
     "Email already taken": "Tiu retpoŝto jam estas uzata",
     "Entry is already linked to a catalog title": "La ero jam estas ligita al katalogtitolo",
+    "That file is too large (over {mb} MB)": "La dosiero estas tro granda (pli ol {mb} MB)",
     "File too large": "La dosiero estas tro granda",
     "Incorrect username or password": "Malĝusta uzantnomo aŭ pasvorto",
     "Invalid admin API token": "Nevalida ĵetono de la administra API",

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/01 18:48:36.243584
++ Revised: 	2026/12/08 16:13:08.220979
 -->
 
 # Renar Frontend
@@ -144,6 +144,18 @@ set them once per backend with:
 uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:api_token', '<ADMIN_API_TOKEN>')"
 uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:admin_path', '<ADMIN_PATH>')"
 ```
+
+For a release, publish the APKs that were already checked on a device rather
+than letting `--publish` build new ones: put the three signed split APKs in
+`build/apk/` as `renar-frontend-<abi>.apk` and, from that checkout, run
+
+```powershell
+uv run python -c "from dotenv import load_dotenv; load_dotenv('.env'); from renar_frontend import launcher; launcher._publish_apks('<notes>', launcher._publish_credentials('apk', ['--split-per-abi']))"
+```
+
+which makes the same checks and uploads as `--publish` without rebuilding,
+then confirm `GET /app-releases/latest?platform=android-arm64-v8a` names the
+version with the file's size.
 
 The admin path is required, not defaulted to `/admin`: on a server that
 renamed it, `/admin` is a honeypot that permanently bans the caller's IP.

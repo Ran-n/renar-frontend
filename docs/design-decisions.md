@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/08 19:12:35.367040
++ Revised: 	2026/12/08 19:13:41.172335
 -->
 
 # Design decisions
@@ -843,58 +843,21 @@ pip resolve/install of the project's small pure-Python dependency set
 on every build, which is cheap — unlike the Flutter template rewipe
 above, there's no expensive re-fetch being guarded here.
 
-### Android APK manifest gets `usesCleartextTraffic="true"` patched in automatically
+### Android builds don't allow cleartext traffic
 
-`build/flutter/android/app/src/main/AndroidManifest.xml` needs
-`android:usesCleartextTraffic="true"` added to the `<application>` tag —
-`flet_cli`'s build command has no option for this attribute (checked: no
-`--android-*` flag or `tool.flet.android.*` pyproject key touches it,
-only permissions/features/meta-data/providers). `launcher.py`'s
-`_patch_android_manifest()` does this automatically now, in the same
-build-then-patch-then-rebuild-if-changed pass as `_patch_android_signing_config()`
-— idempotent, so a no-op on every build after the first one that needed it.
-
-**Why:** the register screen's Cloudflare Turnstile widget (`turnstile_field.py`)
-loads its page in a `flet_webview.WebView`, and Android blocks cleartext
-(plain `http://`) traffic for the system WebView component by default
-since API 28 — independently of the app's own `httpx`-based API calls,
-which use Python's own socket stack and are entirely unaffected by this
-policy. That mismatch is exactly what made login/register/polling work
-over `http://api.renar.breren.com:8882` while the widget's WebView showed
-"Webpage not available": same host, same port, two different network
-stacks with two different cleartext policies. This isn't just a
-localhost/dev concern either — the register screen's own Server field
-hint text (`e.g. http://192.168.0.50:8000 from your phone`) makes
-arbitrary self-hosted `http://` servers a first-class, documented use
-case, so cleartext support needs to stay on regardless of whether the
-"real" deployment eventually moves to HTTPS.
-
-**History:** this used to be a manual edit to a *generated* file, not a
-pyproject.toml setting, so it wasn't reliably source-controlled. It
-survived ordinary repeated `uv run build apk` runs because
-`create_flutter_project()`'s cookiecutter re-render is hash-gated on
-template inputs (product/org/permissions/etc.) and skips re-rendering
-when nothing relevant changed (see the `build/flutter` template-cache
-entry above) — but silently disappeared the next time `build/flutter` got
-wiped (a `flet` version bump, `--clear-cache`, a fresh checkout), and did
-so for real on 2026-08-20: several builds in quick succession while
-iterating on the Turnstile domain migration wiped it, and the widget
-started failing on-device with "Webpage not available" with nothing in a
-normal build log pointing at why. `_patch_android_manifest()` closes that
-gap for good — it re-detects and repairs the attribute on every build,
-not just the one where someone happened to remember to check.
-
-**Not actually superseded by HTTPS landing:** the backend now serves real
-HTTPS (Let's Encrypt via `certbot-dns-cloudflare`'s DNS-01 challenge — see
-renar-backend's `docs/design-decisions.md`), which does sidestep Android's
-cleartext policy for the default deployment. But this manifest patch stays
-regardless: the register screen's own Server field hint text (`e.g.
-http://192.168.0.50:8000 from your phone`) makes typing in an arbitrary
-self-hosted `http://` server a first-class, documented use case — a user
-running their own instance on a LAN box with no cert still needs the
-WebView to load it. Cleartext support isn't a stopgap here, it's a real
-supported path independent of what the default `api.renar.app` deployment
-does.
+Earlier builds added `android:usesCleartextTraffic="true"` to the generated
+manifest's `<application>` tag, so the register screen's Turnstile WebView
+(`turnstile_field.py`) could load a plain-`http://` backend page: Android
+blocks cleartext WebView traffic by default since API 28, and the server
+field's hint invited typing a LAN `http://` address. Neither holds any more:
+every apk and aab build targets an https backend (`launcher.py`'s
+`_check_release_api_url`), and built copies refuse an `http://` server
+address and show an https hint (`release_channels.py`). So the permission
+only widened what the app may send in the clear. `_patch_android_manifest()`
+now removes it from a manifest an older build patched (`build/flutter` is
+reused across builds), in the same build-then-patch-then-rebuild-if-changed
+pass as `_patch_android_signing_config()`. A plain-http backend on the
+computer or the LAN stays reachable from a source checkout (`uv run app`).
 
 ### Android release signing reads the upload keystore from env vars, never a checked-in file
 

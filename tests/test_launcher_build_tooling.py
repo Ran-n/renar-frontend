@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/12/08 18:52:52.245252
+Revised: 2026/12/08 19:14:04.999564
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
@@ -1677,14 +1677,6 @@ class TestNothingFailsSilently:
     def test_a_generated_file_that_cannot_be_read_stops_the_build(self, tmp_path):
         with pytest.raises(SystemExit, match="can't be patched"):
             launcher_mod._read_generated(tmp_path)  # a folder
-
-    def test_a_manifest_without_the_application_line_is_logged(self, tmp_path, monkeypatch, caplog):
-        monkeypatch.chdir(tmp_path)
-        manifest = tmp_path / "build/flutter/android/app/src/main/AndroidManifest.xml"
-        manifest.parent.mkdir(parents=True)
-        manifest.write_text("<manifest/>", encoding="utf-8")
-        assert launcher_mod._patch_android_manifest() is False
-        assert "no <application> line" in caplog.text
 
 
 class TestPublishWhatWasBuilt:

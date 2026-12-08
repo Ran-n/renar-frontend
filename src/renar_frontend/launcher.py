@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/12/08 18:51:59.606649
+Revised: 2026/12/08 19:13:41.218819
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -20,6 +20,7 @@ import io
 import logging
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -264,40 +265,32 @@ def _read_generated(path: Path) -> str | None:
         raise SystemExit(f"could not read {path}, so it can't be patched: {exc}") from exc
 
 
-def _patch_android_manifest() -> bool:
-    """Add `android:usesCleartextTraffic="true"` to the generated Android
-    manifest's `<application>` tag. Returns whether anything changed — same
-    idempotent-rebuild-trigger contract as _patch_android_signing_config() below.
+_CLEARTEXT_ATTRIBUTE = re.compile(r'\s*android:usesCleartextTraffic="true"')
 
-    Why this needs to be automated, not a one-off manual edit: the register
-    screen's Cloudflare Turnstile widget loads its page in a WebView, and
-    Android blocks cleartext (`http://`) traffic for the system WebView
-    component by default since API 28 — independently of the app's own
-    httpx-based API calls, which use Python's own socket stack and are
-    unaffected. The backend has no TLS in front of it yet (see
-    renar-backend's TODO.md HTTPS item), so this is required for the
-    widget to load at all, not just a nice-to-have. A manual edit to this
-    *generated* file doesn't reliably survive: build/flutter is reused in
-    place across ordinary builds (see _clear_stale_flutter_template's
-    docstring) so a hand-patch technically persists build-to-build — right up
-    until anything invalidates the template (a flet version bump,
-    `--clear-cache`, a fresh checkout, or `_clear_stale_flutter_template`
-    itself deciding to re-render for an unrelated reason), which silently
-    regenerates this file from the unpatched upstream template and drops the
-    edit with no error anywhere in the build output. That's exactly what
-    happened before this function existed: the widget started failing with
-    "Webpage not available" days after the manual patch was originally
-    applied, with nothing in a normal build log pointing at why.
+
+def _patch_android_manifest() -> bool:
+    """Remove `android:usesCleartextTraffic="true"` from the generated Android
+    manifest's `<application>` tag, which earlier builds added. Returns
+    whether anything changed — same idempotent-rebuild-trigger contract as
+    _patch_android_signing_config() below.
+
+    Earlier builds added it so the register screen's Turnstile WebView could
+    load an http:// backend page. Every apk and aab build now targets an
+    https backend (_check_release_api_url) and the app refuses http server
+    addresses in built copies (release_channels.py), so the permission only
+    widened what the app may send in the clear. build/flutter is reused
+    across builds, so a manifest patched by an older build keeps the
+    attribute until it's removed here.
     """
     manifest = Path("build") / "flutter" / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
     text = _read_generated(manifest)
-    if text is None or "usesCleartextTraffic" in text:
+    if text is None:
         return False
-    patched = text.replace("<application\n", '<application\n        android:usesCleartextTraffic="true"\n', 1)
-    if patched == text:
-        _log.warning("%s has no <application> line to patch: http:// pages won't load in the app", manifest)
+    cleaned = _CLEARTEXT_ATTRIBUTE.sub("", text)
+    if cleaned == text:
         return False
-    manifest.write_text(patched, encoding="utf-8")
+    manifest.write_text(cleaned, encoding="utf-8")
+    _log.info("removed usesCleartextTraffic from %s: built copies talk https only", manifest)
     return True
 
 

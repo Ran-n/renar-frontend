@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/16 12:00:00.000000
-Revised: 2026/12/07 17:22:57.639699
+Revised: 2026/12/08 12:58:01.122370
 
 What an "Update" tap does and what the status line says, shared by the
 Profile "App version" tile and the bottom update banner, so both drive the
@@ -19,7 +19,7 @@ import app_update
 _log = logging.getLogger(__name__)
 
 
-# Size reason: over the limits until BACKLOG B67 splits it.
+# Size reason: over the limits until BACKLOG B62 splits it.
 async def run_install(page: ft.Page, path, notify, _) -> None:
     """Hand a verified APK to Android's installer and report the outcome."""
     from flet_apk_installer import ApkInstaller
@@ -36,7 +36,7 @@ async def run_install(page: ft.Page, path, notify, _) -> None:
         notify(_("Couldn't start the installer."), error=True)
 
 
-# Size reason: over the limits until BACKLOG B67 splits it.
+# Size reason: over the limits until BACKLOG B62 splits it.
 def update_tap_handler(page: ft.Page, ctl: app_update.UpdateController, notify, _) -> Callable:
     """on_click for an Update button: install a verified download, or start
     downloading and install once it is verified."""

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 00:00:00.000000
-Revised: 2026/12/07 17:22:56.101740
+Revised: 2026/12/08 12:58:00.947412
 
 Position picker: lets the user drag an oversized image within a fixed-aspect
 frame before it's uploaded, so they choose what part survives the server's
@@ -33,7 +33,7 @@ def _clamp(v: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, v))
 
 
-# Size reason: over the limits until BACKLOG B67 splits it.
+# Size reason: over the limits until BACKLOG B62 splits it.
 def _compute_display(
     img_w: int,
     img_h: int,
@@ -55,7 +55,7 @@ def _compute_display(
     return scale, disp_w, disp_h, max_off_x, max_off_y
 
 
-# Size reason: over the limits until BACKLOG B67 splits it.
+# Size reason: over the limits until BACKLOG B62 splits it.
 def _compute_crop(
     ox: float,
     oy: float,
@@ -79,7 +79,7 @@ def _compute_crop(
     }
 
 
-# Size reason: over the limits until BACKLOG B67 splits it.
+# Size reason: over the limits until BACKLOG B62 splits it.
 def open_position_dialog(
     page: ft.Page,
     raw: bytes,
@@ -125,8 +125,8 @@ def open_position_dialog(
         page.run_thread(lambda: show(raw=upright(raw)))
 
 
-# Size reason: over the limits until BACKLOG B67 splits it.
-def _open_dialog(  # noqa: PLR0914, PLR0915 until BACKLOG B67 splits it
+# Size reason: over the limits until BACKLOG B62 splits it.
+def _open_dialog(  # noqa: PLR0914, PLR0915 until BACKLOG B62 splits it
     page: ft.Page,
     *,
     raw: bytes,

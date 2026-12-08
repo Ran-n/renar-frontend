@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/07 17:22:57.814889
++ Revised: 	2026/12/08 12:58:01.207378
 -->
 
 # Design decisions
@@ -3082,7 +3082,7 @@ avoids that and matches the PyQt skeleton the other Python apps use.
 **Checked before the move (2026-12-07, Flet 1.1.2):** a probe app in this layout ran on the Android emulator and in
 Chromium: package imports from `src/main.py`, Python's own `platform` module beside a `<pkg>/platform/` package, and
 an image from `src/assets/` all worked. `exclude` has to list each path twice, `"renar_frontend/tools"` and
-`'renar_frontend	ools'`: Flet passes the entries to its packager unchanged, and on Windows the packager only matches
+`'renar_frontend\tools'`: Flet passes the entries to its packager unchanged, and on Windows the packager only matches
 backslash paths (with the forward-slash form alone, `tools/` was bundled).
 
 ### Grouping flat root-level files into subpackages
@@ -3425,7 +3425,7 @@ ruff, `# Size reason: over the limits until BACKLOG Bnn splits it.` above the `d
 lines keeps its `# File-size reason:`. Both checks report a park on something within the limits (`RUF100` an unused
 `noqa`, the checker a stale reason), so a split must remove its parks, and `grep -rn "BACKLOG Bnn"` lists what an item
 has left. The view splits (B36-B45, B60-B62), the test modules (B63) and the remaining modules (B67) hold them
-all (the share cards, B66, were brought within the limits the same day, every card image byte-identical); a new function within the limits needs no marker, and a new one over them fails.
+all (the share cards were brought within the limits the same day, every card image byte-identical); a new function within the limits needs no marker, and a new one over them fails.
 
 **When a split makes a parameter keyword-only:** the unit tests won't notice a caller that still passes it
 positionally where the callee is mocked, because `MagicMock(spec=ApiClient)` checks names, not signatures. List every

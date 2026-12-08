@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/07 16:19:48.611103
-Revised: 2026/12/07 16:22:48.247068
+Revised: 2026/12/08 12:58:05.551763
 
 The clean-code limits ruff can't measure, checked over every Python folder
 (docs/design-decisions.md, "Clean-code limits in tests"). renar-backend has the

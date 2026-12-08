@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/12/07 17:22:57.464418
+Revised: 2026/12/08 23:53:51.095911
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -76,6 +76,23 @@ _log = logging.getLogger(__name__)
 # TMDB's crew job for a show's creators (routers/tmdb.py sends it). A value to
 # compare against, never shown: the screen shows the translated "Creator".
 _CREATOR_ROLE = "Created by"
+_ACTIVITY_TAB_KEY = "renar.title.activity_tab"
+
+
+async def save_activity_tab(index: int) -> None:
+    try:
+        await ft.SharedPreferences().set(_ACTIVITY_TAB_KEY, index)
+    except Exception:
+        # the tab still switches this session; it just won't be remembered
+        _log.warning("could not save the comments or reviews tab", exc_info=True)
+
+
+async def load_activity_tab() -> int | None:
+    try:
+        return await ft.SharedPreferences().get(_ACTIVITY_TAB_KEY)
+    except Exception:
+        _log.warning("could not read the saved comments or reviews tab — using the default", exc_info=True)
+        return None
 
 
 # Size reason: over the limits until BACKLOG B36 splits it.
@@ -1901,6 +1918,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
 
             def on_activity_tab_change(e: ft.ControlEvent):
                 activity_content.content = cached["comments"] if e.control.selected_index == 0 else cached["reviews"]
+                page.run_task(save_activity_tab, e.control.selected_index)
                 page.update()
 
             activity_tabs = ft.Tabs(
@@ -1915,6 +1933,15 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                 ),
             )
             cached["activity_tabs"] = ft.Column([activity_tabs, activity_content], spacing=10)
+
+            async def restore_activity_tab():
+                index = await load_activity_tab()
+                if index in (0, 1) and index != activity_tabs.selected_index:
+                    activity_tabs.selected_index = index
+                    activity_content.content = cached["comments"] if index == 0 else cached["reviews"]
+                    page.update()
+
+            page.run_task(restore_activity_tab)
         body.controls += [cached["activity_tabs"]]
         page.update()
 

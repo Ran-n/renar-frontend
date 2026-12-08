@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:10:31.365310
-Revised: 2026/12/07 16:22:47.638877
+Revised: 2026/12/08 23:53:51.136065
 
 Unit tests for views/title/title_view.py — covers view construction (route,
 appbar, fav_button visibility), load() API wiring for both tracked and untracked
@@ -17,7 +17,7 @@ method fails the test immediately instead of silently returning a stub.
 import asyncio
 from datetime import date, datetime, time, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
 import pytest
@@ -25,7 +25,7 @@ from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from api_params import WatchPlaceKey
-from views.title.title_view import title_view
+from views.title.title_view import load_activity_tab, save_activity_tab, title_view
 
 
 def _make_store(data: dict | None = None):
@@ -3512,3 +3512,56 @@ class TestTitleViewFilmWatchPlace:
         file_choice.on_click(None)
         api.set_watch_place.assert_called_once_with(42, WatchPlaceKey("file"))
         assert self._chips(view)[0].content.controls[1].value == "File"
+
+
+def _activity_tabs(body):
+    tabs = [sub for control in body.controls if isinstance(control, ft.Column) for sub in control.controls]
+    found = [sub for sub in tabs if isinstance(sub, ft.Tabs)]
+    assert found, "no comments/reviews tabs in the body"
+    return found[0]
+
+
+def _restore_coroutine(page):
+    calls = [
+        c.args[0] for c in page.run_task.call_args_list if getattr(c.args[0], "__name__", "") == "restore_activity_tab"
+    ]
+    assert calls, "the saved tab is never looked up"
+    return calls[-1]
+
+
+class TestTitleActivityTabMemory:
+    def test_choosing_reviews_saves_the_tab(self):
+        view, page, _ = build_film_view()
+        tabs = _activity_tabs(_body(view))
+        page.run_task.reset_mock()
+        tabs.on_change(SimpleNamespace(control=SimpleNamespace(selected_index=1)))
+        page.run_task.assert_any_call(save_activity_tab, 1)
+
+    def test_the_saved_reviews_tab_is_selected_when_the_title_opens(self):
+        view, page, _ = build_film_view()
+        tabs = _activity_tabs(_body(view))
+        with patch("views.title.title_view.load_activity_tab", new=AsyncMock(return_value=1)):
+            asyncio.run(_restore_coroutine(page)())
+        assert tabs.selected_index == 1
+
+    def test_no_saved_tab_keeps_comments(self):
+        view, page, _ = build_film_view()
+        tabs = _activity_tabs(_body(view))
+        with patch("views.title.title_view.load_activity_tab", new=AsyncMock(return_value=None)):
+            asyncio.run(_restore_coroutine(page)())
+        assert tabs.selected_index == 0
+
+    def test_an_unreadable_saved_tab_keeps_comments_and_is_logged(self, caplog):
+        view, page, _ = build_film_view()
+        tabs = _activity_tabs(_body(view))
+        store = MagicMock(get=AsyncMock(side_effect=OSError("disk")))
+        with patch.object(ft, "SharedPreferences", return_value=store):
+            assert asyncio.run(load_activity_tab()) is None
+        assert "could not read the saved comments or reviews tab" in caplog.text
+        assert tabs.selected_index == 0
+
+    def test_a_failed_save_is_logged(self, caplog):
+        store = MagicMock(set=AsyncMock(side_effect=OSError("disk")))
+        with patch.object(ft, "SharedPreferences", return_value=store):
+            asyncio.run(save_activity_tab(1))
+        assert "could not save the comments or reviews tab" in caplog.text

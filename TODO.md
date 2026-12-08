@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/07 23:08:00.197730
++ Revised: 	2026/12/08 14:46:49.174217
 -->
 
 # TODO
@@ -25,9 +25,9 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **15** | **59** |
+| **16** | **59** |
 
-Next item number: 69
+Next item number: 70
 
 ## Index
 
@@ -46,6 +46,7 @@ Next item number: 69
 - [56. Brand the boot screen again on Flet 1.1](#56-brand-the-boot-screen-again-on-flet-11)
 - [59. Name Breren as the Windows app's company, moving the data folder](#59-name-breren-as-the-windows-apps-company-moving-the-data-folder)
 - [68. Authenticator code at login, and anyone can turn one on](#68-authenticator-code-at-login-and-anyone-can-turn-one-on)
+- [69. Tell the signup whether the username is free while it is typed](#69-tell-the-signup-whether-the-username-is-free-while-it-is-typed)
 
 ## Adding an item
 
@@ -980,3 +981,65 @@ Today the app signs in on the password alone, which for an admin account opens e
 ### Done when
 - [ ] Signing in as an admin on a real phone asks for the code, and the panel's code works there.
 - [ ] All locales are complete; the full suite and the rendered tests pass.
+
+## 69. Tell the signup whether the username is free while it is typed
+
+[Blocking for 1.0]
+
+Area: Auth
+
+**Why:** on the signup screen (`views/auth/auth_views.py` `register_view`) nothing is checked while typing. Only
+**Create account** sends the form, and a taken name comes back as the red line "Username or email already taken"
+under the form, without saying which field, so the person guesses and submits again. The owner chose on 2026-12-08
+a check as the name is typed (like GitHub's signup), after weighing the server load: one tiny request per pause in
+typing. The server side is renar-backend item 79 (`GET /auth/username-available`, after its item 78); this item
+needs that backend release.
+
+**Goal:** while the person types a username, a line right under the field says **Checking…**, then **Available**
+(green) or **Taken** (the error colour), or the form's own reason for an invalid name, in the app's language, in
+light and dark.
+
+### Behaviour
+- The check starts 0.5 s after the last keystroke, only when the trimmed name has 3 or more characters; under 3, the
+  line is empty.
+- A newer keystroke cancels a pending check, and an answer for a value that is no longer in the field is dropped.
+- `available: true` → "Available" with a check icon, green (`ft.Colors.GREEN` tuned for contrast on both themes; the
+  rendered tests check it); `reason: "taken"` → "Taken"; `reason: "invalid"` → the server's message, translated
+  when the form already has that string.
+- A failed check (no network, 429, a backend without the route answering 404) shows nothing and logs a WARNING; the
+  submit still checks, so no one is blocked. The **Create account** button is never disabled by this line.
+- A draft restored from `_auth_draft` is checked once when the screen opens.
+- Typing never waits on the network: the request runs in a thread (`asyncio.to_thread`).
+
+### Out of scope
+- The e-mail field (never checked live, so it can't reveal who has an account).
+- Suggesting free names.
+
+### Implementation
+1. `src/renar_frontend/api_client.py`: `username_available(name: str) -> dict`, `GET /auth/username-available`,
+   unauthenticated, next to `registration_status`.
+2. `src/renar_frontend/views/auth/username_check.py` (new, within the clean-code limits; `register_view` is parked
+   for BACKLOG B39 and must not grow): a small class holding the field, the status `ft.Text`, the pending task and the
+   last checked value, with `on_change(value)` doing the debounce and `_show(result)` painting the line.
+3. `views/auth/auth_views.py` `register_view`: create the checker, chain its `on_change` after `_save_draft`, put the
+   status line right under the username field.
+4. `src/renar_frontend/i18n/translations.py`: "Checking…", "Available", "Taken" in GL, PT, ES and EO (EN is built
+   from the keys).
+
+### Tests
+- `tests/test_username_check.py`: debounce (two quick changes → one call), under-3 → no call, stale answer dropped,
+  each answer's text and colour, 404/429/network error → empty line plus a WARNING log, button never disabled.
+- `tests/test_api_client.py`: the request path, no token sent.
+- `tests/test_i18n*`: the three strings exist in every locale.
+- `tests/integration/test_e2e_account.py` (`-m ui`): type a free name → "Available", a taken one in another case →
+  "Taken", against the live backend.
+- `-m visual`: the signup screen with each line, light and dark (reviewed baselines).
+
+### Docs
+- `README.md` (signup), `docs/design-decisions.md` (why live, why only the username, why errors stay silent).
+- Changelog: "The signup says whether a username is free while you type it".
+
+### Done when
+- [ ] Every Behaviour case has a passing test, the rendered ones in light and dark.
+- [ ] Checked by hand on web and on the Android emulator against a backend with item 79.
+- [ ] Ruff, the limits test and the full suite pass.

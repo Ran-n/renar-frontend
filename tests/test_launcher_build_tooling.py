@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/12/07 16:22:46.887585
+Revised: 2026/12/08 18:52:52.245252
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
@@ -673,6 +673,7 @@ class TestBuild:
             "_use_neutral_temp": MagicMock(),
             "_send_apk_to_telegram": MagicMock(),
             "load_dotenv": MagicMock(),
+            "_remove_build_stamps": MagicMock(),
         }
 
         applied = {}
@@ -690,6 +691,35 @@ class TestBuild:
                 p.stop()
 
         return {name: mock for name, (_, mock) in applied.items()}
+
+    def test_a_flags_value_is_never_taken_for_the_target(self, monkeypatch):
+        mocks = self._run_build_mocked(
+            monkeypatch, argv=["build", "--android-adaptive-icon-background", "#282828", "apk"]
+        )
+        mocks["_stamp_build_channel"].assert_called_once_with("apk")
+
+    @pytest.mark.parametrize("outcome", [None, RuntimeError("flutter broke")])
+    def test_the_stamps_are_removed_after_a_build_even_a_failed_one(self, monkeypatch, outcome):
+        monkeypatch.setenv("PYTHONUTF8", "1")
+        removed = MagicMock()
+        monkeypatch.setattr(launcher_mod, "_build", MagicMock(side_effect=outcome))
+        monkeypatch.setattr(launcher_mod, "_remove_build_stamps", removed)
+        if outcome is None:
+            launcher_mod.build()
+        else:
+            with pytest.raises(RuntimeError):
+                launcher_mod.build()
+        removed.assert_called_once()
+
+    def test_removing_the_stamps_leaves_a_source_checkout(self, monkeypatch, tmp_path):
+        api_url, channel = tmp_path / "_api_url.py", tmp_path / "_build_channel.py"
+        for stamp in (api_url, channel):
+            stamp.write_text("x = 1\n", encoding="utf-8")
+        monkeypatch.setattr(launcher_mod, "_API_URL_STAMP", api_url)
+        monkeypatch.setattr(launcher_mod, "_BUILD_CHANNEL_STAMP", channel)
+        launcher_mod._remove_build_stamps()
+        launcher_mod._remove_build_stamps()  # nothing left: no error
+        assert not api_url.exists() and not channel.exists()
 
     def test_main_build_flow_calls_expected_functions(self, monkeypatch):
         mocks = self._run_build_mocked(monkeypatch, argv=["build", "apk"])
@@ -1556,7 +1586,7 @@ class TestBuildChannel:
     def test_stamp_build_channel_writes_target(self, tmp_path, monkeypatch):
         src = tmp_path / "renar_frontend"
         src.mkdir()
-        monkeypatch.setattr(launcher_mod, "__file__", str(src / "launcher.py"))
+        monkeypatch.setattr(launcher_mod, "_BUILD_CHANNEL_STAMP", src / "_build_channel.py")
         monkeypatch.setattr(launcher_mod, "_build_identifier", lambda: "1a2b3c4")
         launcher_mod._stamp_build_channel("apk")
         assert (src / "_build_channel.py").read_text(encoding="utf-8") == 'channel = "apk"\nbuild = "1a2b3c4"\n'
@@ -1566,7 +1596,7 @@ class TestBuildChannel:
     def test_stamp_build_channel_records_unknown_target_and_build(self, tmp_path, monkeypatch):
         src = tmp_path / "renar_frontend"
         src.mkdir()
-        monkeypatch.setattr(launcher_mod, "__file__", str(src / "launcher.py"))
+        monkeypatch.setattr(launcher_mod, "_BUILD_CHANNEL_STAMP", src / "_build_channel.py")
         monkeypatch.setattr(launcher_mod, "_build_identifier", lambda: "unknown")
         launcher_mod._stamp_build_channel(None)
         assert (src / "_build_channel.py").read_text(encoding="utf-8") == 'channel = "unknown"\nbuild = "unknown"\n'

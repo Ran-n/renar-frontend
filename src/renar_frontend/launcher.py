@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/12/08 18:45:39.363151
+Revised: 2026/12/08 18:51:59.606649
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -181,14 +181,17 @@ def _check_release_api_url(target_platform: str | None) -> None:
         )
 
 
+_API_URL_STAMP = Path(__file__).resolve().parent / "_api_url.py"
+_BUILD_CHANNEL_STAMP = Path(__file__).resolve().parent / "_build_channel.py"
+
+
 def _stamp_api_url() -> None:
     # .env lives at the project root, outside tool.flet.app.path, so it
     # never reaches the packaged build and there's no runtime env on-device
     # to read RENAR_API_URL from either — main.py would silently fall
     # back to its localhost default. Freeze RENAR_BUILD_API_URL into the
     # packaged sources instead, same trick as _stamp_app_version() above.
-    stamp = Path(__file__).resolve().parent / "_api_url.py"
-    stamp.write_text(f'api_url = "{_build_api_url()}"\n', encoding="utf-8")
+    _API_URL_STAMP.write_text(f'api_url = "{_build_api_url()}"\n', encoding="utf-8")
 
 
 def _build_identifier() -> str:
@@ -217,8 +220,7 @@ def _stamp_build_channel(target: str | None) -> None:
     # (`aab`) install must only ever update through Play, and there's no runtime
     # way to tell an aab install from an apk one. The commit is the build
     # identifier Profile → About shows (api_client.build_identifier()).
-    stamp = Path(__file__).resolve().parent / "_build_channel.py"
-    stamp.write_text(
+    _BUILD_CHANNEL_STAMP.write_text(
         f'channel = "{target or "unknown"}"\nbuild = "{_build_identifier()}"\n',
         encoding="utf-8",
     )
@@ -1068,7 +1070,7 @@ def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None
 
 
 # Size reason: over the limits until BACKLOG B42 splits it.
-def build() -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B42 splits it
+def build() -> None:
     if platform.system() == "Windows" and os.environ.get("PYTHONUTF8") != "1":
         # flet build's console output includes Unicode status glyphs that crash on
         # Windows' default cp1252 console encoding. PYTHONUTF8 only takes effect at
@@ -1081,6 +1083,31 @@ def build() -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B42 splits it
         )
         raise SystemExit(result.returncode)
 
+    try:
+        _build()
+    finally:
+        _remove_build_stamps()
+
+
+# The targets `flet build` takes; the first of them among the arguments is the
+# build's target (a flag's value, such as a colour, never is).
+_FLET_TARGETS = frozenset({"apk", "aab", "ipa", "ios-simulator", "web", "windows", "macos", "linux"})
+
+
+def _build_target(args: list[str]) -> str | None:
+    return next((a for a in args if a in _FLET_TARGETS), None)
+
+
+def _remove_build_stamps() -> None:
+    """Delete the stamps that make the packaged copy a built one (its backend
+    address and its channel) once the build is done: left in the source tree,
+    a later `uv run app` would talk to the built backend, prod included, and
+    count as that channel."""
+    for stamp in (_API_URL_STAMP, _BUILD_CHANNEL_STAMP):
+        stamp.unlink(missing_ok=True)
+
+
+def _build() -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B42 splits it
     if not logging.getLogger().handlers:
         # So the launcher's own status lines (published/sent) reach the console.
         logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -1111,7 +1138,7 @@ def build() -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B42 splits it
         from renar_frontend.branding.themes import GRUVBOX
 
         args += ["--android-adaptive-icon-background", GRUVBOX["bg0"]]
-    target_platform = next((a for a in args if not a.startswith("-")), None)
+    target_platform = _build_target(args)
     requested_archs = []
     if "--arch" in args:
         i = args.index("--arch") + 1

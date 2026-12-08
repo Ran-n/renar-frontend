@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/08 18:40:47.346127
++ Revised: 	2026/12/08 18:41:34.133604
 -->
 
 # Design decisions
@@ -1206,14 +1206,21 @@ reliably take in-place updates once it has been on screen a while.
 `page.overlay` covers only the body above a View's navigation bar, so a 12 px
 bottom margin puts it just above the bar.
 
-### On-device update verification uses SHA-256
+### On-device update verification: size, SHA-256 and the release signature
 
-The phone checks the downloaded APK's size and SHA-256 (from the release
-record) before installing; the backend stores BLAKE3 too, as its canonical
-hash.
+Before an update is offered, its minisign-format signature must be a
+built-in key's statement of this version, file name and BLAKE3 hash (see
+"APK updates carry a minisign-format release signature" above). After the
+download the phone checks the APK's size and SHA-256 against the release
+record and the signature against the BLAKE2b-512 hash of the bytes received
+(`app_update_release.file_problem`); any mismatch marks the file damaged
+and it is never installed. The backend stores BLAKE3 too, as its canonical
+hash; the phone takes it only from the signed statement.
 
-**Why:** Python's stdlib `hashlib` is always there on Android; `blake3` has
-no published wheel for the Android targets this app ships to.
+**Why:** Python's stdlib `hashlib` (SHA-256, BLAKE2b) is always there on
+Android; `blake3` has no published wheel for the Android targets this app
+ships to. The checksum alone would only prove the file matches what the
+server says; the signature proves the release came from the signing key.
 
 A release record without a usable size, hash and link is logged and not
 offered. A download stops at the first byte past the announced size, and a

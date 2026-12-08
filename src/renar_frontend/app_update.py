@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:53.996038
-Revised: 2026/12/07 17:22:54.838738
+Revised: 2026/12/08 18:41:34.167824
 
 In-app updates for sideloaded Android builds (no Flet controls here, so all of
 it is unit testable; the Profile tile and the startup SnackBar render what
@@ -11,8 +11,9 @@ this module decides).
 Flow: ``UpdateController.check()`` asks the backend for the newest APK for
 this device's ABI (``GET /app-releases/latest``); when it is newer than the
 running version, ``start_download()`` streams it into the app cache's
-``updates/`` folder on a background thread, verifying size and SHA-256 (stdlib
-``hashlib``: there is no blake3 wheel for Android). The view then hands the
+``updates/`` folder on a background thread, verifying size, SHA-256 and the
+release signature over its BLAKE2b-512 hash (stdlib ``hashlib``: there is no
+blake3 wheel for Android; see app_update_release.file_problem). The view then hands the
 verified file to the native ``ApkInstaller`` service and maps its answer with
 ``install_outcome()``.
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:53.996038
-Revised: 2026/12/08 20:55:26.731859
+Revised: 2026/12/08 21:03:01.710937
 
 In-app updates for sideloaded Android builds (no Flet controls here, so all of
 it is unit testable; the Profile tile and the startup SnackBar render what
@@ -343,8 +343,9 @@ class UpdateController:
         if isinstance(exc, DownloadNotHttps):
             _log.error("update %s not downloaded: %s", release["version"], exc)
             return self._back_to_available(DownloadResult.NOT_HTTPS)
-        _log.error("downloading update %s failed", release["version"], exc_info=exc)
-        return self._give_up(part, DownloadResult.FAILED)
+        # the .part is kept: the next Update asks only for the bytes it lacks
+        _log.error("downloading update %s failed; %s kept for resuming", release["version"], part, exc_info=exc)
+        return self._back_to_available(DownloadResult.FAILED)
 
     def _set_percent(self, percent: int) -> None:
         with self._lock:

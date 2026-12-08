@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/08 20:40:43.701440
++ Revised: 	2026/12/08 21:03:01.627397
 -->
 
 # Design decisions
@@ -590,7 +590,9 @@ request ends. A desktop window close (`prevent_close` set, never on web) also
 cancels a running update download (`UpdateController.cancel`, waiting up to 2 s
 for its thread); the `.part` file stays, and so does it at the next start
 (`cleanup()` keeps the current release's), so the next Update asks only for
-the missing bytes (HTTP Range, `app_update_download.py`). Flet 1.1 has no event for
+the missing bytes (HTTP Range, `app_update_download.py`). A download that fails on the network after its last
+retry, or runs past its 30-minute limit, keeps its `.part` the same way; only a damaged file or a bad signature
+deletes it. Flet 1.1 has no event for
 an Android activity being destroyed, so Android is not covered. Tests:
 `tests/test_session_exit.py`, `tests/test_api_client_close.py`,
 `tests/test_app_update_download.py`.

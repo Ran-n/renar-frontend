@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/12/08 20:57:27.289531
+Revised: 2026/12/08 21:03:01.745857
 
 The APK download survives a dropped connection: it asks for the bytes it lacks
 (HTTP Range) and carries on from the file on disk, a server that ignores Range
@@ -157,3 +157,67 @@ def test_listeners_hear_snapshots_in_the_order_they_were_taken(tmp_path):
     run_download(ctl)
     assert heard == sorted(heard)
     assert heard[-1] == 100
+
+
+CUT_AT = 1000
+
+
+def serving_cut_connections(received: list):
+    """A server that drops every connection after CUT_AT bytes and honours Range requests."""
+
+    class Cut(httpx.SyncByteStream):
+        def __init__(self, body):
+            self.body = body
+
+        def __iter__(self):
+            yield self.body[:CUT_AT]
+            raise httpx.ReadError("connection reset")
+
+    def handler(request):
+        received.append(request.headers.get("Range"))
+        start = (
+            int(request.headers["Range"].removeprefix("bytes=").removesuffix("-")) if "Range" in request.headers else 0
+        )
+        status = 206 if start else 200
+        return httpx.Response(status, stream=Cut(APK[start:]))
+
+    return handler
+
+
+def test_a_network_failure_keeps_the_part_so_the_next_update_resumes(tmp_path, monkeypatch):
+    """Regression: the last TransportError used to delete the .part, so every retry started from zero."""
+    monkeypatch.setattr(app_update_download, "_RETRY_PAUSE_S", 0.0)
+    # httpx hands over a body in chunks of this size: one chunk of each cut body reaches the file
+    monkeypatch.setattr(app_update_download, "FILE_CHUNK", CUT_AT)
+    received = []
+    ctl = make(tmp_path, serving_cut_connections(received))
+    ctl._release = release()
+    ctl._state = State.AVAILABLE
+    assert run_download(ctl) is DownloadResult.FAILED
+    part = tmp_path / "updates" / "renar-0.23.0-arm64-v8a.apk.part"
+    assert part.stat().st_size == app_update_download._DOWNLOAD_ATTEMPTS * CUT_AT
+    assert ctl.snapshot().state is State.AVAILABLE
+    assert received == [None, f"bytes={CUT_AT}-", f"bytes={2 * CUT_AT}-"]
+
+    asked = []
+
+    def healthy(request):
+        asked.append(request.headers.get("Range"))
+        if "Range" in request.headers:
+            return httpx.Response(206, content=APK[3 * CUT_AT :])
+        return httpx.Response(200, content=APK)
+
+    ctl2 = make(tmp_path, healthy)
+    ctl2._release = release()
+    ctl2._state = State.AVAILABLE
+    assert run_download(ctl2) is DownloadResult.OK
+    assert asked == [f"bytes={3 * CUT_AT}-"]
+    assert ctl2.snapshot().apk_path.read_bytes() == APK
+
+
+def test_a_damaged_download_deletes_its_part(tmp_path):
+    ctl = make(tmp_path, lambda request: httpx.Response(200, content=b"x" * len(APK)))
+    ctl._release = release()
+    ctl._state = State.AVAILABLE
+    assert run_download(ctl) is DownloadResult.DAMAGED
+    assert not (tmp_path / "updates" / "renar-0.23.0-arm64-v8a.apk.part").exists()

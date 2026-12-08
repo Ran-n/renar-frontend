@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.866443
-Revised: 2026/12/07 16:22:47.248729
+Revised: 2026/12/08 23:53:51.057941
 
 Unit tests for views/profile/profile_view.py.
 Tests the _count_col pure helper directly, and the full view-construction
@@ -22,7 +22,7 @@ from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from branding.themes import THEMES
-from views.profile.profile_view import _count_col, profile_view
+from views.profile.profile_view import _count_col, load_theme_mode, profile_view, save_theme_mode
 
 
 def fake_page() -> SimpleNamespace:
@@ -1183,3 +1183,51 @@ class TestProfileAboutRows:
 
         with patch.object(about_rows, "app_license_name", side_effect=OSError("gone")):
             assert about_rows.license_title(lambda text: f"<{text}>") == "<License>"
+
+
+class TestThemePickerRemembersItsFilter:
+    @staticmethod
+    def _open_picker(page):
+        api = make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+        view = profile_view(page, api)
+        tile = _find_tile(view, "Theme")
+        tile.on_click(SimpleNamespace(control=tile))
+        dialog = page._dialogs[-1]
+        return dialog.content.controls[0], dialog.content.controls[2]
+
+    def test_choosing_a_filter_saves_it(self, monkeypatch):
+        monkeypatch.setattr(ft.Control, "update", lambda self, *a, **k: None)
+        page = fake_page()
+        page.run_task = MagicMock()
+        filter_bar, _theme_list = self._open_picker(page)
+        page.run_task.reset_mock()
+        _filter_segment(filter_bar, "Dark").on_click(None)
+        page.run_task.assert_any_call(save_theme_mode, "dark")
+
+    def test_the_picker_opens_with_the_saved_filter(self, monkeypatch):
+        monkeypatch.setattr(ft.Control, "update", lambda self, *a, **k: None)
+        page = fake_page()
+        page.run_task = MagicMock()
+        _filter_bar, theme_list = self._open_picker(page)
+        all_count = len(theme_list.controls)
+        restore = page.run_task.call_args_list[-1].args[0]
+        with patch("views.profile.profile_view.load_theme_mode", AsyncMock(return_value="dark")):
+            asyncio.run(restore())
+        dark_count = sum(1 for spec in THEMES.values() if spec["mode"] == ft.ThemeMode.DARK)
+        assert len(theme_list.controls) == dark_count < all_count
+
+    def test_a_saved_value_that_is_not_a_filter_opens_with_all(self):
+        with patch.object(ft, "SharedPreferences", return_value=MagicMock(get=AsyncMock(return_value="sepia"))):
+            assert asyncio.run(load_theme_mode()) == "all"
+
+    def test_an_unreadable_preference_opens_with_all_and_is_logged(self, caplog):
+        store = MagicMock(get=AsyncMock(side_effect=OSError("disk")))
+        with patch.object(ft, "SharedPreferences", return_value=store):
+            assert asyncio.run(load_theme_mode()) == "all"
+        assert "could not read the theme picker filter" in caplog.text
+
+    def test_a_failed_save_is_logged(self, caplog):
+        store = MagicMock(set=AsyncMock(side_effect=OSError("disk")))
+        with patch.object(ft, "SharedPreferences", return_value=store):
+            asyncio.run(save_theme_mode("light"))
+        assert "could not save the theme picker filter" in caplog.text

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/12/07 17:22:56.600678
+Revised: 2026/12/08 23:53:51.024372
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -67,6 +67,27 @@ from views.ui import (
 )
 
 _log = logging.getLogger(__name__)
+
+_THEME_MODE_KEY = "renar.theme_picker.mode"
+_THEME_MODES = ("all", "light", "dark")
+
+
+async def save_theme_mode(value: str) -> None:
+    try:
+        await ft.SharedPreferences().set(_THEME_MODE_KEY, value)
+    except Exception:
+        # the filter still applies this session; it just won't be remembered
+        _log.warning("could not save the theme picker filter", exc_info=True)
+
+
+async def load_theme_mode() -> str:
+    """The light/dark filter the picker opened with last time; "all" when none is saved or it is not a filter."""
+    try:
+        saved = await ft.SharedPreferences().get(_THEME_MODE_KEY)
+    except Exception:
+        _log.warning("could not read the theme picker filter — using all themes", exc_info=True)
+        return "all"
+    return saved if saved in _THEME_MODES else "all"
 
 
 # The server's answer to a mistyped current password: a 401, like an expired
@@ -416,6 +437,12 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             filter_bar.content = build_segmented()
             filter_bar.update()
             theme_list.update()
+            page.run_task(save_theme_mode, value)
+
+        async def restore_filter():
+            saved = await load_theme_mode()
+            if saved != mode_filter["value"]:
+                set_filter(saved)
 
         def segment(value: str, icon: str | None, label: str) -> ft.Control:
             active = mode_filter["value"] == value
@@ -475,6 +502,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             ),
         )
         page.show_dialog(dialog)
+        page.run_task(restore_filter)
 
     # Size reason: over the limits until BACKLOG B37 splits it.
     def open_language_dialog(e):

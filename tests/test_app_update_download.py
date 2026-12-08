@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:57:00.000000
-Revised: 2026/12/07 16:22:46.047018
+Revised: 2026/12/08 19:12:35.402547
 
 app_update_download.py and the cancel path of UpdateController: a download
 stops at its next chunk when the app closes, its thread ends, and its unfinished
@@ -98,7 +98,7 @@ def test_a_cancel_set_before_a_chunk_writes_nothing_more():
     assert out.getvalue() == b""
 
 
-def test_cancel_during_a_download_stops_the_thread_and_deletes_the_part_file(tmp_path, monkeypatch):
+def test_cancel_during_a_download_stops_the_thread_and_keeps_the_part_for_resuming(tmp_path, monkeypatch):
     monkeypatch.setattr(app_update, "_CANCEL_WAIT_S", 0.05)
     rel = release()
     gate = threading.Event()
@@ -119,10 +119,12 @@ def test_cancel_during_a_download_stops_the_thread_and_deletes_the_part_file(tmp
 
     ctl.cancel()  # the thread is still waiting on the gate, so the wait runs out and cancel() returns
     assert ctl.snapshot().state is State.DOWNLOADING
-    gate.set()  # the stream resumes, sees the cancel at its next chunk, and its thread deletes the file
+    gate.set()  # the stream resumes and sees the cancel at its next chunk
     assert done.wait(5)
     assert results == [DownloadResult.CANCELLED]
-    assert not part.exists()
+    # the bytes so far stay (how many depends on where the cancel landed), so the next Update asks only for the rest
+    assert part.exists()
+    assert APK.startswith(part.read_bytes())
     assert ctl.snapshot().state is State.AVAILABLE
     assert ctl.snapshot().apk_path is None
 
@@ -165,7 +167,7 @@ def test_a_download_started_after_a_cancel_runs_to_the_end(tmp_path, monkeypatch
     gate.set()
     assert done.wait(5)
     assert results == [DownloadResult.CANCELLED]
-    assert not part.exists()
+    assert part.exists(), "kept for resuming"
 
     done2 = threading.Event()
     results2 = []

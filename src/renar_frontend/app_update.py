@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:53.996038
-Revised: 2026/12/08 18:41:34.167824
+Revised: 2026/12/08 19:12:04.368253
 
 In-app updates for sideloaded Android builds (no Flet controls here, so all of
 it is unit testable; the Profile tile and the startup SnackBar render what
@@ -258,10 +258,9 @@ class UpdateController:
     def cancel(self) -> None:
         """The app is closing: stop a running download, and wait briefly for it to stop.
 
-        The download stops at its next chunk, and its thread then deletes the unfinished file itself (`_give_up`).
-        The file is not deleted from here: Windows refuses to delete a file that the stream still has open, and
-        the thread may still be inside a socket read after `_CANCEL_WAIT_S`. Does nothing when no download runs,
-        so the partial file of an earlier run stays for resuming.
+        The download stops at its next chunk and keeps its `.part` file, so the next Update asks only for the
+        missing bytes (`app_update_download`, HTTP Range); `cleanup()` keeps the current release's `.part` at the
+        next start too. Does nothing when no download runs.
         """
         worker = self._worker
         if worker is None or not worker.is_alive():
@@ -283,8 +282,8 @@ class UpdateController:
             if intact:
                 part.replace(final)
         except DownloadCancelled:
-            _log.info("update %s download cancelled: the app is closing", release["version"])
-            return self._give_up(part, DownloadResult.CANCELLED)
+            _log.info("update %s download stopped (the app is closing); %s kept for resuming", release["version"], part)
+            return self._back_to_available(DownloadResult.CANCELLED)
         except Exception:
             # whatever it was, the state must leave DOWNLOADING: nothing else
             # would, and the Update button would stay a spinner until restart
@@ -319,8 +318,9 @@ class UpdateController:
         return result
 
     def cleanup(self) -> None:
-        """Delete every file in ``updates/`` except the newest release's APK,
-        so old downloads don't pile up. Does nothing until a check succeeded:
+        """Delete every file in ``updates/`` except the newest release's APK and
+        its unfinished ``.part`` (resumed by the next Update), so old downloads
+        don't pile up. Does nothing until a check succeeded:
         offline, no release is known, and the verified APK waiting to be
         installed would go too."""
         with self._lock:
@@ -341,7 +341,7 @@ class UpdateController:
         if self._release is None:
             return set()
         apk = apk_filename(self._release["version"], self._abi)
-        return {apk, f"{apk}.part"} if self._state is State.DOWNLOADING else {apk}
+        return {apk, f"{apk}.part"}
 
 
 def update_supported(platform: str, channel: str) -> bool:

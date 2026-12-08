@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:55.033984
-Revised: 2026/12/07 16:22:45.966620
+Revised: 2026/12/08 19:12:04.406701
 
 app_update.py: ABI mapping, version comparison, the check/download/verify/
 cleanup controller and the native installer's answer mapping.
@@ -268,15 +268,16 @@ def test_verified_download_from_earlier_run_is_ready(tmp_path):
     assert ctl.snapshot().state is State.READY
 
 
-def test_cleanup_keeps_only_the_current_latest_apk(tmp_path):
+def test_cleanup_keeps_only_the_current_release_and_its_unfinished_download(tmp_path):
     updates = tmp_path / "updates"
     updates.mkdir()
-    for name in ("renar-0.21.0-arm64-v8a.apk", "renar-0.23.0-arm64-v8a.apk", "renar-0.23.0-arm64-v8a.apk.part"):
+    names = ("renar-0.21.0-arm64-v8a.apk", "renar-0.21.0-arm64-v8a.apk.part", "renar-0.23.0-arm64-v8a.apk.part")
+    for name in names:
         (updates / name).write_bytes(b"x")
     ctl = make(tmp_path, FakeApi(release()))
     ctl.check()
     ctl.cleanup()
-    assert [p.name for p in updates.iterdir()] == ["renar-0.23.0-arm64-v8a.apk"]
+    assert [p.name for p in updates.iterdir()] == ["renar-0.23.0-arm64-v8a.apk.part"]
 
 
 def test_cleanup_without_update_removes_everything(tmp_path):

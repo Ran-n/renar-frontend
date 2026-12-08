@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/08 18:50:17.141220
++ Revised: 	2026/12/08 19:12:35.367040
 -->
 
 # Design decisions
@@ -588,8 +588,9 @@ session that comes back, and restarts the stream when signed in. While closed
 nothing is pooled: a call still made gets a one-off connection, closed when its
 request ends. A desktop window close (`prevent_close` set, never on web) also
 cancels a running update download (`UpdateController.cancel`, waiting up to 2 s
-for its thread); the thread deletes its `.part` file itself, because Windows
-refuses to delete a file that a stream still has open. Flet 1.1 has no event for
+for its thread); the `.part` file stays, and so does it at the next start
+(`cleanup()` keeps the current release's), so the next Update asks only for
+the missing bytes (HTTP Range, `app_update_download.py`). Flet 1.1 has no event for
 an Android activity being destroyed, so Android is not covered. Tests:
 `tests/test_session_exit.py`, `tests/test_api_client_close.py`,
 `tests/test_app_update_download.py`.

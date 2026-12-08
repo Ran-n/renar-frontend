@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:26:19.619888
-Revised: 2026/11/30 22:26:19.619888
+Revised: 2026/12/08 19:22:33.435897
 
 renar-sign and --publish signing: keygen never overwrites; a signed APK
 verifies with the app's own checks; a misnamed asset or a key the app doesn't
@@ -11,6 +11,7 @@ APK's signature with its upload.
 """
 
 import hashlib
+import tomllib
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -92,3 +93,19 @@ def test_publish_sends_each_apks_signature(tmp_path, monkeypatch):
         abi = data["platform"].removeprefix("android-")
         sig = update_signature.parse(data["signature"])
         assert sig.trusted_comment.startswith(f"renar-release-v2 version:1.2.3 file:renar-1.2.3-{abi}.apk blake3:")
+
+
+def test_checkout_version_reads_the_repo_pyproject_from_any_folder(tmp_path, monkeypatch):
+    # The working folder holds no pyproject.toml (or another project's).
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "9.9.9"\n', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    root = Path(release_sign.__file__).resolve().parents[2]
+    with (root / "pyproject.toml").open("rb") as f:
+        expected = tomllib.load(f)["project"]["version"]
+    assert release_sign.checkout_version() == expected
+
+
+def test_launcher_names_the_android_targets_once():
+    source = Path(launcher_mod.__file__).read_text(encoding="utf-8")
+    assert source.count("_ANDROID_TARGETS =") == 1
+    assert {"apk", "aab"} == launcher_mod._ANDROID_TARGETS

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/12/08 19:13:41.218819
+Revised: 2026/12/08 19:22:33.269118
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -770,7 +770,6 @@ def _project_version(pyproject_path: Path) -> str:
         return _UNKNOWN_VERSION
 
 
-_ANDROID_TARGETS = ("apk", "aab")
 # versionCode = major × 10000 + minor × 100 + patch, so minor and patch must stay under this.
 _VERSION_PART_LIMIT = 100
 

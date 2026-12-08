@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:16:18.240307
-Revised: 2026/12/07 17:22:55.150334
+Revised: 2026/12/08 19:22:33.378045
 
 ``uv run renar-sign``: makes and checks the release signatures the in-app
 updater trusts (minisign's format, see update_signature.py).
@@ -119,7 +119,11 @@ def read_secret(source: str) -> bytes:
     return parse_secret(text)
 
 
-def checkout_version(pyproject: Path = Path("pyproject.toml")) -> str:
+# The checkout's own pyproject.toml, wherever the command is run from.
+_PYPROJECT = _APP_DIR.parent.parent / "pyproject.toml"
+
+
+def checkout_version(pyproject: Path = _PYPROJECT) -> str:
     with pyproject.open("rb") as f:
         return tomllib.load(f)["project"]["version"]
 

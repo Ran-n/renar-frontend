@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/08 12:58:01.207378
++ Revised: 	2026/12/08 18:40:47.346127
 -->
 
 # Design decisions
@@ -2142,7 +2142,13 @@ literals and fails when any locale table misses one, when the tables'
 key sets diverge from each other, or when a translation drops/invents a
 `{placeholder}` its English source has. Dynamic strings the scan can't see
 (status labels/verbs resolved at runtime) are covered explicitly in
-`tests/test_media_labels.py`.
+`tests/test_media_labels.py`. The server's error details are the other
+dynamic case: the app shows `_(detail)`, so every detail it can receive is
+listed in `i18n/server_details.py` and `tests/test_server_details.py`
+checks each is translated everywhere. When a `renar-backend` checkout sits
+next to this repository, the same test fails on any detail the backend
+sends outside the admin panel that the list doesn't name (add it there,
+translate it, or name it in `NOT_SHOWN` when the app never shows it).
 
 **Why:** with English-strings-as-keys, a missing translation degrades
 silently to English — invisible in an English dev environment, glaring for

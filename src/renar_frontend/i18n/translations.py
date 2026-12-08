@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/01 11:00:37.416110
+Revised: 2026/12/08 18:39:28.137899
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -1105,6 +1105,101 @@ GL = {
     "Search services": "Buscar servizos",
     "Could not load the services": "Non se puideron cargar os servizos",
     "Could not save where you watched it — please try again.": "Non se puido gardar onde o viches — inténtao de novo.",
+    # error details the server sends (i18n/server_details.py)
+    "`from` must not be after `to`": "`from` non pode ser posterior a `to`",
+    "A show needs a season and an episode": "Unha serie precisa dunha tempada e dun episodio",
+    "Admin panel not configured: grant an account a role with `uv run admin-grant <username> admin`": (
+        "O panel de administración non está configurado: dálle un rol a unha conta con "
+        "`uv run admin-grant <username> admin`"
+    ),
+    "Already verified": "Xa está verificada",
+    "An export is already in progress": "Xa hai unha exportación en curso",
+    "An import is already running": "Xa hai unha importación en curso",
+    "Could not reach TMDB": "Non se puido chegar a TMDB",
+    "Could not reach TMDB images": "Non se puido chegar ás imaxes de TMDB",
+    "Could not read that image file": "Non se puido ler ese ficheiro de imaxe",
+    "Current password is incorrect": "O contrasinal actual non é correcto",
+    "Email already confirmed": "O correo xa está confirmado",
+    "Email already confirmed — use the profile email-change flow instead": (
+        "O correo xa está confirmado — cámbiao desde o teu perfil"
+    ),
+    "Email already taken": "Ese correo xa está en uso",
+    "Entry is already linked to a catalog title": "A entrada xa está ligada a un título do catálogo",
+    "File too large": "O ficheiro é demasiado grande",
+    "Incorrect username or password": "Nome de usuario ou contrasinal incorrectos",
+    "Invalid admin API token": "O token da API de administración non é válido",
+    "Invalid or expired token": "Token non válido ou caducado",
+    "item_ids must contain every item in this list exactly once": (
+        "item_ids debe conter cada elemento desta lista unha soa vez"
+    ),
+    "Mark this episode watched before rewatching it": "Marca este episodio como visto antes de volver velo",
+    "Mark this title as finished before rewatching it": "Marca este título como rematado antes de volver velo",
+    "No export ready for this account": "Non hai ningunha exportación lista para esta conta",
+    "No ranking metrics configured": "Non hai medidas de clasificación configuradas",
+    "No rewatch to undo": "Non hai ningunha repetición que desfacer",
+    "Not a usable TMDB image URL": "Non é un enderezo de imaxe de TMDB utilizable",
+    "Not authenticated": "Non iniciaches sesión",
+    "Not found": "Non se atopou",
+    "Not found on TMDB": "Non se atopou en TMDB",
+    "Not on the reviewer whitelist": "Non estás na lista de recensionistas",
+    "Only a TV show has episodes": "Só as series teñen episodios",
+    "Only a TV show has seasons": "Só as series teñen tempadas",
+    "Parent comment is not in this thread": "O comentario ao que respondes non está neste fío",
+    "Parent comment not found": "Non se atopou o comentario ao que respondes",
+    "Poster not found on TMDB": "Non se atopou o cartel en TMDB",
+    "Premium required for background image": "Precisas Premium para a imaxe de fondo",
+    "Premium subscription required": "Precisas unha subscrición Premium",
+    "Profile style is currently disabled": "O estilo do perfil está desactivado agora mesmo",
+    "Provide title for a tmdb_id not seen before": "Indica o título dun tmdb_id que aínda non se viu",
+    "Provide tmdb_id or title": "Indica tmdb_id ou o título",
+    "Ranking is currently disabled": "A clasificación está desactivada agora mesmo",
+    "Reply nesting limit reached": "Chegaches ao límite de respostas aniñadas",
+    "Request body too large": "A petición é demasiado grande",
+    "Rewatch event not found": "Non se atopou a repetición",
+    "season and episode must be given together": "A tempada e o episodio deben ir xuntos",
+    "Session expired": "A sesión caducou",
+    "Session expired — reload the register page": "A sesión caducou — recarga a páxina de rexistro",
+    "Streaming services are unavailable right now": "Os servizos de streaming non están dispoñibles agora mesmo",
+    "That image is too large": "Esa imaxe é demasiado grande",
+    "That title was just linked by another request — refresh and try again": (
+        "Outra petición acaba de ligar ese título — recarga e inténtao de novo"
+    ),
+    "This account has been banned": "Esta conta foi suspendida",
+    "Title already in this list": "O título xa está nesta lista",
+    "TMDB is not configured — set TMDB_API_KEY in the backend .env": (
+        "TMDB non está configurado — pon TMDB_API_KEY no .env do servidor"
+    ),
+    "TMDB rejected the API key": "TMDB rexeitou a clave da API",
+    "TMDB sent an invalid response": "TMDB enviou unha resposta non válida",
+    "Too many failed sign-in attempts. Please try again later.": (
+        "Demasiados intentos de inicio de sesión fallidos. Inténtao máis tarde."
+    ),
+    "Too many imports running right now. Please try again shortly.": (
+        "Hai demasiadas importacións en curso agora mesmo. Inténtao de novo en breve."
+    ),
+    "Too many new images": "Demasiadas imaxes novas",
+    "Too many open event streams": "Hai demasiadas conexións de eventos abertas",
+    "Too many resend requests. Please wait before trying again.": (
+        "Demasiadas peticións de reenvío. Agarda antes de tentalo de novo."
+    ),
+    "Turnstile is not configured": "Turnstile non está configurado",
+    "Unknown confirmation purpose": "Motivo de confirmación descoñecido",
+    "Unrecognized export file": "Non se recoñece o ficheiro de exportación",
+    "User not found": "Non se atopou o usuario",
+    "Username already taken": "Ese nome de usuario xa está en uso",
+    "Verification requests are currently disabled": "As solicitudes de verificación están desactivadas agora mesmo",
+    "Watch every aired episode of this season before rating it": (
+        "Mira todos os episodios emitidos desta tempada antes de puntuala"
+    ),
+    "You already reviewed this title — edit your existing review instead": (
+        "Xa fixeches unha recensión deste título — edita a que xa tes"
+    ),
+    "You already saved this title": "Xa gardaches este título",
+    "You can't block yourself": "Non te podes bloquear a ti mesmo",
+    "You can't report your own comment": "Non podes denunciar o teu propio comentario",
+    "You can't report your own review": "Non podes denunciar a túa propia recensión",
+    "You can't report yourself": "Non te podes denunciar a ti mesmo",
+    "You cannot follow yourself": "Non te podes seguir a ti mesmo",
 }
 
 PT = {
@@ -2196,6 +2291,101 @@ PT = {
     "Search services": "Procurar serviços",
     "Could not load the services": "Não foi possível carregar os serviços",
     "Could not save where you watched it — please try again.": "Não foi possível guardar onde o viu — tente novamente.",
+    # error details the server sends (i18n/server_details.py)
+    "`from` must not be after `to`": "`from` não pode ser posterior a `to`",
+    "A show needs a season and an episode": "Uma série precisa de uma temporada e de um episódio",
+    "Admin panel not configured: grant an account a role with `uv run admin-grant <username> admin`": (
+        "O painel de administração não está configurado: dá uma função a uma conta com "
+        "`uv run admin-grant <username> admin`"
+    ),
+    "Already verified": "Já está verificada",
+    "An export is already in progress": "Já há uma exportação em curso",
+    "An import is already running": "Já há uma importação em curso",
+    "Could not reach TMDB": "Não foi possível chegar ao TMDB",
+    "Could not reach TMDB images": "Não foi possível chegar às imagens do TMDB",
+    "Could not read that image file": "Não foi possível ler esse ficheiro de imagem",
+    "Current password is incorrect": "A palavra-passe atual não está correta",
+    "Email already confirmed": "O e-mail já está confirmado",
+    "Email already confirmed — use the profile email-change flow instead": (
+        "O e-mail já está confirmado — altera-o a partir do teu perfil"
+    ),
+    "Email already taken": "Esse e-mail já está em uso",
+    "Entry is already linked to a catalog title": "A entrada já está ligada a um título do catálogo",
+    "File too large": "O ficheiro é demasiado grande",
+    "Incorrect username or password": "Nome de utilizador ou palavra-passe incorretos",
+    "Invalid admin API token": "O token da API de administração não é válido",
+    "Invalid or expired token": "Token inválido ou expirado",
+    "item_ids must contain every item in this list exactly once": (
+        "item_ids tem de conter cada elemento desta lista exatamente uma vez"
+    ),
+    "Mark this episode watched before rewatching it": "Marca este episódio como visto antes de o voltares a ver",
+    "Mark this title as finished before rewatching it": "Marca este título como terminado antes de o voltares a ver",
+    "No export ready for this account": "Não há nenhuma exportação pronta para esta conta",
+    "No ranking metrics configured": "Não há métricas de classificação configuradas",
+    "No rewatch to undo": "Não há nenhuma repetição para desfazer",
+    "Not a usable TMDB image URL": "Não é um endereço de imagem do TMDB utilizável",
+    "Not authenticated": "Não iniciaste sessão",
+    "Not found": "Não encontrado",
+    "Not found on TMDB": "Não encontrado no TMDB",
+    "Not on the reviewer whitelist": "Não estás na lista de críticos",
+    "Only a TV show has episodes": "Só as séries têm episódios",
+    "Only a TV show has seasons": "Só as séries têm temporadas",
+    "Parent comment is not in this thread": "O comentário a que respondes não está nesta conversa",
+    "Parent comment not found": "Não se encontrou o comentário a que respondes",
+    "Poster not found on TMDB": "Não se encontrou o cartaz no TMDB",
+    "Premium required for background image": "Precisas de Premium para a imagem de fundo",
+    "Premium subscription required": "Precisas de uma subscrição Premium",
+    "Profile style is currently disabled": "O estilo do perfil está desativado de momento",
+    "Provide title for a tmdb_id not seen before": "Indica o título de um tmdb_id ainda não visto",
+    "Provide tmdb_id or title": "Indica tmdb_id ou o título",
+    "Ranking is currently disabled": "A classificação está desativada de momento",
+    "Reply nesting limit reached": "Chegaste ao limite de respostas encadeadas",
+    "Request body too large": "O pedido é demasiado grande",
+    "Rewatch event not found": "Não se encontrou a repetição",
+    "season and episode must be given together": "A temporada e o episódio têm de ser dados juntos",
+    "Session expired": "A sessão expirou",
+    "Session expired — reload the register page": "A sessão expirou — recarrega a página de registo",
+    "Streaming services are unavailable right now": "Os serviços de streaming não estão disponíveis de momento",
+    "That image is too large": "Essa imagem é demasiado grande",
+    "That title was just linked by another request — refresh and try again": (
+        "Outro pedido acabou de ligar esse título — recarrega e tenta de novo"
+    ),
+    "This account has been banned": "Esta conta foi banida",
+    "Title already in this list": "O título já está nesta lista",
+    "TMDB is not configured — set TMDB_API_KEY in the backend .env": (
+        "O TMDB não está configurado — define TMDB_API_KEY no .env do servidor"
+    ),
+    "TMDB rejected the API key": "O TMDB rejeitou a chave da API",
+    "TMDB sent an invalid response": "O TMDB enviou uma resposta inválida",
+    "Too many failed sign-in attempts. Please try again later.": (
+        "Demasiadas tentativas de início de sessão falhadas. Tenta mais tarde."
+    ),
+    "Too many imports running right now. Please try again shortly.": (
+        "Há demasiadas importações em curso de momento. Tenta de novo em breve."
+    ),
+    "Too many new images": "Demasiadas imagens novas",
+    "Too many open event streams": "Há demasiadas ligações de eventos abertas",
+    "Too many resend requests. Please wait before trying again.": (
+        "Demasiados pedidos de reenvio. Espera antes de tentar de novo."
+    ),
+    "Turnstile is not configured": "O Turnstile não está configurado",
+    "Unknown confirmation purpose": "Motivo de confirmação desconhecido",
+    "Unrecognized export file": "Ficheiro de exportação não reconhecido",
+    "User not found": "Utilizador não encontrado",
+    "Username already taken": "Esse nome de utilizador já está em uso",
+    "Verification requests are currently disabled": "Os pedidos de verificação estão desativados de momento",
+    "Watch every aired episode of this season before rating it": (
+        "Vê todos os episódios emitidos desta temporada antes de a avaliares"
+    ),
+    "You already reviewed this title — edit your existing review instead": (
+        "Já fizeste uma crítica deste título — edita a que já tens"
+    ),
+    "You already saved this title": "Já guardaste este título",
+    "You can't block yourself": "Não te podes bloquear a ti próprio",
+    "You can't report your own comment": "Não podes denunciar o teu próprio comentário",
+    "You can't report your own review": "Não podes denunciar a tua própria crítica",
+    "You can't report yourself": "Não te podes denunciar a ti próprio",
+    "You cannot follow yourself": "Não te podes seguir a ti próprio",
 }
 
 ES = {
@@ -3297,6 +3487,101 @@ ES = {
     "Could not save where you watched it — please try again.": (
         "No se pudo guardar dónde lo viste — inténtalo de nuevo."
     ),
+    # error details the server sends (i18n/server_details.py)
+    "`from` must not be after `to`": "`from` no puede ser posterior a `to`",
+    "A show needs a season and an episode": "Una serie necesita una temporada y un episodio",
+    "Admin panel not configured: grant an account a role with `uv run admin-grant <username> admin`": (
+        "El panel de administración no está configurado: da un rol a una cuenta con "
+        "`uv run admin-grant <username> admin`"
+    ),
+    "Already verified": "Ya está verificada",
+    "An export is already in progress": "Ya hay una exportación en curso",
+    "An import is already running": "Ya hay una importación en curso",
+    "Could not reach TMDB": "No se pudo llegar a TMDB",
+    "Could not reach TMDB images": "No se pudo llegar a las imágenes de TMDB",
+    "Could not read that image file": "No se pudo leer ese archivo de imagen",
+    "Current password is incorrect": "La contraseña actual no es correcta",
+    "Email already confirmed": "El correo ya está confirmado",
+    "Email already confirmed — use the profile email-change flow instead": (
+        "El correo ya está confirmado — cámbialo desde tu perfil"
+    ),
+    "Email already taken": "Ese correo ya está en uso",
+    "Entry is already linked to a catalog title": "La entrada ya está vinculada a un título del catálogo",
+    "File too large": "El archivo es demasiado grande",
+    "Incorrect username or password": "Nombre de usuario o contraseña incorrectos",
+    "Invalid admin API token": "El token de la API de administración no es válido",
+    "Invalid or expired token": "Token no válido o caducado",
+    "item_ids must contain every item in this list exactly once": (
+        "item_ids debe contener cada elemento de esta lista exactamente una vez"
+    ),
+    "Mark this episode watched before rewatching it": "Marca este episodio como visto antes de volver a verlo",
+    "Mark this title as finished before rewatching it": "Marca este título como terminado antes de volver a verlo",
+    "No export ready for this account": "No hay ninguna exportación lista para esta cuenta",
+    "No ranking metrics configured": "No hay métricas de clasificación configuradas",
+    "No rewatch to undo": "No hay ninguna repetición que deshacer",
+    "Not a usable TMDB image URL": "No es una dirección de imagen de TMDB utilizable",
+    "Not authenticated": "No has iniciado sesión",
+    "Not found": "No encontrado",
+    "Not found on TMDB": "No se encontró en TMDB",
+    "Not on the reviewer whitelist": "No estás en la lista de reseñadores",
+    "Only a TV show has episodes": "Solo las series tienen episodios",
+    "Only a TV show has seasons": "Solo las series tienen temporadas",
+    "Parent comment is not in this thread": "El comentario al que respondes no está en este hilo",
+    "Parent comment not found": "No se encontró el comentario al que respondes",
+    "Poster not found on TMDB": "No se encontró el póster en TMDB",
+    "Premium required for background image": "Necesitas Premium para la imagen de fondo",
+    "Premium subscription required": "Necesitas una suscripción Premium",
+    "Profile style is currently disabled": "El estilo del perfil está desactivado ahora mismo",
+    "Provide title for a tmdb_id not seen before": "Indica el título de un tmdb_id que aún no se ha visto",
+    "Provide tmdb_id or title": "Indica tmdb_id o el título",
+    "Ranking is currently disabled": "La clasificación está desactivada ahora mismo",
+    "Reply nesting limit reached": "Has llegado al límite de respuestas anidadas",
+    "Request body too large": "La petición es demasiado grande",
+    "Rewatch event not found": "No se encontró la repetición",
+    "season and episode must be given together": "La temporada y el episodio deben ir juntos",
+    "Session expired": "La sesión ha caducado",
+    "Session expired — reload the register page": "La sesión ha caducado — recarga la página de registro",
+    "Streaming services are unavailable right now": "Los servicios de streaming no están disponibles ahora mismo",
+    "That image is too large": "Esa imagen es demasiado grande",
+    "That title was just linked by another request — refresh and try again": (
+        "Otra petición acaba de vincular ese título — recarga e inténtalo de nuevo"
+    ),
+    "This account has been banned": "Esta cuenta ha sido suspendida",
+    "Title already in this list": "El título ya está en esta lista",
+    "TMDB is not configured — set TMDB_API_KEY in the backend .env": (
+        "TMDB no está configurado — pon TMDB_API_KEY en el .env del servidor"
+    ),
+    "TMDB rejected the API key": "TMDB rechazó la clave de la API",
+    "TMDB sent an invalid response": "TMDB envió una respuesta no válida",
+    "Too many failed sign-in attempts. Please try again later.": (
+        "Demasiados intentos de inicio de sesión fallidos. Inténtalo más tarde."
+    ),
+    "Too many imports running right now. Please try again shortly.": (
+        "Hay demasiadas importaciones en curso ahora mismo. Inténtalo de nuevo en breve."
+    ),
+    "Too many new images": "Demasiadas imágenes nuevas",
+    "Too many open event streams": "Hay demasiadas conexiones de eventos abiertas",
+    "Too many resend requests. Please wait before trying again.": (
+        "Demasiadas solicitudes de reenvío. Espera antes de volver a intentarlo."
+    ),
+    "Turnstile is not configured": "Turnstile no está configurado",
+    "Unknown confirmation purpose": "Motivo de confirmación desconocido",
+    "Unrecognized export file": "No se reconoce el archivo de exportación",
+    "User not found": "No se encontró el usuario",
+    "Username already taken": "Ese nombre de usuario ya está en uso",
+    "Verification requests are currently disabled": "Las solicitudes de verificación están desactivadas ahora mismo",
+    "Watch every aired episode of this season before rating it": (
+        "Mira todos los episodios emitidos de esta temporada antes de puntuarla"
+    ),
+    "You already reviewed this title — edit your existing review instead": (
+        "Ya hiciste una reseña de este título — edita la que ya tienes"
+    ),
+    "You already saved this title": "Ya guardaste este título",
+    "You can't block yourself": "No puedes bloquearte a ti mismo",
+    "You can't report your own comment": "No puedes denunciar tu propio comentario",
+    "You can't report your own review": "No puedes denunciar tu propia reseña",
+    "You can't report yourself": "No puedes denunciarte a ti mismo",
+    "You cannot follow yourself": "No puedes seguirte a ti mismo",
 }
 
 EO = {
@@ -4378,6 +4663,100 @@ EO = {
     "Could not save where you watched it — please try again.": (
         "Ne eblis konservi, kie vi spektis ĝin — bonvolu provi denove."
     ),
+    # error details the server sends (i18n/server_details.py)
+    "`from` must not be after `to`": "`from` ne povas esti post `to`",
+    "A show needs a season and an episode": "Serio bezonas sezonon kaj epizodon",
+    "Admin panel not configured: grant an account a role with `uv run admin-grant <username> admin`": (
+        "La administra panelo ne estas agordita: donu rolon al konto per `uv run admin-grant <username> admin`"
+    ),
+    "Already verified": "Jam kontrolita",
+    "An export is already in progress": "Eksporto jam okazas",
+    "An import is already running": "Importo jam okazas",
+    "Could not reach TMDB": "Ne eblis atingi TMDB",
+    "Could not reach TMDB images": "Ne eblis atingi la bildojn de TMDB",
+    "Could not read that image file": "Ne eblis legi tiun bildodosieron",
+    "Current password is incorrect": "La nuna pasvorto ne estas ĝusta",
+    "Email already confirmed": "La retpoŝto jam estas konfirmita",
+    "Email already confirmed — use the profile email-change flow instead": (
+        "La retpoŝto jam estas konfirmita — ŝanĝu ĝin el via profilo"
+    ),
+    "Email already taken": "Tiu retpoŝto jam estas uzata",
+    "Entry is already linked to a catalog title": "La ero jam estas ligita al katalogtitolo",
+    "File too large": "La dosiero estas tro granda",
+    "Incorrect username or password": "Malĝusta uzantnomo aŭ pasvorto",
+    "Invalid admin API token": "Nevalida ĵetono de la administra API",
+    "Invalid or expired token": "Nevalida aŭ eksvalidiĝinta ĵetono",
+    "item_ids must contain every item in this list exactly once": (
+        "item_ids devas enhavi ĉiun eron de ĉi tiu listo ekzakte unufoje"
+    ),
+    "Mark this episode watched before rewatching it": "Marku ĉi tiun epizodon spektita antaŭ ol respekti ĝin",
+    "Mark this title as finished before rewatching it": "Marku ĉi tiun titolon finita antaŭ ol respekti ĝin",
+    "No export ready for this account": "Neniu eksporto pretas por ĉi tiu konto",
+    "No ranking metrics configured": "Neniuj rangigaj mezuroj estas agorditaj",
+    "No rewatch to undo": "Neniu respekto por malfari",
+    "Not a usable TMDB image URL": "Ne uzebla bildadreso de TMDB",
+    "Not authenticated": "Vi ne estas ensalutinta",
+    "Not found": "Ne trovita",
+    "Not found on TMDB": "Ne trovita ĉe TMDB",
+    "Not on the reviewer whitelist": "Vi ne estas en la listo de recenzantoj",
+    "Only a TV show has episodes": "Nur serioj havas epizodojn",
+    "Only a TV show has seasons": "Nur serioj havas sezonojn",
+    "Parent comment is not in this thread": "La respondata komento ne estas en ĉi tiu fadeno",
+    "Parent comment not found": "La respondata komento ne troviĝis",
+    "Poster not found on TMDB": "La afiŝo ne troviĝis ĉe TMDB",
+    "Premium required for background image": "Vi bezonas Premium por fona bildo",
+    "Premium subscription required": "Vi bezonas abonon Premium",
+    "Profile style is currently disabled": "La profilstilo estas nun malŝaltita",
+    "Provide title for a tmdb_id not seen before": "Donu la titolon por tmdb_id ankoraŭ ne vidita",
+    "Provide tmdb_id or title": "Donu tmdb_id aŭ la titolon",
+    "Ranking is currently disabled": "La rangigo estas nun malŝaltita",
+    "Reply nesting limit reached": "Vi atingis la limon de ingitaj respondoj",
+    "Request body too large": "La peto estas tro granda",
+    "Rewatch event not found": "La respekto ne troviĝis",
+    "season and episode must be given together": "Sezono kaj epizodo devas esti donitaj kune",
+    "Session expired": "La seanco eksvalidiĝis",
+    "Session expired — reload the register page": "La seanco eksvalidiĝis — reŝargu la registriĝan paĝon",
+    "Streaming services are unavailable right now": "La elsendfluaj servoj nun ne disponeblas",
+    "That image is too large": "Tiu bildo estas tro granda",
+    "That title was just linked by another request — refresh and try again": (
+        "Alia peto ĵus ligis tiun titolon — reŝargu kaj reprovu"
+    ),
+    "This account has been banned": "Ĉi tiu konto estas forbarita",
+    "Title already in this list": "La titolo jam estas en ĉi tiu listo",
+    "TMDB is not configured — set TMDB_API_KEY in the backend .env": (
+        "TMDB ne estas agordita — metu TMDB_API_KEY en la .env de la servilo"
+    ),
+    "TMDB rejected the API key": "TMDB rifuzis la API-ŝlosilon",
+    "TMDB sent an invalid response": "TMDB sendis nevalidan respondon",
+    "Too many failed sign-in attempts. Please try again later.": (
+        "Tro multaj malsukcesaj ensalutoj. Bonvolu reprovi poste."
+    ),
+    "Too many imports running right now. Please try again shortly.": (
+        "Tro multaj importoj okazas nun. Bonvolu reprovi baldaŭ."
+    ),
+    "Too many new images": "Tro multaj novaj bildoj",
+    "Too many open event streams": "Tro multaj malfermitaj eventfluoj",
+    "Too many resend requests. Please wait before trying again.": (
+        "Tro multaj resendaj petoj. Bonvolu atendi antaŭ ol reprovi."
+    ),
+    "Turnstile is not configured": "Turnstile ne estas agordita",
+    "Unknown confirmation purpose": "Nekonata celo de konfirmo",
+    "Unrecognized export file": "Nerekonata eksportdosiero",
+    "User not found": "Uzanto ne troviĝis",
+    "Username already taken": "Tiu uzantnomo jam estas uzata",
+    "Verification requests are currently disabled": "Kontrolpetoj estas nun malŝaltitaj",
+    "Watch every aired episode of this season before rating it": (
+        "Spektu ĉiujn elsenditajn epizodojn de ĉi tiu sezono antaŭ ol taksi ĝin"
+    ),
+    "You already reviewed this title — edit your existing review instead": (
+        "Vi jam recenzis ĉi tiun titolon — redaktu vian ekzistantan recenzon"
+    ),
+    "You already saved this title": "Vi jam konservis ĉi tiun titolon",
+    "You can't block yourself": "Vi ne povas bloki vin mem",
+    "You can't report your own comment": "Vi ne povas raporti vian propran komenton",
+    "You can't report your own review": "Vi ne povas raporti vian propran recenzon",
+    "You can't report yourself": "Vi ne povas raporti vin mem",
+    "You cannot follow yourself": "Vi ne povas sekvi vin mem",
 }
 
 # Identity table: every key already IS its own English text, by construction

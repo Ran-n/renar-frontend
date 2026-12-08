@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/08 13:24:49.374724
++ Revised: 	2026/12/08 18:40:55.575303
 -->
 
 # Changelog
@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+
+- The server's error messages (a taken username, a wrong password, a title already in a list and 70 more) show in Galician, Portuguese, Spanish and Esperanto instead of English
 
 ## [0.27.4] - 2026-12-08
 

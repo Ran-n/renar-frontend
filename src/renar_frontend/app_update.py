@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:53.996038
-Revised: 2026/12/08 21:08:47.158799
+Revised: 2026/12/08 21:13:54.886147
 
 In-app updates for sideloaded Android builds (no Flet controls here, so all of
 it is unit testable; the Profile tile and the startup SnackBar render what
@@ -42,6 +42,7 @@ from app_update_download import (
 )
 from app_update_release import (
     ReleaseRefusal,
+    Verdict,
     abi_for_machine,
     apk_filename,
     file_problem,
@@ -68,7 +69,8 @@ class State(enum.StrEnum):
 
 class DownloadResult(enum.StrEnum):
     OK = "ok"
-    DAMAGED = "damaged"  # size, SHA-256 or signature mismatch
+    DAMAGED = "damaged"  # size or SHA-256 mismatch
+    UNSIGNED = "unsigned"  # the bytes are the release's, but no release key signed them
     FAILED = "failed"  # network error, HTTP error, full disk
     CANCELLED = "cancelled"  # the app closed while the download ran
     TIMED_OUT = "timed_out"  # still running after the 30-minute limit
@@ -327,13 +329,13 @@ class UpdateController:
         part = self._part_of(release)
         try:
             setup = DownloadSetup(self._client_factory, self._abi, self._clock)
-            intact = Downloader(self._api, setup).fetch(release, part, cancel, self._set_percent)
-            if intact:
+            verdict = Downloader(self._api, setup).fetch(release, part, cancel, self._set_percent)
+            if verdict is Verdict.INTACT:
                 part.replace(final)
         except Exception as exc:
             return self._stopped(release, part, exc)
-        if not intact:
-            return self._give_up(part, DownloadResult.DAMAGED)
+        if verdict is not Verdict.INTACT:
+            return self._give_up(part, _RESULT_BY_VERDICT[verdict])
         _log.info("update %s downloaded and verified at %s", release["version"], final)
         with self._lock:
             self._state, self._percent, self._apk_path = State.READY, 100, final
@@ -411,6 +413,8 @@ def update_supported(platform: str, channel: str) -> bool:
     """Only sideloaded APK builds on Android (`platform` "android") update themselves."""
     return platform == "android" and channel == "apk"
 
+
+_RESULT_BY_VERDICT = {Verdict.DAMAGED: DownloadResult.DAMAGED, Verdict.UNSIGNED: DownloadResult.UNSIGNED}
 
 _NOTICE_BY_REFUSAL = {
     ReleaseRefusal.TOO_LARGE: Notice.RELEASE_TOO_LARGE,

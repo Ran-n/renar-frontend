@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:40:00.000000
-Revised: 2026/12/08 20:55:27.929324
+Revised: 2026/12/08 21:13:55.930332
 
 The checks an update's release must pass, with no state and no network: which
 ABI a device takes, whether a release is newer than the running app, and
@@ -74,20 +74,35 @@ def signature_problem(release: dict, abi: str) -> str | None:
     return None
 
 
-def file_problem(release: dict, path: Path, abi: str) -> str | None:
-    """Why the file at `path` isn't the release's signed APK, or None: its
-    SHA-256 must match, and the release signature must hold for its bytes
-    (BLAKE2b-512, so no BLAKE3 is needed on the device)."""
+class Verdict(enum.StrEnum):
+    """What a downloaded file is, as far as the release can tell."""
+
+    INTACT = "intact"  # the SHA-256 and the release signature both hold
+    DAMAGED = "damaged"  # the SHA-256 differs from the release's
+    UNSIGNED = "unsigned"  # the bytes match the release's SHA-256, but no release key signed them
+
+
+def file_verdict(release: dict, path: Path, abi: str) -> tuple[Verdict, str | None]:
+    """The verdict on the file at `path`, with the reason when it isn't intact.
+
+    The SHA-256 is checked first, then the release signature over the bytes'
+    BLAKE2b-512 hash (so no BLAKE3 is needed on the device).
+    """
     sha, blake2b = _digests_of(path)
     if sha != release["sha256"]:
-        return f"sha256 {sha} (expected {release['sha256']})"
+        return Verdict.DAMAGED, f"sha256 {sha} (expected {release['sha256']})"
     version = release["version"]
     try:
         sig, key = check_statement(release["signature"], version, apk_filename(version, abi), release["blake3"])
         check_file(sig, key, blake2b)
     except SignatureError as exc:
-        return str(exc)
-    return None
+        return Verdict.UNSIGNED, str(exc)
+    return Verdict.INTACT, None
+
+
+def file_problem(release: dict, path: Path, abi: str) -> str | None:
+    """Why the file at `path` isn't the release's signed APK, or None (see `file_verdict`)."""
+    return file_verdict(release, path, abi)[1]
 
 
 def abi_for_machine(machine: str) -> str | None:

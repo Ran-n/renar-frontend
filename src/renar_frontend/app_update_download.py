@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:40:00.000000
-Revised: 2026/12/08 20:55:27.753845
+Revised: 2026/12/08 21:13:55.893302
 
 Streams an update's APK into its `.part` file. A dropped connection resumes
 from the bytes already on disk (HTTP Range); a cancel (the app closing) stops
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 import httpx
-from app_update_release import FILE_CHUNK, MAX_RELEASE_BYTES, file_problem
+from app_update_release import FILE_CHUNK, MAX_RELEASE_BYTES, Verdict, file_verdict
 
 _log = logging.getLogger(__name__)
 
@@ -87,13 +87,12 @@ class Downloader:
         self._clock = setup.clock
 
     # Size reason: over the limits until BACKLOG B67 splits it.
-    def fetch(self, release: dict, part: Path, cancel: threading.Event, on_percent: Callable[[int], None]) -> bool:
-        """Stream the APK into `part` until it has the announced size, then
-        whether its SHA-256 is the announced one. A dropped connection is
-        resumed, up to `_DOWNLOAD_ATTEMPTS` tries in all; the last failure
-        propagates. Raises DownloadCancelled when `cancel` is set, DownloadTimedOut when
-        DOWNLOAD_DEADLINE_S has passed since the call began, and DownloadTooLarge for an
-        announced size over MAX_RELEASE_BYTES."""
+    def fetch(self, release: dict, part: Path, cancel: threading.Event, on_percent: Callable[[int], None]) -> Verdict:
+        """Stream the APK into `part` until it has the announced size, then return its verdict: damaged when the size
+        or SHA-256 is wrong, unsigned when the release signature doesn't hold, else intact. A dropped connection is
+        resumed, up to `_DOWNLOAD_ATTEMPTS` tries in all; the last failure propagates. Raises DownloadCancelled when
+        `cancel` is set, DownloadTimedOut when DOWNLOAD_DEADLINE_S has passed since the call began, and
+        DownloadTooLarge for an announced size over MAX_RELEASE_BYTES."""
         run = _Run(release["size_bytes"], cancel, on_percent, self._clock() + DOWNLOAD_DEADLINE_S)
         if run.expected > MAX_RELEASE_BYTES:
             raise DownloadTooLarge(f"the release announces {run.expected} bytes")
@@ -113,12 +112,13 @@ class Downloader:
                 if cancel.wait(_RETRY_PAUSE_S * attempt):
                     raise DownloadCancelled from exc
         written = part.stat().st_size
-        problem = (
-            f"{written} of {run.expected} bytes" if written != run.expected else file_problem(release, part, self._abi)
-        )
+        if written != run.expected:
+            verdict, problem = Verdict.DAMAGED, f"{written} of {run.expected} bytes"
+        else:
+            verdict, problem = file_verdict(release, part, self._abi)
         if problem:
             _log.error("downloaded update %s is damaged or not the signed release: %s", release["version"], problem)
-        return problem is None
+        return verdict
 
     def _check_deadline(self, run: _Run) -> None:
         """Raise DownloadTimedOut once the run's deadline has passed on the clock."""

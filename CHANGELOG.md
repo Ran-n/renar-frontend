@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/08 21:08:48.026147
++ Revised: 	2026/12/08 21:13:56.103880
 -->
 
 # Changelog
@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - An update larger than 200 MB is not downloaded: the Profile line says so, and the download message names the limit
+- An update that doesn't match its checksum or size, and one that isn't signed by Renar's release key, each say which in their own message, instead of both saying the download was damaged
 - A failed update check says so on the Profile app version line when no update is known, instead of failing silently, and Profile doesn't ask the server again for 10 minutes after a failed check
 - An update download that fails on the network keeps what it has downloaded, so the next Update continues from there instead of starting over
 - An update whose download link isn't https is not offered, and a download never follows a redirect to a plain `http://` address

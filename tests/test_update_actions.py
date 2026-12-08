@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/16 12:00:00.000000
-Revised: 2026/11/22 01:52:38.781945
+Revised: 2026/12/08 21:13:56.035407
 
 views/update_actions.py: the Update tap shared by the Profile tile and the
 bottom banner.
@@ -54,9 +54,34 @@ def test_verified_download_goes_to_the_installer():
     notify.assert_not_called()
 
 
-def test_damaged_download_reports_it():
+def test_damaged_download_reports_the_checksum_or_size_mismatch():
     page, notify = _done(DownloadResult.DAMAGED)
-    assert notify.call_args.args[0] == "The download was damaged. Try again."
+    assert (
+        notify.call_args.args[0] == "The download didn't match its checksum or size, so it wasn't installed. Try again."
+    )
+    page.run_task.assert_not_called()
+
+
+def test_unsigned_download_reports_the_signature_and_differs_from_damaged():
+    page, notify = _done(DownloadResult.UNSIGNED)
+    assert notify.call_args.args[0] == "The download isn't signed with Renar's release key, so it wasn't installed."
+    assert notify.call_args.args[0] != actions.download_failure_text(DownloadResult.DAMAGED, lambda s: s)
+    page.run_task.assert_not_called()
+
+
+def test_timed_out_download_says_how_to_continue():
+    _page, notify = _done(DownloadResult.TIMED_OUT)
+    assert "30 minutes" in notify.call_args.args[0]
+
+
+def test_refused_download_addresses_say_why():
+    _page, notify = _done(DownloadResult.NOT_HTTPS)
+    assert "https" in notify.call_args.args[0]
+
+
+def test_a_cancelled_download_reports_nothing():
+    page, notify = _done(DownloadResult.CANCELLED)
+    notify.assert_not_called()
     page.run_task.assert_not_called()
 
 

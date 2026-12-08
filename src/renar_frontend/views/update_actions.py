@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/16 12:00:00.000000
-Revised: 2026/12/08 21:08:47.906665
+Revised: 2026/12/08 21:13:56.000897
 
 What an "Update" tap does and what the status line says, shared by the
 Profile "App version" tile and the bottom update banner, so both drive the
@@ -39,7 +39,12 @@ async def run_install(page: ft.Page, path, notify, _) -> None:
 def download_failure_text(result: app_update.DownloadResult, _) -> str | None:
     """What to tell the user when a download didn't finish, or None for a download that did or was cancelled."""
     texts = {
-        app_update.DownloadResult.DAMAGED: _("The download was damaged. Try again."),
+        app_update.DownloadResult.DAMAGED: _(
+            "The download didn't match its checksum or size, so it wasn't installed. Try again."
+        ),
+        app_update.DownloadResult.UNSIGNED: _(
+            "The download isn't signed with Renar's release key, so it wasn't installed."
+        ),
         app_update.DownloadResult.FAILED: _("Couldn't download the update. Check your connection and try again."),
         app_update.DownloadResult.TIMED_OUT: _(
             "The download took longer than 30 minutes and was stopped. Tap Update to continue where it stopped."

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/08 21:08:47.875045
+Revised: 2026/12/08 21:13:55.965188
 
 Translation tables for the UI languages (see i18n.py).
 
@@ -503,7 +503,12 @@ GL = {
     "Update": "Actualizar",
     "Downloading… {percent}%": "Descargando… {percent}%",
     "Renar {version} is available": "Renar {version} está dispoñible",
-    "The download was damaged. Try again.": "A descarga chegou danada. Téntao de novo.",
+    "The download didn't match its checksum or size, so it wasn't installed. Try again.": (
+        "A descarga non coincide coa suma de comprobación ni co tamaño, así que non se instalou. Téntao de novo."
+    ),
+    "The download isn't signed with Renar's release key, so it wasn't installed.": (
+        "A descarga non está asinada coa chave de publicación de Renar, así que non se instalou."
+    ),
     "Couldn't download the update. Check your connection and try again.": (
         "Non se puido descargar a actualización. Comproba a conexión e téntao de novo."
     ),
@@ -1710,7 +1715,13 @@ PT = {
     "Update": "Atualizar",
     "Downloading… {percent}%": "A transferir… {percent}%",
     "Renar {version} is available": "O Renar {version} está disponível",
-    "The download was damaged. Try again.": "A transferência chegou danificada. Tente novamente.",
+    "The download didn't match its checksum or size, so it wasn't installed. Try again.": (
+        "A transferência não corresponde à soma de verificação nem ao tamanho, "
+        "por isso não foi instalada. Tente novamente."
+    ),
+    "The download isn't signed with Renar's release key, so it wasn't installed.": (
+        "A transferência não está assinada com a chave de lançamento do Renar, por isso não foi instalada."
+    ),
     "Couldn't download the update. Check your connection and try again.": (
         "Não foi possível transferir a atualização. Verifique a ligação e tente novamente."
     ),
@@ -2925,7 +2936,13 @@ ES = {
     "Update": "Actualizar",
     "Downloading… {percent}%": "Descargando… {percent}%",
     "Renar {version} is available": "Renar {version} está disponible",
-    "The download was damaged. Try again.": "La descarga llegó dañada. Inténtalo de nuevo.",
+    "The download didn't match its checksum or size, so it wasn't installed. Try again.": (
+        "La descarga no coincide con la suma de comprobación ni con el tamaño, "
+        "así que no se instaló. Inténtalo de nuevo."
+    ),
+    "The download isn't signed with Renar's release key, so it wasn't installed.": (
+        "La descarga no está firmada con la clave de publicación de Renar, así que no se instaló."
+    ),
     "Couldn't download the update. Check your connection and try again.": (
         "No se pudo descargar la actualización. Comprueba la conexión e inténtalo de nuevo."
     ),
@@ -4134,7 +4151,12 @@ EO = {
     "Update": "Ĝisdatigi",
     "Downloading… {percent}%": "Elŝutante… {percent}%",
     "Renar {version} is available": "Renar {version} estas disponebla",
-    "The download was damaged. Try again.": "La elŝuto alvenis difektita. Provu denove.",
+    "The download didn't match its checksum or size, so it wasn't installed. Try again.": (
+        "La elŝuto ne kongruas kun la kontrolsumo nek kun la grandeco, do ĝi ne instalis. Provu denove."
+    ),
+    "The download isn't signed with Renar's release key, so it wasn't installed.": (
+        "La elŝuto ne estas subskribita per la publika ŝlosilo de Renar, do ĝi ne instalis."
+    ),
     "Couldn't download the update. Check your connection and try again.": (
         "Ne eblis elŝuti la ĝisdatigon. Kontrolu la konekton kaj provu denove."
     ),

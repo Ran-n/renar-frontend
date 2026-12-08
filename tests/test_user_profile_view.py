@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/12/08 23:56:03.195614
+Revised: 2026/12/09 00:59:19.903706
 
 Tests for views/profile/user_profile_view.py.
 """
@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 import flet as ft
 import tests_support_social as social
 
-from api_client import ApiClient, ApiError
+from api_client import USER_MEDIA_PAGE_SIZE, ApiClient, ApiError
 from views.profile.user_profile_view import user_profile_view
 
 
@@ -265,9 +265,12 @@ class TestBlockFromProfile:
 
 
 def _all_controls(control) -> list:
-    """Every control under `control`, the control itself included."""
+    """Every control under `control`, the control itself included (a Container's child is its `content`)."""
     found = [control]
-    for child in getattr(control, "controls", None) or []:
+    children = list(getattr(control, "controls", None) or [])
+    if getattr(control, "content", None) is not None:
+        children.append(control.content)
+    for child in children:
         found += _all_controls(child)
     return found
 
@@ -303,3 +306,74 @@ class TestSuspendedAccount:
         texts = [c.value for c in _all_controls(view.controls[0]) if isinstance(c, ft.Text)]
         assert "This account is suspended" not in texts
         assert any("User not found" in (t or "") for t in texts)
+
+
+def _icon_buttons(view) -> list:
+    return [c for c in _all_controls(view.controls[0]) if isinstance(c, ft.IconButton)]
+
+
+_SCROLL_TO_THE_END = SimpleNamespace(pixels=10_000, max_scroll_extent=10_000)
+
+
+def _scroll_until_the_next_page_is_asked_for(content, api) -> None:
+    """Each scroll builds more rows; the next library page is fetched once the first page's rows are all built."""
+    with patch(_COMMIT_PATCH, lambda pg, mutate: mutate()):
+        for _ in range(50):
+            if api.user_media.call_count > 1:
+                return
+            content.on_scroll(_SCROLL_TO_THE_END)
+
+
+def _full_first_page() -> list[dict]:
+    return [{**MINIMAL_ITEM, "id": i} for i in range(USER_MEDIA_PAGE_SIZE)]
+
+
+class TestSuspendedAccountWhilePaging:
+    def test_a_410_on_the_next_library_page_ends_the_screen_with_the_notice(self):
+        view, api, _ = build_view(items=_full_first_page())
+        content = view.controls[0]
+        api.user_media.side_effect = ApiError(410, "This account is suspended")
+        _scroll_until_the_next_page_is_asked_for(content, api)
+        texts = [c.value for c in _all_controls(content) if isinstance(c, ft.Text)]
+        assert texts == ["This account is suspended"]
+        assert view.appbar.actions == []
+        assert not content._lazy_fill._current()
+
+    def test_the_suspended_screen_is_not_asked_for_more_pages(self):
+        view, api, _ = build_view(items=_full_first_page())
+        content = view.controls[0]
+        api.user_media.side_effect = ApiError(410, "This account is suspended")
+        _scroll_until_the_next_page_is_asked_for(content, api)
+        asked = api.user_media.call_count
+        with patch(_COMMIT_PATCH, lambda pg, mutate: mutate()):
+            content.on_scroll(_SCROLL_TO_THE_END)
+        assert api.user_media.call_count == asked
+
+    def test_a_404_on_the_next_library_page_keeps_the_list_and_its_retry(self):
+        view, api, _ = build_view(items=_full_first_page())
+        content = view.controls[0]
+        api.user_media.side_effect = ApiError(404, "User not found")
+        _scroll_until_the_next_page_is_asked_for(content, api)
+        assert any(isinstance(c, ft.Card) for c in _all_controls(content))
+        assert view.appbar.actions
+
+
+class TestSuspendedAccountFromTheFollowButton:
+    def test_following_a_suspended_account_shows_the_notice_not_an_error_snackbar(self):
+        view, api, page = build_with_dialogs()
+        follow = next(b for b in _icon_buttons(view) if b.icon == ft.Icons.ADD_CIRCLE_OUTLINE)
+        api.follow.side_effect = ApiError(410, "This account is suspended")
+        with patch(_COMMIT_PATCH, lambda pg, mutate: mutate()):
+            follow.on_click(SimpleNamespace())
+        texts = [c.value for c in _all_controls(view.controls[0]) if isinstance(c, ft.Text)]
+        assert texts == ["This account is suspended"]
+        assert social.snackbar_texts(page) == []
+        assert view.appbar.actions == []
+
+    def test_a_404_on_follow_still_shows_the_error_snackbar(self):
+        view, api, page = build_with_dialogs()
+        follow = next(b for b in _icon_buttons(view) if b.icon == ft.Icons.ADD_CIRCLE_OUTLINE)
+        api.follow.side_effect = ApiError(404, "User not found")
+        with patch(_COMMIT_PATCH, lambda pg, mutate: mutate()):
+            follow.on_click(SimpleNamespace())
+        assert "User not found" in social.snackbar_texts(page)

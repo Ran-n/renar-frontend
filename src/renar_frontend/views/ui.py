@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/12/07 17:22:57.610705
+Revised: 2026/12/09 00:59:19.825061
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -1082,6 +1082,7 @@ def run_action(
     unreachable_msg: str,
     on_success: Callable[[], None] | None = None,
     busy_control: ft.Control | None = None,
+    on_gone: Callable[[], None] | None = None,
 ) -> None:
     """Run a blocking `action` (an ApiClient call) off the UI thread.
 
@@ -1090,7 +1091,8 @@ def run_action(
     has drawn the first one's disabling. Routes an ApiError's message (or a
     generic "server unreachable" message on any other exception) to
     `on_error`, and calls `on_success` afterwards. A 401 logs the user out and
-    redirects to /login instead of calling either callback.
+    redirects to /login instead of calling either callback. A 410 (an account the server suspended) calls `on_gone`
+    instead of `on_error`, when one is given.
     """
     if busy_control is not None:
         if getattr(busy_control, "_renar_busy", False):
@@ -1102,6 +1104,8 @@ def run_action(
         try:
             action()
         except ApiError as err:
+            if on_gone is not None and err.status_code == 410:
+                return on_gone
             return None if handle_401(page, api, err) else partial(on_error, api_error_message(err, _))
         except httpx.TransportError as err:
             _log.warning("action: server unreachable: %s", err)
@@ -1389,6 +1393,7 @@ def make_follow_button(
     *,
     icon_color: str | None = None,
     visible: bool = True,
+    on_gone: Callable[[], None] | None = None,
 ) -> ft.IconButton:
     """Follow/unfollow toggle button for a user, pre-wired with toggle logic.
 
@@ -1419,6 +1424,7 @@ def make_follow_button(
             unreachable_msg=_("Cannot reach server"),
             on_success=on_done,
             busy_control=btn,
+            on_gone=on_gone,
         )
 
     btn.on_click = on_click

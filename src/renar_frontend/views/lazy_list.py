@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/12/07 17:22:56.132281
+Revised: 2026/12/09 00:59:19.783099
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -127,6 +127,12 @@ def _commit(page: ft.Page, mutate) -> None:
 def _page_loop(page: ft.Page) -> asyncio.AbstractEventLoop | None:
     connection = getattr(getattr(page, "session", None), "connection", None)
     return getattr(connection, "loop", None)
+
+
+def apply_on_ui(page: ft.Page, mutate) -> None:
+    """Run `mutate` on the page's own loop and wait until it is applied: the way a worker thread changes a screen
+    (see `_commit`)."""
+    _commit(page, mutate)
 
 
 def cancel_fill(column: ft.Column | ft.GridView) -> None:

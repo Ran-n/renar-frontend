@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.642563
-Revised: 2026/12/08 23:56:03.078709
+Revised: 2026/12/09 00:59:19.862911
 
 Public profile of another user: info, follow button, their library, and
 an overflow menu to report or block them.
@@ -16,7 +16,7 @@ from api_client import USER_MEDIA_PAGE_SIZE, ApiClient, ApiError
 from branding import avatar, profile_header_stack, username_controls
 from i18n import tr
 from media_labels import TYPE_ICONS, status_label
-from views.lazy_list import fill_chunked
+from views.lazy_list import apply_on_ui, cancel_fill, fill_chunked
 from views.offset_pages import OffsetPages
 from views.social.block_action import block_menu_item, confirm_block
 from views.social.report_action import ReportCalls, report_menu_item, toggle_report
@@ -74,6 +74,25 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
         leading=back_button(page, fallback=_FALLBACK_ROUTE),
         title=ft.Text(_("Profile")),
     )
+
+    def show_suspended() -> None:
+        """The whole screen for a suspended account. A library page still loading must not paint over it, so the
+        fill is cancelled first; the menu and the follow button go with the rest of the profile."""
+        cancel_fill(content)
+
+        def apply():
+            appbar.actions = []
+            content.controls = [_suspended_notice(_)]
+            page.update()
+
+        apply_on_ui(page, apply)
+
+    def library_failed(err: Exception) -> bool:
+        """A library page that fails: a suspended account ends the list with the notice; a 401 signs out."""
+        if isinstance(err, ApiError) and err.status_code == _SUSPENDED_STATUS:
+            show_suspended()
+            return True
+        return isinstance(err, ApiError) and handle_401(page, api, err)
 
     def paint_menu(user: dict) -> None:
         """The AppBar overflow menu (report, block), only on someone else's
@@ -139,8 +158,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
         except ApiError as err:
             if err.status_code == _SUSPENDED_STATUS:
                 _log.info("profile answered 410: the account is suspended")
-                content.controls = [_suspended_notice(_)]
-                page.update()
+                show_suspended()
                 return
             if handle_401(page, api, err):
                 return
@@ -163,6 +181,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
             load,
             icon_color=ft.Colors.PRIMARY,
             visible=not user["is_me"],
+            on_gone=show_suspended,
         )
 
         header_col = ft.Column(
@@ -194,7 +213,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
             lambda offset: api.user_media(user_id, offset=offset),
             USER_MEDIA_PAGE_SIZE,
             len(items),
-            on_failure=lambda err: isinstance(err, ApiError) and handle_401(page, api, err),
+            on_failure=library_failed,
         )
         fill_chunked(
             page,

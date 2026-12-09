@@ -26,7 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Bundled logos and badges are read once rather than on every screen build
 - An update whose download link is neither an https address nor a path from the backend's root is not offered
 - A failed update check or a too-large update notice keeps the Profile version and build line, with the notice under it
-- The anti-abuse guard's shared secret goes over plain http only to a backend on this computer, or in a source checkout also to one on the local network (with a one-time warning); a built copy sends it over https only, and a public plain-http address is refused
+- The anti-abuse guard's shared secret goes over plain http only from a source checkout, to a backend on this computer or the local network (with a one-time warning); a built copy sends it over https only
 - A download that is trickling in slowly stops at its 30-minute limit or on cancel, without waiting for a full 64 KB
 - An API request that the server redirects to a plain `http://` address is refused in a built copy, so a password or token is never sent in the clear
 - Copying a share card to the clipboard reads the card off the screen's thread, so the app doesn't pause while it does

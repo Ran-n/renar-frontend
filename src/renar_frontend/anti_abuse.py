@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.478655
-Revised: 2026/12/09 00:56:42.608002
+Revised: 2026/12/09 01:05:33.568480
 
 Scaled-down copy of renar-backend's AbuseGuardMiddleware for this web
 server (a raw Flet/FastAPI app on its own port, scanned independently of
@@ -147,26 +147,27 @@ _PLAIN_HTTP_WARNED = False
 
 
 def _is_local_host(host: str | None) -> bool:
-    """Loopback always. A private-network or link-local IP literal (RFC 1918, fc00::/7, 169.254/16, fe80::/10) only in
-    a source checkout: a built copy sends the secret over plain http to this computer alone, never to the LAN."""
+    """Whether plain http may carry the secret to `host`: only from a source checkout, and only to loopback or a
+    private-network / link-local IP literal (RFC 1918, fc00::/7, 169.254/16, fe80::/10). A built copy's request hook
+    refuses plain http to every address, so it never sends the secret that way."""
+    if build_channel() != SOURCE_CHANNEL:
+        return False
     if host in _LOOPBACK_HOSTS:
         return True
     try:
         address = ipaddress.ip_address(host)
     except (TypeError, ValueError):
         return False
-    if address.is_loopback:
-        return True
-    return build_channel() == SOURCE_CHANNEL and (address.is_private or address.is_link_local)
+    return address.is_loopback or address.is_private or address.is_link_local
 
 
 def _secret_headers() -> dict[str, str]:
     """The header that carries the internal secret, for the backend address this server talks to.
 
-    The secret goes over https, or over plain http only to a local address: loopback, or in a source checkout also a
-    private-network or link-local IP (a backend on the LAN). A built copy never sends it over plain http to the LAN.
-    The first plain-http use is logged once at WARNING. Any other address is refused at the call, logged at ERROR and
-    raised, so the secret never travels over the internet in the clear. The address itself is kept out of the log.
+    The secret goes over https always, and over plain http only from a source checkout to a local address (loopback,
+    or a private-network or link-local IP). A built copy sends it over https only. The first plain-http use is logged
+    once at WARNING. Any other address is refused at the call, logged at ERROR and raised, so the secret never travels
+    in the clear. The address itself is kept out of the log.
     """
     global _PLAIN_HTTP_WARNED
     parts = urlsplit(BACKEND_URL)

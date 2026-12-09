@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 22:30:00.000000
-Revised: 2026/12/09 00:56:42.653313
+Revised: 2026/12/09 01:05:33.606557
 
 The anti-abuse secret (X-Internal-Secret) goes over https, or over plain http only
 to a loopback address; in a source checkout also to a private-network or
@@ -66,14 +66,21 @@ def _channel(monkeypatch, channel: str) -> None:
     monkeypatch.setattr(anti_abuse, "build_channel", lambda: channel)
 
 
-@pytest.mark.parametrize(
-    "url",
-    ["https://api.renar.app", "http://127.0.0.1:8000", "http://[::1]:8000", "http://localhost:8000"],
-)
-def test_a_built_copy_sends_the_secret_over_https_or_loopback(monkeypatch, secret, url):
+@pytest.mark.parametrize("url", ["https://api.renar.app", "https://api.renar.app:8443/base"])
+def test_a_built_copy_sends_the_secret_over_https(monkeypatch, secret, url):
     _channel(monkeypatch, "apk")
     _backend(monkeypatch, url)
     assert anti_abuse._secret_headers() == {"X-Internal-Secret": MARKER}
+
+
+@pytest.mark.parametrize("url", ["http://127.0.0.1:8000", "http://[::1]:8000", "http://localhost:8000"])
+def test_a_built_copy_refuses_the_secret_over_plain_http_even_to_loopback(monkeypatch, secret, url, caplog):
+    _channel(monkeypatch, "apk")
+    _backend(monkeypatch, url)
+    with caplog.at_level(logging.ERROR, logger="anti_abuse"), pytest.raises(InsecureBackendError):
+        anti_abuse._secret_headers()
+    assert "RENAR_INTERNAL_SECRET not sent" in caplog.text
+    assert MARKER not in caplog.text
 
 
 @pytest.mark.parametrize("url", ["http://192.0.2.10:8000", "http://198.51.100.7", "http://[2001:db8::1]:8000"])

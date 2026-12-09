@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/12/09 01:01:26.265215
+Revised: 2026/12/09 01:01:42.609255
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -1921,7 +1921,10 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             # as social_view's Feed/Find/Following tabs.
             activity_content = ft.Container(content=cached["comments"])
 
+            tab_touched = {"value": False}  # a tap made while the saved tab is being read is the one that counts
+
             def on_activity_tab_change(e: ft.ControlEvent):
+                tab_touched["value"] = True
                 activity_content.content = cached["comments"] if e.control.selected_index == 0 else cached["reviews"]
                 page.run_task(save_activity_tab, e.control.selected_index, api.user_id)
                 page.update()
@@ -1941,7 +1944,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
 
             async def restore_activity_tab():
                 index = await load_activity_tab(api.user_id)
-                if index in (0, 1) and index != activity_tabs.selected_index:
+                if index in (0, 1) and not tab_touched["value"] and index != activity_tabs.selected_index:
                     activity_tabs.selected_index = index
                     activity_content.content = cached["comments"] if index == 0 else cached["reviews"]
                     page.update()

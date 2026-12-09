@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.866443
-Revised: 2026/12/09 01:01:26.311530
+Revised: 2026/12/09 01:01:42.641141
 
 Unit tests for views/profile/profile_view.py.
 Tests the _count_col pure helper directly, and the full view-construction
@@ -1249,3 +1249,23 @@ class TestThemePickerFilterIsPerAccount:
             assert asyncio.run(load_theme_mode(7)) == "dark"
         store.set.assert_awaited_once_with("renar.theme_picker.mode.7", "light")
         store.get.assert_awaited_once_with("renar.theme_picker.mode.7")
+
+
+class TestThemePickerLateRestoreDoesNotOverwriteATap:
+    def test_a_filter_tapped_before_the_saved_one_arrives_is_kept(self, monkeypatch):
+        monkeypatch.setattr(ft.Control, "update", lambda self, *a, **k: None)
+        page = fake_page()
+        page.run_task = MagicMock()
+        api = make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+        api.user_id = 7
+        view = profile_view(page, api)
+        tile = _find_tile(view, "Theme")
+        tile.on_click(SimpleNamespace(control=tile))
+        dialog = page._dialogs[-1]
+        filter_bar, theme_list = dialog.content.controls[0], dialog.content.controls[2]
+        restore = page.run_task.call_args_list[-1].args[0]
+        _filter_segment(filter_bar, "Light").on_click(None)
+        light_count = len(theme_list.controls)
+        with patch("views.profile.profile_view.load_theme_mode", AsyncMock(return_value="dark")):
+            asyncio.run(restore())
+        assert len(theme_list.controls) == light_count

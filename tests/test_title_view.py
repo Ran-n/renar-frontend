@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:10:31.365310
-Revised: 2026/12/09 01:01:26.369496
+Revised: 2026/12/09 01:01:42.691258
 
 Unit tests for views/title/title_view.py — covers view construction (route,
 appbar, fav_button visibility), load() API wiring for both tracked and untracked
@@ -3574,3 +3574,12 @@ class TestTitleActivityTabIsPerAccountAndLateRestoreDoesNotOverwriteATap:
         assert _activity_tab_key(7) == "renar.title.activity_tab.7"
         assert _activity_tab_key(8) != _activity_tab_key(7)
         assert _activity_tab_key(None) == "renar.title.activity_tab"
+
+    def test_a_tab_tapped_before_the_saved_one_arrives_is_kept(self):
+        view, page, _ = build_film_view()
+        tabs = _activity_tabs(_body(view))
+        tabs.selected_index = 1
+        tabs.on_change(SimpleNamespace(control=SimpleNamespace(selected_index=1)))
+        with patch("views.title.title_view.load_activity_tab", new=AsyncMock(return_value=0)):
+            asyncio.run(_restore_coroutine(page)())
+        assert tabs.selected_index == 1

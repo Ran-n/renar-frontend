@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/12/09 01:01:26.216895
+Revised: 2026/12/09 01:01:42.574676
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -317,7 +317,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     def open_theme_dialog(e):  # noqa: C901, PLR0915 until BACKLOG B37 splits it
         current = get_theme(page)
         premium = state["premium"]
-        mode_filter = {"value": "all"}
+        mode_filter = {"value": "all", "touched": False}
 
         def choose(name: str):
             close_dialog(page, dialog)
@@ -444,12 +444,14 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             theme_list.update()
 
         def set_filter(value: str):
+            mode_filter["touched"] = True
             apply_filter(value)
             page.run_task(save_theme_mode, value, api.user_id)
 
         async def restore_filter():
             saved = await load_theme_mode(api.user_id)
-            if saved != mode_filter["value"]:
+            # a choice made while the saved one was being read is the one that counts
+            if not mode_filter["touched"] and saved != mode_filter["value"]:
                 apply_filter(saved)
 
         def segment(value: str, icon: str | None, label: str) -> ft.Control:

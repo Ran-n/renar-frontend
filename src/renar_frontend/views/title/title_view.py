@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/12/08 23:53:51.095911
+Revised: 2026/12/09 01:01:26.265215
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -79,17 +79,22 @@ _CREATOR_ROLE = "Created by"
 _ACTIVITY_TAB_KEY = "renar.title.activity_tab"
 
 
-async def save_activity_tab(index: int) -> None:
+def _activity_tab_key(user_id: int | None) -> str:
+    """Remembered per account, as the comments sort is: each person on a shared device keeps their own tab."""
+    return _ACTIVITY_TAB_KEY + (f".{user_id}" if user_id is not None else "")
+
+
+async def save_activity_tab(index: int, user_id: int | None) -> None:
     try:
-        await ft.SharedPreferences().set(_ACTIVITY_TAB_KEY, index)
+        await ft.SharedPreferences().set(_activity_tab_key(user_id), index)
     except Exception:
         # the tab still switches this session; it just won't be remembered
         _log.warning("could not save the comments or reviews tab", exc_info=True)
 
 
-async def load_activity_tab() -> int | None:
+async def load_activity_tab(user_id: int | None) -> int | None:
     try:
-        return await ft.SharedPreferences().get(_ACTIVITY_TAB_KEY)
+        return await ft.SharedPreferences().get(_activity_tab_key(user_id))
     except Exception:
         _log.warning("could not read the saved comments or reviews tab — using the default", exc_info=True)
         return None
@@ -1918,7 +1923,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
 
             def on_activity_tab_change(e: ft.ControlEvent):
                 activity_content.content = cached["comments"] if e.control.selected_index == 0 else cached["reviews"]
-                page.run_task(save_activity_tab, e.control.selected_index)
+                page.run_task(save_activity_tab, e.control.selected_index, api.user_id)
                 page.update()
 
             activity_tabs = ft.Tabs(
@@ -1935,7 +1940,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             cached["activity_tabs"] = ft.Column([activity_tabs, activity_content], spacing=10)
 
             async def restore_activity_tab():
-                index = await load_activity_tab()
+                index = await load_activity_tab(api.user_id)
                 if index in (0, 1) and index != activity_tabs.selected_index:
                     activity_tabs.selected_index = index
                     activity_content.content = cached["comments"] if index == 0 else cached["reviews"]

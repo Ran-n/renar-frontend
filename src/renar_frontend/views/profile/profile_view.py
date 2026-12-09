@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/12/08 23:53:51.024372
+Revised: 2026/12/09 01:01:26.216895
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -72,18 +72,23 @@ _THEME_MODE_KEY = "renar.theme_picker.mode"
 _THEME_MODES = ("all", "light", "dark")
 
 
-async def save_theme_mode(value: str) -> None:
+def _theme_mode_key(user_id: int | None) -> str:
+    """Remembered per account, as the comments sort is: each person on a shared device keeps their own filter."""
+    return _THEME_MODE_KEY + (f".{user_id}" if user_id is not None else "")
+
+
+async def save_theme_mode(value: str, user_id: int | None) -> None:
     try:
-        await ft.SharedPreferences().set(_THEME_MODE_KEY, value)
+        await ft.SharedPreferences().set(_theme_mode_key(user_id), value)
     except Exception:
         # the filter still applies this session; it just won't be remembered
         _log.warning("could not save the theme picker filter", exc_info=True)
 
 
-async def load_theme_mode() -> str:
+async def load_theme_mode(user_id: int | None) -> str:
     """The light/dark filter the picker opened with last time; "all" when none is saved or it is not a filter."""
     try:
-        saved = await ft.SharedPreferences().get(_THEME_MODE_KEY)
+        saved = await ft.SharedPreferences().get(_theme_mode_key(user_id))
     except Exception:
         _log.warning("could not read the theme picker filter — using all themes", exc_info=True)
         return "all"
@@ -431,18 +436,21 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                 return spec["mode"] == ft.ThemeMode.DARK
             return True
 
-        def set_filter(value: str):
+        def apply_filter(value: str) -> None:
             mode_filter["value"] = value
             theme_list.controls = [theme_row(k, v) for k, v in THEMES.items() if matches_filter(v)]
             filter_bar.content = build_segmented()
             filter_bar.update()
             theme_list.update()
-            page.run_task(save_theme_mode, value)
+
+        def set_filter(value: str):
+            apply_filter(value)
+            page.run_task(save_theme_mode, value, api.user_id)
 
         async def restore_filter():
-            saved = await load_theme_mode()
+            saved = await load_theme_mode(api.user_id)
             if saved != mode_filter["value"]:
-                set_filter(saved)
+                apply_filter(saved)
 
         def segment(value: str, icon: str | None, label: str) -> ft.Control:
             active = mode_filter["value"] == value

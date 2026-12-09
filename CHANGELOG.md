@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The theme picker's filter and a title's comments or reviews tab are remembered for each account, not shared by everyone on the device
 - A profile whose account is suspended while you scroll its library or press Follow ends on the calm notice instead of a retry or an error
 - Images, share cards, the update check and download, the live-update connection and the anti-abuse calls refuse a plain-http address in a built copy, as the API already did
 - The window's size and position are saved once a move or resize has settled, and written again when the window closes

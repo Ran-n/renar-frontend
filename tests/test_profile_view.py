@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.866443
-Revised: 2026/12/08 23:53:51.057941
+Revised: 2026/12/09 01:01:26.311530
 
 Unit tests for views/profile/profile_view.py.
 Tests the _count_col pure helper directly, and the full view-construction
@@ -1189,6 +1189,7 @@ class TestThemePickerRemembersItsFilter:
     @staticmethod
     def _open_picker(page):
         api = make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+        api.user_id = 7
         view = profile_view(page, api)
         tile = _find_tile(view, "Theme")
         tile.on_click(SimpleNamespace(control=tile))
@@ -1202,7 +1203,7 @@ class TestThemePickerRemembersItsFilter:
         filter_bar, _theme_list = self._open_picker(page)
         page.run_task.reset_mock()
         _filter_segment(filter_bar, "Dark").on_click(None)
-        page.run_task.assert_any_call(save_theme_mode, "dark")
+        page.run_task.assert_any_call(save_theme_mode, "dark", 7)
 
     def test_the_picker_opens_with_the_saved_filter(self, monkeypatch):
         monkeypatch.setattr(ft.Control, "update", lambda self, *a, **k: None)
@@ -1218,16 +1219,33 @@ class TestThemePickerRemembersItsFilter:
 
     def test_a_saved_value_that_is_not_a_filter_opens_with_all(self):
         with patch.object(ft, "SharedPreferences", return_value=MagicMock(get=AsyncMock(return_value="sepia"))):
-            assert asyncio.run(load_theme_mode()) == "all"
+            assert asyncio.run(load_theme_mode(None)) == "all"
 
     def test_an_unreadable_preference_opens_with_all_and_is_logged(self, caplog):
         store = MagicMock(get=AsyncMock(side_effect=OSError("disk")))
         with patch.object(ft, "SharedPreferences", return_value=store):
-            assert asyncio.run(load_theme_mode()) == "all"
+            assert asyncio.run(load_theme_mode(None)) == "all"
         assert "could not read the theme picker filter" in caplog.text
 
     def test_a_failed_save_is_logged(self, caplog):
         store = MagicMock(set=AsyncMock(side_effect=OSError("disk")))
         with patch.object(ft, "SharedPreferences", return_value=store):
-            asyncio.run(save_theme_mode("light"))
+            asyncio.run(save_theme_mode("light", None))
         assert "could not save the theme picker filter" in caplog.text
+
+
+class TestThemePickerFilterIsPerAccount:
+    def test_each_account_has_its_own_saved_filter(self):
+        from views.profile.profile_view import _theme_mode_key
+
+        assert _theme_mode_key(7) == "renar.theme_picker.mode.7"
+        assert _theme_mode_key(8) != _theme_mode_key(7)
+        assert _theme_mode_key(None) == "renar.theme_picker.mode"
+
+    def test_saving_and_loading_use_the_accounts_key(self):
+        store = MagicMock(get=AsyncMock(return_value="dark"), set=AsyncMock())
+        with patch.object(ft, "SharedPreferences", return_value=store):
+            asyncio.run(save_theme_mode("light", 7))
+            assert asyncio.run(load_theme_mode(7)) == "dark"
+        store.set.assert_awaited_once_with("renar.theme_picker.mode.7", "light")
+        store.get.assert_awaited_once_with("renar.theme_picker.mode.7")

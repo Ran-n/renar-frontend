@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:10:31.365310
-Revised: 2026/12/08 23:53:51.136065
+Revised: 2026/12/09 01:01:26.369496
 
 Unit tests for views/title/title_view.py — covers view construction (route,
 appbar, fav_button visibility), load() API wiring for both tracked and untracked
@@ -3531,11 +3531,11 @@ def _restore_coroutine(page):
 
 class TestTitleActivityTabMemory:
     def test_choosing_reviews_saves_the_tab(self):
-        view, page, _ = build_film_view()
+        view, page, api = build_film_view()
         tabs = _activity_tabs(_body(view))
         page.run_task.reset_mock()
         tabs.on_change(SimpleNamespace(control=SimpleNamespace(selected_index=1)))
-        page.run_task.assert_any_call(save_activity_tab, 1)
+        page.run_task.assert_any_call(save_activity_tab, 1, api.user_id)
 
     def test_the_saved_reviews_tab_is_selected_when_the_title_opens(self):
         view, page, _ = build_film_view()
@@ -3556,12 +3556,21 @@ class TestTitleActivityTabMemory:
         tabs = _activity_tabs(_body(view))
         store = MagicMock(get=AsyncMock(side_effect=OSError("disk")))
         with patch.object(ft, "SharedPreferences", return_value=store):
-            assert asyncio.run(load_activity_tab()) is None
+            assert asyncio.run(load_activity_tab(None)) is None
         assert "could not read the saved comments or reviews tab" in caplog.text
         assert tabs.selected_index == 0
 
     def test_a_failed_save_is_logged(self, caplog):
         store = MagicMock(set=AsyncMock(side_effect=OSError("disk")))
         with patch.object(ft, "SharedPreferences", return_value=store):
-            asyncio.run(save_activity_tab(1))
+            asyncio.run(save_activity_tab(1, None))
         assert "could not save the comments or reviews tab" in caplog.text
+
+
+class TestTitleActivityTabIsPerAccountAndLateRestoreDoesNotOverwriteATap:
+    def test_each_account_has_its_own_saved_tab(self):
+        from views.title.title_view import _activity_tab_key
+
+        assert _activity_tab_key(7) == "renar.title.activity_tab.7"
+        assert _activity_tab_key(8) != _activity_tab_key(7)
+        assert _activity_tab_key(None) == "renar.title.activity_tab"

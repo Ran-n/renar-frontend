@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/11/25 10:53:00.750308
+Revised: 2026/12/11 14:14:26.761324
 
 Unit tests for views/title/image_pickers.py — covers the three picker
 openers (poster, backdrop, episode still) and the _encode_image helper.
@@ -43,13 +43,13 @@ def make_item(**overrides) -> dict:
     base = {
         "id": 1,
         "media_type": "film",
-        "tmdb_id": 101,
+        "title_id": 101,
         "poster_url": None,
         "backdrop_url": None,
         "custom_poster_url": None,
         "custom_backdrop_url": None,
-        "custom_poster_source_url": None,
-        "custom_backdrop_source_url": None,
+        "custom_poster_artwork_id": None,
+        "custom_backdrop_artwork_id": None,
     }
     base.update(overrides)
     return base
@@ -76,14 +76,14 @@ class TestOpenPosterPicker:
             open_poster_picker(page, api, item, on_changed)
             mock_picker.assert_called_once()
 
-    def test_no_tmdb_alternates_when_no_tmdb_id(self):
+    def test_no_catalog_alternates_when_no_title_id(self):
         page = fake_page()
         api = MagicMock(spec=ApiClient)
-        item = make_item(tmdb_id=None)
+        item = make_item(title_id=None)
         with patch("views.title.image_pickers.open_alternate_image_picker") as mock_picker:
             open_poster_picker(page, api, item, MagicMock())
             _, kwargs = mock_picker.call_args
-            assert kwargs["tmdb_alternates"] is None
+            assert kwargs["alternates"] is None
 
     def test_no_clear_custom_when_no_custom_poster(self):
         page = fake_page()
@@ -112,14 +112,14 @@ class TestOpenBackdropPicker:
             open_backdrop_picker(page, api, make_item(), MagicMock())
             mock_picker.assert_called_once()
 
-    def test_no_tmdb_alternates_when_no_tmdb_id(self):
+    def test_no_catalog_alternates_when_no_title_id(self):
         page = fake_page()
         api = MagicMock(spec=ApiClient)
-        item = make_item(tmdb_id=None)
+        item = make_item(title_id=None)
         with patch("views.title.image_pickers.open_alternate_image_picker") as mock_picker:
             open_backdrop_picker(page, api, item, MagicMock())
             _, kwargs = mock_picker.call_args
-            assert kwargs["tmdb_alternates"] is None
+            assert kwargs["alternates"] is None
 
     def test_no_clear_custom_when_no_custom_backdrop(self):
         page = fake_page()
@@ -145,14 +145,14 @@ class TestOpenEpisodeStillPicker:
         page = fake_page()
         api = MagicMock(spec=ApiClient)
         with patch("views.title.image_pickers.open_alternate_image_picker") as mock_picker:
-            open_episode_still_picker(page, api, 1, 101, 1, 1, None, None, None, MagicMock())
+            open_episode_still_picker(page, api, 1, 101, 1, 1, None, None, MagicMock())
             mock_picker.assert_called_once()
 
     def test_no_clear_custom_when_no_custom_still(self):
         page = fake_page()
         api = MagicMock(spec=ApiClient)
         with patch("views.title.image_pickers.open_alternate_image_picker") as mock_picker:
-            open_episode_still_picker(page, api, 1, 101, 1, 1, None, None, None, MagicMock())
+            open_episode_still_picker(page, api, 1, 101, 1, 1, None, None, MagicMock())
             _, kwargs = mock_picker.call_args
             assert kwargs["clear_custom"] is None
 
@@ -160,8 +160,6 @@ class TestOpenEpisodeStillPicker:
         page = fake_page()
         api = MagicMock(spec=ApiClient)
         with patch("views.title.image_pickers.open_alternate_image_picker") as mock_picker:
-            open_episode_still_picker(
-                page, api, 1, 101, 1, 1, "http://custom.jpg", "http://source.jpg", None, MagicMock()
-            )
+            open_episode_still_picker(page, api, 1, 101, 1, 1, "http://custom.jpg", "artwork-1", MagicMock())
             _, kwargs = mock_picker.call_args
             assert kwargs["clear_custom"] is not None

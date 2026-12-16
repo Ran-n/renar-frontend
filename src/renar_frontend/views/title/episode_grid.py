@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.680778
-Revised: 2026/12/07 17:22:57.054660
+Revised: 2026/12/11 14:14:25.782497
 
 Gathers a whole show's episode grades for the episode-grade share card
 (share_grid_card.build_episode_grid_card), from the source the user picked at
@@ -42,7 +42,7 @@ def grades_grid(
 def load_episode_grid(
     api: ApiClient,
     *,
-    tmdb_id: int,
+    title_id: int,
     item_id: int | None,
     season_numbers: list[int],
     source: str,
@@ -53,7 +53,7 @@ def load_episode_grid(
     thread. Raises whatever the API raises: a grid with a season silently
     missing would misrepresent the show, so a failed fetch fails the card."""
     with ThreadPoolExecutor(max_workers=_MAX_PARALLEL) as pool:
-        futures = [pool.submit(api.tmdb_season, tmdb_id, number, lang) for number in season_numbers]
+        futures = [pool.submit(api.catalog_season, title_id, number, lang) for number in season_numbers]
         season_episodes = [(number, fut.result() or []) for number, fut in zip(season_numbers, futures, strict=True)]
     if source == SOURCE_TMDB:
         grades = {
@@ -62,7 +62,7 @@ def load_episode_grid(
             for ep in episodes
         }
     elif source == SOURCE_RENAR:
-        grades = {(r["season"], r["episode"]): r["average"] for r in api.show_episode_ratings(tmdb_id)}
+        grades = {(r["season"], r["episode"]): r["average"] for r in api.show_episode_ratings(title_id)}
     elif source == SOURCE_OWN:
         if item_id is None:
             raise ValueError("own grades need a library entry")

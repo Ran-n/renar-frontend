@@ -1,0 +1,26 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/13 07:47:06.937159
+#+ Revised: 	2026/12/13 07:47:06.937159
+# ------------------------------------------------------------------------------
+
+# Local Flet service extension: sets the Android system splash's style (Android 13+ `setSplashScreenTheme`), so the
+# first frame of a cold start paints the chosen theme's background (TODO 60). Same packaging as ../flet_apk_installer:
+# a Python distribution whose wheel carries the Dart and Android side in site-packages/flutter/<name>/, where
+# `flet build` registers it.
+[project]
+name = "flet-splash-theme"
+version = "0.1.0"
+description = "Flet service that sets the Android system splash's style to the chosen theme."
+requires-python = ">=3.10"
+dependencies = ["flet>=0.85"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/flet_splash_theme"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/flutter/flet_splash_theme" = "flutter/flet_splash_theme"

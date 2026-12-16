@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:14:21.401999
-Revised: 2026/12/07 16:22:44.149622
+Revised: 2026/12/15 19:09:09.105900
 
 Contract test: every request ApiClient can issue must be a route the live
 backend actually documents in its own OpenAPI schema, under the same HTTP
@@ -18,7 +18,7 @@ anything other than a bare variable name is skipped rather than guessed at
 (see _render_path).
 
 test_documented_response_schemas_match_reality (plus its `_batch_two` and
-`_tmdb` siblings) exercises the endpoints that actually declare
+`_catalog` sibling) exercises the endpoints that actually declare
 response_model= in the FastAPI decorator (the only ones with a real response
 schema in app.openapi()) — fetches the OpenAPI schema, calls each endpoint
 against a live backend, and jsonschema-validates the real response body
@@ -265,7 +265,7 @@ def test_documented_response_schemas_match_reality(live_backend):  # noqa: PLR09
         f"{live_backend}/comments",
         json={
             "media_type": "film",
-            "tmdb_id": None,
+            "title_id": None,
             "title": "Contract Schema Test Film",
             "text": "Contract test comment.",
         },
@@ -338,7 +338,7 @@ def test_documented_response_schemas_match_reality(live_backend):  # noqa: PLR09
 
 
 # Size reason: over the limits until BACKLOG B63 splits it.
-def test_documented_response_schemas_match_reality_batch_two(live_backend):  # noqa: PLR0914, PLR0915 until BACKLOG B63 splits it
+def test_documented_response_schemas_match_reality_batch_two(live_backend_fake_catalog):  # noqa: PLR0914, PLR0915 until BACKLOG B63 splits it
     """Second probe batch, grown 2026-09-05 from 19 to ~60 endpoints — split
     into its own test (rather than extending the one above further) to keep
     each function's linear setup-order reasoning manageable. Covers every
@@ -372,6 +372,7 @@ def test_documented_response_schemas_match_reality_batch_two(live_backend):  # n
     renar-backend's `_test_server.py`, mirroring `_set_premium`'s shortcut for
     the still-unbuilt payment processor.
     """
+    live_backend = live_backend_fake_catalog  # the episode ratings need a real series from the catalog
     openapi = httpx.get(f"{live_backend}/openapi.json", timeout=10).json()
 
     # --- unauthenticated: root + health ---
@@ -554,7 +555,7 @@ def test_documented_response_schemas_match_reality_batch_two(live_backend):  # n
     # --- POST /media/ratings/batch ---
     r = httpx.post(
         f"{live_backend}/media/ratings/batch",
-        json={"media_type": "film", "tmdb_ids": [27205]},
+        json={"media_type": "film", "title_ids": [27205]},
         headers=headers,
         timeout=10,
     )
@@ -579,7 +580,11 @@ def test_documented_response_schemas_match_reality_batch_two(live_backend):  # n
     # --- GET /media/episode-ratings ---
     r = httpx.get(
         f"{live_backend}/media/episode-ratings",
-        params={"tmdb_id": 1, "season": 1, "episode": 1},
+        params={
+            "title_id": _catalog_title(live_backend, headers, "Larkhollow", kind="series")["id"],
+            "season": 1,
+            "episode": 1,
+        },
         headers=headers,
         timeout=10,
     )
@@ -677,7 +682,7 @@ def test_documented_response_schemas_match_reality_batch_two(live_backend):  # n
 
     r = httpx.post(
         f"{live_backend}/media/reviews",
-        params={"media_type": "film", "tmdb_id": 27205, "title": "Inception"},
+        params=_title_params(_catalog_title(live_backend, reviewer_headers, "Pride", kind="film"), "film"),
         json={"text": "A technically masterful film.", "rating": 90},
         headers=reviewer_headers,
         timeout=10,
@@ -697,28 +702,26 @@ def test_documented_response_schemas_match_reality_batch_two(live_backend):  # n
 
 
 # ---------------------------------------------------------------------------
-# TMDB-proxy response-schema contract test — needs a real TMDB_API_KEY, so
-# it's isolated in its own function against `live_backend_with_tmdb` (a
-# separate backend instance — see conftest.py) rather than folded into the
-# two functions above, which stay fully offline.
+# Catalog response-schema contract tests run against `live_backend_fake_catalog` (the fixed
+# answers of renar-backend's _test_tmdb.py, no TMDB call) rather than folded into the two
+# functions above, which stay on the plain offline backend.
 # ---------------------------------------------------------------------------
 
 
 # Size reason: over the limits until BACKLOG B63 splits it.
-def test_documented_response_schemas_match_reality_tmdb(live_backend_with_tmdb):  # noqa: PLR0915 until BACKLOG B63 splits it
-    """Every `response_model`-declared endpoint under `/tmdb/*`
-    (`routers/tmdb.py`), closing the gap the two offline batches above
-    explicitly left open. Uses known-good TMDB ids stable enough for a
-    schema check (not a content check): 27205 "Inception" (film) and 1396
-    "Breaking Bad" (tv_show, for the TV-only season/episode-still routes).
-    `GET /tmdb/image/{size}/{filename}` is skipped — it's a passthrough
-    image cache with no `response_model` (returns a raw `Response`), so
-    there's no JSON schema to validate against.
+def test_documented_response_schemas_match_reality_catalog(live_backend_fake_catalog):  # noqa: PLR0915 until BACKLOG B63 splits it
+    """Every `response_model`-declared endpoint under `/catalog/*` (TODO 78's
+    routers), closing the gap the two offline batches above explicitly left
+    open. A Renar title id is only known from the catalog's own answers, so
+    each title is found by search first: "Pride" (the fixed film) and
+    "Larkhollow" (the fixed series, for the season and episode-still routes). Schema check, not
+    a content check. The picture routes (`/images/*`) answer raw bytes with no
+    `response_model`, so there is no JSON schema to validate for them.
     """
-    live_backend = live_backend_with_tmdb
+    live_backend = live_backend_fake_catalog
     openapi = httpx.get(f"{live_backend}/openapi.json", timeout=10).json()
 
-    username = f"ctesttmdb_{uuid.uuid4().hex[:10]}"
+    username = f"ctestcatalog_{uuid.uuid4().hex[:10]}"
     r = httpx.post(
         f"{live_backend}/auth/register",
         json={
@@ -735,58 +738,37 @@ def test_documented_response_schemas_match_reality_tmdb(live_backend_with_tmdb):
     assert r.status_code == 200, f"login: {r.text}"
     headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
 
-    r = httpx.get(
-        f"{live_backend}/tmdb/search", params={"query": "Inception", "media_type": "film"}, headers=headers, timeout=15
+    def get(path: str, params: dict | None = None):
+        r = httpx.get(f"{live_backend}{path}", params=params, headers=headers, timeout=15)
+        assert r.status_code == 200, f"{path}: {r.text}"
+        return r.json()
+
+    def check(template: str, path: str, body) -> None:
+        _assert_valid(openapi, template, "GET", 200, body)
+
+    films = get("/catalog/search", {"q": "Pride", "type": "film"})
+    series = get("/catalog/search", {"q": "Larkhollow", "type": "series"})
+    film_id, series_id = films[0]["id"], series[0]["id"]
+    check("/catalog/search", "/catalog/search", films)
+    check("/catalog/trending", "/catalog/trending", get("/catalog/trending", {"type": "film"}))
+    check("/catalog/popular", "/catalog/popular", get("/catalog/popular", {"type": "series"}))
+    check("/catalog/{title_id}", f"/catalog/{film_id}", get(f"/catalog/{film_id}"))
+    check("/catalog/{title_id}/credits", f"/catalog/{film_id}/credits", get(f"/catalog/{film_id}/credits"))
+    check(
+        "/catalog/{title_id}/artwork",
+        f"/catalog/{film_id}/artwork",
+        get(f"/catalog/{film_id}/artwork", {"kind": "poster"}),
     )
-    assert r.status_code == 200, f"tmdb/search: {r.text}"
-    _assert_valid(openapi, "/tmdb/search", "GET", 200, r.json())
-
-    r = httpx.get(f"{live_backend}/tmdb/trending", params={"media_type": "film"}, headers=headers, timeout=15)
-    assert r.status_code == 200, f"tmdb/trending: {r.text}"
-    _assert_valid(openapi, "/tmdb/trending", "GET", 200, r.json())
-
-    r = httpx.get(f"{live_backend}/tmdb/popular", params={"media_type": "tv_show"}, headers=headers, timeout=15)
-    assert r.status_code == 200, f"tmdb/popular: {r.text}"
-    _assert_valid(openapi, "/tmdb/popular", "GET", 200, r.json())
-
-    r = httpx.get(
-        f"{live_backend}/tmdb/details", params={"media_type": "film", "tmdb_id": 27205}, headers=headers, timeout=15
+    check(
+        "/catalog/{title_id}/seasons/{season}",
+        f"/catalog/{series_id}/seasons/1",
+        get(f"/catalog/{series_id}/seasons/1"),
     )
-    assert r.status_code == 200, f"tmdb/details: {r.text}"
-    _assert_valid(openapi, "/tmdb/details", "GET", 200, r.json())
-
-    r = httpx.get(
-        f"{live_backend}/tmdb/posters", params={"media_type": "film", "tmdb_id": 27205}, headers=headers, timeout=15
+    check(
+        "/catalog/{title_id}/seasons/{season}/episodes/{episode}/stills",
+        f"/catalog/{series_id}/seasons/1/episodes/1/stills",
+        get(f"/catalog/{series_id}/seasons/1/episodes/1/stills"),
     )
-    assert r.status_code == 200, f"tmdb/posters: {r.text}"
-    _assert_valid(openapi, "/tmdb/posters", "GET", 200, r.json())
-
-    r = httpx.get(
-        f"{live_backend}/tmdb/backdrops", params={"media_type": "film", "tmdb_id": 27205}, headers=headers, timeout=15
-    )
-    assert r.status_code == 200, f"tmdb/backdrops: {r.text}"
-    _assert_valid(openapi, "/tmdb/backdrops", "GET", 200, r.json())
-
-    r = httpx.get(
-        f"{live_backend}/tmdb/episode-stills",
-        params={"tmdb_id": 1396, "season": 1, "episode": 1},
-        headers=headers,
-        timeout=15,
-    )
-    assert r.status_code == 200, f"tmdb/episode-stills: {r.text}"
-    _assert_valid(openapi, "/tmdb/episode-stills", "GET", 200, r.json())
-
-    r = httpx.get(
-        f"{live_backend}/tmdb/credits", params={"media_type": "film", "tmdb_id": 27205}, headers=headers, timeout=15
-    )
-    assert r.status_code == 200, f"tmdb/credits: {r.text}"
-    _assert_valid(openapi, "/tmdb/credits", "GET", 200, r.json())
-
-    r = httpx.get(
-        f"{live_backend}/tmdb/season", params={"tmdb_id": 1396, "season_number": 1}, headers=headers, timeout=15
-    )
-    assert r.status_code == 200, f"tmdb/season: {r.text}"
-    _assert_valid(openapi, "/tmdb/season", "GET", 200, r.json())
 
 
 def test_admin_app_release_upload_contract(live_backend, tmp_path, monkeypatch):  # noqa: PLR0915 until BACKLOG B63 splits it
@@ -802,7 +784,7 @@ def test_admin_app_release_upload_contract(live_backend, tmp_path, monkeypatch):
     apk_dir = tmp_path / "build" / "apk"
     apk_dir.mkdir(parents=True)
     for abi in ("arm64-v8a", "armeabi-v7a", "x86_64"):
-        (apk_dir / f"renar-frontend-{abi}.apk").write_bytes(b"PK\x03\x04contract-" + abi.encode())
+        (apk_dir / f"renar-0.0.1-{abi}.apk").write_bytes(b"PK\x03\x04contract-" + abi.encode())
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.0.1"\n', encoding="utf-8")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("RENAR_BUILD_API_URL", live_backend)
@@ -837,6 +819,19 @@ def test_admin_app_release_upload_contract(live_backend, tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
+def _catalog_title(live_backend: str, headers: dict, query: str, *, kind: str) -> dict:
+    """The first `kind` ("film"/"series") the test server's catalog finds for `query`:
+    routes take Renar title ids, so a test can't hard-code a supplier's id."""
+    r = httpx.get(f"{live_backend}/catalog/search", params={"q": query, "type": kind}, headers=headers, timeout=15)
+    assert r.status_code == 200 and r.json(), f"catalog search {query!r}: {r.text}"
+    return r.json()[0]
+
+
+def _title_params(found: dict, media_type: str) -> dict:
+    """The query a title-scoped route (reviews, ratings) takes for a catalog result."""
+    return {"media_type": media_type, "title_id": found["id"], "title": found["title"]}
+
+
 def _register_account(live_backend: str, prefix: str, *, reviewer: bool = False) -> tuple[int, dict]:
     """Register + confirm + log in a fresh account; returns (user id, auth headers)."""
     username = f"{prefix}_{uuid.uuid4().hex[:10]}"
@@ -861,10 +856,11 @@ def _register_account(live_backend: str, prefix: str, *, reviewer: bool = False)
 
 
 # Size reason: over the limits until BACKLOG B63 splits it.
-def test_block_and_report_contract(live_backend):  # noqa: PLR0915 until BACKLOG B63 splits it
+def test_block_and_report_contract(live_backend_fake_catalog):  # noqa: PLR0915 until BACKLOG B63 splits it
     """`GET /users/blocked` matches its schema, and `reported_by_me` is a
     real, documented field on ReviewOut and PublicUserOut that follows the
     report endpoints (the frontend's report toggle reads it)."""
+    live_backend = live_backend_fake_catalog  # the review needs a real film from the catalog
     openapi = httpx.get(f"{live_backend}/openapi.json", timeout=10).json()
     schemas = openapi["components"]["schemas"]
     assert "reported_by_me" in schemas["ReviewOut"]["properties"]
@@ -872,7 +868,7 @@ def test_block_and_report_contract(live_backend):  # noqa: PLR0915 until BACKLOG
 
     _, headers = _register_account(live_backend, "ctblk")
     other_id, other_headers = _register_account(live_backend, "ctblk2", reviewer=True)
-    film = {"media_type": "film", "tmdb_id": 603, "title": "The Matrix"}
+    film = _title_params(_catalog_title(live_backend, headers, "Pride", kind="film"), "film")
 
     r = httpx.post(
         f"{live_backend}/media/reviews",
@@ -890,7 +886,7 @@ def test_block_and_report_contract(live_backend):  # noqa: PLR0915 until BACKLOG
     r = httpx.get(f"{live_backend}/media/reviews", params=film, headers=headers, timeout=10)
     assert r.status_code == 200, f"list reviews: {r.text}"
     _assert_valid(openapi, "/media/reviews", "GET", 200, r.json())
-    assert r.json()[0]["reported_by_me"] is True
+    assert [rv["reported_by_me"] for rv in r.json() if rv["id"] == review_id] == [True]
     r = httpx.delete(f"{live_backend}/media/reviews/{review_id}/report", headers=headers, timeout=10)
     assert r.status_code == 204, f"unreport review: {r.text}"
 
@@ -918,7 +914,11 @@ def test_block_and_report_contract(live_backend):  # noqa: PLR0915 until BACKLOG
     assert [u["id"] for u in r.json()] == [other_id]
 
     # the block hides the review and the profile, and unblocking brings them back
-    assert httpx.get(f"{live_backend}/media/reviews", params=film, headers=headers, timeout=10).json() == []
+    # (other contract tests may review the same catalog film: look only at this author's)
+    assert other_id not in {
+        rv["user_id"]
+        for rv in httpx.get(f"{live_backend}/media/reviews", params=film, headers=headers, timeout=10).json()
+    }
     assert httpx.get(f"{live_backend}/users/{other_id}", headers=headers, timeout=10).status_code == 404
     r = httpx.delete(f"{live_backend}/users/{other_id}/block", headers=headers, timeout=10)
     assert r.status_code == 204, f"unblock: {r.text}"
@@ -1059,10 +1059,10 @@ def test_watch_place_contract(live_backend):
     assert r.status_code == 502, f"services without TMDB: {r.status_code} {r.text}"
 
 
-def test_streaming_place_contract(live_backend_with_tmdb):
+def test_streaming_place_contract(live_backend_fake_catalog):
     """Item 53 with TMDB: the services list matches its schema, and a service
     from it can be set as an episode's place and comes back."""
-    base = live_backend_with_tmdb
+    base = live_backend_fake_catalog
     openapi = httpx.get(f"{base}/openapi.json", timeout=10).json()
     _, headers = _register_account(base, "ctstream")
     r = httpx.get(f"{base}/streaming/providers", headers=headers, timeout=30)

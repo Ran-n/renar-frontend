@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:02.401865
-Revised: 2026/11/30 08:44:11.642729
+Revised: 2026/12/14 18:36:26.451734
 
 Unit tests for views/title/reviews_widget.py — composer visibility gated on
 can_review, own-review edit/delete menu, and non-owner read-only rendering.
@@ -19,7 +19,7 @@ from tests_support_dialogs import add_dialogs
 
 import share_comment_layout
 from api_client import ApiClient, ApiError
-from views.title.reviews_widget import build_reviews
+from views.title.reviews_widget import _take_typed_rating, build_reviews
 
 
 def fake_page() -> SimpleNamespace:
@@ -336,7 +336,7 @@ class TestReactions:
         section, api, notify, _page = build([make_review(id=42)])
         api.like_review.side_effect = ApiError(404, "Not found")
         actions_row(section).controls[0].on_click(None)
-        notify.assert_called_once_with("Not found", error=True)
+        notify.assert_called_once_with("That was deleted meanwhile.", error=True)
         assert actions_row(section).controls[0].tooltip == "Like"
 
 
@@ -459,6 +459,19 @@ class TestBlockAuthor:
         api.block_user.side_effect = ApiError(404, "User not found")
         social.menu_item(tile_menu(section), "Block author").on_click(None)
         social.alert_dialogs(page)[0].actions[1].on_click(None)
-        assert social.snackbar_texts(page) == ["User not found"]
+        assert social.snackbar_texts(page) == ["That was deleted meanwhile."]
         assert api.reviews.call_count == 1
         assert isinstance(tile_menu(section), ft.PopupMenuButton)
+
+
+class TestTypedRatingOfAReview:
+    def test_a_typed_zero_is_saved_as_one_and_the_field_shows_it(self):
+        field, state = ft.TextField(value="0"), {"rating": 70}
+        assert _take_typed_rating([field], state, MagicMock()) is True
+        assert (state["rating"], field.value) == (1, "1")
+
+    def test_a_blank_field_refuses_and_keeps_the_old_rating(self):
+        refuse, state = MagicMock(), {"rating": 70}
+        assert _take_typed_rating([ft.TextField(value="")], state, refuse) is False
+        refuse.assert_called_once()
+        assert state["rating"] == 70

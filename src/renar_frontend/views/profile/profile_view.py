@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/12/09 01:01:42.574676
+Revised: 2026/12/15 18:48:24.458883
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -15,9 +15,17 @@ import flet as ft
 import flet_secure_storage as fss
 
 import app_update
-from api_client import ApiClient, ApiError, frontend_version, log_api_failure, submit_all
+from api_client import ApiClient, ApiError, frontend_version, log_api_failure, log_unread_failures, submit_all
 from api_params import ProfileUpdate
-from branding import display_user, premium_icon, profile_header_stack, tappable_avatar, username_controls
+from branding import (
+    display_user,
+    header_backdrop,
+    premium_icon,
+    profile_header_stack,
+    tappable_avatar,
+    username_controls,
+)
+from branding.text_colors import text_error, text_primary
 from branding.themes import (
     DEFAULT_EPISODE_LABEL_STYLE,
     DEFAULT_PROGRESS_STYLE,
@@ -27,10 +35,13 @@ from branding.themes import (
     apply_theme,
     format_episode_label,
     get_theme,
+    themed_view,
 )
 from i18n import LANGUAGES, TitleNames, apply_lang, flag_image, get_lang, set_title_names, tr
 from media_labels import format_moment_day
+from session_keys import TOKEN_KEY
 from share_prefs import RatingChoice, load_share_rating_choice, save_share_rating_choice
+from views.auth.authenticator_code import code_field, typed_code
 from views.auth.current_account import open_confirm_email, refresh_account
 from views.library.page_size import (
     DEFAULT_PAGE_SIZE,
@@ -39,6 +50,7 @@ from views.library.page_size import (
     load_page_size,
     save_page_size,
 )
+from views.load_failure import failure_with_retry
 from views.nav import build_navbar
 from views.profile.about_rows import (
     AUTHOR_EMAIL,
@@ -53,8 +65,10 @@ from views.profile.about_rows import (
 from views.profile.app_update_tile import app_version_tile
 from views.profile.blocked_users_view import BLOCKED_USERS_ICON
 from views.profile.blocked_users_view import ROUTE as BLOCKED_USERS_ROUTE
+from views.single_action import SingleAction
 from views.stats.stats_shared import format_watch_time
 from views.ui import (
+    api_error_message,
     close_dialog,
     handle_401,
     home_button,
@@ -65,11 +79,21 @@ from views.ui import (
     set_field_error,
     sync_own_settings,
 )
+from views.update_desktop import desktop_update_controls
 
 _log = logging.getLogger(__name__)
 
 _THEME_MODE_KEY = "renar.theme_picker.mode"
 _THEME_MODES = ("all", "light", "dark")
+
+
+def _deletion_subtitle(days_left: int | None, _) -> str:
+    """When a pending deletion takes effect, in words; `days_left` is None when the server doesn't say."""
+    if days_left is None or days_left <= 0:
+        return _("This account is scheduled for permanent deletion.")
+    if days_left == 1:
+        return _("This account will be permanently deleted in 1 day.")
+    return _("This account will be permanently deleted in {days} days.").format(days=days_left)
 
 
 def _theme_mode_key(user_id: int | None) -> str:
@@ -100,12 +124,12 @@ async def load_theme_mode(user_id: int | None) -> str:
 _WRONG_CURRENT_PASSWORD = "Current password is incorrect"
 
 
-def change_password(api: ApiClient, current: str, new: str) -> None:
+def change_password(api: ApiClient, current: str, new: str, *, code: str | None = None) -> None:
     """`api.change_password`, with a mistyped current password raised as a
     plain refusal: as a 401, `run_action` would take it for an expired session
-    and sign the user out."""
+    and sign the user out. ``code``: the authenticator's, when the account has one."""
     try:
-        api.change_password(current, new)
+        api.change_password(current, new, code=code)
     except ApiError as err:
         if err.status_code == 401 and err.detail == _WRONG_CURRENT_PASSWORD:
             raise ApiError(403, err.detail) from err
@@ -131,6 +155,8 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     notify = make_notifier(page)
     state = {"premium": False}
     view_ref: dict = {}  # filled once the View exists; see app_version_tile
+    # one theme save at a time for the whole screen: reopening the picker must not start a second one
+    theme_save = SingleAction(page, api, on_error=lambda msg: notify(msg, error=True))
 
     # main.py's router rebuilds this view from scratch every time the user
     # backs out of an option screen back onto /profile (deliberately, so data
@@ -265,16 +291,30 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         titles`) doesn't get its own `settings_changed` echo read as a
         remote change and reload this screen out from under itself."""
         sw = ft.Switch(value=value)
+        confirmed = {"value": value}  # the last value the server answered with; a failed toggle goes back to it
+        pending = {"value": value}  # the value of the toggle being saved; a refused toggle shows it, not the saved one
 
         def on_change(e):
             new_value = sw.value
+            if getattr(
+                sw, "_renar_busy", False
+            ):  # a toggle still saving: refused, the switch keeps the one being saved
+                sw.value = pending["value"]
+                notify(_("Still saving the last change."), error=True)
+                page.update()
+                return
+            pending["value"] = new_value
             result = {}
 
             def do_toggle():
                 result["user"] = on_toggle(new_value)
 
+            def confirm():
+                confirmed["value"] = new_value
+                sync_own_settings(page, result["user"])
+
             def revert(msg: str):
-                sw.value = not new_value
+                sw.value = confirmed["value"]
                 notify(msg, error=True)
                 page.update()
 
@@ -284,7 +324,8 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                 do_toggle,
                 on_error=revert,
                 unreachable_msg=_("Cannot reach server"),
-                on_success=lambda: sync_own_settings(page, result["user"]),
+                on_success=confirm,
+                busy_control=sw,
             )
 
         sw.on_change = on_change
@@ -300,7 +341,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             content=ft.Column(
                 [
                     ft.Container(
-                        content=ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY),
+                        content=ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=text_primary()),
                         padding=ft.Padding(left=16, top=8),
                     ),
                     *tiles,
@@ -345,14 +386,11 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                 sync_own_settings(page, result["user"])
                 page.run_task(apply_and_refresh)
 
-            run_action(
-                page,
-                api,
-                do_choose,
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=on_synced,
-            )
+            # one save at a time: a theme picked while the last pick still saves is refused, and the reader told
+            if theme_save.busy:
+                notify(_("Still saving the last change."), error=True)
+                return
+            theme_save.run(do_choose, on_success=on_synced)
 
         def unlock(e):
             close_dialog(page, dialog)
@@ -375,7 +413,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                         _("Default").upper(),
                         size=9,
                         weight=ft.FontWeight.W_600,
-                        color=ft.Colors.PRIMARY if selected else ft.Colors.ON_SURFACE_VARIANT,
+                        color=text_primary() if selected else ft.Colors.ON_SURFACE_VARIANT,
                     ),
                     padding=ft.Padding(left=5, right=5, top=1, bottom=1),
                     border_radius=5,
@@ -402,9 +440,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                             _(spec["label"]),
                             size=13,
                             weight=ft.FontWeight.W_600 if selected else None,
-                            color=(
-                                ft.Colors.PRIMARY if selected else (ft.Colors.ON_SURFACE_VARIANT if locked else None)
-                            ),
+                            color=(text_primary() if selected else (ft.Colors.ON_SURFACE_VARIANT if locked else None)),
                             expand=True,
                         ),
                         *([default_badge] if default_badge else []),
@@ -518,7 +554,12 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     def open_language_dialog(e):
         current = get_lang(page)
 
+        picked = {"done": False}
+
         async def choose(code: str):
+            if picked["done"]:
+                return  # a second tap before the dialog is gone: the first one already applies
+            picked["done"] = True
             close_dialog(page, dialog)
             if code != current:
                 await apply_lang(page, code, api.user_id)
@@ -553,7 +594,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                             name,
                             size=15,
                             weight=ft.FontWeight.W_600 if selected else None,
-                            color=ft.Colors.PRIMARY if selected else None,
+                            color=text_primary() if selected else None,
                             expand=True,
                         ),
                         ft.Icon(ft.Icons.CHECK, size=18, color=ft.Colors.PRIMARY) if selected else ft.Container(),
@@ -592,7 +633,9 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     def open_change_password(e):
         current_tf = ft.TextField(label=_("Current password"), password=True, can_reveal_password=True)
         new_tf = ft.TextField(label=_("New password (min 8 chars)"), password=True, can_reveal_password=True)
-        err_text = ft.Text(color=ft.Colors.ERROR, visible=False)
+        # an account with an authenticator proves it here too (renar-backend refuses the password alone)
+        code_tf = code_field(_("Authenticator code"), visible=state.get("authenticator", False))
+        err_text = ft.Text(color=text_error(), visible=False)
         save_btn = ft.IconButton(ft.Icons.CHECK, tooltip=_("Save"))
 
         def on_saved():
@@ -600,7 +643,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             # old one stops working the instant the password changes) —
             # persist it or a restart would try the dead one and force a
             # needless re-login.
-            page.run_task(fss.SecureStorage().set, "renar.token", api.token)
+            page.run_task(fss.SecureStorage().set, TOKEN_KEY, api.token)
             close_dialog(page, dialog)
             notify(_("Password changed"))
 
@@ -608,7 +651,9 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             run_action(
                 page,
                 api,
-                lambda: change_password(api, current_tf.value or "", new_tf.value or ""),
+                lambda: change_password(
+                    api, current_tf.value or "", new_tf.value or "", code=typed_code(code_tf) or None
+                ),
                 on_error=lambda msg: set_field_error(page, err_text, msg),
                 unreachable_msg=_("Cannot reach server"),
                 on_success=on_saved,
@@ -618,7 +663,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         save_btn.on_click = save
         dialog = ft.AlertDialog(
             title=ft.Text(_("Change password")),
-            content=ft.Column([current_tf, new_tf, err_text], tight=True, width=320),
+            content=ft.Column([current_tf, new_tf, code_tf, err_text], tight=True, width=320),
             actions=[
                 ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: close_dialog(page, dialog)),
                 save_btn,
@@ -631,10 +676,11 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     # Size reason: over the limits until BACKLOG B37 splits it.
     def fill(user, s, social, server):  # noqa: C901, PLR0915 until BACKLOG B37 splits it
         if user is None:
-            content.controls.append(ft.Text(_("Could not load profile"), color=ft.Colors.ERROR))
+            content.controls.append(failure_with_retry(page, _("Could not load profile"), retry))
             return
 
         state["premium"] = bool(user.get("is_premium"))
+        state["authenticator"] = bool(user.get("authenticator_enabled"))
         state["progress_style"] = (
             user.get("home_progress_style", DEFAULT_PROGRESS_STYLE) if state["premium"] else DEFAULT_PROGRESS_STYLE
         )
@@ -648,7 +694,15 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             [
                 tappable_avatar(shown, 44, api, lambda e: page.navigate("/edit-profile")),
                 ft.Row(
-                    username_controls(shown, size=22, weight=ft.FontWeight.BOLD, badge_size=18, _=_),
+                    username_controls(
+                        shown,
+                        page=page,
+                        size=22,
+                        weight=ft.FontWeight.BOLD,
+                        badge_size=18,
+                        _=_,
+                        on_image=bool(header_backdrop(shown, api)),
+                    ),
                     spacing=6,
                     alignment=ft.MainAxisAlignment.CENTER,
                 ),
@@ -659,12 +713,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         )
 
         def build_deletion_pending_banner() -> ft.Container:
-            days_left = user.get("deletion_grace_days_remaining")
-            subtitle = (
-                _("This account will be permanently deleted in {days} days.").format(days=days_left)
-                if days_left is not None
-                else _("This account is scheduled for permanent deletion.")
-            )
+            subtitle = _deletion_subtitle(user.get("deletion_grace_days_remaining"), _)
             cancel_btn = ft.TextButton(_("Cancel"))
 
             def do_cancel(e):
@@ -753,6 +802,12 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                 subtitle=_("Name, email and photo"),
             ),
             tile(ft.Icons.LOCK_OUTLINE, _("Change password"), open_change_password),
+            tile(
+                ft.Icons.SECURITY,
+                _("Security"),
+                lambda e: page.navigate("/security"),
+                subtitle=_("Ask for a code from an authenticator app when signing in"),
+            ),
             tile(
                 ft.Icons.PLAYLIST_PLAY,
                 _("My Lists"),
@@ -915,6 +970,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                         subtitle=_("Data sources, privacy policy and terms"),
                     ),
                     app_version_tile(page, view_ref, notify, _),
+                    *desktop_update_controls(page, notify, _),  # Settings › Updates on a desktop build
                     tile(
                         ft.Icons.DNS_OUTLINED,
                         _("Server version"),
@@ -931,7 +987,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                     tile(
                         ft.Icons.PERSON_OUTLINE,
                         AUTHOR_NAME,
-                        lambda e: open_url(page, author_mailto()),
+                        lambda e: open_url(page, author_mailto(), allow_mailto=True),
                         subtitle=AUTHOR_EMAIL,
                     ),
                     tile(
@@ -948,20 +1004,32 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                     tile(
                         ft.Icons.BUG_REPORT_OUTLINED,
                         _("Report a problem"),
-                        lambda e: open_url(page, problem_mailto(frontend_version())),
+                        lambda e: open_url(page, problem_mailto(frontend_version()), allow_mailto=True),
                     ),
                 ],
             ),
         ])
 
-    # Size reason: over the limits until BACKLOG B37 splits it.
+    def paint(data: tuple) -> None:
+        """Fill the screen from `data`. A failure while filling (a malformed
+        profile) shows the error with a retry instead of a blank screen."""
+        content.controls.clear()
+        try:
+            fill(*data)
+        except Exception as err:
+            content.controls = [failure_with_retry(page, api_error_message(err, _), retry)]
+        page.update()
+        restore_scroll()
+
+    def retry():
+        content.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
     def load():  # noqa: C901, PLR0912, PLR0915 until BACKLOG B37 splits it
         cached = api.cache_get("profile")
         if cached is not None:
-            content.controls.clear()
-            fill(*cached)  # paint the last-known profile instantly, then refresh below
-            page.update()
-            restore_scroll()
+            paint(cached)  # paint the last-known profile instantly, then refresh below
 
         user = s = social = server = None
         # stats, social counters and server info don't depend on /auth/me's
@@ -999,16 +1067,18 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             except Exception:
                 log_api_failure(_log, "could not load server info for profile")
 
-        if user is None and cached is not None:
-            return  # keep showing the stale-but-valid profile rather than an error
+        if user is None:
+            # the other answers are not shown, so nobody reads their futures: log what failed in them, once
+            log_unread_failures(_log, stats_future, server_future, social_future)
+            if cached is None:
+                paint((None, None, None, None))  # the error with a retry; a failed load is never cached
+            return  # with a cached profile, keep showing it rather than an error
         if not api.cache_set_changed("profile", (user, s, social, server)) and cached is not None:
             return  # unchanged data keeps the page already on screen
-        content.controls.clear()
-        fill(user, s, social, server)
-        page.update()
-        restore_scroll()
+        paint((user, s, social, server))
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/profile",
         appbar=ft.AppBar(leading=home_button(page, tooltip=_("Home")), title=ft.Text(_("Profile"))),
         navigation_bar=build_navbar(page, 4),

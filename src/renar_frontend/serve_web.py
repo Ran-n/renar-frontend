@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.653291
-Revised: 2026/12/07 17:22:55.179287
+Revised: 2026/12/14 18:21:15.657145
 
 Runs the frontend as a FastAPI/uvicorn web server directly, instead of
 `flet run --web` shelling out to the Flet CLI's own web-server subprocess.
@@ -36,8 +36,8 @@ _PACKAGE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(_PACKAGE_DIR))
 
 import async_logging  # noqa: E402 until BACKLOG B67 splits it
-from anti_abuse import AbuseGuardMiddleware  # noqa: E402 until BACKLOG B67 splits it
-from local_port import DEFAULT_PORT  # noqa: E402 until BACKLOG B67 splits it
+from anti_abuse import AbuseGuardMiddleware, load_shared_state  # noqa: E402 until BACKLOG B67 splits it
+from local_port import configured_port  # noqa: E402 until BACKLOG B67 splits it
 
 _log = logging.getLogger(__name__)
 
@@ -49,9 +49,8 @@ class CrossOriginIsolationMiddleware(BaseHTTPMiddleware):
     finishes booting — no console error, the loading spinner spins forever
     (caught driving this headlessly with Playwright for
     tests/integration/test_ui_e2e.py; the same silent hang would hit any
-    real browser tab). `credentialless` (not `require-corp`) so TMDB poster
-    images and the `/tmdb/image` proxy — third-party, no CORP header, no
-    credentials — keep loading unaffected."""
+    real browser tab). `credentialless` (not `require-corp`) so an image without a
+    CORP header, sent without credentials, keeps loading unaffected."""
 
     async def dispatch(self, request, call_next):
         response = await call_next(request)
@@ -68,10 +67,9 @@ DISCONNECTED_SESSION_SECONDS = 300
 
 def run() -> None:
     # deferred: main.py sets up logging/env/branding on import
-    import session_exit
-
     import branding
     import prewarm
+    import session_exit
     import web_disconnect
     from main import VIEW_MODULES
     from main import main as flet_main
@@ -80,7 +78,7 @@ def run() -> None:
     session_exit.track_page_tasks()  # a deleted session cancels the tasks it still runs (see session_exit)
     if not os.environ.get("FLET_SESSION_TIMEOUT"):  # empty, as .env.example ships it, counts as unset
         os.environ["FLET_SESSION_TIMEOUT"] = str(DISCONNECTED_SESSION_SECONDS)  # read by FletApp when it is made
-    port = int(os.environ.get("RENAR_FRONTEND_PORT", DEFAULT_PORT))
+    port = int(configured_port())
     host = os.environ.get("FLET_SERVER_IP", "0.0.0.0")
 
     app = ft.run(
@@ -102,7 +100,9 @@ def run() -> None:
         # locks up for good in FreeType's hinter (see design-decisions.md).
         web_renderer=ft.WebRenderer.CANVAS_KIT,
     )
-    app.add_middleware(AbuseGuardMiddleware)
+    # The backend's ban list is fetched here, before the server takes a request: the middleware is built on the
+    # event loop at the first request, and a slow or unreachable backend must not stall it (see anti_abuse).
+    app.add_middleware(AbuseGuardMiddleware, state=load_shared_state())
     app.add_middleware(CrossOriginIsolationMiddleware)
 
     # From the start, not once somebody opens the app: a web server has no

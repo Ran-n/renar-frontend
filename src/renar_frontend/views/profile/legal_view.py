@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/20 00:00:00.000000
-Revised: 2026/12/07 17:22:56.570953
+Revised: 2026/12/13 22:36:26.798230
 
 Legal view: third-party data attribution and links to our policies —
 split out of about_view.py so the brand story isn't sharing a screen
@@ -17,6 +17,8 @@ from pathlib import Path
 import flet as ft
 
 from api_client import ApiClient
+from branding.text_colors import text_primary
+from branding.themes import themed_view
 from i18n import get_lang, tr
 from views.ui import back_button, open_url
 
@@ -65,7 +67,7 @@ def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
                 [
                     ft.Column(
                         [
-                            ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY),
+                            ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=text_primary()),
                             ft.Text(subtitle, size=13, color=ft.Colors.ON_SURFACE_VARIANT),
                         ],
                         spacing=2,
@@ -91,7 +93,7 @@ def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
             content=ft.Row(
                 [
                     ft.Icon(icon, size=18, color=ft.Colors.PRIMARY),
-                    ft.Text(label, size=13, color=ft.Colors.PRIMARY, expand=True),
+                    ft.Text(label, size=13, color=text_primary(), expand=True),
                     ft.Icon(ft.Icons.OPEN_IN_NEW, size=16, color=ft.Colors.ON_SURFACE_VARIANT),
                 ],
                 spacing=8,
@@ -106,7 +108,7 @@ def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
         [
             card(
                 _("Content data"),
-                _("Where Renar's film & TV metadata comes from."),
+                _("Where Renar's film, TV and book data comes from."),
                 body(_("Renar uses The Movie Database (TMDB) to fetch posters, titles, and episode data.")),
                 ft.Row(
                     [
@@ -130,6 +132,8 @@ def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
                 body(_("TheTVDB is used as a fallback when TMDB has no match for a title.")),
+                body(_("Books, their editions and covers come from Open Library, run by the Internet Archive.")),
+                body(_("Which films and series are based on which books comes from Wikidata.")),
             ),
             card(
                 _("Policies"),
@@ -146,7 +150,8 @@ def legal_view(page: ft.Page, api: ApiClient) -> ft.View:
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
 
-    return ft.View(
+    return themed_view(
+        page,
         route="/legal",
         appbar=ft.AppBar(leading=back_button(page, "/profile"), title=ft.Text(_("Legal"))),
         controls=[content],

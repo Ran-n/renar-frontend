@@ -1,0 +1,29 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/11 14:40:00.000000
+#+ Revised: 	2026/12/11 14:40:00.000000
+# ------------------------------------------------------------------------------
+
+name: flet_barcode_scanner
+description: >
+  Flet service that reads a book's barcode with the camera (Renar's "Scan barcode").
+  Uses mobile_scanner on Android; reads EAN-13 codes only.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+  flutter: ">=3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Pinned by the generated app's own dependency_overrides to the Flet version the build uses.
+  flet: any
+  # BSD-3-Clause (github.com/juliansteenbakker/mobile_scanner, LICENSE). Version 7.5.0 as published on its
+  # repository's master branch; pub.dev was not reachable when this was pinned.
+  mobile_scanner: ^7.5.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

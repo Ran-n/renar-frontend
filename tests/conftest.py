@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:57.902260
-Revised: 2026/12/07 16:22:43.837021
+Revised: 2026/12/14 18:34:43.815620
 
 Shared test setup: the app uses flat imports (`from i18n import tr`) with
 src/renar_frontend on the path — mirror that here.
@@ -52,6 +52,12 @@ class OverlapProbe:
 @pytest.fixture
 def overlap() -> OverlapProbe:
     return OverlapProbe()
+
+
+@pytest.fixture
+def inline_lazy_commit(monkeypatch):
+    """Applies lazy-list rows at once: for fake pages with no event loop to run them on (use with usefixtures)."""
+    monkeypatch.setattr("views.lazy_list._commit", lambda pg, mutate: mutate())
 
 
 @pytest.fixture

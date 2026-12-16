@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.439340
-Revised: 2026/12/07 17:22:57.520334
+Revised: 2026/12/13 22:45:16.317806
 
 The dialog that lists one title's (or episode's) watch-throughs, shared by the
 rewatch history and the rating history: it opens at once with a spinner, loads
@@ -71,13 +71,19 @@ class WatchEventsDialog:
         scope = self._scope
         try:
             events = self._api.list_rewatch_events(scope.item_id, scope.season, scope.episode)
+            controls = self._rows(events)
         except Exception as err:
             log_api_failure(_log, "could not load watch events for %r", scope)
             if not (isinstance(err, ApiError) and handle_401(self._page, self._api, err)):
                 self._show([self._note(self.load_failed)])
             return
+        self._show(controls)
+
+    def _rows(self, events: list[dict]) -> list[ft.Control]:
+        """One row per shown event. Built inside `load`'s try: a row that cannot be drawn fails the whole list visibly
+        rather than leaving the spinner up."""
         shown = [event for event in events if self.shows(event)]
-        self._show([self.row(event) for event in shown] or [self._note(tr(self._page)("No rewatches yet"))])
+        return [self.row(event) for event in shown] or [self._note(tr(self._page)("No rewatches yet"))]
 
     def change(self, action: Callable[[], dict], failed: str) -> None:
         """Run `action` (answers the item's new summary), then reload. Ignored

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/02 22:47:34.963177
-Revised: 2026/12/07 16:22:46.204626
+Revised: 2026/12/10 08:57:28.868764
 
 Tests for branding/boot_look.py: the app records whether its first screen follows the OS, for the phone's boot screen
 to paint the same look before Python runs (0.27.2 painted the dark default before a light sign-in screen), and the
@@ -24,7 +24,6 @@ from branding.themes import (
     THEMES,
     Session,
     match_signed_out_theme,
-    signed_out_tonal,
 )
 
 
@@ -126,10 +125,10 @@ class TestMatchSignedOutThemeRecordsTheLook:
 
 
 class TestSignedOutBootLooks:
-    def test_each_brightness_paints_the_signed_out_surface(self):
+    def test_each_brightness_paints_its_gruvbox_background(self):
         looks = signed_out_boot_looks()
-        assert looks[True][0] == signed_out_tonal(True)
-        assert looks[False][0] == signed_out_tonal(False)
+        assert looks[True][0] == THEMES[SIGNED_OUT_LIGHT_THEME]["bgcolor"]
+        assert looks[False][0] == THEMES[DEFAULT_THEME]["bgcolor"]
 
     def test_each_brightness_uses_its_gruvbox_accent(self):
         looks = signed_out_boot_looks()

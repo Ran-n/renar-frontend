@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.232604
-Revised: 2026/11/25 09:42:55.621778
+Revised: 2026/12/14 01:30:31.920164
 
 One action at a time, for a control that must not submit twice.
 
@@ -30,19 +30,48 @@ class SingleAction:
         self._on_error = on_error
         self._running = False
 
+    @property
+    def busy(self) -> bool:
+        """True while a call runs, `on_success` included: a caller checks this before it moves its own control."""
+        return self._running
+
+    def claim(self) -> bool:
+        """Take the one slot for an async action that `run` can't wrap (a coroutine). False when it is taken.
+        Pair every True with `release()` in a `finally`."""
+        if self._running:
+            return False
+        self._running = True
+        return True
+
+    def release(self) -> None:
+        self._running = False
+
     def run(
         self,
         action: Callable[[], object],
         on_success: Callable[[], object],
         busy_control: ft.Control | None = None,
+        *,
+        on_error: Callable[[str], None] | None = None,
     ) -> None:
-        if self._running:
+        # run_action drops a call whose busy control is still busy, without calling back: taking the flag then would
+        # keep it for good
+        if self._running or getattr(busy_control, "_renar_busy", False):
             return
         self._running = True
 
+        def guarded_action() -> object:
+            # a call that raises is answered through on_error or handled (a 401 sends the user to sign in), and the
+            # latter calls neither callback: the flag is released here, before the exception goes on to run_action
+            try:
+                return action()
+            except BaseException:
+                self._running = False
+                raise
+
         def failed(message: str) -> None:
             self._running = False
-            self._on_error(message)
+            (on_error or self._on_error)(message)
 
         def succeeded() -> None:
             try:
@@ -53,7 +82,7 @@ class SingleAction:
         run_action(
             self._page,
             self._api,
-            action,
+            guarded_action,
             on_error=failed,
             unreachable_msg=tr(self._page)("Cannot reach server"),
             on_success=succeeded,

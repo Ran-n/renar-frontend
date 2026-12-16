@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.657860
-Revised: 2026/12/08 19:15:22.103756
+Revised: 2026/12/14 01:08:17.721139
 
 Tests for views/file_intake.py: picking a file on every platform, and what a
 forged upload event can't do.
 """
 
 import asyncio
+import logging
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -247,3 +248,12 @@ def test_another_file_can_be_picked_after_an_empty_one(h):
     h.start_upload("a.zip").write_bytes(b"bytes")
     h.finish("a.zip")
     assert h.got == [(b"bytes", "a.zip")]
+
+
+class TestPickerFailure:
+    def test_a_picker_that_cannot_open_says_so_once_and_is_logged(self, h, caplog):
+        h.picker.pick_files = AsyncMock(side_effect=RuntimeError("no dialog"))
+        with caplog.at_level(logging.WARNING):
+            assert asyncio.run(h.intake.pick(["zip"])) is True
+        assert h.statuses == [("Something went wrong", True)]
+        assert sum("could not open the file picker" in r.getMessage() for r in caplog.records) == 1

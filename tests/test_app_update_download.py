@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:57:00.000000
-Revised: 2026/12/08 20:57:27.247075
+Revised: 2026/12/13 22:29:29.003298
 
 app_update_download.py and the cancel path of UpdateController: a download
 stops at its next chunk when the app closes, its thread ends, and its unfinished
@@ -17,11 +17,11 @@ from unittest.mock import MagicMock
 
 import httpx
 import pytest
-from app_update_download import DownloadCancelled, Downloader, DownloadSetup, _Run
 from tests_support_signing import signature_fields
 
 import app_update
 from app_update import DownloadResult, State, Transport, UpdateController, UpdateTarget
+from app_update_download import DownloadCancelled, Downloader, DownloadSetup, _Run
 
 pytestmark = pytest.mark.usefixtures("trust_test_key")
 

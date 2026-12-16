@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.748186
-Revised: 2026/11/30 08:43:48.459765
+Revised: 2026/12/14 03:44:10.380394
 
 The plain records the episode screen passes between its modules: the show it was opened for, an episode's position,
 what one build of the screen was drawn for, and the facts the share button reads. No flet and no network here.
@@ -34,7 +34,7 @@ def watched_index(rows: Iterable[dict]) -> dict[Position, dict]:
 class ShowRef:
     """The show the episode screen was opened from. `item_id` is None when the show is not in the user's library."""
 
-    tmdb_id: int | None
+    title_id: int | None
     item_id: int | None
     title: str
     poster_url: str | None
@@ -96,6 +96,6 @@ class ScreenPort(Protocol):
 
     def reload(self, e: object = None) -> None: ...
 
-    def refresh_ep_ratings(self, where: Position) -> None: ...
+    def refresh_ep_ratings(self, where: Position, *, quiet: bool = False) -> None: ...
 
     def build(self) -> None: ...

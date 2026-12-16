@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.079500
-Revised: 2026/11/30 01:17:42.663171
+Revised: 2026/12/13 22:45:18.836011
 
 Episode detail page: still image, synopsis, guest cast and comments. The screen itself is views/title/episode_screen.py.
 
@@ -20,9 +20,9 @@ from views.title.episode_state import EpisodeRef, Position, ShowRef
 def episode_view(page: ft.Page, api: ApiClient) -> ft.View:
     ctx: dict = page.session.store.get("episode_ctx") or {}
     show = ShowRef(
-        tmdb_id=ctx.get("tmdb_id"),
+        title_id=ctx.get("title_id"),
         item_id=ctx.get("item_id"),
-        title=ctx.get("show_title", "?"),
+        title=ctx.get("show_title") or "",
         poster_url=ctx.get("show_poster_url"),
         status=ctx.get("show_status"),
     )

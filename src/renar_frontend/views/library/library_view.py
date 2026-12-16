@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/12/07 17:22:56.162055
+Revised: 2026/12/14 18:43:18.725990
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -16,15 +16,18 @@ import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
 from api_params import MediaQuery
+from book_labels import kind_label, library_page_label, progress_fraction
 from branding import animated_logo, needs_halo
-from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, accents, format_episode_label
+from branding.text_colors import text_accent, text_error
+from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, accents, format_episode_label, themed_view
 from i18n import TitleNames, get_lang, get_title_names, tr
 from media_labels import STATUS_TRANSITIONS, TYPE_ICONS, allowed_statuses, show_facts, status_label
 from share import share_title_card
 from share_title_cards import TitleCard
-from views.lazy_list import fill_chunked, replace_row
+from views.lazy_list import cancel_fill, fill_chunked, replace_row
 from views.library.lists_view import open_add_to_list_dialog
 from views.library.page_size import DEFAULT_PAGE_SIZE, effective_page_size, load_page_size
+from views.load_failure import failure_with_retry
 from views.nav import build_navbar
 from views.next_episode import is_caught_up, mark_next_episode_watched
 from views.status_chips import build_status_chip_bar
@@ -94,6 +97,7 @@ MEDIA_TYPES = [
     (None, "All", ft.Icons.APPS),
     ("film", "Films", ft.Icons.MOVIE),
     ("tv_show", "TV Shows", ft.Icons.TV),
+    ("book", "Books", ft.Icons.MENU_BOOK),
 ]
 
 # accent role per status; the color comes from the active theme's palette
@@ -104,6 +108,19 @@ STATUS_ACCENTS = {
     "completed": "green",
     "dropped": "red",
 }
+
+
+def _progress_fraction(item: dict) -> float | None:
+    """The bar under a library card: a show's episodes watched or a book's pages read."""
+    if item["media_type"] == "book":
+        return progress_fraction(item)
+    if (
+        item["media_type"] == "tv_show"
+        and item.get("total_episodes")
+        and item.get("status") not in ("want_to_watch", "completed")
+    ):
+        return min(1.0, (item.get("episodes_watched") or 0) / item["total_episodes"])
+    return None
 
 
 def season_episode_label(item: dict, style: str, page: ft.Page) -> str | None:
@@ -147,6 +164,11 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     # each keystroke cancels the previous pending search and reschedules it
     search_debounce = {"timer": None}
 
+    def refresh_if_here() -> None:
+        """The debounced search: a timer that fires after the user has left the library does nothing."""
+        if page.route == "/library":
+            refresh()
+
     def on_search_change(e):
         value = e.control.value or ""
         page.session.store.set(_SEARCH_SESSION_KEY, value)
@@ -157,7 +179,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         page.update()
         if search_debounce["timer"] is not None:
             search_debounce["timer"].cancel()
-        timer = threading.Timer(0.4, lambda: page.run_thread(refresh))
+        timer = threading.Timer(0.4, lambda: page.run_thread(refresh_if_here))
         timer.daemon = True  # a pending debounce must never hold the app open on quit
         search_debounce["timer"] = timer
         timer.start()
@@ -283,15 +305,20 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             _spinner_shown_at["t"] = None
         loading_overlay.visible = False
 
+    def search_text() -> str:
+        """The search as the library uses it everywhere (query, cache key, render): stripped, so a space-only search
+        is no search and "Dune " finds what "Dune" does."""
+        return (search_field.value or "").strip()
+
     def cache_key() -> str:
-        return f"library:{selected_type[0]}:{selected_status[0]}:{favorites_only[0]}:{search_field.value or ''}"
+        return f"library:{selected_type[0]}:{selected_status[0]}:{favorites_only[0]}:{search_text()}"
 
     def render(items: list[dict], token: object | None = None, load_more=None) -> None:
         if token is not None and latest["token"] is not token:
             return  # a newer filter/tab change superseded this render
         hide_spinner()
         last_items["data"] = items
-        query = (search_field.value or "").strip()
+        query = search_text()
         # a search with zero library matches still shows its "look elsewhere"
         # prompt tile in the grid, so the big empty-state overlay stays hidden
         empty_overlay.visible = not items and not query
@@ -323,14 +350,21 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             load_more=load_more,
         )
 
+    def retry_refresh() -> None:
+        cancel_fill(items_grid)  # a superseded fill must not append rows under the spinner
+        items_grid.controls = []
+        show_spinner()
+        page.update()
+        page.run_thread(refresh)
+
     def show_error(msg: str, cached) -> None:
         # with a cached list on screen a snackbar is enough; on a cold filter
         # the spinner must not stay behind — replace it with the error inline
         hide_spinner()
         if cached is None:
-            items_grid.controls = [ft.Text(msg, color=ft.Colors.ERROR)]
+            items_grid.controls = [failure_with_retry(page, msg, retry_refresh)]
             page.update()
-        else:
+        elif page.route == "/library":  # the reader may have left Library while the refresh ran: no toast there
             notify(msg, error=True)
 
     # newest refresh wins: rapid filter/tab clicks fire overlapping fetches,
@@ -361,7 +395,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             MediaQuery(
                 media_type=selected_type[0],
                 status_filter=selected_status[0],
-                search=search_field.value or None,
+                search=search_text() or None,
                 lang=get_lang(page),
                 favorites_only=favorites_only[0],
                 limit=paging["size"],
@@ -377,6 +411,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         if cached is not None:
             render(list(cached), token)  # paint the last-known list instantly, then refresh below
         else:
+            cancel_fill(items_grid)  # a superseded fill must not append rows under the spinner
             items_grid.controls = []  # nothing to show yet on a cold filter
             empty_overlay.visible = False  # don't show a stale empty-state under the spinner
             show_spinner()  # immediate feedback, centered over the viewport
@@ -416,11 +451,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                 except ApiError as err:
                     if handle_401(page, api, err):  # bounces to /login on an expired session
                         return []
-                    log_api_failure(_log, "library fetch_more failed")
-                    raise  # transient (server error, etc) — let a later scroll retry, don't end pagination
-                except Exception:
-                    log_api_failure(_log, "library fetch_more failed")
-                    raise  # transient (network, timeout) — let a later scroll retry, don't end pagination
+                    raise  # transient (server error, etc) — the lazy list logs it and a later scroll retries
                 if latest["token"] is not token:
                     return []
                 state["offset"] += len(more)
@@ -497,9 +528,21 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             on_success=lambda: apply_local_update(token, result.get("item")),
         )
 
+    watch_next_pending: set[int] = set()  # the shows whose "watched next episode" request is on its way
+
     def watch_next_episode(item: dict):
+        """One tap sends one request: a tap on a show whose request is still out is dropped, not sent again."""
+        if item["id"] in watch_next_pending:
+            return
         token = latest["token"]
         result: dict = {}
+        watch_next_pending.add(item["id"])
+
+        def request():
+            try:
+                result.update(item=mark_next_episode_watched(api, item))
+            finally:
+                watch_next_pending.discard(item["id"])
 
         def marked():
             apply_local_update(token, result.get("item"))
@@ -509,7 +552,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         run_action(
             page,
             api,
-            lambda: result.update(item=mark_next_episode_watched(api, item)),
+            request,
             on_error=lambda msg: notify(msg, error=True),
             unreachable_msg=_("Cannot reach server"),
             on_success=marked,
@@ -530,6 +573,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         # poster, so it reads as "look elsewhere" rather than a stray button
         # or a fourth (blank) result.
         gold = accents(page)["yellow"]
+        caption = text_accent(page, "yellow")  # the caption is text: readable on the surface, the icon keeps gold
         return ft.Container(
             content=ft.Column(
                 [
@@ -538,8 +582,8 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                         _('Search Explore for "{query}"').format(query=query),
                         size=12,
                         weight=ft.FontWeight.W_600,
-                        color=gold,
-                        style=halo_style(gold),
+                        color=caption,
+                        style=halo_style(caption),
                         text_align=ft.TextAlign.CENTER,
                         max_lines=3,
                         overflow=ft.TextOverflow.ELLIPSIS,
@@ -560,7 +604,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         )
 
     def open_detail(e, it: dict):
-        page.session.store.set("title_ctx", {"item_id": it["id"], "back": "/library"})
+        page.session.store.set("title_ctx", {"item_id": it["id"], "back": "/library", "media_type": it["media_type"]})
         page.navigate("/title")
 
     # Size reason: over the limits until BACKLOG B38 splits it.
@@ -590,7 +634,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             menu_items.append(
                 ft.PopupMenuItem(
                     icon=ft.Icons.SKIP_NEXT,
-                    content=_("Mark as {status}").format(status=_(status_label(target_status))),
+                    content=_("Mark as {status}").format(status=_(status_label(target_status, item["media_type"]))),
                     on_click=lambda e, it=item, s=target_status: set_status(it, s),
                 )
             )
@@ -612,7 +656,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             )
 
         def share_item(e, it=item):
-            # No aggregate (Renar-average / TMDB) score is available on
+            # No aggregate (Renar-average / catalog) score is available on
             # this lightweight library row, only it["rating"], the viewer's
             # own rating: the badge shows that when they chose to share
             # their own rating (Profile), and its empty state otherwise.
@@ -622,7 +666,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                 poster_url=it.get("poster_url"),
                 backdrop_url=it.get("backdrop_url"),
                 year=it.get("year"),
-                kind=_("Film") if it["media_type"] == "film" else _("TV Show"),
+                kind=_(kind_label(it["media_type"])),
                 extra_meta=facts,
                 show_ended=status_ended,
             )
@@ -633,7 +677,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                 icon=ft.Icons.PLAYLIST_ADD,
                 content=_("Add to list…"),
                 on_click=lambda e, it=item: open_add_to_list_dialog(
-                    page, api, notify, it["media_type"], it.get("tmdb_id"), shown_title(page, it)
+                    page, api, notify, it["media_type"], it.get("title_id"), shown_title(page, it)
                 ),
             )
         )
@@ -656,7 +700,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
 
         art = poster_image(
             api,
-            item.get("poster_url"),
+            ((item.get("edition") or {}).get("poster_url") or item.get("poster_url")),
             TYPE_ICONS.get(item["media_type"], ft.Icons.APPS),
             width=None,
             height=None,
@@ -671,7 +715,8 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         se_label = item["media_type"] == "tv_show" and season_episode_label(
             item, status_colors_state["episode_style"], page
         )
-        sub_label = se_label or _(status_label(item["status"]))
+        page_label = item["media_type"] == "book" and library_page_label(item, _)
+        sub_label = se_label or page_label or _(status_label(item["status"], item["media_type"]))
 
         bottom_stack: list[ft.Control] = [
             ft.Column(
@@ -689,13 +734,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                 spacing=2,
             ),
         ]
-        progress = (
-            min(1.0, (item.get("episodes_watched") or 0) / item["total_episodes"])
-            if item["media_type"] == "tv_show"
-            and item.get("total_episodes")
-            and item.get("status") not in ("want_to_watch", "completed")
-            else None
-        )
+        progress = _progress_fraction(item)
         is_finished = item["status"] == "completed"
 
         # a scrim behind these icons is needed regardless of the poster
@@ -822,7 +861,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         )
         dialog = ft.AlertDialog(
             title=ft.Text(_('Remove "{title}"?').format(title=shown_title(page, item))),
-            content=ft.Text(warning, color=ft.Colors.ERROR) if warning else None,
+            content=ft.Text(warning, color=text_error()) if warning else None,
             actions=[
                 ft.IconButton(ft.Icons.CLOSE, tooltip=_("Cancel"), on_click=lambda e: close_dialog(page, dialog)),
                 remove_btn,
@@ -888,7 +927,8 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
 
     fav_filter_btn.on_click = toggle_fav_filter
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/library",
         appbar=ft.AppBar(
             leading=home_button(page, tooltip=_("Home")),

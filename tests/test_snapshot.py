@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:18:08.838726
-Revised: 2026/08/19 12:15:35.133599
+Revised: 2026/12/11 14:29:32.968725
 
 Snapshot tests: a derived value is compared against a checked-in baseline
 in tests/snapshots/ instead of hand-written expected data. Complements
@@ -47,7 +47,5 @@ def test_locale_table_sizes_snapshot():
 
 
 def test_api_client_public_methods_snapshot():
-    methods = sorted(
-        name for name in vars(ApiClient) if not name.startswith("_") and callable(getattr(ApiClient, name))
-    )
+    methods = sorted(name for name in dir(ApiClient) if not name.startswith("_") and callable(getattr(ApiClient, name)))
     _check("api_client_public_methods", methods)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.773908
-Revised: 2026/11/25 09:42:48.324156
+Revised: 2026/12/14 19:19:17.037982
 
 Unit tests for views/stats/stats_view.py.
 Tests the two module-level pure(-ish) helpers _fill_rank_badge and _ranking_row
@@ -13,8 +13,10 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import flet as ft
+from tests_support_authenticator import button, texts
 
 from api_client import ApiClient, ApiError
+from i18n import tr
 from views.stats import stats_view as sview
 from views.stats.stats_view import _fill_rank_badge, _ranking_row, stats_view
 
@@ -95,7 +97,7 @@ class TestFillRankBadge:
 
     def test_ranked_sets_row_content_with_rank_number(self):
         badge = ft.Container()
-        r = {"rank": 7}
+        r = {"rank": 7, "total_users": 100}
         _fill_rank_badge(badge, r, lambda s: s, lambda e: None)
         assert isinstance(badge.content, ft.Row)
         texts = [c for c in badge.content.controls if isinstance(c, ft.Text)]
@@ -103,14 +105,21 @@ class TestFillRankBadge:
 
     def test_ranked_clears_click_handler_and_tooltip(self):
         badge = ft.Container()
-        _fill_rank_badge(badge, {"rank": 3}, lambda s: s, lambda e: None)
+        _fill_rank_badge(badge, {"rank": 3, "total_users": 100}, lambda s: s, lambda e: None)
         assert badge.on_click is None
         assert badge.tooltip is None
 
     def test_ranked_makes_badge_visible(self):
         badge = ft.Container(visible=False)
-        _fill_rank_badge(badge, {"rank": 3}, lambda s: s, lambda e: None)
+        _fill_rank_badge(badge, {"rank": 3, "total_users": 100}, lambda s: s, lambda e: None)
         assert badge.visible is True
+
+    def test_a_rank_past_the_last_place_shows_as_the_last(self):
+        """Regression: an unconfirmed viewer's badge said "#101" while the ranking row said "#100 of 100"."""
+        badge = ft.Container()
+        _fill_rank_badge(badge, {"rank": 101, "total_users": 100}, lambda s: s, lambda e: None)
+        texts = [c.value for c in badge.content.controls if isinstance(c, ft.Text)]
+        assert texts == ["#100"]
 
 
 class TestRankingRow:
@@ -251,3 +260,31 @@ class TestRankingFailures:
         with patch.object(sview, "handle_401") as handle:
             stats_view(fake_page(), api)
         assert handle.call_args.args[1] is api
+
+
+class TestFailedLoadAndPartialAnswers:
+    def test_a_failed_load_offers_try_again_that_loads_the_stats(self):
+        api = make_api(stats=None, ranking=MINIMAL_RANKING)
+        view = stats_view(fake_page(), api)
+        assert "Could not load stats" in texts(view)
+        api.stats.return_value = MINIMAL_STATS
+        button(view, "Try again").on_click(None)
+        assert "Could not load stats" not in texts(view)
+        assert "Films watched" in texts(view)
+
+    def test_an_answer_missing_a_count_still_fills_the_page(self):
+        partial = {key: value for key, value in MINIMAL_STATS.items() if key != "films_watched"}
+        view = stats_view(fake_page(), make_api(stats=partial, ranking=MINIMAL_RANKING))
+        assert "Overview" in texts(view)
+
+
+class TestRankingLabelIsTranslated:
+    def test_the_ranking_label_is_said_in_the_users_language(self):
+        from branding.themes import accents
+
+        page = fake_page()
+        page._renar_lang = "gl"
+        r = {"rank": 5, "total_users": 100, "label": "Total watch time"}
+        row = _ranking_row(r, tr(page), accents(page), lambda e: None, lambda e: None)
+        column = next(c for c in row.content.controls if isinstance(c, ft.Column))
+        assert column.controls[0].value == "Tempo total de visionado"

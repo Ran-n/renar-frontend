@@ -1,8 +1,8 @@
-[//]: # ( ---------------------------------------------------------------------- )
-[//]: # (+ Authors: 	Ran# <ran.hash@proton.me> )
-[//]: # (+ Created: 	2026/09/09 )
-[//]: # (+ Revised: 	2026/11/14 22:35:42.540856 )
-[//]: # ( ---------------------------------------------------------------------- )
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/09/09
++ Revised: 	2026/12/13 22:23:14.048022
+-->
 
 # Play Store listing draft
 
@@ -14,15 +14,16 @@ engineering work.
 ## Short description (max 80 characters)
 
 ```
-Track movies and TV shows episode by episode, with your own ratings and lists.
+Track films, TV shows and books: episodes, pages, your ratings and lists.
 ```
 
-(78 characters.)
+(73 characters.)
 
 ## Full description (max 4000 characters)
 
 ```
-Every film and show you've watched or binged, tracked in one place.
+Every film and show you've watched or binged, and every book you've read,
+tracked in one place.
 
 Renar follows you episode by episode. Log a film or mark an episode watched,
 and Renar keeps the full picture: what you're on, what's next, and what
@@ -30,6 +31,7 @@ you've finished.
 
 WHAT YOU CAN TRACK
 • Movies and TV shows, down to the individual episode
+• Books, page by page, in the exact edition you hold (scan its barcode)
 • A diary of everything you've watched, day by day
 • Your own rating for anything you've finished, sitting right next to the
   community's average
@@ -127,3 +129,7 @@ The `aab` upload never requests `REQUEST_INSTALL_PACKAGES`: the in-app
 updater's extension asks for it, and `uv run build aab` strips it from the
 merged manifest (`launcher._patch_install_permission`). Play installs update
 through Play only, so there is nothing to declare for it in Play Console.
+
+`CAMERA` comes from the barcode extension (`flutter_packages/flet_barcode_scanner/`): it is asked only when the user
+taps "Scan barcode", to read a book's ISBN on the phone. No picture is stored or sent; only the ISBN goes to Renar's
+server. Declare it in the Data safety form as used on the device only.

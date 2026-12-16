@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/12/07 16:22:47.048033
+Revised: 2026/12/14 18:43:19.097888
 
 Tests for views/library/library_view.py.
 
@@ -64,6 +64,7 @@ def fake_page() -> SimpleNamespace:
         )
     )
     page.navigate = lambda route: None
+    page.route = "/library"
     add_dialogs(page)
     return page
 
@@ -88,7 +89,7 @@ def make_item(**overrides) -> dict:
         "total_episodes": None,
         "show_status": None,
         "url": None,
-        "tmdb_id": 949,
+        "title_id": 949,
         "rating": None,
         "year": 1995,
         "backdrop_url": None,
@@ -166,10 +167,10 @@ class TestLibraryViewStructure:
         assert isinstance(tabs_container, ft.Container)
         assert isinstance(tabs_container.content, ft.Tabs)
 
-    def test_tabs_has_three_entries(self):
+    def test_tabs_has_four_entries(self):
         view, _ = self._build()
         tabs = view.controls[1].content
-        assert tabs.length == 3
+        assert tabs.length == 4
 
     def test_fifth_control_is_stack_with_grid_overlay_and_empty(self):
         view, _ = self._build()
@@ -589,7 +590,7 @@ class TestRefreshErrorPaths:
             page.run_thread = lambda fn, *a, **k: fn(*a, **k)
             refresh_btn.on_click(None)
         grid = get_grid(view)
-        assert any(isinstance(c, ft.Text) for c in grid.controls)
+        assert any(isinstance(t, ft.Text) for c in grid.controls for t in c.controls)
 
     def test_exception_no_cache_shows_server_error_inline(self):
         api = MagicMock(spec=ApiClient)
@@ -607,7 +608,7 @@ class TestRefreshErrorPaths:
             page.run_thread = lambda fn, *a, **k: fn(*a, **k)
             refresh_btn.on_click(None)
         grid = get_grid(view)
-        assert any(isinstance(c, ft.Text) for c in grid.controls)
+        assert any(isinstance(t, ft.Text) for c in grid.controls for t in c.controls)
 
     def test_api_error_with_cached_data_notifies_not_inline(self):
         cached = [make_item(id=5)]
@@ -690,7 +691,7 @@ class TestMediaTileActions:
         grid = get_grid(view)
         tile = grid.controls[0]
         tile.on_click(None)
-        assert page.session.store.get("title_ctx") == {"item_id": 77, "back": "/library"}
+        assert page.session.store.get("title_ctx") == {"item_id": 77, "back": "/library", "media_type": "film"}
         assert "/title" in navigated
 
     def test_toggle_favorite_calls_update_media(self):
@@ -1700,3 +1701,114 @@ class TestLoadsOvertakenByANewerOne:
         assert lib.painted == [["Old"], ["Newer", "Two"]]
         written = [call.args[1] for call in lib.api.cache_set_changed.call_args_list]
         assert all(any(item["id"] == 1 for item in batch) for batch in written)
+
+
+class _FiringTimer:
+    """threading.Timer stand-in that runs its function as soon as it is started."""
+
+    def __init__(self, _interval, function):
+        self.function = function
+        self.daemon = False
+
+    def start(self):
+        self.function()
+
+    def cancel(self):
+        pass
+
+
+class TestSearchDebounceOnlyRefreshesTheLibrary:
+    def _typed_search_fetches(self, route: str) -> int:
+        view, api, page = TestLibrarySearchCallbacks()._build_with_search_preset()
+        page.route = route
+        before = api.list_media_page.call_count
+        with (
+            patch("views.library.library_view.threading.Timer", _FiringTimer),
+            patch("views.lazy_list._commit", lambda pg, mutate: mutate()),
+        ):
+            view.controls[0].controls[0].on_change(SimpleNamespace(control=SimpleNamespace(value="heat")))
+        return api.list_media_page.call_count - before
+
+    def test_a_search_typed_on_the_library_refreshes_it(self):
+        assert self._typed_search_fetches("/library") >= 1
+
+    def test_a_search_that_fires_after_leaving_the_library_fetches_nothing(self):
+        assert self._typed_search_fetches("/home") == 0
+
+
+class TestSearchTextIsStrippedEverywhere:
+    """The query, the cache key and the render all use the stripped search: "Dune " finds "Dune", and a space-only
+    search is no search at all."""
+
+    def _submit(self, text: str):
+        view, api, _page = TestLibrarySearchCallbacks()._build_with_search_preset()
+        search_field = view.controls[0].controls[0]
+        search_field.value = text
+        with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
+            search_field.on_submit(SimpleNamespace(control=search_field))
+        return api
+
+    def test_a_trailing_space_is_not_sent_to_the_server_nor_keyed_in_the_cache(self):
+        api = self._submit("Dune ")
+        assert api.list_media_page.call_args.args[0].search == "Dune"
+        assert api.cache_get.call_args.args[0].endswith(":Dune")
+
+    def test_a_space_only_search_is_no_search(self):
+        api = self._submit("   ")
+        assert api.list_media_page.call_args.args[0].search is None
+        assert api.cache_get.call_args.args[0] == self._submit("").cache_get.call_args.args[0]
+
+
+class TestRefreshDropsTheOldFillAndToasts:
+    def _library(self, route: str, list_error: ApiError | None = None, cached=None):
+        api = MagicMock(spec=ApiClient)
+        api.token = None
+        api.list_media_page.side_effect = pages_as_asked(api)
+        api.user_id = 1
+        api.cache_get.return_value = cached
+        api.cache_set_changed.return_value = True
+        api.me.return_value = {"is_premium": False}
+        api.list_media.return_value = [make_item()]
+        if list_error is not None:
+            api.list_media.side_effect = list_error
+        api.unread_count.return_value = 0
+        page = fake_page_no_thread()
+        page.route = route
+        return api, page
+
+    def _open(self, api, page):
+        """Build the screen, then refresh it with the refresh button (the build itself does not fetch)."""
+        with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
+            view = library_view(page, api)
+            page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+            view.controls[0].controls[1].on_click(None)
+        return view
+
+    def test_a_refresh_cancels_the_fill_it_replaces(self):
+        api, page = self._library("/library")
+        with patch("views.library.library_view.cancel_fill") as cancel:
+            view = self._open(api, page)
+        assert any(call.args[0] is get_grid(view) for call in cancel.call_args_list)
+
+    def test_try_again_cancels_the_fill_it_replaces(self):
+        api, page = self._library("/library", list_error=ApiError(500, "db failure"))
+        view = self._open(api, page)
+        grid = get_grid(view)
+        with patch("views.library.library_view.cancel_fill") as cancel:
+            grid.controls[0].controls[1].on_click(None)
+        assert any(call.args[0] is grid for call in cancel.call_args_list)
+
+    def _refresh_error_toasts(self, route: str) -> MagicMock:
+        api, page = self._library(route, list_error=ApiError(500, "db failure"), cached=[make_item()])
+        notifier = MagicMock()
+        with patch("views.library.library_view.make_notifier", return_value=notifier):
+            self._open(api, page)
+        return notifier
+
+    def test_a_failed_refresh_says_nothing_once_the_reader_has_left_library(self):
+        self._refresh_error_toasts("/title").assert_not_called()
+
+    def test_a_failed_refresh_says_so_on_the_library_screen(self):
+        notifier = self._refresh_error_toasts("/library")
+        assert notifier.call_count == 1
+        assert notifier.call_args.kwargs == {"error": True}

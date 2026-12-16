@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/09 09:53:24.622269
++ Revised: 	2026/12/15 18:48:27.468723
 -->
 
 # Changelog
@@ -11,6 +11,206 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+
+- Explore: Books tab (search, trending, popular) and books in "All"; a book is added from its card
+- Book pages with authors, description, status and page progress; books in Library, Home and the feed
+- Stats show books read, reading now and pages read; books appear in the diary
+- "On screen" on a book's page and "Based on the book" on a film's or series' page; a hint on Home for a book being read
+- See and choose a book's edition; page totals follow it
+- Type a book's ISBN (Explore's Books tab, or the edition picker) to open or set its exact edition
+- Scan a book's barcode on Android (Explore's Books tab, or the edition picker) to open or set its exact edition; a refused camera says why beside the ISBN field (desktop and web type the ISBN)
+- Home's card of a book being read has "+10" and "+25" page buttons; the pages are saved once the taps stop
+- A finished book offers "Read again", which records a new read
+- Windows, Linux and macOS copies check for updates from inside the app (Settings › Updates): the newest release is read from GitHub and GitLab and its portable zip is proven signed before download; a Windows copy then swaps its installed folder and restarts (once a release carries the portable zips; until then the check says there is no build for this system yet)
+- The signup says whether a username is free while you type it
+- Login asks for your authenticator code when you have one, and an admin without one sets it up first; Profile › Security turns it on and off and makes new recovery codes
+
+### Changed
+
+- About → the story page: the mark's meaning is now the point (you, at birth, and the vessel that keeps your record), the line (a life that thins like a crayon wearing down) and the two rings (the end, with extra time between them, and the Celtic otherworld past them), in every language
+- About → the story page: the etymology names the Rhine (Gaulish Rēnos) for ren, the Galician fogar (not the Spanish hogar) for -ar, and a rolled r
+- Sign-in and the welcome line say "Your films, shows & books in one place", since books are a full kind
+- Profile › Legal names where book data comes from: books, editions and covers from Open Library, and which films and series are based on which books from Wikidata
+- The app uses Renar ids for every title: search, Explore, title pages, ratings, comments, reviews, lists and pictures go through Renar's catalog and image routes, and no supplier id reaches the app
+- Catalog errors, the refusal of an export from an older Renar and the other new server messages show in Galician, Portuguese, Spanish and Esperanto
+- Windows: the app names Breren as its company and keeps its data under Breren; an update moves it there
+- Windows, Linux and macOS copies bundle `blake3` for the update check (declared per desktop target in `pyproject.toml`; the Android builds bundle nothing new)
+- A desktop restart asked for while the app is saving waits until the app closes, and the banner says so
+- Settings › Updates offers to remove an older all-users copy of Renar, through its own uninstaller with administrator rights
+- A desktop update that could not be installed is named in the banner (with a link to the releases page) on the next start
+- A newer server version starts a desktop update check at once, whatever the automatic setting says
+- Slow update downloads (a first byte after 60 s, or under 20 KiB/s) are logged as warnings; the download goes on
+- The update helper logs its arguments, its exe and its exit code to `renar-update-helper.log` in the temporary folder
+- Windows copies run the update helper in the app's own Python (`python.exe` shipped beside the app), so a desktop update no longer opens a window or depends on the runner's startup
+- APKs are named `renar-<version>-<abi>.apk` (with their `.sha1`) as the build writes them, the name the in-app updater checks
+- Editing the address on the confirm-email screen asks for your authenticator code too when your account has one (the server now needs it)
+- A book's Notes take at most 10,000 characters, the most the server keeps; longer notes it refuses are named as such
+
+### Fixed
+
+- An import that has just ended no longer flashes every stage back to "not started" while the server is finishing it
+- Tapping another colour, or another setting, while the last change is still being saved now says "Still saving the last change." instead of "Could not save this setting", since the first save may still go through; a theme picked again before the last pick is saved is refused the same way (reopening the theme picker could send two saves)
+- A TV Time import that updated one title says "1 updated" in the singular in Galician, Portuguese, Spanish and Esperanto
+- The import summary says "1 entry", "1 follow" and "1 comment" for a single item, not "1 entries" and the like
+- Upcoming's month labels say "meses" for several months in Spanish, Portuguese and Galician ("HACE 3 MESES", not "HACE 3 MES"); weeks keep their abbreviation, which fits one or many
+- A deleted or blocked comment no longer stays on screen when it sat on a later page of a long thread, and the next page no longer skips a comment
+- Posting a comment on a long thread no longer drops the last comment of the first page from the list
+- Marking, unmarking or rating an episode or season, a rewatch, a status change, a watch date or place shows on Home and in the stats at once: a second tap no longer marks the same episode again
+- Lists and blocked users show every entry, not only the first 60: the lists and blocked users screens load the next page as you scroll to the end, and the add-to-list picker reads every list before it shows them
+- Refusals from the server's new checks read as plain sentences instead of "The server returned an error (HTTP n)": an import that is already running, a file too large to import or damaged, a rewatch with nothing to undo, a season on a film or book comment, a title already in the library when relinking, a like, report or block of something deleted meanwhile, an upload the server or a proxy refuses for size or as unavailable, and a comment list that fails to load
+- A saved sign-in the server refuses is cleared even when the device's secure storage cannot remove it: the failure is logged and the sign-in screen still shows
+- Signing out retries once when the saved sign-in cannot be removed from the device's secure storage, and logs the failure (a token left behind would sign the next start back in)
+- The web server loads the shared ban list before it takes its first visitor, so a slow backend no longer stalls that visitor's first request
+- A desktop update whose download is redirected to a plain-http address is reported as not downloaded (https is required), not as a failed download with an error log
+- A desktop update whose installer stopped before it finished is named as "not installed" at the next start, as the banner promises, even when the installer failed before it could record its outcome
+- A non-numeric `RENAR_*` setting for the web server (rate limit, ban length, sync interval) is logged as an error and its default is used, instead of stopping the server at start
+- Android: the status bar of the start-up screen and the splash matches the page behind it in light and dark themes, with dark icons on a light theme and pale icons on a dark one (it had been drawn 25% darker than the page)
+- Android: a cold start hands over to the first screen without Flutter's default light or dark colour for a frame (the theme is sent in the first page state), and a Midnight start no longer paints the signed-out look first, because its colours stay in the start-up cache (a named accent is cached as the boot screen's grey); one OS-dark Midnight start seen earlier with about a second of that look is not explained yet
+- The focused label of a text field, a text button's text (the language picker) and a field's error line take the theme's readable text shade, not the amber or error fill, so they reach 4.5:1 in the light look
+- Desktop update: an old copy's folder that Windows could not delete at once (a file still open) stays marked, so the next update clears it instead of failing on every later one
+- Desktop update: closing the window or pressing "Update and restart" again while an update is already being installed no longer starts a second install, which could delete the copy being unpacked; the second press no longer closes the window, so a failure of the first is still shown
+- Desktop update: an empty staging folder left by an update stopped halfway no longer blocks every later update, and a link in its place is never followed or emptied
+- Authenticator setup: the key wraps inside its row, so the copy button stays on screen beside it
+- Android: the system splash follows the chosen theme in release builds too; the shrinker had dropped the theme styles, so the splash stayed on the fixed colour
+- After a theme switch (built-in, custom, or light/dark following the system) the text on the open screen takes the new theme's text shade at once, instead of keeping the old one until the screen is reopened; scroll position and typed input are kept
+- Text reaches 4.5:1 in every theme: amber text and links, labels on amber buttons, error text, accent-yellow text and grey secondary text are darker or lighter shades of their own hue, while backgrounds, accents and surfaces keep their look (Gruvbox light and dark, Solarized, Everforest and Ayu light, Catppuccin latte)
+- A premium username colour that could not be read (indigo on the dark cards was about 1.7:1) is lightened or darkened, keeping its hue, until it reads at 4.5:1 on the surface it is drawn on, on every theme, in profiles, feeds, comments, reviews and share cards
+- A release signature whose base64 lines are not in their one canonical form (the same bytes with spare bits changed) is refused, so a signature file is accepted only as it was signed
+- Notifications not yet read: their title, text and icons use the tint's own ink, so the text is readable on the tint in both looks (the grey and accent they used fell to about 3:1)
+- The server's new "The server is busy, please try again" answer shows in Galician, Portuguese, Spanish and Esperanto
+- Builds no longer stop on a Flutter lock file left by an older build, and `uv run build --help` builds nothing
+- Every screen has its theme's own background, so the start-up screen and the first screen after it match when signed in, and sign in and create account match the rest of the app
+- Android 13 and newer: the system splash, the first frame of a cold start, is the chosen theme's background (a custom theme takes the nearest built-in's); Android 12 and older, and the first launch, keep the fixed Gruvbox page colours
+- The server's refusals of a username with "@", with invisible characters or with mixed alphabets (Latin with Cyrillic, say) show in Galician, Portuguese, Spanish and Esperanto instead of English
+- Windows, Linux and macOS copies: Settings › Updates lines up with the rows around it instead of starting at the card's edge
+- A book's "On screen" film or series, and a film's "Based on the book", open that title from the title they came from (the link did nothing), and back returns to it
+- Explore's author line under a book is readable in the light look
+- A film or series typed by hand (no catalog entry) opens without a "Not found" error from its links
+- Android: a signed-in cold start no longer flashes the signed-out Gruvbox colour for a frame: the boot screen can be built a second time before the first screen is up, and that new screen painted the signed-out look until its own preference read ended; it now starts from the look already on show, and a guess never repaints the window; a screen built before its first read ends paints nothing (transparent) until the saved look is read
+- A title in a built-in theme with a named accent colour (Midnight's) opens: the title screen crashed reading the name as a hex colour, and the halo check now leaves a named colour unmeasured
+- The server's refusals at sign-up (registration closed, the Terms of Service, invite codes, the human check, a taken username or e-mail), of an e-mail confirmation code, of a premium style, of a full list, of an episode not aired yet, of a watch date and of an import of the wrong kind show in Galician, Portuguese, Spanish and Esperanto; a server message the app has no words for shows the general error line instead of English text
+- "1 follower" and "deleted in 1 day" read in the singular
+- E-mail confirmation: "Send code" stays off for the whole wait after you confirm or resend, and pressing Enter and the button together sends once
+- A stats page that could not load says so with "Try again" instead of staying blank, and a missing count shows 0
+- Explore: a saved type or feed filter that loads late no longer undoes the one you picked meanwhile
+- A title page reloaded while an older load is still running (after a relink, say) shows only the newest
+- Going back from sign-in, sign-up or the confirmation screen forgets the typed password; the username stays filled in
+- Sign-up: a human check that cannot start offers a retry instead of waiting for ever, and its tick reads on its green badge
+- The welcome tour ends on the screen you chose as home, even when that choice loads late
+- Custom themes: labels, links, field labels, error lines and text buttons in your own primary or error colour are lightened or darkened until they read at 4.5:1; a built-in accent stored by name (Midnight's yellow) is measured too
+- A pasted or imported custom theme code with a malformed colour is refused with the usual message instead of crashing the theme
+- The chosen picture in the poster, backdrop and still pickers has a mark that reads on every theme (the amber tick on white was about 1.8:1)
+- Profile, import, relink and season status lines, the confirm button of a delete or unmark, and Block take the theme's readable error or yellow shade
+- Screens that could not load offer "Try again": a title, an episode, Home, Upcoming, your lists and a list, Ranking (its tabs stay), Premium, Profile, notifications, blocked users and edit profile; an episode that fails no longer blocks the arrows to the next one, and the watch history dialog says it failed instead of spinning
+- Home and Upcoming say "Could not refresh the list" when a refresh fails over the list already on screen (Home once, after its quiet retries), the Social feed says why, and one item that can't be drawn no longer leaves the whole screen loading
+- Profile no longer flashes an old error before it reloads
+- An episode's answer that arrives after you left it no longer opens a question or a message on the screen you went to
+- Unmarking seasons that fails says "Could not unmark", not "Could not mark"
+- A reaction's count, a watched episode's number, "Search Explore for", a title's status and the percentage on Home's progress chips (a premium colour included) take the theme's readable text shade
+- Starting the app without a connection opens your own screens, with "Cannot reach server" shown; the account is refreshed when the server answers
+- A refused sign-up field (a password under 8 characters, a username too short or long, an e-mail address that isn't one) is named in your language instead of the server's English
+- A rating typed as 0, as more than 100 or left blank is saved as 1 or 100, or refused with a message, in the rating dialog and in a review, instead of saving a different number than the field shows
+- Rating chips pick the right look when the theme follows the system
+- A reaction dims while it is being sent; a double tap on "watch next", a theme, a language or a report sends once
+- Opening a notification no longer freezes the screen while the list reloads
+- Ranking and Social tabs switched quickly no longer show another tab's results, and a Social search shows that it is loading
+- A missing show name is left blank instead of "?"; the average rating shows one decimal; the etymology line on About Renar is translated
+- The web version's abuse guard works behind a proxy: a visitor behind a Cloudflare Tunnel or a reverse proxy is counted, and can be banned, instead of the proxy itself (`RENAR_TRUSTED_PROXIES` names a proxy on another machine)
+- Old update downloads are removed: after each successful update check the zips or APKs of older releases go, the newest one stays, so they no longer pile up in the app's folder
+- A double tap on rewatch, favourite, a status, "Add" in Explore, a book's "Read again", "Use this edition", "Add to library" or "Mark as read" sends once; Enter then leaving a book's rating or page field saves once
+- Episode label and Home progress styles picked quickly in a row end on the last one picked, and a refused colour goes back to the last one the server kept
+- A book page, a title's episodes or season, comments, reviews, Explore, an edition list and the style screens that could not load offer "Try again"; the "on screen" row and a book card's hint stay quiet instead
+- The gap offer after marking an episode no longer opens on a screen you went to meanwhile, nor do date, place, Explore, Home and Upcoming messages
+- A book's quick pages field shows the old value again when saving it fails
+- Sharing a season whose episodes could not load says so instead of making a card with the wrong dates
+- The built-in theme names on Profile (Gruvbox hard, Solarized dark, Ayu light…) say "light", "dark" and "hard" in your language
+- The Home progress style names (Rings, Capsule bar, Percent chips) show in Galician, Portuguese, Spanish and Esperanto on Profile and on their own screen
+- Posters and share-card images are fetched with the same certificates as the rest of the app, loaded on first use instead of at start-up
+- Home progress style: a colour picked while a style is being saved is no longer dropped or sent out of order, and a failed colour save puts back the colour the server holds on the picker you are looking at
+- A page number, rating or ISBN typed with a superscript or other non-ASCII digit (such as "²") is refused with the usual message instead of failing silently
+- A download whose Content-Length header carries such a character is treated as having no announced size, instead of failing
+- An offline start after a save of your profile or e-mail shows the saved details, not the ones from before the save
+- Update checks that overlap (the automatic one, a server change, and "Check now") keep the newest answer, and a failed check keeps an update already found on offer
+- A desktop update download in progress is never deleted by the cleanup of older downloads, and a download started meanwhile keeps its partial file
+- Cancelling a desktop update download no longer freezes the window for up to two seconds
+- A malformed forwarded address from a trusted proxy no longer exempts its visitors from the abuse guard: they are counted together under one key, and the log says so once
+- A desktop update removes only the leftover folders it made; a folder of the same name it did not make is left in place and the log says why
+- A desktop update download that would unpack to more than 2 GiB is refused before anything is written beyond the limit
+- Title screen: the toasts for a season's episodes or watch history failing to load, a finished season, a removed rating and a failed share no longer appear over another screen once you have left the title
+- An older all-users copy whose uninstaller is already gone is logged as missing, with its whole command, instead of as a program "outside its folder" (the wrong name "C:\Program" was logged); an unquoted one is not offered, a quoted one is offered with a warning
+- Builds: `--tg` and `--publish` send this version's own APKs (`renar-<version>-<abi>.apk`) and stop when one is missing, instead of sending an older build's APK left in `build/apk`; `--tg` needs `--split`
+- A blank `RENAR_FRONTEND_PORT` starts the app on the default port (8550), as the other settings treat a blank value, instead of failing to start
+- Desktop: each step of a window close (saving the window position, releasing the session, stopping the updaters) runs even when an earlier one fails, and each failure is logged
+- Android: a system splash style the system did not take is sent again on the next theme change, instead of never
+- The default launcher icon's background is the dark theme's background (`#282828`), one value in the build settings
+- A failed barcode scan is logged once, not twice
+- A colour picked for a status or a countdown is shown as saved only once the server has it; a failed save puts back the last saved colour, and a pick made while another one is saving is held back
+- A settings switch is held back while its change is still saving, and a failed change puts it back on the saved setting
+- Notifications no longer bring back the rows you just marked read or deleted when an older load of the list finishes late
+- The feed and the lists no longer show an older answer over a newer one when the answers arrive out of order
+- Saving a custom theme twice in a row makes one theme, not two
+- A second background picked while one is being applied is held back instead of being sent on top of it
+- Windows: an update no longer stays blocked for good after an old folder could only be partly removed (a file still in use); the next update works, and the leftover is cleaned up later
+- An update that is cancelled or fails while it downloads is offered again at once, instead of waiting for the next successful check
+- A slow update check that finishes after a newer check which failed is no longer thrown away: its answer is shown
+- Typing or scanning a book's ISBN opens that book; it used to show "Something went wrong" instead
+- Stats: the label of a ranking is translated into your language, as on the Ranking screen
+- Stats: the medals of the top three shows are readable in light and dark themes
+- Diary and Library: changing a filter quickly no longer leaves "End of the list" or "Loading more…" under the spinner
+- Custom themes: a load that fails shows the error with "Try again" instead of a spinner that never stops
+- Custom themes: deleting the applied theme always removes it from the list, and says so if switching back to the previous theme fails
+- Custom themes: a second tap on Import makes one theme and shows one message
+- Explore: a search that fires after you have left Explore no longer runs there
+- Library and Social: a failed refresh shows no error message once you have left the screen
+- Desktop update: when the new copy cannot be put in place, moving the old copy back is retried for a minute; if it still cannot be moved back, the app starts from the old copy's folder and the log names both folders
+- Desktop update: a pre-release such as 0.29.0-rc1 keeps its suffix in the install record and the "not installed" notice, instead of being shown as 0.29.0
+- Desktop update: after a failed check while an update is offered, the next automatic check comes after an hour, as documented, instead of a day
+- Desktop update: the leftover folders of earlier updates are also removed at each start of the app (after 40 minutes); a folder that needs administrator rights is left to the next update that runs elevated
+- Sign-in at start: a server error (500, or 502, 503 or 504 from a proxy) is treated like an unreachable server: the app starts from the account kept on this device, or shows "Cannot reach server" and keeps you signed in
+- Web version: only 0, false, no or off turn the abuse guard off; a blank RENAR_ABUSE_GUARD_ENABLED keeps it on, as an unset one does, and a mistyped value keeps it on with a warning instead of turning it off
+- Typing or scanning an ISBN opens its book only while you are still on the screen you looked it up from, and only the newest lookup counts: an older one that answers late no longer takes you to a different book
+- Choosing an edition twice in quick succession sends both choices in order and shows the one you chose last, not whichever answer came back first; a failed choice says so
+- Home's progress style: when saving a style fails, the preview, the highlight and the default dot go back to the style that is saved, instead of keeping the one that did not save
+- After a watch date, a new watch or a rating history change, a failed refresh of an episode's badges, date or community average now says so while you are still on that episode
+- Desktop update: the downloaded update is checked and unpacked from the same bytes, so a file swapped in the download folder after the check can no longer be installed (an all-users install does that step as administrator); an update over 200 MiB is refused
+- Publishing an Android build: the admin token and the Cloudflare Access secret are sent only over https; the publish without a rebuild also takes plain http to this computer (127.0.0.1, ::1 or localhost); any other address is refused before anything is sent
+- Blocking a user from their profile goes back to the previous screen as it should; it could leave you stuck on the blocked profile
+- Explore: changing the tab or the search while results are still loading no longer stores the new tab's results under the old tab's name
+- A link from a title's source, a library entry or a notification opens only if it is a web address (http or https); any other kind is refused with "Something went wrong" instead of being handed to the system
+- Home: when two refreshes overlap (a watched tap, a retry, "Try again"), the older answer no longer replaces the newer list or shows its error
+- Home's progress style: after a reload that found a style or colour changed on another device, a failed save goes back to the value the account now holds, not the one from when the page was first opened
+- Authenticator set-up: when signing in fails after the recovery codes are shown, "I saved them" can be tapped again instead of staying greyed out
+- A book's Notes you are typing are no longer lost when a rating or page save refreshes the page; they are kept until saved
+- An unaired episode's yellow line over a still is readable on light themes
+- Signing out removes the address the last confirmation code was sent to, and that address is kept in the device's secure storage instead of plain preferences
+- A damaged or unreadable saved confirmation-code record no longer keeps the app on the splash screen at start-up
+- Book page: a failed load or a failed Notes save no longer leaves the page on its spinner; Try again shows the page, and the typed Notes stay in the field after a failed save
+- Sign-in code: an address an older build left in plain preferences is removed at start
+- Sign-in code: a used or voided code forgets the stored address even when this run did not send it
+- Sign-out: a save of the stored code still on its way can no longer write the address back after the sign-out
+- Premium: a second background picture chosen while one is still being applied is refused with "An image is still being applied." instead of being dropped silently
+- Comments: on a thread with more than 100 top-level comments, posting or deleting one no longer makes "Load more comments" skip a comment
+- Profile › Security: one recovery code left reads "1 recovery code left", not "1 recovery codes left"
+- Search: after following someone with the search box cleared, the button shows "Unfollow" and a second tap unfollows instead of following again
+- Export: tapping Download twice starts one download and one save dialog
+- Profile: text typed while a field is saved, and a comment typed while it is sent, is kept when the save or send finishes
+- Book page: a Notes save that fails keeps your text in the field with the error shown, and later rating, status or reload changes still show the page; a failed reload keeps the typed Notes for the retry
+- Home: the season ring counts the episodes before the next one as watched, so a fresh season starts at 0% and 4 of 10 shows 40%
+- Home: titles follow the app language and the "Show original titles" setting, in the rows and on book cards
+- Library: a search with surrounding spaces finds the same as without them, and a search of only spaces is no search
+- Stats: a ranking with only one user no longer reads "bottom 100.0%"
+- Books: a page count of your own of one page reads "1 page (your count)", not "1 pages"
+- Profiles and people rows: each count agrees with its own number ("1 gardado", "1 seguidor · 3 seguindo"), and Galician and Spanish say "seguindo"/"siguiendo" for one follower as for many
+- Notifications: a new-episode notification reads in your language ("Novo episodio: …", "emitido o …"), not in the server's English
+- Books: a page typed while the last page was still saving is kept and saved next, instead of being overwritten by the saved page
+- One rating and one episode read in the singular: "1 rating" on rating badges, "1 ep" and "1/1 ep" on the feed and profiles, and on Stats' Activity row
+- Comments: a page loaded with "Load more" that lands after the thread was reloaded (a delete, a post or a new sort) is dropped, so a deleted comment no longer comes back
+- Stats: a viewer whose account is not confirmed yet no longer reads "bottom 0.0%"; the rank stops at the last place, also on Stats and the Ranking screen ("#100 of 100", not "#101 of 100")
+- Stats: "top" and "bottom" standings are translated in Galician, Portuguese and Spanish
+- Home: a poster or backdrop you set or clear shows at once, not the old one kept in the cache
+- A season of one episode, a book of one page and the "1 more tap" countdown read in the singular in every language
 
 ## [0.27.5] - 2026-12-09
 

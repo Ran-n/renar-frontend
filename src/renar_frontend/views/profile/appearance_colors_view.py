@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:21:18.423341
-Revised: 2026/12/07 17:22:56.372203
+Revised: 2026/12/14 18:49:46.568796
 
 Appearance colors: Library's per-status accent colors and the Upcoming
 screen's countdown pill color, switched between via an in-page tab bar.
@@ -10,6 +10,7 @@ Home's progress style (+ its own season/series colors) is a separate
 destination (home_progress_style_view.py) — it's a style *choice*, not just
 a color, so it doesn't belong lumped in with these two color-only pickers.
 """
+# File-size reason: over 500 lines until its split, planned in BACKLOG.md B37, lands.
 
 import logging
 
@@ -18,11 +19,14 @@ import flet as ft
 from api_client import ApiClient, ApiError
 from api_params import PremiumStyle
 from branding import needs_halo, premium_icon
-from branding.themes import accents
+from branding.text_colors import text_primary
+from branding.themes import accents, themed_view
 from i18n import tr
 from media_labels import STATUS_VALUES, status_label
 from views.home.upcoming_view import _countdown
 from views.library.library_view import STATUS_ACCENTS
+from views.load_failure import failure_with_retry
+from views.single_action import SingleAction
 from views.ui import (
     api_error_message,
     back_button,
@@ -31,7 +35,6 @@ from views.ui import (
     handle_401,
     loading_row,
     make_notifier,
-    run_action,
     sync_own_settings,
     synced_color_swatch_row,
 )
@@ -47,6 +50,14 @@ _PILL_EXAMPLES = (
     ("later", 14, "Weeks out"),
     ("past", -2, "A few days ago"),
 )
+
+
+def _remember(saved: dict, key: str, color: str | None) -> None:
+    """Record `color` as the confirmed value of `key`; None means the colour was cleared."""
+    if color is None:
+        saved.pop(key, None)
+    else:
+        saved[key] = color
 
 
 # the Status / Pill colors tab last open, kept per account across runs
@@ -83,9 +94,18 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C
         scroll=ft.ScrollMode.AUTO, expand=True, spacing=14, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
     )
     notify = make_notifier(page)
+    # one pick saves at a time, for both the status and the countdown colors: a pick while another saves is refused
+    saving = SingleAction(page, api, lambda msg: notify(msg, error=True))
+
+    def refuse(set_value, shown: str | None) -> None:
+        """A pick while another is saving: the picker goes back to the colour its row shows (the one being saved
+        if it is that row's own save, else the saved one), and the user is told why."""
+        set_value(shown)
+        notify(_("Still saving the last change."), error=True)
+        page.update()
 
     def card(controls: list, title: str) -> ft.Container:
-        rows = [ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY)]
+        rows = [ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=text_primary())]
         rows.extend(controls)
         return ft.Container(
             content=ft.Column(rows, spacing=10),
@@ -206,17 +226,21 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C
     def fill_status(user: dict, palette: list[str]):  # noqa: PLR0915 until BACKLOG B37 splits it
         premium = bool(user.get("is_premium"))
         stored = dict((user.get("status_colors") or {}) if premium else {})
+        saved_status = dict(stored)  # the colours the server has confirmed: a failed pick goes back to these
         theme_accents = accents(page)
         status_rows: dict[str, ft.Container] = {}
 
         def pick(status: str, color: str | None):
+            if saving.busy:
+                # stored holds this row's in-flight colour while its own save runs, else the saved one
+                refuse(status_rows[status].data["set_value"], stored.get(status))
+                return
             # nothing to invalidate: Library re-fetches the user's own
             # status_colors fresh every time the view is (re)built, since
             # colors aren't part of the cached media-list payload. No full
             # reload here either — see color_picker_with_hex/apply_tier in
             # fill_pill for why an optimistic update beats waiting on the
             # PATCH before anything moves.
-            previous = stored.get(status)
             if color is None:
                 stored.pop(status, None)
             else:
@@ -227,21 +251,19 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C
             def do_pick():
                 result["user"] = api.update_premium_style(PremiumStyle(status_colors={status: color}))
 
-            run_action(
-                page,
-                api,
-                do_pick,
-                on_error=lambda msg: revert(status, previous, msg),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=lambda: sync_own_settings(page, result["user"]),
-            )
+            def confirm():
+                _remember(saved_status, status, color)
+                sync_own_settings(page, result["user"])
 
-        def revert(status: str, previous: str | None, msg: str):
-            if previous is None:
+            saving.run(do_pick, on_success=confirm, on_error=lambda msg: revert(status, msg))
+
+        def revert(status: str, msg: str):
+            value = saved_status.get(status)
+            if value is None:
                 stored.pop(status, None)
             else:
-                stored[status] = previous
-            status_rows[status].data["set_value"](previous)
+                stored[status] = value
+            status_rows[status].data["set_value"](value)
             page.update()
             notify(msg, error=True)
 
@@ -320,9 +342,10 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C
         return ft.Row(cols, spacing=10, wrap=True, run_spacing=10)
 
     # Size reason: over the limits until BACKLOG B37 splits it.
-    def fill_pill(user: dict, palette: list[str]):  # noqa: PLR0915 until BACKLOG B37 splits it
+    def fill_pill(user: dict, palette: list[str]):  # noqa: C901, PLR0915 until BACKLOG B37 splits it
         premium = bool(user.get("is_premium"))
         countdown_colors = dict((user.get("countdown_colors") or {}) if premium else {})
+        saved_tiers = dict(countdown_colors)  # the colours the server has confirmed: a failed pick goes back to these
 
         # Holds just `pill_examples()` — built once and never reconstructed,
         # same as `examples_holder`'s sibling pickers below. `apply_tier`
@@ -338,6 +361,10 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C
             examples_holder.content = pill_examples(countdown_colors)
 
         def apply_tier(tier: str, color: str | None):
+            if saving.busy:
+                # countdown_colors holds this tier's in-flight colour while its own save runs, else the saved one
+                refuse(pickers[tier].data["set_value"], countdown_colors.get(tier))
+                return
             """Moves the pill preview and the picker's own swatch/hex-field
             state instantly, and fires the PATCH in the background — a
             color pick doesn't need anything back from the server, so
@@ -346,7 +373,6 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C
             anything visibly moves would only make picking a color feel
             slower than it has to, on top of throwing away which
             swatch/hex-field each picker currently has marked active."""
-            previous = countdown_colors.get(tier)
             if color is None:
                 countdown_colors.pop(tier, None)
             else:
@@ -358,21 +384,19 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C
             def do_pick():
                 result["user"] = api.update_premium_style(PremiumStyle(countdown_colors={tier: color}))
 
-            run_action(
-                page,
-                api,
-                do_pick,
-                on_error=lambda msg: revert_tier(tier, previous, msg),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=lambda: sync_own_settings(page, result["user"]),
-            )
+            def confirm():
+                _remember(saved_tiers, tier, color)
+                sync_own_settings(page, result["user"])
 
-        def revert_tier(tier: str, previous: str | None, msg: str):
-            if previous is None:
+            saving.run(do_pick, on_success=confirm, on_error=lambda msg: revert_tier(tier, msg))
+
+        def revert_tier(tier: str, msg: str):
+            value = saved_tiers.get(tier)
+            if value is None:
                 countdown_colors.pop(tier, None)
             else:
-                countdown_colors[tier] = previous
-            pickers[tier].data["set_value"](previous)
+                countdown_colors[tier] = value
+            pickers[tier].data["set_value"](value)
             update_examples()
             page.update()
             notify(msg, error=True)
@@ -436,23 +460,26 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C
 
     # ---------- shared load ----------
 
+    def retry() -> None:
+        status_content.controls = [loading_row(page)]
+        pill_content.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
+    def show_load_failure(message: str) -> None:
+        # one error line per tab, each with its own "Try again"; only the visible tab is on screen
+        status_content.controls = [failure_with_retry(page, message, retry)]
+        pill_content.controls = [failure_with_retry(page, message, retry)]
+        page.update()
+
     def load():
         try:
             user = api.me()
             palette = api.premium_palette() if user.get("is_premium") else []
-        except ApiError as err:
-            if handle_401(page, api, err):
-                return
-            err_ctrl = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-            status_content.controls = err_ctrl
-            pill_content.controls = err_ctrl
-            page.update()
-            return
         except Exception as err:
-            err_ctrl = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-            status_content.controls = err_ctrl
-            pill_content.controls = err_ctrl
-            page.update()
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
+            show_load_failure(api_error_message(err, _))
             return
         fill_status(user, palette)
         fill_pill(user, palette)
@@ -483,7 +510,8 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C
         ),
     )
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/appearance-colors",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/profile"),

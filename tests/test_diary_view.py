@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.925444
-Revised: 2026/12/07 16:22:46.498122
+Revised: 2026/12/14 03:22:09.518362
 
 Unit tests for views/stats/diary_view.py — the watch log: day headers, row
 content, opening an entry, the type and date filters with their
@@ -88,8 +88,7 @@ def make_entry(**overrides) -> dict:
     base = {
         "type": "episode",
         "item_id": 3,
-        "title_id": 9,
-        "tmdb_id": 70523,
+        "title_id": 70523,
         "media_type": "tv_show",
         "title": "Dark",
         "poster_url": None,
@@ -108,7 +107,7 @@ def make_film(**overrides) -> dict:
         **{
             "type": "film",
             "item_id": 4,
-            "tmdb_id": 949,
+            "title_id": 949,
             "media_type": "film",
             "title": "Heat",
             "season": None,
@@ -314,7 +313,7 @@ class TestOpening:
         self._row_container(rows(view)[0]).on_click(None)
         assert page.navigated == ["/episode"]
         assert page._session["episode_ctx"] == {
-            "tmdb_id": 70523,
+            "title_id": 70523,
             "item_id": 3,
             "show_title": "Dark",
             "show_poster_url": None,
@@ -327,12 +326,12 @@ class TestOpening:
         view, _api, page = build([[make_film()]])
         self._row_container(rows(view)[0]).on_click(None)
         assert page.navigated == ["/title"]
-        assert page._session["title_ctx"] == {"item_id": 4, "back": "/stats/diary"}
+        assert page._session["title_ctx"] == {"item_id": 4, "back": "/stats/diary", "media_type": "film"}
 
-    def test_episode_of_a_show_without_tmdb_id_opens_the_title_page(self):
+    def test_episode_of_a_show_without_catalog_id_opens_the_title_page(self):
         """The episode page needs a TMDB id; without one the show's own
         page is the closest thing."""
-        view, _api, page = build([[make_entry(tmdb_id=None)]])
+        view, _api, page = build([[make_entry(title_id=None)]])
         self._row_container(rows(view)[0]).on_click(None)
         assert page.navigated == ["/title"]
 
@@ -506,9 +505,9 @@ class TestPagingAndErrors:
         api = MagicMock(spec=ApiClient)
         api.user_id = 7
         api.me.return_value = {"is_premium": False}
-        api.diary.side_effect = ApiError(500, "Server exploded")
+        api.diary.side_effect = ApiError(500, "The server is busy, please try again")
         view = diary_view(fake_page(), api)
-        assert texts(rows(view)[0]) == ["Server exploded"]
+        assert texts(rows(view)[0]) == ["The server is busy, please try again"]
 
     def test_unreachable_server_shows_generic_message(self):
         api = MagicMock(spec=ApiClient)
@@ -573,3 +572,39 @@ class TestPlaces:
             view, _api = self._build([make_entry(place="streaming", provider_id=8)], httpx.ConnectError("down"))
         assert "Streaming" in self._tooltips(rows(view)[0])
         assert "could not load the streaming services" in caplog.text
+
+
+def make_book(**overrides) -> dict:
+    """A finished book in the diary (TODO 64): its own type, the book icon and no season."""
+    return make_entry(
+        **{
+            "type": "book",
+            "item_id": 9,
+            "title_id": 3,
+            "media_type": "book",
+            "title": "Minotaur",
+            "season": None,
+            "episode": None,
+            "episode_name": None,
+        }
+        | overrides
+    )
+
+
+class TestBooksInTheDiary:
+    def test_a_book_opens_its_book_page_with_a_way_back(self):
+        view, _api, page = build([[make_book()]])
+        TestOpening()._row_container(rows(view)[0]).on_click(None)
+        assert page.navigated == ["/title"]
+        assert page._session["title_ctx"] == {"item_id": 9, "back": "/stats/diary", "media_type": "book"}
+
+    def test_a_book_row_is_labelled_book(self):
+        view, _api, _page = build([[make_book()]])
+        assert "Book" in texts(rows(view)[0])
+
+
+class TestRefreshDropsTheOldFill:
+    def test_a_refresh_cancels_the_fill_of_the_list_it_replaces(self):
+        with patch.object(diary_module, "cancel_fill") as cancel:
+            view, _api, _page = build([[make_entry()]])
+        assert any(call.args[0] is view.controls[2] for call in cancel.call_args_list)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:45.520832
-Revised: 2026/11/30 08:44:12.922279
+Revised: 2026/12/14 01:57:03.399439
 
 Tests for the "my rating on share cards" option: the stored preference and
 the badge choice (share_prefs.py), share_title_card honouring it, the three
@@ -45,6 +45,7 @@ def memory_prefs(monkeypatch):
 
 def _api(user_id: int | None = 7) -> MagicMock:
     api = MagicMock(spec=ApiClient)
+    api.token = None  # the offline copy of the account has its own tests
     api.user_id = user_id
     return api
 

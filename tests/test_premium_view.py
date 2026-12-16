@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/12/07 16:22:47.177720
+Revised: 2026/12/13 22:48:14.507689
 
 Tests for views/premium/premium_view.py.
 """
@@ -323,3 +323,31 @@ class TestPremiumParallelFetch:
         api.premium_palette.side_effect = overlap.starting(PALETTE)
         premium_view(fake_page(), api)
         assert overlap.overlapped == [True]
+
+
+def _button_labels(ctrl) -> list[str]:
+    labels = []
+    for btn in find_controls(ctrl, ft.OutlinedButton):
+        labels.append(btn.content if isinstance(btn.content, str) else getattr(btn.content, "value", ""))
+    return labels
+
+
+class TestPremiumLoadFailures:
+    def test_a_premium_account_without_an_expiry_date_renders_without_error(self):
+        user = {k: v for k, v in PREMIUM_USER.items() if k != "premium_until"}
+        view = premium_view(fake_page(), make_api(user))
+        texts = collect_texts(view.controls[0])
+        assert "Premium" in texts
+        assert not any("Something went wrong" in t for t in texts)
+
+    def test_a_null_expiry_date_renders_without_error(self):
+        view = premium_view(fake_page(), make_api({**PREMIUM_USER, "premium_until": None}))
+        assert "Premium" in collect_texts(view.controls[0])
+
+    def test_a_failure_while_filling_shows_the_error_and_a_try_again(self):
+        api = make_api(PREMIUM_USER)
+        api.premium_palette.return_value = None  # the fill can't walk a missing palette
+        view = premium_view(fake_page(), api)
+        content = view.controls[0]
+        assert any("Something went wrong" in t for t in collect_texts(content))
+        assert "Try again" in _button_labels(content)

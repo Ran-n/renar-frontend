@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:12:41.335172
-Revised: 2026/12/09 00:54:15.170186
+Revised: 2026/12/14 01:17:04.581955
 
 Cover art for the share cards: fetching the poster or backdrop image, the empty-backdrop fallback,
 the bottom scrim and the poster tile.
@@ -10,16 +10,30 @@ the bottom scrim and the poster tile.
 
 import base64
 import logging
+import threading
 from io import BytesIO
 
-from api_client import ApiClient, new_http_client
+import httpx
+
+from api_client import ApiClient, _tls_context, new_http_client
 from branding import LOGO_B64
 from share_canvas import _pil
 from share_palette import _ACCENT, _FG, _PANEL_FILL
 
 _log = logging.getLogger(__name__)
 
-_client = new_http_client(timeout=15, follow_redirects=True)
+_client: httpx.Client | None = None  # built by _http() on the first fetch
+_client_lock = threading.Lock()
+
+
+def _http() -> httpx.Client:
+    """The shared client, built on first use with the process's TLS context (api_client._tls_context), as every
+    other client is. Built here rather than at import, so the certificates load when a card is made."""
+    global _client
+    with _client_lock:
+        if _client is None:
+            _client = new_http_client(timeout=15, follow_redirects=True, verify=_tls_context())
+        return _client
 
 
 def _cover_fit(img, box: tuple[int, int]):
@@ -45,19 +59,18 @@ def _fetch_cover(api: ApiClient, url: str | None, box: tuple[int, int], *, size:
     like ui.py's poster_image with BoxFit.COVER) — or None if there's nothing
     to fetch or the fetch fails, letting the caller fall back to a flat panel.
 
-    `size` overrides the TMDB size bucket already baked into `url` by the
-    backend (`/tmdb/details`'s `backdrop_url`/`poster_url` are fixed at
+    `size` overrides the picture size already baked into `url` by the
+    backend (its `backdrop_url`/`poster_url` are fixed at
     w780/w500 — plenty for a small in-app thumbnail, but a poor source for
     this card's full-bleed 2160-wide backdrop, which was stretching that
     w780 source ~2.8x and reading visibly soft). Left unset (the poster
     tile's own call, and avatars), `api.poster_src`'s default keeps
-    whatever bucket the URL already carries — TMDB's size buckets differ
-    per image kind (posters have w92/w154/w342/w780; profile photos only
-    w45/w185; stills w300 — see api_client.py's `_tmdb_resize` docstring),
-    so blindly requesting a poster-only bucket like `w780` here would 404 a
-    still or profile photo. "original" (what `_backdrop_layer` below
-    requests) is the one bucket every TMDB image kind supports, so it's
-    safe regardless of which of the three this call is actually fetching.
+    whatever size the URL already carries — the sizes differ per image kind
+    (posters have w92/w154/w342/w780; profile photos only w185; stills
+    w300), so blindly requesting a poster-only size like `w780` here would
+    404 a still or profile photo. "original" (what `_backdrop_layer` below
+    requests) is the one size every picture kind supports, so it's safe
+    regardless of which of the three this call is actually fetching.
     `api.poster_src` also happily resolves plain backend-served paths (e.g.
     a user avatar's `/images/<hash>`), so this same helper covers avatars."""
     src = api.poster_src(url, size=size) if url else None
@@ -74,7 +87,7 @@ def _fetch_cover(api: ApiClient, url: str | None, box: tuple[int, int], *, size:
     # create share image" instead of falling back to the empty-state panel
     # like every other fetch failure already does.
     try:
-        resp = _client.get(src)
+        resp = _http().get(src)
         resp.raise_for_status()
         return _cover_fit(Image.open(BytesIO(resp.content)).convert("RGB"), box)
     except Exception:

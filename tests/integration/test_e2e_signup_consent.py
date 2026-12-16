@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/22 02:00:00.000000
-Revised: 2026/11/23 11:51:55.141137
+Revised: 2026/12/16 00:10:16.559934
 
 Rendered sign-up consent checkbox, in the real web app, in both looks the
 sign-in screens have: a browser asking for a light scheme gets Gruvbox
@@ -25,12 +25,13 @@ pytestmark = pytest.mark.ui
 CHECKBOX = (500, 541)
 REGISTER = (560, 614)  # on the button's fill, clear of its icon
 BACKGROUND = (20, 20)  # an empty corner
-# per browser scheme: the screen background (the theme's seeded surface,
-# which the View paints, not page.bgcolor) and the enabled Register fill
-# (the theme's yellow primary)
+# per browser scheme: the screen background (the theme's own bgcolor, Gruvbox
+# light bg0 #fbf1c7 and Gruvbox bg0 #282828, which every view paints since
+# 2026-12-10, see docs/design-decisions.md "Every screen paints its theme's own
+# background") and the enabled Register fill (the theme's yellow primary)
 LOOKS = {
-    "light": {"bg": (255, 248, 244), "primary": (181, 118, 20)},
-    "dark": {"bg": (23, 19, 11), "primary": (250, 189, 47)},
+    "light": {"bg": (251, 241, 199), "primary": (181, 118, 20)},
+    "dark": {"bg": (40, 40, 40), "primary": (250, 189, 47)},
 }
 
 

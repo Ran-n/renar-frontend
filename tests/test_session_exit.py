@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:56:00.000000
-Revised: 2026/12/09 00:50:10.893150
+Revised: 2026/12/13 22:29:31.562435
 
 session_exit.py: a browser tab that leaves, a session that expires, a session
 that comes back, and a desktop window that closes each release what the session
@@ -18,14 +18,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
 import pytest
-import session_exit
-from session_exit import release_session, wire_session_exit
 
 import app_update
+import session_exit
 import web_disconnect
 import window_memory
 from api_client import ApiClient
 from events_stream import EventsListener
+from session_exit import release_session, wire_session_exit
 
 
 class _Page(SimpleNamespace):

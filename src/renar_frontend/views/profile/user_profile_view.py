@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.642563
-Revised: 2026/12/09 00:59:19.862911
+Revised: 2026/12/14 19:32:19.274033
 
 Public profile of another user: info, follow button, their library, and
 an overflow menu to report or block them.
@@ -13,12 +13,15 @@ import logging
 import flet as ft
 
 from api_client import USER_MEDIA_PAGE_SIZE, ApiClient, ApiError
-from branding import avatar, profile_header_stack, username_controls
+from branding import avatar, header_backdrop, profile_header_stack, username_controls
+from branding.themes import themed_view
 from i18n import tr
 from media_labels import TYPE_ICONS, status_label
 from views.lazy_list import apply_on_ui, cancel_fill, fill_chunked
+from views.load_failure import failure_with_retry
 from views.offset_pages import OffsetPages
 from views.social.block_action import block_menu_item, confirm_block
+from views.social.people_counts import profile_counts
 from views.social.report_action import ReportCalls, report_menu_item, toggle_report
 from views.stats.stats_shared import format_watch_time
 from views.title.rating_widget import mini_arc_badge
@@ -119,15 +122,16 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
         ]
 
     def item_card(item: dict) -> ft.Card:
-        text_parts = [_(status_label(item["status"]))]
+        text_parts = [_(status_label(item["status"], item["media_type"]))]
         if item.get("year"):
             text_parts.append(str(item["year"]))
         if item["media_type"] == "tv_show" and item.get("episodes_watched"):
             eps = item["episodes_watched"]
             if item.get("total_episodes"):
-                text_parts.append(_("{eps}/{total} eps").format(eps=eps, total=item["total_episodes"]))
+                total = item["total_episodes"]
+                text_parts.append(_("{eps}/1 ep" if total == 1 else "{eps}/{total} eps").format(eps=eps, total=total))
             else:
-                text_parts.append(_("{eps} eps").format(eps=eps))
+                text_parts.append(_("1 ep" if eps == 1 else "{eps} eps").format(eps=eps))
         sub_controls: list[ft.Control] = [ft.Text(" · ".join(text_parts), size=12, color=ft.Colors.ON_SURFACE_VARIANT)]
         if item.get("rating"):
             sub_controls += [
@@ -150,6 +154,11 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
             )
         )
 
+    def retry() -> None:
+        content.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
     # Size reason: over the limits until BACKLOG B37 splits it.
     def load():
         try:
@@ -162,11 +171,11 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
                 return
             if handle_401(page, api, err):
                 return
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
+            content.controls = [failure_with_retry(page, api_error_message(err, _), retry)]
             page.update()
             return
         except Exception as err:
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
+            content.controls = [failure_with_retry(page, api_error_message(err, _), retry)]
             page.update()
             return
 
@@ -188,14 +197,20 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
             [
                 avatar(user, 40, api),
                 ft.Row(
-                    username_controls(user, size=24, weight=ft.FontWeight.BOLD, badge_size=20, _=_),
+                    username_controls(
+                        user,
+                        page=page,
+                        size=24,
+                        weight=ft.FontWeight.BOLD,
+                        badge_size=20,
+                        _=_,
+                        on_image=bool(header_backdrop(user, api)),
+                    ),
                     spacing=6,
                     alignment=ft.MainAxisAlignment.CENTER,
                 ),
                 ft.Text(
-                    _("{followers} followers · {following} following · {items} saved").format(
-                        followers=user["followers"], following=user["following"], items=user["items"]
-                    ),
+                    profile_counts(user, _),
                     size=13,
                     color=ft.Colors.ON_SURFACE_VARIANT,
                 ),
@@ -228,7 +243,8 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
             empty_state=ft.Text(_("Nothing saved yet"), color=ft.Colors.ON_SURFACE_VARIANT),
         )
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/user",
         appbar=appbar,
         controls=[content],

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/08 19:23:36.402914
++ Revised: 	2026/12/14 19:27:32.732974
 -->
 
 # TODO
@@ -25,31 +25,32 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **19** | **59** |
+| **20** | **59** |
 
-Next item number: 73
+Next item number: 88
 
 ## Index
 
 - [25. Finish the Play Console setup and start the closed test](#25-finish-the-play-console-setup-and-start-the-closed-test)
 - [32. Verify in-app updates end to end on a real phone](#32-verify-in-app-updates-end-to-end-on-a-real-phone)
-- [39. Complete Profile's About section: build, author, Breren, licenses and links](#39-complete-profiles-about-section-build-author-breren-licenses-and-links)
-- [41. Show the sign-in logo and background of the new look after a light/dark switch](#41-show-the-sign-in-logo-and-background-of-the-new-look-after-a-lightdark-switch)
 - [42. Fail a build that carries the build machine's user name](#42-fail-a-build-that-carries-the-build-machines-user-name)
 - [43. Raise the Android build number with every release](#43-raise-the-android-build-number-with-every-release)
 - [44. Confirm sign-up on a real phone](#44-confirm-sign-up-on-a-real-phone)
 - [50. Decide what to do with the old releases that carry the Windows user name](#50-decide-what-to-do-with-the-old-releases-that-carry-the-windows-user-name)
-- [51. Send the device's UTC offset and show each watch on its own local day](#51-send-the-devices-utc-offset-and-show-each-watch-on-its-own-local-day)
-- [52. Show and edit when something was watched](#52-show-and-edit-when-something-was-watched)
-- [53. Choose where something was watched](#53-choose-where-something-was-watched)
 - [54. Check a release signature before installing an APK update](#54-check-a-release-signature-before-installing-an-apk-update)
-- [56. Brand the boot screen again on Flet 1.1](#56-brand-the-boot-screen-again-on-flet-11)
-- [59. Name Breren as the Windows app's company, moving the data folder](#59-name-breren-as-the-windows-apps-company-moving-the-data-folder)
+- [60. Paint signed-in screens with their theme's background, as the boot screen does](#60-paint-signed-in-screens-with-their-themes-background-as-the-boot-screen-does)
+- [67. Scan a book's barcode to add the exact edition](#67-scan-a-books-barcode-to-add-the-exact-edition)
 - [68. Authenticator code at login, and anyone can turn one on](#68-authenticator-code-at-login-and-anyone-can-turn-one-on)
-- [69. Tell the signup whether the username is free while it is typed](#69-tell-the-signup-whether-the-username-is-free-while-it-is-typed)
-- [70. Give every screen a light and a dark rendered baseline](#70-give-every-screen-a-light-and-a-dark-rendered-baseline)
-- [71. Move old-package copies to the new app with a bridge release](#71-move-old-package-copies-to-the-new-app-with-a-bridge-release)
-- [72. Desktop in-app updater](#72-desktop-in-app-updater)
+- [74. Prove the desktop replacement in a real Windows build](#74-prove-the-desktop-replacement-in-a-real-windows-build)
+- [75. Publish the desktop portable zips with their checksums and signatures](#75-publish-the-desktop-portable-zips-with-their-checksums-and-signatures)
+- [79. Run the desktop updater's helper on Linux and macOS](#79-run-the-desktop-updaters-helper-on-linux-and-macos)
+- [81. Decide whether the desktop app gets the hidden mode](#81-decide-whether-the-desktop-app-gets-the-hidden-mode)
+- [82. Run the elevated update helper from a folder only administrators can write](#82-run-the-elevated-update-helper-from-a-folder-only-administrators-can-write)
+- [83. Put ruff in the dev group and raise the local plugins' Flet floor, in one relock](#83-put-ruff-in-the-dev-group-and-raise-the-local-plugins-flet-floor-in-one-relock)
+- [84. Decide whether the theme follows the account to other devices](#84-decide-whether-the-theme-follows-the-account-to-other-devices)
+- [85. Check the Android launcher icon's background on a real phone](#85-check-the-android-launcher-icons-background-on-a-real-phone)
+- [86. Move a copy left at `<name>.old-<time>` back to its own folder](#86-move-a-copy-left-at-nameold-time-back-to-its-own-folder)
+- [87. Show genre names in the reader's language](#87-show-genre-names-in-the-readers-language)
 
 ## Adding an item
 
@@ -206,216 +207,6 @@ the `aab` manifest check.
       permission prompt and updated states, light and dark.
 - [ ] `aab` manifest has no `REQUEST_INSTALL_PACKAGES`.
 
-## 39. Complete Profile's About section: build, author, Breren, licenses and links
-
-**[Pending manual review]** · Area: Profile, legal
-
-**Why:** `~/.claude/memory/feedback_about_section.md` asks every app for an About section with the app's name,
-icon and one-line description; its version and which build it is; the author and contact; the publisher, Breren,
-with its original logo and a link to `https://breren.com`; the license name with its version and a way to read it,
-plus the licenses of bundled third-party code; and links to the source, releases, changelog and where to report a
-problem. Profile already has an **About** section (`views/profile/profile_view.py`, the `section(_("About"), ...)`
-block near line 824) with four rows: **About Renar** (`/about`, the brand story in
-`views/profile/about_view.py`), **Legal** (`/legal`, TMDB/TheTVDB attribution and the privacy and terms links in
-`views/profile/legal_view.py`), **App version** (`views/profile/app_update_tile.py`, the version plus the update
-button) and **Server version**. Missing: which build this is, the author, Breren, the app's license, every
-third-party license, and the links. The third-party notices are what makes this block 1.0: Renar ships Flutter,
-Flet, httpx, Pillow and dozens of other packages inside the APK/AAB, and most of their licenses (BSD, MIT, Apache
-2.0) require their notice to travel with every copy handed out, which Play's public release will be.
-
-**Goal:** Profile → About shows, under the existing four rows: the build (e.g. "Sideloaded APK", "Google Play",
-"Built from source"), "Made by Breren" with the original Breren logo, the author with a contact, **License**
-(PayBack License (PBL) v2.0) that opens the license text, **Third-party licenses** that opens a page listing every
-bundled package with its version, license and full notice, and a way to report a problem.
-
-### Behaviour
-- **App version** keeps its update button; its subtitle gains the build and the channel: `0.24.1 · build 1a2b3c4 ·
-  Sideloaded APK` (the template is "{version} · build {build} · {channel}"). The build identifier comes from
-  `api_client.build_identifier()` (`"unknown"` for a source checkout). The channel comes from
-  `api_client.build_channel()` through `licenses.build_label()`: `apk` → "Sideloaded APK", `aab` → "Google Play",
-  `web` → "Web", any other stamped value → that value title-cased, `source` → "Built from source".
-- A **Made by Breren** row: the logo at 40 px (the rule's 40–56 px range; never the simplified square mark), title
-  "Made by Breren", subtitle `breren.com`; tapping opens `https://breren.com` with `views.ui.open_url`. The logo
-  uses the dark-background colours on a dark theme and the light ones on a light theme, whatever theme is active
-  (custom themes included: pick by the theme's brightness).
-- An **Author** row: "Ran#", subtitle `ran.hash@proton.me`; tapping opens a `mailto:` link.
-- A **License** row: "PayBack License (PBL) v2.0" (the version read from the LICENSE file's `Version X.Y` line,
-  never typed into code); tapping opens a page `/license` showing the LICENSE text, scrollable, with
-  `back_button(page, "/profile")`.
-- A **Third-party licenses** row opens `/licenses`: one `ExpansionTile` per package, sorted by name, in two groups,
-  "App code (Python)" and "Engine and plugins (Flutter/Dart)"; each shows name, version and license name, and
-  expanding shows the full notice. Use `views/lazy_list.py` if a group has over 50 entries.
-- **Links:** a row per public link only. Today all three forges are private (`gh repo view Ran-n/renar-frontend
-  --json visibility` says `PRIVATE`), so no source, release or changelog row is shown; **Report a problem** opens
-  `mailto:ran.hash@proton.me?subject=Renar%20<version>%20problem`. Adding public links once a repo goes public is
-  a new item.
-- Every new string is in all tables of `i18n/translations.py` (GL, PT, ES, EO; EN is derived from their keys).
-  The license name, "Breren", "Ran#" and the e-mail stay untranslated. No em dash in any UI string (renar-common
-  memory `feedback_no_emdash_ui_text.md`).
-- Offline: everything shows; the logo and both license texts are bundled files, never fetched.
-
-### Out of scope
-- The brand-story page (`about_view.py`) and the Legal page stay as they are.
-- Public source, release and changelog links (the repos are private).
-- The in-app updater's controls and how it checks for updates (whether it moves to the global updater spec is
-  still the user's decision).
-
-### Implementation
-1. Copy `sw\breren\public\icons\breren-logo.svg` unchanged to
-   `src/renar_frontend/assets/breren-logo.svg`. Check whether Flet's `ft.Image` (flutter_svg) applies the file's
-   `@media (prefers-color-scheme: dark)` block: render it in a dark theme in `uv run web` and screenshot it (memory
-   `renar-frontend-ui-verification-workflow.md`). If it doesn't (expected: flutter_svg ignores media queries), add
-   `breren-logo-dark.svg` (same file, only the dark colours in its `<style>`: outer `#b0a696`, middle `#a39d95`,
-   inner `#928878`, huts `#c9944f`, plus a comment saying why) and `breren-logo-light.svg` (only the light
-   colours: `#33302e`, `#4a4542`, `#635d59`, `#6b4423`), every path and circle unchanged.
-2. `src/renar_frontend/licenses.py` (new): collects the license data. `app_license(root) -> AppLicense` reads
-   `LICENSE` (name, version from its `Version X.Y` line, text). `python_licenses() -> list[Notice]` uses
-   `importlib.metadata.distributions()` for the `[project].dependencies` closure only (not the dev group): name,
-   version, `License-Expression` or `License`, and the text of the dist's license files (`dist.files` entries
-   under `licenses/` or named `LICENSE*`, `COPYING*`, `NOTICE*`). `flutter_licenses(pubspec_lock, pub_cache) ->
-   list[Notice]` reads every package and version in `build/flutter/pubspec.lock` and each package's `LICENSE`
-   from the pub cache (`%LOCALAPPDATA%\Pub\Cache\hosted\pub.dev\<name>-<version>\LICENSE`), plus the Flutter SDK's
-   own `LICENSE`. `load_licenses()` reads the stamp (step 3) when present; from a source checkout it builds the
-   app and Python parts live, returns an empty Flutter list and logs one INFO line. `build_label(channel, _)` maps
-   the channel to the strings in Behaviour.
-3. `launcher.py`: next to `_stamp_app_version()` (line ~133) add `_stamp_licenses()`, called from `build()`, that
-   writes `src/renar_frontend/_licenses.json` with the three parts of step 2. Add it to `.gitignore` next to
-   `_version.py` (line 3). `build/flutter/pubspec.lock` exists only after the first `flet build` pass; the launcher
-   already runs a second pass for the splash, so stamp the Flutter part before that pass and check with
-   `unzip -l` that the APK's bundled app holds a `_licenses.json` with a non-empty Flutter list. Stop the build
-   (`SystemExit` naming the package) when any bundled package has no license text.
-4. `views/profile/app_update_tile.py`: subtitle `"{version} · build {build} · {channel}"`, with `build` from
-   `build_identifier()` and `channel` from `build_label(build_channel(), _)`; the update states stay as they are.
-5. `views/profile/profile_view.py`: add the Made by Breren, Author, License, Third-party licenses and Report a
-   problem rows to the About section after Server version, through the existing `tile()` helper (line 100);
-   extend `tile()` with an optional `leading: ft.Control | None` for the logo rather than writing a second helper.
-6. `views/profile/license_view.py` (new, route `/license`) and `views/profile/third_party_licenses_view.py` (new,
-   route `/licenses`); register both in `main.py`'s `routes` dict (line ~409) the way `/legal` is, imported lazily
-   like the other views.
-7. Strings in `i18n/translations.py`, every table.
-
-### Tests
-- `tests/test_licenses.py` (new): `build_label` for every channel and an unknown one; `load_licenses` reads a
-  stamp; from source it returns the app license with version `2.0` and a Python list that includes `flet` and
-  `httpx` with license text; `flutter_licenses` on a fake `pubspec.lock` and pub-cache folder in `tmp_path`; a
-  property test (hypothesis) that any channel string maps to a non-empty label.
-- `tests/test_launcher_build_tooling.py`: `_stamp_licenses()` writes valid JSON with all three parts; a package
-  with no license file stops the build with its name in the message.
-- `tests/test_profile_view.py`: the About section has the new rows in order; tapping Made by Breren and Report a
-  problem calls `open_url` with `https://breren.com` and the `mailto:` link (fake Page + `MagicMock(spec=ApiClient)`).
-- `tests/test_app_update_tile.py`: subtitle shows `version · build <id> · channel` for `apk`, `aab` and `source`.
-- `tests/test_license_view.py`, `tests/test_third_party_licenses_view.py` (new): text shown; list sorted and
-  grouped; expanding shows the notice.
-- `tests/test_breren_logo.py` (new): the bundled `breren-logo.svg` is byte-identical to the original in
-  `sw\breren\public\icons\` (skip when that folder is absent), and the dark and light copies differ
-  from it only in the `<style>` block.
-- `tests/integration/test_visual.py`: a baseline of Profile scrolled to the About section, dark and light.
-- `tests/test_translations.py` already fails on a key missing from any table.
-
-### Docs
-- `docs/design-decisions.md`, Navigation: "About section rows and the third-party licenses page", with why the
-  notices are stamped at build time and why only public links are shown.
-- `README.md` Features: the About Renar bullet mentions the license pages.
-- Changelog: "Added the build, author, Breren, license and third-party licenses to Profile → About".
-
-### Done when
-- [x] Profile → About shows every row in Behaviour, dark and light (screenshots from `uv run web`). Evidence:
-      `tests/integration/visual_baselines/profile_about_{dark,light}.png` and the sub-pages' screenshots.
-- [ ] An APK from `uv run build apk --split` opens both license pages offline on the emulator, and the Flutter
-      group is not empty. Open: the emulator (`renar_test`) booted and the x86_64 APK installed offline, but the app only reaches Profile signed in, and the APK points at `https://api.renar.app/` (production), so the license pages could not be opened. Needs a test session or a build against a reachable test backend, to be decided.
-      Checked 2026-11-30 without a device: `build/apk/renar-frontend-x86_64.apk`'s `assets/app.zip` holds
-      `_licenses.json` with 17 Python and 154 Flutter notices. Left for the owner: install that APK on a phone or the
-      `renar_test` emulator, sign in to a real account, turn on airplane mode, open Profile → About → License and
-      → Third-party licenses, and check both pages open and the "Engine and plugins (Flutter/Dart)" group is listed.
-- [x] The build stops on a package without license text (test).
-- [x] All new strings in every locale; full unit suite green; lint, format and headers done.
-
-Built so far, where the Implementation steps differ: the Breren copies keep their colours as `stroke`/`fill`
-attributes on each element, because flutter_svg ignores the `<style>` block altogether (not only its media
-queries); the mark follows theme changes through `branding.follow_theme`; the Flutter list is stamped after the
-first flet pass, with one more pass when `pubspec.lock` was not there before.
-
-## 41. Show the sign-in logo and background of the new look after a light/dark switch
-
-**[Pending manual review]**
-
-**Why:** since 0.25.2 a signed-out screen follows a device that switches between light and dark while it's open,
-but two things stay behind (seen on the emulator, 2026-11-24). The logo keeps the other look's drawing
-(`branding.drawing_logo`): the pale mark on cream after a switch to light, the dark mark on grey after a switch to
-dark, where little more than the centre dot can be made out. And the background differs from a cold start's:
-#282828 after a switch to dark, #17130b on a cold start and on Create account after the switch.
-**Goal:** after a switch the sign-in, sign-up and e-mail confirmation screens look exactly as if they had been
-opened in that look.
-
-### Behaviour
-- The logo shows the new look's mark at once; a reveal in progress stops and the resting mark shows.
-- Tap and double-tap after a switch play the new look's frames.
-- The background is the theme's surface, the same on every signed-out screen, however the theme came to be on it.
-- Nothing typed is lost (the screen is not rebuilt).
-- The same holds for a theme picked in Appearance, which uses the same functions.
-- The same holds for the mark in every signed-in screen's top app bar (Profile, Library, ...): `branding/__init__.py` `interactive_mark` picks the light or dark image when the bar is built and never registers it for theme sync, so after a switch the light theme shows the dark look's pale ring (seen 2026-11-29 on Profile in `uv run web`).
-
-### Out of scope
-- The About page's light and dark previews, which show a fixed ground each on purpose.
-
-### Implementation
-1. `src/renar_frontend/branding/mark_gesture.py` (`InteractiveMark`, with `MarkLook` and `MarkOptions`): the mark keeps
-   its image, draw and spin frames and the look they belong to. `set_look(b64, draw, spin)` ends a reveal in progress
-   (raises `_generation`, clears `_playing`) and then sets `img.src`. `branding/__init__.py` `interactive_mark` is the
-   lazy entry point.
-2. `InteractiveMark.did_mount` registers the mark in `branding._page_marks` (a weak set per page) and calls
-   `look_changed(page_look(page))`. A mark built with no look (`MarkLook.look` None, the About previews, fixed on
-   purpose) is not registered and ignores every change. `views/ui.py` `home_button` passes `page_look(page)`, so the
-   app bar's mark follows the theme too.
-3. `branding/__init__.py` `sync_logo_theme` calls `_refresh_marks(page)`, which gives every registered mark
-   `look_changed(page_look(page))`. A look whose frames are not in memory yet is read on a worker thread
-   (`page.run_thread(self._load_look, ...)`), never on the UI loop. `mark_look(look)` picks a look's image and frame
-   sets.
-4. Background: `page.bgcolor` is kept, not cleared. `show_theme` still sets it to the spec's colour, so the signed-in
-   screens keep the Gruvbox cream `#fbf1c7` on the light look. The signed-out screens do not use it: `branding/themes.py`
-   `signed_out_view(page, **kwargs)` builds each sign-in, sign-up and confirm-email `ft.View` with
-   `signed_out_background(page)` (`#17130b` dark, `#fff8f4` light, and None for any theme that is not a Gruvbox look,
-   which keeps its own background). `branding.follow_theme` repaints that `bgcolor` on every switch, so nothing typed
-   is lost.
-5. `ruff format` and `ruff check` by hand, `metadata -m` on each edited file.
-
-### Tests
-- `tests/test_branding.py` `TestInteractiveMarkLookChanges`: a registered mark gets the new look's image and frames;
-  a reveal in progress ends; a look whose frames aren't loaded is read on a worker thread. `TestFixedLookMark`: a
-  fixed-look mark keeps its drawing after mount and after a theme switch.
-- `tests/test_ui_helpers_session.py` `TestHomeButton`: the app-bar mark takes the page's look, and a switch to the look
-  it already shows leaves it alone.
-- `tests/test_signed_out_background.py`: the signed-out background per look, and a theme that is not a signed-out look
-  keeps its background.
-- `tests/integration/test_e2e_signed_out_themes.py` `test_a_switch_while_signed_out_repaints_the_screen`: the
-  background after the switch equals the one of a page opened in that look, and the logo's area has contrast of at
-  least 3:1 with it.
-- `tests/integration/test_visual.py`: review the baselines the background touches.
-
-### Docs
-- `docs/design-decisions.md`, the signed-out themes section: the logo and background follow too. Changelog:
-  "After a light/dark switch the sign-in screens show the right logo and background".
-
-### Done when
-- [ ] On a device: switch both ways on sign-in and on sign-up; screenshots equal a cold start's in each look.
-      Open: no device run yet. `uv run web` evidence: `test_a_switch_while_signed_out_repaints_the_screen` (switched
-      sign-in equals a cold start's background, mark at 3:1 or more) and screenshots before and after a live switch.
-- [x] The whole suite passes. Evidence: `uv run pytest -q -p no:cacheprovider` 3770 passed, 76 deselected;
-      `-m "integration or ui or visual"` 74 passed, 0 failed. The startup frame was the splash taking the default
-      dark theme's colour before a theme was loaded; fixed. Timing waits in the journey, premium-image, social and
-      visual tests now wait for the state they check.
-
-Built as described, with one deliberate difference from step 4. Step 4 (clearing `page.bgcolor` in `show_theme`) was
-not done, and that is the decision: `page.bgcolor` stays set to the spec's colour, so the signed-in screens keep the
-Gruvbox cream `#fbf1c7` on the light look. The signed-out screens do not depend on it: each takes `signed_out_view`
-(`branding/themes.py`), whose background is the tonal surface a cold start paints for the Gruvbox look (`#17130b`
-dark, `#fff8f4` light), and `branding.follow_theme` keeps it in step on a switch. A switch therefore looks the same as
-a cold start in either look, and a cold start is unchanged. The step-4 test idea (page.bgcolor unset, splash reads the
-spec) does not apply; `tests/test_auth_views.py`, `tests/test_confirm_email_view.py` and `tests/test_themes.py` check
-the signed-out view background instead. The marks live in `branding/mark_gesture.py`, and `InteractiveMark.did_mount`
-registers each mark when it mounts, so the app bar's home button is covered too. Follow-up: B59 (loading rings keep the other
-look's frames). Open: the device line in Done when; the item stays open until it is run on a device.
-
 ## 42. Fail a build that carries the build machine's user name
 
 **[Pending manual review]**
@@ -475,7 +266,7 @@ a neutral folder with `TMP` and `TEMP` pointing inside it. Nothing makes the nex
 **Done on 2026-11-30:** `_android_build_number`/`_with_android_build_number` in `launcher.py`, tests in
 `test_launcher_release_build.py`, README, design decision, changelog. `aapt dump badging` on a
 `uv run build apk --split` of 0.26.0: armeabi-v7a 3600, arm64-v8a 4600, x86_64 6600 (2600 plus
-Flutter's per-ABI offset). Left: on the `renar_test` emulator, `adb install -r` of the next release's
+Flutter's per-ABI offset). Left: on the `generic_phone_api34` emulator, `adb install -r` of the next release's
 x86_64 APK over 0.25.2 works, and 0.25.2 over it is refused.
 
 **Why:** Android tells versions apart by a whole number (versionCode), not by "0.25.2". Nothing sets it: the build
@@ -588,188 +379,6 @@ stops it from happening again but leaves the old files as they are.
 - [ ] The choice is written down.
 - [ ] If deleted: no file of those versions can be downloaded from any forge, and the releases keep their dates.
 
-## 51. Send the device's UTC offset and show each watch on its own local day
-
-**[Pending manual review]** · Area: Watch history
-
-**Why:** the app half of renar-backend's item 59. The server can't know the user's clock, so stats count in UTC days,
-and the diary groups every watch by the device's clock of today (`entry_day` in `views/stats/diary_view.py`), which is
-wrong for a watch made in another time zone.
-**Goal:** streaks and weekdays in Stats follow the user's clock, and the diary lists a watch on the day it was watched.
-
-### Behaviour
-- Every request carries `X-UTC-Offset`, the device's current offset in minutes; stats asks with `utc_offset` as well.
-- In the web app neither is sent: `serve_web.py` runs the app in a server process, whose clock isn't the visitor's.
-- The diary groups a row by its own `utc_offset_minutes` when it has one, else by the device's clock, as today.
-- An older server ignores the header and gives no offset: nothing changes.
-- Daylight saving: the offset is read for each request, never kept.
-
-### Out of scope
-- Finding the visitor's clock in the web app.
-
-### Implementation
-1. `src/renar_frontend/client_clock.py` (new, with header and named logger): move `local_utc_offset_minutes` here from
-   `diary_view.py` and import it there. On a platform error it answers None, logged at WARNING.
-2. `src/renar_frontend/api_client.py`: `ApiClient` gets `sends_clock: bool`, set from `not page.web` in `main.py` where
-   it is created; `_headers` adds the header, signed out too. `stats()` takes `utc_offset: int | None`.
-3. `src/renar_frontend/views/stats/stats_shared.py`, `load_stats`: pass it. The `"stats"` cache key stays.
-4. `src/renar_frontend/views/stats/diary_view.py`, `entry_day`: use the row's offset.
-5. `uv run ruff format` and `uv run ruff check` (by hand, never `--fix`), `metadata -m` on edited files, `-c` on the
-   new one.
-
-### Tests
-- `tests/test_client_clock.py` (new): summer and winter, half-hour zones, a platform error.
-- `tests/test_api_client.py`: header present, absent on web, read again on each request; `stats` parameter.
-- `tests/test_diary_view.py`: +120 and -300 rows, a row without offset, `regression` for a watch at 00:30;
-  `tests/test_property.py`: any offset within range gives a day at most one from UTC's.
-- `tests/test_stats_activity_view.py`; `tests/snapshots/api_client_public_methods.json` updated.
-- `tests/integration/test_contract.py` and `test_api_live.py`: the real server stores it.
-  `tests/integration/test_e2e_stats.py`: the web app sends no header.
-
-### Docs
-- `docs/design-decisions.md`. Changelog (Fixed): "Stats and the diary follow your local time".
-
-### Done when
-- [ ] On an emulator set to +120, an episode marked at 00:30 is listed on that day and counts for it in Stats.
-  Steps: start the backend with item 59 (`uv run dev` in renar-backend) and the AVD; `adb shell settings put global
-  auto_time_zone 0`, `adb shell setprop persist.sys.timezone Africa/Cairo` (UTC+2 in winter, so +120); set the
-  emulator clock to 00:25 local (`adb shell su 0 date MMDD0025YYYY.00` on a userdebug image, else Settings → System
-  → Date & time); install `uv run build apk --split` and sign in; at 00:30 mark an episode watched. Check: Stats →
-  Diary lists it under today's date (not yesterday's), and Stats → Activity counts it for today's weekday and
-  streak. Then restore `auto_time_zone 1` and the time zone, and quit the emulator (`adb emu kill`).
-- [x] The app works against a server without item 59: an older server ignores the header and sends no
-  `utc_offset_minutes`; rows without it fall back to the device's clock (`test_diary_view.py`
-  `test_a_row_without_an_offset_uses_this_device_s_clock`), and `stats` only adds a query parameter.
-- [x] Unit (`test_client_clock.py`, `test_api_client.py`, `test_diary_view.py`, `test_property.py`,
-  `test_stats_shared.py`, `test_stats_activity_view.py`, `test_main_bootstrap.py`, snapshot), integration
-  (`test_contract.py::test_watch_clock_and_dates_contract`, `test_api_live.py::TestWatchClock`) and browser
-  (`test_e2e_stats.py::test_the_web_app_sends_no_clock`) tests pass. The whole suite: left to the owner's run.
-
-## 52. Show and edit when something was watched
-
-**[Pending manual review]** · Area: Watch history
-
-**Why:** the app half of renar-backend's item 60. The date of a first watch is only visible in the diary, and no date
-can be changed, so what is marked late is dated wrong for good.
-**Goal:** an episode's or film's page says when it was watched, and a tap changes it. Done after item 51.
-
-### Behaviour
-- Under the watched control of an episode (`views/title/episode_view.py`) and of a completed film
-  (`views/title/title_view.py`) a line reads "Watched 05 Jan 2026 21:40" (`format_moment`, in the watch's own offset
-  when it has one) with a small pencil. Not shown when not watched or when the server has no such field.
-- A completed film without a date (old imports) shows "Add the date you watched it".
-- Tapping it opens the system date picker, then the time picker, starting at the stored moment; dismissing either
-  changes nothing. These two platform pickers are the only dialogs: there is no inline way to pick a date.
-- Dates go from 1900 to today; today's times ahead of now are refused in place.
-- The rewatch and rating history lists get the same pencil on each row, first watch included.
-- Same moment chosen: no request. While saving, the control is greyed out and doesn't react.
-- A refusal or no connection shows the app's own text in the user's language, and the old date comes back.
-- Afterwards the page, Home order, diary and stats caches show the new date without a restart.
-- Works in light and dark; at 360 px the line wraps instead of being cut.
-
-### Out of scope
-- Choosing a date while marking. Editing from the diary.
-
-### Implementation
-1. `src/renar_frontend/api_client.py`: `set_watch_date(item_id, moment, season=None, episode=None)` and
-   `set_watch_event_date(item_id, event_id, moment)`; `moment` is an aware datetime and gives both fields. Drop the
-   caches the other watch writes drop.
-2. `src/renar_frontend/views/title/watch_date.py` (new): `watch_date_line(...)` and `pick_moment(page, start,
-   on_picked)`, used by the four places. No logic in the views.
-3. `src/renar_frontend/media_labels.py`: `format_moment` takes an optional offset.
-4. `episode_view.py`, `title_view.py`, `rewatch_widget.py`, `rating_history_dialog.py`: add the line or pencil.
-   `WatchEventsDialog.change` runs the save.
-5. `src/renar_frontend/i18n/translations.py`: every new string in GL, PT, ES and EO (EN is made from the keys);
-   `tests/snapshots/locale_table_sizes.json`.
-6. Format and lint by hand, headers.
-
-### Tests
-- `tests/test_watch_date.py` (new): shown, hidden, no date, picked, each dismissal, same moment, future, refusal,
-  no connection, double tap, offset. `tests/test_media_labels.py`.
-- `tests/test_episode_view.py`, `test_title_view.py`, `test_rewatch_widget.py`, `test_rating_history_dialog.py`,
-  `test_api_client_endpoints.py`, `test_translations.py`.
-- `tests/integration/test_contract.py`; `test_e2e_episodes.py`: change a date in the browser and read it from the API
-  and the diary. `test_visual.py`: both pages, light and dark, 360 px, longest language.
-
-### Docs
-- `README.md` if it lists the title page's actions, `docs/design-decisions.md`. Changelog (Added): "See and change when
-  you watched something".
-
-### Done when
-- [ ] On Android and web, a film dated to 2015 shows there in the diary. Web: done by
-  `test_e2e_episodes.py::test_a_watch_date_changed_in_the_browser_reaches_the_api_and_the_diary` (types 03/02/2015
-  in the browser's date picker, then reads the date back from the API and the diary). Android steps: start the
-  backend with item 60 and the AVD, install `uv run build apk --split`, sign in, open a finished film, tap "Watched …"
-  under its controls, pick 2 Mar 2015 and any time; check the line shows it, then Stats → Diary → "Films" lists the
-  film under 02 Mar 2015. Repeat once with the emulator in light mode (`adb shell cmd uimode night no`) and look at
-  the line; restore `night yes` and quit the emulator (`adb emu kill`).
-- [x] Screenshots in light and dark: `tests/integration/visual_baselines/film_watch_date_{dark,light,eo_360}.png`
-  and `episode_watch_date_{dark,light,eo_360}.png` (Esperanto, the longest labels, at 360 px), reviewed.
-- [x] Unit (`test_watch_date.py`, `test_media_labels.py`, `test_episode_view.py`, `test_title_view.py`,
-  `test_rewatch_widget.py`, `test_rating_history_dialog.py`, `test_api_client_endpoints.py`, `test_translations.py`,
-  snapshots), integration (`test_contract.py`, `test_api_live.py`), browser (`test_e2e_episodes.py`) and rendered
-  (`test_visual.py -k watch_date`) tests pass. The whole suite: left to the owner's run.
-
-## 53. Choose where something was watched
-
-**[Pending manual review]** · Area: Watch history
-
-**Why:** the app half of renar-backend's item 66, a user priority since 2026-07-21. There is nowhere to say on which
-service or place something was watched.
-**Goal:** one tap on an episode's or film's page sets the place, and the next episodes of the show keep it. Done after
-item 52.
-
-### Behaviour
-- Beside the watch date (item 52) a chip shows the place: the service's logo and name, or an icon and "Cinema", "TV",
-  "Disc", "File", "Other"; "Where?" when empty. Not shown when not watched, or with a server without the feature.
-- Tapping it opens the choices in the page, under the line (no dialog): the five places and the services, the ones used
-  before on this device first, then by the server's order, with a search field. Tapping the chosen one again clears it.
-- The list is fetched once per session. Failing to load it says so in place with "Try again"; the five places work.
-- Saving greys the choices out; a failure restores the old one and says so in the user's language.
-- The diary row shows the service's logo or the icon, with its name as the tooltip.
-- The services used before are remembered between runs, per account.
-- Light and dark; logos get the app's halo when they would vanish on the background (`needs_halo`).
-
-### Out of scope
-- Filters and statistics by place. Real availability (backlog item B22).
-
-### Implementation
-1. `src/renar_frontend/api_client.py`: `streaming_providers()`, `set_watch_place(...)`, `set_watch_event_place(...)`.
-2. `src/renar_frontend/views/title/watch_place.py` (new): the chip and the list; `watch_place_prefs.py` (new): the
-   remembered services in `SharedPreferences` under `renar.watch_places.<user id>`.
-3. `episode_view.py`, `title_view.py`, `views/stats/diary_view.py`: show it. Logos through `poster_src` and the disk
-   cache, loaded off the UI loop.
-4. `src/renar_frontend/i18n/translations.py`: GL, PT, ES, EO; the snapshot of table sizes.
-5. Format and lint by hand, headers (`-c` on new files).
-
-### Tests
-- `tests/test_watch_place.py`, `tests/test_watch_place_prefs.py` (new): each choice, clear, search, order, load failure
-  and retry, save failure, double tap, older server, unreadable preference.
-- `tests/test_diary_view.py`, `test_episode_view.py`, `test_title_view.py`, `test_api_client_endpoints.py`,
-  `test_translations.py`, the API snapshot.
-- `tests/integration/test_contract.py`; `test_e2e_episodes.py`: set a service, mark the next episode, it has it.
-  `test_visual.py`: open and closed, light and dark, 360 px, longest language.
-
-### Docs
-- `docs/design-decisions.md`. Changelog (Added): "Say where you watched something".
-
-### Done when
-- [x] On web, the place set on one episode appears on the next one marked, and can be cleared:
-  `test_e2e_episodes.py::test_a_service_set_on_an_episode_carries_to_the_next_one_marked_and_clears` sets TMDB's
-  first service in the browser, checks its logo is drawn in the chip, marks the next episode (same service) and
-  clears it; `test_contract.py::test_streaming_place_contract` passes.
-- [ ] On Android, the same. Steps: start the backend (with TMDB) and the AVD, install `uv run build apk --split`,
-  sign in, open a watched episode, tap "Where?" beside its date, pick a service (its logo shows in the chip), mark
-  the next episode from the show page and open it: the same service; tap the chip, tap the service again:
-  "Where?". Check once in light mode (`adb shell cmd uimode night no`, back to `yes` after), then quit the
-  emulator (`adb emu kill`).
-- [x] Screenshots in light and dark: `tests/integration/visual_baselines/film_watch_place_{closed,open}_{dark,light,
-  eo_360}.png` (Esperanto at 360 px; open offline, so the services row shows its failure with "Try again"), reviewed.
-- [x] Unit (`test_watch_place.py`, `test_watch_place_marks.py`, `test_watch_place_prefs.py`, `test_diary_view.py`,
-  `test_episode_view.py`, `test_title_view.py`, `test_watch_date.py`, `test_api_client_endpoints.py`,
-  `test_translations.py`, snapshots), integration (`test_contract.py::test_watch_place_contract`,
-  `test_api_live.py::TestWatchPlace`), browser and rendered tests pass. The whole suite: left to the owner's run.
-
 ## 54. Check a release signature before installing an APK update
 
 **[Pending manual review]**
@@ -834,116 +443,106 @@ key; an unsigned or wrongly signed one is never offered and the log says why.
 - [ ] On the test phone, a signed update installs and an unsigned one is not offered.
 - [ ] Both suites pass.
 
-## 56. Brand the boot screen again on Flet 1.1
+## 60. Paint signed-in screens with their theme's background, as the boot screen does
 
-**[Pending manual review]**
+- [ ] (a) Still open: a start can show a frame or a blank page of the signed-out look. Fixed 2026-12-13: a boot screen
+  built a second time paints the look already read in this process (`lastReadBootLook`), and a guess no longer
+  repaints the window. Verified on the fixed build: 40 cold starts (default, Gruvbox hard, Midnight, custom light;
+  OS dark and light; 5 each), every encoded frame of the page margins off the theme's background: none. Phase 2
+  (2026-12-13): the boot screen paints nothing of its own until a saved look is read (transparent, no OS guess); the
+  40 starts were re-run on that build, clean, with a clean-install first-launch start also clean. Not closed: the
+  light-to-light status-bar switch (Gruvbox light to a light custom theme) was not captured cleanly, the owner's
+  OS-dark Midnight case (about 1 s of Gruvbox soft's `#272727` in 1 of 3 starts, on an earlier build) was not
+  reproduced (15 pre-fix starts, 10 fixed-build starts) and is undiagnosed. Next: capture the live switch with the app
+  in front, and find what painted the Midnight frame.
+- [ ] Owner, on a real Android 12 (API 31-32) device (the shared test phone is API 34 only): the fixed splash is
+  `#fbf1c7` in OS light and `#282828` in OS dark, and the first screen after it paints the saved theme's background,
+  with no other colour in between (a screen recording from the launch to Home).
 
-**Status 2026-12-01:** the code is done and tested (Flet 1.1 extension route: `flutter_packages/flet_apk_installer` `createBootScreen` + `lib/src/boot_screen.dart`, `launcher._stamp_boot_screen()`, `[tool.flet.boot_screen] name = "renar"`, the build-time patches removed; tests `tests/test_boot_screen_wiring.py`, `TestBootScreenStamp` in `tests/test_launcher_build_tooling.py`). Not verified here: this machine has no Dart/Flutter SDK, no Android SDK and no emulator, so the Dart is not compiled yet. Open steps are below.
+## 67. Scan a book's barcode to add the exact edition
 
-**Why:** found while building for items 42 and 43 on 2026-11-30: every `uv run build apk` now logs
-"build/flutter/lib/main.dart has no 'final showAppBootScreen = …': Flet's template changed, its startup
-screen stays" (four such lines) and "…flet-1.1.2/lib/src/widgets/loading_page.dart is missing: this build
-keeps Flet's own loading screen". Flet 1.1.2 replaced both things `launcher.py` patches: the boot and startup
-screens are no longer constants in `main.dart` (`_patch_startup_screen`, `_STARTUP_SCREEN_PATCHES`) and
-`loading_page.dart` is gone (`_patch_loading_page`, `_branded_loading_page_dart`). So the app shows Flet's
-stock boot screen (a spinner on Flet's default colours) instead of Renar's themed one, and both patches do
-nothing.
-**Goal:** from the tap on the icon to the first screen, the app shows Renar's branded boot screen in the
-saved theme, as before Flet 1.1, and the build no longer logs those warnings.
+**Why:** the fastest way to know a reader's exact edition is the ISBN printed as the barcode on the back of every
+book (owner's request, 2026-12-06). Backend item 76 resolves an ISBN to the book and its edition
+(`GET /catalog/isbn/{isbn}`). Flet has no barcode scanner control, so the camera needs a Flutter plugin, built like the
+existing `flutter_packages/flet_apk_installer/` (Python control in `src/flet_apk_installer/`, Dart in
+`src/flutter/flet_apk_installer/`, registered in `pyproject.toml` under `[tool.flet.flutter.pubspec.dependencies]`
+and `[tool.uv.sources]`). **Needs backend item 76 in prod** (release gate). After item 66.
+
+**Goal:** in Explore's Books tab a barcode button opens the camera. Pointing it at a book's barcode opens that book
+with the user's exact edition selected, ready to add. On desktop and web the same button lets the user type the
+ISBN. The edition picker (item 66) also gets "Scan barcode" to set the edition of a book already in the library.
 
 ### Behaviour
-- The boot screen reads the saved theme (`renar.theme` / `renar.custom_theme` in SharedPreferences) and
-  paints its background and accent from it, exactly as `_branded_loading_page_dart()` did; no saved theme:
-  the default theme, light or dark following the OS.
-- It covers both boot stages Flet 1.1 has (`BootStage.preparing`, the first-run unpack, and `startingUp`)
-  and shows Flet's error view on a boot error.
-- Web and Windows builds are unchanged (they don't use the boot screen).
+- Android (and iOS when it ships): the camera view fills the screen with a guide frame and a close button; the
+  first EAN-13 code starting with 978 or 979 (the ISBN "Bookland" prefixes) is taken, the phone vibrates once, and
+  the camera closes. Other barcodes are ignored, with a hint "That's not a book barcode" after 3 seconds of non-ISBN
+  codes.
+- Camera permission asked on first use, with the reason "to read the ISBN barcode on a book". If refused: a line
+  explaining it plus the ISBN text field, never a dead button.
+- Desktop and web: the button opens an inline ISBN field (digits and hyphens, ISBN-10 or -13, checksum checked
+  before sending).
+- Found → the book page opens with that edition shown and "Scanned" in place of "Guessed"; adding uses it
+  (`edition_source = "isbn"`). Already in the library → the page opens on the user's entry and offers "Use this
+  edition" when it differs.
+- 404 → "No book with that ISBN" plus a "Search by title" action that puts the user in Books search. 422 → the
+  field's error text. Network/502 → the usual error SnackBar.
+- The camera is released the moment scanning ends (close, success, error, app paused) and never kept running in
+  the background.
 
 ### Out of scope
-- The OS-level launch splash (`[tool.flet.splash]`), which is a static image and still works.
+- Scanning several books in a row into the library (a backlog idea if wanted).
 
 ### Implementation
-1. Flet 1.1 (`flet_cli/commands/build_base.py` `_resolve_boot_screen`) reads `[tool.flet.boot_screen]`:
-   `name` picks the screen, `[tool.flet.boot_screen.<name>]` its options, and a `FletExtension` provides
-   a named screen by overriding `createBootScreen(name, options, status)`
-   (`flet-1.1.2/lib/src/flet_extension.dart`). Add that override to the local extension
-   `flutter_packages/flet_apk_installer/src/flutter/flet_apk_installer/lib/src/extension.dart`, returning a
-   `RenarBootScreen` for the name `renar` (new file `lib/src/boot_screen.dart` there, the Dart that
-   `_branded_loading_page_dart()` generates today, adapted to a widget that takes `status`).
-2. The theme table that Dart needs is generated from `branding/themes.py` (`_theme_splash_table()`): write it
-   into the extension's Dart at build time (a generated `lib/src/boot_themes.dart`, stamped by `launcher.py`
-   before `_stage_flutter_extensions()`), or pass it through the boot screen's options in `pyproject.toml`;
-   choose the stamp if the table is over 2 KB (the options are base64 JSON in `flet_generated.dart`).
-3. `pyproject.toml`: `[tool.flet.boot_screen] name = "renar"`.
-4. `launcher.py`: delete `_patch_startup_screen`, `_STARTUP_SCREEN_PATCHES`, `_patch_loading_page`,
-   `_resolve_flet_package_dir` if nothing else uses it, and their rebuild triggers in `build()`; grep their
-   tests (`tests/test_launcher_build_tooling.py`) and replace them with tests of the stamp.
-5. `ruff format` and `ruff check` by hand, `metadata -m` on each edited file, `-c` on new ones.
+1. New `flutter_packages/flet_barcode_scanner/` mirroring `flet_apk_installer`: Dart side wraps the `mobile_scanner`
+   package (check its current version and licence on pub.dev first and record both; add it to the third-party
+   licences list), limited to EAN-13; Python side a `BarcodeScanner` service with `scan() -> str | None` and a
+   `PermissionDenied` error. Android `CAMERA` permission in the plugin's manifest (see the project note on manifest
+   fixes wiped by `flutter` builds: put it in the plugin, not the app's generated manifest).
+2. `pyproject.toml`: register the package like `flet-apk-installer`.
+3. New `views/home/isbn_entry.py`: the button, the camera/field switch by platform, ISBN checksum (shared with the
+   backend's rule but implemented locally to reject typos without a request).
+4. `views/home/explore_books.py` (item 62): the button in the Books search bar; `views/title/edition_picker.py`:
+   "Scan barcode".
+5. `api_client.py`: `book_by_isbn(isbn)`; update the public-methods snapshot.
+6. `i18n/translations.py`: "Scan barcode", "Type the ISBN", "That's not a book barcode", "No book with that ISBN",
+   "Search by title", "Scanned", "Use this edition", the permission reason and refusal text, in `EN`, `GL`, `PT`,
+   `ES`; update the locale snapshot.
+7. Third-party licences view and `license_flutter.py`: the new Flutter dependency.
+8. Lint, format and file headers as in item 62; `dart format` and `flutter analyze` on the plugin.
 
 ### Tests
-- `tests/test_launcher_build_tooling.py`: the stamp writes every theme from `THEMES` with its colours;
-  `build()` no longer calls the removed patches.
-- `tests/test_pyproject_flet.py` (or the existing pyproject test): `[tool.flet.boot_screen]` names `renar`.
-- Emulator (`renar_test`): cold start of a fresh install and of an update, light and dark OS, a saved custom
-  theme: screenshots show the branded boot screen in that theme.
+- `tests/test_isbn_entry.py`: checksum accepts valid 10/13 with hyphens, rejects typos without a request; 978/979
+  filter; found / 404 / 502 paths; permission refused falls back to the field; the scanner is closed on every exit
+  path (mock asserts `stop` called).
+- Plugin: a Dart unit test for the EAN-13 filter.
+- Real phone (adb, per `reference_flet_cross_target_testing`): scan a real book, check the edition and pages;
+  refuse the permission and check the fallback.
+- Rendered UI (Playwright, web): the ISBN field flow, light and dark, reviewed baselines.
+- Locale completeness test passes.
 
 ### Docs
-- `docs/design-decisions.md`, "Startup-screen changes are verified by measuring a real cold start" and the
-  loading-page entry: the Flet 1.1 extension route replaces the patches. Changelog (Fixed): "Android: the
-  start-up screen shows Renar's look again".
+- `README.md`: scanning books. Developer docs: the new plugin package and how it's built.
+- Changelog: "Added: scan a book's barcode (or type its ISBN) to add your exact edition."
 
 ### Done when
-- [x] `uv run build apk --split` logs none of the warnings above (2026-12-02, 0.27.2 + the boot-look fix: none in the build log).
-- [ ] Emulator screenshots show the branded boot screen in light, dark and a custom theme. Light and dark checked on 2026-12-02 (`renar_test`, fresh install and a second cold start, signed out: the boot screen has the sign-in screen's look). Open: a saved custom theme and a signed-in cold start with no theme picked (the default look), which need an account on the emulator. Steps: `adb install -r build/apk/renar-frontend-x86_64.apk`, `adb shell am force-stop app.renar`, then `adb shell monkey -p app.renar -c android.intent.category.LAUNCHER 1` (cold start) and screenshot the first frames for light and dark OS, and for a saved custom theme (set it in Appearance, then force-stop and cold-start).
-- [x] The whole suite passes (2026-12-02 on the boot-look fix: unit 4286, integration 32, visual 21, security 2, UI 73).
-
-## 59. Name Breren as the Windows app's company, moving the data folder
-
-**[Blocking for 1.0]**
-
-**Why:** found on 2026-12-02 while checking the 0.27.2 Windows build: `pyproject.toml`'s `[tool.flet]` has `product`
-and `org` but no `company`, so Flet uses its placeholder. The Windows app keeps its data in
-`%APPDATA%\Your Company\Renar\data` (the splash colour cache, `.splash_colors.json`) and logs to
-`%LOCALAPPDATA%\Your Company\Renar\console.log`, and the exe's file properties say "Your Company". After 1.0, moving
-the folder means migrating real users' data, so it is done now.
-**Goal:** the Windows build names Breren as its company everywhere Windows shows it, and an update from a version
-that used `Your Company\Renar` keeps everything it had there.
-
-### Behaviour
-- Data in `%APPDATA%\Breren\Renar`, logs in `%LOCALAPPDATA%\Breren\Renar`; the exe's Properties → Details show
-  Breren as the company and in the copyright line.
-- First start after the update: when `%APPDATA%\Your Company\Renar` exists and the Breren folder doesn't, its
-  contents move over (a move, not a copy, so no stale twin is left), logged at INFO; a failed move is logged as a
-  warning and the app starts with the new, empty folder.
-- Android, iOS and web are unchanged (their data paths don't contain the company).
-
-### Implementation
-1. `pyproject.toml` `[tool.flet]`: `company = "Breren"` and `copyright = "Copyright (C) <year> Breren"`. Check in
-   Flet 1.1.2's `flet_cli/commands/build_base.py` which keys feed the Windows runner's version resource and the app
-   data path, and that `org` and `bundle_id` stay as they are (the Android applicationId must never change).
-2. A small module (e.g. `src/renar_frontend/platform_data.py`) with the one-time move, called early in `main.py`
-   on Windows only (`page.platform == ft.PagePlatform.WINDOWS and not page.web`), before anything reads the data
-   folder (`cached_splash_colors()`); the move runs off the UI loop.
-3. `ruff format` and `ruff check` by hand, `metadata -m` on each edited file, `-c` on new ones.
-
-### Tests
-- Unit: the move with an old folder only, a new folder only, both (nothing moves), and a failing move (logged).
-- Build: `uv run build windows`, then the exe's version resource (PowerShell
-  `(Get-Item renar-frontend.exe).VersionInfo`) names Breren; start it with an old `Your Company\Renar` folder
-  present and check the files arrive under `Breren\Renar`.
-
-### Docs
-- `docs/design-decisions.md`: where the Windows app keeps its data and why it moved. Changelog (Changed): "Windows:
-  the app keeps its data under Breren; an update moves it there".
-
-### Done when
-- [ ] The Windows exe's properties and both folders say Breren.
-- [ ] An update from 0.27.x keeps the splash cache (no first-launch look on the next start).
-- [ ] The whole suite passes.
+- [ ] On a real Android phone, scanning a book opens it with the right edition and page count, and the camera light
+      goes off right after. (Emulator 2026-12-13 ticked the rest: the camera permission prompt appears, a refusal shows
+      "Allow the camera to read the ISBN barcode on a book" with the ISBN field, and allowing opens the camera view with
+      its close button. The emulator's camera can't read a barcode, so the scan itself stays here.)
+- [ ] Typing the ISBN works on desktop and web.
+- [ ] `dart analyze` is clean in `flutter_packages/flet_barcode_scanner/src/flutter/flet_barcode_scanner` (the
+      2026-12-14 sweep could not run it: its packages were not in the pub cache offline).
+- [ ] All four locales are complete; the full suite, the plugin test and the rendered tests pass.
 
 ## 68. Authenticator code at login, and anyone can turn one on
 
-Area: Auth / Profile
+**[Pending manual review]** · Area: Auth / Profile
+
+**Left (2026-12-13):** code, unit tests and the web rendered tests
+(`tests/integration/test_e2e_authenticator.py`, light and dark, with the baselines `login_code_*` and `security_{off,on}_*`)
+are done and pass against renar-backend's item 77. The emulator flows are done (2026-12-13). What is left is the first
+"Done when" line on a real phone (an admin's sign-in asks for the code; the panel's code works there) and the locale
+and suite lines.
 
 **Goal:** after the password, an account with an authenticator sees a code screen; an admin without one is taken
 through setting one up before the app opens; in Profile, anyone can turn an authenticator on or off and manage
@@ -982,268 +581,457 @@ Today the app signs in on the password alone, which for an admin account opens e
   must set one up".
 
 ### Done when
-- [ ] Signing in as an admin on a real phone asks for the code, and the panel's code works there.
+- [ ] Signing in as an admin on a real phone asks for the code, and the panel's code works there. (Emulator 2026-12-13
+      ticked: an admin without an authenticator gets the set-up screen with the key, the code turns it on, ten recovery
+      codes show once, then the app opens; with it on, a wrong code is refused and the correct one signs in. Profile →
+      Security ticked 2026-12-13 for a user account: turn on, ten recovery codes once, new codes after a current
+      code, turn off after a current code.)
 - [ ] All locales are complete; the full suite and the rendered tests pass.
 
-## 69. Tell the signup whether the username is free while it is typed
+## 74. Prove the desktop replacement in a real Windows build
 
-[Blocking for 1.0]
+**Why:** the desktop updater replaces its folder by starting a copy of its own exe as
+`<exe> --replace-installed <install-dir> <download> <blake3>` (`update/helper.py`). Three things are not yet seen in a
+real Flet desktop run: that the runner passes its argv to Python (`main.py` reads it in its `__main__` block), that
+`sys.executable` is the runner exe (the exe name and the install folder come from it), and that no window shows before
+the helper has decided its exit code. The all-users path (elevation through `ShellExecuteW` with `runas`) is also unrun.
 
-Area: Auth
-
-**Why:** on the signup screen (`views/auth/auth_views.py` `register_view`) nothing is checked while typing. Only
-**Create account** sends the form, and a taken name comes back as the red line "Username or email already taken"
-under the form, without saying which field, so the person guesses and submits again. The owner chose on 2026-12-08
-a check as the name is typed (like GitHub's signup), after weighing the server load: one tiny request per pause in
-typing. The server side is renar-backend item 79 (`GET /auth/username-available`, after its item 78); this item
-needs that backend release.
-
-**Goal:** while the person types a username, a line right under the field says **Checking…**, then **Available**
-(green) or **Taken** (the error colour), or the form's own reason for an invalid name, in the app's language, in
-light and dark.
+**Goal:** on a real Windows PC, a portable copy and an all-users copy each update from the banner, and the helper
+shows no window.
 
 ### Behaviour
-- The check starts 0.5 s after the last keystroke, only when the trimmed name has 3 or more characters; under 3, the
-  line is empty.
-- A newer keystroke cancels a pending check, and an answer for a value that is no longer in the field is dropped.
-- `available: true` → "Available" with a check icon, green (`ft.Colors.GREEN` tuned for contrast on both themes; the
-  rendered tests check it); `reason: "taken"` → "Taken"; `reason: "invalid"` → the server's message, translated
-  when the form already has that string.
-- A failed check (no network, 429, a backend without the route answering 404) shows nothing and logs a WARNING; the
-  submit still checks, so no one is blocked. The **Create account** button is never disabled by this line.
-- A draft restored from `_auth_draft` is checked once when the screen opens.
-- Typing never waits on the network: the request runs in a thread (`asyncio.to_thread`).
+- A portable copy in a user folder: "Update and restart" closes Renar, its folder is replaced, Renar starts again, and
+  Settings › Updates shows the new version.
+- An all-users copy under `C:\Program Files`: one UAC prompt, then the same result. Refusing the prompt shows "No
+  permission to update Renar, so it wasn't changed." and the old copy starts again.
+- The helper opens no window. If Flet opens one before the helper exits, the runner must exit earlier (a patch to its
+  `main.dart` in `launcher.py`'s existing patching code).
 
 ### Out of scope
-- The e-mail field (never checked live, so it can't reveal who has an account).
-- Suggesting free names.
+- the Windows installer and its registry record (B52).
 
 ### Implementation
-1. `src/renar_frontend/api_client.py`: `username_available(name: str) -> dict`, `GET /auth/username-available`,
-   unauthenticated, next to `registration_status`.
-2. `src/renar_frontend/views/auth/username_check.py` (new, within the clean-code limits; `register_view` is parked
-   for BACKLOG B39 and must not grow): a small class holding the field, the status `ft.Text`, the pending task and the
-   last checked value, with `on_change(value)` doing the debounce and `_show(result)` painting the line.
-3. `views/auth/auth_views.py` `register_view`: create the checker, chain its `on_change` after `_save_draft`, put the
-   status line right under the username field.
-4. `src/renar_frontend/i18n/translations.py`: "Checking…", "Available", "Taken" in GL, PT, ES and EO (EN is built
-   from the keys).
+1. Build a Windows copy (`uv run build windows`) and a second copy with the version bumped, in a throwaway checkout;
+   publish both zips only to a local folder.
+2. Run the helper from a shell (`--replace-installed`) and record, from `%TEMP%\renar-update-helper.log`, the argv,
+   `sys.executable`, the exit code, and whether a window appeared.
+3. If a window appeared, make the runner exit first (`launcher.py`), then repeat step 2.
+4. Repeat for an all-users copy through the UAC prompt on a second account with administrator rights.
+5. Write the observed results into the desktop updater decision in `docs/design-decisions.md`.
 
 ### Tests
-- `tests/test_username_check.py`: debounce (two quick changes → one call), under-3 → no call, stale answer dropped,
-  each answer's text and colour, 404/429/network error → empty line plus a WARNING log, button never disabled.
-- `tests/test_api_client.py`: the request path, no token sent.
-- `tests/test_i18n*`: the three strings exist in every locale.
-- `tests/integration/test_e2e_account.py` (`-m ui`): type a free name → "Available", a taken one in another case →
-  "Taken", against the live backend.
-- `-m visual`: the signup screen with each line, light and dark (reviewed baselines).
+- `tests/test_desktop_update_helper.py` keeps its unit coverage. Add `tests/integration/test_update_helper.py`: it runs the helper on a fake zip against a temporary folder (no window) and checks exit 0 and the swapped folder.
 
 ### Docs
-- `README.md` (signup), `docs/design-decisions.md` (why live, why only the username, why errors stay silent).
-- Changelog: "The signup says whether a username is free while you type it".
+- `docs/design-decisions.md` (the helper bullet, with the observed results); `README.md` (a note about the UAC prompt for all-users copies).
 
 ### Done when
-- [ ] Every Behaviour case has a passing test, the rendered ones in light and dark.
-- [ ] Checked by hand on web and on the Android emulator against a backend with item 79.
-- [ ] Ruff, the limits test and the full suite pass.
+- [ ] A portable Windows copy updates from the banner and shows the new version in Settings › Updates.
+- [ ] An all-users copy updates through one UAC prompt, and refusing it leaves the old copy running.
+- [x] The helper opens no window, as observed and written down. Evidence: `docs/design-decisions.md` (the desktop
+      updater's real-build section): on Windows builds 0.27.5 and 0.27.6 the helper (`python.exe` shipped beside the
+      app) ran with 0 visible top-level windows in every run (exit 0, 1 and 2).
+- [ ] The integration test passes; ruff, the limits test and the full unit suite pass.
 
-## 70. Give every screen a light and a dark rendered baseline
+Built so far (2026-12-10): the runner route failed on a real build (the Flet host sends any argument into developer
+mode, and the runner's window opens first). The helper now runs in the build's own Python (`python.exe` shipped by
+`helper_interpreter.py`), with the runner's name passed explicitly. Proved on real builds (see the design doc):
+argv reaches Python, the helper copy runs from the temp folder, a successful swap to 0.27.6 with the old copy kept
+aside and a restart, a failed swap restoring the old copy and writing `last-install.json`, and no window. Left: the
+banner click (`FORGES` are fixed HTTPS addresses; a test seam for them would be a redirect path in release builds),
+the all-users UAC prompt (owner), and the last Done-when line (the limits test fails only on the item 77 files in
+`tests/rendered`).
 
-Today `tests/integration/test_visual.py` checks only a few screens, and most in one look. Library, the title page,
-Profile, Stats and the Premium style screen have one baseline each (dark). Only Profile → About and the watch date
-and place lines have both. Home, Explore, Upcoming, Social, Notifications, Import, Export, Edit profile, Legal,
-Licence, the Themes builder, the Stats sub-views, and the welcome and sign-in/sign-up screens have none. A colour that
-breaks in one look on one of those screens ships unnoticed. Every screen needs both looks, checked by its rendered
-pixels.
+## 75. Publish the desktop portable zips with their checksums and signatures
+
+**Why:** the desktop updater downloads `renar-<version>-<target>-portable.zip` with its `.b3` and `.minisig` from GitHub
+and GitLab. No build writes them yet: `launcher.py` publishes only APKs, and the Windows installer is B52. Until a
+release has them, every desktop copy shows "has no build for this system yet". The zip must hold the install folder's
+files at its root, because the helper unpacks it beside the installed folder.
+
+**Goal:** `uv run build windows|linux|macos` writes `build/dist/renar-<version>-<target>-portable.zip`, its `.b3` and a
+`.minisig` signed with the release key, and `--publish` uploads them with the other release files to GitHub and GitLab.
 
 ### Behaviour
-- Every screen listed above has a `<screen>_dark` and a `<screen>_light` baseline in
-  `tests/integration/visual_baselines/`.
-- Library, title, Profile, Stats and Premium style gain the missing light one. The old single baselines become the
-  `_dark` ones: rename them, never re-shoot them blind.
-- The signed-out screens (welcome, sign-in, sign-up) follow the OS scheme, so their two looks come from the browser's
-  `color_scheme`. Signed-in screens get light from the "Gruvbox light" theme, the way
-  `test_light_theme_library_screen_matches_baseline` picks it.
-- Nothing personal on screen: seeded test accounts and titles only.
+- The zip's entries are the Flet build output folder's files at the root, with no top folder; it contains the runner
+  exe named after the app.
+- The `.b3` is `<blake3>  <file name>`; the `.minisig` is the output of `renar-sign sign` for that file.
+- A build without the signing key stops before the build, as APK publishing does (`signing_key_problem`).
+- Each target builds its own zip; a failed target stops the release.
 
 ### Out of scope
-- Android rendered checks (the web build is what these tests drive).
-- Changing any screen's look; a baseline that shows a real bug gets its own item.
+- the Windows installer and its `.minisig` (B52); CI (B27).
 
 ### Implementation
-1. `tests/integration/test_visual.py`: add a `scheme` parametrisation (`"dark"`, `"light"`) and a helper
-   `_use_light_theme(page)` lifted from the light Library test (the Theme row click, then "Gruvbox light"), so each
-   screen is one test that runs in both looks.
-2. Signed-out screens: open the context with `color_scheme=scheme`, as
-   `tests/integration/test_e2e_signed_out_themes.py` does.
-3. One test per screen in the Behaviour list: navigate there (reuse `_login_and_skip_tour`, the `_NAV_*` points),
-   wait with `_settled_png`, compare with `_compare_to_baseline(f"<screen>_{scheme}", ...)`. Seed through
-   `api_client` and the `_itest/*` endpoints so every screen shows content, not an empty state, except where the empty
-   state is the screen.
-4. Keep the file within the clean-code limits: split it by area (`test_visual_signed_out.py`,
-   `test_visual_library.py`, …) with the shared helpers in a support module once it grows past them.
-5. Create the baselines with `UPDATE_SNAPSHOTS=1`, look at every PNG in both looks before committing it, and list
-   them in the module docstring as the existing ones are.
+1. In `launcher.py`, after the flet build, add `_portable_zip(target)` that zips the build folder with `zipfile`
+   (deflated) into `build/dist/`.
+2. Write the `.b3` with `release_sign.file_hashes` (BLAKE3 of the zip).
+3. Write the `.minisig` with `release_sign.signature_text` (the function already refuses a name that doesn't start
+   with `renar-<version>-`).
+4. Add `_publish_desktop` beside `_publish_apks`: upload the three files per target to the GitHub and GitLab releases
+   with the existing credentials path.
 
 ### Tests
-- The new tests are the work: `uv run pytest -m visual tests/integration` against a live backend.
+- `tests/test_launcher_release_build.py`: the zip holds the folder's files at its root; the `.b3` matches the zip; the `.minisig` verifies with `release_sign.verify_asset`; a missing key stops before the build. `tests/test_desktop_update_check.py` gets one case that checks a zip written by this step.
 
 ### Docs
-- `docs/design-decisions.md` (where `UPDATE_SNAPSHOTS` is described) and the README's test section: every screen has a
-  light and a dark baseline, and how to add one.
+- `README.md` "Release signing" (the portable zip check is already written; add the file list); `docs/design-decisions.md`; `CHANGELOG.md`.
 
 ### Done when
-- [ ] Each screen in the Behaviour list has a reviewed `_dark` and `_light` baseline.
-- [ ] `uv run pytest -m visual tests/integration` passes twice in a row with no baseline written.
+- [ ] A dry run writes the three files per target, and `renar-sign verify` passes for each.
+- [ ] `--publish` uploads them to both forges, and nothing is uploaded without it.
 - [ ] Ruff, the limits test and the full unit suite pass.
 
-## 71. Move old-package copies to the new app with a bridge release
+## 79. Run the desktop updater's helper on Linux and macOS
 
-**Why:** v0.23.0 renamed the Android package from `com.breren.renar_frontend`
-to `app.renar` (commit `116c9b0`). A copy from v0.22.x still runs the old
-updater, which asks the backend's `GET /app-releases/latest?platform=...`
-(`app_update.py` `check()` at tag `v0.22.0`), downloads today's APK, and Android
-installs it as a second app beside the old one. The old copy never updates
-itself, so it offers the same update again on every start. Today the only
-help is a CHANGELOG note to uninstall by hand.
-**Goal:** a person on a v0.22.x copy is told once, in their language, to
-install the new app and uninstall the old one, with a button that opens the
-download page. Their old copy stops offering updates.
+**[Blocking for 1.0]** · Area: Desktop updater
 
-### Behaviour
-- An old-package copy that checks for updates gets one last "bridge" build
-  under the old package id: same old app, plus a screen on start that says the
-  app moved, with **Get the new app** (opens the release page) and the steps
-  to sign in there and uninstall this one.
-- After the bridge, the old copy is never offered a newer build.
-- Copies under `app.renar` see no change.
-- Data: the new app signs in to the same account, so nothing is lost; the
-  screen says so.
+**Why:** the helper that swaps the installed folder runs in a Python interpreter shipped beside the app
+(`helper_interpreter.py`), because the Flet runner can't run it. Only Windows builds ship one (`python.exe`,
+`launcher._name_outputs`), and `update/helper.py: start_replacement` always starts `<copy>/app/python.exe`. On Linux and
+macOS that file doesn't exist, so "Update and restart" ends in `START_FAILED` and the next start's banner says the update
+wasn't installed. macOS adds two more gaps: the folder to swap is the `.app` bundle (`update/runtime.py: install_dir_of`
+already returns it, found in the 2026-12-13 sweep), but `run_from_argv` takes the runner's exe as a bare file name while a
+bundle's exe is at `Contents/MacOS/<name>`, and no one has decided what a macOS portable zip holds at its root. Today
+nothing shows the gap because no release carries Linux or macOS zips (item 75); this item must land before 75 publishes
+them.
 
-### Out of scope
-- Moving local-only settings between the two packages (Android doesn't allow
-  it without a shared signature and user ID).
-
-### Implementation
-1. Find how the backend can tell an old copy apart: check the request headers
-   v0.22.x sends (`api_client.py` at tag `v0.22.0`: User-Agent, app version
-   header) and pick the one that identifies it. If none does, the bridge must
-   be the newest build on the old platform names, served only to requests that
-   lack the header newer copies send.
-2. Build the bridge from tag `v0.22.0` on a branch: the "app moved" screen in
-   every locale, its updater switched off, version `0.22.99`, old package id.
-3. renar-backend: answer `GET /app-releases/latest` with the bridge for old
-   copies (rule from step 1), with a test for each kind of client.
-4. Publish the bridge to the updater only (not the forges' latest release).
-
-### Tests
-- Backend: an old client gets the bridge; a new client gets today's build;
-  the bridge is never offered to the bridge itself.
-- Bridge: the screen in every locale, light and dark; the button opens the
-  page; no update check runs.
-
-### Docs
-- README FAQ: "I have two Renar apps". CHANGELOG of both repos.
-
-### Done when
-- [ ] On an emulator with v0.22.0 installed, the next update installs the
-  bridge in place and its screen leads to the new app.
-- [ ] The tests above pass.
-
-## 72. Desktop in-app updater
-
-**Why:** only the Android sideloaded APK updates itself (`app_update.update_supported` allows
-`platform == "android"` and channel `apk`). The Windows, Linux and macOS copies, portable or installed, have no
-updater, so a user keeps an old version until they download it by hand. The house rule is that every app has an
-updater inside it, in every install mode. BACKLOG B52 covers only the Windows installer and the `.minisig` files, not
-the updater. This item settles the open choice that B52 and B27 leave: the updater checks the forges (GitHub and
-GitLab), as the spec says, not the backend.
-**Goal:** a Windows, Linux or macOS copy of Renar tells its user when a newer release exists, verifies it, and installs
-it from the app, whichever way the copy was installed. Android keeps its own install path (the APK installer).
+**Goal:** on Linux and macOS, "Update and restart" replaces the installed copy and starts the new one, as on Windows.
 
 ### Behaviour
-- Release builds have their target (`<os>-<arch>`) compiled in at build time. A build without one, or with an unknown
-  one, is a build from source: it never checks, never replaces itself, and Settings says "This copy was built from
-  source. Update it with git pull and a new build."
-- Checks ask GitHub (`GET https://api.github.com/repos/<owner>/<repo>/releases/latest`) and GitLab
-  (`GET https://gitlab.com/api/v4/projects/<owner>%2F<repo>/releases/permalink/latest`) at the same time over HTTPS
-  only, 10 s to connect and 30 s for the whole check. The newest version either reports is considered. A source that
-  fails is ignored while the other answers; only when both fail is the check failed, with each reason. Requests carry
-  only the URL, `Accept` and `User-Agent: Renar/<version>`.
-- A release is offered when it is newer and (not a pre-release, or the running copy is a pre-release). Its assets
-  are `renar-<version>-<target>-portable.zip` or `…-setup.exe` (the asset names of B25/B52), each with a `.b3` and a
-  `.minisig`. A release missing this target's binary, `.b3` or `.minisig` is shown as "has no build for this system
-  yet"; a release nobody signed is never offered.
-- The proof is checked before the binary is downloaded: the `.minisig` is in minisign's format (prehashed `ED`, a
-  trusted comment `renar-release-v2 version:<version> file:<asset> blake3:<hash>`, a second signature over the first
-  and the comment), signed by one of two Ed25519 keys compiled into the app. The `.b3` hash is compared with the
-  download's BLAKE3 after it arrives, and the first signature is checked over its BLAKE2b-512 hash.
-- The download streams in 64 KiB chunks to `<cache>/updates/renar-update-*`. It stops on cancel, when more than
-  200 MiB arrive, after 60 s with no data, or after 30 minutes in total. A bad file or signature deletes it.
-- Install: replace the running executable beside itself (Windows: move the old one aside and delete it after exit),
-  then start the new one detached with the arguments the user had open. Work in progress is never cut off: if the
-  app is busy the restart waits, and the banner says "Renar X is installed. It starts when you close Renar." with
-  **Restart now**.
-- Every install mode updates. A folder the user can't write to (an all-users install under `C:\Program Files`) is
-  swapped by the app's own executable run as administrator with a helper argument (`--replace-installed <exe>
-  <download> <blake3>`), handled before any window opens. The helper checks the copy's BLAKE3 again, updates the
-  all-users registry record, and reports by exit code. A user who refuses the prompt is told "no permission".
-- The banner and the update check run on every screen, the sign-in, lock and setup screens included. When the app
-  meets data written by a newer version, it checks at once, whatever the automatic setting, and a failure only
-  changes the Settings line.
-- Settings › Updates: running version and build, the status line (up to date, available, skipped, failed with each
-  reason, checked at 14:02), **Check for updates automatically** (on), **Check now**, **Skip this version**,
-  **Stop skipping**, **Update and restart** / **Cancel**. Automatic checks: 60 s after start, then every 24 h after a
-  success or 1 h after a failure.
-- A copy of an older all-users install left in another folder is found through the all-users registry record and
-  offered for removal (**Remove the old copy**, which runs that uninstaller with administrator rights).
-- Errors are plain sentences in every locale: a checksum mismatch, a signature by no trusted key, a failed replace
-  (with the download page to fall back on), a download that failed (with its reason and the page), and "the server
-  didn't use HTTPS".
-- Logging goes to one named logger, `renar::update`: info for check finished and download verified; warning for a
-  failed check or a slow download; error for a refused signature, a checksum mismatch or a failed replace.
+- Linux: the helper runs in an interpreter the build ships for it; the folder is replaced and the app restarts.
+- macOS: the whole `<Name>.app` bundle is replaced and reopened; the bundle's signature and quarantine flag are handled
+  as Apple documents for a replaced app (check the current Apple docs before choosing).
+- A copy that can't run the helper (no interpreter shipped) is not offered "Update and restart": it gets the releases
+  page link instead, so no one sees a failure they can't fix.
 
 ### Out of scope
-- The Android APK and Play paths (they stay as they are), the Windows installer itself (B52), and the signing keys:
-  the app's existing keys are reused, so no new pair is generated and no key is moved.
-- Pre-release channels beyond the pre-release rule above.
+- Publishing the zips (item 75); installers (B52).
 
 ### Implementation
-1. `src/renar_frontend/update/`, one module per concern: `target`, `release`,
-   `source` (one class per forge behind one `ReleaseSource` interface, one HTTP client), `check` (the status and the
-   decision), `signature` (minisign form, BLAKE3 + BLAKE2b-512 in one pass), `download`, `install`, `registration`.
-   Keep every file within the clean-code limits; the Android module `app_update*.py` stays as it is.
-2. Extend `app_update.update_supported` into one rule that accepts every desktop release target, and wire the
-   controller into `main.py` for those targets only.
-3. Reuse `release_sign.py` (the GPG-encrypted signing key, `signature_text`, the checkout-version rule) and
-   `update_signature.py` (the minisign format and the built-in public keys) for the desktop assets. Add no second
-   signing tool. If either can't sign or verify a desktop asset as it is, stop and report which part is missing.
-4. Read the built-in public keys from `update_signature.py` as they are; generate no new pair.
-5. Settings › Updates and the banner, with every string in gl, pt, es and eo (`i18n/translations.py`).
-6. Build: stamp the target into `_build_channel.py` (`launcher.py`), beside the existing channel stamp.
+1. `helper_interpreter.py` / `launcher._name_outputs`: ship the build's Python interpreter for `linux` and `macos` too
+   (find where Flet's Linux and macOS builds keep the runtime; record the paths in the design doc), with the name
+   per platform (`python3` on Linux and macOS).
+2. `update/helper.py: start_replacement`: pick the interpreter path per platform; pass the runner exe's path relative to
+   the install folder (`Contents/MacOS/<name>` on macOS) and let `run_from_argv` accept that relative path (still refusing
+   `..` and absolute paths).
+3. Decide the macOS zip layout (the bundle at the zip's root, `Renar.app/...`) and write it into item 75's Behaviour.
+4. `update/check.py` or the view: when the helper's interpreter is missing, offer the releases page instead of the
+   install button.
 
 ### Tests
-- `tests/test_update_*.py` (unit, fakes for the sources): two-forge decision, one source failing, both failing with
-  each reason, pre-release rule, no build for this target, a release nobody signed.
-- Signature: a good `.minisig`, a wrong key, a changed trusted comment (other version, other asset, other hash), an
-  unreadable file, and the legacy `Ed` mode refused.
-- Download: checksum mismatch deletes the file, a signature failure deletes it, 200 MiB refused before any byte,
-  60 s stall and 30 min deadline stop it, cancel stops it, redirects to plain http refused.
-- Install (Windows, real files in a temporary folder): swap with the old one moved aside, the old one restored when the
-  copy fails, leftovers older than 40 minutes removed, a locked folder goes to the elevated helper (mocked elevation).
-- Registry record: written only when the folder matches, `DisplayVersion` last.
-- Widget tree (fake page): banner and Settings line for each status, and no controls on a build from source.
-- Rendered UI on Windows: the Settings line and the banner in light and dark (`tests/rendered`).
-- i18n: every key in gl, pt, es, eo.
-- Entry point: `--replace-installed` runs before any window and exits with 0, 1 or 2.
+- `tests/test_desktop_update_helper.py`: the interpreter path per platform; a relative exe path inside the folder is
+  accepted, `..` and absolute ones refused.
+- `tests/test_desktop_update_failure_views.py`: a copy without an interpreter gets the releases link, not the button.
 
 ### Docs
-- `docs/design-decisions.md`: the desktop updater and why it reads the forges, not the backend.
-- `README.md`: the public keys and how to check a download with `minisign -Vm`.
-- Changelog: "Windows, Linux and macOS copies check for, verify and install updates from inside the app".
+- `docs/design-decisions.md` (desktop updater: helper per platform, macOS layout); `README.md` Updates line.
+  Changelog: "Linux and macOS copies install their updates from inside the app."
 
 ### Done when
-- [ ] A portable and an installed Windows copy each update from the banner, the all-users copy through the helper.
-- [ ] A build from source shows the source line and no update controls.
-- [ ] A tampered download is refused with its own message in every locale.
-- [ ] Every test in the list above passes, and the rendered baselines are reviewed.
+- [ ] A Linux build and a macOS build each update from the banner and restart on the new version (owner, on those
+      systems).
+- [ ] A copy without the interpreter shows the releases link.
+- [ ] Ruff, the limits test and the full unit suite pass.
+
+## 81. Decide whether the desktop app gets the hidden mode
+
+**[Blocking for 1.0]** · Area: Desktop
+
+**Why:** the owner's app-wide standard (global memory `feedback_hidden_mode.md`) gives every desktop app that works in
+the background a tray icon, a hide button, close to tray, start at logon, `--minimized` and a single instance. Renar's
+Windows, Linux and macOS copies now do background work while open (the updater checks every 24 hours and downloads,
+`update/schedule.py`), but have none of it, and no document says the standard doesn't apply. The 2026-12-13 sweep could
+not decide this for the owner: a media tracker that only checks for updates may not need a tray.
+
+**Goal:** either the desktop app has the hidden mode as the standard describes, or `docs/design-decisions.md` records
+why Renar is an exception, approved by the owner.
+
+### Behaviour
+- If adopted: everything in `feedback_hidden_mode.md` (tray menu "Open Renar", "Check for updates", "Quit"; hide button
+  in the header; Settings › System switches for close-to-tray and start at logon; `--minimized`; one instance), in every
+  locale, light and dark.
+- If not: a design-decisions entry naming the standard, the reason, and the owner's approval date.
+
+### Out of scope
+- Android and web (no tray).
+
+### Implementation
+1. Ask the owner (AskUserQuestion): adopt the hidden mode, or record the exception.
+2. Adopt: follow the standard's spec and its test list; the tray and single-instance pieces go in `src/renar_frontend/
+   platform_*` modules per the source-tree rules. Exception: write the decision entry.
+
+### Tests
+- Adopt: the standard's own test list (tray menu items, hide, close-to-tray on and off, start-at-logon entry written and
+  removed, `--minimized`, a second start focusing the first).
+
+### Docs
+- `docs/design-decisions.md`; `README.md` features if adopted. Changelog if adopted: "Windows, Linux and macOS: Renar can
+  keep running in the tray and start at logon."
+
+### Done when
+- [ ] The owner's choice is recorded, and the code or the decision entry matches it.
+
+## 82. Run the elevated update helper from a folder only administrators can write
+
+**[Blocking for 1.0]** · Area: Desktop updater
+
+**Why:** `update/helper.py` (`_copy_of_install`, `start_replacement`) copies the installed folder into the user's `%TEMP%`
+and starts the copy's `python.exe` elevated through UAC (`update/elevation.py`, `start_elevated`). Only the release zip is
+checked against its BLAKE3 (`install.replace_installed`), never the helper copy. Code running as the same user can swap
+the copy between the copy and the consent, and the elevated run then executes its code with administrator rights.
+
+**Goal:** the elevated step runs only code from a folder the user cannot write, and checks that code there first.
+
+### Behaviour
+- An update that needs administrator rights (`needs_elevation`) starts its helper only from a folder that only
+  administrators can write.
+- The helper's files are compared with the installed folder's hashes before the run; a difference refuses the update,
+  and the banner says why.
+- An update that needs no elevation keeps its current per-user path.
+
+### Out of scope
+- The release zip's BLAKE3 check (done already), the all-users registry record, the Linux and macOS helpers (TODO 79).
+
+### Implementation
+Two options; put the choice to the owner (AskUserQuestion):
+1. **Stage under `%ProgramData%\Breren\Renar\update-helper`.** The elevated step creates that folder itself with an
+   admin-only ACL (inheritance removed; Administrators and SYSTEM only), copies the helper there, re-verifies each file's
+   BLAKE3 against the install folder, and only then runs it. The unelevated side only asks.
+2. **Run from the install folder's own `python.exe`.** The elevated process copies the helper's code and runs it from
+   the install folder's interpreter. The install folder is admin-only whenever `needs_elevation` is true, so nothing is
+   written where the user can write.
+
+**How to choose:** option 2 is the smaller change, but it trusts the install folder's ACL at run time, so it is safe only
+with a check that refuses elevation when the install folder is not admin-only. Option 1 holds whatever the ACL is, at the
+cost of an admin-only folder under ProgramData and its cleanup. No answer: option 1.
+
+### Tests
+- A copy changed between the copy and the consent (a fake `ShellExecuteW` swaps a file first) is refused and never runs.
+- The copy is checked against the install folder; a mismatch refuses with the reason, and nothing runs.
+- The ProgramData folder's ACL is admin-only (Windows only; skipped elsewhere).
+- The per-user update path keeps its current tests.
+
+### Docs
+- `docs/design-decisions.md`: the option chosen, and why.
+
+### Done when
+- [ ] The elevated step runs only code from the admin-only place, shown by the tests above on Windows.
+- [ ] Ruff, the limits test and the full unit suite pass.
+
+## 83. Put ruff in the dev group and raise the local plugins' Flet floor, in one relock
+
+Area: Tooling
+
+**Why:** two dependency facts are out of step with the code, and both need `uv lock`, which fetches from the network.
+- `ruff` is not in `[dependency-groups] dev` of `pyproject.toml` (lines 63-69) nor in `uv.lock`. `uv run ruff check`
+  only works because a ruff is on the developer's PATH (here `Python311\Scripts\ruff.exe`), so each machine may run a
+  different ruff version, and a fresh clone has none. `docs/design-decisions.md` (~3804) says so today.
+- The three local plugins declare `dependencies = ["flet>=0.85"]`
+  (`flutter_packages/flet_apk_installer/pyproject.toml:16`, `flet_barcode_scanner/pyproject.toml:15`,
+  `flet_splash_theme/pyproject.toml:16`), while the app pins `flet==1.1.2`; `uv.lock` records the `>=0.85` floors
+  (lines ~614, ~625, ~694). The floor claims support for Flet versions nobody tests.
+
+**Goal:** `uv run ruff` runs the version the lock names on every machine, and each plugin asks for the Flet the app uses.
+
+### Behaviour
+- A fresh clone, `uv sync`, then `uv run ruff --version` prints the locked version.
+- `uv lock --check` passes after the change.
+
+### Out of scope
+- Upgrading Flet itself; other dependency bumps.
+
+### Implementation
+1. `pyproject.toml`, `[dependency-groups] dev`: add `"ruff==<the version on PATH today, from ruff --version>"`, so the
+   formatting of the tree does not change.
+2. The three plugin `pyproject.toml` files: `dependencies = ["flet>=1.1.2"]`.
+3. `uv lock` (network: dev tooling, allowed directly), then `uv sync`.
+4. `uv run ruff format --check .` and `uv run ruff check .`: no change in output.
+5. `docs/design-decisions.md` (~3804): say ruff comes from the dev group.
+
+### Tests
+- `uv lock --check` passes; the full unit suite passes; `uv run ruff format --check .` reports no change.
+
+### Docs
+- `docs/design-decisions.md` as in step 5; CONTRIBUTING if it lists dev tools.
+- Changelog: "Changed: ruff is part of the dev tools, so every machine formats with the same version."
+
+### Done when
+- [ ] `uv run ruff --version` shows the locked version in a fresh clone.
+- [ ] `uv lock --check`, ruff and the full unit suite pass.
+
+## 84. Decide whether the theme follows the account to other devices
+
+Area: Themes
+
+**Why:** the server keeps each account's theme (`theme` in renar-backend's `models.py` ~306, answered by `/auth/me`),
+and the theme picker saves every pick there (`views/profile/profile_view.py` ~381, `update_profile(theme=...)`). But the
+app never applies the account's theme: each device starts with its own saved `renar.theme` (`branding/themes.py`,
+`THEME_KEY`), as `docs/design-decisions.md` ("The theme is not taken from the account", ~1588) records. A theme picked
+on the phone therefore never reaches the desktop, unlike the language, the title names and Home's styles, which do follow
+the account (`main.py` `_apply_account_settings`, `_RENDERING_FIELDS`).
+
+**Goal:** the owner decides, and the app then does one thing consistently.
+
+### Behaviour
+- Option A (follow the account): at sign-in and at each `/auth/me` answer whose `theme` differs from the device's, the
+  device applies the account's theme (falling back to the free theme when the account's is premium and premium has
+  lapsed, as the server already does), and saves it as `renar.theme` so the next cold start paints it at once.
+- Option B (stay per device): the picker stops sending `theme` to the server, and the design note stays as it is.
+
+### Out of scope
+- Custom themes, which live only on the device (`docs/design-decisions.md` ~2432).
+
+### Implementation
+Put the choice to the owner (AskUserQuestion). How to choose: A matches every other account setting and what a user
+expects after picking a theme on one device; B keeps a phone and a desktop free to differ. No answer: A.
+For A:
+1. `main.py` `_apply_account_settings`: when `user["theme"]` names a built-in theme other than the device's, call
+   `branding.themes.apply_theme(page, name)` (it already saves `renar.theme` and repaints).
+2. The same comparison in the online refresh path that uses `_RENDERING_FIELDS`, so a change made on another device
+   applies on the next answer.
+3. A custom theme chosen on this device is kept: only a built-in name from the server replaces a built-in choice.
+For B: drop `theme=` from the picker's `update_profile` call and its tests.
+
+### Tests
+- A: an `/auth/me` answer with another built-in theme repaints and saves it; the same theme does nothing; a custom
+  theme on the device is kept; an unknown name is ignored with a warning.
+- B: picking a theme sends no profile update.
+
+### Docs
+- `docs/design-decisions.md` (~1588): the decision and why.
+- Changelog: A "Your theme follows your account to your other devices"; B nothing user-visible.
+
+### Done when
+- [ ] The option is chosen and implemented with its tests; ruff, the limits test and the full unit suite pass.
+
+## 85. Check the Android launcher icon's background on a real phone
+
+Area: Android release
+
+**Why:** the adaptive launcher icon's background colour was set in two places with two values: `pyproject.toml`
+`[tool.flet.flutter.pubspec...flutter_launcher_icons]` had `adaptive_icon_background = "#222222"` while `launcher.py`
+(~1213-1224) passes Gruvbox bg0 `#282828` to `flet build`. The 2026-12-14 sweep made both `#282828`
+(tests/test_icon_background.py checks they match), but which one Android actually shows was never looked at on a device.
+
+**Goal:** the icon on a phone's home screen and app drawer has the `#282828` background, in light and dark launcher looks.
+
+### Behaviour
+- Home screen, app drawer and the recent-apps card show the Renar mark on `#282828`, no white or `#222222` rim.
+
+### Out of scope
+- The icon artwork itself; iOS.
+
+### Implementation
+1. Build the release APK as `project_release_build.md` says (neutral folder) and install it on a real phone.
+2. Screenshot the home screen, the drawer and recents; sample the background pixel.
+3. If it is not `#282828`, find which value `flet build` used (the generated `build/flutter/pubspec.yaml` and
+   `android/app/src/main/res/values/colors.xml`) and make the source of truth the one that wins.
+
+### Tests
+- tests/test_icon_background.py stays green.
+
+### Docs
+- `docs/design-decisions.md`: one line naming the value that wins, if step 3 changed anything.
+
+### Done when
+- [ ] Screenshots from a real phone show `#282828` behind the mark in all three places.
+
+## 86. Move a copy left at `<name>.old-<time>` back to its own folder
+
+Area: Desktop updater
+
+**Why:** when a desktop update's second rename fails and the old folder cannot be moved back either (each retried for
+60 s, `update/install.py` `swap` / `_move_back`), the install folder `<name>` is gone and the intact old copy stays at
+`<name>.old-<time>`, unmarked. The helper then starts that copy (`update/helper.py` `_launch_target`), so the app keeps
+working. But nothing ever moves it back: the next update uses `sys.executable`'s folder (`update/runtime.py`
+`install_dir_of`), so it lands under the `.old-` name, and every Start-menu or desktop shortcut to `<name>` stays broken.
+
+**Goal:** after such a failure the app ends up back in `<name>` without the user doing anything, or tells the user what
+to do.
+
+### Behaviour
+- At start, an app running from an unmarked `<name>.old-<digits>` folder whose `<name>` sibling is missing renames its
+  own folder back to `<name>` when it can (not possible while it runs from it on Windows, so: through the same helper
+  copy the updater uses, then restart from `<name>`), and logs both paths.
+- If that fails, a banner says the app is running from a temporary folder and names it, with the Releases link.
+
+### Out of scope
+- The swap itself (already retried), Linux and macOS (TODO 79).
+
+### Implementation
+Put the choice to the owner (AskUserQuestion): (A) move back automatically through the helper at the next start, or
+(B) only show the banner. How to choose: A fixes shortcuts with no user step but adds a second elevated path for
+all-users installs; B is small and honest. No answer: A for per-user installs, B when `needs_elevation`.
+1. `update/runtime.py` `init_desktop`: detect the state (own folder matches `re.fullmatch(name + r"\.old-\d+")`,
+   unmarked, `<name>` missing).
+2. A: start `update/helper.py` with a "move back" job (rename `<aside>` to `<name>` once the app has exited, then start
+   `<name>/<exe>`). B: a banner line in `views/update_desktop_banner.py` with a new key in all four locales.
+
+### Tests
+- Detection: the state is found only for an unmarked, digit-stamped aside with no `<name>` sibling.
+- A: the helper moves the folder back and restarts from `<name>`; a failed move leaves it and logs ERROR.
+- B: the banner shows the folder and the Releases link, in all four locales.
+
+### Docs
+- `docs/design-decisions.md`, desktop updater section: the recovery and why.
+- Changelog: "Fixed: after an update that could not finish, Renar moves itself back to its own folder."
+
+### Done when
+- [ ] The chosen option works in the tests above; ruff, the limits test and the full unit suite pass.
+
+## 87. Show genre names in the reader's language
+
+Area: i18n, with the backend
+
+**Why:** genre names come from the server exactly as TMDB and Open Library wrote them, in English: the backend stores
+TMDB's `genres[].name` as fetched in English (`renar-backend/src/renar_backend/tmdb/tmdb_store.py` `resolve_genres`,
+the TMDB cache is fixed to `language="en"` in `tmdb/tmdb_episodes.py`) and a book's first Open Library subjects
+(`openlibrary/mapping.py` `genres`). The app shows them raw: the Genres row on Stats
+(`views/stats/stats_view.py`, `top_genres[0]["genre"]`), every pill on Stats > Genres (`views/stats/stats_genres_view.py`,
+`tag_pill(f"{g['genre']} · {g['count']}")`), the genre chips on a film or show page (`views/title/title_view.py`,
+`ft.Text(g, size=12)`) and a book's subject pills (`views/title/book_section.py`, `tag_pill(genre)`). A Galician,
+Portuguese, Spanish or Esperanto reader sees "Science Fiction" and "Drama" in English on screens that are otherwise
+translated. No genre name is in `src/renar_frontend/i18n/translations.py`.
+
+**Goal:** film and show genres read in the reader's language everywhere they are shown; book subjects either do too or
+are knowingly left as they come.
+
+### Behaviour
+- A Galician reader sees "Ciencia ficción" for TMDB's "Science Fiction" on a title page, on Stats and on Stats > Genres.
+- A genre the app does not know (TMDB adds one, or a book subject) is shown as it came, never blank.
+- English readers see no change.
+
+### Out of scope
+- Grouping or merging genres; the Stats counts stay per server genre.
+
+### Implementation
+Put the choice to the owner (AskUserQuestion), because it decides which repo owns the words:
+(A) a client table: TMDB's genre list is fixed and short (19 film and 16 show genres, about 27 distinct names), so each
+name becomes a translation key in all four locales and the app says it through `_()`; book subjects stay as they come
+(free-form, thousands of them).
+(B) the backend stores TMDB's genre ids and asks TMDB for the names in the reader's language (`language=gl-ES`,
+`pt-PT`, `es-ES`; TMDB has no Esperanto, so EO would still need a table).
+How to choose: A is client-only and covers EO; B keeps the words with TMDB but needs a backend change and still leaves
+EO. No answer: A.
+1. (A) A new module `src/renar_frontend/media_genres.py` with `genre_text(name, translate)`, which returns
+   `translate(name)` for a known TMDB name and the name unchanged otherwise.
+2. (A) Add the TMDB film and TV genre names (TMDB `/genre/movie/list` and `/genre/tv/list`, English) as keys in the GL,
+   PT, ES and EO dicts of `i18n/translations.py`, then re-record the locale-size snapshot
+   (`UPDATE_SNAPSHOTS=1 uv run --extra desktop pytest -q -p no:cacheprovider tests/test_snapshot.py -k locale_table_sizes`).
+3. (A) Use `genre_text` at the four places named in Why; book subjects go through it too, so a subject that matches a
+   TMDB name ("Fantasy") is translated and the rest pass through.
+
+### Tests
+- `genre_text` translates every TMDB name in all four locales and passes an unknown name through unchanged.
+- Title page, Stats and Stats > Genres show the translated name for a Galician reader (view tests on the built
+  controls).
+- The translations parity test passes (every new key in every locale).
+
+### Docs
+- `docs/design-decisions.md`, i18n section: where genre words come from and why.
+- Changelog: "Genres read in your language on title pages and Stats."
+
+### Done when
+- [ ] The chosen option is written down and built; ruff, the limits test and the full unit suite pass.
+- [ ] A Galician screenshot of a title page and of Stats > Genres shows translated genres in light and dark.

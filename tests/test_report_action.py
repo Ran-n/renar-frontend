@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:30:53.407193
-Revised: 2026/11/29 16:25:49.729848
+Revised: 2026/12/13 22:48:14.591765
 
 Tests for views/social/report_action.py, the report toggle shared by
 comments, reviews and profiles: menu entry, state flip, and error paths.
@@ -74,6 +74,33 @@ def test_api_error_notifies_and_leaves_the_state_alone():
     assert target["reported_by_me"] is False
     notify.assert_called_once_with("You can't report your own review", error=True)
     on_changed.assert_not_called()
+
+
+def test_a_double_tap_sends_one_report():
+    """The second tap lands while the first request is still on its way: it must be refused."""
+    api = make_api()
+    page = fake_page()
+    notify = MagicMock()
+    calls = ReportCalls(api.report_review, api.unreport_review, "Review reported")
+    target = {"id": 9, "reported_by_me": False}
+    pending = []
+    page.run_thread = lambda fn, *a, **k: pending.append(fn)  # the request runs later, as on a worker
+    toggle_report(page, api, notify, tr(page), calls, target, MagicMock())
+    toggle_report(page, api, notify, tr(page), calls, target, MagicMock())
+    for fn in pending:
+        fn()
+    api.report_review.assert_called_once_with(9)
+
+
+def test_a_failed_report_releases_the_target_for_a_retry():
+    api = make_api()
+    api.report_review.side_effect = ApiError(400, "nope")
+    target = {"id": 10, "reported_by_me": False}
+    _toggle(target, api)
+    api.report_review.side_effect = None
+    api, notify, on_changed = _toggle(target, api)
+    api.report_review.assert_called_with(10)
+    assert target["reported_by_me"] is True
 
 
 def test_unreachable_server_shows_the_generic_message():

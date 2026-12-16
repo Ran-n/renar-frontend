@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.753472
-Revised: 2026/12/07 17:22:57.082580
+Revised: 2026/12/14 19:24:07.377681
 
 The top of the episode screen: the still with its air-date line, the community and TMDB score badges, the still
 edit button and the share button's facts. Every handler reads the screen's state when it runs, not when it is drawn.
@@ -10,15 +10,16 @@ edit button and the share button's facts. Every handler reads the screen's state
 
 import flet as ft
 
-from branding.themes import accents, format_episode_label
+from branding.themes import format_episode_label
 from i18n import tr
-from media_labels import episode_air_status_fact, format_air_date, is_future_episode
+from media_labels import episode_air_status_fact
 from share import share_title_card
 from share_title_cards import TitleCard
+from views.title.episode_air_line import air_date_banner
 from views.title.episode_state import Position, ScreenPort, ShareFacts
-from views.title.episode_still_picker import open_episode_still_picker
+from views.title.image_pickers import open_episode_still_picker
 from views.title.rating_widget import rating_badges_row
-from views.ui import backdrop_banner, corner_edit_button, halo_style
+from views.ui import backdrop_banner, corner_edit_button
 
 
 def section_label(label: str) -> ft.Text:
@@ -79,7 +80,7 @@ def still_edit_button(screen: ScreenPort, here: Position, ep: dict) -> ft.Contro
         if here != (screen.season, screen.episode):
             return  # the viewer moved on; that episode's load reads its own still
         screen.state["custom_still_url"] = updated["still_url"]
-        screen.state["custom_still_source_url"] = updated.get("still_source_url")
+        screen.state["custom_still_artwork_id"] = updated.get("still_artwork_id")
         screen.repaint()
 
     state = screen.state
@@ -90,35 +91,16 @@ def still_edit_button(screen: ScreenPort, here: Position, ep: dict) -> ft.Contro
             screen.page,
             screen.api,
             screen.show.item_id,
-            screen.show.tmdb_id,
+            screen.show.title_id,
             here.season,
             here.episode,
             state["custom_still_url"],
-            state["custom_still_source_url"],
-            ep.get("still_url"),
+            state["custom_still_artwork_id"],
             on_still_changed,
         ),
         top=10,
         right=10,
     )
-
-
-def air_date_banner(screen: ScreenPort, ep: dict, still_url: str | None) -> tuple[ft.Text, str]:
-    """The air line under the title: a yellow "Unaired · date" callout for an episode not yet on air (a plain date
-    otherwise). The disabled watched-checkmark is a quiet guard, not a label a viewer would notice at a glance, so
-    this line is what says it is unaired."""
-    _ = tr(screen.page)
-    unaired_ep = is_future_episode(ep.get("air_date"))
-    aired_on = format_air_date(ep["air_date"], _) if ep.get("air_date") else ""
-    muted_color = ft.Colors.WHITE_70 if still_url else ft.Colors.ON_SURFACE_VARIANT
-    text = ft.Text(
-        f"{_('Unaired')} · {aired_on}" if unaired_ep else aired_on,
-        size=13,
-        color=accents(screen.page)["yellow"] if unaired_ep else muted_color,
-        style=halo_style(accents(screen.page)["yellow"]) if unaired_ep else None,
-        weight=ft.FontWeight.W_600 if unaired_ep else None,
-    )
-    return text, aired_on
 
 
 def score_pairs(ep: dict, ep_ratings: dict, _) -> list[tuple[str | None, int | float | None, str | None]]:
@@ -137,7 +119,9 @@ def score_pairs(ep: dict, ep_ratings: dict, _) -> list[tuple[str | None, int | f
             overall = (float(renar_avg) + float(tmdb_vote)) / 2
         pairs.append(("overall", round(overall), None))
     if renar_avg:
-        renar_tip = _("{count} ratings").format(count=renar_count) if renar_count else None
+        renar_tip = (
+            _("1 rating" if renar_count == 1 else "{count} ratings").format(count=renar_count) if renar_count else None
+        )
         pairs.append(("renar", renar_avg, renar_tip))
     if tmdb_vote:
         pairs.append(("tmdb", tmdb_vote, None))

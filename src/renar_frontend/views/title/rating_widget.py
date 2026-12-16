@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/03 00:00:00.000000
-Revised: 2026/12/07 17:22:57.314744
+Revised: 2026/12/14 01:35:02.380820
 
 Shared rating gauge controls: draggable semicircle gauge (input) and compact
 read-only arc badges (display).
@@ -25,9 +25,14 @@ Flutter/Flet canvas Arc convention (angles measured clockwise from +x, y-down):
 # File-size reason: over 500 lines until the split planned in BACKLOG.md B36 lands.
 
 import math
+from collections.abc import Callable
 
 import flet as ft
 import flet.canvas as cv
+
+from book_labels import is_plain_digits
+from branding.text_colors import text_primary
+from branding.themes import is_light_theme
 
 # TMDB brand colours (from themoviedb.org/about/logos-attribution)
 _TMDB_NAVY = "#0d253f"
@@ -131,8 +136,19 @@ def _arc_shapes(
 # ---------------------------------------------------------------------------
 
 
+def rating_from_text(text: str | None) -> int | None:
+    """The rating a typed number stands for: clamped into the gauge's 1-100, or None when the text is not a number
+    (blank included). The Save of a gauge reads its field through this, so what is saved is what the field shows."""
+    raw = (text or "").strip()
+    if not (raw.isascii() and raw.isdecimal()):
+        return None
+    return max(1, min(100, int(raw)))
+
+
 # Size reason: over the limits until BACKLOG B36 splits it.
-def build_rating_gauge(page: ft.Page, initial_value: int | None, on_change) -> ft.Control:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
+def build_rating_gauge(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
+    page: ft.Page, initial_value: int | None, on_change, *, field_sink: Callable[[ft.TextField], None] | None = None
+) -> ft.Control:
     """
     Draggable semicircle gauge for 1-100 rating input.
 
@@ -141,8 +157,9 @@ def build_rating_gauge(page: ft.Page, initial_value: int | None, on_change) -> f
     through the same _update() path and stay in sync with each other.
 
     on_change(v: int) is called on every value change (including during drag
-    and on a typed edit). Returns a Flet control ready to embed in an
-    AlertDialog content column.
+    and on a typed edit). field_sink(field) receives the number's text field,
+    so a Save can read what is typed (see rating_from_text). Returns a Flet
+    control ready to embed in an AlertDialog content column.
     """
     from i18n import tr
 
@@ -161,7 +178,7 @@ def build_rating_gauge(page: ft.Page, initial_value: int | None, on_change) -> f
 
     def apply_typed(e: ft.ControlEvent) -> None:
         raw = (e.control.value or "").strip()
-        if raw.isdigit():
+        if is_plain_digits(raw):
             _update(max(1, min(100, int(raw))))
         # Whether the edit was accepted or rejected (non-digit input), the
         # field must reflect the authoritative value — either the newly
@@ -175,7 +192,7 @@ def build_rating_gauge(page: ft.Page, initial_value: int | None, on_change) -> f
         the focus away, Save is tapped with neither a blur nor a submit, and
         the typed rating was lost. The text stays as typed until then."""
         raw = (e.control.value or "").strip()
-        if not raw.isdigit():
+        if not is_plain_digits(raw):
             return
         typed = max(1, min(100, int(raw)))
         if typed == state["value"]:
@@ -193,13 +210,15 @@ def build_rating_gauge(page: ft.Page, initial_value: int | None, on_change) -> f
         border=ft.NoInputBorder(),
         filled=False,
         content_padding=ft.Padding.all(0),
-        text_style=ft.TextStyle(size=42, weight=ft.FontWeight.BOLD, color=ft.Colors.PRIMARY),
+        text_style=ft.TextStyle(size=42, weight=ft.FontWeight.BOLD, color=text_primary()),
         cursor_color=ft.Colors.PRIMARY,
         width=110,
         on_change=track_typing,
         on_submit=apply_typed,
         on_blur=apply_typed,
     )
+    if field_sink is not None:
+        field_sink(value_field)
     caption_text = ft.Text(
         _("Your rating"),
         size=11,
@@ -368,7 +387,7 @@ def mini_arc_badge(  # noqa: PLR0914 until BACKLOG B36 splits it
             str(v),
             size=13,
             weight=ft.FontWeight.W_700,
-            color=ft.Colors.PRIMARY,
+            color=text_primary(),
             text_align=ft.TextAlign.CENTER,
         ),
         top=CY - 10,
@@ -487,9 +506,9 @@ def compact_rating_chip(
     The fill is translucent (see _CHIP_OPACITY) so it blends with whatever
     surface sits behind it instead of reading as a flat sticker — on the
     light theme that backdrop is pale, so white number text loses contrast;
-    text switches to black on `page.theme_mode == LIGHT`, white otherwise.
+    text switches to black on a light theme (the system's light mode counts when the theme follows it), white otherwise.
     """
-    text_color = ft.Colors.BLACK if page.theme_mode == ft.ThemeMode.LIGHT else ft.Colors.WHITE
+    text_color = ft.Colors.BLACK if is_light_theme(page) else ft.Colors.WHITE
     v = max(0, min(100, round(float(value))))
     # A fixed size (not padding-driven auto-sizing) so the pill can never be
     # stretched wide by a parent that hands it bounded/loose constraints —

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/12/07 16:22:46.806158
+Revised: 2026/12/14 01:05:35.519886
 
 Tests for image_disk_cache.py — init, _key, cached_path, and warm (including
 the _fetch closure that is submitted to the thread pool).
@@ -318,3 +318,21 @@ class TestPruneGoesOn:
         monkeypatch.undo()
         assert [p.name for p in tmp_path.iterdir()] == ["a.jpg"]
         assert said in caplog.text
+
+
+def test_the_shared_client_is_built_once_with_the_shared_tls_context(monkeypatch):
+    import image_disk_cache
+    from api_client import _tls_context
+
+    monkeypatch.setattr(image_disk_cache, "_client", None)
+    built = []
+
+    def fake_new_http_client(**kwargs):
+        built.append(kwargs)
+        return MagicMock(name="client")
+
+    monkeypatch.setattr(image_disk_cache, "new_http_client", fake_new_http_client)
+    first = image_disk_cache._http()
+    assert image_disk_cache._http() is first
+    assert len(built) == 1
+    assert built[0]["verify"] is _tls_context()

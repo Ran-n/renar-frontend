@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:26:19.619888
-Revised: 2026/12/08 19:22:33.435897
+Revised: 2026/12/14 01:36:12.463106
 
 renar-sign and --publish signing: keygen never overwrites; a signed APK
 verifies with the app's own checks; a misnamed asset or a key the app doesn't
@@ -81,7 +81,7 @@ def test_publish_sends_each_apks_signature(tmp_path, monkeypatch):
     apk_dir = tmp_path / "build" / "apk"
     apk_dir.mkdir(parents=True)
     for abi in ("arm64-v8a", "armeabi-v7a", "x86_64"):
-        (apk_dir / f"renar-frontend-{abi}.apk").write_bytes(abi.encode() * 100)
+        (apk_dir / f"renar-1.2.3-{abi}.apk").write_bytes(abi.encode() * 100)
     monkeypatch.setattr(launcher_mod, "decrypt_signing_key", lambda: TEST_SECRET)
     monkeypatch.setenv("RENAR_BUILD_API_URL", "https://api.example.com")
     client = MagicMock()

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/12/09 00:59:19.825061
+Revised: 2026/12/14 18:36:26.328464
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -15,12 +15,15 @@ import re
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import flet as ft
 import httpx
 
 from api_client import ApiClient, ApiError, StaleSessionError, log_api_failure
+from branding.text_colors import page_text_shade, text_error, text_user_colour
 from i18n import tr
+from i18n.server_text import server_text
 from image_disk_cache import cached_path, warm
 from views.auth.current_account import awaits_confirmation, open_confirm_email
 from views.file_intake import FileIntake
@@ -46,7 +49,7 @@ def image_file_picker(page: ft.Page, on_bytes: Callable[[bytes], None], set_stat
     return pick
 
 
-def navigate_safe(page: ft.Page, route: str) -> None:
+def navigate_safe(page: ft.Page, route: str | Callable[[], str]) -> None:
     """Thread-safe equivalent of `page.navigate()`.
 
     `page.navigate()` calls `asyncio.create_task()`, which needs a running
@@ -56,10 +59,14 @@ def navigate_safe(page: ft.Page, route: str) -> None:
     "no running event loop" and the navigation silently never happens.
     Route through `page.run_task`, which schedules onto the page's own loop
     from any thread, and is safe to call from the UI thread too.
+
+    A callable `route` is called on the page's loop, right before the
+    navigation, so whatever it changes (the view history) changes in the
+    same step as the navigation.
     """
 
     async def _go():
-        await page.push_route(route)
+        await page.push_route(route() if callable(route) else route)
 
     page.run_task(_go)
 
@@ -81,33 +88,49 @@ def handle_401(page: ft.Page, api: ApiClient, err: ApiError) -> bool:
     return False
 
 
-def api_error_message(err: BaseException, _: Callable[[str], str], unreachable: str | None = None) -> str:
+def api_error_message(
+    err: BaseException, _: Callable[[str], str], unreachable: str | None = None, *, context: str = ""
+) -> str:
     """What a user is shown for a failed call, and the one place it is logged.
 
-    A server `detail` is translated through the same table (keys are the
-    English text, so a known message comes out in the user's language). An
-    answer without one (an HTML error page, a plain-text 500) never reaches
-    the UI: it becomes a generic line with the HTTP status. A transport
+    A server `detail` is shown in the user's language through
+    i18n/server_text.py. An answer without one (an HTML error page, a
+    plain-text 500), or with one the app has no words for, never reaches the
+    UI: it becomes a generic line with the HTTP status. A transport
     failure says the server can't be reached (`unreachable` overrides that
     line where a view has a more specific one). An answer to a request of a
     session that has ended says so. Anything else is a bug: it is logged with
     its traceback and shown as "Something went wrong". Callers must not log
-    the same failure again.
+    the same failure again; `context` (what was being fetched, never user
+    input) goes into that one log line instead.
     """
+    where = f" ({context})" if context else ""
     if isinstance(err, StaleSessionError):
-        _log.info("answer to a request of a session that has ended: %s", err.detail)
+        _log.info("answer to a request of a session that has ended%s: %s", where, err.detail)
         return _("Your session has ended. Please try again.")
     if isinstance(err, ApiError):
-        _log.info("server answered HTTP %s", err.status_code)
+        _log.info("server answered HTTP %s%s", err.status_code, where)
         _log.debug("server detail: %s", err.detail)
+        shown = server_text(err.detail, _) if err.detail else None
+        if shown is not None:
+            return shown
         if err.detail:
-            return _(err.detail)
+            _log.warning("server detail (HTTP %s) has no words in the app; the generic line is shown", err.status_code)
         return _("The server returned an error (HTTP {status}). Please try again.").format(status=err.status_code)
     if isinstance(err, httpx.TransportError):
-        _log.warning("server unreachable: %s", err)
+        _log.warning("server unreachable%s: %s", where, err)
         return unreachable or _("Cannot reach server")
-    _log.error("unexpected failure", exc_info=err)
+    _log.error("unexpected failure%s", where, exc_info=err)
     return _("Something went wrong")
+
+
+def gone_line(err: BaseException, _: Callable[[str], str], gone: str | None) -> str | None:
+    """The line a caller names for a 404 (`gone`, a key: the thing was deleted meanwhile), or None when the
+    server's own words are to be shown. api_error_message handles every other answer."""
+    if gone is None or not isinstance(err, ApiError) or err.status_code != 404:
+        return None
+    _log.info("server answered HTTP 404 for something the user acted on: shown as deleted meanwhile")
+    return _(gone)
 
 
 def open_user_profile(page: ft.Page, user_id: int) -> None:
@@ -123,12 +146,16 @@ def go_back(page: ft.Page, fallback: str) -> None:
     hardware back button), so screens reachable from several places go back
     to where the user actually came from. `fallback` is used when this is
     the first screen in the history. The screen returned to is rebuilt, so
-    it reloads its data."""
-    if len(page.views) > 1:
-        page.views.pop()
-        page.navigate(page.views[-1].route)
-    else:
-        page.navigate(fallback)
+    it reloads its data. Callable from the UI thread and from a worker: the
+    history pop and the navigation both happen on the page's loop, together."""
+
+    def _previous_route() -> str:
+        if len(page.views) > 1:
+            page.views.pop()
+            return page.views[-1].route
+        return fallback
+
+    navigate_safe(page, _previous_route)
 
 
 def back_button(page: ft.Page, fallback: str) -> ft.IconButton:
@@ -223,19 +250,21 @@ def halo_style(color: str | None) -> ft.TextStyle | None:
 
 
 def accent_text_style(color: str) -> ft.TextStyle:
-    """Style for text (a span) in a user-picked accent color: the color, with
-    the halo when that color could vanish into the surface. A `Text` takes the
-    two apart (`color=` plus `style=halo_style(color)`); a span takes them together."""
-    halo = halo_style(color)
-    return ft.TextStyle(color=color, shadow=halo.shadow if halo else None)
+    """Style for text (a span) in a user-picked accent color, lifted to a shade readable on the app's surfaces
+    (text_user_colour), with the halo when that shade could still vanish into the surface. A `Text` takes the
+    two apart (`color=` plus `style=halo_style(shade)`); a span takes them together."""
+    shade = text_user_colour(color) or color
+    halo = halo_style(shade)
+    return ft.TextStyle(color=shade, shadow=halo.shadow if halo else None)
 
 
 def countdown_pill(label: str, color: str) -> ft.Container:
     """Tinted pill for a countdown/label badge — shared by upcoming_view's
     rows and appearance_colors_view's preview of the same premium color, so
     the two never drift apart."""
+    shade = text_user_colour(color) or color  # the text is readable on the surface; the tint keeps the raw colour
     return ft.Container(
-        content=ft.Text(label, size=12, weight=ft.FontWeight.BOLD, color=color, style=halo_style(color)),
+        content=ft.Text(label, size=12, weight=ft.FontWeight.BOLD, color=shade, style=halo_style(shade)),
         padding=ft.Padding(10, 6, 10, 6),
         border_radius=20,
         bgcolor=ft.Colors.with_opacity(0.12, color),
@@ -1029,10 +1058,44 @@ def confirm_email_notice(page: ft.Page) -> ft.Control:
     return card
 
 
-def open_url(page: ft.Page, url: str) -> None:
+_WEB_SCHEMES = frozenset({"http", "https"})
+_SCHEME_SHAPE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*")
+_BLANK_OR_CONTROL = re.compile(r"[\x00-\x20\x7f]")
+
+
+def _may_open(url: str, *, allow_mailto: bool) -> bool:
+    """Only web links with a host; a link from a user (a title's source, a notification) must never reach the OS
+    as a file, a script or an app's own handler. A malformed URL, or one with a space or a control character (which
+    the parser would silently drop), is refused, not raised."""
+    if _BLANK_OR_CONTROL.search(url):
+        return False
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    scheme = parts.scheme.lower()
+    if scheme == "mailto":
+        return allow_mailto
+    return scheme in _WEB_SCHEMES and bool(parts.netloc)
+
+
+def _scheme_for_log(url: str) -> str:
+    """The scheme as far as it can be told, for the warning: only text shaped like a scheme, never the rest of the
+    URL, which can carry secrets."""
+    head, sep, _ = url.partition(":")
+    return head if sep and _SCHEME_SHAPE.fullmatch(head) else "none"
+
+
+def open_url(page: ft.Page, url: str, *, allow_mailto: bool = False) -> None:
     """launch_url() is now async-only (flet 0.90+); wrap it so callers can
     keep using it from plain on_click lambdas without each fixing up their
-    own missing await."""
+    own missing await. Only http and https links open; any other is refused
+    with an error line, and a warning with its scheme. `allow_mailto` is for
+    the app's own mailto: addresses, never for a link from a user."""
+    if not _may_open(url, allow_mailto=allow_mailto):
+        _log.warning("refused to open a link with the scheme %r", _scheme_for_log(url))
+        make_notifier(page)(tr(page)("Something went wrong"), error=True)
+        return
 
     async def _launch():
         await ft.UrlLauncher().launch_url(url)
@@ -1083,6 +1146,7 @@ def run_action(
     on_success: Callable[[], None] | None = None,
     busy_control: ft.Control | None = None,
     on_gone: Callable[[], None] | None = None,
+    gone: str | None = None,
 ) -> None:
     """Run a blocking `action` (an ApiClient call) off the UI thread.
 
@@ -1092,7 +1156,7 @@ def run_action(
     generic "server unreachable" message on any other exception) to
     `on_error`, and calls `on_success` afterwards. A 401 logs the user out and
     redirects to /login instead of calling either callback. A 410 (an account the server suspended) calls `on_gone`
-    instead of `on_error`, when one is given.
+    instead of `on_error`, when one is given. `gone` is the key a 404 shows (see gone_line).
     """
     if busy_control is not None:
         if getattr(busy_control, "_renar_busy", False):
@@ -1106,7 +1170,11 @@ def run_action(
         except ApiError as err:
             if on_gone is not None and err.status_code == 410:
                 return on_gone
-            return None if handle_401(page, api, err) else partial(on_error, api_error_message(err, _))
+            return (
+                None
+                if handle_401(page, api, err)
+                else partial(on_error, gone_line(err, _, gone) or api_error_message(err, _))
+            )
         except httpx.TransportError as err:
             _log.warning("action: server unreachable: %s", err)
             return partial(on_error, unreachable_msg)
@@ -1227,7 +1295,7 @@ def poster_image(
 def open_zoom_dialog(page: ft.Page, api: ApiClient, src: str | None, width: int, size: str = "w1280") -> None:
     """Show `src` full-size in a dialog. Shared by every tap-to-zoom backdrop/poster.
 
-    The actual TMDB image rarely matches a caller-guessed aspect ratio (16:9
+    The actual catalog image rarely matches a caller-guessed aspect ratio (16:9
     for backdrops/stills, 2:3 for posters) exactly, so forcing the Image
     into a fixed-size box with `BoxFit.CONTAIN` used to letterbox it,
     padding the dialog out with empty themed-bgcolor bands that added no
@@ -1272,8 +1340,8 @@ def backdrop_banner(
     """Full-bleed art + bottom scrim + tap-to-zoom banner, used for both media
     backdrops and episode stills so the two behave identically.
 
-    `size`/`zoom_size` must match the TMDB buckets the image kind actually
-    supports (see `_tmdb_resize`'s docstring in api_client.py) — episode
+    `size`/`zoom_size` must be a picture size the image kind actually
+    supports (see the /images sizes in api_client.py's poster_src) — episode
     stills only go up to w300/original, unlike backdrops (w780/w1280).
 
     With no `backdrop_url` the banner still renders as a themed placeholder
@@ -1415,6 +1483,10 @@ def make_follow_button(
         else:
             api.follow(user_id)
 
+    def on_followed():
+        _flip_follow(btn, user, page=page, _=_)  # the button shows the new state even when no list repaints
+        on_done()
+
     def on_click(e):
         run_action(
             page,
@@ -1422,13 +1494,21 @@ def make_follow_button(
             do_toggle,
             on_error=lambda msg: notify(msg, error=True),
             unreachable_msg=_("Cannot reach server"),
-            on_success=on_done,
+            on_success=on_followed,
             busy_control=btn,
             on_gone=on_gone,
         )
 
     btn.on_click = on_click
     return btn
+
+
+def _flip_follow(btn: ft.IconButton, user: dict, *, page: ft.Page, _) -> None:
+    """The follow state changed on the server: the user's record and the button's icon and tooltip follow it."""
+    user["is_following"] = not user["is_following"]
+    btn.icon = ft.Icons.CHECK_CIRCLE if user["is_following"] else ft.Icons.ADD_CIRCLE_OUTLINE
+    btn.tooltip = _("Unfollow") if user["is_following"] else _("Follow")
+    page.update()
 
 
 # Size reason: over the limits until BACKLOG B40 splits it.
@@ -1442,31 +1522,26 @@ def open_alternate_image_picker(  # noqa: C901, PLR0915 until BACKLOG B40 splits
     success_text: str,
     preview_width: int,
     preview_height: int,
-    tmdb_alternates: Callable[[], list[dict]] | None,
-    apply_tmdb: Callable[[str], dict],
+    alternates: Callable[[], list[dict]] | None,
+    apply_alternate: Callable[[str], dict],
     apply_upload: Callable[[bytes], dict] | None = None,
     clear_custom: Callable[[], dict] | None = None,
     restore_label: str | None = None,
     alternates_label: str = "",
     no_alternates_label: str = "",
     load_error_label: str = "",
-    current_url: str | None = None,
+    current_artwork_id: str | None = None,
     on_changed: Callable[[dict], None],
 ) -> None:
-    """Premium-gated "pick an image" dialog: a grid of TMDB alternates and
-    (optionally) an upload button and a "restore default" button. Shared by
-    the poster, backdrop and episode-still pickers — they differ only in
-    which endpoints they call and what they call the image, not in how the
-    dialog behaves. `current_url`, when given, marks whichever alternate
-    tile matches it as the active one — compared by TMDB filename, not the
-    full URL, since the same underlying image is fetched at different size
-    buckets depending on context (e.g. a default episode still is `w300`
-    while this picker's own alternates are `original`)."""
+    """Premium-gated "pick an image" dialog: a grid of the title's catalog
+    alternates and (optionally) an upload button and a "restore default"
+    button. Shared by the poster, backdrop and episode-still pickers — they
+    differ only in which endpoints they call and what they call the image,
+    not in how the dialog behaves. Each alternate is chosen by its
+    artwork_id; `current_artwork_id`, when given, marks the alternate with
+    that id as the active one."""
     _ = tr(page)
     notify = make_notifier(page)
-
-    def _same_tmdb_image(url: str, other: str) -> bool:
-        return url.rsplit("/", 1)[-1] == other.rsplit("/", 1)[-1]
 
     def show_locked():
         from branding import premium_icon
@@ -1523,7 +1598,9 @@ def open_alternate_image_picker(  # noqa: C901, PLR0915 until BACKLOG B40 splits
 
         def set_status(msg: str, error: bool = False):
             status_text.value = msg
-            status_text.color = ft.Colors.ERROR if error else ft.Colors.ON_SURFACE_VARIANT
+            status_text.color = (
+                page_text_shade(page, "error", ft.Colors.ERROR) if error else ft.Colors.ON_SURFACE_VARIANT
+            )
             page.update()
 
         def set_busy(busy: bool):
@@ -1555,18 +1632,25 @@ def open_alternate_image_picker(  # noqa: C901, PLR0915 until BACKLOG B40 splits
                 set_busy(False)
                 set_status(msg, error=True)
 
+            def run_call():
+                try:
+                    holder["item"] = call()
+                except BaseException:
+                    set_busy(False)  # every outcome releases the overlay: a 401 gives no callback
+                    raise
+
             run_action(
                 page,
                 api,
-                lambda: holder.__setitem__("item", call()),
+                run_call,
                 on_error=on_error,
                 unreachable_msg=_("Cannot reach server"),
                 on_success=finish,
             )
 
-        def choose_tmdb(url: str):
+        def choose_alternate(artwork_id: str):
             set_status(_("Applying…"))
-            apply(lambda: apply_tmdb(url))
+            apply(lambda: apply_alternate(artwork_id))
 
         def upload_bytes(raw: bytes):
             set_status(_("Applying…"))
@@ -1581,22 +1665,22 @@ def open_alternate_image_picker(  # noqa: C901, PLR0915 until BACKLOG B40 splits
         # Size reason: over the limits until BACKLOG B40 splits it.
         def load_alternates():  # noqa: PLR0915 until BACKLOG B40 splits it
             try:
-                alternates = tmdb_alternates()
+                loaded = alternates()
             except Exception as err:
                 if isinstance(err, ApiError) and handle_401(page, api, err):
                     return
                 log_api_failure(_log, "could not load alternate images")
-                grid_holder.controls = [ft.Text(load_error_label, color=ft.Colors.ERROR)]
+                grid_holder.controls = [ft.Text(load_error_label, color=text_error())]
                 page.update()
                 return
             tile_taps.clear()
             tiles = []
-            for a in alternates:
+            for a in loaded:
                 src = api.poster_src(a["preview_url"])
                 if not src:
                     continue
-                is_current = current_url is not None and _same_tmdb_image(a["url"], current_url)
-                tap = None if is_current else (lambda e, u=a["url"]: choose_tmdb(u))
+                is_current = current_artwork_id is not None and a["artwork_id"] == current_artwork_id
+                tap = None if is_current else (lambda e, aid=a["artwork_id"]: choose_alternate(aid))
                 # A same-hue border competes with the photo's own colors and
                 # can vanish against a matching background (reported:
                 # invisible on a gold/yellow poster) — a solid-fill mat
@@ -1634,8 +1718,8 @@ def open_alternate_image_picker(  # noqa: C901, PLR0915 until BACKLOG B40 splits
                             [
                                 detector,
                                 ft.Container(
-                                    content=ft.Icon(ft.Icons.CHECK_CIRCLE, color=ft.Colors.PRIMARY, size=18),
-                                    bgcolor=ft.Colors.WHITE,
+                                    content=ft.Icon(ft.Icons.CHECK_CIRCLE, color=ft.Colors.ON_PRIMARY, size=18),
+                                    bgcolor=ft.Colors.PRIMARY,
                                     border_radius=999,
                                     padding=2,
                                     top=1,
@@ -1668,7 +1752,7 @@ def open_alternate_image_picker(  # noqa: C901, PLR0915 until BACKLOG B40 splits
             top_row.append(restore_button)
 
         content = ([ft.Row(top_row, wrap=True, spacing=8)] if top_row else []) + [status_text]
-        if tmdb_alternates is not None:
+        if alternates is not None:
             grid_holder.controls = [loading_row(page)]
             content.append(grid_holder)
             page.run_thread(load_alternates)
@@ -1695,8 +1779,7 @@ def open_alternate_image_picker(  # noqa: C901, PLR0915 until BACKLOG B40 splits
         except Exception as err:
             if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
-            log_api_failure(_log, "could not check premium state")
-            notify(_("Cannot reach server"), error=True)
+            notify(api_error_message(err, _), error=True)
             return
         if me.get("is_premium"):
             show_picker()

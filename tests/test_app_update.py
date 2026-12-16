@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:55.033984
-Revised: 2026/12/08 20:57:27.203048
+Revised: 2026/12/13 22:29:28.134298
 
 app_update.py: ABI mapping, version comparison, the check/download/verify/
 cleanup controller and the native installer's answer mapping.
@@ -13,11 +13,11 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 
-import app_update_release
 import httpx
 import pytest
 from tests_support_signing import signature_fields
 
+import app_update_release
 from renar_frontend import app_update
 from renar_frontend.api_client import ApiError
 from renar_frontend.app_update import DownloadResult, InstallOutcome, State, Transport, UpdateController, UpdateTarget

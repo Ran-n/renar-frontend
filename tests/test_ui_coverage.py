@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/12/07 16:22:47.873299
+Revised: 2026/12/14 01:08:18.147166
 
 Comprehensive tests for views/ui.py pushing branch coverage toward 90%+.
 Covers: image_file_picker callbacks, hex_color_field/hex_field_with_swatch
@@ -22,6 +22,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
+import httpx
 import pytest
 from tests_support_dialogs import add_dialogs
 
@@ -160,11 +161,11 @@ class TestRunActionMissingBranches:
         run_action(
             page,
             api,
-            lambda: (_ for _ in ()).throw(ApiError(500, "db down")),
+            lambda: (_ for _ in ()).throw(ApiError(500, "The server is busy, please try again")),
             on_error=lambda msg: errors.append(msg),
             unreachable_msg="unreachable",
         )
-        assert errors == ["db down"]
+        assert errors == ["The server is busy, please try again"]
 
     def test_no_on_success_still_runs_action(self):
         page = fake_page()
@@ -535,9 +536,9 @@ class TestMakeFollowButton:
 
     def test_on_click_api_error_notifies(self):
         btn, api, _, notify, on_done = self._build(is_following=False)
-        api.follow.side_effect = ApiError(500, "server error")
+        api.follow.side_effect = ApiError(500, "The server is busy, please try again")
         btn.on_click(None)
-        notify.assert_called_once_with("server error", error=True)
+        notify.assert_called_once_with("The server is busy, please try again", error=True)
         on_done.assert_not_called()
 
 
@@ -657,7 +658,7 @@ class TestImageFilePicker:
 
 class TestOpenAlternateImagePicker:
     # Size reason: over the limits until BACKLOG B63 splits it.
-    def _call(self, api, *, tmdb_alternates=None, apply_upload=None, clear_custom=None, current_url=None):
+    def _call(self, api, *, alternates=None, apply_upload=None, clear_custom=None, current_artwork_id=None):
         page = fake_page()
         changed_items = []
         open_alternate_image_picker(
@@ -669,15 +670,15 @@ class TestOpenAlternateImagePicker:
             success_text="Image updated",
             preview_width=100,
             preview_height=150,
-            tmdb_alternates=tmdb_alternates,
-            apply_tmdb=lambda url: {"url": url},
+            alternates=alternates,
+            apply_alternate=lambda artwork_id: {"artwork_id": artwork_id},
             apply_upload=apply_upload,
             clear_custom=clear_custom,
             restore_label="Restore default",
             alternates_label="Alternates",
             no_alternates_label="No alternates",
             load_error_label="Load failed",
-            current_url=current_url,
+            current_artwork_id=current_artwork_id,
             on_changed=lambda item: changed_items.append(item),
         )
         return page, changed_items
@@ -687,6 +688,20 @@ class TestOpenAlternateImagePicker:
         api.me.side_effect = Exception("timeout")
         page, _ = self._call(api)
         assert any(isinstance(d, ft.SnackBar) for d in page._dialogs)
+
+    def test_a_server_error_is_shown_as_the_server_answered_it(self):
+        api = make_api()
+        api.me.side_effect = ApiError(500, "")
+        page, _ = self._call(api)
+        snack = next(d for d in page._dialogs if isinstance(d, ft.SnackBar))
+        assert snack.content.value == "The server returned an error (HTTP 500). Please try again."
+
+    def test_a_connection_failure_says_the_server_cannot_be_reached(self):
+        api = make_api()
+        api.me.side_effect = httpx.ConnectError("down")
+        page, _ = self._call(api)
+        snack = next(d for d in page._dialogs if isinstance(d, ft.SnackBar))
+        assert snack.content.value == "Cannot reach server"
 
     def test_check_premium_not_premium_shows_locked_dialog(self):
         api = make_api()
@@ -698,7 +713,7 @@ class TestOpenAlternateImagePicker:
     def test_check_premium_is_premium_shows_picker_dialog(self):
         api = make_api()
         api.me.return_value = {"is_premium": True}
-        page, _ = self._call(api, tmdb_alternates=lambda: [])
+        page, _ = self._call(api, alternates=lambda: [])
         alert_dialogs = [d for d in page._dialogs if isinstance(d, ft.AlertDialog)]
         assert len(alert_dialogs) == 1
 
@@ -715,8 +730,8 @@ class TestOpenAlternateImagePicker:
         api = make_api()
         api.me.return_value = {"is_premium": True}
         api.poster_src.return_value = "http://cdn/img.jpg"
-        alternates = [{"preview_url": "/img/a.jpg", "url": "/img/a.jpg"}]
-        page, _ = self._call(api, tmdb_alternates=lambda: alternates)
+        alternates = [{"artwork_id": "a1", "preview_url": "/img/a.jpg", "url": "/img/a.jpg"}]
+        page, _ = self._call(api, alternates=lambda: alternates)
         dialog = next(d for d in page._dialogs if isinstance(d, ft.AlertDialog))
         column = dialog.content.controls[0]
         assert isinstance(column, ft.Column)
@@ -724,7 +739,7 @@ class TestOpenAlternateImagePicker:
     def test_load_alternates_no_items_shows_no_alternates_label(self):
         api = make_api()
         api.me.return_value = {"is_premium": True}
-        page, _ = self._call(api, tmdb_alternates=lambda: [])
+        page, _ = self._call(api, alternates=lambda: [])
         dialog = next(d for d in page._dialogs if isinstance(d, ft.AlertDialog))
         column = dialog.content.controls[0]
         assert isinstance(column, ft.Column)
@@ -736,17 +751,17 @@ class TestOpenAlternateImagePicker:
         def bad_alternates():
             raise Exception("api down")
 
-        page, _ = self._call(api, tmdb_alternates=bad_alternates)
+        page, _ = self._call(api, alternates=bad_alternates)
         dialog = next(d for d in page._dialogs if isinstance(d, ft.AlertDialog))
         column = dialog.content.controls[0]
         assert isinstance(column, ft.Column)
 
-    def test_choose_tmdb_tile_tap_triggers_on_changed(self):  # noqa: PLR0914 until BACKLOG B63 splits it
+    def test_choose_catalog_tile_tap_triggers_on_changed(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         api = make_api()
         api.me.return_value = {"is_premium": True}
         api.poster_src.return_value = "http://cdn/img.jpg"
-        alternates = [{"preview_url": "/img/a.jpg", "url": "/img/a.jpg"}]
-        page, changed = self._call(api, tmdb_alternates=lambda: alternates)
+        alternates = [{"artwork_id": "a1", "preview_url": "/img/a.jpg", "url": "/img/a.jpg"}]
+        page, changed = self._call(api, alternates=lambda: alternates)
         dialog = next(d for d in page._dialogs if isinstance(d, ft.AlertDialog))
         column = dialog.content.controls[0]
         grid_holder_idx = len(column.controls) - 1
@@ -757,12 +772,12 @@ class TestOpenAlternateImagePicker:
         detector.on_tap(None)
         assert len(changed) == 1
 
-    def test_current_url_tile_marked_active(self):
+    def test_current_artwork_tile_marked_active(self):
         api = make_api()
         api.me.return_value = {"is_premium": True}
         api.poster_src.return_value = "http://cdn/img.jpg"
-        alternates = [{"preview_url": "/img/a.jpg", "url": "/img/a.jpg"}]
-        page, _ = self._call(api, tmdb_alternates=lambda: alternates, current_url="/img/a.jpg")
+        alternates = [{"artwork_id": "a1", "preview_url": "/img/a.jpg", "url": "/img/a.jpg"}]
+        page, _ = self._call(api, alternates=lambda: alternates, current_artwork_id="a1")
         dialog = next(d for d in page._dialogs if isinstance(d, ft.AlertDialog))
         column = dialog.content.controls[0]
         grid_holder = column.controls[-1]
@@ -773,7 +788,7 @@ class TestOpenAlternateImagePicker:
     def test_with_apply_upload_adds_upload_button(self):
         api = make_api()
         api.me.return_value = {"is_premium": True}
-        page, _ = self._call(api, tmdb_alternates=lambda: [], apply_upload=lambda b: {"uploaded": True})
+        page, _ = self._call(api, alternates=lambda: [], apply_upload=lambda b: {"uploaded": True})
         dialog = next(d for d in page._dialogs if isinstance(d, ft.AlertDialog))
         column = dialog.content.controls[0]
         top_row = column.controls[0]
@@ -782,7 +797,7 @@ class TestOpenAlternateImagePicker:
     def test_with_clear_custom_adds_restore_button(self):
         api = make_api()
         api.me.return_value = {"is_premium": True}
-        page, _ = self._call(api, tmdb_alternates=lambda: [], clear_custom=lambda: {"cleared": True})
+        page, _ = self._call(api, alternates=lambda: [], clear_custom=lambda: {"cleared": True})
         dialog = next(d for d in page._dialogs if isinstance(d, ft.AlertDialog))
         column = dialog.content.controls[0]
         top_row = column.controls[0]
@@ -807,8 +822,8 @@ class TestOpenAlternateImagePicker:
             success_text="S",
             preview_width=100,
             preview_height=150,
-            tmdb_alternates=lambda: [{"preview_url": "/img/a.jpg", "url": "/img/a.jpg"}],
-            apply_tmdb=bad_apply,
+            alternates=lambda: [{"artwork_id": "a1", "preview_url": "/img/a.jpg", "url": "/img/a.jpg"}],
+            apply_alternate=bad_apply,
             on_changed=lambda item: changed.append(item),
             alternates_label="Alt",
             no_alternates_label="None",
@@ -895,7 +910,7 @@ class TestOpenAlternateImagePickerRemainingBranches:
             success_text="S",
             preview_width=100,
             preview_height=150,
-            apply_tmdb=lambda url: {"url": url},
+            apply_alternate=lambda artwork_id: {"artwork_id": artwork_id},
             on_changed=lambda item: changed.append(item),
             alternates_label="Alt",
             no_alternates_label="None",
@@ -905,10 +920,10 @@ class TestOpenAlternateImagePickerRemainingBranches:
         dialog = next((d for d in page._dialogs if isinstance(d, ft.AlertDialog)), None)
         return page, dialog, changed
 
-    def test_no_tmdb_alternates_skips_grid_section(self):
+    def test_no_catalog_alternates_skips_grid_section(self):
         api = make_api()
         api.me.return_value = {"is_premium": True}
-        _, dialog, _ = self._picker_dialog(api, tmdb_alternates=None)
+        _, dialog, _ = self._picker_dialog(api, alternates=None)
         assert dialog is not None
         column = dialog.content.controls[0]
         assert isinstance(column, ft.Column)
@@ -917,8 +932,8 @@ class TestOpenAlternateImagePickerRemainingBranches:
         api = make_api()
         api.me.return_value = {"is_premium": True}
         api.poster_src.return_value = None
-        alternates = [{"preview_url": "/img/a.jpg", "url": "/img/a.jpg"}]
-        _, dialog, changed = self._picker_dialog(api, tmdb_alternates=lambda: alternates)
+        alternates = [{"artwork_id": "a1", "preview_url": "/img/a.jpg", "url": "/img/a.jpg"}]
+        _, dialog, changed = self._picker_dialog(api, alternates=lambda: alternates)
         assert dialog is not None
         column = dialog.content.controls[0]
         grid_holder = column.controls[-1]
@@ -932,7 +947,7 @@ class TestOpenAlternateImagePickerRemainingBranches:
         clear_custom_calls = []
         _, dialog, changed = self._picker_dialog(
             api,
-            tmdb_alternates=lambda: [],
+            alternates=lambda: [],
             clear_custom=lambda: clear_custom_calls.append(1) or {"cleared": True},
         )
         column = dialog.content.controls[0]
@@ -946,10 +961,10 @@ class TestOpenAlternateImagePickerRemainingBranches:
         api = make_api()
         api.me.return_value = {"is_premium": True}
         api.poster_src.return_value = "http://cdn/img.jpg"
-        alternates = [{"preview_url": "/img/a.jpg", "url": "/img/a.jpg"}]
+        alternates = [{"artwork_id": "a1", "preview_url": "/img/a.jpg", "url": "/img/a.jpg"}]
         _, dialog, changed = self._picker_dialog(
             api,
-            tmdb_alternates=lambda: alternates,
+            alternates=lambda: alternates,
             clear_custom=lambda: {"cleared": True},
         )
         column = dialog.content.controls[0]
@@ -1002,8 +1017,8 @@ class TestOpenAlternateImagePickerRemainingBranches:
                     success_text="S",
                     preview_width=100,
                     preview_height=150,
-                    tmdb_alternates=lambda: [],
-                    apply_tmdb=lambda url: {"url": url},
+                    alternates=lambda: [],
+                    apply_alternate=lambda artwork_id: {"artwork_id": artwork_id},
                     apply_upload=lambda raw: upload_calls.append(raw) or {"uploaded": True},
                     on_changed=lambda item: changed2.append(item),
                     alternates_label="Alt",

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/11/30 08:43:59.869751
+Revised: 2026/12/13 12:39:40.805988
 
 Tests for branding/__init__.py: logo variants, badges, avatar, username
 controls, animated logo inner classes, and interactive-mark gesture
@@ -29,6 +29,7 @@ import pytest
 import branding
 from branding import Look, mark_gesture
 from branding.mark_gesture import MarkLook, MarkOptions
+from branding.name_contrast import SCRIM_BACKDROP, app_backdrop, contrast_ratio
 
 
 class FakePage(SimpleNamespace):
@@ -624,6 +625,16 @@ class TestNeedsHalo:
     def test_pure_black_returns_true(self):
         assert branding.needs_halo("#000000") is True
 
+    def test_a_named_material_accent_is_not_measured_and_does_not_crash(self):
+        # Found while checking TODO 60: Midnight's accents are named Material colours ("red300", ...). Measuring one
+        # read its name as hex and crashed the title screen with ValueError.
+        for name in ("red300", "orange400", "bluegrey300", "amber400", "purple300", "green400", "teal300", "blue300"):
+            assert branding.needs_halo(name) is False, name
+
+    def test_a_six_letter_name_that_is_not_hex_is_not_measured(self):
+        assert branding.needs_halo("orange") is False
+        assert branding.needs_halo("#zzzzzz") is False
+
     def test_name_halo_returns_text_style(self):
         style = branding._name_halo()
         assert isinstance(style, ft.TextStyle)
@@ -637,40 +648,69 @@ class TestUsernameControls:
     def _user(self, **kwargs):
         return {"username": "alice", "badge": None, "is_reviewer": False, "name_color": None, **kwargs}
 
+    def _page(self, mode=ft.ThemeMode.DARK):
+        return SimpleNamespace(theme_mode=mode, platform_brightness=ft.Brightness.DARK)
+
+    def _controls(self, user, **kwargs):
+        return branding.username_controls(user, page=self._page(), **kwargs)
+
     def test_plain_user_has_only_text_control(self):
-        controls = branding.username_controls(self._user())
+        controls = self._controls(self._user())
         assert len(controls) == 1
         assert isinstance(controls[0], ft.Text)
 
     def test_verified_badge_appended(self):
-        controls = branding.username_controls(self._user(badge="verified"))
+        controls = self._controls(self._user(badge="verified"))
         assert len(controls) == 2
 
     def test_premium_badge_appended(self):
-        controls = branding.username_controls(self._user(badge="premium"))
+        controls = self._controls(self._user(badge="premium"))
         assert len(controls) == 2
 
     def test_reviewer_badge_prepended_before_regular_badge(self):
-        controls = branding.username_controls(self._user(badge="premium", is_reviewer=True))
+        controls = self._controls(self._user(badge="premium", is_reviewer=True))
         assert len(controls) == 3
 
     def test_reviewer_only_adds_one_badge(self):
-        controls = branding.username_controls(self._user(is_reviewer=True))
+        controls = self._controls(self._user(is_reviewer=True))
         assert len(controls) == 2
 
     def test_grey_name_color_triggers_halo_style(self):
-        controls = branding.username_controls(self._user(name_color="#808080"))
+        controls = self._controls(self._user(name_color="#808080"))
         text = controls[0]
         assert text.style is not None
 
     def test_saturated_name_color_no_halo(self):
-        controls = branding.username_controls(self._user(name_color="#ff0000"))
+        controls = self._controls(self._user(name_color="#ff0000"))
         text = controls[0]
         assert text.style is None
 
     def test_expand_sets_text_expand(self):
-        controls = branding.username_controls(self._user(), expand=True)
+        controls = self._controls(self._user(), expand=True)
         assert controls[0].expand is True
+
+    def test_name_color_is_made_readable_on_the_app_surface(self):
+        controls = self._controls(self._user(name_color="#3F51B5"))
+        assert controls[0].color.lower() != "#3f51b5"
+        assert contrast_ratio(controls[0].color, app_backdrop(False)) >= 4.5
+
+    def test_name_color_is_made_readable_on_the_light_surface_in_a_light_theme(self):
+        page = self._page(ft.ThemeMode.LIGHT)
+        controls = branding.username_controls(self._user(name_color="#ffffff"), page=page)
+        assert contrast_ratio(controls[0].color, app_backdrop(True)) >= 4.5
+
+    def test_a_profile_header_name_reads_on_the_scrim_backdrop(self):
+        controls = branding.username_controls(self._user(name_color="#ffffff"), page=self._page(), on_image=True)
+        assert contrast_ratio(controls[0].color, SCRIM_BACKDROP) >= 4.5
+
+    def test_a_theme_switch_rereads_the_name_colour(self):
+        page = self._page(ft.ThemeMode.DARK)
+        controls = branding.username_controls(self._user(name_color="#ffffff"), page=page)
+        dark_readable = controls[0].color
+        page.theme_mode = ft.ThemeMode.LIGHT
+        branding._refresh_followers(page)
+        assert controls[0].color != dark_readable
+        assert contrast_ratio(controls[0].color, app_backdrop(True)) >= 4.5
 
 
 class TestColorsThatCouldVanish:

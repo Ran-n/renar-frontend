@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:57.998852
-Revised: 2026/12/08 19:10:55.384409
+Revised: 2026/12/14 19:12:12.283856
 
 i18n completeness: every user-facing string must exist in every locale.
 
@@ -14,10 +14,14 @@ Three invariants:
 
 import ast
 import re
+from pathlib import Path
 
-from conftest import SRC
+import pytest
 
 from i18n.translations import TRANSLATIONS
+
+# the app's source folder; not `from conftest import SRC`, which is ambiguous once tests/rendered/ is collected
+SRC = Path(__file__).resolve().parent.parent / "src" / "renar_frontend"
 
 _PLACEHOLDER = re.compile(r"\{[a-z_]+\}")
 
@@ -64,13 +68,16 @@ def _table_labels() -> set[str]:
     found = set()
     for py in SRC.rglob("*.py"):
         tree = ast.parse(py.read_text(encoding="utf-8"))
-        if not _calls_translation_on_a_variable(tree):
-            continue
+        translates_here = _calls_translation_on_a_variable(tree)
         for node in tree.body:
             target = node.targets[0] if isinstance(node, ast.Assign) else getattr(node, "target", None)
             name = getattr(target, "id", "")
             value = getattr(node, "value", None)
             if name.startswith("__") or not isinstance(value, ast.Dict | ast.List | ast.Tuple | ast.Set):
+                continue
+            if not translates_here and not (name.endswith("_STYLES") or name == "THEMES"):
+                # the theme and style tables (THEMES, PROGRESS_STYLES, ...) live in themes.py and are translated by
+                # the views
                 continue
             found |= {
                 const.value
@@ -83,6 +90,8 @@ def _table_labels() -> set[str]:
 def test_every_table_label_is_translated_everywhere():
     labels = _table_labels()
     assert "Rewatches recorded" in labels, "table scan found no import recap labels: scan is broken"
+    assert "Capsule bar" in labels, "table scan found no style labels: scan is broken"
+    assert "Ayu light" in labels, "table scan found no theme labels: scan is broken"
     for lang, table in TRANSLATIONS.items():
         missing = labels - set(table)
         assert not missing, f"[{lang}] missing table labels: {sorted(missing)}"
@@ -109,3 +118,22 @@ def test_translations_keep_source_placeholders():
             expected = set(_PLACEHOLDER.findall(source))
             got = set(_PLACEHOLDER.findall(translated))
             assert expected == got, f"[{lang}] {source!r} -> {translated!r}: placeholders {expected} != {got}"
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        # regression: left in English in GL, PT and ES
+        "top {pct}%",
+        "bottom {pct}%",
+        # the singular wording for exactly one, added with the one-item fixes
+        "{n} more tap to reveal server settings",
+        "{n} more tap to hide server settings",
+        "{n} page",
+        "{name} · {n} ep",
+    ],
+)
+def test_new_and_fixed_keys_are_translated_outside_english(key):
+    for lang, table in TRANSLATIONS.items():
+        if lang != "en":
+            assert table[key] != key, f"[{lang}] {key!r} is still English"

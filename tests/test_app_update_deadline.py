@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 20:30:00.000000
-Revised: 2026/12/08 23:46:23.056756
+Revised: 2026/12/13 22:29:28.570559
 
 A download still running 30 minutes after it began stops with its own
 message, keeps its part file for the next Update, and is not retried as a
@@ -11,11 +11,11 @@ dropped connection.
 
 import threading
 
-import app_update_download
 import httpx
 import pytest
 from tests_support_update import FakeApi, FakeClock, make, release, run_download
 
+import app_update_download
 from renar_frontend.app_update import DownloadResult, State
 from renar_frontend.app_update_download import DOWNLOAD_DEADLINE_S, Downloader, DownloadSetup, DownloadTimedOut
 from renar_frontend.views.update_actions import download_failure_text

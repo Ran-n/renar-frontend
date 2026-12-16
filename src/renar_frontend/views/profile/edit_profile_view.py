@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.097455
-Revised: 2026/12/07 17:22:56.486134
+Revised: 2026/12/14 18:10:58.303693
 
 Edit profile page: avatar with camera badge, name and email fields.
 """
@@ -15,16 +15,20 @@ import flet as ft
 from api_client import ApiClient, ApiError
 from api_params import ProfileUpdate
 from branding import primary_button, tappable_avatar
+from branding.text_colors import text_error
+from branding.themes import themed_view
 from i18n import tr
 from views.auth.confirm_code import normalized, stamp_code_sent
 from views.auth.current_account import (
     current_account,
+    forget_stored_account,
     learn_days_left,
     open_confirm_email,
     refresh_account,
     remember_saved,
 )
 from views.image_position_dialog import open_position_dialog
+from views.load_failure import failure_with_retry
 from views.profile.pending_email import PendingEmailActions, pending_email_notice
 from views.ui import (
     api_error_message,
@@ -85,15 +89,22 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
             return normalized(value) == normalized(stored)
         return value.strip() == stored
 
-    def show_stored(field_name: str) -> None:
-        tf, _icon = rows[field_name]
-        tf.value = current_account(page).get(field_name) or ""
+    def refresh_save_buttons() -> None:
         for name, (field, save_icon) in rows.items():
             save_icon.disabled = is_stored(name, field.value or "")
 
-    def show_saved(field_name: str) -> None:
-        # what the server kept: a new email isn't the email yet
-        show_stored(field_name)
+    def show_stored(field_name: str) -> None:
+        tf, _icon = rows[field_name]
+        tf.value = current_account(page).get(field_name) or ""
+        refresh_save_buttons()
+
+    def show_saved(field_name: str, sent: str) -> None:
+        """What the server kept, in place of what was sent. A field typed over while the save was on its way keeps
+        its text: only the field that still holds `sent` is replaced."""
+        if rows[field_name][0].value == sent:
+            show_stored(field_name)  # what the server kept: a new email isn't the email yet
+        else:
+            refresh_save_buttons()
         build()
         notify(_("A new code has been sent") if state["code_sent"] else _("Saved"))
 
@@ -116,13 +127,14 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
                 show_stored(field_name)
                 page.update()
                 return
+            sent = tf.value or ""
             run_action(
                 page,
                 api,
                 lambda: save_fields(**{field_name: value}),
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
-                on_success=lambda: show_saved(field_name),
+                on_success=lambda: show_saved(field_name, sent),
                 busy_control=save_icon,
             )
 
@@ -136,35 +148,56 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
 
     def set_status(msg: str, error: bool = False):
         photo_status.value = msg
-        photo_status.color = ft.Colors.ERROR if error else ft.Colors.ON_SURFACE_VARIANT
+        photo_status.color = text_error() if error else ft.Colors.ON_SURFACE_VARIANT
         page.update()
 
     # ---------- picture ----------
 
+    # True while an avatar is being saved: the picker can be opened again meanwhile, and its second apply is refused
+    applying = {"on": False}
+
+    def release_apply() -> None:
+        applying["on"] = False
+
     def apply_avatar(raw: bytes, crop: dict | None):
+        if applying["on"]:
+            return
+        applying["on"] = True
         set_status(_("Applying…"))
 
         def do_apply():
-            remember_saved(
-                page, api.update_profile(ProfileUpdate(avatar_b64=base64.b64encode(raw).decode(), avatar_crop=crop))
-            )
-            learn_days_left(page, api)
+            try:
+                remember_saved(
+                    page, api.update_profile(ProfileUpdate(avatar_b64=base64.b64encode(raw).decode(), avatar_crop=crop))
+                )
+                learn_days_left(page, api)
+            except BaseException:
+                release_apply()  # a 401 gives no callback: release here
+                raise
 
         def on_applied():
+            release_apply()
             set_status(_("Photo updated ✓"))
             sync_own_settings(page, current_account(page))
             build()
+
+        def on_failed(msg: str):
+            release_apply()
+            set_status(msg, error=True)
 
         run_action(
             page,
             api,
             do_apply,
-            on_error=lambda msg: set_status(msg, error=True),
+            on_error=on_failed,
             unreachable_msg=_("Cannot reach server"),
             on_success=on_applied,
         )
 
     def position_avatar(raw: bytes):
+        if applying["on"]:
+            set_status(_("Applying…"))
+            return
         open_position_dialog(page, raw, aspect=1.0, on_confirm=apply_avatar, _=_, circular=True)
 
     pick_photo = image_file_picker(page, position_avatar, set_status, _)
@@ -178,11 +211,13 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
             label=_('Type "{username}" to confirm').format(username=username),
             dense=True,
         )
-        err_text = ft.Text(color=ft.Colors.ERROR, visible=False)
+        err_text = ft.Text(color=text_error(), visible=False)
         delete_btn = ft.IconButton(ft.Icons.DELETE_FOREVER, tooltip=_("Delete forever"), icon_color=ft.Colors.ERROR)
 
         def on_deleted():
             close_dialog(page, dialog)
+            # the kept answer no longer opens this account offline: the next start asks the server
+            forget_stored_account(page)
             # Deletion is deferred (a grace period, not immediate) — the
             # session stays logged in, so route back to Profile instead of
             # Login; it reloads fresh from /auth/me and shows the
@@ -232,10 +267,10 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
 
     save_btn = primary_button(ft.Icons.CHECK, _("Save changes"), width=340)
 
-    def on_saved():
+    def on_saved(sent: dict[str, str]):
         if state["code_sent"]:
             # stays here: the notice under the fields says what comes next
-            show_saved("email")
+            show_saved("email", sent["email"])
             return
         notify(_("Profile saved"))
         navigate_safe(page, "/profile")
@@ -244,10 +279,11 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
         typed = {"username": filled_in(username_tf), "email": filled_in(email_tf)}
         if None in typed.values():
             return
+        sent = {"username": username_tf.value or "", "email": email_tf.value or ""}
         changed = {name: value for name, value in typed.items() if not is_stored(name, value)}
         if not changed:
             state["code_sent"] = False
-            on_saved()
+            on_saved(sent)
             return
         run_action(
             page,
@@ -255,7 +291,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
             lambda: save_fields(**changed),
             on_error=lambda msg: notify(msg, error=True),
             unreachable_msg=_("Cannot reach server"),
-            on_success=on_saved,
+            on_success=lambda: on_saved(sent),
             busy_control=save_btn,
         )
 
@@ -300,7 +336,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
                 content=ft.Row(
                     [
                         ft.Icon(ft.Icons.DELETE_FOREVER, color=ft.Colors.RED),
-                        ft.Text(_("Delete account…"), color=ft.Colors.RED, weight=ft.FontWeight.BOLD),
+                        ft.Text(_("Delete account…"), color=text_error(), weight=ft.FontWeight.BOLD),
                     ],
                     spacing=8,
                     tight=True,
@@ -311,17 +347,22 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
         ]
         page.update()
 
+    def retry():
+        content.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
     def load():
         try:
             refresh_account(page, api)
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
+            content.controls = [failure_with_retry(page, api_error_message(err, _), retry)]
             page.update()
             return
         except Exception as err:
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
+            content.controls = [failure_with_retry(page, api_error_message(err, _), retry)]
             page.update()
             return
         # only here: a new photo repaints the screen too, and must not take
@@ -330,7 +371,8 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
         email_tf.value = current_account(page).get("email") or ""
         build()
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/edit-profile",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/profile"),

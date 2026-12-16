@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:42:00.247802
-Revised: 2026/12/07 16:22:44.632664
+Revised: 2026/12/16 00:10:56.905328
 
 E2E coverage for the Import flow (Renar-export source), driving the real
 Flet web renderer with Playwright the same way test_e2e_journey.py does
@@ -41,7 +41,7 @@ Chromium + Flet session (2026-09-05). Coordinate map:
   Login form:             username (639,423), password (639,481), submit (639,559)
   Skip tour:               (52,628)
   Bottom nav Profile:      (1152,745)
-  "Import" tile:           (640,618)
+  "Import" tile:           (640,682) (64px lower since the "Security" tile, 2026-12-16)
   "Renar" source card:     (582,428)
   "Choose export file" upload button (enabled, after picking a source): (640,564)
   Result screen "Import complete" checkmark: (296,94)
@@ -106,7 +106,7 @@ def test_import_renar_export_recognizes_existing_library_entry(page, live_web, l
     export_path = _download_own_export(live_backend, auth_headers, tmp_path)
 
     _import_export_in_ui(page, live_web, username, export_path)
-    st = _wait_for_import(live_backend, auth_headers)
+    st = _wait_for_import(page, live_backend, auth_headers)
     _assert_self_reimport(st)
 
     page.wait_for_timeout(1000)  # let the UI's own poll loop repaint the result screen before this final check
@@ -134,7 +134,7 @@ def _import_export_in_ui(page, live_web, username, export_path):
     page.mouse.click(1152, 745)  # bottom nav: Profile
     page.wait_for_timeout(1500)
 
-    page.mouse.click(640, 618)  # Import tile
+    page.mouse.click(640, 682)  # Import tile
     page.wait_for_timeout(2000)
 
     page.mouse.click(582, 428)  # Renar source card
@@ -145,8 +145,12 @@ def _import_export_in_ui(page, live_web, username, export_path):
     fc_info.value.set_files(str(export_path))
 
 
-def _wait_for_import(live_backend, auth_headers):
-    """Poll the import status for up to 30 seconds; returns the last status read."""
+def _wait_for_import(page, live_backend, auth_headers):
+    """Poll the import status for up to 30 seconds; returns the last status read.
+
+    Waits with page.wait_for_timeout, never time.sleep: every browser request goes through the page's route
+    (fake_catalog.keep_browser_offline), which sync Playwright only answers while it runs, so a sleep held the
+    browser's upload of the chosen file until the poll had given up."""
     deadline = time.monotonic() + 30
     st = None
     while time.monotonic() < deadline:
@@ -157,7 +161,7 @@ def _wait_for_import(live_backend, auth_headers):
         # actually started.
         if st.get("kind") and st.get("finished"):
             break
-        time.sleep(1)
+        page.wait_for_timeout(1000)
     return st
 
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 21:30:00.000000
-Revised: 2026/12/08 21:08:47.996117
+Revised: 2026/12/14 01:05:34.004903
 
 A failed update check is visible and not repeated: it is logged, shows
 "Couldn't check for updates" when no release is known, keeps a known offer, and
@@ -129,3 +129,16 @@ def test_cleanup_after_a_successful_check_deletes_the_other_files(tmp_path):
 
 def test_the_check_failed_line_names_the_problem():
     assert notice_text(Notice.CHECK_FAILED, lambda s: s) == "Couldn't check for updates. Try again later."
+
+
+def test_a_successful_check_removes_the_older_downloads_by_itself(tmp_path):
+    updates = tmp_path / "updates"
+    updates.mkdir()
+    old = updates / "renar-0.21.0-arm64-v8a.apk"
+    current = updates / "renar-0.23.0-arm64-v8a.apk"
+    for path in (old, current):
+        path.write_bytes(APK)
+    ctl = make(tmp_path, FakeApi(release()))
+    ctl.check_now()
+    assert not old.exists()
+    assert current.exists()

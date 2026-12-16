@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.533851
-Revised: 2026/12/07 17:22:56.776098
+Revised: 2026/12/14 03:13:39.214461
 
 Diary: everything the user has watched, newest first, grouped by day.
 
@@ -20,11 +20,12 @@ import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure, submit_all
 from api_params import DiaryQuery
-from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label
+from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label, themed_view
 from client_clock import local_utc_offset_minutes, picked_day
 from i18n import get_lang, tr
 from media_labels import TYPE_ICONS, format_date
-from views.lazy_list import fill_chunked
+from views.lazy_list import cancel_fill, fill_chunked
+from views.load_failure import failure_with_retry
 from views.status_chips import build_chip_bar
 from views.title.rating_widget import compact_rating_chip
 from views.title.watch_place_marks import diary_place_mark, session_providers
@@ -39,7 +40,7 @@ ROUTE = "/stats/diary"
 _TYPE_KEY = "renar.diary.filter_type"
 _FROM_KEY = "renar.diary.filter_from"
 _TO_KEY = "renar.diary.filter_to"
-_TYPES = ("film", "episode")
+_TYPES = ("film", "episode", "book")
 # the date pickers' lower bound: nothing was tracked before film existed
 _FIRST_DAY = date(1900, 1, 1)
 
@@ -50,9 +51,12 @@ def _filter_keys(user_id: int | None) -> tuple[str, str, str]:
 
 
 def _parse_day(raw) -> date | None:
+    if not raw:
+        return None  # no filter saved
     try:
-        return date.fromisoformat(raw) if raw else None
+        return date.fromisoformat(raw)
     except (TypeError, ValueError):
+        _log.warning("a saved diary date filter is not a date — ignoring it")
         return None
 
 
@@ -142,11 +146,11 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             log_api_failure(_log, "could not load the streaming services — rows show a generic mark")
 
     def open_entry(entry: dict):
-        if entry["type"] == "episode" and entry.get("tmdb_id"):
+        if entry["type"] == "episode" and entry.get("title_id"):
             page.session.store.set(
                 "episode_ctx",
                 {
-                    "tmdb_id": entry["tmdb_id"],
+                    "title_id": entry["title_id"],
                     "item_id": entry["item_id"],
                     "show_title": entry["title"],
                     "show_poster_url": entry.get("poster_url"),
@@ -157,12 +161,16 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             )
             page.navigate("/episode")
         else:
-            page.session.store.set("title_ctx", {"item_id": entry["item_id"], "back": ROUTE})
+            page.session.store.set(
+                "title_ctx", {"item_id": entry["item_id"], "back": ROUTE, "media_type": entry["media_type"]}
+            )
             page.navigate("/title")
 
     def subtitle(entry: dict) -> str:
         if entry["type"] == "film":
             return _("Film")
+        if entry["type"] == "book":
+            return _("Book")
         label = format_episode_label(prefs_state["episode_style"], entry["season"], entry["episode"], page)
         return f"{label} · {entry['episode_name']}" if entry.get("episode_name") else label
 
@@ -230,20 +238,21 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             )
         )
 
-    def show_message(text: str, *, error: bool = False):
+    def retry_refresh() -> None:
         entries_column.on_scroll = None
-        entries_column.controls = [
-            ft.Container(
-                content=ft.Text(text, color=ft.Colors.ERROR if error else ft.Colors.ON_SURFACE_VARIANT),
-                padding=ft.Padding.only(top=24),
-                alignment=ft.Alignment.CENTER,
-            )
-        ]
+        entries_column.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(refresh)
+
+    def show_failure(text: str) -> None:
+        entries_column.on_scroll = None
+        entries_column.controls = [failure_with_retry(page, text, retry_refresh)]
         page.update()
 
     # Size reason: over the limits until BACKLOG B60 splits it.
     def refresh():  # noqa: C901, PLR0915 until BACKLOG B60 splits it
         token = latest["token"] = object()
+        cancel_fill(entries_column)  # a superseded fill must not append rows under the spinner
         entries_column.on_scroll = None
         entries_column.controls = [loading_row(page)]
         page.update()
@@ -253,11 +262,11 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             if handle_401(page, api, err):
                 return
             if latest["token"] is token:
-                show_message(api_error_message(err, _), error=True)
+                show_failure(api_error_message(err, _))
             return
         except Exception as err:
             if latest["token"] is token:
-                show_message(api_error_message(err, _), error=True)
+                show_failure(api_error_message(err, _))
             return
         if latest["token"] is not token:
             return  # a newer filter change superseded this fetch
@@ -274,11 +283,7 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                 except ApiError as err:
                     if handle_401(page, api, err):
                         return []
-                    log_api_failure(_log, "diary fetch_more failed")
-                    raise  # transient: let a later scroll retry, don't end the list
-                except Exception:
-                    log_api_failure(_log, "diary fetch_more failed")
-                    raise
+                    raise  # transient: let a later scroll retry, don't end the list; the lazy list logs it
                 if latest["token"] is not token:
                     return []
                 state["page"] += 1
@@ -312,7 +317,7 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         page,
         selected_type,
         lambda value: filters_changed(),
-        [(None, _("All")), ("film", _("Films")), ("episode", _("Episodes"))],
+        [(None, _("All")), ("film", _("Films")), ("episode", _("Episodes")), ("book", _("Books"))],
     )
 
     def paint_date_buttons():
@@ -370,7 +375,8 @@ def diary_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
 
         page.run_thread(first_load)
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route=ROUTE,
         appbar=ft.AppBar(leading=back_button(page, fallback="/stats"), title=ft.Text(_("Diary"))),
         controls=[

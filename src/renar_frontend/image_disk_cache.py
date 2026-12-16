@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/18 21:00:00.000000
-Revised: 2026/12/09 00:54:14.961704
+Revised: 2026/12/14 01:03:31.506361
 
 Persistent on-device cache for poster/avatar images.
 
@@ -26,7 +26,9 @@ import uuid
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
-from api_client import new_http_client
+import httpx
+
+from api_client import _tls_context, new_http_client
 
 _log = logging.getLogger(__name__)
 
@@ -43,7 +45,8 @@ _inflight_lock = threading.Lock()
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="poster-warm")
 _pending_warmups: set[Future] = set()
 _pending_lock = threading.Lock()
-_client = new_http_client(timeout=15, follow_redirects=True)
+_client: httpx.Client | None = None  # built by _http() on the first fetch
+_client_lock = threading.Lock()
 
 
 # About 5,000 posters. Pruned at every start and every _PRUNE_EVERY images.
@@ -170,8 +173,18 @@ def warm(src: str) -> None:
     _submit(_fetch)
 
 
+def _http() -> httpx.Client:
+    """The shared client, built on first use with the process's TLS context (api_client._tls_context), as every
+    other client is. Built here rather than at import, so the certificates load on the worker thread."""
+    global _client
+    with _client_lock:
+        if _client is None:
+            _client = new_http_client(timeout=15, follow_redirects=True, verify=_tls_context())
+        return _client
+
+
 def _fetch_and_save(src: str, final_path: Path) -> None:
-    resp = _client.get(src)
+    resp = _http().get(src)
     content_type = resp.headers.get("content-type", "")
     if resp.status_code != 200 or not content_type.startswith("image/"):
         # an error, or a Wi-Fi sign-in page answering 200 for everything:

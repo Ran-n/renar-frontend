@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.764932
-Revised: 2026/12/07 17:22:57.110274
+Revised: 2026/12/14 01:22:57.680237
 
 Getting the episode screen's data: the fetch behind a load (season, watch history, label style and community rating,
 together) and the draw that follows it. Runs on a worker thread; navigation between episodes lives in episode_nav.py.
@@ -11,51 +11,67 @@ together) and the draw that follows it. Runs on a worker thread; navigation betw
 import logging
 from concurrent.futures import ThreadPoolExecutor
 
-import flet as ft
-
 from api_client import ApiError, log_api_failure
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE
 from i18n import get_lang, tr
+from views.load_failure import failure_with_retry
 from views.title.episode_state import ScreenPort, watched_index
-from views.ui import handle_401
+from views.ui import api_error_message, handle_401
 
 _log = logging.getLogger(__name__)
 
 
-def load(screen: ScreenPort) -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B36 splits it
+def load(screen: ScreenPort) -> None:
     """Fetch the season, the watch history, the viewer's label style and the episode's community rating together, so
-    the spinner shows for one round-trip, then draw the episode."""
+    the spinner shows for one round-trip, then draw the episode. However the load ends, the busy flag is released, so
+    navigation and repaints are never blocked by a failure; a failure shows a "Try again" line."""
     screen.cached["comments"] = None  # a fresh load is always a different episode
     screen.cached["guest_row"] = None
-    api, state, season, episode = screen.api, screen.state, screen.season, screen.episode
-    tmdb_id, item_id = screen.show.tmdb_id, screen.show.item_id
+    try:
+        _load_and_draw(screen)
+    except Exception as err:
+        if not (isinstance(err, ApiError) and handle_401(screen.page, screen.api, err)):
+            _show_failure(screen, api_error_message(err, tr(screen.page)))
+    finally:
+        screen.state["busy"] = False
+
+
+def _load_and_draw(screen: ScreenPort) -> None:
+    api, season, episode = screen.api, screen.season, screen.episode
+    title_id, item_id = screen.show.title_id, screen.show.item_id
     with ThreadPoolExecutor(max_workers=4) as pool:
-        eps_future = pool.submit(api.tmdb_season, tmdb_id, season, get_lang(screen.page))
+        eps_future = pool.submit(api.catalog_season, title_id, season, get_lang(screen.page))
         watched_future = pool.submit(api.list_episodes, item_id) if item_id else None
         me_future = pool.submit(api.me)
-        ratings_future = pool.submit(api.episode_ratings, tmdb_id, season, episode)
+        ratings_future = pool.submit(api.episode_ratings, title_id, season, episode)
         try:
             eps = eps_future.result()
         except Exception as err:
-            log_api_failure(_log, "could not load episode %d×%02d for tmdb_id=%r", season, episode, tmdb_id)
-            state["busy"] = False
-            if isinstance(err, ApiError) and handle_401(screen.page, api, err):
-                return
-            _ = tr(screen.page)
-            screen.body.controls = [ft.Text(_("Could not load this episode"), color=ft.Colors.ERROR)]
-            screen.page.update()
+            log_api_failure(_log, "could not load episode %d×%02d for title_id=%r", season, episode, title_id)
+            if not (isinstance(err, ApiError) and handle_401(screen.page, api, err)):
+                _show_failure(screen, tr(screen.page)("Could not load this episode"))
             return
-        state["eps"] = eps
-        state["ep"] = next((e for e in eps if e["episode"] == episode), None)
-        state["custom_still_url"] = None
-        state["custom_still_source_url"] = None
-        state["history_failed"] = False
+        _take_season(screen, eps)
         if watched_future is not None:
             _load_watch_history(screen, watched_future)
         _load_label_style(screen, me_future)
         _load_episode_ratings(screen, ratings_future)
     screen.build()
-    state["busy"] = False
+
+
+def _take_season(screen: ScreenPort, eps: list[dict]) -> None:
+    state = screen.state
+    state["eps"] = eps
+    state["ep"] = next((e for e in eps if e["episode"] == screen.episode), None)
+    state["custom_still_url"] = None
+    state["custom_still_artwork_id"] = None
+    state["history_failed"] = False
+
+
+def _show_failure(screen: ScreenPort, message: str) -> None:
+    """The error line of a failed load, with a "Try again" that runs the same load (reload)."""
+    screen.body.controls = [failure_with_retry(screen.page, message, screen.reload)]
+    screen.page.update()
 
 
 def _load_watch_history(screen: ScreenPort, watched_future) -> None:
@@ -70,7 +86,7 @@ def _load_watch_history(screen: ScreenPort, watched_future) -> None:
         )
         if custom_still is not None:
             state["custom_still_url"] = custom_still["still_url"]
-            state["custom_still_source_url"] = custom_still.get("still_source_url")
+            state["custom_still_artwork_id"] = custom_still.get("still_artwork_id")
     except Exception:
         log_api_failure(_log, "could not load watch history for item_id=%r", screen.show.item_id)
         state["watch"] = None

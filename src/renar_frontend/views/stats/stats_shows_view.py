@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:59.189700
-Revised: 2026/12/07 17:22:56.915449
+Revised: 2026/12/14 03:13:38.590623
 
 Stats detail: full most-watched shows ranking.
 """
@@ -10,10 +10,11 @@ Stats detail: full most-watched shows ranking.
 import flet as ft
 
 from api_client import ApiClient
-from branding.themes import accents
+from branding.text_colors import text_accent
+from branding.themes import themed_view
 from i18n import tr
 from media_labels import episodes_text
-from views.stats.stats_shared import format_watch_time, load_stats, stats_content_column
+from views.stats.stats_shared import format_watch_time, load_stats, stats_content_column, stats_failure_row
 from views.ui import back_button, loading_row, poster_image
 
 
@@ -28,15 +29,14 @@ def stats_shows_view(page: ft.Page, api: ApiClient) -> ft.View:
     # Size reason: over the limits until BACKLOG B60 splits it.
     def fill(s: dict | None):
         if s is None:
-            content.controls.append(ft.Text(_("Could not load stats"), color=ft.Colors.ERROR))
+            content.controls.append(stats_failure_row(page, content, load))
             return
-        acc = accents(page)
         shows = s.get("most_watched_shows") or []
         if not shows:
             content.controls.append(ft.Text(_("No shows watched yet"), color=ft.Colors.ON_SURFACE_VARIANT))
             return
 
-        medals = {1: acc["yellow"], 2: acc["gray"], 3: acc["orange"]}
+        medals = {1: text_accent(page, "yellow"), 2: text_accent(page, "gray"), 3: text_accent(page, "orange")}
         for i, show in enumerate(shows, start=1):
             watched = f"{episodes_text(show['episodes'], _)} · {format_watch_time(show['minutes'], _)}"
             content.controls.append(
@@ -73,7 +73,8 @@ def stats_shows_view(page: ft.Page, api: ApiClient) -> ft.View:
                 )
             )
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/stats/shows",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/stats"),

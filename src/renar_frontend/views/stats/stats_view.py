@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.234829
-Revised: 2026/12/07 17:22:56.945267
+Revised: 2026/12/14 19:24:08.940502
 
 Stats overview: watch time at a glance, with links into detail pages.
 """
@@ -14,13 +14,16 @@ import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
 from branding import locked_premium_icon
-from branding.themes import accents
+from branding.text_colors import text_error
+from branding.themes import accents, themed_view
 from i18n import tr
 from views.nav import build_navbar
+from views.stats.stats_reading import reading_controls
 from views.stats.stats_shared import (
     format_watch_time,
     load_stats,
     nav_link_row,
+    shown_rank,
     standing_phrase,
     stat_card,
     stats_content_column,
@@ -51,7 +54,7 @@ def _fill_rank_badge(badge: ft.Container, r: dict | None, _, on_click_locked) ->
         [
             ft.Icon(ft.Icons.EMOJI_EVENTS, size=10, color=ft.Colors.ON_SURFACE_VARIANT),
             ft.Text(
-                _("#{rank}").format(rank=r["rank"]),
+                _("#{rank}").format(rank=shown_rank(r["rank"], r["total_users"])),
                 size=11,
                 weight=ft.FontWeight.W_600,
                 color=ft.Colors.ON_SURFACE_VARIANT,
@@ -102,14 +105,15 @@ def _ranking_row(r: dict | None, _, acc, on_click, on_click_unlocked) -> ft.Cont
             on_click=on_click,
         )
     standing = standing_phrase(r["rank"], r["total_users"], _)
+    rank = shown_rank(r["rank"], r["total_users"])
     subtitle = (
-        _("#{rank} of {total} · {standing}").format(rank=r["rank"], total=r["total_users"], standing=standing)
+        _("#{rank} of {total} · {standing}").format(rank=rank, total=r["total_users"], standing=standing)
         if standing
-        else _("#{rank} of {total}").format(rank=r["rank"], total=r["total_users"])
+        else _("#{rank} of {total}").format(rank=rank, total=r["total_users"])
     )
     return nav_link_row(
         ft.Icons.EMOJI_EVENTS,
-        r["label"],
+        _(r["label"]),
         subtitle,
         acc["yellow"],
         on_click_unlocked,
@@ -177,10 +181,18 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915
         ranking_thread.join()
         apply_ranking(ranking_result[0])
 
+    def retry(e=None):
+        content.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
     # Size reason: over the limits until BACKLOG B60 splits it.
     def fill(s: dict | None):
         if s is None:
-            content.controls.append(ft.Text(_("Could not load stats"), color=ft.Colors.ERROR))
+            content.controls.extend([
+                ft.Text(_("Could not load stats"), color=text_error()),
+                ft.OutlinedButton(_("Try again"), icon=ft.Icons.REFRESH, on_click=retry),
+            ])
             return
         acc = accents(page)
 
@@ -203,7 +215,7 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915
                             spacing=6,
                         ),
                         ft.Text(
-                            format_watch_time(s["total_watch_minutes"], _),
+                            format_watch_time(s.get("total_watch_minutes", 0), _),
                             size=40,
                             weight=ft.FontWeight.BOLD,
                         ),
@@ -239,19 +251,21 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915
         content.controls.extend([
             ft.Row(
                 [
-                    stat_card(str(s["films_watched"]), _("Films watched"), ft.Icons.MOVIE, acc["blue"]),
-                    stat_card(str(s["episodes_watched"]), _("Episodes watched"), ft.Icons.TV, acc["green"]),
+                    stat_card(str(s.get("films_watched", 0)), _("Films watched"), ft.Icons.MOVIE, acc["blue"]),
+                    stat_card(str(s.get("episodes_watched", 0)), _("Episodes watched"), ft.Icons.TV, acc["green"]),
                 ],
                 spacing=12,
             ),
             ft.Row(
                 [
-                    stat_card(str(s["shows_completed"]), _("Shows completed"), ft.Icons.DONE_ALL, acc["purple"]),
-                    stat_card(str(s["shows_watching"]), _("Watching now"), ft.Icons.PLAY_ARROW, acc["orange"]),
+                    stat_card(str(s.get("shows_completed", 0)), _("Shows completed"), ft.Icons.DONE_ALL, acc["purple"]),
+                    stat_card(str(s.get("shows_watching", 0)), _("Watching now"), ft.Icons.PLAY_ARROW, acc["orange"]),
                 ],
                 spacing=12,
             ),
         ])
+
+        content.controls.extend(reading_controls(s, acc, _))
 
         def go(route: str):
             return lambda e: page.navigate(route)
@@ -273,7 +287,11 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915
             nav_link_row(
                 ft.Icons.LOCAL_FIRE_DEPARTMENT,
                 _("Activity"),
-                _("{week} eps · 7d · {streak}d streak").format(
+                _(
+                    "1 ep · 7d · {streak}d streak"
+                    if s.get("episodes_last_7_days") == 1
+                    else "{week} eps · 7d · {streak}d streak"
+                ).format(
                     week=s.get("episodes_last_7_days", 0),
                     streak=s.get("current_streak_days", 0),
                 ),
@@ -301,7 +319,7 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915
                 ft.Icons.STAR,
                 _("Ratings"),
                 _("Avg {avg} · {count} rated").format(
-                    avg=s["avg_rating"] if s["avg_rating"] else "—",
+                    avg=s.get("avg_rating") or "—",
                     count=total_rated,
                 ),
                 acc["yellow"],
@@ -321,7 +339,8 @@ def stats_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915
             )
         )
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/stats",
         appbar=ft.AppBar(leading=home_button(page, tooltip=_("Home")), title=ft.Text(_("Stats"))),
         navigation_bar=build_navbar(page, 3),

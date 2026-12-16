@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/03 00:00:00.000000
-Revised: 2026/12/07 16:22:44.477191
+Revised: 2026/12/11 18:26:15.205338
 
 E2E coverage for episode-level tracking and rewatch, driving the real Flet
 web renderer with Playwright the same way test_e2e_journey.py does
@@ -11,18 +11,13 @@ web renderer with Playwright the same way test_e2e_journey.py does
 the canvas is a Flutter surface, not real DOM, so role/text locators don't
 work here).
 
-Like test_e2e_journey.py, this requires a real TMDB_API_KEY because the
-title page's season/episode list calls /tmdb/season, which must return real
-episode rows. Uses `live_backend_with_tmdb` / `live_web_with_tmdb` and skips
-automatically when no TMDB key is configured in renar-backend/.env. Episode
-data is therefore not faked — TMDB is the source of truth for the episode
-list, the same as in production.
+The title page's season/episode list calls /catalog/{title_id}/seasons/{season}. Uses
+`live_backend_fake_catalog` / `live_web_fake_catalog`: the fictional series "Larkhollow" of
+renar-backend's _test_tmdb_series.py answers its seasons, episodes, stills and services offline, so no
+TMDB key is needed and no third-party call is made.
 
-Seeding: Succession (tv_show, TMDB) is searched and added via the Explore UI
-(TV Shows filter → "Succession" → add first result). Succession was chosen
-because it is unambiguously a TV show (unlike "Breaking Bad", whose first
-Explore result in All mode is the El Camino spin-off film) and has 4 fully-
-aired seasons with stable TMDB data. Season 1 has 10 episodes.
+Seeding: Larkhollow (tv_show, fake TMDB, id 900302) is searched and added via the Explore UI
+(TV Shows filter → "Larkhollow" → add first result). Season 1 has 10 episodes.
 
 Pixel coordinates discovered by screenshot iteration against a live 1280x800
 Chromium + Flet session (2026-09-03). Coordinate map:
@@ -40,9 +35,9 @@ Chromium + Flet session (2026-09-03). Coordinate map:
   Episode list controls (re-discovered 2026-09-05 — a cast/crew row was added
   above the Episodes section since the 2026-09-03 discovery, pushing Episode 1
   down by ~150px; re-verify by screenshot if this test starts failing again):
-    Episode 1 checkmark:     (42,283)    [RADIO_BUTTON_UNCHECKED → CHECK_CIRCLE]
-    Episode 1 rate arc:      (1180,283)  [disabled until watched]
-    Episode 1 rewatch btn:   (1236,283)  [disabled/dimmed until watched]
+    Episode 1 checkmark:     (42,245)    [RADIO_BUTTON_UNCHECKED → CHECK_CIRCLE]
+    Episode 1 rate arc:      (1180,245)  [disabled until watched]
+    Episode 1 rewatch btn:   (1236,245)  [disabled/dimmed until watched]
 
 Episode-level rewatch UI: the `rewatch_btn` IconButton in each season-list
 episode row (title_view.py::episode_row). It is disabled+dimmed (opacity 0.4)
@@ -73,10 +68,10 @@ from api_client import ApiClient
 from api_params import DiaryQuery, EpisodeKey
 
 from .conftest import register_and_login
+from .fake_catalog import FAKE_SERIES_QUERY, FAKE_SERIES_TITLE, catalog_title_id
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
-_SHOW = "Succession"
 _SEASON = 1
 _EPISODE = 1
 _PASSWORD = "IntegrationTest123!"
@@ -141,16 +136,16 @@ def _log_in_and_dismiss_prompts(page, live_web, username):
 def _add_first_search_result(page):
     """Search Explore for the show, restricted to TV Shows, and add the first result."""
     # Navigate to Explore and filter to TV Shows so the first result for
-    # "Succession" is the actual show rather than any film named "Succession".
+    # "Larkhollow" is the actual show rather than any film of that name.
     page.mouse.click(384, 745)  # bottom nav: Explore
     page.wait_for_timeout(1500)
     page.mouse.click(179, 152)  # TV Shows tab
     page.wait_for_timeout(1000)
     page.mouse.click(400, 86)  # search field
-    page.keyboard.type(_SHOW)
-    page.wait_for_timeout(3000)  # TMDB search round-trip
+    page.keyboard.type(FAKE_SERIES_QUERY)
+    page.wait_for_timeout(3000)  # catalog search round-trip
 
-    # Add the first result — confirmed by screenshot to be "Succession (2018)".
+    # Add the first result — the fixed series "Larkhollow (fixture series)".
     # Coordinate (138,508) is the add (+) icon-button in the bottom-left of the
     # first result card; same x position as the journey test's "Heat" add button.
     page.mouse.click(138, 508)
@@ -173,7 +168,7 @@ def _resolve_library_entry(live_backend, username):
     assert len(entries) == 1, f"expected exactly one library entry after Explore add, got {len(entries)}"
     assert entries[0]["media_type"] == "tv_show", (
         f"expected media_type='tv_show' but got {entries[0]['media_type']!r} — "
-        "the TV Shows filter may have been bypassed or TMDB returned a film first"
+        "the TV Shows filter may have been bypassed or the search returned a film first"
     )
     return entries[0]["id"], auth_headers
 
@@ -191,7 +186,7 @@ def _open_library_title(page):
 
 
 def _scroll_to_episode1(page):
-    """Position the episode list so Episode 1 is visible at y≈283.
+    """Position the episode list so Episode 1 is visible at y≈245.
 
     Flutter's scroll physics are direction-asymmetric: a single large backward
     delta from the bottom lands at a different pixel position than the same
@@ -200,7 +195,7 @@ def _scroll_to_episode1(page):
     top with a large negative delta, then five forward steps of 150 units each.
     Re-verified 2026-09-05: a cast/crew row now renders above the Episodes
     section, pushing the season-dropdown control row to y≈223 and Episode 1's
-    checkmark to y≈283 (was y≈73/y≈133 on 2026-09-03) — same scroll sequence,
+    checkmark to y≈245 (was y≈73/y≈133 on 2026-09-03) — same scroll sequence,
     different landing position because the page is now taller above the fold.
     """
     page.mouse.wheel(0, -9999)  # reset to absolute top of the title page
@@ -211,7 +206,7 @@ def _scroll_to_episode1(page):
     page.wait_for_timeout(500)
 
 
-def test_mark_episode_watched_via_season_list(page, live_web_with_tmdb, live_backend_with_tmdb):
+def test_mark_episode_watched_via_season_list(page, live_web_fake_catalog, live_backend_fake_catalog):
     """Clicking the checkmark in a season-list episode row marks that episode
     watched on the backend.
 
@@ -226,7 +221,7 @@ def test_mark_episode_watched_via_season_list(page, live_web_with_tmdb, live_bac
     backend, but that's routers/media.py's own business and is tested by the
     backend suite — this test only cares that the episode watch record exists.
     """
-    live_web, live_backend = live_web_with_tmdb, live_backend_with_tmdb
+    live_web, live_backend = live_web_fake_catalog, live_backend_fake_catalog
     username = f"e2eep_{uuid.uuid4().hex[:8]}"
 
     item_id, auth_headers = _add_show_and_open_title(page, live_web, live_backend, username=username)
@@ -234,12 +229,12 @@ def test_mark_episode_watched_via_season_list(page, live_web_with_tmdb, live_bac
     _scroll_to_episode1(page)
 
     # Click the Episode 1 checkmark (RADIO_BUTTON_UNCHECKED icon, becomes
-    # CHECK_CIRCLE after the toggle). Coordinate (42,283) confirmed by screenshot
+    # CHECK_CIRCLE after the toggle). Coordinate (42,245) confirmed by screenshot
     # (re-verified 2026-09-05): the check icon renders at x≈42 (leftmost column
     # of the episode row inside the 16px page padding + 6px row container
-    # padding) and y≈283 (first episode row, below the cast/crew row and the
+    # padding) and y≈245 (first episode row, below the cast/crew row and the
     # season-dropdown control row).
-    page.mouse.click(42, 283)
+    page.mouse.click(42, 245)
     page.wait_for_timeout(2000)  # backend PUT /media/{id}/episodes/1/1 + UI re-render
 
     ep_r = httpx.get(f"{live_backend}/media/{item_id}/episodes", headers=auth_headers, timeout=10)
@@ -252,7 +247,7 @@ def test_mark_episode_watched_via_season_list(page, live_web_with_tmdb, live_bac
     )
 
 
-def test_rewatch_episode_via_season_list_row(page, live_web_with_tmdb, live_backend_with_tmdb):
+def test_rewatch_episode_via_season_list_row(page, live_web_fake_catalog, live_backend_fake_catalog):
     """Clicking the rewatch button in a season-list episode row (after the
     episode is already watched) records a per-episode rewatch event on the
     backend.
@@ -271,7 +266,7 @@ def test_rewatch_episode_via_season_list_row(page, live_web_with_tmdb, live_back
     at least one rewatch event row, AND the episode's `rewatch_count` in
     GET /media/{item_id}/episodes is 1.
     """
-    live_web, live_backend = live_web_with_tmdb, live_backend_with_tmdb
+    live_web, live_backend = live_web_fake_catalog, live_backend_fake_catalog
     username = f"e2erw_{uuid.uuid4().hex[:8]}"
 
     item_id, auth_headers = _add_show_and_open_title(page, live_web, live_backend, username=username)
@@ -284,19 +279,19 @@ def test_rewatch_episode_via_season_list_row(page, live_web_with_tmdb, live_back
 
 def _mark_episode_one_watched(page):
     """Step 1: mark Episode 1 watched (same as the first test)."""
-    page.mouse.click(42, 283)  # checkmark
+    page.mouse.click(42, 245)  # checkmark
     page.wait_for_timeout(2000)  # wait for backend + UI re-render
 
 
 def _click_rewatch_on_row(page):
     """Step 2: click the rewatch button of the watched episode's row."""
-    # Coordinate (1236,283) confirmed by screenshot (re-verified 2026-09-05):
+    # Coordinate (1236,245) confirmed by screenshot (re-verified 2026-09-05):
     # the rewatch_btn (H-shaped arc icon) is the rightmost control in the
     # episode row, sitting inside the 1280px viewport at x≈1236, same y as the
-    # checkmark (283). The button is enabled and at full opacity only once the
+    # checkmark (245). The button is enabled and at full opacity only once the
     # episode is watched — the 2 s wait above ensures the re-render has
     # completed before this click fires.
-    page.mouse.click(1236, 283)  # rewatch button
+    page.mouse.click(1236, 245)  # rewatch button
     page.wait_for_timeout(2000)  # backend POST /media/{id}/rewatch + UI re-render
 
 
@@ -369,29 +364,34 @@ def test_a_watch_date_changed_in_the_browser_reaches_the_api_and_the_diary(page,
 
 
 def test_a_service_set_on_an_episode_carries_to_the_next_one_marked_and_clears(  # noqa: PLR0915 until BACKLOG B63 splits it
-    page, live_web_with_tmdb, live_backend_with_tmdb
+    page, live_web_fake_catalog, live_backend_fake_catalog
 ):
     """Item 53: on an episode's page the chip beside the date opens the choices
     in the page; the first service (TMDB's first; it changes over time) saves it, the chip
     then shows its logo, the next episode marked gets the same service, and
     tapping it again clears it. Coordinates (1280x800, discovered by screenshot
-    2026-12-01): Episode 1's row (400,283) after the same scroll as the tests
+    2026-12-01): Episode 1's row (400,245) after the same scroll as the tests
     above; on its page the place chip (250,491) and, once open, the first
     service (60,620), under the five places and the search field."""
-    client = ApiClient(base_url=live_backend_with_tmdb)
+    client = ApiClient(base_url=live_backend_fake_catalog)
     try:
-        username = register_and_login(client, live_backend_with_tmdb)
+        username = register_and_login(client, live_backend_fake_catalog)
         first_service = client.streaming_providers()[0]
-        show = client.create_media({"media_type": "tv_show", "title": _SHOW, "tmdb_id": 76331, "status": "watching"})
+        show = client.create_media({
+            "media_type": "tv_show",
+            "title": FAKE_SERIES_TITLE,
+            "title_id": catalog_title_id(client, FAKE_SERIES_QUERY, "series"),
+            "status": "watching",
+        })
         client.set_episode(EpisodeKey(show["id"], 1, 1))
-        _log_in_and_dismiss_prompts(page, live_web_with_tmdb, username)
+        _log_in_and_dismiss_prompts(page, live_web_fake_catalog, username)
         _open_library_title(page)
         _scroll_to_episode1(page)
-        page.mouse.click(400, 283)  # episode 1's page
+        page.mouse.click(400, 245)  # episode 1's page
         page.wait_for_timeout(5000)
 
         page.mouse.click(250, 491)  # "Where?"
-        page.wait_for_timeout(5000)  # the services come from TMDB
+        page.wait_for_timeout(5000)  # the services come from the catalog
         page.mouse.click(60, 620)  # the first service
         page.wait_for_timeout(4000)
         client.set_episode(EpisodeKey(show["id"], 1, 2))

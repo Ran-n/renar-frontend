@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/08 19:23:36.443482
++ Revised: 	2026/12/14 19:27:32.761588
 -->
 
 # Backlog
@@ -14,7 +14,7 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **18** | **59** |
+| **20** | **59** |
 
 Next backlog number: 68
 
@@ -863,6 +863,9 @@ default), with libraries at WARNING.
   `reviews_widget.py` (`_open_composer` 41 lines, 8 params; `build_reviews` 146 lines, cc 18, 9 params, bool flag `can_review`;
   `review_tile` 94 lines), `rewatch_widget.py` (`rewatch_icon_button`, 6 params and bool flag `visible`;
   `open_rewatch_history_dialog`, 7 params). Every one of these functions is over the limits.
+- The title screen still has its own copy of the episode screen's gap offers: `mark_earlier_gap` and `mark_later_gap`
+  in `title_view.py` (~903-1000) repeat `views/title/episode_gaps.py` (`open_earlier_gap`, `open_later_gap`). The split
+  makes the title screen call `episode_gaps` through its `ScreenPort`, so a fix to the gap offer lands once.
 - After B33. `[R]` commits only, no feature changes.
 - Keep the design decisions this code carries: scroll position across episode toggles, latest click wins,
   comment threads load after paint.
@@ -1102,7 +1105,7 @@ renar-backend) and counts in Python.
 - Must give the same numbers as the server, which still needs them for profiles and ranking: shared test cases for both.
 - Ranking, community ratings and other users' numbers stay on the server: a client could make them up.
 - The cheaper alternative is SQL aggregates instead of Python loops in `get_stats`; measure both.
-- Local days: item 51 and renar-backend's items 59 and 61 first.
+- Local days: renar-backend's items 59 and 61 first (TODO item 51, the frontend half, is done).
 
 ## B56. Search and filter the library on a local copy
 
@@ -1139,15 +1142,15 @@ the device.
 ## B58. Load posters straight from TMDB
 
 **Added:** 2026-11-25 · Area: Device-side work
-**Why:** every TMDB poster goes through the server's `/tmdb/image/` proxy, which fetches, stores and serves it:
+**Why:** every catalog picture goes through the server's `/images/` routes, which fetch, store and serve it:
 bandwidth, disk and up to 40 threads.
-**Goal:** the owner has decided, and if yes, the app loads TMDB's images from `image.tmdb.org` and the proxy stays only
-as the fallback.
+**Goal:** the owner has decided, and if yes, the app loads TMDB's images from `image.tmdb.org` and the `/images/`
+routes stay only as the fallback.
 
 ### Notes
 - **Not recommended:** TMDB would see each user's IP address and what they look at, and the privacy policy says "images
   are fetched by our server, so your device doesn't contact them". It would need new legal texts and telling users.
-- The proxy also gives one address for the web app, which avoids cross-origin trouble (`serve_web.py`).
+- The `/images/` routes also give one address for the web app, which avoids cross-origin trouble (`serve_web.py`).
 - Images are immutable and sent with a one-year cache: check first how many requests Cloudflare answers without
   reaching the server, and let it cache more. That may give the saving without the cost.
 - `ApiClient.poster_src` is the one place that builds the addresses.
@@ -1229,13 +1232,14 @@ the same tests passing.
 
 **Added:** 2026-12-02 · Area: Dependencies
 **Why:** `pyproject.toml` pins `flet==1.1.2` (and `flet-webview`, `flet-secure-storage`, `flet[all]`, `flet-web` follow
-it); Flet 1.1.4 is out. The release sweep of 2026-12-02 kept the pin: 1.1.4 changes the Android runtime, and the boot
-screen of TODO 56 (Flet 1.1's named boot screen) is not yet checked on a device.
+it); Flet 1.1.4 is out. The release sweep of 2026-12-02 kept the pin: 1.1.4 changes the Android runtime, and Renar's
+boot screen (Flet 1.1's named boot screen, `flutter_packages/flet_apk_installer/.../boot_screen.dart`, shipped in
+0.27.3) has to be checked again on it.
 **Goal:** the app runs on Flet 1.1.4 on every target, the boot screen included, tests green.
 
 ### Notes
-- After TODO 56. Read Flet's 1.1.3 and 1.1.4 release notes first; rebuild the APK and check it on the emulator
-  `renar_test` (light/dark switch, update over the previous release), then run `-m ui` for the web build.
+- After TODO 60. Read Flet's 1.1.3 and 1.1.4 release notes first; rebuild the APK and check it on the emulator
+  `generic_phone_api34` (light/dark switch, update over the previous release), then run `-m ui` for the web build.
 
 ## B65. Wait for the screen, not the clock, in the pixel UI tests
 

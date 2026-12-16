@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:45:15.694432
-Revised: 2026/12/07 16:22:44.786251
+Revised: 2026/12/16 00:10:16.264682
 
 E2E coverage for the language switcher (Profile > Language dialog), driving
 the real Flet web renderer with Playwright the same way test_e2e_journey.py
@@ -29,11 +29,13 @@ Chromium + Flet session (2026-09-05). Coordinate map:
   Skip tour:              (52,628)
   Bottom nav Profile:     (1152,745)
   Profile scroll (mouse over (640,400), wheel(0,150) x7) reveals:
-    Language tile:        (640,576) — subtitle shows the current language's native name
+    Language tile:        (640,640) — subtitle shows the current language's native name
                           (re-measured 2026-11-14: the "Library page size" and "My rating
                           on share cards" rows above it moved it down by 128px)
                           re-measured 2026-11-15: one more wheel step and y=576, after
                           the "Blocked users" tile above moved it down another 48px
+                          re-measured 2026-12-16: y=640, the Account section's new
+                          "Security" tile (authenticator) moved it down 64px
   Language dialog rows (x≈600 for any of them):
     English:  y=326   Galego: y=372   Português: y=418   Español: y=464   Esperanto: y=510
 """
@@ -91,7 +93,7 @@ def test_picking_a_language_persists_to_backend(page, live_web, live_backend, ap
     # stops the scroll (Flet 1.1), so the Language dialog never opened
     page.wait_for_timeout(1500)
 
-    page.mouse.click(640, 576)  # Language tile
+    page.mouse.click(640, 640)  # Language tile (below the Security tile since 2026-12)
     page.wait_for_timeout(1000)
 
     page.mouse.click(600, 464)  # Español row

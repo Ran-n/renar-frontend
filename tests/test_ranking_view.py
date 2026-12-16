@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.683445
-Revised: 2026/11/29 16:25:49.542990
+Revised: 2026/12/14 04:43:13.458547
 
 Unit tests for views/stats/ranking_view.py.
 Covers the _format_value pure function directly, and the full view-construction
@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
-from tests_support_social import run_now
+from tests_support_social import route_to_navigate
 
 from api_client import ApiClient, ApiError
 from views.stats.ranking_view import _format_value, ranking_view
@@ -26,7 +26,7 @@ def fake_page() -> SimpleNamespace:
     page.theme_mode = ft.ThemeMode.DARK
     page.update = lambda: None
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-    page.run_task = run_now
+    route_to_navigate(page)
     page.navigate = lambda route: None
     page.views = []
     page.show_dialog = lambda d: None
@@ -46,6 +46,17 @@ def make_api(ranking=None, error=None) -> MagicMock:
 
 def _content(view: ft.View) -> ft.Column:
     return view.controls[0]
+
+
+def _texts(controls) -> list[ft.Text]:
+    """The Texts of `controls`, looking inside the error line's column."""
+    found: list[ft.Text] = []
+    for control in controls:
+        if isinstance(control, ft.Text):
+            found.append(control)
+        elif isinstance(control, ft.Column):
+            found.extend(_texts(control.controls))
+    return found
 
 
 SINGLE_METRIC_RANKING = {
@@ -172,7 +183,7 @@ class TestRankingViewErrorPaths:
     def test_403_renders_premium_locked_card_not_error_text(self):
         view = ranking_view(fake_page(), make_api(error=ApiError(403, "Forbidden")))
         controls = _content(view).controls
-        texts = [c for c in controls if isinstance(c, ft.Text)]
+        texts = _texts(controls)
         assert not any("Could not load" in t.value for t in texts)
         assert any(isinstance(c, ft.Container) for c in controls)
 
@@ -188,13 +199,13 @@ class TestRankingViewErrorPaths:
     def test_other_api_error_shows_error_text(self):
         view = ranking_view(fake_page(), make_api(error=ApiError(500, "Server error")))
         controls = _content(view).controls
-        texts = [c for c in controls if isinstance(c, ft.Text)]
+        texts = _texts(controls)
         assert any("Could not load ranking" in t.value for t in texts)
 
     def test_unexpected_exception_shows_error_text(self):
         view = ranking_view(fake_page(), make_api(error=RuntimeError("boom")))
         controls = _content(view).controls
-        texts = [c for c in controls if isinstance(c, ft.Text)]
+        texts = _texts(controls)
         assert any("Could not load ranking" in t.value for t in texts)
 
     def test_401_error_calls_logout_and_returns(self):
@@ -202,3 +213,19 @@ class TestRankingViewErrorPaths:
         api = make_api(error=ApiError(401, "Unauthorized"))
         ranking_view(fake_page(), api)
         api.logout.assert_called_once()
+
+
+class TestFailedLoadKeepsTheTabs:
+    def test_a_failed_tab_keeps_the_strip_and_its_retry_reloads_that_metric(self):
+        api = make_api()
+        api.stats_ranking.side_effect = [MULTI_METRIC_RANKING, ApiError(500, "Server error"), MULTI_METRIC_RANKING]
+        view = ranking_view(fake_page(), api)
+        _content(view).controls[0].on_change(SimpleNamespace(control=SimpleNamespace(selected_index=1)))
+        content = _content(view)
+        assert isinstance(content.controls[0], ft.Tabs)
+        assert content.controls[0].selected_index == 1  # the tab the user picked
+        error_line = content.controls[1]
+        assert any("Could not load ranking" in t.value for t in _texts([error_line]))
+        error_line.controls[1].on_click(None)  # "Try again"
+        assert api.stats_ranking.call_count == 3
+        assert isinstance(_content(view).controls[0], ft.Tabs)

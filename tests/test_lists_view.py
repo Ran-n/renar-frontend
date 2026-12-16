@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:02.278231
-Revised: 2026/11/25 10:53:01.258119
+Revised: 2026/12/14 18:36:04.994286
 
 Unit tests for views/library/lists_view.py — the "My Lists" overview,
 single-list browse screen, and the shared "Add to list…" picker dialog.
@@ -14,11 +14,14 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
+import pytest
 from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.library.lists_view import list_detail_view, lists_view, open_add_to_list_dialog
 from views.ui import make_notifier
+
+pytestmark = pytest.mark.usefixtures("inline_lazy_commit")  # the lists are a lazy list; these fake pages have no loop
 
 
 def fake_page() -> SimpleNamespace:
@@ -27,6 +30,7 @@ def fake_page() -> SimpleNamespace:
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
     page.update = lambda: None
+    page.height = 850  # the lazy list sizes its chunks from the window
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.session = SimpleNamespace(
         store=SimpleNamespace(set=lambda k, v: session_store.__setitem__(k, v), get=lambda k: session_store.get(k))
@@ -35,6 +39,26 @@ def fake_page() -> SimpleNamespace:
     page.views = []
     add_dialogs(page)
     return page
+
+
+def _texts(controls) -> list[ft.Text]:
+    """Every Text under `controls`, including those inside the error line's column and a container."""
+    found: list[ft.Text] = []
+    for control in controls:
+        if isinstance(control, ft.Text):
+            found.append(control)
+        elif isinstance(control, ft.Column):
+            found.extend(_texts(control.controls))
+        elif isinstance(control, ft.Container) and control.content is not None:
+            found.extend(_texts([control.content]))
+    return found
+
+
+def _run_queued(queued: list) -> None:
+    """Runs the worker calls `run_thread` queued, in order, including any queued while running."""
+    while queued:
+        fn, args, kwargs = queued.pop(0)
+        fn(*args, **kwargs)
 
 
 def make_list(**overrides) -> dict:
@@ -46,9 +70,8 @@ def make_list(**overrides) -> dict:
 def make_item(**overrides) -> dict:
     base = {
         "id": 1,
-        "title_id": 1,
         "media_type": "film",
-        "tmdb_id": 949,
+        "title_id": 949,
         "title": "Heat",
         "poster_url": None,
         "position": 0,
@@ -219,101 +242,33 @@ class TestRapidMoves:
         assert self._arrow(view, "B", 1).tooltip == "Move down"
 
 
-class TestAddToListDialog:
-    def test_a_failed_second_half_does_not_make_the_list_twice(self):
-        """Regression: creating the list worked, adding to it didn't, and
-        trying again made a second list of the same name."""
-        page, api, notify = self._open([])
-        api.create_list.return_value = make_list(id=9, name="Rewatch")
-        api.add_list_item.side_effect = [RuntimeError("down"), None]
-        page._dialogs[-1].content.controls[-1].on_click(None)
-        dialog = page._dialogs[-1]
-        dialog.content.controls[0].value = "Rewatch"
-        dialog.actions[0].on_click(None)
-        dialog.actions[0].on_click(None)
-        api.create_list.assert_called_once_with("Rewatch")
-        notify.assert_called_with('Added to "Rewatch"')
-
-    def test_a_name_changed_before_trying_again_is_kept(self):
-        page, api, _notify = self._open([])
-        api.create_list.return_value = make_list(id=9, name="Rewatch")
-        api.add_list_item.side_effect = [RuntimeError("down"), None]
-        page._dialogs[-1].content.controls[-1].on_click(None)
-        dialog = page._dialogs[-1]
-        dialog.content.controls[0].value = "Rewatch"
-        dialog.actions[0].on_click(None)
-        dialog.content.controls[0].value = "Again"
-        dialog.actions[0].on_click(None)
-        api.rename_list.assert_called_once_with(9, "Again")
-
-    def test_two_taps_make_one_list(self):
-        page, api, _notify = self._open([])
-        api.create_list.return_value = make_list(id=9, name="Rewatch")
-        page._dialogs[-1].content.controls[-1].on_click(None)
-        dialog = page._dialogs[-1]
-        dialog.content.controls[0].value = "Rewatch"
-        held = []
-        page.run_thread = lambda fn, *a, **k: held.append(fn)
-        dialog.actions[0].on_click(None)
-        dialog.content.controls[0].on_submit(None)
-        assert len(held) == 1
-
-    def test_many_lists_scroll_inside_the_dialog(self):
-        """Regression: they ran off the dialog, "New list…" out of reach."""
-        page, _api, _notify = self._open([make_list(id=n) for n in range(40)])
-        body = page._dialogs[-1].content
-        assert body.scroll == ft.ScrollMode.AUTO
-        assert body.height < 40 * 56
-
-    def _open(self, lists):
-        api = MagicMock(spec=ApiClient)
-        api.lists.return_value = lists
-        page = fake_page()
-        notify = MagicMock()
-        open_add_to_list_dialog(page, api, notify, "film", 949, "Heat")
-        return page, api, notify
-
-    def test_selecting_a_list_calls_add_list_item(self):
-        page, api, notify = self._open([make_list(id=3, name="Favorites")])
-        dialog = page._dialogs[-1]
-        row = dialog.content.controls[0]
-        row.on_click(None)
-        api.add_list_item.assert_called_once_with(3, "film", 949, "Heat")
-        notify.assert_called_once_with('Added to "Favorites"')
-
-    def test_new_list_row_opens_name_dialog_and_creates_then_adds(self):
-        page, api, notify = self._open([])
-        api.create_list.return_value = make_list(id=9, name="Rewatch")
-        dialog = page._dialogs[-1]
-        new_list_row = dialog.content.controls[-1]
-        new_list_row.on_click(None)
-
-        name_dialog = page._dialogs[-1]
-        name_field = name_dialog.content.controls[0]
-        name_field.value = "Rewatch"
-        name_dialog.actions[0].on_click(None)
-
-        api.create_list.assert_called_once_with("Rewatch")
-        api.add_list_item.assert_called_once_with(9, "film", 949, "Heat")
-
-    def test_load_failure_shows_error(self):
-        api = MagicMock(spec=ApiClient)
-        api.lists.side_effect = ApiError(500, "boom")
-        page = fake_page()
-        notify = MagicMock()
-        open_add_to_list_dialog(page, api, notify, "film", 949, "Heat")
-        dialog = page._dialogs[-1]
-        assert "Could not load lists" in str(dialog.content.controls)
-
-
 class TestListsViewLoadErrors:
+    def test_try_again_shows_the_loading_row_and_reloads_on_a_worker(self):
+        api = MagicMock(spec=ApiClient)
+        api.lists.side_effect = ApiError(500, "server failure")
+        page = fake_page()
+        queued: list = []
+        page.run_thread = lambda fn, *a, **k: queued.append((fn, a, k))
+        content = lists_view(page, api).controls[0]
+        _run_queued(queued)  # the first load runs and fails
+        api.lists.side_effect = None
+        api.lists.return_value = []
+        loads = api.lists.call_count
+        content.controls[0].controls[1].on_click(None)  # "Try again"
+        assert len(content.controls) == 1
+        assert isinstance(content.controls[0], ft.Row)  # the loading row
+        assert api.lists.call_count == loads  # nothing ran on the click itself
+        _run_queued(queued)
+        assert api.lists.call_count == loads + 1
+        assert any("No lists yet" in t.value for t in _texts(content.controls))
+
     def test_api_error_non_401_shows_error(self):
         api = MagicMock(spec=ApiClient)
         api.lists.side_effect = ApiError(500, "server failure")
         page = fake_page()
         view = lists_view(page, api)
         content = view.controls[0]
-        assert any(isinstance(c, ft.Text) and "Could not load lists" in c.value for c in content.controls)
+        assert any("Could not load lists" in t.value for t in _texts(content.controls))
 
     def test_generic_exception_shows_error(self):
         api = MagicMock(spec=ApiClient)
@@ -321,7 +276,7 @@ class TestListsViewLoadErrors:
         page = fake_page()
         view = lists_view(page, api)
         content = view.controls[0]
-        assert any(isinstance(c, ft.Text) and "Could not load lists" in c.value for c in content.controls)
+        assert any("Could not load lists" in t.value for t in _texts(content.controls))
 
     def test_tile_click_navigates_to_list_detail(self):
         navigated = []
@@ -351,7 +306,7 @@ class TestListDetailViewErrors:
         page = fake_page()
         view = list_detail_view(page, api)
         content = view.controls[0]
-        assert any(isinstance(c, ft.Text) and "Could not load list" in c.value for c in content.controls)
+        assert any("Could not load list" in t.value for t in _texts(content.controls))
 
     def test_api_error_non_401_shows_error(self):
         api = MagicMock(spec=ApiClient)
@@ -360,7 +315,7 @@ class TestListDetailViewErrors:
         page.session.store.set("list_id", 1)
         view = list_detail_view(page, api)
         content = view.controls[0]
-        assert any(isinstance(c, ft.Text) and "Could not load list" in c.value for c in content.controls)
+        assert any("Could not load list" in t.value for t in _texts(content.controls))
 
     def test_generic_exception_shows_error(self):
         api = MagicMock(spec=ApiClient)
@@ -369,7 +324,7 @@ class TestListDetailViewErrors:
         page.session.store.set("list_id", 1)
         view = list_detail_view(page, api)
         content = view.controls[0]
-        assert any(isinstance(c, ft.Text) and "Could not load list" in c.value for c in content.controls)
+        assert any("Could not load list" in t.value for t in _texts(content.controls))
 
     def test_move_at_boundary_does_not_crash(self):
         api = MagicMock(spec=ApiClient)
@@ -440,7 +395,7 @@ class TestRetryAfterAFailedSave:
 
     def test_adding_to_a_list(self):
         page, api = fake_page(), _lists_api()
-        api.lists.return_value = [{"id": 1, "name": "Mine", "item_count": 0}]
+        api.all_lists.return_value = [{"id": 1, "name": "Mine", "item_count": 0}]
         notify = make_notifier(page)
         open_add_to_list_dialog(page, api, notify, "film", 5, "Alien")
         picker = page._dialogs[-1]

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/12/08 21:26:43.971683
+Revised: 2026/12/14 18:24:14.614126
 
 Tests for main.py — the Flet app entry point.
 
@@ -39,6 +39,7 @@ import flet as ft
 import pytest
 
 import main as main_mod
+from branding import themes
 from branding.themes import Session
 from main import _view
 from views.auth.current_account import awaits_confirmation, open_confirm_email, remember_saved
@@ -49,6 +50,7 @@ class FakePage:
 
     def __init__(self, *, platform=ft.PagePlatform.WINDOWS, has_cached_splash=False):
         self._renar_lang = "en"
+        self.theme = None  # no theme until load_saved_theme picks one
         self.theme_mode = ft.ThemeMode.DARK
         self.width = 480
         self.height = 850
@@ -574,7 +576,7 @@ class TestEventsStream:
         listener.start.assert_called_once_with(page.run_task)
         api.on_logout()
         listener.stop.assert_called_once_with()
-        page.run_task.assert_called_with(storage.remove, "renar.token")
+        page.run_task.assert_called_with(main_mod.remove_secret, storage, "renar.token", "sign-in token")
 
     def test_closing_a_session_stops_only_its_own_events(self):
         page = FakePage()
@@ -887,6 +889,11 @@ class TestMainSplashCorrection:
         assert call_count["n"] == 2
 
 
+def _server_removals(started) -> list:
+    """The keys main removed from plain preferences, less the address an earlier build kept there (always removed)."""
+    return [c.args[0] for c in started.prefs.remove.await_args_list if c.args[0] != "renar.confirm_code_email"]
+
+
 class TestMainSharedPreferences:
     @staticmethod
     def _start_with_saved_server(channel: str, remove=None):
@@ -938,14 +945,14 @@ class TestMainSharedPreferences:
     def test_sets_api_base_url_from_saved_server(self):
         started = self._start_with_saved_server("source")
         started.api.set_base_url.assert_called_once_with("http://192.168.0.1:8000")
-        started.prefs.remove.assert_not_called()
+        assert _server_removals(started) == []
         started.notify.assert_not_called()
 
     @pytest.mark.parametrize("channel", ["apk", "aab", "windows"])
     def test_a_built_copy_ignores_and_forgets_a_saved_plain_http_server(self, channel):
         started = self._start_with_saved_server(channel)
         started.api.set_base_url.assert_not_called()
-        started.prefs.remove.assert_awaited_once_with("renar.server")
+        assert _server_removals(started) == ["renar.server"]
 
     def test_the_dropped_saved_server_is_announced_once_in_the_app(self):
         started = self._start_with_saved_server("windows")
@@ -961,16 +968,15 @@ class TestMainSharedPreferences:
         page = FakePage()
 
         async def prefs_get(key):
-            if key == "renar.confirm_code_sent_at":
-                return "1234567890"
-            if key == "renar.confirm_code_email":
-                return "User@Example.com "
-            return None
+            return "1234567890" if key == "renar.confirm_code_sent_at" else None
+
+        async def secure_get(key):
+            return "User@Example.com " if key == "renar.confirm_code_email" else None
 
         shared_prefs_mock = MagicMock()
         shared_prefs_mock.get = AsyncMock(side_effect=prefs_get)
         secure_storage_mock = MagicMock()
-        secure_storage_mock.get = AsyncMock(return_value=None)
+        secure_storage_mock.get = AsyncMock(side_effect=secure_get)
         storage_paths_mock = MagicMock()
         storage_paths_mock.get_application_cache_directory = AsyncMock(return_value="/tmp/cache")
         splash = {"light": False, "bg": "#282828", "accent": "#d65d0e"}
@@ -997,6 +1003,41 @@ class TestMainSharedPreferences:
 
         assert hasattr(page, "_persisted_confirm_code")
         assert page._persisted_confirm_code["email"] == "user@example.com"
+
+    def test_an_unreadable_confirm_code_stamp_does_not_stop_the_start(self):
+        """Regression: a RuntimeError from the preferences escaped main() before the saved session was restored, so
+        the app stayed on the splash."""
+        page = FakePage()
+        shared_prefs_mock = MagicMock()
+        shared_prefs_mock.get = AsyncMock(side_effect=RuntimeError("storage gone"))
+        secure_storage_mock = MagicMock()
+        secure_storage_mock.get = AsyncMock(return_value=None)
+        storage_paths_mock = MagicMock()
+        storage_paths_mock.get_application_cache_directory = AsyncMock(return_value="/tmp/cache")
+        splash = {"light": False, "bg": "#282828", "accent": "#d65d0e"}
+
+        with (
+            patch.object(main_mod, "cached_splash_colors", return_value=splash),
+            patch.object(main_mod, "load_saved_theme", new=AsyncMock()),
+            patch.object(main_mod, "load_saved_lang", new=AsyncMock()),
+            patch.object(main_mod, "splash_colors", side_effect=_splash_side_effect),
+            patch.object(main_mod, "pulsing_logo", return_value=MagicMock()),
+            patch.object(main_mod, "init_image_disk_cache", MagicMock()),
+            patch.object(main_mod, "init_share_cards", MagicMock()),
+            patch.object(main_mod, "ApiClient", return_value=MagicMock(token=None)),
+            patch.object(main_mod, "confirm_email_notice", return_value=ft.Text("notice")),
+            patch.object(main_mod.ft, "StoragePaths", return_value=storage_paths_mock),
+            patch.object(main_mod.ft, "SharedPreferences", return_value=shared_prefs_mock),
+            patch.object(main_mod.fss, "SecureStorage", return_value=secure_storage_mock),
+            patch.object(main_mod, "apply_lang", new=AsyncMock()),
+            patch.object(main_mod, "set_title_names", MagicMock()),
+            patch.object(main_mod, "make_notifier", return_value=MagicMock()),
+            patch.object(main_mod, "log_api_failure", MagicMock()),
+        ):
+            asyncio.run(main_mod.main(page))
+
+        assert not hasattr(page, "_persisted_confirm_code") or page._persisted_confirm_code is None
+        page.navigate.assert_called_with("/login")
 
 
 class TestMainSavedTokenExtended:
@@ -1372,3 +1413,71 @@ def test_two_runs_get_different_random_secrets():
     main_mod.ensure_upload_secret(first)
     main_mod.ensure_upload_secret(second)
     assert first["FLET_SECRET_KEY"] != second["FLET_SECRET_KEY"]
+
+
+class _SlotsAtPush(list):
+    """A views list that records the theme slots and the pushed view's background at every push (item 60)."""
+
+    def __init__(self, page):
+        super().__init__()
+        self.page = page
+        self.pushes = []
+
+    def append(self, view):
+        self.pushes.append((self.page.theme, self.page.dark_theme, self.page.bgcolor, view.bgcolor))
+        super().append(view)
+
+
+def _themed_login(page, api):
+    return themes.themed_view(page, route="/login", controls=[ft.Text("/login")])
+
+
+class TestFirstViewPaintsTheTheme:
+    def test_every_slot_carries_the_theme_background_when_the_first_view_is_pushed(self):
+        page = FakePage(platform=ft.PagePlatform.ANDROID)
+        page.views = _SlotsAtPush(page)
+        with patch.object(main_mod, "login_view", _themed_login):
+            asyncio.run(_run_main(page, saved_token=None))
+            page.on_route_change(None)
+        assert len(page.views.pushes) == 1
+        theme, dark_theme, bgcolor, view_bgcolor = page.views.pushes[0]
+        assert theme is not None and dark_theme is theme, "the light and dark slots must hold the same theme"
+        assert bgcolor == view_bgcolor == theme.canvas_color == theme.scaffold_bgcolor
+
+
+class TestBeforeMainHook:
+    """Flet's before_main hook (TODO 60): main's wrapper reads this run's splash cache and paints the provisional theme
+    before the first page state. An exception there would fail the client's registration, so it is tested directly."""
+
+    def _page(self, brightness: ft.Brightness) -> SimpleNamespace:
+        return SimpleNamespace(
+            theme=None,
+            dark_theme=None,
+            bgcolor=None,
+            theme_mode=ft.ThemeMode.SYSTEM,
+            platform_brightness=brightness,
+            web=False,
+        )
+
+    def test_a_cached_midnight_start_paints_midnight_before_the_first_state(self):
+        page = self._page(ft.Brightness.LIGHT)
+        cached = {"bg": "#141218", "accent": "#bdbdbd", "light": False}
+        with patch.object(main_mod, "cached_splash_colors", return_value=cached):
+            main_mod._paint_before_first_state(page)
+        assert page.theme_mode == ft.ThemeMode.DARK
+        assert page.bgcolor == "#141218"
+        assert page.theme is not None and page.dark_theme is page.theme
+
+    def test_a_first_launch_follows_the_os_brightness(self):
+        page = self._page(ft.Brightness.DARK)
+        with patch.object(main_mod, "cached_splash_colors", return_value=None):
+            main_mod._paint_before_first_state(page)
+        assert page.theme_mode == ft.ThemeMode.DARK
+        assert page.theme is not None
+
+    def test_web_never_reads_the_cache_file(self):
+        page = self._page(ft.Brightness.LIGHT)
+        page.web = True
+        with patch.object(main_mod, "cached_splash_colors", side_effect=AssertionError("read")):
+            main_mod._paint_before_first_state(page)
+        assert page.theme_mode == ft.ThemeMode.LIGHT

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:07:52.624156
-Revised: 2026/12/01 12:47:15.745918
+Revised: 2026/12/14 00:16:36.367056
 
 Tests for ApiClient's non-network logic: the per-view result cache with
 change detection, poster/image URL building, and TMDB URL resizing. No
@@ -10,12 +10,13 @@ backend needed.
 """
 
 import logging
+from concurrent.futures import Future
 from unittest.mock import MagicMock
 
 import httpx
 import pytest
 
-from api_client import ApiClient, ApiError, StaleSessionError, _tmdb_resize, log_api_failure
+from api_client import ApiClient, ApiError, StaleSessionError, log_api_failure, log_unread_failures
 
 pytestmark = pytest.mark.regression
 
@@ -70,28 +71,32 @@ def test_set_base_url_recreates_client_and_clears_result_cache():
 # ---------- poster/image URL building ----------
 
 
-def test_poster_src_routes_tmdb_urls_through_same_origin_proxy():
+def test_poster_src_prefixes_a_catalog_picture_path():
     api = make_client()
-    assert api.poster_src("https://image.tmdb.org/t/p/w342/x.jpg") == "http://test.invalid/tmdb/image/w342/x.jpg"
+    assert api.poster_src("/images/titles/7/poster?size=w342") == "http://test.invalid/images/titles/7/poster?size=w342"
 
 
-def test_poster_src_resizes_before_building_the_proxy_url():
+def test_poster_src_sets_the_size_of_a_title_poster_or_backdrop():
     api = make_client()
-    assert api.poster_src("https://image.tmdb.org/t/p/w342/x.jpg", size="w92") == (
-        "http://test.invalid/tmdb/image/w92/x.jpg"
+    assert api.poster_src("/images/titles/7/poster?size=w342", size="w154") == (
+        "http://test.invalid/images/titles/7/poster?size=w154"
+    )
+    assert api.poster_src("/images/titles/7/backdrop?size=w780", size="w300") == (
+        "http://test.invalid/images/titles/7/backdrop?size=w300"
     )
 
 
-def test_poster_src_prefixes_relative_backend_paths():
+def test_poster_src_keeps_the_size_of_a_person_or_still_picture():
     api = make_client()
-    assert api.poster_src("/images/abc123") == "http://test.invalid/images/abc123"
+    assert api.poster_src("/images/people/9?size=w185", size="w92") == "http://test.invalid/images/people/9?size=w185"
+    assert api.poster_src("/images/titles/7/seasons/1/episodes/2/still?size=w300", size="w92") == (
+        "http://test.invalid/images/titles/7/seasons/1/episodes/2/still?size=w300"
+    )
 
 
 def test_poster_src_leaves_other_absolute_urls_alone():
     api = make_client()
-    assert api.poster_src("https://covers.openlibrary.org/b/id/1-M.jpg") == (
-        "https://covers.openlibrary.org/b/id/1-M.jpg"
-    )
+    assert api.poster_src("https://cdn.example.test/x.jpg", size="w92") == "https://cdn.example.test/x.jpg"
 
 
 def test_poster_src_none_for_no_url():
@@ -105,23 +110,6 @@ def test_image_src_prefixes_relative_backend_paths():
 
 def test_image_src_none_for_no_path():
     assert make_client().image_src(None) is None
-
-
-# ---------- TMDB URL resizing ----------
-
-
-def test_tmdb_resize_rewrites_size_bucket():
-    assert _tmdb_resize("https://image.tmdb.org/t/p/w342/x.jpg", "w92") == "https://image.tmdb.org/t/p/w92/x.jpg"
-
-
-def test_tmdb_resize_leaves_non_tmdb_urls_alone():
-    assert _tmdb_resize("https://covers.openlibrary.org/b/id/1-M.jpg", "w92") == (
-        "https://covers.openlibrary.org/b/id/1-M.jpg"
-    )
-
-
-def test_tmdb_resize_without_size_is_a_noop():
-    assert _tmdb_resize("https://image.tmdb.org/t/p/w342/x.jpg", None) == "https://image.tmdb.org/t/p/w342/x.jpg"
 
 
 # ---------- log_api_failure ----------
@@ -357,7 +345,13 @@ def test_an_import_counts_as_this_sessions_own_write():
 @pytest.mark.parametrize(
     ("body", "expected"),
     [
-        ({"detail": [{"msg": "too short"}, "plain"]}, "too short; plain"),
+        ({"detail": [{"msg": "too short"}, "plain"]}, "too short"),
+        (
+            {"detail": [{"loc": ["body", "password"], "msg": "Value error, Password must be at most 72 bytes"}]},
+            ("password: Password must be at most 72 bytes"),
+        ),
+        ({"detail": ["plain"]}, "plain"),
+        ({"detail": []}, ""),
         ({"detail": "no"}, "no"),
         ([1], ""),
         ({}, ""),
@@ -449,3 +443,18 @@ def test_a_device_that_can_t_tell_sends_no_header(monkeypatch):
 def test_sends_clock_is_declared_on_the_class_for_spec_mocks():
     assert MagicMock(spec=ApiClient).sends_clock is not None
     assert ApiClient.sends_clock is False
+
+
+class TestUnreadFailures:
+    def test_each_failed_future_is_logged_once_at_debug_and_a_good_one_is_not(self, caplog):
+        good: Future = Future()
+        good.set_result(1)
+        bad: Future = Future()
+        bad.set_exception(RuntimeError("late"))
+        log = logging.getLogger("tests.unread_failures")
+        with caplog.at_level(logging.DEBUG, logger=log.name):
+            log_unread_failures(log, good, bad, None)
+        records = [r for r in caplog.records if r.name == log.name]
+        assert len(records) == 1
+        assert records[0].levelno == logging.DEBUG
+        assert str(records[0].exc_info[1]) == "late"

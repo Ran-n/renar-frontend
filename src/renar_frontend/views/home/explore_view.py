@@ -2,29 +2,45 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/12/07 17:22:55.978680
+Revised: 2026/12/14 19:24:07.040394
 
-Explore view: trending/popular films & shows (TMDB), one-tap add.
+Explore view: trending/popular films & shows (the catalog), one-tap add.
 """
 # File-size reason: over 500 lines until its split, planned in BACKLOG.md B38, lands.
 
 import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 
 import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
 from branding import animated_logo
+from branding.themes import themed_view
 from i18n import get_lang, tr
+from views.home.explore_books import (
+    BOOK,
+    BookFeed,
+    add_payload,
+    author_line,
+    book_feed,
+    book_key,
+    books_for_all,
+    fetch_ratings,
+    rating_id,
+)
+from views.home.isbn_entry import IsbnEntry, barcode_button, open_scanned_book
 from views.lazy_list import fill_chunked, update_with_row
+from views.load_failure import failure_with_retry
 from views.nav import build_navbar
 from views.title.rating_widget import compact_rating_chip
 from views.ui import api_error_message, handle_401, home_button, make_notifier, poster_image
 
 _log = logging.getLogger(__name__)
 
-MEDIA_TYPE_TAB_INDEX = {"all": 0, "film": 1, "tv_show": 2}
+MEDIA_TYPE_TAB_INDEX = {"all": 0, "film": 1, "tv_show": 2, BOOK: 3}
+_TAB_TYPES = ["all", "film", "tv_show", BOOK]
 
 # persisted across sessions, scoped per account like the library filters
 _MEDIA_TYPE_KEY = "renar.explore.filter_media_type"
@@ -65,6 +81,28 @@ async def load_explore_filters(api: ApiClient) -> tuple[str | None, str | None]:
     return media_type, feed
 
 
+@dataclass(frozen=True)
+class _Ask:
+    """What one Explore load asks for, read once when the load starts: the tab, the feed and the search text. The
+    fetch, the cache key and the failure log all use this, never the live screen, which the reader may have moved on
+    from by the time the answer comes."""
+
+    media_type: str
+    feed: str
+    query: str
+
+    @property
+    def key(self) -> str:
+        return f"explore:{self.media_type}:{self.feed}:{self.query}"
+
+
+def _explore_context(ask: _Ask) -> str:
+    """What a failed Explore fetch was asking for, for its log line: the type and the search or the feed, never the
+    typed text (it is user input)."""
+    asked = "search" if ask.query else ask.feed
+    return f"explore {ask.media_type} {asked}"
+
+
 # Size reason: over the limits until BACKLOG B38 splits it.
 def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B38 splits it
     _ = tr(page)
@@ -82,7 +120,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         "feed": "trending",
         "library_keys": set(),
         "library_keys_loaded": False,
-        # {(media_type, tmdb_id): {"average": int, "count": int}} — Renar's
+        # {(media_type, title_id): {"average": int, "count": int}} — Renar's
         # own community rating per result, batched once per load() instead
         # of one /media/ratings call per card.
         "renar_ratings": {},
@@ -91,7 +129,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     loading = animated_logo(24, page=page)
     loading.visible = False
     empty_hint = ft.Container(
-        content=ft.Text("", size=14, color=ft.Colors.OUTLINE),
+        content=ft.Text("", size=14, color=ft.Colors.ON_SURFACE_VARIANT),
         alignment=ft.Alignment.CENTER,
         padding=40,
         visible=False,
@@ -100,6 +138,11 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     # debounced so a fast typist doesn't fire a request per keystroke;
     # each keystroke cancels the previous pending search and reschedules it
     search_debounce = {"timer": None}
+
+    def load_if_here() -> None:
+        """The debounced search: a timer that fires after the user has left Explore does nothing."""
+        if page.route == "/explore":
+            load()
 
     def on_search_change(e):
         value = e.control.value or ""
@@ -111,7 +154,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         page.update()
         if search_debounce["timer"] is not None:
             search_debounce["timer"].cancel()
-        timer = threading.Timer(0.4, lambda: page.run_thread(load))
+        timer = threading.Timer(0.4, lambda: page.run_thread(load_if_here))
         timer.daemon = True  # a pending debounce must never hold the app open on quit
         search_debounce["timer"] = timer
         timer.start()
@@ -134,7 +177,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         visible=bool(_initial_search_value),
     )
     search_field = ft.TextField(
-        hint_text=_("Search films & shows…"),
+        hint_text=_("Search films, shows & books…"),
         value=_initial_search_value,
         prefix_icon=ft.Icons.SEARCH,
         # prefix/suffix icon slots default to Material's 48dp minimum
@@ -163,35 +206,23 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     notify = make_notifier(page)
 
     def item_key(r: dict, media_type: str | None = None) -> tuple:
-        # tmdb_id uniquely identifies films/shows; manually-entered items
-        # (no tmdb match) fall back to a title heuristic instead.
+        # title_id uniquely identifies films/shows; manually-entered items
+        # (no catalog match) fall back to a title heuristic instead.
         mt = media_type or r.get("media_type")
-        tmdb_id = r.get("tmdb_id")
-        if tmdb_id:
-            return (mt, "tmdb", tmdb_id)
+        if mt == BOOK:
+            return book_key(r)
+        title_id = r.get("title_id")
+        if title_id:
+            return (mt, "id", title_id)
         title = (r.get("title") or "").strip().lower()
         return (mt, "title", title)
 
-    def add_item(r: dict, btn: ft.IconButton | None = None):  # noqa: PLR0915 until BACKLOG B38 splits it
+    def add_item(r: dict, btn: ft.IconButton | None = None):
         media_type = r.get("media_type", state["media_type"])
-        payload = {
-            "media_type": media_type,
-            "title": r["title"],
-            "year": r.get("year"),
-            "poster_url": r.get("poster_url"),
-            "tmdb_id": r.get("tmdb_id"),
-            "status": "want_to_watch",
-        }
-        if btn is not None:
-            # immediate feedback: this tap can take two sequential round
-            # trips (tmdb_details + create_media) before anything visibly
-            # changes otherwise, inviting a confused repeat tap
-            btn.disabled = True
-            btn.icon = ft.Icons.HOURGLASS_EMPTY
-            update_with_row(page, btn)
+        payload = add_payload(r, media_type, get_lang(page))
         try:
-            if r.get("tmdb_id"):
-                details = api.tmdb_details(media_type, r["tmdb_id"], language=get_lang(page))
+            if media_type != BOOK and r.get("title_id"):  # a book's add is completed by the backend
+                details = api.catalog_details(r["title_id"], language=get_lang(page))
                 payload.update({
                     "runtime_minutes": details.get("runtime_minutes"),
                     "total_episodes": details.get("total_episodes"),
@@ -227,23 +258,22 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             # grid cells are ~150px wide (GridView max_extent=150 above);
             # w342 (~40KB) was ~2.3x the pixels ever displayed here, and that
             # excess is paid by every card in the grid on every cold load.
-            # w154 (~10KB) is the closest TMDB poster bucket to the actual
-            # cell size.
+            # w154 (~10KB) is the closest poster size to the actual cell size.
             size="w154",
             border_radius=8,
             icon_size=40,
             expand=True,
         )
         media_type = r.get("media_type", state["media_type"])
-        renar_rating = state["renar_ratings"].get((media_type, r.get("tmdb_id")))
+        renar_rating = state["renar_ratings"].get((media_type, rating_id(r)))
         if renar_rating:
             count = renar_rating.get("count") or 0
-            tip = _("Renar · {count} ratings").format(count=count) if count else None
+            tip = (
+                _("Renar · 1 rating" if count == 1 else "Renar · {count} ratings").format(count=count)
+                if count
+                else None
+            )
             rating_badge = compact_rating_chip(page, renar_rating["average"], tooltip=tip)
-        elif r.get("vote_average"):
-            vote_count = r.get("vote_count") or 0
-            tip = _("TMDB · {count} votes").format(count=vote_count) if vote_count else "TMDB"
-            rating_badge = compact_rating_chip(page, r["vote_average"], tooltip=tip)
         else:
             rating_badge = ft.Container()
 
@@ -256,7 +286,18 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             disabled=already_added,
         )
         if not already_added:
-            add_button.on_click = lambda e, res=r, btn=add_button: page.run_thread(add_item, res, btn)
+
+            def on_add_click(e, res=r, btn=add_button):
+                # the button is taken on the click itself: this tap can take two sequential round trips
+                # (catalog_details + create_media), and a second tap before the worker starts must not add it twice
+                if btn.disabled:
+                    return
+                btn.disabled = True
+                btn.icon = ft.Icons.HOURGLASS_EMPTY
+                update_with_row(page, btn)
+                page.run_thread(add_item, res, btn)
+
+            add_button.on_click = on_add_click
 
         def open_catalog(e, res=r):
             page.session.store.set(
@@ -269,6 +310,16 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             )
             page.navigate("/title")
 
+        # a book's card names its first author where a film's card has no line of its own
+        byline = (
+            [
+                ft.Text(
+                    author, size=11, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, color=ft.Colors.ON_SURFACE_VARIANT
+                )
+            ]
+            if media_type == BOOK and (author := author_line(r))
+            else []
+        )
         return ft.Container(
             on_click=open_catalog,
             ink=True,
@@ -282,6 +333,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                         max_lines=1,
                         overflow=ft.TextOverflow.ELLIPSIS,
                     ),
+                    *byline,
                     ft.Row(
                         [
                             rating_badge,
@@ -301,12 +353,23 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
 
     def show_hint(text: str | None) -> None:
         """What to read where the results would be, when there are none."""
-        empty_hint.content.value = text or ""
+        empty_hint.content = ft.Text(text or "", size=14, color=ft.Colors.ON_SURFACE_VARIANT)
         empty_hint.visible = bool(text)
 
-    def cache_key() -> str:
-        query = (search_field.value or "").strip()
-        return f"explore:{state['media_type']}:{state['feed']}:{query}"
+    def show_failure(message: str) -> None:
+        """The error where the results would be, with a "Try again" that loads them once more."""
+        empty_hint.content = failure_with_retry(page, message, retry_load)
+        empty_hint.visible = True
+
+    def retry_load() -> None:
+        loading.visible = True
+        show_hint(None)
+        grid.controls.clear()
+        page.update()
+        page.run_thread(load)
+
+    def current_ask() -> _Ask:
+        return _Ask(state["media_type"], state["feed"], (search_field.value or "").strip())
 
     def render(results: list[dict]) -> None:
         loading.visible = False
@@ -320,48 +383,65 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             result_card,
         )
 
-    def _load_all(query: str) -> list[dict]:
+    def _fetch_catalog(media_type: str, ask: _Ask) -> list[dict]:
+        lang = get_lang(page)
+        if ask.query:
+            return api.catalog_search(ask.query, media_type, language=lang)
+        if ask.feed == "trending":
+            return api.catalog_trending(media_type, language=lang)
+        return api.catalog_popular(media_type, language=lang)
+
+    def _fetch_results(ask: _Ask) -> list[dict]:
+        """The answer to one load's `ask`, whatever the screen shows by the time it comes."""
+        if ask.media_type == "all":
+            return _load_all(ask)
+        if ask.media_type == BOOK:
+            return book_feed(api, BookFeed(ask.query, ask.feed, get_lang(page)))
+        return _fetch_catalog(ask.media_type, ask)
+
+    def _load_all(ask: _Ask) -> list[dict]:
         # "All" mixes film + tv_show client-side (the backend has no
         # combined endpoint), tagging each result with its own media_type
         # since add_item/open_catalog need it per-item, not from state.
         def fetch(media_type: str) -> list[dict]:
-            lang = get_lang(page)
-            if query:
-                return api.tmdb_search(query, media_type, language=lang)
-            if state["feed"] == "trending":
-                return api.tmdb_trending(media_type, language=lang)
-            return api.tmdb_popular(media_type, language=lang)
+            return _fetch_catalog(media_type, ask)
 
-        # fan the two catalog calls out in parallel instead of waiting on
-        # each in turn — "All" otherwise takes roughly 2x as long
-        with ThreadPoolExecutor(max_workers=2) as pool:
+        # fan the catalog calls out in parallel instead of waiting on each
+        # in turn — "All" otherwise takes roughly 2x as long
+        book_spec = BookFeed(ask.query, ask.feed, get_lang(page))
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            books_future = pool.submit(books_for_all, api, book_spec, notify_book_error)
             film, tv_show = pool.map(fetch, ("film", "tv_show"))
+            books = books_future.result()
 
         results = []
-        for media_type, items in (("film", film), ("tv_show", tv_show)):
+        for media_type, items in (("film", film), ("tv_show", tv_show), (BOOK, books)):
             for item in items:
                 item["media_type"] = media_type
             results.extend(items)
         return results
 
+    def notify_book_error(err: Exception) -> None:
+        message = api_error_message(err, _, context="explore books")  # logs the failure once
+        if page.route == "/explore":  # the books of the "All" tab: no toast once the reader has left Explore
+            notify(message, error=True)
+
     def _load_renar_ratings(results: list[dict], searched_type: str) -> dict:
-        """{(media_type, tmdb_id): {"average", "count"}} for every result
-        that has a tmdb_id, one batched request per media_type present
-        instead of one /media/ratings call per card."""
-        by_type: dict[str, list[int]] = {}
+        """{(media_type, id): {"average", "count"}} for every result that has
+        an id (a title_id, a book's work id), one batched request per
+        media_type present instead of one /media/ratings call per card."""
+        by_type: dict[str, list] = {}
         for r in results:
-            tmdb_id = r.get("tmdb_id")
-            if tmdb_id:
-                by_type.setdefault(r.get("media_type", searched_type), []).append(tmdb_id)
-        ratings: dict[tuple[str, int], dict] = {}
-        for media_type, tmdb_ids in by_type.items():
+            media_type = r.get("media_type", searched_type)
+            ident = rating_id(r)
+            if ident:
+                by_type.setdefault(media_type, []).append(ident)
+        ratings: dict[tuple[str, object], dict] = {}
+        for media_type, idents in by_type.items():
             try:
-                batch = api.title_ratings_batch(media_type, tmdb_ids)
+                ratings.update(fetch_ratings(api, media_type, idents))
             except Exception:
                 log_api_failure(_log, "could not load renar ratings for explore results")
-                continue
-            for tmdb_id_str, data in batch.items():
-                ratings[(media_type, int(tmdb_id_str))] = data
         return ratings
 
     # newest load wins: rapid tab/feed clicks fire overlapping fetches, and
@@ -371,8 +451,9 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     # Size reason: over the limits until BACKLOG B38 splits it.
     def load():  # noqa: C901, PLR0912, PLR0914, PLR0915 until BACKLOG B38 splits it
         token = latest["token"] = object()
-        key = cache_key()
-        searched_type = state["media_type"]
+        ask = current_ask()
+        key = ask.key
+        searched_type = ask.media_type
         cached = api.cache_get(key)
         # if the keys aren't loaded yet (fresh view, e.g. just navigated back
         # from a title page), this instant-paint necessarily renders every
@@ -414,46 +495,25 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             key_load_thread = threading.Thread(target=_load_keys, daemon=True)
             key_load_thread.start()
         try:
-            query = (search_field.value or "").strip()
-            if state["media_type"] == "all":
-                results = _load_all(query)
-            elif query:
-                results = api.tmdb_search(query, state["media_type"], language=get_lang(page))
-            elif state["feed"] == "trending":
-                results = api.tmdb_trending(state["media_type"], language=get_lang(page))
-            else:
-                results = api.tmdb_popular(state["media_type"], language=get_lang(page))
-        except ApiError as err:
-            if handle_401(page, api, err):
+            results = _fetch_results(ask)
+        except Exception as err:
+            if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
             # The catalog fetch itself failed, but the instant-paint above may
             # still be showing wrong "already added" badges from an empty/
             # stale library_keys — wait for the key fetch and repaint the
             # already-cached results with the corrected keys before giving up,
             # instead of leaving those badges wrong for the rest of this visit.
+            message = api_error_message(err, _, context=_explore_context(ask))  # logs it once
             if key_load_thread is not None:
                 key_load_thread.join()
             if latest["token"] is not token:
                 return  # a newer click superseded this fetch
             loading.visible = False
-            notify(api_error_message(err, _), error=True)
             if cached is None:
-                show_hint(api_error_message(err, _))
-            if keys_stale_at_instant_paint and cached is not None:
-                render(cached)
-            else:
-                page.update()
-            return
-        except Exception as err:
-            log_api_failure(_log, "explore fetch failed for media_type=%r feed=%r", state["media_type"], state["feed"])
-            if key_load_thread is not None:
-                key_load_thread.join()
-            if latest["token"] is not token:
-                return
-            loading.visible = False
-            notify(api_error_message(err, _), error=True)
-            if cached is None:
-                show_hint(api_error_message(err, _))
+                show_failure(message)  # nothing on screen: the error is the notice, with its retry
+            elif page.route == "/explore":
+                notify(message, error=True)  # the results on screen stay; no toast once the reader has left Explore
             if keys_stale_at_instant_paint and cached is not None:
                 render(cached)
             else:
@@ -466,10 +526,10 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         renar_ratings_thread.start()
         if key_load_thread is not None:
             key_load_thread.join()  # so result_card's "already added" check sees it
-        renar_ratings_thread.join()  # so result_card's badge picks the Renar rating over TMDB's
-        changed = api.cache_set_changed(key, results)
+        renar_ratings_thread.join()  # so result_card's badge picks the Renar rating over the catalog's score
         if latest["token"] is not token:
-            return  # a newer click superseded this fetch — its own render wins
+            return  # a newer click superseded this fetch — its own render wins, and this answer never reaches the cache
+        changed = api.cache_set_changed(key, results)
         # merged only now, and never in place of the others': cards still
         # being built on scroll read it, and a superseded search must not
         # take the ratings away from the one on screen
@@ -490,19 +550,25 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     def persist_filters():
         page.run_task(save_explore_filters, api, state["media_type"], state["feed"])
 
+    # set by a tab or feed tap: the saved filters, read in the background, must not replace that choice
+    filters_touched = {"value": False}
+
     def on_type_tab(e: ft.ControlEvent):
-        state["media_type"] = ["all", "film", "tv_show"][e.control.selected_index]
+        filters_touched["value"] = True
+        state["media_type"] = _TAB_TYPES[e.control.selected_index]
         feed_selector.visible = True
+        isbn_toggle.visible = state["media_type"] == BOOK
         persist_filters()
         page.run_thread(load)
 
     def on_feed_change(e: ft.ControlEvent):
+        filters_touched["value"] = True
         state["feed"] = "trending" if "trending" in e.control.selected else "popular"
         persist_filters()
         page.run_thread(load)
 
     type_tabs = ft.Tabs(
-        length=3,
+        length=len(_TAB_TYPES),
         selected_index=MEDIA_TYPE_TAB_INDEX.get(initial_media_type, 0),
         on_change=on_type_tab,
         content=ft.TabBar(
@@ -510,9 +576,23 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                 ft.Tab(label=_("All"), icon=ft.Icons.APPS),
                 ft.Tab(label=_("Films"), icon=ft.Icons.MOVIE),
                 ft.Tab(label=_("TV Shows"), icon=ft.Icons.TV),
+                ft.Tab(label=_("Books"), icon=ft.Icons.MENU_BOOK),
             ]
         ),
     )
+    isbn_entry = IsbnEntry(
+        page,
+        api,
+        on_found=lambda card: open_scanned_book(page, card),
+        on_search_title=lambda: page.run_task(search_field.focus),
+    )
+    isbn_panel = ft.Container(
+        content=isbn_entry.control(),
+        padding=ft.Padding(left=10, right=10),
+        visible=False,
+    )
+    isbn_toggle = barcode_button(page, isbn_entry, isbn_panel)
+    isbn_toggle.visible = state["media_type"] == BOOK
     feed_selector = ft.SegmentedButton(
         selected=["trending"],
         on_change=on_feed_change,
@@ -522,7 +602,8 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         ],
     )
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/explore",
         appbar=ft.AppBar(leading=home_button(page, tooltip=_("Home")), title=ft.Text(_("Explore"))),
         navigation_bar=build_navbar(page, 1),
@@ -532,7 +613,8 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                 padding=ft.Padding(left=10, right=10),
             ),
             type_tabs,
-            ft.Row([feed_selector, loading], alignment=ft.MainAxisAlignment.CENTER),
+            ft.Row([feed_selector, loading, isbn_toggle], alignment=ft.MainAxisAlignment.CENTER),
+            isbn_panel,
             empty_hint,
             grid,
         ],
@@ -544,11 +626,14 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         # avoid a flash of "All"/"Trending" before the saved filter kicks in
         if ctx_media_type is None:
             media_type, feed = await load_explore_filters(api)
+            if filters_touched["value"]:
+                return  # the reader's tap already loaded with its own filters
             if media_type not in MEDIA_TYPE_TAB_INDEX:
                 media_type = "all"
             if feed not in {"trending", "popular"}:
                 feed = "trending"
             state["media_type"] = media_type
+            isbn_toggle.visible = media_type == BOOK
             state["feed"] = feed
             type_tabs.selected_index = MEDIA_TYPE_TAB_INDEX[media_type]
             feed_selector.selected = [feed]

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:42:04.817960
-Revised: 2026/12/07 16:22:44.071774
+Revised: 2026/12/15 20:02:45.072683
 
 ApiClient exercised against a real, running renar-backend (see
 tests/integration/conftest.py) instead of a mocked transport — catches
@@ -87,12 +87,21 @@ class TestMedia:
         fetched = logged_in_client.get_media(created["id"])
         assert fetched["title"] == "Integration Test Film"
 
-    def test_create_duplicate_title_raises_409(self, logged_in_client):
-        payload = {"media_type": "film", "title": "Duplicate Film", "tmdb_id": 424242, "status": "want_to_watch"}
-        logged_in_client.create_media(payload)
-        with pytest.raises(ApiError) as exc_info:
-            logged_in_client.create_media(payload)
-        assert exc_info.value.status_code == 409
+    def test_create_duplicate_title_raises_409(self, live_backend_fake_catalog):
+        # a title id must be one the catalog gave (an unknown one is a 404), so this runs on the fake catalog
+        from api_client import ApiClient
+
+        client = ApiClient(base_url=live_backend_fake_catalog)
+        try:
+            register_and_login(client, live_backend_fake_catalog)
+            film = client.catalog_search("Pride", "film")[0]
+            payload = {"media_type": "film", "title": film["title"], "title_id": film["title_id"]}
+            client.create_media({**payload, "status": "want_to_watch"})
+            with pytest.raises(ApiError) as exc_info:
+                client.create_media({**payload, "status": "want_to_watch"})
+            assert exc_info.value.status_code == 409
+        finally:
+            client.logout()
 
     def test_update_media_changes_status(self, logged_in_client):
         created = logged_in_client.create_media({
@@ -114,8 +123,8 @@ class TestMedia:
             logged_in_client.get_media(created["id"])
         assert exc_info.value.status_code == 404
 
-    def test_get_media_by_tmdb_returns_none_when_absent(self, logged_in_client):
-        assert logged_in_client.get_media_by_tmdb("film", 999999999) is None
+    def test_get_media_by_title_returns_none_when_absent(self, logged_in_client):
+        assert logged_in_client.get_media_by_title(999999999) is None
 
 
 class TestLibraryPageCap:

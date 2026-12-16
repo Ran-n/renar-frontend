@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:53.996038
-Revised: 2026/12/09 00:54:15.697771
+Revised: 2026/12/14 01:35:07.169147
 
 In-app updates for sideloaded Android builds (no Flet controls here, so all of
 it is unit testable; the Profile tile and the startup SnackBar render what
@@ -19,8 +19,8 @@ verified file to the native ``ApkInstaller`` service and maps its answer with
 
 Only ``apk`` builds on Android ever check: Google Play policy forbids a Play
 (``aab``) install from updating itself outside Play. The Windows, Linux, macOS
-and web builds are shipped to users too, but have no in-app updater yet
-(TODO 72).
+and web builds have no in-app updater of this module. The desktop copies
+update through ``update/`` (the desktop updater, docs/design-decisions.md).
 """
 
 import enum
@@ -33,6 +33,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
+
+from api_client import new_http_client
 from app_update_download import (
     DownloadCancelled,
     Downloader,
@@ -52,8 +54,6 @@ from app_update_release import (
     signature_problem,
     usable_release,
 )
-
-from api_client import new_http_client
 
 _log = logging.getLogger(__name__)
 
@@ -230,7 +230,9 @@ class UpdateController:
         if problem:
             _log.warning("update %s for %s not offered: %s", newer["version"], self.platform_name, problem)
             newer = None
-        return self._record_release(newer, notice)
+        recorded = self._record_release(newer, notice)
+        self.cleanup()  # the check has named the newest release: the downloads of older ones go now
+        return recorded
 
     def _notice_for(self, release: dict | None) -> Notice | None:
         """The notice for a newer release that may not be offered, or None."""
@@ -391,19 +393,19 @@ class UpdateController:
         don't pile up. Does nothing until a check succeeded:
         offline, no release is known, and the verified APK waiting to be
         installed would go too."""
+        # The keep list and the deletions happen under the lock: a download started in between (start_download takes
+        # the same lock) can never have its .part listed here and deleted.
         with self._lock:
-            if not self._checked_ok:
+            if not self._checked_ok or not self._dir.is_dir():
                 return
             keep = self._files_in_use()
-        if not self._dir.is_dir():
-            return
-        for path in self._dir.iterdir():
-            if path.name in keep:
-                continue
-            try:
-                path.unlink()
-            except OSError:
-                _log.warning("could not delete old update file %s", path, exc_info=True)
+            for path in self._dir.iterdir():
+                if path.name in keep:
+                    continue
+                try:
+                    path.unlink()
+                except OSError:
+                    _log.warning("could not delete old update file %s", path, exc_info=True)
 
     def _files_in_use(self) -> set[str]:
         if self._release is None:

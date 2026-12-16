@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/12/07 17:22:54.900315
+Revised: 2026/12/13 12:59:30.323184
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -11,11 +11,15 @@ asset serving.
 
 import base64
 import logging
+import re
 import struct
 import weakref
 from enum import Enum
 from functools import cache
 from pathlib import Path
+
+from .name_contrast import SCRIM_BACKDROP, app_backdrop, readable_name_color
+from .themes import is_light_theme
 
 _log = logging.getLogger(__name__)
 
@@ -695,6 +699,13 @@ def tappable_avatar(user: dict, radius: int, api, on_tap, *, camera_badge: bool 
     return ft.GestureDetector(content=pic, on_tap=on_tap, mouse_cursor=ft.MouseCursor.CLICK)
 
 
+def header_backdrop(user: dict, api) -> str | None:
+    """The source of a profile header's background image, None when the header is plain. A name in such a header sits
+    under the scrim (see `name_color_on`), so the header and every name in it must agree on this one answer."""
+    bg_url = user.get("background")
+    return api.image_src(bg_url) if (api and bg_url) else None
+
+
 # Size reason: over the limits until BACKLOG B45 splits it.
 def profile_header_stack(user: dict, api, foreground, padding=None) -> object:
     """Profile header that renders a background image (premium flair) when present.
@@ -721,8 +732,7 @@ def profile_header_stack(user: dict, api, foreground, padding=None) -> object:
     if padding is None:
         padding = ft.Padding(top=12, bottom=4)
 
-    bg_url = user.get("background")
-    src = api.image_src(bg_url) if (api and bg_url) else None
+    src = header_backdrop(user, api)
 
     if not src:
         return ft.Container(
@@ -786,6 +796,7 @@ def profile_header_stack(user: dict, api, foreground, padding=None) -> object:
 
 
 _HALO_OFFSETS = [(-1, -1), (1, -1), (-1, 1), (1, 1)]
+_HEX_DIGITS = re.compile(r"[0-9a-fA-F]{6}")
 
 # Saturated palette accents (red, blue, teal, ...) already read as color on
 # both the light and dark theme, per premium.PALETTE's own design intent —
@@ -798,10 +809,14 @@ _LIGHTEST_LIGHTNESS = 0.9
 
 
 def needs_halo(name_color: str) -> bool:
+    """Whether text in `name_color` needs the halo. Only a #rrggbb colour is measured. A named Material colour (a
+    built-in theme's accent, such as "red300", which Midnight uses) has no hex here and is never measured: the built-in
+    accents are saturated or light-grey shades that read on the surfaces they are used on. Measuring it used to crash
+    the title screen (found while checking TODO 60)."""
     import colorsys
 
     hex_color = name_color.lstrip("#")
-    if len(hex_color) != 6:
+    if not _HEX_DIGITS.fullmatch(hex_color):
         return False
     r, g, b = (int(hex_color[i : i + 2], 16) / 255 for i in (0, 2, 4))
     _, lightness, saturation = colorsys.rgb_to_hls(r, g, b)
@@ -820,31 +835,57 @@ def _name_halo():
     )
 
 
+def name_color_on(page, color: str | None, *, on_image: bool = False) -> str | None:
+    """`color` made readable on what a name sits on under the active theme: the scrimmed header image (`on_image`) or
+    the app's surface of the active brightness. Re-run on every theme switch (see `username_controls`)."""
+    if not color:
+        return None
+    backdrop = SCRIM_BACKDROP if on_image else app_backdrop(is_light_theme(page))
+    return readable_name_color(color, backdrop)
+
+
 # Size reason: over the limits until BACKLOG B45 splits it.
 def username_controls(
-    user: dict, size: int = 13, weight=None, badge_size: int = 14, _=None, expand: bool = False
+    user: dict,
+    *,
+    page,
+    size: int = 13,
+    weight=None,
+    badge_size: int = 14,
+    _=None,
+    expand: bool = False,
+    on_image: bool = False,
 ) -> list:
     """Username text (in the user's premium name color, when set) followed by
     their badge icon(s) — splice into any Row next to other content.
 
     Pass expand=True when the row also has other content after the username
     (a badge, a date, ...) so a long username gets bounded width and ellipsis
-    instead of overflowing/overlapping that trailing content."""
+    instead of overflowing/overlapping that trailing content.
+
+    Pass on_image=True for a name inside a profile header with a background image
+    (`header_backdrop`). The chosen colour is made readable on the backdrop the name
+    sits on, and kept readable when the theme switches."""
     import flet as ft
 
     name_color = user.get("name_color")
-    controls: list = [
-        ft.Text(
-            user.get("username") or "",
-            size=size,
-            weight=weight or ft.FontWeight.W_600,
-            color=name_color,
-            style=_name_halo() if name_color and needs_halo(name_color) else None,
-            max_lines=1,
-            overflow=ft.TextOverflow.ELLIPSIS,
-            expand=expand,
-        )
-    ]
+
+    def readable(current_page) -> str | None:
+        return name_color_on(current_page, name_color, on_image=on_image)
+
+    name = ft.Text(
+        user.get("username") or "",
+        size=size,
+        weight=weight or ft.FontWeight.W_600,
+        color=readable(page),
+        style=_name_halo() if name_color and needs_halo(name_color) else None,
+        max_lines=1,
+        overflow=ft.TextOverflow.ELLIPSIS,
+        expand=expand,
+    )
+    if name_color:
+        follow_theme(page, name, readable, attr="color")
+    controls: list = [name]
     reviewer_badge = reviewer_badge_icon(user, size=badge_size, _=_)
     if reviewer_badge is not None:
         controls.append(reviewer_badge)

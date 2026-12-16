@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/12/08 18:52:52.278706
+Revised: 2026/12/14 19:12:12.095604
 
 Tests for views/auth/auth_views.py.
 
@@ -15,8 +15,9 @@ field wiring, registration-visibility loading), and register_view
 # File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 import asyncio
+import time
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
 import flet_secure_storage as fss
@@ -25,15 +26,20 @@ import pytest
 from tests_support_account import Question
 from tests_support_dialogs import add_dialogs
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, LoginChallenge
 from api_params import ProfileUpdate
+from branding.themes import THEMES
 from views.auth.auth_views import (
+    _ignore_while_busy,
     _language_selector,
     _save_draft,
     _secret_server_field,
+    back_to_login,
     complete_login,
+    forget_password,
     login_view,
     register_view,
+    secret_tap_hint,
 )
 from views.auth.confirm_code import normalized
 from views.auth.current_account import awaits_confirmation, open_confirm_email
@@ -114,6 +120,23 @@ class TestSaveDraft:
         page._auth_draft = {"username": "old"}
         _save_draft(page, "username", "new")
         assert page._auth_draft["username"] == "new"
+
+
+def _ident(text: str) -> str:
+    return text
+
+
+class TestSecretTapHint:
+    def test_one_tap_left_to_reveal_says_tap_in_the_singular(self):
+        """Regression: the countdown said '1 more taps'."""
+        assert secret_tap_hint(1, False, _ident) == "1 more tap to reveal server settings"
+
+    def test_one_tap_left_to_hide_says_tap_in_the_singular(self):
+        assert secret_tap_hint(1, True, _ident) == "1 more tap to hide server settings"
+
+    def test_several_taps_left_keep_the_plural(self):
+        assert secret_tap_hint(3, False, _ident) == "3 more taps to reveal server settings"
+        assert secret_tap_hint(2, True, _ident) == "2 more taps to hide server settings"
 
 
 class TestSecretServerField:
@@ -618,6 +641,24 @@ class TestLoginView:
         asyncio.run(self._get_login_button(view).on_click(None))
         assert "/confirm-email" in navigated
 
+    @pytest.mark.parametrize(
+        ("detail", "route"), [("code_required", "/login/code"), ("authenticator_required", "/login/authenticator")]
+    )
+    def test_do_login_challenge_opens_the_authenticator_step(self, detail, route):
+        navigated, kept = [], {}
+        page = FakePage()
+        page.navigate = navigated.append
+        page.session = SimpleNamespace(store=SimpleNamespace(set=kept.__setitem__, get=kept.get))
+        api = make_api()
+        api.login.side_effect = LoginChallenge(401, detail, "ch-1")
+        view = login_view(page, api)
+        self._get_username(view).value = "alice"
+        self._get_password(view).value = "password"
+        asyncio.run(self._get_login_button(view).on_click(None))
+        assert navigated == [route]
+        assert kept == {"login_challenge": "ch-1"}
+        assert self._get_error(view).visible is False
+
     @pytest.mark.parametrize(("typed", "email"), [("alice", ""), ("a@example.com", "a@example.com")])
     def test_a_blocked_login_takes_no_address_from_the_register_form(self, typed, email):
         page = FakePage()
@@ -673,12 +714,12 @@ class TestLoginView:
         page = FakePage()
         page.run_task = lambda fn, *a, **k: None
         api = make_api()
-        api.login.side_effect = ApiError(500, "internal error detail")
+        api.login.side_effect = ApiError(500, "The server is busy, please try again")
         view = login_view(page, api)
         self._get_username(view).value = "alice"
         self._get_password(view).value = "pw"
         asyncio.run(self._get_login_button(view).on_click(None))
-        assert "internal error detail" in self._get_error(view).value
+        assert "The server is busy, please try again" in self._get_error(view).value
 
     def test_do_login_exception_shows_unreachable_message(self, monkeypatch):
         page = FakePage()
@@ -796,25 +837,25 @@ class TestRegisterView:
         return self._get_form(view).controls[4]
 
     def _get_email(self, view) -> ft.TextField:
-        return self._get_form(view).controls[5]
-
-    def _get_password(self, view) -> ft.TextField:
         return self._get_form(view).controls[6]
 
-    def _get_invite_code(self, view) -> ft.TextField:
+    def _get_password(self, view) -> ft.TextField:
         return self._get_form(view).controls[7]
 
-    def _get_consent(self, view) -> ft.Row:
-        return self._get_form(view).controls[10]
+    def _get_invite_code(self, view) -> ft.TextField:
+        return self._get_form(view).controls[8]
 
-    def _get_error(self, view) -> ft.Text:
+    def _get_consent(self, view) -> ft.Row:
         return self._get_form(view).controls[11]
 
+    def _get_error(self, view) -> ft.Text:
+        return self._get_form(view).controls[12]
+
     def _get_register_button(self, view):
-        return self._get_form(view).controls[13].controls[0]
+        return self._get_form(view).controls[14].controls[0]
 
     def _get_back_button(self, view):
-        return self._get_form(view).controls[14]
+        return self._get_form(view).controls[15]
 
     def _tick(self, view, value: bool = True) -> None:
         checkbox = self._get_consent(view).controls[0]
@@ -942,14 +983,14 @@ class TestRegisterView:
         page = FakePage()
         page.run_task = lambda fn, *a, **k: None
         api = make_api()
-        api.register.side_effect = ApiError(400, "Username taken")
+        api.register.side_effect = ApiError(400, "Username already taken")
         view = register_view(page, api)
         self._get_username(view).value = "alice"
         self._get_email(view).value = "a@example.com"
         self._get_password(view).value = "password1"
         self._tick(view)
         asyncio.run(self._get_register_button(view).on_click(None))
-        assert "Username taken" in self._get_error(view).value
+        assert "Username already taken" in self._get_error(view).value
 
     def test_do_register_exception_shows_unreachable(self):
         page = FakePage()
@@ -1148,19 +1189,112 @@ def test_signed_out_screens_keep_clear_of_the_system_bars(build):
 
 
 class TestSignedOutViewBackground:
-    """Sign in and create account paint the Gruvbox tonal surface of the look on screen, the same on a cold start and
-    after a switch (item 41)."""
+    """Sign in and create account paint the background of the Gruvbox look on screen, the same on a cold start and
+    after a switch (items 41 and 60)."""
 
-    def _page(self, mode):
+    def _page(self, theme):
         page = FakePage()
         page.run_task = lambda fn, *a, **k: None
-        page.theme_mode = mode
+        page._renar_theme = theme
+        page.theme_mode = THEMES[theme]["mode"]
         return page
 
-    def test_login_view_paints_the_dark_tonal_surface(self):
-        view = login_view(self._page(ft.ThemeMode.DARK), make_api())
-        assert view.bgcolor == "#17130b"
+    def test_login_view_paints_the_dark_gruvbox_background(self):
+        view = login_view(self._page("gruvbox"), make_api())
+        assert view.bgcolor == THEMES["gruvbox"]["bgcolor"]
 
-    def test_register_view_paints_the_light_tonal_surface(self):
-        view = register_view(self._page(ft.ThemeMode.LIGHT), make_api())
-        assert view.bgcolor == "#fff8f4"
+    def test_register_view_paints_the_light_gruvbox_background(self):
+        view = register_view(self._page("gruvbox_light"), make_api())
+        assert view.bgcolor == THEMES["gruvbox_light"]["bgcolor"]
+
+
+class TestSignInTidying:
+    """Regressions: a failure after a right password is shown for what failed (not as
+    "cannot reach"), and leaving the sign-in flow keeps the name as typed but not the
+    password."""
+
+    def test_a_failed_sign_in_after_the_token_shows_its_own_reason(self, monkeypatch):
+        monkeypatch.setattr(fss, "SecureStorage", _MockSecureStorage)
+        page = FakePage()
+        page.run_task = lambda fn, *a, **k: None
+        api = make_api()
+        api.me.side_effect = ApiError(500, "The server is busy, please try again")
+        view = login_view(page, api)
+        form = view.controls[0].content.controls[0].content
+        form.controls[4].value = "alice"
+        form.controls[5].value = "password"
+        asyncio.run(form.controls[9].controls[0].on_click(None))
+        error = form.controls[7]
+        assert error.visible is True
+        assert error.value == "The server is busy, please try again"
+
+    def test_leaving_the_flow_keeps_the_name_and_drops_the_password(self):
+        page = FakePage()
+        navigated = []
+        page.navigate = navigated.append
+        page._auth_draft = {"username": "alice", "password": "pw"}
+        back_to_login(page)
+        assert page._auth_draft == {"username": "alice"}
+        assert navigated == ["/login"]
+
+    def test_forgetting_the_password_without_a_draft_is_harmless(self):
+        page = FakePage()
+        del page._auth_draft
+        forget_password(page)
+        assert not hasattr(page, "_auth_draft")
+
+
+def _slow_login(*_args):
+    # a real request takes time: the first tap is still in flight when the second one arrives
+    time.sleep(0.05)
+
+
+class TestDoubleSubmit:
+    def _form(self, monkeypatch, api):
+        monkeypatch.setattr(fss, "SecureStorage", _MockSecureStorage)
+        page = FakePage()
+        page.run_task = lambda fn, *a, **k: None
+        view = login_view(page, api)
+        form = view.controls[0].content.controls[0].content
+        form.controls[4].value = "alice"
+        form.controls[5].value = "password"
+        return form
+
+    def test_a_second_tap_while_the_sign_in_runs_sends_nothing(self, monkeypatch):
+        api = make_api()
+        api.login.side_effect = _slow_login
+        login = self._form(monkeypatch, api).controls[9].controls[0]
+
+        async def both():
+            await asyncio.gather(login.on_click(None), login.on_click(None))
+
+        asyncio.run(both())
+        api.login.assert_called_once()
+
+    def test_a_server_refused_before_the_sign_in_frees_the_form(self, monkeypatch):
+        refused = AsyncMock(return_value=False)
+        monkeypatch.setattr(
+            "views.auth.auth_views._secret_server_field",
+            lambda page, api: (ft.TextField(), lambda: None, refused),
+        )
+        api = make_api()
+        form = self._form(monkeypatch, api)
+        login = form.controls[9].controls[0]
+        asyncio.run(login.on_click(None))
+        refused.assert_awaited_once()
+        api.login.assert_not_called()
+        assert login.disabled is False
+        assert form.controls[4].disabled is False
+
+    def test_a_guarded_handler_is_not_called_while_its_form_is_busy(self):
+        calls = []
+
+        async def handler(e):
+            calls.append(e)
+
+        overlay = SimpleNamespace(visible=True)
+        guarded = _ignore_while_busy(handler, overlay)
+        asyncio.run(guarded("first"))
+        overlay.visible = False
+        asyncio.run(guarded("second"))
+        assert calls == ["second"]

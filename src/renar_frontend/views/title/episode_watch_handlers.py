@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.758274
-Revised: 2026/12/07 17:22:57.166774
+Revised: 2026/12/14 00:12:40.762373
 
 What the watch buttons of one episode do when pressed: mark or unmark it, undo a rewatch, rate it, log a rewatch and
 open the two history dialogs. Each handler acts on the episode the build was drawn for (`EpisodeSnapshot.here`).
@@ -14,7 +14,7 @@ from api_params import EpisodeKey, EpisodeWrite
 from i18n import tr
 from media_labels import is_future_episode
 from views.single_action import SingleAction
-from views.title.episode_gaps import open_earlier_gap, open_later_gap
+from views.title.episode_gaps import on_episode_route, open_earlier_gap, open_later_gap
 from views.title.episode_history import date_new_watch, rating_history_handler, rewatch_history_handler
 from views.title.episode_state import EpisodeSnapshot, ScreenPort
 from views.title.rating_dialog import open_rating_dialog
@@ -58,6 +58,8 @@ def _toggle_handler(screen: ScreenPort, snap: EpisodeSnapshot, saving: SingleAct
             screen.set_watch(snap.here, new_watch if now_watched else None)
             if now_watched:
                 date_new_watch(screen, snap.here)
+            if not on_episode_route(screen.page):
+                return  # the user left the episode screen: the change is saved, nothing is drawn or asked
             screen.repaint()
             if snap.here != (screen.season, screen.episode):
                 return  # no questions about an episode no longer on screen
@@ -85,6 +87,8 @@ def _undo_last_rewatch(screen: ScreenPort, snap: EpisodeSnapshot, saving: Single
 
     def on_undone():
         screen.set_watch(snap.here, {**w, "rewatch_count": (w.get("rewatch_count") or 0) - 1, "rating": None})
+        if not on_episode_route(screen.page):
+            return  # the change is saved; nothing is drawn or said on another screen
         screen.repaint()
         if holder["s"].get("rating_cleared"):
             screen.notify(_("Rating removed"))
@@ -108,6 +112,8 @@ def _rate_handler(screen: ScreenPort, snap: EpisodeSnapshot):
                     snap.here,
                     {**known, "season": snap.here.season, "episode": snap.here.episode, "rating": value},
                 )
+                if not on_episode_route(screen.page):
+                    return  # the rating is saved; nothing is drawn on another screen
                 screen.refresh_ep_ratings(snap.here)
                 snap.comments.refresh_my_rating(value)
                 screen.repaint()
@@ -128,7 +134,7 @@ def _rate_handler(screen: ScreenPort, snap: EpisodeSnapshot):
             screen.page,
             _("Rate {name}").format(name=snap.ep["name"]),
             clamp_rating((screen.state["watched_all"].get(snap.here) or {}).get("rating")),
-            save,
+            on_save=save,
         )
 
     return rate
@@ -140,6 +146,8 @@ def _rewatch_handler(screen: ScreenPort, snap: EpisodeSnapshot, saving: SingleAc
             w = screen.state["watched_all"].get(snap.here)
             w = w or {"season": snap.here.season, "episode": snap.here.episode, "rating": None}
             screen.set_watch(snap.here, {**w, "rewatch_count": (w.get("rewatch_count") or 0) + 1})
+            if not on_episode_route(screen.page):
+                return  # the rewatch is saved; nothing is drawn on another screen
             screen.repaint()
 
         saving.run(

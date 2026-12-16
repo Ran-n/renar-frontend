@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:22:13.275039
-Revised: 2026/11/30 08:44:14.896258
+Revised: 2026/12/14 01:08:18.580766
 
 Tests for views/ui.py: ended sessions, double taps, labels of icon controls.
 """
@@ -112,7 +112,7 @@ class TestExpiredSessionInThePicker:
         page, api = FakePage(), MagicMock()
         api.me.return_value = {"is_premium": True}
         expired = MagicMock(side_effect=ApiError(401, "expired"))
-        _open_picker(page, api, tmdb_alternates=expired)
+        _open_picker(page, api, alternates=expired)
         page.threads.pop(0)()
         page.threads.pop(0)()
         expired.assert_called_once_with()
@@ -122,8 +122,8 @@ class TestExpiredSessionInThePicker:
 def _open_picker(page, api, **given):
     texts = ("locked_title", "locked_text", "dialog_title", "success_text")
     required = {name: name for name in texts}
-    required |= {"preview_width": 10, "preview_height": 10, "tmdb_alternates": None}
-    required |= {"apply_tmdb": MagicMock(), "on_changed": MagicMock()}
+    required |= {"preview_width": 10, "preview_height": 10, "alternates": None}
+    required |= {"apply_alternate": MagicMock(), "on_changed": MagicMock()}
     ui.open_alternate_image_picker(page, api, **(required | given))
 
 
@@ -177,3 +177,21 @@ class TestHomeButton:
         with patch.object(mark, "set_look") as set_look:
             mark.look_changed(branding.Look.LIGHT)
         set_look.assert_not_called()
+
+
+class TestOverlayAfterASignOut:
+    def test_a_restore_that_signs_out_releases_the_overlay(self):
+        page, api = FakePage(), MagicMock()
+        api.me.return_value = {"is_premium": True}
+        restore = MagicMock(side_effect=ApiError(401, "expired"))
+        _open_picker(page, api, clear_custom=restore, restore_label="Restore")
+        page.threads.pop(0)()
+        dialog = page.show_dialog.call_args.args[0]
+        overlay = dialog.content.controls[1]
+        restore_button = dialog.content.controls[0].controls[0].controls[0]
+        restore_button.on_click(None)
+        assert overlay.visible is True
+        page.threads.pop(0)()
+        assert overlay.visible is False
+        restore.assert_called_once_with()
+        api.logout.assert_called_once_with()

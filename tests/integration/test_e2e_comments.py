@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 20:13:20.315287
-Revised: 2026/12/07 16:22:44.396721
+Revised: 2026/12/11 14:14:26.229851
 
 E2E coverage for the comment thread's post/delete/like/reply round trips,
 driving the real Flet web renderer with Playwright the same way
@@ -12,8 +12,8 @@ verification-workflow.md for why: the canvas is a Flutter surface, not real
 DOM).
 
 Unlike test_e2e_journey.py, this doesn't need a real TMDB-backed title —
-comments key on (media_type, tmdb_id-or-title), and `ApiClient.post_comment`
-already falls back to `title` when `tmdb_id` is falsy — so the media item is
+comments key on (media_type, title_id-or-title), and `ApiClient.post_comment`
+already falls back to `title` when `title_id` is falsy — so the media item is
 seeded directly via `POST /media` (offline `live_backend`/`live_web`, no
 TMDB dependency) and only the login + comment-thread interaction goes
 through the real UI.
@@ -110,7 +110,7 @@ def test_post_and_delete_own_comment(page, live_web, live_backend, api_client):
     page.mouse.click(1244, 510)  # send
     page.wait_for_timeout(1500)
 
-    posted = api_client.comments(ThreadRef(media_type="film", tmdb_id=None, title=DELETE_TITLE))
+    posted = api_client.comments(ThreadRef(media_type="film", title_id=None, title=DELETE_TITLE))
     assert len(posted) == 1, "the comment field's send button didn't create exactly one comment"
     assert posted[0]["text"] == COMMENT_TEXT
     assert posted[0]["mine"] is True
@@ -123,7 +123,7 @@ def test_post_and_delete_own_comment(page, live_web, live_backend, api_client):
         page.wait_for_timeout(1000)
         page.mouse.click(x, y)
         page.wait_for_timeout(1500)
-        return api_client.comments(ThreadRef(media_type="film", tmdb_id=None, title=DELETE_TITLE))
+        return api_client.comments(ThreadRef(media_type="film", title_id=None, title=DELETE_TITLE))
 
     assert len(comments_left_after(650, 448)) == 1, "Cancel deleted the comment"
     assert comments_left_after(724, 448) == [], "the confirmed delete didn't remove the comment"
@@ -154,7 +154,7 @@ def test_like_comment_reflects_in_backend(page, live_web, live_backend, api_clie
     page.mouse.click(1244, 510)  # send
     page.wait_for_timeout(1500)
 
-    pre_like = api_client.comments(ThreadRef(media_type="film", tmdb_id=None, title=LIKE_TITLE))
+    pre_like = api_client.comments(ThreadRef(media_type="film", title_id=None, title=LIKE_TITLE))
     assert len(pre_like) == 1, "comment post step failed — no comment found before like"
 
     # ---------- click the like pill (leftmost item in the actions row) ----------
@@ -163,7 +163,7 @@ def test_like_comment_reflects_in_backend(page, live_web, live_backend, api_clie
     page.mouse.click(83, 618)
     page.wait_for_timeout(1500)
 
-    post_like = api_client.comments(ThreadRef(media_type="film", tmdb_id=None, title=LIKE_TITLE))
+    post_like = api_client.comments(ThreadRef(media_type="film", title_id=None, title=LIKE_TITLE))
     assert len(post_like) == 1, "comment disappeared after like click"
     assert post_like[0]["likes"] == 1, f"expected likes=1 after clicking the like pill, got {post_like[0]['likes']}"
     assert post_like[0]["liked_by_me"] is True, "liked_by_me is False after clicking the like pill"
@@ -195,7 +195,7 @@ def test_reply_to_comment_reflects_in_backend(page, live_web, live_backend, api_
     page.mouse.click(1244, 510)  # send
     page.wait_for_timeout(1500)
 
-    pre_reply = api_client.comments(ThreadRef(media_type="film", tmdb_id=None, title=REPLY_TITLE))
+    pre_reply = api_client.comments(ThreadRef(media_type="film", title_id=None, title=REPLY_TITLE))
     assert len(pre_reply) == 1, "parent comment post step failed"
     parent_id = pre_reply[0]["id"]
 
@@ -214,7 +214,7 @@ def test_reply_to_comment_reflects_in_backend(page, live_web, live_backend, api_
     page.mouse.click(1244, 661)  # reply send
     page.wait_for_timeout(1500)
 
-    post_reply = api_client.comments(ThreadRef(media_type="film", tmdb_id=None, title=REPLY_TITLE))
+    post_reply = api_client.comments(ThreadRef(media_type="film", title_id=None, title=REPLY_TITLE))
     assert len(post_reply) == 1, "reply should not create a new root comment — GET /comments should still return 1 root"
     replies = post_reply[0].get("replies", [])
     assert len(replies) == 1, f"expected 1 reply nested under the root comment, got {len(replies)}"

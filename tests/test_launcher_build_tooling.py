@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/12/08 19:14:04.999564
+Revised: 2026/12/14 02:10:37.969352
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
@@ -31,7 +31,6 @@ import pytest
 
 import renar_frontend.launcher as launcher_mod
 from renar_frontend.launcher import (
-    DEFAULT_PORT,
     _boot_themes_dart,
     _clear_app_pycache,
     _clear_package_hash,
@@ -49,6 +48,7 @@ from renar_frontend.launcher import (
     _theme_splash_table,
     _verify_android_dependencies_bundled,
 )
+from renar_frontend.local_port import DEFAULT_PORT
 
 
 def _completed(stdout="", returncode=0) -> CompletedProcess:
@@ -560,7 +560,7 @@ class TestSendApkToTelegram:
 
         with (
             patch.dict("sys.modules", {"keyring": fake_keyring}),
-            pytest.raises(SystemExit, match="no .apk"),
+            pytest.raises(SystemExit, match="build with --split first"),
         ):
             _send_apk_to_telegram(None)
 
@@ -568,8 +568,9 @@ class TestSendApkToTelegram:
         monkeypatch.chdir(tmp_path)
         apk_dir = tmp_path / "build" / "apk"
         apk_dir.mkdir(parents=True)
-        apk = apk_dir / "app-arm64-v8a.apk"
+        apk = apk_dir / "renar-1.0.0-arm64-v8a.apk"
         apk.write_bytes(b"x")
+        (tmp_path / "pyproject.toml").write_bytes(b'[project]\nversion = "1.0.0"\n')
 
         fake_keyring = MagicMock()
         fake_keyring.get_password = MagicMock(return_value="token")
@@ -587,7 +588,7 @@ class TestSendApkToTelegram:
         monkeypatch.chdir(tmp_path)
         apk_dir = tmp_path / "build" / "apk"
         apk_dir.mkdir(parents=True)
-        apk = apk_dir / "app-arm64-v8a.apk"
+        apk = apk_dir / "renar-1.0.0-arm64-v8a.apk"
         apk.write_bytes(b"fake apk data")
         (tmp_path / "pyproject.toml").write_bytes(b'[project]\nversion = "1.0.0"\n')
 
@@ -607,7 +608,7 @@ class TestSendApkToTelegram:
         monkeypatch.chdir(tmp_path)
         apk_dir = tmp_path / "build" / "apk"
         apk_dir.mkdir(parents=True)
-        apk = apk_dir / "app-arm64-v8a.apk"
+        apk = apk_dir / "renar-1.0.0-arm64-v8a.apk"
         apk.write_bytes(b"fake apk data")
         (tmp_path / "pyproject.toml").write_bytes(b'[project]\nversion = "1.0.0"\n')
 
@@ -660,6 +661,7 @@ class TestBuild:
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
             "_stamp_licenses": stamp_licenses,
+            "_stale_flutter_lock": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -670,6 +672,7 @@ class TestBuild:
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "_refuse_output_with_user_name": MagicMock(),
+            "_name_outputs": MagicMock(),
             "_use_neutral_temp": MagicMock(),
             "_send_apk_to_telegram": MagicMock(),
             "load_dotenv": MagicMock(),
@@ -734,6 +737,14 @@ class TestBuild:
         assert mocks["_stamp_licenses"].call_count == 2
         assert mocks["_run_flet_build"].call_count == 2
 
+    @pytest.mark.parametrize("flag", ["--help", "-h"])
+    def test_help_builds_nothing_and_stamps_nothing(self, monkeypatch, flag):
+        mocks = self._run_build_mocked(monkeypatch, argv=["build", flag])
+        mocks["_run_flet_build"].assert_called_once()
+        assert sys.argv == ["flet", "build", flag]
+        for step in ("_stamp_licenses", "_stale_flutter_lock", "_stamp_api_url", "_stamp_build_channel"):
+            mocks[step].assert_not_called()
+
     def test_no_second_pass_when_the_first_stamp_already_has_the_flutter_list(self, monkeypatch):
         mocks = self._run_build_mocked(monkeypatch, argv=["build", "apk"], licenses_results=[True])
         assert mocks["_stamp_licenses"].call_count == 1
@@ -752,6 +763,7 @@ class TestBuild:
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
             "_stamp_licenses": MagicMock(return_value=False),
+            "_stale_flutter_lock": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -762,6 +774,7 @@ class TestBuild:
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "_refuse_output_with_user_name": MagicMock(),
+            "_name_outputs": MagicMock(),
             "_use_neutral_temp": MagicMock(),
             "load_dotenv": MagicMock(),
         }
@@ -789,6 +802,7 @@ class TestBuild:
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
             "_stamp_licenses": MagicMock(return_value=False),
+            "_stale_flutter_lock": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -799,6 +813,7 @@ class TestBuild:
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "_refuse_output_with_user_name": MagicMock(),
+            "_name_outputs": MagicMock(),
             "_use_neutral_temp": MagicMock(),
             "load_dotenv": MagicMock(),
         }
@@ -816,7 +831,7 @@ class TestBuild:
                 p.stop()
 
     def test_tg_flag_calls_send_apk(self, monkeypatch):
-        monkeypatch.setattr(sys, "argv", ["build", "apk", "--tg", "look ma a message"])
+        monkeypatch.setattr(sys, "argv", ["build", "apk", "--split", "--tg", "look ma a message"])
         monkeypatch.setenv("PYTHONUTF8", "1")
 
         send_mock = MagicMock()
@@ -826,6 +841,7 @@ class TestBuild:
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
             "_stamp_licenses": MagicMock(return_value=False),
+            "_stale_flutter_lock": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -836,8 +852,10 @@ class TestBuild:
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "_refuse_output_with_user_name": MagicMock(),
+            "_name_outputs": MagicMock(),
             "_use_neutral_temp": MagicMock(),
             "_send_apk_to_telegram": send_mock,
+            "_clear_telegram_apk": MagicMock(),
             "load_dotenv": MagicMock(),
         }
 
@@ -869,6 +887,7 @@ class TestBuild:
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
             "_stamp_licenses": MagicMock(return_value=False),
+            "_stale_flutter_lock": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -879,6 +898,7 @@ class TestBuild:
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "_refuse_output_with_user_name": MagicMock(),
+            "_name_outputs": MagicMock(),
             "_use_neutral_temp": MagicMock(),
             "load_dotenv": MagicMock(),
         }
@@ -912,6 +932,7 @@ class TestBuild:
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
             "_stamp_licenses": MagicMock(return_value=False),
+            "_stale_flutter_lock": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -922,6 +943,7 @@ class TestBuild:
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "_refuse_output_with_user_name": MagicMock(),
+            "_name_outputs": MagicMock(),
             "_use_neutral_temp": MagicMock(),
             "load_dotenv": MagicMock(),
         }
@@ -953,6 +975,7 @@ class TestBuild:
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
             "_stamp_licenses": MagicMock(return_value=False),
+            "_stale_flutter_lock": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -963,6 +986,7 @@ class TestBuild:
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": original_verify,
             "_refuse_output_with_user_name": MagicMock(),
+            "_name_outputs": MagicMock(),
             "_use_neutral_temp": MagicMock(),
             "load_dotenv": MagicMock(),
         }
@@ -1019,15 +1043,38 @@ class TestBootScreenStamp:
 
     def test_the_signed_out_looks_are_the_sign_in_screens(self):
         from renar_frontend.branding.boot_look import signed_out_boot_looks
+        from renar_frontend.branding.system_splash import builtin_style_name
+        from renar_frontend.branding.themes import DEFAULT_THEME, SIGNED_OUT_LIGHT_THEME
 
         text = _boot_themes_dart()
         looks = signed_out_boot_looks()
+        themes = {True: SIGNED_OUT_LIGHT_THEME, False: DEFAULT_THEME}
         for const, is_light in (("kSignedOutLight", True), ("kSignedOutDark", False)):
             bg, accent = looks[is_light]
+            style = builtin_style_name(themes[is_light])
             assert (
                 f"const BootThemeSplash {const} = BootThemeSplash(isLight: {str(is_light).lower()}, "
-                f"bg: 0xFF{bg[1:].upper()}, accent: 0xFF{accent[1:].upper()});"
+                f"bg: 0xFF{bg[1:].upper()}, accent: 0xFF{accent[1:].upper()}, style: '{style}');"
             ) in text
+
+    def test_every_look_names_its_native_splash_style(self):
+        # TODO 60 (b): the boot screen names the look's style to the native side, which paints the status bar with it.
+        from renar_frontend.branding.system_splash import builtin_style_name
+        from renar_frontend.branding.themes import THEMES
+
+        text = _boot_themes_dart()
+        for name in THEMES:
+            assert f"'{name}': BootThemeSplash(" in text
+            assert f"style: '{builtin_style_name(name)}')," in text, name
+
+    def test_a_custom_theme_names_the_nearest_builtin_style_per_brightness(self):
+        from renar_frontend.branding.system_splash import custom_style_name
+
+        text = _boot_themes_dart()
+        light = custom_style_name({"mode": "light"})
+        dark = custom_style_name({"mode": "dark"})
+        assert f"const String kCustomSplashStyleLight = '{light}';" in text
+        assert f"const String kCustomSplashStyleDark = '{dark}';" in text
 
     def test_the_fallback_backgrounds_are_the_material_defaults(self):
         text = _boot_themes_dart()
@@ -1277,6 +1324,7 @@ class TestPublish:
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
             "_stamp_licenses": MagicMock(return_value=False),
+            "_stale_flutter_lock": MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -1287,8 +1335,10 @@ class TestPublish:
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "_refuse_output_with_user_name": MagicMock(),
+            "_name_outputs": MagicMock(),
             "_use_neutral_temp": MagicMock(),
             "_send_apk_to_telegram": MagicMock(),
+            "_clear_telegram_apk": MagicMock(),
             "_publish_apks": MagicMock(),
             "load_dotenv": MagicMock(),
         }
@@ -1416,7 +1466,7 @@ def _fake_apks(tmp_path) -> Path:
     apk_dir = tmp_path / "build" / "apk"
     apk_dir.mkdir(parents=True)
     for abi in ("arm64-v8a", "armeabi-v7a", "x86_64"):
-        (apk_dir / f"renar-frontend-{abi}.apk").write_bytes(b"PK\x03\x04" + abi.encode())
+        (apk_dir / f"renar-0.23.0-{abi}.apk").write_bytes(b"PK\x03\x04" + abi.encode())
     (apk_dir / "renar-frontend.apk").write_bytes(b"PK\x03\x04universal")
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.23.0"\n', encoding="utf-8")
     return apk_dir
@@ -1449,7 +1499,7 @@ class TestPublishApks:
         bodies = [body for _, _, body in seen]
         for abi, body in zip(("arm64-v8a", "armeabi-v7a", "x86_64"), bodies, strict=True):
             assert f"android-{abi}".encode() in body
-            assert f"renar-frontend-{abi}.apk".encode() in body
+            assert f"renar-0.23.0-{abi}.apk".encode() in body
             assert b"0.23.0" in body and b"fixed it" in body
         assert not any(b"universal" in body for body in bodies)
         assert "published android-arm64-v8a 0.23.0" in caplog.text
@@ -1543,7 +1593,7 @@ class TestPublishApks:
         message = str(exc.value)
         assert (
             f"--publish: Cloudflare Access blocked the upload to api.renar.app (HTTP {status}); "
-            "store the service token in the keyring (see README Build)"
+            "store the service token in the keyring (see README, Mobile)"
         ) in message
         assert "<html>" not in message
         assert "Already published: android-arm64-v8a." in message
@@ -1577,7 +1627,7 @@ class TestPublishApks:
 
         monkeypatch.chdir(tmp_path)
         apk_dir = _fake_apks(tmp_path)
-        (apk_dir / "renar-frontend-x86_64.apk").unlink()
+        (apk_dir / "renar-0.23.0-x86_64.apk").unlink()
         with pytest.raises(SystemExit, match="no x86_64 APK"):
             launcher_mod._publish_apks(None, _TARGET, client=self._client(lambda r: httpx.Response(201)))
 
@@ -1589,17 +1639,24 @@ class TestBuildChannel:
         monkeypatch.setattr(launcher_mod, "_BUILD_CHANNEL_STAMP", src / "_build_channel.py")
         monkeypatch.setattr(launcher_mod, "_build_identifier", lambda: "1a2b3c4")
         launcher_mod._stamp_build_channel("apk")
-        assert (src / "_build_channel.py").read_text(encoding="utf-8") == 'channel = "apk"\nbuild = "1a2b3c4"\n'
+        assert (src / "_build_channel.py").read_text(
+            encoding="utf-8"
+        ) == 'channel = "apk"\ntarget = ""\nbuild = "1a2b3c4"\n'
         launcher_mod._stamp_build_channel("aab")
-        assert (src / "_build_channel.py").read_text(encoding="utf-8") == 'channel = "aab"\nbuild = "1a2b3c4"\n'
+        assert (src / "_build_channel.py").read_text(
+            encoding="utf-8"
+        ) == 'channel = "aab"\ntarget = ""\nbuild = "1a2b3c4"\n'
 
     def test_stamp_build_channel_records_unknown_target_and_build(self, tmp_path, monkeypatch):
         src = tmp_path / "renar_frontend"
         src.mkdir()
         monkeypatch.setattr(launcher_mod, "_BUILD_CHANNEL_STAMP", src / "_build_channel.py")
         monkeypatch.setattr(launcher_mod, "_build_identifier", lambda: "unknown")
+        monkeypatch.setattr(launcher_mod, "target_for_build", lambda _flet, _machine: "")
         launcher_mod._stamp_build_channel(None)
-        assert (src / "_build_channel.py").read_text(encoding="utf-8") == 'channel = "unknown"\nbuild = "unknown"\n'
+        assert (src / "_build_channel.py").read_text(
+            encoding="utf-8"
+        ) == 'channel = "unknown"\ntarget = ""\nbuild = "unknown"\n'
 
     def test_build_identifier_reads_the_stamped_commit(self, tmp_path, monkeypatch):
         from renar_frontend import api_client
@@ -1653,7 +1710,8 @@ class TestNothingFailsSilently:
 
     def test_the_telegram_note_is_text_not_markup(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
-        apk = tmp_path / "build" / "apk" / "app-arm64-v8a-release.apk"
+        (tmp_path / "pyproject.toml").write_bytes(b'[project]\nversion = "1.0.0"\n')
+        apk = tmp_path / "build" / "apk" / "renar-1.0.0-arm64-v8a.apk"
         apk.parent.mkdir(parents=True)
         apk.write_bytes(b"apk")
         keyring = MagicMock()
@@ -1753,7 +1811,8 @@ class TestBuildStampsLicensesAroundTheFletPass:
     """The Flutter list needs pubspec.lock, which only the first flet pass writes: a
     build without a lock yet packs one more pass, so the app carries its Flutter notices."""
 
-    def _run(self, monkeypatch, stamp_results):
+    def _run(self, monkeypatch, stamp_results, stale_lock=None):
+        """``stale_lock`` stands in for the stale-lock check (by default: the lock is fresh)."""
         monkeypatch.setattr(sys, "argv", ["build", "apk"])
         monkeypatch.setenv("PYTHONUTF8", "1")
         flet_pass = MagicMock()
@@ -1764,6 +1823,7 @@ class TestBuildStampsLicensesAroundTheFletPass:
             "_stamp_api_url": MagicMock(),
             "_stamp_build_channel": MagicMock(),
             "_stamp_licenses": stamp,
+            "_stale_flutter_lock": stale_lock or MagicMock(return_value=False),
             "_clear_stale_flutter_template": MagicMock(),
             "_clear_package_hash": MagicMock(),
             "_stage_flutter_extensions": MagicMock(),
@@ -1774,6 +1834,7 @@ class TestBuildStampsLicensesAroundTheFletPass:
             "_patch_android_signing_config": MagicMock(return_value=False),
             "_verify_android_dependencies_bundled": MagicMock(),
             "_refuse_output_with_user_name": MagicMock(),
+            "_name_outputs": MagicMock(),
             "_use_neutral_temp": MagicMock(),
             "load_dotenv": MagicMock(),
         }
@@ -1798,6 +1859,11 @@ class TestBuildStampsLicensesAroundTheFletPass:
         stamp, flet_pass = self._run(monkeypatch, stamp_results=[False, True])
         assert stamp.call_count == 2
         assert flet_pass.call_count == 2
+
+    def test_a_stale_lock_skips_the_first_stamp_and_the_one_after_the_pass_counts(self, monkeypatch):
+        stamp, flet_pass = self._run(monkeypatch, stamp_results=[True], stale_lock=MagicMock(return_value=True))
+        assert stamp.call_count == 1  # only after the first pass, from the fresh lock
+        assert flet_pass.call_count == 2  # and the app is packed again with it
 
 
 class TestBuildIdentifier:
@@ -1826,3 +1892,32 @@ class TestBuildIdentifier:
         ):
             assert launcher_mod._build_identifier() == "unknown"
         assert any(record.exc_info for record in caplog.records)
+
+
+class TestDesktopOnlyBlake3:
+    """blake3 is bundled into the desktop builds only: flet_cli reads each target's own dependency list."""
+
+    @staticmethod
+    def _project() -> dict:
+        with (Path(__file__).resolve().parents[1] / "pyproject.toml").open("rb") as handle:
+            return tomllib.load(handle)
+
+    @pytest.mark.parametrize("platform", ["windows", "macos", "linux"])
+    def test_each_desktop_target_lists_blake3(self, platform):
+        assert self._project()["tool"]["flet"][platform]["dependencies"] == ["blake3>=1.0.11"]
+
+    def test_blake3_is_not_in_the_shared_dependencies(self):
+        shared = self._project()["project"]["dependencies"]
+        assert not [dep for dep in shared if dep.lower().startswith("blake3")]
+
+    @pytest.mark.parametrize("platform", ["android", "ios", "web"])
+    def test_mobile_and_web_targets_list_no_extra_dependencies(self, platform):
+        assert "dependencies" not in self._project()["tool"]["flet"].get(platform, {})
+
+    @pytest.mark.parametrize(("platform", "expected"), [("windows", True), ("android", False)])
+    def test_flet_cli_installs_blake3_only_for_the_target_being_built(self, platform, expected):
+        from flet_cli.utils.project_dependencies import get_project_dependencies
+
+        listed = self._project()["tool"]["flet"].get(platform, {}).get("dependencies")
+        installed = get_project_dependencies(listed) or []
+        assert any(dep.startswith("blake3") for dep in installed) is expected

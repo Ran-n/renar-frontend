@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/12/09 00:59:19.783099
+Revised: 2026/12/14 00:12:39.017595
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -21,7 +21,9 @@ from dataclasses import dataclass
 
 import flet as ft
 
+from api_client import log_api_failure
 from branding import animated_logo
+from branding.text_colors import text_error
 from flet_thread_safety import wait_for
 from i18n import tr
 
@@ -362,7 +364,7 @@ def _build_row(row_builder, item: dict, page: ft.Page) -> ft.Control:
 def _row_error_tile(page: ft.Page) -> ft.Control:
     _ = tr(page)
     return ft.Container(
-        ft.Text(_("This item couldn't be shown"), size=12, color=ft.Colors.ERROR, text_align=ft.TextAlign.CENTER),
+        ft.Text(_("This item couldn't be shown"), size=12, color=text_error(), text_align=ft.TextAlign.CENTER),
         alignment=ft.Alignment.CENTER,
         padding=ft.Padding.symmetric(vertical=8),
     )
@@ -581,7 +583,7 @@ class _ChunkedFill:
         try:
             fetched = self._opt.load_more()
         except Exception:
-            _log.warning("load_more failed — will retry on a later scroll", exc_info=True)
+            log_api_failure(_log, "load_more failed — will retry on a later scroll")
             fetched = None
             failed = True
         if fetched:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 22:00:00.000000
-Revised: 2026/12/08 21:13:56.070007
+Revised: 2026/12/13 22:29:29.869855
 
 What a downloaded update is judged to be: damaged when its size or SHA-256
 differs from the release, unsigned when the bytes are the release's but no
@@ -15,11 +15,11 @@ import threading
 
 import httpx
 import pytest
-from app_update_download import Downloader, DownloadSetup
-from app_update_release import Verdict, file_problem, file_verdict
 from tests_support_signing import signature_fields
 from tests_support_update import APK, FakeApi, make, release, run_download
 
+from app_update_download import Downloader, DownloadSetup
+from app_update_release import Verdict, file_problem, file_verdict
 from renar_frontend.app_update import DownloadResult, State
 
 OTHER = b"some other build's bytes " * 500

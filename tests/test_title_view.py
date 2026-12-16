@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:10:31.365310
-Revised: 2026/12/09 01:01:42.691258
+Revised: 2026/12/15 18:48:27.120646
 
 Unit tests for views/title/title_view.py — covers view construction (route,
 appbar, fav_button visibility), load() API wiring for both tracked and untracked
@@ -25,7 +25,7 @@ from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from api_params import WatchPlaceKey
-from views.title.title_view import load_activity_tab, save_activity_tab, title_view
+from views.title.title_view import _run_fetches, load_activity_tab, save_activity_tab, title_view
 
 
 def _make_store(data: dict | None = None):
@@ -51,6 +51,7 @@ def fake_page(title_ctx: dict | None = None) -> _Page:
     store_data["title_episode_return"] = None
 
     page = _Page()
+    page.route = "/title"
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
     page.update = MagicMock()
@@ -73,7 +74,7 @@ def make_film_item(**overrides) -> dict:
         "rating": None,
         "episodes_watched": 0,
         "total_episodes": None,
-        "tmdb_id": 101,
+        "title_id": 101,
         "poster_url": None,
         "backdrop_url": None,
         "year": 2023,
@@ -95,7 +96,7 @@ def make_show_item(**overrides) -> dict:
         "rating": None,
         "episodes_watched": 3,
         "total_episodes": 10,
-        "tmdb_id": 202,
+        "title_id": 202,
         "poster_url": None,
         "backdrop_url": None,
         "year": 2022,
@@ -155,30 +156,30 @@ def make_api() -> MagicMock:
     api.reviews.return_value = []
     api.title_ratings.return_value = {"average": None, "count": 0}
     api.me.return_value = {"can_review": False}
-    api.tmdb_credits.return_value = {"cast": [], "directors": [], "director_role": "Directed by"}
+    api.catalog_credits.return_value = {"cast": [], "directors": [], "director_role": "Directed by"}
     api.list_episodes.return_value = {"watched": [], "rewatch_count": 0, "episode_avg": None, "combined_score": None}
     return api
 
 
-def build_film_view(*, item_id: int = 42, tmdb_id: int = 101) -> tuple:
+def build_film_view(*, item_id: int = 42, title_id: int = 101) -> tuple:
     ctx = {"item_id": item_id, "back": "/library"}
     page = fake_page(ctx)
     api = make_api()
-    api.get_media.return_value = make_film_item(id=item_id, tmdb_id=tmdb_id)
-    api.tmdb_details.return_value = make_film_details()
+    api.get_media.return_value = make_film_item(id=item_id, title_id=title_id)
+    api.catalog_details.return_value = make_film_details()
     view = title_view(page, api)
     return view, page, api
 
 
-def build_show_view(*, item_id: int = 43, tmdb_id: int = 202) -> tuple:
+def build_show_view(*, item_id: int = 43, title_id: int = 202) -> tuple:
     ctx = {"item_id": item_id, "back": "/library"}
     page = fake_page(ctx)
     api = make_api()
-    item = make_show_item(id=item_id, tmdb_id=tmdb_id)
+    item = make_show_item(id=item_id, title_id=title_id)
     api.get_media.return_value = item
     api.update_media.return_value = item
-    api.tmdb_details.return_value = make_show_details()
-    api.tmdb_season.return_value = [
+    api.catalog_details.return_value = make_show_details()
+    api.catalog_season.return_value = [
         {
             "season": 1,
             "episode": 1,
@@ -194,10 +195,10 @@ def build_show_view(*, item_id: int = 43, tmdb_id: int = 202) -> tuple:
     return view, page, api
 
 
-def build_catalog_view(*, tmdb_id: int = 303, media_type: str = "film") -> tuple:
+def build_catalog_view(*, title_id: int = 303, media_type: str = "film") -> tuple:
     ctx = {
         "catalog": {
-            "tmdb_id": tmdb_id,
+            "title_id": title_id,
             "title": "Catalog Film",
             "year": 2024,
             "poster_url": None,
@@ -208,8 +209,8 @@ def build_catalog_view(*, tmdb_id: int = 303, media_type: str = "film") -> tuple
     }
     page = fake_page(ctx)
     api = make_api()
-    api.get_media_by_tmdb.return_value = None
-    api.tmdb_details.return_value = make_film_details()
+    api.get_media_by_title.return_value = None
+    api.catalog_details.return_value = make_film_details()
     view = title_view(page, api)
     return view, page, api
 
@@ -264,7 +265,7 @@ class TestTitleViewFavButton:
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item(is_favorite=True)
-        api.tmdb_details.return_value = make_film_details()
+        api.catalog_details.return_value = make_film_details()
         api.update_media.return_value = make_film_item(is_favorite=True)
         view = title_view(page, api)
         assert _fav_button(view).icon == ft.Icons.FAVORITE
@@ -274,7 +275,7 @@ class TestTitleViewFavButton:
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item(is_favorite=True)
-        api.tmdb_details.return_value = make_film_details()
+        api.catalog_details.return_value = make_film_details()
         api.update_media.return_value = make_film_item(is_favorite=True)
         view = title_view(page, api)
         assert _fav_button(view).icon_color == ft.Colors.ERROR
@@ -290,16 +291,16 @@ class TestTitleViewLoad:
         api.get_media.assert_called_once_with(99)
 
     def test_calls_title_ratings_after_load(self):
-        _, _, api = build_film_view(item_id=42, tmdb_id=101)
+        _, _, api = build_film_view(item_id=42, title_id=101)
         api.title_ratings.assert_called_once()
 
-    def test_calls_tmdb_details_when_tmdb_id_present(self):
-        _, _, api = build_film_view(tmdb_id=101)
-        api.tmdb_details.assert_called_once()
+    def test_calls_catalog_details_when_catalog_id_present(self):
+        _, _, api = build_film_view(title_id=101)
+        api.catalog_details.assert_called_once()
 
-    def test_calls_tmdb_credits_when_tmdb_id_present(self):
-        _, _, api = build_film_view(tmdb_id=101)
-        api.tmdb_credits.assert_called_once()
+    def test_calls_catalog_credits_when_catalog_id_present(self):
+        _, _, api = build_film_view(title_id=101)
+        api.catalog_credits.assert_called_once()
 
     def test_calls_me_for_can_review(self):
         _, _, api = build_film_view()
@@ -312,7 +313,9 @@ class TestTitleViewLoad:
         api.get_media.side_effect = Exception("network error")
         view = title_view(page, api)
         body = _body(view)
-        assert any(isinstance(c, ft.Text) and c.color == ft.Colors.ERROR for c in body.controls)
+        error_line = next(c for c in body.controls if isinstance(c, ft.Column))
+        assert any(isinstance(t, ft.Text) and t.color == ft.Colors.ERROR for t in error_line.controls)
+        assert any(isinstance(b, ft.OutlinedButton) for b in error_line.controls)  # "Try again"
 
     def test_get_media_401_calls_api_logout_and_run_task(self):
         ctx = {"item_id": 42, "back": "/library"}
@@ -327,9 +330,9 @@ class TestTitleViewLoad:
         _, _, api = build_catalog_view()
         api.get_media.assert_not_called()
 
-    def test_catalog_only_calls_get_media_by_tmdb_to_check_library(self):
-        _, _, api = build_catalog_view(tmdb_id=303)
-        api.get_media_by_tmdb.assert_called_once()
+    def test_catalog_only_calls_get_media_by_catalog_to_check_library(self):
+        _, _, api = build_catalog_view(title_id=303)
+        api.get_media_by_title.assert_called_once()
 
     def test_list_episodes_called_for_tracked_film(self):
         _, _, api = build_film_view()
@@ -384,11 +387,23 @@ class TestTitleViewBodyStructure:
 
 
 class TestTitleViewFavoriteToggle:
+    def test_a_second_favourite_tap_while_the_first_is_on_its_way_is_refused(self):
+        view, _, api = build_film_view()
+        btn = _fav_button(view)
+
+        def patched(item_id, payload):
+            btn.on_click(SimpleNamespace(control=btn))  # the second tap, before the first answer
+            return make_film_item(id=42, title_id=101, is_favorite=True)
+
+        api.update_media.side_effect = patched
+        btn.on_click(SimpleNamespace(control=btn))
+        assert api.update_media.call_count == 1
+
     def test_clicking_fav_button_calls_update_media_with_is_favorite_true(self):
         view, _, api = build_film_view()
         api.update_media.return_value = make_film_item(is_favorite=True)
-        api.tmdb_details.return_value = make_film_details()
-        _fav_button(view).on_click(None)
+        api.catalog_details.return_value = make_film_details()
+        _fav_button(view).on_click(SimpleNamespace(control=_fav_button(view)))
         api.update_media.assert_called_once_with(42, {"is_favorite": True})
 
     def test_clicking_fav_button_on_favorited_item_clears_it(self):
@@ -396,16 +411,16 @@ class TestTitleViewFavoriteToggle:
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item(is_favorite=True)
-        api.tmdb_details.return_value = make_film_details()
+        api.catalog_details.return_value = make_film_details()
         api.update_media.return_value = make_film_item(is_favorite=False)
         view = title_view(page, api)
-        _fav_button(view).on_click(None)
+        _fav_button(view).on_click(SimpleNamespace(control=_fav_button(view)))
         api.update_media.assert_called_once_with(42, {"is_favorite": False})
 
     def test_update_media_error_does_not_crash(self):
         view, _, api = build_film_view()
         api.update_media.side_effect = ApiError(500, "server error")
-        _fav_button(view).on_click(None)
+        _fav_button(view).on_click(SimpleNamespace(control=_fav_button(view)))
         api.update_media.assert_called_once()
 
 
@@ -466,7 +481,7 @@ class TestTitleViewCatalogAdd:
     def test_clicking_add_button_calls_create_media(self):
         ctx = {
             "catalog": {
-                "tmdb_id": 303,
+                "title_id": 303,
                 "title": "Catalog Film",
                 "year": 2024,
                 "poster_url": None,
@@ -477,9 +492,9 @@ class TestTitleViewCatalogAdd:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.get_media_by_tmdb.return_value = None
-        api.tmdb_details.return_value = make_film_details()
-        new_item = make_film_item(id=50, tmdb_id=303, status="want_to_watch")
+        api.get_media_by_title.return_value = None
+        api.catalog_details.return_value = make_film_details()
+        new_item = make_film_item(id=50, title_id=303, status="want_to_watch")
         api.create_media.return_value = new_item
         view = title_view(page, api)
         body = _body(view)
@@ -505,9 +520,9 @@ class TestTitleViewCatalogAdd:
 
 
 class TestTitleViewTrackedShowEpisodes:
-    def test_show_view_calls_tmdb_season_for_default_season(self):
-        _, _, api = build_show_view(tmdb_id=202)
-        api.tmdb_season.assert_called()
+    def test_show_view_calls_catalog_season_for_default_season(self):
+        _, _, api = build_show_view(title_id=202)
+        api.catalog_season.assert_called()
 
     def test_show_view_calls_list_episodes_for_season_render(self):
         _, _, api = build_show_view()
@@ -538,7 +553,7 @@ class TestTitleViewSummaryText:
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item()
-        api.tmdb_details.return_value = make_film_details()
+        api.catalog_details.return_value = make_film_details()
         api.list_episodes.return_value = {
             "watched": [],
             "rewatch_count": 2,
@@ -560,7 +575,7 @@ class TestTitleViewRatingsBadges:
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item()
-        api.tmdb_details.return_value = make_film_details()
+        api.catalog_details.return_value = make_film_details()
         api.title_ratings.return_value = {"average": 82, "count": 25}
         view = title_view(page, api)
         assert isinstance(view, ft.View)
@@ -570,7 +585,7 @@ class TestTitleViewRatingsBadges:
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item()
-        api.tmdb_details.return_value = make_film_details(vote_average=7.5, vote_count=1000)
+        api.catalog_details.return_value = make_film_details(vote_average=7.5, vote_count=1000)
         view = title_view(page, api)
         assert isinstance(view, ft.View)
 
@@ -579,7 +594,7 @@ class TestTitleViewRatingsBadges:
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item()
-        api.tmdb_details.return_value = make_film_details(vote_average=7.5, vote_count=1000)
+        api.catalog_details.return_value = make_film_details(vote_average=7.5, vote_count=1000)
         api.title_ratings.return_value = {"average": 82, "count": 25}
         view = title_view(page, api)
         assert isinstance(view, ft.View)
@@ -603,7 +618,7 @@ class TestTitleViewReturningFromEpisode:
     def test_return_state_mismatch_is_ignored(self):
         store_data = {
             "title_ctx": {"item_id": 42, "back": "/library"},
-            "title_episode_return": {"item_id": 99, "tmdb_id": None, "season": 1, "scroll": 0.0},
+            "title_episode_return": {"item_id": 99, "title_id": None, "season": 1, "scroll": 0.0},
         }
         page = _Page()
         page._renar_lang = "en"
@@ -617,14 +632,14 @@ class TestTitleViewReturningFromEpisode:
         page.session = SimpleNamespace(store=_make_store(store_data))
         api = make_api()
         api.get_media.return_value = make_film_item()
-        api.tmdb_details.return_value = make_film_details()
+        api.catalog_details.return_value = make_film_details()
         view = title_view(page, api)
         assert isinstance(view, ft.View)
 
     def test_return_state_match_restores_context(self):
         store_data = {
             "title_ctx": {"item_id": 42, "back": "/library"},
-            "title_episode_return": {"item_id": 42, "tmdb_id": 101, "season": 2, "scroll": 0.0},
+            "title_episode_return": {"item_id": 42, "title_id": 101, "season": 2, "scroll": 0.0},
         }
         page = _Page()
         page._renar_lang = "en"
@@ -637,8 +652,8 @@ class TestTitleViewReturningFromEpisode:
         page.views = []
         page.session = SimpleNamespace(store=_make_store(store_data))
         api = make_api()
-        api.get_media.return_value = make_film_item(tmdb_id=101)
-        api.tmdb_details.return_value = make_film_details()
+        api.get_media.return_value = make_film_item(title_id=101)
+        api.catalog_details.return_value = make_film_details()
         view = title_view(page, api)
         assert isinstance(view, ft.View)
 
@@ -671,9 +686,9 @@ def build_completed_film() -> tuple:
     ctx = {"item_id": 42, "back": "/library"}
     page = fake_page(ctx)
     api = make_api()
-    api.get_media.return_value = make_film_item(id=42, tmdb_id=101, status="completed")
+    api.get_media.return_value = make_film_item(id=42, title_id=101, status="completed")
     api.update_media.return_value = make_film_item(id=42, status="completed")
-    api.tmdb_details.return_value = make_film_details()
+    api.catalog_details.return_value = make_film_details()
     api.list_episodes.return_value = {"watched": [], "rewatch_count": 0, "episode_avg": None, "combined_score": None}
     view = title_view(page, api)
     return view, page, api
@@ -684,9 +699,9 @@ def build_rewatched_film(rewatch_count=1) -> tuple:
     ctx = {"item_id": 42, "back": "/library"}
     page = fake_page(ctx)
     api = make_api()
-    api.get_media.return_value = make_film_item(id=42, tmdb_id=101, status="completed")
+    api.get_media.return_value = make_film_item(id=42, title_id=101, status="completed")
     api.update_media.return_value = make_film_item(id=42, status="completed")
-    api.tmdb_details.return_value = make_film_details()
+    api.catalog_details.return_value = make_film_details()
     api.list_episodes.return_value = {
         "watched": [],
         "rewatch_count": rewatch_count,
@@ -722,12 +737,24 @@ class TestTitleViewTrackingToolbar:
         grade_btn.on_click(None)
         page.show_dialog.assert_called_once()
 
+    def test_a_second_rewatch_tap_while_the_first_is_on_its_way_is_refused(self):
+        view, _, api = build_completed_film()
+        rewatch_btn = self._action_row(view).controls[2]
+
+        def patched(item_id):
+            rewatch_btn.on_click(SimpleNamespace(control=rewatch_btn))  # the second tap, before the first answer
+            return {"rewatch_count": 1, "episode_avg": None, "combined_score": None}
+
+        api.rewatch.side_effect = patched
+        rewatch_btn.on_click(SimpleNamespace(control=rewatch_btn))
+        assert api.rewatch.call_count == 1
+
     def test_rewatch_show_click_calls_rewatch_api(self):
         view, page, api = build_completed_film()
         api.rewatch.return_value = {"rewatch_count": 1, "episode_avg": None, "combined_score": None}
         row = self._action_row(view)
         rewatch_btn = row.controls[2]
-        rewatch_btn.on_click(None)
+        rewatch_btn.on_click(SimpleNamespace(control=rewatch_btn))
         api.rewatch.assert_called_once_with(42)
 
     def test_rewatch_history_long_press_opens_dialog(self):
@@ -841,10 +868,10 @@ class TestTitleViewEpisodeInteraction:
         all_c = _all_controls(_body(view))
         season_dds = [c for c in all_c if isinstance(c, ft.Dropdown) and c.label == "Season"]
         assert len(season_dds) == 1
-        initial_season_calls = api.tmdb_season.call_count
+        initial_season_calls = api.catalog_season.call_count
         season_dds[0].value = "1"
         season_dds[0].on_select(SimpleNamespace(control=season_dds[0]))
-        assert api.tmdb_season.call_count > initial_season_calls
+        assert api.catalog_season.call_count > initial_season_calls
 
     def test_mark_all_btn_click_marks_season(self):
         view, page, api = build_show_view()
@@ -912,11 +939,11 @@ class TestTitleViewEpisodeInteraction:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202)
+        item = make_show_item(id=43, title_id=202)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details()
-        api.tmdb_season.return_value = [
+        api.catalog_details.return_value = make_show_details()
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": n,
@@ -940,7 +967,7 @@ class TestTitleViewBothRatingsOverall:
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item()
-        api.tmdb_details.return_value = make_film_details(vote_average=7.5, vote_count=100)
+        api.catalog_details.return_value = make_film_details(vote_average=7.5, vote_count=100)
         api.title_ratings.return_value = {"average": 80, "count": 50}
         view = title_view(page, api)
         assert isinstance(view, ft.View)
@@ -950,20 +977,20 @@ class TestTitleViewBothRatingsOverall:
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item()
-        api.tmdb_details.return_value = make_film_details(vote_average=8.0, vote_count=0)
+        api.catalog_details.return_value = make_film_details(vote_average=8.0, vote_count=0)
         api.title_ratings.return_value = {"average": 70, "count": 0}
         view = title_view(page, api)
         assert isinstance(view, ft.View)
 
 
 class TestTitleViewCastSection:
-    def test_cast_section_shown_when_tmdb_credits_has_cast(self):
+    def test_cast_section_shown_when_catalog_credits_has_cast(self):
         ctx = {"item_id": 42, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item()
-        api.tmdb_details.return_value = make_film_details()
-        api.tmdb_credits.return_value = {
+        api.catalog_details.return_value = make_film_details()
+        api.catalog_credits.return_value = {
             "cast": [{"name": "Alice Smith", "profile_url": None, "character": "Hero"}],
             "directors": [],
             "director_role": "Directed by",
@@ -979,8 +1006,8 @@ class TestTitleViewCastSection:
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item()
-        api.tmdb_details.return_value = make_film_details()
-        api.tmdb_credits.return_value = {
+        api.catalog_details.return_value = make_film_details()
+        api.catalog_credits.return_value = {
             "cast": [],
             "directors": [{"name": "Bob Director", "profile_url": None, "character": None}],
             "director_role": "Directed by",
@@ -993,12 +1020,12 @@ class TestTitleViewCastSection:
 
 
 class TestTitleViewNoTmdbIdShow:
-    def test_show_without_tmdb_id_shows_relink_button(self):
+    def test_show_without_catalog_id_shows_relink_button(self):
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        api.get_media.return_value = make_show_item(id=43, tmdb_id=None)
-        api.tmdb_details.return_value = make_show_details(seasons=[{"season": 1, "name": "S1", "episode_count": 10}])
+        api.get_media.return_value = make_show_item(id=43, title_id=None)
+        api.catalog_details.return_value = make_show_details(seasons=[{"season": 1, "name": "S1", "episode_count": 10}])
         view = title_view(page, api)
         all_c = _all_controls(_body(view))
         link_btns = [c for c in all_c if isinstance(c, ft.OutlinedButton)]
@@ -1048,27 +1075,27 @@ class TestTitleViewApplyItemStatus:
         }
         row = TestTitleViewTrackingToolbar()._action_row(view)
         rewatch_btn = row.controls[2]
-        rewatch_btn.on_click(None)
+        rewatch_btn.on_click(SimpleNamespace(control=rewatch_btn))
         api.rewatch.assert_called_once()
 
 
 class TestTitleViewLoadExceptions:
-    def test_tmdb_details_exception_still_builds_view(self):
+    def test_catalog_details_exception_still_builds_view(self):
         ctx = {"item_id": 42, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item()
-        api.tmdb_details.side_effect = RuntimeError("tmdb down")
+        api.catalog_details.side_effect = RuntimeError("tmdb down")
         view = title_view(page, api)
         assert isinstance(view, ft.View)
 
-    def test_tmdb_credits_exception_still_builds_view(self):
+    def test_catalog_credits_exception_still_builds_view(self):
         ctx = {"item_id": 42, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item()
-        api.tmdb_details.return_value = make_film_details()
-        api.tmdb_credits.side_effect = RuntimeError("credits down")
+        api.catalog_details.return_value = make_film_details()
+        api.catalog_credits.side_effect = RuntimeError("credits down")
         view = title_view(page, api)
         assert isinstance(view, ft.View)
 
@@ -1076,9 +1103,9 @@ class TestTitleViewLoadExceptions:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        api.get_media.return_value = make_show_item(id=43, tmdb_id=202)
-        api.tmdb_details.return_value = make_show_details()
-        api.tmdb_season.return_value = [
+        api.get_media.return_value = make_show_item(id=43, title_id=202)
+        api.catalog_details.return_value = make_show_details()
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -1094,13 +1121,13 @@ class TestTitleViewLoadExceptions:
         view = title_view(page, api)
         assert isinstance(view, ft.View)
 
-    def test_season_load_tmdb_exception_shows_error(self):
+    def test_season_load_catalog_exception_shows_error(self):
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        api.get_media.return_value = make_show_item(id=43, tmdb_id=202)
-        api.tmdb_details.return_value = make_show_details()
-        api.tmdb_season.side_effect = RuntimeError("season unavailable")
+        api.get_media.return_value = make_show_item(id=43, title_id=202)
+        api.catalog_details.return_value = make_show_details()
+        api.catalog_season.side_effect = RuntimeError("season unavailable")
         view = title_view(page, api)
         assert isinstance(view, ft.View)
 
@@ -1115,7 +1142,7 @@ class TestTitleViewShowFactsAndBanner:
         page = fake_page(ctx)
         api = make_api()
         api.get_media.return_value = make_film_item()
-        api.tmdb_details.return_value = make_film_details(show_status="Ended")
+        api.catalog_details.return_value = make_film_details(show_status="Ended")
         view = title_view(page, api)
         assert isinstance(view, ft.View)
 
@@ -1123,7 +1150,7 @@ class TestTitleViewShowFactsAndBanner:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        api.get_media.return_value = make_show_item(id=43, tmdb_id=202)
+        api.get_media.return_value = make_show_item(id=43, title_id=202)
         details = make_show_details(
             seasons=[
                 {"season": 1, "name": "Season 1", "episode_count": 10},
@@ -1132,8 +1159,8 @@ class TestTitleViewShowFactsAndBanner:
             total_episodes=18,
             total_seasons=2,
         )
-        api.tmdb_details.return_value = details
-        api.tmdb_season.return_value = [
+        api.catalog_details.return_value = details
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -1166,7 +1193,7 @@ class TestTitleViewPickDefaultSeason:
     def test_returns_from_episode_restores_saved_season(self):
         store_data = {
             "title_ctx": {"item_id": 43, "back": "/library"},
-            "title_episode_return": {"item_id": 43, "tmdb_id": 202, "season": 1, "scroll": 0.0},
+            "title_episode_return": {"item_id": 43, "title_id": 202, "season": 1, "scroll": 0.0},
         }
         page = _Page()
         page._renar_lang = "en"
@@ -1179,11 +1206,11 @@ class TestTitleViewPickDefaultSeason:
         page.views = []
         page.session = SimpleNamespace(store=_make_store(store_data))
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202)
+        item = make_show_item(id=43, title_id=202)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details()
-        api.tmdb_season.return_value = [
+        api.catalog_details.return_value = make_show_details()
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -1208,7 +1235,7 @@ class TestTitleViewPickDefaultSeason:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, episodes_watched=10, total_episodes=18)
+        item = make_show_item(id=43, title_id=202, episodes_watched=10, total_episodes=18)
         api.get_media.return_value = item
         api.update_media.return_value = item
         details = make_show_details(
@@ -1219,14 +1246,14 @@ class TestTitleViewPickDefaultSeason:
             total_episodes=18,
             total_seasons=2,
         )
-        api.tmdb_details.return_value = details
+        api.catalog_details.return_value = details
         api.list_episodes.return_value = {
             "watched": [{"season": 1, "episode": ep, "rating": None, "rewatch_count": 0} for ep in range(1, 11)],
             "rewatch_count": 0,
             "episode_avg": None,
             "combined_score": None,
         }
-        api.tmdb_season.return_value = [
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -1331,7 +1358,7 @@ class TestTitleViewShareSeason:
         all_c = _all_controls(_body(view))
         share_btns = [c for c in all_c if isinstance(c, ft.IconButton) and c.icon == ft.Icons.SHARE_OUTLINED]
         assert len(share_btns) >= 1
-        api.tmdb_season.return_value = []
+        api.catalog_season.return_value = []
         with _patch("views.title.title_view.share_season_card"):
             share_btns[0].on_click(None)
 
@@ -1343,10 +1370,10 @@ class TestTitleViewUnairedSeasonStatus:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        api.get_media.return_value = make_show_item(id=43, tmdb_id=202)
-        api.tmdb_details.return_value = make_show_details()
+        api.get_media.return_value = make_show_item(id=43, title_id=202)
+        api.catalog_details.return_value = make_show_details()
         future_date = (datetime.date.today() + datetime.timedelta(days=90)).isoformat()
-        api.tmdb_season.return_value = [
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -1368,7 +1395,7 @@ class TestTitleViewAddToCatalog:
     def _catalog_page_api(self):
         ctx = {
             "catalog": {
-                "tmdb_id": 101,
+                "title_id": 101,
                 "media_type": "film",
                 "title": "Test Film",
                 "year": 2020,
@@ -1380,8 +1407,8 @@ class TestTitleViewAddToCatalog:
         page = fake_page(ctx)
         api = make_api()
         # Return None so title_view shows "untracked" interface with Add button.
-        api.get_media_by_tmdb.return_value = None
-        api.tmdb_details.return_value = make_film_details()
+        api.get_media_by_title.return_value = None
+        api.catalog_details.return_value = make_film_details()
         return page, api
 
     def test_add_button_click_calls_create_media(self):
@@ -1460,12 +1487,12 @@ class TestTitleViewLoadErrors:
         view = title_view(page, api)
         assert isinstance(view, ft.View)
 
-    def test_get_media_by_tmdb_api_error_shows_error(self):
+    def test_get_media_by_catalog_api_error_shows_error(self):
         from api_client import ApiError
 
         ctx = {
             "catalog": {
-                "tmdb_id": 101,
+                "title_id": 101,
                 "media_type": "film",
                 "title": "Test",
                 "year": 2020,
@@ -1477,8 +1504,8 @@ class TestTitleViewLoadErrors:
         page = fake_page(ctx)
         api = make_api()
         api.get_media.side_effect = ApiError(404, "Not found")
-        api.get_media_by_tmdb.side_effect = ApiError(404, "Not found")
-        api.tmdb_details.return_value = make_film_details()
+        api.get_media_by_title.side_effect = ApiError(404, "Not found")
+        api.catalog_details.return_value = make_film_details()
         view = title_view(page, api)
         assert isinstance(view, ft.View)
 
@@ -1494,13 +1521,13 @@ class TestTitleViewFavoriteToggleAppbar:
             if isinstance(c, ft.IconButton) and c.icon in (ft.Icons.FAVORITE, ft.Icons.FAVORITE_BORDER)
         ]
         assert len(fav_btns) >= 1
-        fav_btns[0].on_click(None)
+        fav_btns[0].on_click(SimpleNamespace(control=fav_btns[0]))
         api.update_media.assert_called()
 
     def test_fav_button_not_visible_for_catalog_title(self):
         ctx = {
             "catalog": {
-                "tmdb_id": 101,
+                "title_id": 101,
                 "media_type": "film",
                 "title": "Test Film",
                 "year": 2020,
@@ -1511,8 +1538,8 @@ class TestTitleViewFavoriteToggleAppbar:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.get_media_by_tmdb.return_value = None
-        api.tmdb_details.return_value = make_film_details()
+        api.get_media_by_title.return_value = None
+        api.catalog_details.return_value = make_film_details()
         view = title_view(page, api)
         fav_btns = [
             c
@@ -1555,8 +1582,8 @@ class TestTitleViewPosterEdit:
         ctx = {"item_id": 42, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        api.get_media.return_value = make_film_item(id=42, tmdb_id=101, backdrop_url="http://cdn.test/backdrop.jpg")
-        api.tmdb_details.return_value = make_film_details()
+        api.get_media.return_value = make_film_item(id=42, title_id=101, backdrop_url="http://cdn.test/backdrop.jpg")
+        api.catalog_details.return_value = make_film_details()
         view = title_view(page, api)
         all_c = _all_controls(_body(view))
         image_btns = [
@@ -1588,7 +1615,7 @@ class TestTitleViewScrollRestore:
     def test_view_with_nonzero_scroll_calls_run_task(self):
         store_data = {
             "title_ctx": {"item_id": 42, "back": "/library"},
-            "title_episode_return": {"item_id": 42, "tmdb_id": 101, "season": None, "scroll": 300.0},
+            "title_episode_return": {"item_id": 42, "title_id": 101, "season": None, "scroll": 300.0},
         }
         page = _Page()
         page._renar_lang = "en"
@@ -1601,8 +1628,8 @@ class TestTitleViewScrollRestore:
         page.views = []
         page.session = SimpleNamespace(store=_make_store(store_data))
         api = make_api()
-        api.get_media.return_value = make_film_item(id=42, tmdb_id=101)
-        api.tmdb_details.return_value = make_film_details()
+        api.get_media.return_value = make_film_item(id=42, title_id=101)
+        api.catalog_details.return_value = make_film_details()
         view = title_view(page, api)
         assert isinstance(view, ft.View)
         page.run_task.assert_called()
@@ -1612,11 +1639,11 @@ def build_show_with_watched_episode(*, rewatch_count: int = 0) -> tuple:
     ctx = {"item_id": 43, "back": "/library"}
     page = fake_page(ctx)
     api = make_api()
-    item = make_show_item(id=43, tmdb_id=202, total_episodes=1, episodes_watched=1)
+    item = make_show_item(id=43, title_id=202, total_episodes=1, episodes_watched=1)
     api.get_media.return_value = item
     api.update_media.return_value = item
-    api.tmdb_details.return_value = make_show_details(seasons=[{"season": 1, "name": "S1", "episode_count": 1}])
-    api.tmdb_season.return_value = [
+    api.catalog_details.return_value = make_show_details(seasons=[{"season": 1, "name": "S1", "episode_count": 1}])
+    api.catalog_season.return_value = [
         {
             "season": 1,
             "episode": 1,
@@ -1740,7 +1767,7 @@ class TestTitleViewMarkAllAndMarkShow:
             "episode_avg": None,
             "combined_score": None,
         }
-        api.get_media.return_value = make_show_item(id=43, tmdb_id=202, episodes_watched=1)
+        api.get_media.return_value = make_show_item(id=43, title_id=202, episodes_watched=1)
         all_c = _all_controls(_body(view))
         mark_all_btns = [
             c for c in all_c if isinstance(c, ft.IconButton) and c.icon == ft.Icons.CHECK_CIRCLE_OUTLINE and c.visible
@@ -1754,7 +1781,7 @@ class TestTitleViewMarkAllAndMarkShow:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, total_episodes=20, episodes_watched=0)
+        item = make_show_item(id=43, title_id=202, total_episodes=20, episodes_watched=0)
         api.get_media.return_value = item
         api.update_media.return_value = item
         details = make_show_details(
@@ -1765,8 +1792,8 @@ class TestTitleViewMarkAllAndMarkShow:
             total_episodes=20,
             total_seasons=2,
         )
-        api.tmdb_details.return_value = details
-        api.tmdb_season.return_value = [
+        api.catalog_details.return_value = details
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -1806,11 +1833,11 @@ class TestTitleViewMarkAllAndMarkShow:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202)
+        item = make_show_item(id=43, title_id=202)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details()
-        api.tmdb_season.return_value = [
+        api.catalog_details.return_value = make_show_details()
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -1875,7 +1902,7 @@ class TestTitleViewRefreshItemStatus:
     def test_apply_item_status_when_item_is_none_does_nothing(self):
         ctx = {
             "catalog": {
-                "tmdb_id": 101,
+                "title_id": 101,
                 "media_type": "film",
                 "title": "Test Film",
                 "year": 2020,
@@ -1886,8 +1913,8 @@ class TestTitleViewRefreshItemStatus:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.get_media_by_tmdb.return_value = None
-        api.tmdb_details.return_value = make_film_details()
+        api.get_media_by_title.return_value = None
+        api.catalog_details.return_value = make_film_details()
         view = title_view(page, api)
         assert isinstance(view, ft.View)
 
@@ -1917,7 +1944,7 @@ class TestTitleViewNoTmdbIdRelink:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        api.get_media.return_value = make_show_item(id=43, tmdb_id=None)
+        api.get_media.return_value = make_show_item(id=43, title_id=None)
         view = title_view(page, api)
         all_c = _all_controls(_body(view))
         link_btns = [c for c in all_c if isinstance(c, ft.OutlinedButton)]
@@ -1926,10 +1953,10 @@ class TestTitleViewNoTmdbIdRelink:
             link_btns[0].on_click(None)
             mock_relink.assert_called_once()
 
-    def test_no_tmdb_id_untracked_show_shows_no_relink_button(self):
+    def test_no_catalog_id_untracked_show_shows_no_relink_button(self):
         ctx = {
             "catalog": {
-                "tmdb_id": None,
+                "title_id": None,
                 "media_type": "tv_show",
                 "title": "Unknown Show",
                 "year": 2020,
@@ -1940,7 +1967,7 @@ class TestTitleViewNoTmdbIdRelink:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.get_media_by_tmdb.return_value = None
+        api.get_media_by_title.return_value = None
         view = title_view(page, api)
         all_c = _all_controls(_body(view))
         link_btns = [c for c in all_c if isinstance(c, ft.OutlinedButton)]
@@ -1952,8 +1979,8 @@ class TestTitleViewTagline:
         ctx = {"item_id": 42, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        api.get_media.return_value = make_film_item(id=42, tmdb_id=101)
-        api.tmdb_details.return_value = make_film_details(tagline="The tagline.", overview="Some overview text.")
+        api.get_media.return_value = make_film_item(id=42, title_id=101)
+        api.catalog_details.return_value = make_film_details(tagline="The tagline.", overview="Some overview text.")
         view = title_view(page, api)
         all_c = _all_controls(_body(view))
         texts = [c for c in all_c if isinstance(c, ft.Text) and "tagline" in (c.value or "").lower()]
@@ -1963,8 +1990,8 @@ class TestTitleViewTagline:
         ctx = {"item_id": 42, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        api.get_media.return_value = make_film_item(id=42, tmdb_id=101)
-        api.tmdb_details.return_value = make_film_details(tagline="The tagline.", overview="Some overview text.")
+        api.get_media.return_value = make_film_item(id=42, title_id=101)
+        api.catalog_details.return_value = make_film_details(tagline="The tagline.", overview="Some overview text.")
         view = title_view(page, api)
         all_c = _all_controls(_body(view))
         tagline_texts = [c for c in all_c if isinstance(c, ft.Text) and c.italic is True]
@@ -1976,11 +2003,11 @@ class TestTitleViewCastRowCaching:
         ctx = {"item_id": 42, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_film_item(id=42, tmdb_id=101)
+        item = make_film_item(id=42, title_id=101)
         api.get_media.return_value = item
-        api.update_media.return_value = make_film_item(id=42, tmdb_id=101, is_favorite=True)
-        api.tmdb_details.return_value = make_film_details(overview="A great film.")
-        api.tmdb_credits.return_value = {
+        api.update_media.return_value = make_film_item(id=42, title_id=101, is_favorite=True)
+        api.catalog_details.return_value = make_film_details(overview="A great film.")
+        api.catalog_credits.return_value = {
             "cast": [{"name": "Alice Star", "profile_url": None, "character": "Hero"}],
             "directors": [],
             "director_role": "Directed by",
@@ -1992,7 +2019,7 @@ class TestTitleViewCastRowCaching:
             if isinstance(c, ft.IconButton) and c.icon in (ft.Icons.FAVORITE, ft.Icons.FAVORITE_BORDER)
         ]
         assert len(fav_btns) >= 1
-        fav_btns[0].on_click(None)
+        fav_btns[0].on_click(SimpleNamespace(control=fav_btns[0]))
         assert isinstance(view, ft.View)
 
 
@@ -2001,11 +2028,11 @@ class TestTitleViewMarkWholeShowExceptionPaths:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, total_episodes=10, episodes_watched=0)
+        item = make_show_item(id=43, title_id=202, total_episodes=10, episodes_watched=0)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details(total_episodes=10, total_seasons=1)
-        api.tmdb_season.side_effect = RuntimeError("fetch failed")
+        api.catalog_details.return_value = make_show_details(total_episodes=10, total_seasons=1)
+        api.catalog_season.side_effect = RuntimeError("fetch failed")
         api.list_episodes.return_value = {
             "watched": [],
             "rewatch_count": 0,
@@ -2018,7 +2045,7 @@ class TestTitleViewMarkWholeShowExceptionPaths:
             c for c in all_c if isinstance(c, ft.IconButton) and c.icon == ft.Icons.DONE_ALL and c.visible
         ]
         if mark_show_btns:
-            api.tmdb_season.side_effect = RuntimeError("fetch failed")
+            api.catalog_season.side_effect = RuntimeError("fetch failed")
             mark_show_btns[0].on_click(None)
             api.bulk_episodes.assert_not_called()
 
@@ -2028,10 +2055,10 @@ class TestTitleViewMarkWholeShowExceptionPaths:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, total_episodes=1, episodes_watched=0)
+        item = make_show_item(id=43, title_id=202, total_episodes=1, episodes_watched=0)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details(
+        api.catalog_details.return_value = make_show_details(
             seasons=[{"season": 1, "name": "S1", "episode_count": 1}], total_episodes=1, total_seasons=1
         )
         ep = {
@@ -2044,7 +2071,7 @@ class TestTitleViewMarkWholeShowExceptionPaths:
             "overview": None,
             "guest_stars": [],
         }
-        api.tmdb_season.return_value = [ep]
+        api.catalog_season.return_value = [ep]
         api.list_episodes.return_value = {
             "watched": [],
             "rewatch_count": 0,
@@ -2067,11 +2094,11 @@ def _build_show_with_two_eps_unwatched() -> tuple:
     ctx = {"item_id": 43, "back": "/library"}
     page = fake_page(ctx)
     api = make_api()
-    item = make_show_item(id=43, tmdb_id=202, total_episodes=2, episodes_watched=0)
+    item = make_show_item(id=43, title_id=202, total_episodes=2, episodes_watched=0)
     api.get_media.return_value = item
     api.update_media.return_value = item
-    api.tmdb_details.return_value = make_show_details(seasons=[{"season": 1, "name": "S1", "episode_count": 2}])
-    api.tmdb_season.return_value = [
+    api.catalog_details.return_value = make_show_details(seasons=[{"season": 1, "name": "S1", "episode_count": 2}])
+    api.catalog_season.return_value = [
         {
             "season": 1,
             "episode": 1,
@@ -2123,6 +2150,20 @@ class TestTitleViewMarkEarlierGap:
         btns[1].on_click(None)
         alert_dialogs = [d for d in page._dialogs if isinstance(d, ft.AlertDialog)]
         assert len(alert_dialogs) >= 1
+
+    def test_the_gap_offer_does_not_open_once_the_reader_has_left_the_title(self):
+        view, page, api = _build_show_with_two_eps_unwatched()
+        api.set_episode.return_value = {"rewatch_count": 0, "episode_avg": None, "combined_score": None}
+        api.list_episodes.return_value = {
+            "watched": [{"season": 1, "episode": 2, "rating": None, "rewatch_count": 0}],
+            "rewatch_count": 0,
+            "episode_avg": None,
+            "combined_score": None,
+        }
+        page.route = "/library"
+        self._episode_check_btns(view)[1].on_click(None)
+        api.set_episode.assert_called_once()  # the mark itself is kept
+        assert [d for d in page._dialogs if isinstance(d, ft.AlertDialog)] == []
 
     def test_earlier_gap_confirm_calls_bulk_episodes(self):
         view, page, api = _build_show_with_two_eps_unwatched()
@@ -2187,11 +2228,11 @@ class TestTitleViewMarkLaterGap:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, total_episodes=2, episodes_watched=2)
+        item = make_show_item(id=43, title_id=202, total_episodes=2, episodes_watched=2)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details(seasons=[{"season": 1, "name": "S1", "episode_count": 2}])
-        api.tmdb_season.return_value = [
+        api.catalog_details.return_value = make_show_details(seasons=[{"season": 1, "name": "S1", "episode_count": 2}])
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -2382,11 +2423,11 @@ class TestTitleViewEpCheckBtnEdgeCases:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202)
+        item = make_show_item(id=43, title_id=202)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details()
-        api.tmdb_season.return_value = [
+        api.catalog_details.return_value = make_show_details()
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -2481,7 +2522,7 @@ class TestTitleViewMarkAllErrorPath:
         if not mark_all_btns:
             return
         api.bulk_episodes.side_effect = ApiError(500, "server error")
-        api.tmdb_season.return_value = [
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -2508,10 +2549,10 @@ class TestTitleViewMarkWholeShowErrorPaths:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, total_episodes=1, episodes_watched=0)
+        item = make_show_item(id=43, title_id=202, total_episodes=1, episodes_watched=0)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details(
+        api.catalog_details.return_value = make_show_details(
             seasons=[{"season": 1, "name": "S1", "episode_count": 1}], total_episodes=1, total_seasons=1
         )
         ep = {
@@ -2524,7 +2565,7 @@ class TestTitleViewMarkWholeShowErrorPaths:
             "overview": None,
             "guest_stars": [],
         }
-        api.tmdb_season.return_value = [ep]
+        api.catalog_season.return_value = [ep]
         api.list_episodes.return_value = {
             "watched": [],
             "rewatch_count": 0,
@@ -2542,8 +2583,8 @@ class TestTitleViewMarkWholeShowErrorPaths:
         view, page, api, mark_show_btns = self._build_show_for_mark_show()
         if not mark_show_btns:
             return
-        api.tmdb_season.side_effect = RuntimeError("fetch failed")
-        api.get_media.return_value = make_show_item(id=43, tmdb_id=202, total_episodes=1, episodes_watched=0)
+        api.catalog_season.side_effect = RuntimeError("fetch failed")
+        api.get_media.return_value = make_show_item(id=43, title_id=202, total_episodes=1, episodes_watched=0)
         mark_show_btns[0].on_click(None)
         api.bulk_episodes.assert_not_called()
 
@@ -2551,7 +2592,7 @@ class TestTitleViewMarkWholeShowErrorPaths:
         view, page, api, mark_show_btns = self._build_show_for_mark_show()
         if not mark_show_btns:
             return
-        api.tmdb_season.return_value = [
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -2570,18 +2611,18 @@ class TestTitleViewMarkWholeShowErrorPaths:
             "episode_avg": None,
             "combined_score": None,
         }
-        api.get_media.return_value = make_show_item(id=43, tmdb_id=202, total_episodes=1, episodes_watched=0)
+        api.get_media.return_value = make_show_item(id=43, title_id=202, total_episodes=1, episodes_watched=0)
         mark_show_btns[0].on_click(None)
         assert isinstance(view, ft.View)
 
 
 class TestTitleViewAddCatalogShow:
     def test_add_tv_show_triggers_non_initial_build_episodes(self):
-        ctx = {"catalog": {"tmdb_id": 202, "title": "Test Show", "year": 2022}, "media_type": "tv_show"}
+        ctx = {"catalog": {"title_id": 202, "title": "Test Show", "year": 2022}, "media_type": "tv_show"}
         page = fake_page(ctx)
         api = make_api()
-        api.get_media_by_tmdb.return_value = None
-        api.tmdb_details.return_value = make_show_details()
+        api.get_media_by_title.return_value = None
+        api.catalog_details.return_value = make_show_details()
         new_item = make_show_item(id=99, status="watching", total_episodes=10, episodes_watched=0)
         api.create_media.return_value = new_item
         api.list_episodes.return_value = {
@@ -2590,7 +2631,7 @@ class TestTitleViewAddCatalogShow:
             "episode_avg": None,
             "combined_score": None,
         }
-        api.tmdb_season.return_value = [
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -2628,11 +2669,11 @@ class TestTitleViewCheckBtnEdgeCases:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, total_episodes=None)
+        item = make_show_item(id=43, title_id=202, total_episodes=None)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details()
-        api.tmdb_season.return_value = [
+        api.catalog_details.return_value = make_show_details()
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -2657,12 +2698,12 @@ class TestTitleViewCheckBtnEdgeCases:
 
 
 class TestTitleViewCatalogShowNoSeasons:
-    def test_show_with_tmdb_but_empty_seasons_exits_early(self):
+    def test_show_with_catalog_but_empty_seasons_exits_early(self):
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        api.get_media.return_value = make_show_item(id=43, tmdb_id=202)
-        api.tmdb_details.return_value = make_show_details(seasons=[])
+        api.get_media.return_value = make_show_item(id=43, title_id=202)
+        api.catalog_details.return_value = make_show_details(seasons=[])
         api.list_episodes.return_value = {
             "watched": [],
             "rewatch_count": 0,
@@ -2676,12 +2717,12 @@ class TestTitleViewCatalogShowNoSeasons:
 class TestTitleViewPickDefaultSeasonNoItem:
     def test_show_view_with_no_item_uses_first_season(self):
         # media_type must be at ctx top level, not inside catalog, for build_episodes to see tv_show
-        ctx = {"catalog": {"tmdb_id": 202, "title": "Test Show", "year": 2022}, "media_type": "tv_show"}
+        ctx = {"catalog": {"title_id": 202, "title": "Test Show", "year": 2022}, "media_type": "tv_show"}
         page = fake_page(ctx)
         api = make_api()
-        api.get_media_by_tmdb.return_value = None
-        api.tmdb_details.return_value = make_show_details()
-        api.tmdb_season.return_value = [
+        api.get_media_by_title.return_value = None
+        api.catalog_details.return_value = make_show_details()
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -2706,14 +2747,14 @@ class TestTitleViewPickDefaultSeasonNoItem:
 
 
 class TestTitleViewShareSeasonException:
-    def test_share_season_tmdb_season_error_does_not_crash(self):
+    def test_share_season_catalog_season_error_does_not_crash(self):
         from unittest.mock import patch as _patch
 
         view, page, api = build_show_view()
         all_c = _all_controls(_body(view))
         share_btns = [c for c in all_c if isinstance(c, ft.IconButton) and c.icon == ft.Icons.SHARE_OUTLINED]
         assert len(share_btns) >= 1
-        api.tmdb_season.side_effect = RuntimeError("network error")
+        api.catalog_season.side_effect = RuntimeError("network error")
         with _patch("views.title.title_view.share_season_card"):
             share_btns[0].on_click(None)
 
@@ -2728,10 +2769,10 @@ class TestTitleViewSeason2EarlierGap:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, total_episodes=2, episodes_watched=1)
+        item = make_show_item(id=43, title_id=202, total_episodes=2, episodes_watched=1)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details(
+        api.catalog_details.return_value = make_show_details(
             seasons=[
                 {"season": 1, "name": "S1", "episode_count": 1},
                 {"season": 2, "name": "S2", "episode_count": 1},
@@ -2757,8 +2798,8 @@ class TestTitleViewSeason2EarlierGap:
             "overview": None,
             "guest_stars": [],
         }
-        # First tmdb_season call (load_season_work for s2); second (mark_earlier_gap for s1)
-        api.tmdb_season.side_effect = [[s2_ep], [s1_ep]]
+        # First catalog_season call (load_season_work for s2); second (mark_earlier_gap for s1)
+        api.catalog_season.side_effect = [[s2_ep], [s1_ep]]
         # First list_episodes (pick_default_season): s1e1 watched → finale → jump to s2
         # Second list_episodes (load_season_work): empty → s1e1 NOT in watched dict
         api.list_episodes.side_effect = [
@@ -2813,8 +2854,8 @@ class TestTitleViewSeason2EarlierGap:
             {"watched": [], "rewatch_count": 0, "episode_avg": None, "combined_score": None},
             {"watched": [], "rewatch_count": 0, "episode_avg": None, "combined_score": None},
         ]
-        api.tmdb_season.side_effect = None
-        api.tmdb_season.return_value = [
+        api.catalog_season.side_effect = None
+        api.catalog_season.return_value = [
             {
                 "season": 2,
                 "episode": 1,
@@ -2857,10 +2898,10 @@ class TestTitleViewSeason2EarlierGap:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, total_episodes=2, episodes_watched=1)
+        item = make_show_item(id=43, title_id=202, total_episodes=2, episodes_watched=1)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details(
+        api.catalog_details.return_value = make_show_details(
             seasons=[
                 {"season": 1, "name": "S1", "episode_count": 1},
                 {"season": 2, "name": "S2", "episode_count": 1},
@@ -2877,7 +2918,7 @@ class TestTitleViewSeason2EarlierGap:
             "guest_stars": [],
         }
         # First call (load_season_work for s2) succeeds; second call (mark_earlier_gap for s1) raises
-        api.tmdb_season.side_effect = [[s2_ep], RuntimeError("network error")]
+        api.catalog_season.side_effect = [[s2_ep], RuntimeError("network error")]
         api.list_episodes.side_effect = [
             {
                 "watched": [{"season": 1, "episode": 1, "rating": None, "rewatch_count": 0}],
@@ -2903,10 +2944,10 @@ class TestTitleViewSeason2EarlierGap:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, total_episodes=2, episodes_watched=2)
+        item = make_show_item(id=43, title_id=202, total_episodes=2, episodes_watched=2)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details(
+        api.catalog_details.return_value = make_show_details(
             seasons=[
                 {"season": 1, "name": "S1", "episode_count": 1},
                 {"season": 2, "name": "S2", "episode_count": 1},
@@ -2932,7 +2973,7 @@ class TestTitleViewSeason2EarlierGap:
             "overview": None,
             "guest_stars": [],
         }
-        api.tmdb_season.side_effect = [[s2_ep], [s1_ep]]
+        api.catalog_season.side_effect = [[s2_ep], [s1_ep]]
         # pick_default_season: s1e1 watched (but not finale since ep_count>1 would be needed...)
         # Actually episode_count=1 so s1e1 IS the finale → jump to s2
         # load_season_work: s1e1 IS watched → (1,1) in watched dict → missing=[]
@@ -2970,11 +3011,11 @@ class TestTitleViewMarkLaterGapEarlyReturn:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, total_episodes=2, episodes_watched=1)
+        item = make_show_item(id=43, title_id=202, total_episodes=2, episodes_watched=1)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details(seasons=[{"season": 1, "name": "S1", "episode_count": 2}])
-        api.tmdb_season.return_value = [
+        api.catalog_details.return_value = make_show_details(seasons=[{"season": 1, "name": "S1", "episode_count": 2}])
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -3033,11 +3074,11 @@ class TestTitleViewMarkLaterGapBulkError:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, total_episodes=2, episodes_watched=2)
+        item = make_show_item(id=43, title_id=202, total_episodes=2, episodes_watched=2)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details(seasons=[{"season": 1, "name": "S1", "episode_count": 2}])
-        api.tmdb_season.return_value = [
+        api.catalog_details.return_value = make_show_details(seasons=[{"season": 1, "name": "S1", "episode_count": 2}])
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -3102,10 +3143,10 @@ class TestTitleViewMarkWholeShowEmptySeason:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, total_episodes=1, episodes_watched=0)
+        item = make_show_item(id=43, title_id=202, total_episodes=1, episodes_watched=0)
         api.get_media.return_value = item
         api.update_media.return_value = item
-        api.tmdb_details.return_value = make_show_details(
+        api.catalog_details.return_value = make_show_details(
             seasons=[{"season": 1, "name": "S1", "episode_count": 1}], total_episodes=1, total_seasons=1
         )
         api.list_episodes.return_value = {
@@ -3122,12 +3163,12 @@ class TestTitleViewMarkWholeShowEmptySeason:
         return view, page, api, mark_show_btns
 
     def test_empty_season_skips_bulk(self):
-        # api.tmdb_season returns [] → "not season_eps → continue" covers line 1054
+        # api.catalog_season returns [] → "not season_eps → continue" covers line 1054
         view, page, api, mark_show_btns = self._build_show_for_mark()
         if not mark_show_btns:
             return
-        api.tmdb_season.return_value = []
-        api.get_media.return_value = make_show_item(id=43, tmdb_id=202)
+        api.catalog_season.return_value = []
+        api.get_media.return_value = make_show_item(id=43, title_id=202)
         mark_show_btns[0].on_click(None)
         api.bulk_episodes.assert_not_called()
 
@@ -3136,7 +3177,7 @@ class TestTitleViewMarkWholeShowEmptySeason:
         view, page, api, mark_show_btns = self._build_show_for_mark()
         if not mark_show_btns:
             return
-        api.tmdb_season.return_value = [
+        api.catalog_season.return_value = [
             {
                 "season": 1,
                 "episode": 1,
@@ -3148,7 +3189,7 @@ class TestTitleViewMarkWholeShowEmptySeason:
                 "guest_stars": [],
             },
         ]
-        api.get_media.return_value = make_show_item(id=43, tmdb_id=202)
+        api.get_media.return_value = make_show_item(id=43, title_id=202)
         mark_show_btns[0].on_click(None)
         api.bulk_episodes.assert_not_called()
 
@@ -3160,11 +3201,11 @@ class TestTitleViewFinaleJump:
         ctx = {"item_id": 43, "back": "/library"}
         page = fake_page(ctx)
         api = make_api()
-        item = make_show_item(id=43, tmdb_id=202, total_episodes=2, episodes_watched=1)
+        item = make_show_item(id=43, title_id=202, total_episodes=2, episodes_watched=1)
         api.get_media.return_value = item
         api.update_media.return_value = item
         # S1 has 1 ep (ep 1 IS the finale), S2 exists
-        api.tmdb_details.return_value = make_show_details(
+        api.catalog_details.return_value = make_show_details(
             seasons=[
                 {"season": 1, "name": "S1", "episode_count": 1},
                 {"season": 2, "name": "S2", "episode_count": 1},
@@ -3180,7 +3221,7 @@ class TestTitleViewFinaleJump:
             "overview": None,
             "guest_stars": [],
         }
-        api.tmdb_season.return_value = [s2_ep]
+        api.catalog_season.return_value = [s2_ep]
         # pick_default_season sees s1e1 watched → episode_count=1 → finale → next_season=2
         api.list_episodes.return_value = {
             "watched": [{"season": 1, "episode": 1, "rating": None, "rewatch_count": 0}],
@@ -3217,11 +3258,11 @@ def _build_show(episodes_reply: dict, *, air_date: str = "2022-01-01"):
     ctx = {"item_id": 43, "back": "/library"}
     page = fake_page(ctx)
     api = make_api()
-    item = make_show_item(id=43, tmdb_id=202)
+    item = make_show_item(id=43, title_id=202)
     api.get_media.return_value = item
     api.update_media.return_value = item
-    api.tmdb_details.return_value = make_show_details()
-    api.tmdb_season.return_value = [
+    api.catalog_details.return_value = make_show_details()
+    api.catalog_season.return_value = [
         {
             "season": 1,
             "episode": 1,
@@ -3289,7 +3330,7 @@ class TestSeasonRating:
         view, _page, api, notify = _build_show(_WATCHED_PILOT | {"completed_seasons": [1], "season_ratings": []})
         with patch("views.title.title_view.open_rating_dialog") as dialog:
             _rate_holder(view).content.on_click(None)
-        dialog.call_args[0][3](91)
+        dialog.call_args.kwargs["on_save"](91)
         api.set_season_rating.assert_called_once_with(43, 1, 91)
         assert _rate_holder(view).content.tooltip == "Season rating: 91"
         notify.assert_not_called()
@@ -3308,7 +3349,7 @@ class TestSeasonRating:
         )
         with patch("views.title.title_view.open_rating_dialog") as dialog:
             _rate_holder(view).content.on_click(None)
-        dialog.call_args[0][3](None)
+        dialog.call_args.kwargs["on_save"](None)
         api.clear_season_rating.assert_called_once_with(43, 1)
         api.set_season_rating.assert_not_called()
         assert _rate_holder(view).content.tooltip == "Rate season"
@@ -3320,7 +3361,7 @@ class TestSeasonRating:
         api.set_season_rating.side_effect = ApiError(409, "Watch every aired episode of this season before rating it")
         with patch("views.title.title_view.open_rating_dialog") as dialog:
             _rate_holder(view).content.on_click(None)
-        dialog.call_args[0][3](91)
+        dialog.call_args.kwargs["on_save"](91)
         notify.assert_called_once_with("Watch every aired episode of this season before rating it", error=True)
         assert _rate_holder(view).content.tooltip == "Rate season"
 
@@ -3396,9 +3437,9 @@ def test_a_shared_season_of_one_episode_is_singular(count, meta):
 @pytest.mark.parametrize(("total", "text"), [(1, "1/1 episode · 100%"), (2, "1/2 episodes · 50%")])
 def test_the_progress_of_a_one_episode_show_is_singular(total, text):
     page, api = fake_page({"item_id": 43, "back": "/library"}), make_api()
-    api.get_media.return_value = make_show_item(id=43, tmdb_id=202, total_episodes=total, episodes_watched=1)
-    api.tmdb_details.return_value = make_show_details(total_episodes=total)
-    api.tmdb_season.return_value = []
+    api.get_media.return_value = make_show_item(id=43, title_id=202, total_episodes=total, episodes_watched=1)
+    api.catalog_details.return_value = make_show_details(total_episodes=total)
+    api.catalog_season.return_value = []
     view = title_view(page, api)
     assert text in [c.value for c in _all_controls(_body(view)) if isinstance(c, ft.Text)]
 
@@ -3420,7 +3461,7 @@ class TestTitleViewFilmWatchDate:
         api.client_utc_offset.return_value = 60
         api.get_media.return_value = make_film_item(id=42, status=status)
         api.update_media.return_value = make_film_item(id=42, status="completed")
-        api.tmdb_details.return_value = make_film_details()
+        api.catalog_details.return_value = make_film_details()
         api.list_rewatch_events.return_value = events
         view = title_view(page, api)
         return view, page, api
@@ -3472,7 +3513,8 @@ class TestTitleViewFilmWatchDate:
         view, _page, api = self._build([], status="watching")
         api.list_rewatch_events.return_value = [self.EVENT]
         status_dd = next(c for c in _all_controls(_body(view)) if isinstance(c, ft.Dropdown))
-        status_dd.on_select(SimpleNamespace(control=SimpleNamespace(value="completed")))
+        status_dd.value = "completed"
+        status_dd.on_select(SimpleNamespace(control=status_dd))
         assert self._labels(view) == ["Watched 05 Jan 2026 21:40"]
 
 
@@ -3583,3 +3625,38 @@ class TestTitleActivityTabIsPerAccountAndLateRestoreDoesNotOverwriteATap:
         with patch("views.title.title_view.load_activity_tab", new=AsyncMock(return_value=0)):
             asyncio.run(_restore_coroutine(page)())
         assert tabs.selected_index == 1
+
+
+class TestFetchFailuresOfATitle:
+    """A failed film-watch read is None (what the film's controls expect), and a 401 stops the load."""
+
+    def test_a_failed_film_watch_is_none_and_a_failed_rating_is_empty(self):
+        def boom():
+            raise ApiError(500, "boom")
+
+        fetched = _run_fetches(MagicMock(), MagicMock(spec=ApiClient), {"film_watch": boom, "ratings": boom})
+        assert fetched == ({"film_watch": None, "ratings": {}}, {"film_watch", "ratings"})
+
+    def test_a_good_answer_is_kept_as_it_is(self):
+        fetched = _run_fetches(
+            MagicMock(), MagicMock(spec=ApiClient), {"film_watch": lambda: None, "ratings": lambda: {"x": 1}}
+        )
+        assert fetched == ({"film_watch": None, "ratings": {"x": 1}}, set())
+
+    def test_an_expired_session_ends_the_fetches(self):
+        def boom():
+            raise ApiError(401, "expired")
+
+        with patch("views.title.title_view.handle_401", return_value=True):
+            fetched = _run_fetches(MagicMock(), MagicMock(spec=ApiClient), {"ratings": boom})
+        assert fetched is None
+
+
+def test_a_502_for_the_details_still_builds_the_page():
+    """renar-backend answers a TMDB reply it can't read with 502 (was a 500): the page builds without details."""
+    page = fake_page({"item_id": 42, "back": "/library"})
+    api = make_api()
+    api.get_media.return_value = make_film_item()
+    api.catalog_details.side_effect = ApiError(502, "The film catalog is unavailable")
+    assert isinstance(title_view(page, api), ft.View)
+    api.catalog_details.assert_called_once()

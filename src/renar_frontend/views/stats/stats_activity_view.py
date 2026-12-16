@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:58.235121
-Revised: 2026/12/07 17:22:56.831548
+Revised: 2026/12/14 01:05:03.737242
 
 Stats detail: recent activity, streaks, and weekday breakdown.
 """
@@ -10,9 +10,9 @@ Stats detail: recent activity, streaks, and weekday breakdown.
 import flet as ft
 
 from api_client import ApiClient
-from branding.themes import accents
+from branding.themes import accents, themed_view
 from i18n import tr
-from views.stats.stats_shared import load_stats, stat_card, stats_content_column
+from views.stats.stats_shared import load_stats, stat_card, stats_content_column, stats_failure_row
 from views.ui import back_button, loading_row
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -30,7 +30,7 @@ def stats_activity_view(page: ft.Page, api: ApiClient) -> ft.View:
     # Size reason: over the limits until BACKLOG B60 splits it.
     def fill(s: dict | None):
         if s is None:
-            content.controls.append(ft.Text(_("Could not load stats"), color=ft.Colors.ERROR))
+            content.controls.append(stats_failure_row(page, content, load))
             return
         acc = accents(page)
 
@@ -105,7 +105,8 @@ def stats_activity_view(page: ft.Page, api: ApiClient) -> ft.View:
                 )
             content.controls.append(ft.Column(bars, spacing=3))
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/stats/activity",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/stats"),

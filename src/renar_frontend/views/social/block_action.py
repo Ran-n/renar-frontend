@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:29:05.040294
-Revised: 2026/12/07 17:22:56.657097
+Revised: 2026/12/14 18:33:35.638934
 
 Blocking a user: the confirmation dialog, the API call, the snackbar and
 the error handling, in one place so the profile, comment and review screens
@@ -18,6 +18,7 @@ from collections.abc import Callable
 import flet as ft
 
 from api_client import ApiClient
+from branding.text_colors import text_error
 from i18n import tr
 from views.ui import close_dialog, make_notifier, run_action
 
@@ -38,7 +39,7 @@ def confirm_block(page: ft.Page, api: ApiClient, user_id: int, username: str, on
     `on_done`, so the screen stays as it was."""
     _ = tr(page)
     notify = make_notifier(page)
-    block_button = ft.TextButton(_("Block"), style=ft.ButtonStyle(color=ft.Colors.ERROR))
+    block_button = ft.TextButton(_("Block"), style=ft.ButtonStyle(color=text_error()))
 
     def on_blocked():
         close_dialog(page, dialog)
@@ -57,6 +58,7 @@ def confirm_block(page: ft.Page, api: ApiClient, user_id: int, username: str, on
             on_error=on_error,
             unreachable_msg=_("Cannot reach server"),
             on_success=on_blocked,
+            gone="That was deleted meanwhile.",
             busy_control=block_button,
         )
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:40:13.639899
-Revised: 2026/12/07 16:22:43.926156
+Revised: 2026/12/11 18:26:14.451723
 
 Fixtures for integration tests: a live renar-backend instance (isolated
 Postgres schema, real HTTP) for ApiClient-level tests, and — for `ui`-marked
@@ -30,6 +30,7 @@ import pytest
 
 from api_params import Registration
 
+from .fake_catalog import keep_browser_offline
 from .servers import LEFTOVER_PREFIX, Hooks, Server, logged_server, remove, remove_old_leftovers, temp_file, wait_ready
 from .watched_browser import PAGE_DEADLINE_S, WatchedBrowser
 
@@ -51,10 +52,100 @@ ITEST_ADMIN_API_TOKEN = "itest-admin-api-token"
 ITEST_ADMIN_HEADERS = {"Authorization": f"Bearer {ITEST_ADMIN_API_TOKEN}"}
 
 
+# Ports Chromium refuses to load (net::ERR_UNSAFE_PORT, its list in net/base/port_util.cc): a server on one of them
+# can't be reached from the browser. 6000 (X11's) is the one a free-port pick hits in practice.
+_BROWSER_UNSAFE_PORTS = frozenset({
+    1,
+    7,
+    9,
+    11,
+    13,
+    15,
+    17,
+    19,
+    20,
+    21,
+    22,
+    23,
+    25,
+    37,
+    42,
+    43,
+    53,
+    69,
+    77,
+    79,
+    87,
+    95,
+    101,
+    102,
+    103,
+    104,
+    109,
+    110,
+    111,
+    113,
+    115,
+    117,
+    119,
+    123,
+    135,
+    137,
+    139,
+    143,
+    161,
+    179,
+    389,
+    427,
+    465,
+    512,
+    513,
+    514,
+    515,
+    526,
+    530,
+    531,
+    532,
+    540,
+    548,
+    554,
+    556,
+    563,
+    587,
+    601,
+    636,
+    989,
+    990,
+    993,
+    995,
+    1719,
+    1720,
+    1723,
+    2049,
+    3659,
+    4045,
+    5060,
+    5061,
+    6000,
+    6566,
+    6665,
+    6666,
+    6667,
+    6668,
+    6669,
+    6697,
+    10080,
+})
+
+
 def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    """A free local port a browser will load: the OS can hand out one Chromium refuses, so such a pick is retried."""
+    while True:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        if port not in _BROWSER_UNSAFE_PORTS:
+            return port
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -111,38 +202,11 @@ def _backend(extra_env: dict | None = None) -> Iterator[str]:
         yield base_url
 
 
-def _read_tmdb_key() -> str | None:
-    """Real TMDB_API_KEY from the sibling renar-backend's own `.env`, if any.
-
-    Used only by `live_backend_with_tmdb` (test_e2e_journey.py's
-    Explore search-and-add step needs actual TMDB results) — every other
-    integration test uses the plain `live_backend` instead, which stays
-    fully offline (see `_test_server.py`'s `setdefault("TMDB_API_KEY", "")`)
-    so the rest of the suite doesn't depend on network access or TMDB rate
-    limits."""
-    from dotenv import dotenv_values
-
-    return dotenv_values(_BACKEND_DIR / ".env").get("TMDB_API_KEY") or None
-
-
 @pytest.fixture(scope="session")
 def live_backend():
     """Base URL of a real renar-backend instance on an isolated Postgres
     schema, torn down (schema dropped) at the end of the session."""
     with _backend() as base_url:
-        yield base_url
-
-
-@pytest.fixture(scope="session")
-def live_backend_with_tmdb():
-    """Same as `live_backend`, but with a real TMDB_API_KEY passed through —
-    a separate backend instance (own port, own Postgres schema), not a
-    variant of the shared one, so the rest of the suite never makes a real
-    network call just because this fixture exists."""
-    key = _read_tmdb_key()
-    if not key:
-        pytest.skip("no TMDB_API_KEY in renar-backend/.env — skipping the TMDB-backed E2E journey")
-    with _backend({"TMDB_API_KEY": key}) as base_url:
         yield base_url
 
 
@@ -288,7 +352,7 @@ def no_ui_freeze(request):
     brings back a long hold of the UI loop fails whichever test walks
     through it, not only the dedicated responsiveness test.
     """
-    names = [n for n in ("live_web", "live_web_with_tmdb") if n in request.fixturenames]
+    names = [n for n in ("live_web", "live_web_fake_catalog") if n in request.fixturenames]
     if not names:
         yield
         return
@@ -318,11 +382,32 @@ def live_web(live_backend):
 
 
 @pytest.fixture(scope="session")
-def live_web_with_tmdb(live_backend_with_tmdb):
-    """Same as `live_web`, but pointed at `live_backend_with_tmdb` — real
-    TMDB results, for test_e2e_journey.py's Explore search-and-add step."""
-    with web_server(live_backend_with_tmdb) as base_url:
+def live_backend_fake_catalog():
+    """A renar-backend whose film and series catalog (TMDB) and books (Open Library, Wikidata) answer fixed data:
+    the screens of _test_tmdb.py, linked to the books of _test_upstreams.py. Offline and deterministic; the
+    visual book tests and their walk-through use it, so no real TMDB key is needed."""
+    with _backend({"ITEST_FAKE_TMDB": "1"}) as base_url:
         yield base_url
+
+
+@pytest.fixture(scope="session")
+def live_web_fake_catalog(live_backend_fake_catalog):
+    """Same as `live_web`, but pointed at `live_backend_fake_catalog`."""
+    with web_server(live_backend_fake_catalog) as base_url:
+        yield base_url
+
+
+@pytest.fixture
+def fake_catalog_client(live_backend_fake_catalog):
+    """An API client on `live_backend_fake_catalog`, logged out and closed at the end."""
+    from api_client import ApiClient  # tests/conftest.py puts src/renar_frontend on sys.path
+
+    client = ApiClient(base_url=live_backend_fake_catalog)
+    try:
+        yield client
+    finally:
+        client.logout()
+        client.close()
 
 
 @pytest.fixture(scope="session")
@@ -363,6 +448,8 @@ def page(browser):
     # browser's default. Tests of the light look ask for it explicitly
     # (see test_e2e_signed_out_themes.py).
     context = browser.new_context(viewport={"width": 1280, "height": 800}, color_scheme="dark")
+    # Nothing a page asks for leaves the machine: see fake_catalog.keep_browser_offline.
+    context.route("**/*", keep_browser_offline)
     page = context.new_page()
     yield page
     context.close()

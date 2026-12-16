@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:18:15.740842
-Revised: 2026/12/07 16:22:45.650219
+Revised: 2026/12/16 00:10:56.941920
 
 E2E coverage for the Upcoming view (countdown tiers + media-type filter),
 driving the real Flet web renderer with Playwright the same way
@@ -48,7 +48,12 @@ pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
 AMBER_PRIMARY = (250, 189, 47)  # theme PRIMARY — "urgent" (today/tomorrow) countdown tier
 CARD_BG = (60, 56, 54)  # SURFACE_CONTAINER_HIGHEST — tile background when an entry is present
-EMPTY_BG = (23, 19, 11)  # page background showing through the empty state (no card there)
+EMPTY_BG = (40, 40, 40)  # page background (Gruvbox bg0 #282828) showing through the empty state (no card there)
+# The seeded show is linked to a TMDB id from here on: /upcoming lists only TMDB-linked titles, and routes take Renar
+# title ids, so the show is added by its name and the test server links it (the id is never sent to TMDB: the backend
+# is offline). Each seed takes its own id, offset by the entry's id: both tests share one backend, where a TMDB id
+# belongs to one title only.
+SEED_TMDB_BASE = 900000
 
 
 # Size reason: over the limits until BACKLOG B63 splits it.
@@ -68,10 +73,13 @@ def _seed_tv_show_upcoming_today(live_backend, api_client) -> int:
         "title": "Test Show",
         "media_type": "tv_show",
         "status": "watching",
-        "tmdb_id": 900123,
     })
     item_id = show["id"]
-    r = httpx.post(f"{live_backend}/_itest/set_next_episode/{item_id}", params={"days_until": 0}, timeout=5)
+    r = httpx.post(
+        f"{live_backend}/_itest/set_next_episode/{item_id}",
+        params={"days_until": 0, "tmdb_id": SEED_TMDB_BASE + item_id},
+        timeout=5,
+    )
     r.raise_for_status()
     assert r.json()["ok"] is True
     return item_id

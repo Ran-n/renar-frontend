@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 21:47:20.713891
-Revised: 2026/12/01 00:50:53.093824
+Revised: 2026/12/14 02:10:38.326314
 
 Two release guards in `uv run build`: Android builds carry a build number
 (versionCode) worked out from the version, and the build output must not
@@ -62,6 +62,8 @@ class TestAndroidBuildNumber:
         assert sys.argv[-2:] == ["--build-number", "2502"]
 
     def test_a_windows_build_gets_no_number(self, monkeypatch):
+        # A desktop copy is a release that updates itself, so its build needs an https backend like the APK's.
+        monkeypatch.setenv("RENAR_BUILD_API_URL", "https://api.example.com")
         tooling.TestBuild()._run_build_mocked(monkeypatch, argv=["build", "windows"])
         assert "--build-number" not in sys.argv
 
@@ -114,7 +116,7 @@ class TestUserNameCheck:
 
 def _run_with_refusing_check(monkeypatch, refuse) -> None:
     """build() for `apk --tg` with every slow step mocked and the user-name check refusing."""
-    monkeypatch.setattr(sys, "argv", ["build", "apk", "--tg"])
+    monkeypatch.setattr(sys, "argv", ["build", "apk", "--split", "--tg"])
     monkeypatch.setenv("PYTHONUTF8", "1")
     steps = [
         "_clear_app_pycache",
@@ -128,12 +130,14 @@ def _run_with_refusing_check(monkeypatch, refuse) -> None:
         "_verify_android_dependencies_bundled",
         "_use_neutral_temp",
         "_check_release_api_url",
+        "_clear_telegram_apk",
         "load_dotenv",
     ]
     for name in steps:
         monkeypatch.setattr(launcher_mod, name, MagicMock())
     for name in (
         "_stamp_licenses",
+        "_stale_flutter_lock",
         "_stamp_boot_screen",
         "_patch_android_manifest",
         "_patch_install_permission",

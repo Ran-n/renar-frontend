@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:58.101951
-Revised: 2026/12/01 10:32:41.911222
+Revised: 2026/12/14 19:12:11.135701
 
 media_labels: status labels, per-type feed verbs and show production status.
 """
@@ -22,6 +22,7 @@ from media_labels import (
     format_date,
     format_moment,
     format_moment_day,
+    season_option_text,
     season_run_fact,
     show_facts,
     show_is_airing,
@@ -340,3 +341,9 @@ def test_a_moment_outside_the_platforms_clock_is_still_shown(iso, year):
     """Regression: Windows raises for these, and premium for good is one."""
     assert format_moment_day(iso, str) == f"01 Jun {year}"
     assert format_moment(iso, str).startswith(f"01 Jun {year} ")
+
+
+def test_a_season_of_one_episode_reads_in_the_singular():
+    """Regression: the season picker said '1 eps'."""
+    assert season_option_text("Season 1", 1, str) == "Season 1 · 1 ep"
+    assert season_option_text("Season 1", 8, str) == "Season 1 · 8 eps"

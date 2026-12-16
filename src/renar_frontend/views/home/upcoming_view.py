@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.507483
-Revised: 2026/12/07 17:22:56.071799
+Revised: 2026/12/14 18:49:45.448156
 
 Upcoming view: countdowns to next episodes and film releases (TV Time
 style). Future items load up front; a generous window of aired episodes /
@@ -30,7 +30,8 @@ import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure, submit_all
 from branding import animated_logo
-from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label
+from branding.text_colors import text_error, text_primary
+from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label, themed_view
 from i18n import tr
 from media_labels import format_air_date
 from views.home.upcoming_history import HistoryPages
@@ -150,7 +151,7 @@ def _countdown(days: int, _, colors: dict[str, str] | None = None) -> tuple[str,
             weeks = round(days / 7)
             return _("{n} WKS" if weeks > 1 else "{n} WK").format(n=weeks), later
         months = round(days / 30)
-        return _("{n} MO").format(n=months), later
+        return _("{n} MOS" if months > 1 else "{n} MO").format(n=months), later
 
     ago = -days
     color = colors.get("past") or ft.Colors.ON_SURFACE_VARIANT
@@ -163,7 +164,7 @@ def _countdown(days: int, _, colors: dict[str, str] | None = None) -> tuple[str,
         return _("{n} WKS AGO" if weeks > 1 else "{n} WK AGO").format(n=weeks), color
     if ago < 365:
         months = round(ago / 30)
-        return _("{n} MO AGO").format(n=months), color
+        return _("{n} MOS AGO" if months > 1 else "{n} MO AGO").format(n=months), color
     years = round(ago / 365)
     return _("{n} YRS AGO" if years > 1 else "{n} YR AGO").format(n=years), color
 
@@ -343,16 +344,16 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
             # open_title — no distinction to make there.
             if (
                 entry["media_type"] == "tv_show"
-                and entry.get("tmdb_id")
+                and entry.get("title_id")
                 and entry.get("season") is not None
                 and entry.get("episode") is not None
             ):
                 page.session.store.set(
                     "episode_ctx",
                     {
-                        "tmdb_id": entry["tmdb_id"],
+                        "title_id": entry["title_id"],
                         "item_id": entry["item_id"],
-                        "show_title": entry.get("title", "?"),
+                        "show_title": entry.get("title") or "",
                         "show_poster_url": entry.get("poster_url"),
                         "season": entry["season"],
                         "episode": entry["episode"],
@@ -456,7 +457,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
             load_older_row.content = ft.Row(
                 [
                     ft.Icon(ft.Icons.HISTORY, size=16, color=ft.Colors.PRIMARY),
-                    ft.Text(_("Load older"), size=12, color=ft.Colors.PRIMARY, weight=ft.FontWeight.W_600),
+                    ft.Text(_("Load older"), size=12, color=text_primary(), weight=ft.FontWeight.W_600),
                 ],
                 alignment=ft.MainAxisAlignment.CENTER,
                 spacing=8,
@@ -477,14 +478,14 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
         try:
             entries = pages.older(fetch)
         except Exception as err:
-            log_api_failure(_log, "could not load older upcoming history")
             if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
+            message = api_error_message(err, _)  # logs the failure once
             if history["pages"] is pages:
                 history["loading"] = False
                 render_load_older_row()
                 page.update()
-                notify(api_error_message(err, _), error=True)
+                notify(message, error=True)
             return
         if history["pages"] is not pages:
             return  # the filters changed meanwhile: these are another list's rows
@@ -497,7 +498,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
         # entries arrive most-recent-first; reverse to ascending order and
         # prepend (right after the load-older row, which stays first) so the
         # list stays chronological (oldest at the very top).
-        new_tiles = [tile(e) for e in reversed(entries)]
+        new_tiles = [_history_row(e) for e in reversed(entries)]
         history["controls"] = new_tiles + history["controls"]
         was_revealed = history["revealed"]
         history["revealed"] = True
@@ -623,8 +624,40 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
     # repaint over a newer one
     latest = {"token": None}
 
+    def _on_load_failed(err: Exception, token: object, has_cached: bool) -> None:
+        """A failed list load. A list already on screen stays, with a notice that it could not be refreshed; with
+        nothing on screen the error replaces the spinner, with a "Try again". A load that a newer one
+        superseded says nothing."""
+        if isinstance(err, ApiError) and handle_401(page, api, err):
+            return
+        if latest["token"] is not token:
+            return
+        if has_cached:
+            log_api_failure(_log, "could not refresh the upcoming list")
+            if page.route == "/upcoming":  # no toast once the reader has left Upcoming
+                notify(_("Could not refresh the list"), error=True)
+            return
+        items_column.controls = [
+            ft.Text(api_error_message(err, _), color=text_error()),
+            ft.TextButton(_("Try again"), on_click=lambda e: _retry_load()),
+        ]
+        page.update()
+
+    def _retry_load() -> None:
+        items_column.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
+    def _history_row(entry: dict) -> ft.Control:
+        """One history row, or a line saying it could not be shown: a bad row must not blank the history."""
+        try:
+            return tile(entry)
+        except Exception:
+            _log.error("could not draw the upcoming history row %r", entry.get("item_id"), exc_info=True)
+            return ft.Text(_("This item couldn't be shown"), color=text_error())
+
     # Size reason: over the limits until BACKLOG B38 splits it.
-    def load():  # noqa: C901, PLR0911, PLR0912, PLR0914, PLR0915 until BACKLOG B38 splits it
+    def load():  # noqa: C901, PLR0912, PLR0914, PLR0915 until BACKLOG B38 splits it
         token = latest["token"] = object()
         # read now: by the time /auth/me answers, the user may have moved on
         # to another filter, and these rows must not be filed under that one
@@ -650,7 +683,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
         cached = api.cache_get(key)
         cached_history = api.cache_get(hkey)
         if cached_history is not None and not history["controls"]:
-            history["controls"] = [tile(e) for e in reversed(history["pages"].take(cached_history))]
+            history["controls"] = [_history_row(e) for e in reversed(history["pages"].take(cached_history))]
             history["exhausted"] = len(cached_history) < _INITIAL_HISTORY_LIMIT
         if cached is not None:
             # the backend computation behind this endpoint can take well over
@@ -659,17 +692,8 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
             render(cached)
         try:
             entries = entries_future.result()
-        except ApiError as err:
-            if handle_401(page, api, err):
-                return
-            if cached is None and latest["token"] is token:
-                items_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-                page.update()
-            return
         except Exception as err:
-            if cached is None and latest["token"] is token:
-                items_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-                page.update()
+            _on_load_failed(err, token, cached is not None)
             return
         # the episode label style can flip between two loads even when the
         # entries list itself doesn't (premium lapsing/renewing with no
@@ -709,7 +733,7 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
                 history["initial_fetched"] = True
                 api.cache_set_changed(hkey, history_entries)
                 history["pages"] = HistoryPages()
-                history["controls"] = [tile(e) for e in reversed(history["pages"].take(history_entries))]
+                history["controls"] = [_history_row(e) for e in reversed(history["pages"].take(history_entries))]
                 history["exhausted"] = len(history_entries) < _INITIAL_HISTORY_LIMIT
 
         if latest["token"] is not token:
@@ -782,7 +806,8 @@ def upcoming_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
         icon=ft.Icons.TODAY, tooltip=_("Back to today"), on_click=back_to_today, bottom=16, right=16
     )
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/upcoming",
         appbar=ft.AppBar(leading=home_button(page, tooltip=_("Home")), title=ft.Text(_("Upcoming"))),
         navigation_bar=build_navbar(page, 2),

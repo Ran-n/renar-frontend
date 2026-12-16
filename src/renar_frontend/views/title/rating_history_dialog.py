@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 21:43:47.125358
-Revised: 2026/12/07 17:22:57.286552
+Revised: 2026/12/13 23:13:43.912556
 
 Per-rewatch rating history dialog.
 
@@ -17,6 +17,7 @@ consistency.
 
 import flet as ft
 
+from branding.text_colors import text_primary
 from i18n import tr
 from media_labels import format_moment
 from views.title.rating_dialog import open_rating_dialog
@@ -72,14 +73,14 @@ def _rating_row(page: ft.Page, event: dict, on_rated, date_control: ft.Control) 
             ft.Text(
                 str(rating) if rating is not None else _("Unrated"),
                 size=13,
-                color=ft.Colors.PRIMARY if rating is not None else ft.Colors.ON_SURFACE_VARIANT,
+                color=text_primary() if rating is not None else ft.Colors.ON_SURFACE_VARIANT,
                 text_align=ft.TextAlign.RIGHT,
             ),
             ft.IconButton(
                 ft.Icons.EDIT_OUTLINED,
                 icon_size=18,
                 tooltip=_("Rate"),
-                on_click=lambda e: open_rating_dialog(page, when, rating, on_rated),
+                on_click=lambda e: open_rating_dialog(page, when, rating, on_save=on_rated),
             ),
         ],
         alignment=ft.MainAxisAlignment.START,

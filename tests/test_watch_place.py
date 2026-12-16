@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:49:16.342937
-Revised: 2026/12/01 11:00:37.640961
+Revised: 2026/12/14 17:33:03.490276
 
 Unit tests for views/title/watch_place.py (item 53): the chip's look for each
 place, opening the choices in the page, each choice saved, the chosen one
@@ -53,7 +53,7 @@ def memory_prefs(monkeypatch):
 
 
 def fake_page(lang: str = "en") -> SimpleNamespace:
-    page = SimpleNamespace(_renar_lang=lang, theme_mode=ft.ThemeMode.DARK)
+    page = SimpleNamespace(route="/title", _renar_lang=lang, theme_mode=ft.ThemeMode.DARK)
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.run_task = lambda fn, *a, **k: asyncio.run(fn(*a, **k))
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None, get=lambda *a, **k: None))

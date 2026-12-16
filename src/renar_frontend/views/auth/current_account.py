@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 14:05:21.337235
-Revised: 2026/11/25 15:03:08.770834
+Revised: 2026/12/14 17:52:58.785858
 
 The signed-in account as last answered by the server: the one place the
 confirm-email reminder, Edit profile and the code screen take its address
@@ -20,7 +20,8 @@ import threading
 import flet as ft
 
 from api_client import ApiClient, log_api_failure
-from views.auth.confirm_code import CodeTarget, forget_code, normalized
+from views.auth.confirm_code import CodeTarget, forget_code, forget_stored_code, normalized
+from views.auth.saved_account import forget_saved_account, keep_for_offline
 
 _log = logging.getLogger(__name__)
 
@@ -39,14 +40,20 @@ def awaits_confirmation(page: ft.Page) -> bool:
 
 def refresh_account(page: ft.Page, api: ApiClient) -> dict:
     """Ask the server who is signed in, and remember it unless something newer
-    is: a save, a sign-in or sign-out, or the answer to a later question."""
+    is: a save, a sign-in or sign-out, or the answer to a later question. The
+    newest answer is also kept on the device for a start the server can't answer
+    (see saved_account.read_saved_account)."""
     with _order:
         number = page._account_asked = getattr(page, "_account_asked", 0) + 1
+    token = api.token
     user = api.me()
     with _order:
         if number > getattr(page, "_account_known", 0):
             page._account_known = number
-            _remember(page, _with_pending_change(page, user))
+            page._account_token = token  # the sign-in these answers belong to: saves keep their answers under it
+            account = _with_pending_change(page, user)
+            _remember(page, account)
+            keep_for_offline(page, token, account)
     return user
 
 
@@ -66,6 +73,7 @@ def remember_saved(page: ft.Page, user: dict, email: str | None = None) -> dict:
             # a save doesn't answer the days left: they are still the last ones known
             account = {**account, "grace_days_remaining": current_account(page).get("grace_days_remaining")}
         _remember(page, account)
+        _keep_current(page)
         return account
 
 
@@ -87,6 +95,7 @@ def correct_address(page: ft.Page, email: str) -> None:
     with _order:
         outdate_answers(page)
         page._account = {**current_account(page), "email": email}
+        _keep_current(page)
 
 
 def forget_account(page: ft.Page) -> None:
@@ -94,8 +103,24 @@ def forget_account(page: ft.Page) -> None:
     with _order:
         outdate_answers(page)
         page._account = None
+        page._account_token = None
+    forget_stored_account(page)
+    forget_stored_code(page)
     page._email_confirm_dismissed = False
     page._auth_draft = {}
+
+
+def forget_stored_account(page: ft.Page) -> None:
+    """The kept account answer is removed: signed out, refused (401) or deleted. The next start has none."""
+    forget_saved_account(page)
+
+
+def adopt_saved_account(page: ft.Page, user: dict, token: str) -> None:
+    """A start the server couldn't answer runs on the kept answer, read for `token`'s sign-in. Nothing is written
+    back now; a save that goes through later in this run keeps its answer under that sign-in."""
+    with _order:
+        page._account = user
+        page._account_token = token
 
 
 def open_confirm_email(page: ft.Page, reason: str = "login_reminder") -> None:
@@ -151,3 +176,11 @@ def _with_pending_change(page: ft.Page, user: dict, submitted: str | None = None
         page._pending_email_change = None
         return user
     return {**user, "pending_email": change["email"], "pending_email_is_local": True}
+
+
+def _keep_current(page: ft.Page) -> None:
+    """Keeps the account as it is now, under the sign-in the last refresh (or sign-in) answered for. Nothing is kept
+    when no account is signed in, or when no refresh has named a sign-in since the app started."""
+    account = current_account(page)
+    if account.get("id") is not None:
+        keep_for_offline(page, getattr(page, "_account_token", None), account)

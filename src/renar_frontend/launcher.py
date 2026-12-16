@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/12/08 21:44:07.723650
+Revised: 2026/12/14 04:39:58.028941
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -33,9 +33,11 @@ from urllib.parse import urlparse
 from dotenv import find_dotenv, load_dotenv
 
 from renar_frontend.build_paths import files_with_name, leak_message, neutral_temp
-from renar_frontend.local_port import DEFAULT_PORT
+from renar_frontend.helper_interpreter import ship_helper_interpreter
+from renar_frontend.local_port import configured_port
 from renar_frontend.release_channels import server_address_allowed
 from renar_frontend.release_sign import decrypt_signing_key, published_apk_name, signature_text, signing_key_problem
+from renar_frontend.update.target import target_for_build
 
 _log = logging.getLogger(__name__)
 
@@ -217,14 +219,41 @@ def _stamp_build_channel(target: str | None) -> None:
     # (`aab`) install must only ever update through Play, and there's no runtime
     # way to tell an aab install from an apk one. The commit is the build
     # identifier Profile → About shows (api_client.build_identifier()).
+    # The desktop release target (`windows-x64`, ...) is stamped beside it, so
+    # the in-app updater (update/target.py) knows which portable zip to fetch.
+    desktop = target_for_build(target, platform.machine())
     _BUILD_CHANNEL_STAMP.write_text(
-        f'channel = "{target or "unknown"}"\nbuild = "{_build_identifier()}"\n',
+        f'channel = "{target or "unknown"}"\ntarget = "{desktop}"\nbuild = "{_build_identifier()}"\n',
         encoding="utf-8",
     )
 
 
 _LICENSES_STAMP = Path(__file__).resolve().parent / "_licenses.json"
 _APP_LICENSE_STAMP = Path(__file__).resolve().parent / "_app_license.json"
+
+
+def _app_modules_on_path() -> None:
+    app_dir = str(Path(__file__).resolve().parent)
+    if app_dir not in sys.path:
+        sys.path.append(app_dir)  # the app's modules import each other flat, as on the device
+
+
+def _stale_flutter_lock(build_dir: Path = Path("build") / "flutter") -> bool:
+    """Whether pubspec.lock is from an older build: it names package versions the pub cache
+    has moved past. Then the stamp before the first flet pass is skipped, and the stamp after
+    it, from the fresh lock the pass writes, is the one that must find every license."""
+    _app_modules_on_path()
+    from licenses import stale_lock_packages
+
+    stale = stale_lock_packages(build_dir)
+    if stale:
+        _log.info(
+            "pubspec.lock is from an older build (%d package(s) not in the pub cache, such as %s): "
+            "the licenses are stamped after the flet pass",
+            len(stale),
+            stale[0],
+        )
+    return bool(stale)
 
 
 def _stamp_licenses(build_dir: Path = Path("build") / "flutter") -> bool:
@@ -234,9 +263,7 @@ def _stamp_licenses(build_dir: Path = Path("build") / "flutter") -> bool:
     # them from, so the build writes them here. A package with no license text
     # stops the build before the slow flet build starts. Returns whether the
     # Flutter list is in the stamp: pubspec.lock only exists after a flet pass.
-    app_dir = str(Path(__file__).resolve().parent)
-    if app_dir not in sys.path:
-        sys.path.append(app_dir)  # the app's modules import each other flat, as on the device
+    _app_modules_on_path()
     from licenses import MissingLicenseError, app_stamp_text, collect_licenses, stamp_text
 
     try:
@@ -324,7 +351,7 @@ def _patch_install_permission(target_platform: str | None) -> bool:
     return True
 
 
-# Google Play wants a signed .aab (`flet build appbundle`), not the debug-
+# Google Play wants a signed .aab (`uv run build aab`), not the debug-
 # signed .apk used for ad-hoc/Telegram distribution — see TODO.md's
 # former "Android release build/signing not set up" entry. Read from the
 # environment rather than a checked-in file: the upload keystore is a real,
@@ -422,6 +449,24 @@ def _dart_color(hex_color: str) -> str:
     return f"0xFF{hex_color.lstrip('#').upper()}"
 
 
+def _boot_look(look: tuple[bool, str, str | None], style: str) -> str:
+    """Dart for one BootThemeSplash: a look's (is_light, background, accent) and its native splash style."""
+    is_light, bg, accent = look
+    return (
+        f"BootThemeSplash(isLight: {str(is_light).lower()}, bg: {_dart_color(bg)}, "
+        f"accent: {_dart_color(accent) if accent else 'null'}, style: '{style}')"
+    )
+
+
+def _custom_style_dart() -> str:
+    """Dart constants naming the splash style a custom theme takes, one per brightness."""
+    from renar_frontend.branding.system_splash import custom_style_name
+
+    light = custom_style_name({"mode": "light"})
+    dark = custom_style_name({"mode": "dark"})
+    return f"const String kCustomSplashStyleLight = '{light}';\nconst String kCustomSplashStyleDark = '{dark}';"
+
+
 def _theme_splash_table() -> list[tuple[str, bool, str, str | None]]:
     """(name, is_light, bg_hex, accent_hex-or-None) for every built-in theme,
     generated at build time from branding/themes.py's THEMES — the single
@@ -467,16 +512,17 @@ def _boot_themes_dart() -> str:
     light_logo = base64.b64encode((assets_dir / "icon_small_light.png").read_bytes()).decode()
 
     from renar_frontend.branding.boot_look import BOOT_FOLLOWS_OS_KEY, signed_out_boot_looks
-    from renar_frontend.branding.themes import CUSTOM_THEME_KEY, DEFAULT_THEME, THEME_KEY
+    from renar_frontend.branding.system_splash import builtin_style_name
+    from renar_frontend.branding.themes import CUSTOM_THEME_KEY, DEFAULT_THEME, SIGNED_OUT_LIGHT_THEME, THEME_KEY
 
     signed_out = {
-        is_light: f"BootThemeSplash(isLight: {str(is_light).lower()}, bg: {_dart_color(bg)}, "
-        f"accent: {_dart_color(accent) if accent else 'null'})"
+        is_light: _boot_look(
+            (is_light, bg, accent), builtin_style_name(SIGNED_OUT_LIGHT_THEME if is_light else DEFAULT_THEME)
+        )
         for is_light, (bg, accent) in signed_out_boot_looks().items()
     }
     entries = "\n".join(
-        f"  '{name}': BootThemeSplash(isLight: {str(is_light).lower()}, bg: {_dart_color(bg)}, "
-        f"accent: {_dart_color(accent) if accent else 'null'}),"
+        f"  '{name}': {_boot_look((is_light, bg, accent), builtin_style_name(name))},"
         for name, is_light, bg, accent in _theme_splash_table()
     )
     return f"""// Written by launcher.py's _stamp_boot_screen() on every build from THEMES in branding/themes.py:
@@ -499,6 +545,9 @@ const BootThemeSplash kSignedOutDark = {signed_out[False]};
 const int kFallbackBgLight = {_dart_color(_BOOT_BG_LIGHT)};
 const int kFallbackBgDark = {_dart_color(_BOOT_BG_DARK)};
 
+// The native splash style a custom theme takes (branding/system_splash.py), by its brightness.
+{_custom_style_dart()}
+
 final Uint8List kLogoDarkBg = base64Decode("{dark_logo}");
 final Uint8List kLogoLightBg = base64Decode("{light_logo}");
 
@@ -506,7 +555,9 @@ class BootThemeSplash {{
   final bool isLight;
   final int bg;
   final int? accent;
-  const BootThemeSplash({{required this.isLight, required this.bg, this.accent}});
+  // The native splash style of the look: the window and status bar take its colours (TODO 60).
+  final String style;
+  const BootThemeSplash({{required this.isLight, required this.bg, this.accent, required this.style}});
 }}
 
 const Map<String, BootThemeSplash> kBootThemes = {{
@@ -721,7 +772,7 @@ def main() -> None:
     _kill_stale_dev_processes()
     args = sys.argv[1:]
     if "--port" not in args and "-p" not in args:
-        args = ["--port", os.environ.get("RENAR_FRONTEND_PORT", DEFAULT_PORT), *args]
+        args = ["--port", configured_port(), *args]
     sys.argv = ["flet", "run", *args]
     from flet.cli import main as flet_main
 
@@ -805,6 +856,31 @@ def _use_neutral_temp() -> None:
     _log.info("building with TMP and TEMP in %s", folder)
 
 
+_FLET_APK_PREFIX = "renar-frontend-"
+
+
+def _name_outputs(target_platform: str | None) -> None:
+    """The last step of a build's output: a Windows build ships the interpreter its updater's helper runs in
+    (update/helper.py); an APK build names its APKs with the app version (`renar-<version>-<abi>.apk`)."""
+    if target_platform == "windows":
+        ship_helper_interpreter(Path("build") / "windows")
+    elif target_platform == "apk":
+        _version_apks(Path("build") / "apk", _project_version(Path("pyproject.toml")))
+
+
+def _version_apks(apk_dir: Path, version: str) -> None:
+    """Rename flet's `renar-frontend-<abi>.apk` (and its .sha1) to the versioned name the updater checks."""
+    for apk in sorted(apk_dir.glob(f"{_FLET_APK_PREFIX}*.apk")):
+        abi = apk.stem[len(_FLET_APK_PREFIX) :]
+        if abi not in _ANDROID_ABIS:
+            continue
+        name = published_apk_name(version, abi)
+        apk.replace(apk_dir / name)
+        checksum = apk.with_name(f"{apk.name}.sha1")
+        if checksum.is_file():
+            checksum.replace(apk_dir / f"{name}.sha1")
+
+
 def _refuse_output_with_user_name(target_platform: str | None) -> None:
     """Stop before publishing when the output carries the user's folder name."""
     output = Path("build") / (target_platform or "")
@@ -813,6 +889,56 @@ def _refuse_output_with_user_name(target_platform: str | None) -> None:
     hits = files_with_name(output, Path.home().name)
     if hits:
         raise SystemExit(leak_message(hits))
+
+
+def _refuse_tg_combination(send_to_telegram: bool, target_platform: str | None, args: list[str]) -> None:
+    """--tg sends the arm64-v8a APK of an `apk` build made with --split; anything else is refused before the build."""
+    if not send_to_telegram:
+        return
+    if target_platform != "apk":
+        raise SystemExit("--tg is only supported for `uv run build apk`")
+    if "--split-per-abi" not in args:
+        raise SystemExit("--tg needs --split (it sends the arm64-v8a APK, which only a split build makes)")
+    archs = _requested_archs(args)
+    if archs and "arm64-v8a" not in archs:
+        raise SystemExit("--tg sends the arm64-v8a APK, which the --arch list leaves out: add arm64-v8a or drop --arch")
+
+
+def _requested_archs(args: list[str]) -> list[str]:
+    """The values after `--arch`, up to the next flag; [] when the build names no `--arch`."""
+    if "--arch" not in args:
+        return []
+    archs = []
+    for value in args[args.index("--arch") + 1 :]:
+        if value.startswith("-"):
+            break
+        archs.append(value)
+    return archs
+
+
+def _clear_telegram_apk(send_to_telegram: bool) -> None:
+    """Remove the arm64-v8a APK that --tg sends, under this version's name and under flet's raw name, before the build:
+    an APK an earlier build left in build/apk must never go out as this one. A file that cannot be removed stops it."""
+    if not send_to_telegram:
+        return
+    apk_dir = Path("build") / "apk"
+    version = _project_version(Path("pyproject.toml"))
+    for name in (published_apk_name(version, "arm64-v8a"), f"{_FLET_APK_PREFIX}arm64-v8a.apk"):
+        for path in (apk_dir / name, apk_dir / f"{name}.sha1"):
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as exc:
+                raise SystemExit(f"--tg: could not remove the old {path}: {exc}") from exc
+
+
+def _telegram_apk() -> Path:
+    """This version's arm64-v8a APK, named exactly as the build names it. Matching on the ABI alone would let an
+    older build's APK of the same ABI, left in build/apk, go out as the current version."""
+    apk_dir = Path("build") / "apk"
+    apk_path = apk_dir / published_apk_name(_project_version(Path("pyproject.toml")), "arm64-v8a")
+    if not apk_path.is_file():
+        raise SystemExit(f"--tg: no {apk_path.name} under {apk_dir}; build with --split first")
+    return apk_path
 
 
 def _send_apk_to_telegram(message: str | None) -> None:
@@ -835,13 +961,7 @@ def _send_apk_to_telegram(message: str | None) -> None:
             f"'{_TELEGRAM_KEYRING_SERVICE}' keyring service — see the comment "
             "above _send_apk_to_telegram() for the setup command."
         )
-    apk_dir = Path("build") / "apk"
-    apk_path = next(
-        (p for p in sorted(apk_dir.glob("*.apk")) if "arm64-v8a" in p.stem),
-        next(iter(sorted(apk_dir.glob("*.apk"))), None),
-    )
-    if apk_path is None:
-        raise SystemExit(f"--tg: no .apk found under {apk_dir}")
+    apk_path = _telegram_apk()
     size = apk_path.stat().st_size
     if size > _TELEGRAM_MAX_UPLOAD_BYTES:
         raise SystemExit(f"--tg: {apk_path} is {size / 1024 / 1024:.1f} MB, over Telegram's 50 MB sendDocument limit")
@@ -870,7 +990,7 @@ def _send_apk_to_telegram(message: str | None) -> None:
 # manager (never in .env or the repo), keyed by the API host the build
 # targets (RENAR_BUILD_API_URL), e.g. for api.renar.app the keys are
 # 'api.renar.app:api_token' and 'api.renar.app:admin_path'. The README's
-# "Build" section has the keyring.set_password commands.
+# "Mobile" section has the keyring.set_password commands.
 #
 # A host whose admin path sits behind Cloudflare Access (prod) also needs an
 # Access service token, or Cloudflare stops the upload before the server
@@ -903,6 +1023,26 @@ class PublishTarget(NamedTuple):
 
 
 _PUBLISH_TIMEOUT_SECONDS = 300
+# Plain http is allowed for an upload only to this computer (a local backend, as in a source checkout), the same
+# exception server_address_allowed makes for a source checkout; anywhere else the admin token would go in the clear.
+_PUBLISH_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+
+
+def _check_publish_url(url: str) -> None:
+    """Refuse to send the admin token or the Access secret to `url` unless it is https, or http to a loopback host.
+
+    Called before any credential is read or sent. `_publish_credentials` and `_publish_apks` both call it: the
+    README's one-liner calls those two directly and never goes through `_build`'s `_check_release_api_url`.
+    """
+    parts = urlparse(url)
+    if parts.scheme == "https" and parts.hostname:
+        return
+    if parts.scheme == "http" and parts.hostname in _PUBLISH_LOOPBACK_HOSTS:
+        return
+    raise SystemExit(
+        f"--publish: {url!r} is not an https:// address; the admin token is only sent over https "
+        "(plain http is allowed to 127.0.0.1, ::1 or localhost)"
+    )
 
 
 def _take_flag_message(raw_args: list[str], flag: str, skip_indices: set[int]) -> tuple[bool, str | None]:
@@ -931,6 +1071,7 @@ def _publish_credentials(target_platform: str | None, args: list[str]) -> Publis
 
     Returns the target backend's admin path and API token from the keyring.
     """
+    _check_publish_url(_build_api_url())  # before any keyring read or check that could print a secret
     if target_platform != "apk":
         raise SystemExit("--publish is only supported for `uv run build apk`")
     if "--split-per-abi" not in args:
@@ -998,6 +1139,7 @@ def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None
     version = _project_version(Path("pyproject.toml"))
     apk_dir = Path("build") / "apk"
     base_url = _build_api_url().rstrip("/")
+    _check_publish_url(base_url)  # before the signing key is decrypted or a client is made
     published: list[str] = []
 
     def fail(reason: str) -> SystemExit:
@@ -1010,9 +1152,9 @@ def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None
     try:  # noqa: PLR1702 until BACKLOG B42 splits it
         for abi in _ANDROID_ABIS:
             platform_name = f"android-{abi}"
-            apk_path = next((p for p in sorted(apk_dir.glob("*.apk")) if abi in p.stem), None)
-            if apk_path is None:
-                raise fail(f"no {abi} APK under {apk_dir}")
+            apk_path = apk_dir / published_apk_name(version, abi)
+            if not apk_path.is_file():
+                raise fail(f"no {abi} APK named {apk_path.name} under {apk_dir}")
             size_mb = apk_path.stat().st_size / (1024 * 1024)
             data = {
                 "platform": platform_name,
@@ -1047,7 +1189,7 @@ def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None
                 host = urlparse(base_url).netloc
                 raise fail(
                     f"Cloudflare Access blocked the upload to {host} (HTTP {response.status_code}); "
-                    "store the service token in the keyring (see README Build)"
+                    "store the service token in the keyring (see README, Mobile)"
                 )
             else:
                 raise fail(f"{base_url} answered HTTP {response.status_code} for {platform_name}: {response.text}")
@@ -1070,6 +1212,11 @@ def build() -> None:
         )
         raise SystemExit(result.returncode)
 
+    if _builds_nothing(sys.argv[1:]):
+        # `--help` and friends: flet answers without building, so nothing is stamped or checked
+        sys.argv = ["flet", "build", *sys.argv[1:]]
+        _run_flet_build()
+        return
     try:
         _build()
     finally:
@@ -1079,6 +1226,11 @@ def build() -> None:
 # The targets `flet build` takes; the first of them among the arguments is the
 # build's target (a flag's value, such as a colour, never is).
 _FLET_TARGETS = frozenset({"apk", "aab", "ipa", "ios-simulator", "web", "windows", "macos", "linux"})
+
+
+def _builds_nothing(args: list[str]) -> bool:
+    """Arguments `flet build` answers without building (its help)."""
+    return any(a in {"-h", "--help"} for a in args)
 
 
 def _build_target(args: list[str]) -> str | None:
@@ -1137,18 +1289,13 @@ def _build() -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B42 splits it
 
         args += ["--android-adaptive-icon-background", GRUVBOX["bg0"]]
     target_platform = _build_target(args)
-    requested_archs = []
-    if "--arch" in args:
-        i = args.index("--arch") + 1
-        while i < len(args) and not args[i].startswith("-"):
-            requested_archs.append(args[i])
-            i += 1
+    requested_archs = _requested_archs(args)
     # Refuse bad flag combinations before the slow build, not after it.
-    if send_to_telegram and target_platform != "apk":
-        raise SystemExit("--tg is only supported for `uv run build apk`")
+    _refuse_tg_combination(send_to_telegram, target_platform, args)
+    _clear_telegram_apk(send_to_telegram)
     publish_credentials = _publish_credentials(target_platform, args) if publish else None
     _stamp_build_channel(target_platform)
-    flutter_licenses_stamped = _stamp_licenses()
+    flutter_licenses_stamped = not _stale_flutter_lock() and _stamp_licenses()
     _use_neutral_temp()
     args = _with_android_build_number(target_platform, args)
     sys.argv = ["flet", "build", *args]
@@ -1172,6 +1319,7 @@ def _build() -> None:  # noqa: PLR0914, PLR0915 until BACKLOG B42 splits it
         # branch is skipped.
         _run_flet_build()
     _verify_android_dependencies_bundled(target_platform, requested_archs)
+    _name_outputs(target_platform)
     _refuse_output_with_user_name(target_platform)
     if publish_credentials is not None:
         _publish_apks(publish_notes, publish_credentials)

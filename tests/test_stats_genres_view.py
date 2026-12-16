@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:52.130841
-Revised: 2026/11/14 22:43:32.039336
+Revised: 2026/12/14 04:43:14.564148
 
 Unit tests for views/stats/stats_genres_view.py.
 Builds the real view with a synchronous fake Page and a spec'd MagicMock
@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
+from tests_support_social import route_to_navigate
 
 from api_client import ApiClient
 from views.stats.stats_genres_view import stats_genres_view
@@ -25,7 +26,7 @@ def fake_page() -> SimpleNamespace:
     page.theme_mode = ft.ThemeMode.DARK
     page.update = lambda: None
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-    page.run_task = lambda fn, *a, **k: None
+    route_to_navigate(page)
     page.navigate = lambda route: None
     page.views = []
     page.show_dialog = lambda d: None
@@ -101,7 +102,7 @@ class TestStatsGenresViewFill:
 
     def test_none_stats_shows_error_text(self):
         view = stats_genres_view(fake_page(), make_api(None))
-        text = _content(view).controls[0]
+        text = _content(view).controls[0].controls[0]
         assert isinstance(text, ft.Text)
         assert text.color == ft.Colors.ERROR
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:46:36.399330
-Revised: 2026/11/30 08:44:07.131027
+Revised: 2026/12/09 23:24:21.613349
 
 Tests for the build-side license collection (license_python.py, license_flutter.py,
 licenses.collect_licenses): the Python notices of installed distributions, the
@@ -99,6 +99,22 @@ def _local(name: str, path: str) -> str:
         f'  {name}:\n    dependency: transitive\n    description:\n      path: "{path}"\n'
         f'      relative: true\n    source: path\n    version: "0.1.0"\n'
     )
+
+
+class TestStalePackages:
+    def test_a_lock_naming_a_version_the_cache_lacks_is_stale(self, tmp_path):
+        cache = tmp_path / "cache"
+        _write(cache / "hosted" / "pub.dev" / "alpha-1.2.3" / "LICENSE", MIT_TEXT)
+        lock = _lock_with(tmp_path, _hosted("alpha", "1.2.3") + _hosted("picker", "2.1.6"))
+        assert license_flutter.stale_packages(lock, cache) == ["picker 2.1.6"]
+
+    def test_a_lock_whose_packages_are_all_cached_is_fresh(self, pub_tree):
+        lock, cache, _sdk = pub_tree
+        assert license_flutter.stale_packages(lock, cache) == []
+
+    def test_local_and_sdk_packages_never_make_a_lock_stale(self, tmp_path):
+        lock = _lock_with(tmp_path, _local("flet_webview", "../missing_folder"))
+        assert license_flutter.stale_packages(lock, tmp_path / "cache") == []
 
 
 class TestFlutterLicenses:

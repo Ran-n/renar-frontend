@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:02:45.563935
-Revised: 2026/11/30 08:44:05.150489
+Revised: 2026/12/14 18:45:38.829887
 
 Tests for views/home/home_view.py.
 
@@ -25,7 +25,7 @@ Covers:
 # File-size reason: over 500 lines until the split planned in BACKLOG.md B63 lands.
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import flet as ft
 import pytest
@@ -33,6 +33,7 @@ from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from api_params import EpisodeKey, EpisodeWrite, MediaQuery
+from i18n import TitleNames
 from views.home.home_view import (
     _capsule_bar,
     _chip,
@@ -44,6 +45,7 @@ from views.home.home_view import (
     progress_control,
     render_continuing_row,
     render_hero_card,
+    season_fraction,
 )
 
 
@@ -452,6 +454,13 @@ class TestRenderContinuingRow:
 # ---------------------------------------------------------------------------
 
 
+def _run_queued(queued: list[tuple]) -> None:
+    """Runs the worker-thread work a fake page queued, in order, until none is left (work can queue more)."""
+    while queued:
+        fn, args, kwargs = queued.pop(0)
+        fn(*args, **kwargs)
+
+
 def fake_full_page() -> SimpleNamespace:
     session_store: dict = {}
     page = SimpleNamespace()
@@ -498,7 +507,7 @@ TV_ITEM = {
     "next_season_total_episodes": 13,
     "episodes_watched": 28,
     "total_episodes": 62,
-    "tmdb_id": 1396,
+    "title_id": 1396,
     "is_favorite": False,
     "status": "watching",
 }
@@ -515,7 +524,7 @@ FILM_ITEM = {
     "next_season_total_episodes": None,
     "episodes_watched": None,
     "total_episodes": None,
-    "tmdb_id": 949,
+    "title_id": 949,
     "is_favorite": False,
     "status": "watching",
 }
@@ -597,7 +606,44 @@ class TestHomeViewConstruction:
 
     def test_api_list_media_called_with_watching_filter(self):
         _, api, _ = self._build()
-        api.list_media.assert_called_once_with(MediaQuery(status_filter="watching", order_by="last_watched", limit=20))
+        api.list_media.assert_called_once_with(
+            MediaQuery(status_filter="watching", order_by="last_watched", limit=20, lang="en")
+        )
+
+
+def _record_timers(monkeypatch) -> list[float]:
+    """Retry timers are recorded and never fire, so a test decides when (or whether) a retry runs."""
+    import views.home.home_view as home_view_mod
+
+    scheduled: list[float] = []
+
+    class RecordingTimer:
+        def __init__(self, interval, function):
+            scheduled.append(interval)
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(home_view_mod.threading, "Timer", RecordingTimer)
+    return scheduled
+
+
+class TestPercentChipTextShade:
+    def test_the_figure_takes_the_readable_shade_and_the_dot_keeps_the_colour(self, monkeypatch):
+        import views.home.home_view as home_view_mod
+
+        monkeypatch.setattr(home_view_mod, "text_user_colour", lambda colour: "READABLE")
+        chip = home_view_mod._chip("42%", "#ff0000")
+        dot, figure = chip.content.controls
+        assert figure.color == "READABLE"
+        assert dot.bgcolor == "#ff0000"
+        assert chip.bgcolor == ft.Colors.with_opacity(0.16, "#ff0000")
+
+    def test_outside_a_page_the_figure_keeps_the_colour(self):
+        import views.home.home_view as home_view_mod
+
+        chip = home_view_mod._chip("42%", "#ff0000")
+        assert chip.content.controls[1].color == "#ff0000"
 
 
 class TestHomeViewErrorPaths:
@@ -619,19 +665,43 @@ class TestHomeViewErrorPaths:
         api.token = None
         return view, api, page, dialogs
 
-    def test_api_error_shows_snackbar_notification(self):
-        _, _, _, dialogs = self._build_error(ApiError(500, "server down"))
-        assert len(dialogs) > 0
+    def test_api_error_while_retries_remain_shows_no_toast(self, monkeypatch):
+        scheduled = _record_timers(monkeypatch)
+        _, _, _, dialogs = self._build_error(ApiError(500, "The server is busy, please try again"))
+        assert scheduled == [2.0]  # the first retry is queued; the user is not told yet
+        assert dialogs == []
 
     def test_401_calls_logout(self):
         _, api, _, _ = self._build_error(ApiError(401, "Unauthorized"))
         api.logout.assert_called_once()
 
-    def test_network_error_shows_snackbar(self):
+    def test_network_error_while_retries_remain_shows_no_toast(self, monkeypatch):
+        scheduled = _record_timers(monkeypatch)
         _, _, _, dialogs = self._build_error(ConnectionError("unreachable"))
-        assert len(dialogs) > 0
+        assert scheduled == [2.0]
+        assert dialogs == []
 
-    def test_network_error_with_cache_does_not_show_snackbar(self):
+    def test_the_spent_budget_shows_one_inline_error_and_no_toast(self, monkeypatch):
+        import views.home.home_view as home_view_mod
+
+        class ImmediateTimer:
+            def __init__(self, interval, function):
+                self._function = function
+
+            def start(self):
+                self._function()
+
+        monkeypatch.setattr(home_view_mod.threading, "Timer", ImmediateTimer)
+        page = fake_full_page()
+        dialogs = []
+        page.show_dialog = lambda d: dialogs.append(d)
+        page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+        view = home_view(page, make_home_api(error=ApiError(500, "The server is busy, please try again")))
+        assert dialogs == []  # all four attempts failed, and only the inline error says so
+        body = view.controls[0].content
+        assert body.controls[0].value == "The server is busy, please try again"
+
+    def test_network_error_with_cache_shows_the_refresh_notice(self):
         page = fake_full_page()
         dialogs = []
         page.show_dialog = lambda d: dialogs.append(d)
@@ -653,24 +723,24 @@ class TestHomeViewErrorPaths:
         api.list_media.return_value = []
         api.cache_set_changed.return_value = False
         api.token = None
-        # cached data existed → no snackbar for Exception path either
-        assert len(dialogs) == 0
+        # the last-known list stays; the refresh that failed is said so
+        assert [d.content.value for d in dialogs if isinstance(d, ft.SnackBar)] == ["Could not refresh the list"]
 
-    def test_with_cache_api_error_does_not_show_snackbar(self):
+    def test_with_cache_api_error_shows_the_refresh_notice(self):
         page = fake_full_page()
         dialogs = []
         page.show_dialog = lambda d: dialogs.append(d)
         api = MagicMock(spec=ApiClient)
         api.token = "tok"
         api.poster_src.return_value = None
-        # cache has data, api raises → should not notify (already painted cached data)
+        # cache has data, api raises: the cached list stays and the refresh notice says it did not happen
         api.cache_get.return_value = (
             True,
             {"style": "rings", "season_color": None, "series_color": None, "episode_style": "cross"},
             [TV_ITEM],
         )
         api.cache_set_changed.return_value = True
-        api.me.side_effect = ApiError(500, "server down")
+        api.me.side_effect = ApiError(500, "The server is busy, please try again")
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
         home_view(page, api)
         # prevent deferred retry-timer noise after the test
@@ -679,7 +749,7 @@ class TestHomeViewErrorPaths:
         api.list_media.return_value = []
         api.cache_set_changed.return_value = False
         api.token = None
-        assert len(dialogs) == 0
+        assert [d.content.value for d in dialogs if isinstance(d, ft.SnackBar)] == ["Could not refresh the list"]
 
 
 class TestHomeViewCacheNoChange:
@@ -717,13 +787,39 @@ class TestHomeViewCacheNoChange:
 
         page = fake_full_page()
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-        api = make_home_api(error=ApiError(500, "server down"))
+        api = make_home_api(error=ApiError(500, "The server is busy, please try again"))
         view = home_view(page, api)
 
         body = view.controls[0].content
-        assert len(body.controls) == 1
+        assert len(body.controls) == 2
         assert isinstance(body.controls[0], ft.Text)
         assert body.controls[0].color == ft.Colors.ERROR
+        assert isinstance(body.controls[1], ft.TextButton)
+
+    def test_try_again_after_the_error_starts_a_fresh_load(self, monkeypatch):
+        """The error state's "Try again" runs the load once more, with its retry budget refilled."""
+        import views.home.home_view as home_view_mod
+
+        class ImmediateTimer:
+            def __init__(self, interval, function):
+                self._function = function
+
+            def start(self):
+                self._function()
+
+        monkeypatch.setattr(home_view_mod.threading, "Timer", ImmediateTimer)
+        page = fake_full_page()
+        queued: list[tuple] = []
+        page.run_thread = lambda fn, *a, **k: queued.append((fn, a, k))
+        api = make_home_api(error=ApiError(500, "The server is busy, please try again"))
+        view = home_view(page, api)
+        _run_queued(queued)
+        calls_before = api.list_media.call_count
+        body = view.controls[0].content
+        body.controls[1].on_click(SimpleNamespace())
+        assert api.list_media.call_count == calls_before  # queued, not run yet
+        _run_queued(queued)
+        assert api.list_media.call_count > calls_before
 
     def test_retries_stop_after_the_three_backoffs_then_the_error_is_shown(self, monkeypatch):
         """Exactly the three scheduled backoffs are used; the fourth failure gives up and says so."""
@@ -742,13 +838,15 @@ class TestHomeViewCacheNoChange:
         monkeypatch.setattr(home_view_mod.threading, "Timer", ImmediateTimer)
         page = fake_full_page()
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-        api = make_home_api(error=ApiError(500, "server down"))
+        api = make_home_api(error=ApiError(500, "The server is busy, please try again"))
         view = home_view(page, api)
 
         assert scheduled == [2.0, 5.0, 10.0]
-        assert api.list_media.call_count == 4  # the first load plus one per backoff
+        # counted on `me`: _fetch_home raises as soon as `me` fails, without joining the list call's pool thread,
+        # so the list's call count races this assertion; `me` is awaited in every attempt
+        assert api.me.call_count == 4  # the first load plus one per backoff
         body = view.controls[0].content
-        assert body.controls[0].value == "server down"
+        assert body.controls[0].value == "The server is busy, please try again"
         assert body.controls[0].color == ft.Colors.ERROR
 
 
@@ -820,7 +918,7 @@ class TestHomeViewCallbacks:
         bottom_col_container = stack.controls[5]
         watch_row = bottom_col_container.content.controls[3]
         watch_btn = watch_row.controls[0]
-        watch_btn.on_click(SimpleNamespace())
+        watch_btn.on_click(SimpleNamespace(control=watch_btn))
         api.update_media.assert_called_once_with(FILM_ITEM["id"], {"status": "completed"})
 
     @staticmethod
@@ -828,7 +926,8 @@ class TestHomeViewCallbacks:
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
         view = home_view(page, api)
         hero = view.controls[0].content.controls[0]
-        hero.content.controls[5].content.controls[3].controls[0].on_click(SimpleNamespace())
+        watch_btn = hero.content.controls[5].content.controls[3].controls[0]
+        watch_btn.on_click(SimpleNamespace(control=watch_btn))
 
     def test_watch_next_episode_marks_the_episode_itself(self):
         """Regression: the tap only raised a counter, so the episode had no
@@ -848,6 +947,22 @@ class TestHomeViewCallbacks:
         self._tap_watch_button(page, api)
         api.update_media.assert_called_once_with(item["id"], {"episodes_watched": 29, "status": "watching"})
 
+    def test_a_double_tap_on_watch_next_sends_one_request(self):
+        """One tap, one request: the button is busy from the first tap, so the second is refused, not sent."""
+        item = {**TV_ITEM, "episodes_watched": 61, "total_episodes": 62, "next_season": 5, "next_episode": 16}
+        page = fake_full_page()
+        api = make_home_api(items=[item])
+        api.set_episode.return_value = {"item_status": "watching", "item_episodes_watched": 62}
+        queued: list[tuple] = []
+        page.run_thread = lambda fn, *a, **k: queued.append((fn, a, k))
+        view = home_view(page, api)
+        _run_queued(queued)  # the first paint of the list
+        watch_btn = view.controls[0].content.controls[0].content.controls[5].content.controls[3].controls[0]
+        watch_btn.on_click(SimpleNamespace(control=watch_btn))
+        watch_btn.on_click(SimpleNamespace(control=watch_btn))
+        _run_queued(queued)
+        assert api.set_episode.call_count == 1
+
     @pytest.mark.parametrize(("status", "told"), [("watching", True), ("completed", False)])
     def test_reaching_the_last_known_episode_is_said(self, status, told):
         """Regression: marking another one did nothing, without a word."""
@@ -861,6 +976,53 @@ class TestHomeViewCallbacks:
         assert ("That was the last episode known so far" in notes) is told
 
 
+class TestSeasonFraction:
+    """next_episode is the episode to watch next, so the episodes before it are the watched ones."""
+
+    @pytest.mark.parametrize(
+        ("next_episode", "total", "expected"),
+        [(1, 10, 0.0), (5, 10, 0.4), (0, 10, 0.0), (None, 10, 0.0), (11, 10, 1.0)],
+    )
+    def test_the_watched_share_of_the_season(self, next_episode, total, expected):
+        item = {"next_episode": next_episode, "next_season_total_episodes": total}
+        assert season_fraction(item) == pytest.approx(expected)
+
+    def test_a_fresh_season_shows_no_progress_rather_than_a_tenth(self):
+        assert season_fraction({"next_episode": 1, "next_season_total_episodes": 10}) == 0.0
+
+    def test_an_unknown_season_size_has_no_ring(self):
+        assert season_fraction({"next_episode": 3, "next_season_total_episodes": None}) is None
+
+
+def _text_values(control) -> list[str]:
+    found = [control.value] if isinstance(control, ft.Text) else []
+    for child in [getattr(control, "content", None), *(getattr(control, "controls", None) or [])]:
+        if isinstance(child, ft.Control):
+            found += _text_values(child)
+    return found
+
+
+class TestHomeTitlesFollowTheLanguageAndTitleSetting:
+    def test_home_asks_the_server_for_titles_in_the_app_language(self):
+        page = fake_full_page()
+        page._renar_lang = "es"
+        page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+        api = make_home_api(items=[])
+        home_view(page, api)
+        assert api.list_media.call_args.args[0].lang == "es"
+
+    def test_rows_show_the_original_title_when_the_account_asks_for_it(self):
+        page = fake_full_page()
+        page.run_thread = lambda fn, *a, **k: fn(*a, **k)
+        item = {**TV_ITEM, "display_title": "Localized", "original_title": "Original"}
+        api = make_home_api(items=[item], user={"is_premium": False, "home_hero_enabled": False})
+        with patch("views.library.library_view.get_title_names", return_value=TitleNames.ORIGINAL):
+            view = home_view(page, api)
+        texts = _text_values(view)
+        assert "Original" in texts
+        assert "Breaking Bad" not in texts and "Localized" not in texts
+
+
 class TestHomeViewParallelFetch:
     def test_me_and_watching_list_are_fetched_concurrently(self, overlap):
         page = fake_full_page()
@@ -871,7 +1033,9 @@ class TestHomeViewParallelFetch:
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
         home_view(page, api)
         assert overlap.overlapped == [True]
-        api.list_media.assert_called_once_with(MediaQuery(status_filter="watching", order_by="last_watched", limit=20))
+        api.list_media.assert_called_once_with(
+            MediaQuery(status_filter="watching", order_by="last_watched", limit=20, lang="en")
+        )
         key, (hero, _prefs, items) = api.cache_set_changed.call_args.args
         assert key == "home" and hero is True and items == [TV_ITEM]
 

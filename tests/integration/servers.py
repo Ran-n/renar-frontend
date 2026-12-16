@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 21:55:39.931038
-Revised: 2026/12/07 16:22:43.995845
+Revised: 2026/12/14 20:18:55.096468
 
 The test servers' lifecycle: start a process with its output in a temp log,
 wait for it, and on every way out (a passing run, a failed start, an
@@ -135,15 +135,30 @@ def _kill_survivors(children: list[psutil.Process], timeout: float) -> None:
     psutil.wait_procs(alive, timeout=timeout)
 
 
+# Windows can hold a file for a moment after the process that wrote it exits (its last handle, a virus scanner), so a
+# removal is tried again a few times before it is given up and logged
+REMOVE_TRIES = 5
+REMOVE_PAUSE_S = 0.2
+
+
+def _remove_once(path: Path) -> None:
+    if path.is_dir():
+        shutil.rmtree(path)
+    else:
+        path.unlink(missing_ok=True)
+
+
 def remove(path: Path) -> None:
     """Delete a scratch file or folder; a failure is logged, never raised."""
-    try:
-        if path.is_dir():
-            shutil.rmtree(path)
-        else:
-            path.unlink(missing_ok=True)
-    except OSError:
-        _log.warning("could not remove %s", path, exc_info=True)
+    for attempt in range(1, REMOVE_TRIES + 1):
+        try:
+            _remove_once(path)
+            return
+        except OSError:
+            if attempt == REMOVE_TRIES:
+                _log.warning("could not remove %s", path, exc_info=True)
+                return
+            time.sleep(REMOVE_PAUSE_S)
 
 
 @dataclass(frozen=True)

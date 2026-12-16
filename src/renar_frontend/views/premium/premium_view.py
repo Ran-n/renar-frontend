@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/10 18:25:42.810938
-Revised: 2026/12/07 17:22:56.287469
+Revised: 2026/12/14 18:49:46.028588
 
 Premium settings: subscription status, live style preview, the ring/name
 color pickers (palette comes from the server) and the verified-badge
@@ -20,9 +20,13 @@ import flet as ft
 from api_client import ApiClient, ApiError, submit_all
 from api_params import PremiumStyle, ProfileUpdate
 from branding import avatar, badge_icon, display_user, premium_icon, username_controls
+from branding.text_colors import page_text_shade, text_primary
+from branding.themes import themed_view
 from i18n import tr
 from media_labels import format_moment_day
 from views.image_position_dialog import open_position_dialog
+from views.load_failure import failure_with_retry
+from views.single_action import SingleAction
 from views.ui import (
     api_error_message,
     back_button,
@@ -49,6 +53,14 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
     notify = make_notifier(page)
+    saving = SingleAction(page, api, lambda msg: notify(msg, error=True))
+
+    def save_style(style: PremiumStyle) -> None:
+        # a refused tap changes nothing on screen (the swatch only moves on the reload after a save), so it is said here
+        if saving.busy:
+            notify(_("Still saving the last change."), error=True)
+            return
+        saving.run(lambda: api.update_premium_style(style), load)
 
     # Background image upload — created at view level so the FilePicker is not
     # re-instantiated on every fill() call (e.g. after a reload triggered by
@@ -58,19 +70,21 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
 
     def set_bg_status(msg: str, error: bool = False) -> None:
         bg_status.value = msg
-        bg_status.color = ft.Colors.ERROR if error else ft.Colors.ON_SURFACE_VARIANT
+        bg_status.color = page_text_shade(page, "error", ft.Colors.ERROR) if error else ft.Colors.ON_SURFACE_VARIANT
         page.update()
 
+    # one background is applied at a time: a second upload while one is applying is refused, not sent on top of it
+    background_once = SingleAction(page, api, lambda msg: set_bg_status(msg, error=True))
+
     def apply_background(raw: bytes, crop: dict | None) -> None:
+        if background_once.busy:
+            notify(_("An image is still being applied."), error=True)  # the upload in progress keeps the status line
+            return
         set_bg_status(_("Applying…"))
-        run_action(
-            page,
-            api,
+        background_once.run(
             lambda: api.update_profile(
                 ProfileUpdate(background_b64=base64.b64encode(raw).decode(), background_crop=crop)
             ),
-            on_error=lambda msg: set_bg_status(msg, error=True),
-            unreachable_msg=_("Cannot reach server"),
             on_success=load,
         )
 
@@ -80,7 +94,7 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     pick_bg = image_file_picker(page, position_background, set_bg_status, _)
 
     def card(controls: list, title: str) -> ft.Container:
-        rows = [ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY)]
+        rows = [ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=text_primary())]
         rows.extend(controls)
         return ft.Container(
             content=ft.Column(rows, spacing=10),
@@ -125,29 +139,17 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         premium = bool(user.get("is_premium"))
         bg_status.value = ""  # clear any upload status from a previous interaction
 
+        # a swatch has no disabled state to show it is busy: save_style refuses a second tap while one is saving
         def pick_ring(color):
-            run_action(
-                page,
-                api,
-                lambda: api.update_premium_style(PremiumStyle(ring_color=color)),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=load,
-            )
+            save_style(PremiumStyle(ring_color=color))
 
         def pick_name(color):
-            run_action(
-                page,
-                api,
-                lambda: api.update_premium_style(PremiumStyle(name_color=color)),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=load,
-            )
+            save_style(PremiumStyle(name_color=color))
 
         # ---- status ----
         if premium:
-            status_text = _("Active until {date}").format(date=format_moment_day(user["premium_until"], _))
+            until = user.get("premium_until")
+            status_text = _("Active until {date}").format(date=format_moment_day(until, _)) if until else _("Premium")
             status_icon = badge_icon({"badge": "premium"}, size=22, _=_)
         else:
             status_text = _("Not active")
@@ -253,7 +255,7 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         preview = card(
             [
                 ft.Row(
-                    [avatar(shown, 22, api), *username_controls(shown, size=16, badge_size=16, _=_)],
+                    [avatar(shown, 22, api), *username_controls(shown, page=page, size=16, badge_size=16, _=_)],
                     spacing=8,
                     alignment=ft.MainAxisAlignment.CENTER,
                 )
@@ -335,6 +337,7 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
                 on_success=load,
+                busy_control=withdraw_btn,
             )
             verify_rows.append(
                 ft.Row(
@@ -372,33 +375,39 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         content.controls = [status, preview, style, background, verification]
         page.update()
 
+    def show_failure(err: Exception) -> None:
+        content.controls = [failure_with_retry(page, api_error_message(err, _), retry)]
+        page.update()
+
+    def retry():
+        content.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
     def load():
         try:
             me_future, palette_future = submit_all(api.me, api.premium_palette)  # one round trip
             user = me_future.result()
             palette = palette_future.result()
+            # Every mutating action on this page (`pick_ring`/`pick_name`/
+            # `apply_background`/remove background) routes back through this
+            # same `load()` on success rather than applying its own response
+            # locally — so syncing here once, right after the fetch that's
+            # about to render, covers all of them: the `settings_changed` echo
+            # that PATCH triggers (see `sync_own_settings`'s docstring) would
+            # otherwise land as a second, redundant `reload_views()` shortly
+            # after this page has already re-rendered with the same data.
+            sync_own_settings(page, user)
+            fill(user, palette)  # inside the try: a malformed account shows the error, not a stuck spinner
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-            page.update()
-            return
+            show_failure(err)
         except Exception as err:
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-            page.update()
-            return
-        # Every mutating action on this page (`pick_ring`/`pick_name`/
-        # `apply_background`/remove background) routes back through this
-        # same `load()` on success rather than applying its own response
-        # locally — so syncing here once, right after the fetch that's
-        # about to render, covers all of them: the `settings_changed` echo
-        # that PATCH triggers (see `sync_own_settings`'s docstring) would
-        # otherwise land as a second, redundant `reload_views()` shortly
-        # after this page has already re-rendered with the same data.
-        sync_own_settings(page, user)
-        fill(user, palette)
+            show_failure(err)
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/premium",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/profile"),

@@ -2,11 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.941965
-Revised: 2026/12/07 17:22:57.000536
+Revised: 2026/12/14 19:19:18.016305
 
 Shared comment thread, used by both the title page and the episode page.
 
-A thread is scoped by (media_type, tmdb_id-or-title) and optionally by
+A thread is scoped by (media_type, title_id-or-title) and optionally by
 (season, episode) for per-episode comments. Comments nest: any comment can
 be replied to (the server returns replies nested under their parent), and
 any other user's comment can be reported for moderation (the flag is a
@@ -21,17 +21,19 @@ import flet as ft
 from api_client import COMMENT_PAGE_SIZE, ApiClient, ApiError, log_api_failure
 from api_params import ThreadRef
 from branding import avatar, username_controls
+from branding.text_colors import text_primary
 from i18n import tr
 from media_labels import format_moment_day
 from share import share_comment_card
 from share_comment_layout import CommentCard
 from views.confirm_dialog import Confirmation, open_confirm_dialog
+from views.load_failure import failure_with_retry
 from views.offset_pages import OffsetPages
 from views.single_action import SingleAction
 from views.social.block_action import block_menu_item, confirm_block
 from views.social.report_action import ReportCalls, report_menu_item, toggle_report
 from views.title.reactions import ReactionCalls, action_button, build_reaction_pills
-from views.ui import handle_401, loading_row, open_user_profile
+from views.ui import api_error_message, handle_401, loading_row, open_user_profile
 
 _log = logging.getLogger(__name__)
 
@@ -69,7 +71,7 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
     api: ApiClient,
     notify,
     media_type: str,
-    tmdb_id: int | None,
+    title_id: int | None,
     title: str,
     season: int | None = None,
     episode: int | None = None,
@@ -91,9 +93,9 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
     opened: dict = {"drafts": {}, "threads": set()}
     single = SingleAction(page, api, lambda msg: notify(msg, error=True))
     sort_state = {"sort": SORT_NEWEST}
-    thread = ThreadRef(media_type, tmdb_id, title, season, episode)
+    thread = ThreadRef(media_type, title_id, title, season, episode)
     # the pages after the first, and the order they were loaded in: a reload
-    # (a new comment) refreshes the first page and keeps the later ones
+    # keeps the later ones only while the first page is unchanged (see keep_first_page)
     paging: dict = {"pages": None, "sort": None}
     reactions = ReactionCalls(api.like_comment, api.unlike_comment, api.dislike_comment, api.undislike_comment)
     report_calls = ReportCalls(api.report_comment, api.unreport_comment, _("Comment reported"))
@@ -105,15 +107,21 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
 
         def delete(e, cm=cm):
             words = Confirmation(_("Delete this comment?"), _("This can't be undone."), _("Delete"))
-            open_confirm_dialog(page, words, lambda: single.run(lambda: api.delete_comment(cm["id"]), load_comments))
+            open_confirm_dialog(
+                page,
+                words,
+                lambda: single.run(lambda: api.delete_comment(cm["id"]), lambda: load_comments(removed=True)),
+            )
 
         def report(e, cm=cm):
             toggle_report(page, api, notify, _, report_calls, cm, on_changed=rerender_comments)
 
         def block_author(e, cm=cm):
             # reload, not repaint: the server drops their comments and the
-            # replies under them
-            confirm_block(page, api, cm["user_id"], cm.get("username") or "?", on_done=load_comments)
+            # replies under them, on any page
+            confirm_block(
+                page, api, cm["user_id"], cm.get("username") or "?", on_done=lambda: load_comments(removed=True)
+            )
 
         def share(e, cm=cm):
             share_comment_card(
@@ -152,7 +160,7 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
 
             single.run(
                 lambda: api.post_comment(
-                    ThreadRef(media_type, tmdb_id, title, season, episode), text, parent_id=cm["id"]
+                    ThreadRef(media_type, title_id, title, season, episode), text, parent_id=cm["id"]
                 ),
                 on_sent,
             )
@@ -224,7 +232,7 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
             ft.Row(
                 [
                     ft.Container(
-                        content=ft.Row(username_controls(cm, size=13, _=_), spacing=4, tight=True),
+                        content=ft.Row(username_controls(cm, page=page, size=13, _=_), spacing=4, tight=True),
                         on_click=open_author,
                     ),
                     ft.Container(expand=True),
@@ -241,7 +249,7 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
             replies_key = ft.ScrollKey(f"replies-{cm['id']}")
             replies_col = ft.Column([comment_tile(r, depth + 1) for r in replies], spacing=0, key=replies_key)
             chevron = ft.Icon(ft.Icons.KEYBOARD_ARROW_RIGHT, size=16, color=ft.Colors.PRIMARY)
-            label = ft.Text(size=12, color=ft.Colors.PRIMARY, weight=ft.FontWeight.W_600)
+            label = ft.Text(size=12, color=text_primary(), weight=ft.FontWeight.W_600)
 
             def paint_replies():
                 shown = cm["id"] in opened["threads"]
@@ -313,12 +321,14 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
             comments_column.controls = controls
         page.update()
 
-    def keep_first_page(cms: list, sort: str) -> None:
-        """Show a freshly loaded first page, keeping the later pages already
-        loaded in the same order (new comments appear, scrolled-to ones stay)."""
-        fresh = {cm["id"] for cm in cms}
-        same_order = paging["sort"] == sort
-        later = [cm for cm in latest_cms[COMMENT_PAGE_SIZE:] if cm["id"] not in fresh] if same_order else []
+    def keep_first_page(cms: list, sort: str, removed: bool) -> None:
+        """Show a freshly loaded first page. The later pages already loaded are kept only while the first page on screen
+        is the same one in the same order and nothing was removed: a new, removed or blocked comment shifts every later
+        page (a removal below the first page is not visible in it), so those are dropped and the next page is asked
+        from the end of the fresh first page."""
+        shown_first = [cm["id"] for cm in latest_cms[:COMMENT_PAGE_SIZE]]
+        unchanged = not removed and paging["sort"] == sort and shown_first == [cm["id"] for cm in cms]
+        later = latest_cms[COMMENT_PAGE_SIZE:] if unchanged else []
         latest_cms[:] = cms + later
         paging["sort"] = sort
         paging["pages"] = OffsetPages(
@@ -333,27 +343,38 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
         pages = paging["pages"]
         try:
             more = pages.fetch_more()
-        except Exception:
-            notify(_("Could not load comments"), error=True)
+        except Exception as err:
+            # OffsetPages re-raises a failed page unlogged (the lazy list logs its own); this caller logs it once
+            log_api_failure(_log, "could not load the next page of comments for title_id=%r", title_id)
+            notify(api_error_message(err, _), error=True)
+            return
+        if pages is not paging["pages"]:  # a reload (new sort, post or removal) replaced the pages meanwhile
             return
         seen = {cm["id"] for cm in latest_cms}
         latest_cms.extend(cm for cm in more if cm["id"] not in seen)  # a new comment shifts the pages by one
         rerender_comments()
 
-    def load_comments():
+    def retry_comments():
+        comments_column.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load_comments)
+
+    def load_comments(removed: bool = False):
+        """Reload the thread. `removed` says a comment was deleted or its author blocked, so the later pages are dropped
+        even when the first page looks the same."""
         sort = sort_state["sort"]
         try:
             cms = api.comments(thread, sort=sort)
         except Exception as err:
-            log_api_failure(_log, "could not load comments for tmdb_id=%r", tmdb_id)
+            log_api_failure(_log, "could not load comments for title_id=%r", title_id)
             if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
             if sort != sort_state["sort"]:
                 return  # the newer order's own load reports for itself
             if latest_cms:
-                notify(_("Could not load comments"), error=True)  # the thread on screen stays
+                notify(api_error_message(err, _), error=True)  # the thread on screen stays
                 return
-            comments_column.controls = [ft.Text(_("Could not load comments"))]
+            comments_column.controls = [failure_with_retry(page, api_error_message(err, _), retry_comments)]
             page.update()
             return
         if sort != sort_state["sort"]:
@@ -361,7 +382,7 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
             # tap started its own load; painting this one after it would
             # leave the list in the order the button no longer shows.
             return
-        keep_first_page(cms, sort)
+        keep_first_page(cms, sort, removed)
         rerender_comments()
 
     def refresh_my_rating(value: int | None):
@@ -390,8 +411,11 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
         if not text:
             return
 
+        sent = comment_input.value or ""
+
         def on_sent():
-            comment_input.value = ""
+            if (comment_input.value or "") == sent:  # text typed while it was sent stays in the box
+                comment_input.value = ""
             load_comments()
 
         single.run(lambda: api.post_comment(thread, text), on_sent)

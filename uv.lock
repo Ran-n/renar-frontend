@@ -614,6 +614,17 @@ dependencies = [
 requires-dist = [{ name = "flet", specifier = ">=0.85" }]
 
 [[package]]
+name = "flet-barcode-scanner"
+version = "0.1.0"
+source = { directory = "flutter_packages/flet_barcode_scanner" }
+dependencies = [
+    { name = "flet" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "flet", specifier = ">=0.85" }]
+
+[[package]]
 name = "flet-cli"
 version = "1.1.2"
 source = { registry = "https://pypi.org/simple" }
@@ -670,6 +681,17 @@ sdist = { url = "https://files.pythonhosted.org/packages/fb/d5/3fe66f6f95ca752ac
 wheels = [
     { url = "https://files.pythonhosted.org/packages/59/c7/89b7c3e3ff3806ee0673774f190b17b053acdcf10a70e27740da5d688433/flet_secure_storage-1.1.2-py3-none-any.whl", hash = "sha256:f78c7039c620fd0b3b3c73dea04b5f49c470e1570fb3a188320b5709e7f018e0", size = 16666, upload-time = "2026-11-06T23:29:36.804Z" },
 ]
+
+[[package]]
+name = "flet-splash-theme"
+version = "0.1.0"
+source = { directory = "flutter_packages/flet_splash_theme" }
+dependencies = [
+    { name = "flet" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "flet", specifier = ">=0.85" }]
 
 [[package]]
 name = "flet-web"
@@ -1159,6 +1181,41 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/81/99/157e10966b033b363aeda5263e82596ee232a0b1d082fdbf90aa417ff083/markupsafe-3.0.4-cp315-cp315t-win32.whl", hash = "sha256:e49fb0d1ce92cfa0cb198cc5b1b11cdf9d0638658e2a2db2687e39db7c87fc78", size = 14300, upload-time = "2026-10-02T23:06:53.241Z" },
     { url = "https://files.pythonhosted.org/packages/33/05/55884815414c9706a23deca150b72c25a62109e65b0b6ce232077802c719/markupsafe-3.0.4-cp315-cp315t-win_amd64.whl", hash = "sha256:4f6e0852a0283b1b1fd776eeb7b766a5f440b3e2bd31ab51af3b400585f3965c", size = 14522, upload-time = "2026-10-02T23:06:54.729Z" },
     { url = "https://files.pythonhosted.org/packages/92/f9/ecbde7149e95b8a0f18e16d5d747f7dc06049d5da2e4f77f6f5e4a1f46a8/markupsafe-3.0.4-cp315-cp315t-win_arm64.whl", hash = "sha256:39dbacefc411633db5b4378b066a9aca70a3d7e2922c9e578d825f844026eeba", size = 14417, upload-time = "2026-10-02T23:06:56.246Z" },
+]
+
+[[package]]
+name = "materialyoucolor"
+version = "3.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pillow" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/59/8e/9f4cba4a77c7ffb50c6af8b618fcf1a7a300e3b3c7500d9b74025ebdee48/materialyoucolor-3.1.0.tar.gz", hash = "sha256:da40c508080460a26a591ad814692c8f862e2971c9216a1feadae73d8ca258c4", size = 143790, upload-time = "2026-11-23T19:40:49.44Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/63/fa/3a315155c55544e8f048053f9ed42252baff9b46065bbb6864916a35ca3b/materialyoucolor-3.1.0-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:0d58dfc0107d158a2fe279f230bce51f21bc97e877628346a7719eef1e8b6229", size = 225920, upload-time = "2026-11-23T19:40:08.089Z" },
+    { url = "https://files.pythonhosted.org/packages/2a/a4/16d07209e28ecce66cd8e5373d448004d2fe70666f3aee66a049ba8d80e9/materialyoucolor-3.1.0-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:c446e3335c44519b7ad4cc83b845abc40545f4b9e884f1e0fa27859b0381315c", size = 216576, upload-time = "2026-11-23T19:40:09.337Z" },
+    { url = "https://files.pythonhosted.org/packages/c8/a8/ed44b960d51dd7d4fc92ddb80b67b604a0146b3721318f020d2f5fcae8ca/materialyoucolor-3.1.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:a6d593565d13d7bf8f606ab01266f57f89a6da79c5532d3b218795e73a1f79d2", size = 245240, upload-time = "2026-11-23T19:40:10.566Z" },
+    { url = "https://files.pythonhosted.org/packages/e9/4e/0e86537786b549e65ce9cebf7eb004a6e385d37e9e49bb6f2793f3e09440/materialyoucolor-3.1.0-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:19d794e0650896f49e98ba314882d7325fb173cc5a3db0173d281dc419f965cd", size = 1279128, upload-time = "2026-11-23T19:40:11.966Z" },
+    { url = "https://files.pythonhosted.org/packages/e2/d0/e8bcf804468aaf7d741f9cf610050a2291e8378169355abe95d0b6f4c149/materialyoucolor-3.1.0-cp314-cp314-win32.whl", hash = "sha256:e1fc594a03d2bf0f66cbf354240860681cd989f2db0ae7a72828c0a8a8d5f27c", size = 375166, upload-time = "2026-11-23T19:40:13.4Z" },
+    { url = "https://files.pythonhosted.org/packages/e3/99/251851bc31ef41b81714774819ee4d682e4b84ba3ea6a229be8be53c3a32/materialyoucolor-3.1.0-cp314-cp314-win_amd64.whl", hash = "sha256:927e1d7df210b99617d13fafa48691f893909590bbcd946397e720f36d8ef5e0", size = 397807, upload-time = "2026-11-23T19:40:14.745Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/d8/e88928ab0278ab6a714e2abde37e52c283c92354b78b90dfc18c2dcf5015/materialyoucolor-3.1.0-cp314-cp314t-macosx_10_15_x86_64.whl", hash = "sha256:0794ee13d519b31391e49e32f3bcacc81f8c9c5964f0265c5e57a55e739d3ad5", size = 229482, upload-time = "2026-11-23T19:40:16.439Z" },
+    { url = "https://files.pythonhosted.org/packages/91/10/ea7df59ceea63dbbc20a16527907c00e7dae0fbf4a8265c49131010d74d4/materialyoucolor-3.1.0-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:dc5cc6bf8feda9645de6c8994ce88c9f15dd72a82fac45d61e1d42bb3a559e61", size = 220693, upload-time = "2026-11-23T19:40:17.765Z" },
+    { url = "https://files.pythonhosted.org/packages/21/90/e7bf3dc724d54b2e68af656b9b5e1ab9898c7fbe6cff3c74a4d2735b3e95/materialyoucolor-3.1.0-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:2865ab19bde5a65a5c8ec7ce3387d03acc047557cbf5d4fa07a27df2dc15c57d", size = 246367, upload-time = "2026-11-23T19:40:19.196Z" },
+    { url = "https://files.pythonhosted.org/packages/65/6f/d5a98814f71281afbbcd32791df8e0dc883c3abd3170fb3324f98e279161/materialyoucolor-3.1.0-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:21c323abf5a23f4bf42ba84ea8e59f522ed94743a1edf9b9aab121639efd82a1", size = 1280205, upload-time = "2026-11-23T19:40:20.676Z" },
+    { url = "https://files.pythonhosted.org/packages/9c/23/1448ae6ed3bfdf529ae0b47f300244b6e4667d74e8b45a0cb3becc05818e/materialyoucolor-3.1.0-cp314-cp314t-win32.whl", hash = "sha256:1c4c0fbc39519435fd0914a91c8eaabfa1d13b769a71de1454c3a5075d725c97", size = 377760, upload-time = "2026-11-23T19:40:21.969Z" },
+    { url = "https://files.pythonhosted.org/packages/8c/49/4316251932dffb20b6709ba169ebc37e6f263eee3c68b04303f94e634038/materialyoucolor-3.1.0-cp314-cp314t-win_amd64.whl", hash = "sha256:6c432c1de4d67064215bd08d9651da8a78de474cf812b47b748df38644cb6c41", size = 401426, upload-time = "2026-11-23T19:40:23.21Z" },
+    { url = "https://files.pythonhosted.org/packages/39/fe/b2b942d2777feb1980bdf6406f1e5eb2b68eab7a7a0867f67c69e705ee2d/materialyoucolor-3.1.0-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:009ac56383d989a1ae05131e021de15d720d0547a99f4327ac3375e8193e9133", size = 225919, upload-time = "2026-11-23T19:40:24.327Z" },
+    { url = "https://files.pythonhosted.org/packages/88/12/5b2f1489b43e2549c0f8bffb924803272f8f5df08b177e682a763432250a/materialyoucolor-3.1.0-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:2ace377403c7ec91ab66ca589df5689725e9b3f198c4aaf4fae7c543f0037819", size = 216813, upload-time = "2026-11-23T19:40:25.522Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/8d/c76d9c3f0204d06f8402f3be01eef9eadfc7c4ac2cee23af2d5b9523fdc7/materialyoucolor-3.1.0-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:a0f14c3f383fd3302520a00de2b8dfc57b3683b20993553d5f46e8017c7adc0d", size = 247514, upload-time = "2026-11-23T19:40:26.763Z" },
+    { url = "https://files.pythonhosted.org/packages/13/1d/ec3de104f70aece9a424ec5fead91a5aaa640d21866fe9bc28499179885c/materialyoucolor-3.1.0-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:600770a956c1ee5d84fd3ff563980d07f4d1fc0356926afcec097b04a085ac47", size = 1280583, upload-time = "2026-11-23T19:40:28.263Z" },
+    { url = "https://files.pythonhosted.org/packages/44/ba/a47f234a9a678b9f560637296250fcc89cf796597c94fadbdf92fddc8f84/materialyoucolor-3.1.0-cp315-cp315-win32.whl", hash = "sha256:3ac11aacd2c91796f49844c975765873cde2b80613ce89dd25d5ffb39f86f579", size = 375194, upload-time = "2026-11-23T19:40:29.85Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/c9/ab3212284068f563eabf2a8eb973ca7d72bc1a22787655cb3c0a652fe42a/materialyoucolor-3.1.0-cp315-cp315-win_amd64.whl", hash = "sha256:917ff2d0add392385b2c84d8373389d699e514ea5e64fdc6f40757400a1ab99b", size = 397811, upload-time = "2026-11-23T19:40:31.396Z" },
+    { url = "https://files.pythonhosted.org/packages/04/8d/a64d72373bc9c8d84f5281e18fbf657bd115484ef6484f20742ac84eccbc/materialyoucolor-3.1.0-cp315-cp315t-macosx_10_15_x86_64.whl", hash = "sha256:fa323c3ab08ea0f20ac5bcca824153e870b9cf2d120eddb6b36cd5c247a73d69", size = 229463, upload-time = "2026-11-23T19:40:32.679Z" },
+    { url = "https://files.pythonhosted.org/packages/b5/6a/e2161ff6a1e810d42ddaf675a5bfcdf807ebbb20b7a664534c413f06c902/materialyoucolor-3.1.0-cp315-cp315t-macosx_11_0_arm64.whl", hash = "sha256:d1c827caf093d6837da1c2c6b2e378f84a35906d8d0381850c2adabb2528aa56", size = 220848, upload-time = "2026-11-23T19:40:33.969Z" },
+    { url = "https://files.pythonhosted.org/packages/ec/3d/d26816773c606341a8c1006d92371ff1f803dfde336fa72d3e8a23b885d1/materialyoucolor-3.1.0-cp315-cp315t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:68a59eeb565cf3bbe13261a4512d5f3b29b6c8a864f0ab729ab68f76f5e16f06", size = 248755, upload-time = "2026-11-23T19:40:35.305Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/03/aa68f09a0b9ce53d6393730e0df2cc55b838d156165ddc90f6203e74341f/materialyoucolor-3.1.0-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:fd6342f5d24b5e8d13d1f24c3571be684f25f0941586a7dc75d357b70a6d70d1", size = 1281932, upload-time = "2026-11-23T19:40:36.724Z" },
+    { url = "https://files.pythonhosted.org/packages/0a/86/5e5636b30ec1d163b62863e723ca2422571ec3817c7f705f06f68eab2679/materialyoucolor-3.1.0-cp315-cp315t-win32.whl", hash = "sha256:ca251b37f43699a705bd9cbe42d146f9c01f56e398037ca3ea09f331647daa67", size = 377747, upload-time = "2026-11-23T19:40:38.236Z" },
+    { url = "https://files.pythonhosted.org/packages/a3/e5/71ea8394534446183efd960421da844d4c6bda1d0036e9b6cbcab0941c42/materialyoucolor-3.1.0-cp315-cp315t-win_amd64.whl", hash = "sha256:8aeb3257fce8c78d615b5216d740581408f3040782cac0809ad544f62e91870e", size = 401225, upload-time = "2026-11-23T19:40:39.916Z" },
 ]
 
 [[package]]
@@ -1723,11 +1780,14 @@ dependencies = [
     { name = "certifi" },
     { name = "flet" },
     { name = "flet-apk-installer" },
+    { name = "flet-barcode-scanner" },
     { name = "flet-secure-storage" },
+    { name = "flet-splash-theme" },
     { name = "flet-webview" },
     { name = "httpx" },
     { name = "pillow" },
     { name = "python-dotenv" },
+    { name = "segno" },
 ]
 
 [package.optional-dependencies]
@@ -1745,6 +1805,7 @@ dev = [
     { name = "hypothesis" },
     { name = "jsonschema" },
     { name = "keyring" },
+    { name = "materialyoucolor" },
     { name = "pip-audit" },
     { name = "playwright" },
     { name = "psutil" },
@@ -1758,11 +1819,14 @@ requires-dist = [
     { name = "flet", specifier = "==1.1.2" },
     { name = "flet", extras = ["all"], marker = "extra == 'desktop'", specifier = "==1.1.*" },
     { name = "flet-apk-installer", directory = "flutter_packages/flet_apk_installer" },
+    { name = "flet-barcode-scanner", directory = "flutter_packages/flet_barcode_scanner" },
     { name = "flet-secure-storage", specifier = "==1.1.*" },
+    { name = "flet-splash-theme", directory = "flutter_packages/flet_splash_theme" },
     { name = "flet-webview", specifier = "==1.1.*" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "pillow", specifier = ">=11.1" },
     { name = "python-dotenv", specifier = ">=1.0" },
+    { name = "segno", specifier = ">=1.6" },
 ]
 provides-extras = ["desktop"]
 
@@ -1776,6 +1840,7 @@ dev = [
     { name = "hypothesis", specifier = ">=6.100" },
     { name = "jsonschema", specifier = ">=4.23" },
     { name = "keyring", specifier = ">=25" },
+    { name = "materialyoucolor", specifier = ">=3.1.0" },
     { name = "pip-audit", specifier = ">=2.7" },
     { name = "playwright", specifier = "==1.61.*" },
     { name = "psutil", specifier = ">=7.2.2" },
@@ -1955,6 +2020,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/1c/03/e834bcd866f2f8a49a85eaff47340affa3bfa391ee9912a952a1faa68c7b/secretstorage-3.5.0.tar.gz", hash = "sha256:f04b8e4689cbce351744d5537bf6b1329c6fc68f91fa666f60a380edddcd11be", size = 19884, upload-time = "2025-11-23T19:02:53.191Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b7/46/f5af3402b579fd5e11573ce652019a67074317e18c1935cc0b4ba9b35552/secretstorage-3.5.0-py3-none-any.whl", hash = "sha256:0ce65888c0725fcb2c5bc0fdb8e5438eece02c523557ea40ce0703c266248137", size = 15554, upload-time = "2025-11-23T19:02:51.545Z" },
+]
+
+[[package]]
+name = "segno"
+version = "1.6.6"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1c/2e/b396f750c53f570055bf5a9fc1ace09bed2dff013c73b7afec5702a581ba/segno-1.6.6.tar.gz", hash = "sha256:e60933afc4b52137d323a4434c8340e0ce1e58cec71439e46680d4db188f11b3", size = 1628586, upload-time = "2025-03-12T22:12:53.324Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d6/02/12c73fd423eb9577b97fc1924966b929eff7074ae6b2e15dd3d30cb9e4ae/segno-1.6.6-py3-none-any.whl", hash = "sha256:28c7d081ed0cf935e0411293a465efd4d500704072cdb039778a2ab8736190c7", size = 76503, upload-time = "2025-03-12T22:12:48.106Z" },
 ]
 
 [[package]]

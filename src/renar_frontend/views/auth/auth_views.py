@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/12/08 18:50:17.209714
+Revised: 2026/12/14 19:13:13.062188
 
 Login and registration views.
 """
@@ -15,17 +15,21 @@ import time
 import flet as ft
 import flet_secure_storage as fss
 
-from api_client import ApiClient, ApiError, build_channel, log_api_failure
+from api_client import ApiClient, ApiError, LoginChallenge, build_channel, log_api_failure
 from api_params import ProfileUpdate, Registration
 from branding import animated_logo, drawing_logo, primary_button
-from branding.themes import signed_out_view
+from branding.text_colors import text_error, text_primary
+from branding.themes import themed_view
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_title_names, title_names_of, tr
 from release_channels import SOURCE_CHANNEL, server_address_allowed
+from session_keys import TOKEN_KEY
+from views.auth import login_challenge
 from views.auth.confirm_code import normalized, stamp_code_sent
 from views.auth.consent_field import ConsentField
 from views.auth.current_account import outdate_answers, refresh_account
 from views.auth.turnstile_field import TurnstileField
-from views.ui import api_error_message, close_dialog, make_notifier, set_field_error
+from views.auth.username_check import UsernameCheck
+from views.ui import api_error_message, close_dialog, handle_401, make_notifier, set_field_error
 
 _log = logging.getLogger(__name__)
 
@@ -45,12 +49,53 @@ def _save_draft(page: ft.Page, key: str, value: str) -> None:
     draft[key] = value
 
 
+def forget_password(page: ft.Page) -> None:
+    """Leaving the sign-in or sign-up flow: the password is not kept for the next
+    visit, the username and e-mail stay as typed (the draft prefills them)."""
+    draft = getattr(page, "_auth_draft", None)
+    if draft:
+        draft.pop("password", None)
+
+
+def back_to_login(page: ft.Page) -> None:
+    """The way out of the sign-in or sign-up flow to the login screen."""
+    forget_password(page)
+    page.navigate("/login")
+
+
 def _open_confirm_email(page: ft.Page, **draft: str) -> None:
     """Open the code screen without a session, so with the credentials:
     /auth/confirm-email is credential-based, not token-based (registering
     doesn't log in, and a blocked login gives no token)."""
     page._auth_draft = draft
     page.navigate("/confirm-email")
+
+
+async def _remember_server(page: ft.Page, api: ApiClient, server_field: ft.TextField) -> bool:
+    """Saves the address the client now uses; a failure shows on the address field."""
+    try:
+        await ft.SharedPreferences().set("renar.server", api.base_url)
+    except Exception as err:
+        server_field.error = api_error_message(err, tr(page))
+        page.update()
+        return False
+    return True
+
+
+def secret_tap_hint(remaining: int, server_visible: bool, _) -> str:
+    """The countdown under the hidden server field: taps left to hide it, or to reveal it when it is hidden. The
+    singular wording at exactly one tap left."""
+    if server_visible:
+        text = (
+            _("{n} more tap to hide server settings") if remaining == 1 else _("{n} more taps to hide server settings")
+        )
+    else:
+        text = (
+            _("{n} more tap to reveal server settings")
+            if remaining == 1
+            else _("{n} more taps to reveal server settings")
+        )
+    return text.format(n=remaining)
 
 
 # Size reason: over the limits until BACKLOG B39 splits it.
@@ -106,11 +151,7 @@ def _secret_server_field(page: ft.Page, api: ApiClient) -> tuple[ft.TextField, c
             _secret_tap_state["count"] = 0
             toggle_server(e)
         elif remaining <= _SECRET_TAP_HINT_AT:
-            msg = (
-                _("{n} more taps to hide server settings").format(n=remaining)
-                if server_field.visible
-                else _("{n} more taps to reveal server settings").format(n=remaining)
-            )
+            msg = secret_tap_hint(remaining, server_field.visible, _)
             # short-lived — taps arrive faster than the default snackbar
             # duration, so a stale count would otherwise linger on screen
             notify(msg, duration_ms=700)
@@ -128,8 +169,7 @@ def _secret_server_field(page: ft.Page, api: ApiClient) -> tuple[ft.TextField, c
             return False
         server_field.error = None
         api.set_base_url(url)
-        await ft.SharedPreferences().set("renar.server", api.base_url)
-        return True
+        return await _remember_server(page, api, server_field)
 
     return server_field, name_tapped, apply_server
 
@@ -161,7 +201,7 @@ def _language_selector(page: ft.Page) -> ft.Control:
                         name,
                         size=15,
                         weight=ft.FontWeight.W_600 if selected else None,
-                        color=ft.Colors.PRIMARY if selected else None,
+                        color=text_primary() if selected else None,
                         expand=True,
                     ),
                     ft.Icon(ft.Icons.CHECK, size=18, color=ft.Colors.PRIMARY) if selected else ft.Container(),
@@ -216,7 +256,7 @@ async def complete_login(page: ft.Page, api: ApiClient) -> None:
     this the same way, an authenticated token in hand with nowhere to go
     yet."""
     outdate_answers(page)
-    await fss.SecureStorage().set("renar.token", api.token)
+    await fss.SecureStorage().set(TOKEN_KEY, api.token)
     user = await asyncio.to_thread(refresh_account, page, api)
     # whatever language was picked (or left default) on the pre-login screens
     # wins and becomes the account's language on any device, not just
@@ -234,6 +274,38 @@ async def complete_login(page: ft.Page, api: ApiClient) -> None:
         page.navigate("/home" if user.get("home_on_launch", True) else "/library")
     else:
         page.navigate("/welcome")
+
+
+async def _finish_sign_in(page: ft.Page, api: ApiClient, error_text: ft.Text) -> None:
+    """The signed-in part of a login whose password was right. A failure here is not
+    a refused password, so it shows what failed: the session's end, or the server
+    (unreachable) or the device (it could not keep the token)."""
+    try:
+        await complete_login(page, api)
+    except Exception as err:
+        if not (isinstance(err, ApiError) and handle_401(page, api, err)):
+            set_field_error(page, error_text, api_error_message(err, tr(page)))
+
+
+def _ignore_while_busy(handler, busy_overlay: ft.Control):
+    """A tap handler that does nothing while `busy_overlay` (shown by a form's set_busy) is up: the second tap of a
+    double submit is refused, not sent as a second sign-in or registration."""
+
+    async def guarded(e):
+        if busy_overlay.visible:
+            return
+        await handler(e)
+
+    return guarded
+
+
+def _login_refusal(err: ApiError, _) -> str:
+    """The line under the login form for a refused sign-in."""
+    if err.status_code == 429:
+        return _("Too many attempts — please wait a moment and try again")
+    if err.status_code == 403:
+        return _("Access blocked — contact support if this persists")
+    return api_error_message(err, _)
 
 
 # Size reason: over the limits until BACKLOG B39 splits it.
@@ -255,7 +327,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         value=draft.get("password", ""),
         on_change=lambda e: _save_draft(page, "password", e.control.value),
     )
-    error_text = ft.Text(color=ft.Colors.ERROR, visible=False)
+    error_text = ft.Text(color=text_error(), visible=False)
     server_field, name_tapped, apply_server = _secret_server_field(page, api)
 
     login_button = primary_button(ft.Icons.LOGIN, _("Log in"), on_click=None)
@@ -276,12 +348,13 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         if not username.value or not password.value:
             set_field_error(page, error_text, _("Fill in both fields"))
             return
-        if not await apply_server():
-            return
         set_busy(True)
         try:
+            if not await apply_server():
+                return
             await asyncio.to_thread(api.login, username.value.strip(), password.value)
-            await complete_login(page, api)
+        except LoginChallenge as challenge:  # the account's authenticator comes next
+            page.navigate(login_challenge.remember(page, challenge))
         except ApiError as err:
             if err.detail == "email_not_confirmed":
                 # the grace period expired — the account can't get a token
@@ -296,12 +369,8 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                     password=password.value,
                     email=typed if "@" in typed else "",
                 )
-            elif err.status_code == 429:
-                set_field_error(page, error_text, _("Too many attempts — please wait a moment and try again"))
-            elif err.status_code == 403:
-                set_field_error(page, error_text, _("Access blocked — contact support if this persists"))
             else:
-                set_field_error(page, error_text, api_error_message(err, _))
+                set_field_error(page, error_text, _login_refusal(err, _))
         except Exception as err:
             unreachable = _("Cannot reach server — is the backend running?")
             if server_field.visible:
@@ -309,11 +378,12 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                 # and edit the server address, so the url is fair to show
                 unreachable = _("Cannot reach {url} — check the server address").format(url=api.base_url)
             set_field_error(page, error_text, api_error_message(err, _, unreachable))
+        else:
+            await _finish_sign_in(page, api, error_text)
         finally:
             set_busy(False)
 
-    login_button.on_click = do_login
-    password.on_submit = do_login
+    login_button.on_click = password.on_submit = _ignore_while_busy(do_login, loading_overlay)
 
     register_link = ft.IconButton(
         ft.Icons.PERSON_ADD,
@@ -337,7 +407,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         [
             drawing_logo(96, page=page),
             ft.GestureDetector(content=ft.Text("Renar", size=40, weight=ft.FontWeight.BOLD), on_tap=name_tapped),
-            ft.Text(_("Your films & TV shows in one place"), size=14),
+            ft.Text(_("Your films, shows & books in one place"), size=14),
             ft.Container(height=20),
             username,
             password,
@@ -351,7 +421,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
-    return signed_out_view(
+    return themed_view(
         page,
         route="/login",
         controls=[
@@ -373,12 +443,18 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
 def register_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B39 splits it
     _ = tr(page)
     draft = getattr(page, "_auth_draft", {})
+    name_check = UsernameCheck(page, _, api)
+
+    def on_username_change(e):
+        _save_draft(page, "username", e.control.value)
+        name_check.on_change(e.control.value)
+
     username = ft.TextField(
         label=_("Username"),
         autofocus=True,
         width=320,
         value=draft.get("username", ""),
-        on_change=lambda e: _save_draft(page, "username", e.control.value),
+        on_change=on_username_change,
     )
     email = ft.TextField(
         label=_("Email"),
@@ -401,7 +477,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
         value=draft.get("invite_code", ""),
         on_change=lambda e: _save_draft(page, "invite_code", e.control.value),
     )
-    error_text = ft.Text(color=ft.Colors.ERROR, visible=False)
+    error_text = ft.Text(color=text_error(), visible=False)
     server_field, name_tapped, apply_server = _secret_server_field(page, api)
 
     turnstile = TurnstileField(page, _, api)
@@ -487,10 +563,10 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
         if not consent.accepted:
             set_field_error(page, error_text, _("Tick the box to accept the Terms and confirm your age"))
             return
-        if not await apply_server():
-            return
         set_busy(True)
         try:
+            if not await apply_server():
+                return
             await asyncio.to_thread(
                 api.register,
                 Registration(
@@ -525,7 +601,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
         finally:
             set_busy(False)
 
-    register_button.on_click = do_register
+    register_button.on_click = _ignore_while_busy(do_register, loading_overlay)
 
     form = ft.Column(
         [
@@ -534,6 +610,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
             ft.Text(_("Create account"), size=32, weight=ft.FontWeight.BOLD),
             ft.Container(height=20),
             username,
+            name_check.control,
             email,
             password,
             invite_code,
@@ -543,15 +620,17 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
             error_text,
             ft.Container(height=10),
             ft.Stack([register_button, loading_overlay]),
-            ft.IconButton(ft.Icons.ARROW_BACK, tooltip=_("Back to login"), on_click=lambda e: page.navigate("/login")),
+            ft.IconButton(ft.Icons.ARROW_BACK, tooltip=_("Back to login"), on_click=lambda e: back_to_login(page)),
         ],
         alignment=ft.MainAxisAlignment.CENTER,
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
     page.run_task(load_registration_status)
+    if username.value:
+        name_check.on_change(username.value)  # a restored draft is checked once
 
-    return signed_out_view(
+    return themed_view(
         page,
         route="/register",
         controls=[

@@ -1,12 +1,12 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/08 23:49:47.324546
++ Revised: 	2026/12/15 09:49:46.657867
 -->
 
 # Renar Frontend
 
-Flet app (desktop, web and mobile) for Renar — your personal media tracker (films and TV shows).
+Flet app (desktop, web and mobile) for Renar — your personal media tracker (films, TV shows and books).
 
 Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000`).
 
@@ -16,7 +16,8 @@ Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000
   favorites, posters, search and type filters; see and change when you
   watched an episode, a film or a rewatch, and where (a streaming service,
   the cinema, TV, a disc, a file)
-- **Explore** — TMDB trending/popular feeds and search for films/shows, one-tap add
+- **Explore** — TMDB trending/popular feeds and search for films/shows, and Open Library books (Books tab), one-tap add
+- **Books** — track reading by page, pick your edition (or type or scan its ISBN), and see the films and series made from a book
 - **Social** — activity feed, find & follow users, view their profiles/libraries,
   comments with likes on every title
 - **Blocking and reporting** — block another user from their profile, comment
@@ -52,18 +53,29 @@ Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000
   localized / verbose); free accounts see every control dimmed and locked with
   a link to the premium page, the backend is the actual enforcement
 - **Account** — persistent login across restarts (token stored in the OS
-  keystore on mobile, DPAPI on Windows), profile editing with avatar,
+  keystore on mobile, Windows Credential Manager on Windows), profile editing with avatar,
   background image, theme selection, language selection, change password,
+  an optional authenticator code at login (Profile › Security; required for
+  admins, set up at their next login, with recovery codes shown once),
   delete account; GDPR Art. 20 **personal data export** (request + poll +
   download as a zip — available to every account, premium only affects queue
   priority)
-- **Registration** — Cloudflare Turnstile captcha on web/mobile (skipped on
-  desktop where WebView is unavailable); email confirmation code step after
-  account creation, with resend and email-correction support
+- **Registration** — Cloudflare Turnstile captcha (in the app on web and
+  mobile; on desktop, which has no WebView, it opens in the system browser);
+  email confirmation code step after
+  account creation, with resend and email-correction support; while a
+  username is typed, a line under it says whether it is **Available** or
+  **Taken** (any case or look-alike spelling counts), or why the server
+  would refuse it
 - **Localization** — English, Galego, Português, Español, Esperanto
 - **Updates** — the sideloaded Android app tells you when a new version is
   out; Profile → App version → **Update** downloads it, checks it and opens
-  Android's install screen (Play Store installs update through Play)
+  Android's install screen (Play Store installs update through Play).
+  Windows, Linux and macOS copies check GitHub and GitLab from Settings ›
+  Updates and prove the new portable zip signed; a Windows copy then
+  replaces its own folder (Linux and macOS installs: TODO 79; releases carry
+  the zips once TODO 75 ships, until then the check says there is no build
+  for this system yet)
 - **Onboarding** — a one-time welcome tour shown after first login/registration,
   gated server-side (`has_seen_welcome`) so it doesn't reappear on other devices
 - **About Renar** — in-app page (Profile → About) covering the name's
@@ -90,6 +102,17 @@ refuses any other, so a copy can never be built against a plain-http backend.
 
 `FLET_SERVER_IP` controls which interface `uv run web` binds to (default
 `0.0.0.0`; set to `127.0.0.1` when running behind a reverse proxy).
+
+`RENAR_TRUSTED_PROXIES` (IP addresses or CIDR ranges, comma-separated; default `127.0.0.1,::1`) names the
+proxies whose `CF-Connecting-IP` or `X-Forwarded-For` tells the web server's abuse guard which visitor a
+request came from. Such a header is believed only from one of them, so a client reaching the server directly
+cannot claim another address. Cloudflare Tunnel sends `CF-Connecting-IP` for each visitor, so it needs nothing
+more. Any other proxy, one on this machine included, must drop a visitor's `CF-Connecting-IP` and set
+`X-Forwarded-For` to the visitor's address itself; otherwise a visitor can claim an exempt address or another
+visitor's. A proxy on another machine must also be listed here.
+A blank value trusts no proxy; a bad entry is logged at ERROR and skipped. `uv run web` (uvicorn) also reads
+`X-Forwarded-For` from the addresses in `FORWARDED_ALLOW_IPS` (default `127.0.0.1,::1`); keep the two lists
+in step.
 
 `FLET_SECRET_KEY` signs `uv run web` upload URLs; unset or blank, each process picks a
 random key, which is all a single server needs.
@@ -129,22 +152,26 @@ dependencies are bundled in the output APK, and on Windows re-execs with
 uv run build apk --split   # Android, one APK per ABI (arm64-v8a is the one to
                             # ship — the unsplit "universal" APK is much bigger)
 uv run build apk --split --tg   # ...and push the arm64 APK to Telegram
+# ...and upload all three per-ABI APKs to the backend this build points at, for the in-app Update button;
+# the words after --publish are the release notes
 uv run build apk --split --publish fixed the crash
-                            # ...and upload all three per-ABI APKs to the backend
-                            # this build points at, for the in-app Update button
 uv run build ipa           # iOS (requires macOS)
 ```
 
-Grab the built APK from `build/apk/renar-frontend-arm64-v8a.apk`.
+`uv run build` needs the `desktop` extra (`flet[all]`). A plain `uv sync`
+removes that extra from the environment, so run `uv sync --extra desktop`
+(the Setup command above) again after every plain `uv sync` before building.
 
-`--publish [notes…]` uploads `build/apk/renar-frontend-<abi>.apk` for each ABI
+Grab the built APK from `build/apk/renar-<version>-arm64-v8a.apk` (the app version is in the name; each APK has a `.sha1` beside it).
+
+`--publish [notes…]` uploads `build/apk/renar-<version>-<abi>.apk` for each ABI
 to `RENAR_BUILD_API_URL`'s `POST <ADMIN_PATH>/app-releases`, with the version from
 `pyproject.toml` and the words after the flag as release notes (re-running
 is safe: an identical file is reported as already published). It refuses to
 start the build unless the target is `apk`, `--split` is given, the four
 `RENAR_ANDROID_*` release-signing variables are set (a debug-signed APK can't
 update a release-signed install) and that backend's `ADMIN_API_TOKEN` and
-`ADMIN_PATH` are in the OS keyring. They differ per server, so they are keyed
+`ADMIN_PATH` are in the OS keyring, and the address is https. They differ per server, so they are keyed
 by the API host (`api.renar.app`, `api.dev.renar.app`, `127.0.0.1:8000`, …);
 set them once per backend with:
 
@@ -155,15 +182,22 @@ uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'a
 
 For a release, publish the APKs that were already checked on a device rather
 than letting `--publish` build new ones: put the three signed split APKs in
-`build/apk/` as `renar-frontend-<abi>.apk` and, from that checkout, run
+`build/apk/` as `renar-<version>-<abi>.apk` and, from that checkout, run
 
 ```powershell
 uv run python -c "from dotenv import load_dotenv; load_dotenv('.env'); from renar_frontend import launcher; launcher._publish_apks('<notes>', launcher._publish_credentials('apk', ['--split-per-abi']))"
 ```
 
-which makes the same checks and uploads as `--publish` without rebuilding,
+which runs the credential checks of `--publish` and its address check (https, or http to
+127.0.0.1, ::1 or localhost: a `--publish` build refuses plain http, this path does not build) and
+uploads without rebuilding,
 then confirm `GET /app-releases/latest?platform=android-arm64-v8a` names the
 version with the file's size.
+
+Deploy the backend release first, then publish here: the in-app Update
+button installs the new app on phones at once, and an app that calls routes
+the server doesn't have yet (for 0.28.0: `/catalog/*` and the authenticator
+routes) breaks for everyone who updated.
 
 The admin path is required, not defaulted to `/admin`: on a server that
 renamed it, `/admin` is a honeypot that permanently bans the caller's IP.
@@ -200,6 +234,16 @@ RWTOaPFAcNjqH0p5utQGKexqnkoc9SlN3AmvkRCV/BjbDAcbFCNhXykG
 Check a downloaded APK by hand with
 `minisign -Vm renar-<version>-<abi>.apk -P <key>` (the `.minisig` next to
 it), or with `uv run renar-sign verify <apk>` from the release's checkout.
+
+The Windows, Linux and macOS portable zips (`renar-<version>-<target>-portable.zip`,
+with its `.b3` and `.minisig`; published with releases once TODO 75 ships) are
+checked the same way with the same keys:
+`minisign -Vm renar-<version>-<target>-portable.zip -P <key>`. The in-app
+updater (Settings › Updates) fetches the newest release from GitHub or
+GitLab and checks the `.minisig` statement before it downloads. After the
+download it checks the zip's BLAKE3 hash against the `.b3` file and the
+signature, and only then installs. Desktop builds bundle BLAKE3 (`blake3`, listed per desktop
+target in `pyproject.toml`); a build without it refuses to download and says so.
 
 The signing key lives encrypted to the owner's GPG key at
 `~/.release-keys/renar-frontend-release-signing.key.gpg` (a copy in the
@@ -252,8 +296,8 @@ wiring (cross-module with `httpx.MockTransport`), the web server's anti-abuse
 guard, home-view layout math, lazy-list grid padding, library-view filter
 helpers, rating-arc geometry and score banding, rewatch tally shapes, stats
 formatting, `ui.py` hex-color and email-confirm state helpers,
-welcome-view spotlight alignment, and navigation helpers. Views are otherwise
-exercised manually — see `../manual-checks.md`. That default run also includes
+welcome-view spotlight alignment, and navigation helpers. Screens are
+exercised by the rendered and visual groups below. That default run also includes
 the `property` (hypothesis-driven `is_future_episode` / `_tmdb_resize`
 invariants) and `snapshot` (locale table sizes and `ApiClient` method surface)
 marker suites; everything that spins up a real process (a sibling
@@ -264,15 +308,28 @@ behind its own marker:
 uv run pytest -m integration        # ApiClient against a live renar-backend
 uv run pytest -m ui                 # Playwright driving the real Flet web canvas
                                      # (includes the full register/search/add/rate/sign-out
-                                     # journey, tests/integration/test_e2e_journey.py — the
-                                     # one test that hits real TMDB, and skips if the sibling
-                                     # renar-backend's .env has no TMDB_API_KEY)
+                                     # journey, tests/integration/test_e2e_journey.py, against
+                                     # the fake catalog: no TMDB key or network needed)
 uv run pytest -m smoke              # fastest post-boot sanity check
 uv run pytest -m regression         # curated critical-path subset
 uv run pytest -m contract           # ApiClient vs. the backend's OpenAPI schema
 uv run pytest -m visual             # screenshot diff against a checked-in baseline
 uv run pytest -m security           # bandit (SAST) + pip-audit (needs network)
+uv run pytest -m desktop tests/rendered  # Windows only: the updater screens in a hidden app window, against reviewed PNGs
 ```
+
+The visual tests (`-m visual`) compare every screen in a light and a dark look with its baseline in
+`tests/integration/visual_baselines/` (`<screen>_dark.png`, `<screen>_light.png`). To add a screen, describe it as a
+`Screen` in the module of its area (`tests/integration/test_visual_*.py`, see `visual_support.py`), then record it with
+`UPDATE_SNAPSHOTS=1 uv run pytest -m visual <module>` and look at every PNG it writes, in both looks, before committing.
+
+The rendered desktop tests (`tests/rendered`, marker `desktop`, Windows only) start the real app
+in a Flet window against throwaway data, with the update server replaced by an in-process fake, and compare its updater
+screens (Settings › Updates for each state, the banner, the "not installed" notice) with reviewed PNGs in
+`tests/rendered/baselines/`, light and dark. The window is nearly transparent rather than hidden (see
+`docs/design-decisions.md`); `RENAR_SHOW_TEST_WINDOW=1` shows it as it runs. A missing baseline fails the test. To
+refresh them after an intended change, run `UPDATE_SNAPSHOTS=1 uv run pytest -m desktop tests/rendered`, then look at
+every PNG it writes before committing it.
 
 Every `ui` test also fails if the app's interface was held up for more than a
 second while it ran, and `tests/integration/test_e2e_responsiveness.py` holds
@@ -291,8 +348,9 @@ warning) with what the app was doing.
 
 See [docs/design-decisions.md](docs/design-decisions.md) for the reasoning
 behind lazy list loading, the poster caching strategy, app startup order,
-navigation, localization and premium/badge design, and
-[TODO.md](TODO.md) for the work that blocks 1.0 and
+navigation, localization and premium/badge design,
+[docs/name-and-mark.md](docs/name-and-mark.md) for what the name and the spiral
+mark mean, and [TODO.md](TODO.md) for the work that blocks 1.0 and
 [BACKLOG.md](BACKLOG.md) for ideas not yet scheduled.
 
 ## License

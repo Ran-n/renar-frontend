@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.671344
-Revised: 2026/12/01 10:32:40.396464
+Revised: 2026/12/14 19:12:09.781782
 
 Status wording. Labels are type-neutral ("Planned", "In progress") so the
 same word works for films and shows alike.
@@ -12,6 +12,8 @@ import logging
 from datetime import UTC, date, datetime, timedelta, timezone
 
 import flet as ft
+
+from book_labels import BOOK, book_status_label, book_status_verb
 
 _log = logging.getLogger(__name__)
 
@@ -79,15 +81,18 @@ STATUS_TRANSITIONS = {
 TYPE_ICONS = {
     "film": ft.Icons.MOVIE,
     "tv_show": ft.Icons.TV,
+    "book": ft.Icons.MENU_BOOK,
 }
 
 
-def status_label(status: str) -> str:
+def status_label(status: str, media_type: str | None = None) -> str:
+    if media_type == BOOK:
+        return book_status_label(status)
     return _LABELS.get(status, status)
 
 
 def show_is_airing(media_type: str | None, show_status: str | None) -> bool:
-    """A tv_show whose TMDB production status is known and not ended. Such a
+    """A tv_show whose catalog production status is known and not ended. Such a
     show is never "Finished": the backend keeps an up-to-date one under
     "watching" (catalog/progress.py there), so "completed" isn't offered for
     it. An unknown show_status counts as not airing (conservative: the
@@ -103,7 +108,7 @@ def allowed_statuses(media_type: str | None, show_status: str | None, values: li
 
 
 def _status_pairs(media_type: str | None, values: list[str], show_status: str | None) -> list[tuple[str, str]]:
-    return [(v, status_label(v)) for v in allowed_statuses(media_type, show_status, values)]
+    return [(v, status_label(v, media_type)) for v in allowed_statuses(media_type, show_status, values)]
 
 
 def status_options(media_type: str | None, show_status: str | None = None) -> list[tuple[str, str]]:
@@ -126,13 +131,15 @@ _VERBS = {
 
 
 def status_verb(entry: dict) -> str:
+    if entry.get("media_type") == BOOK:
+        return book_status_verb(entry["status"])
     return _VERBS.get(entry["status"], entry["status"])
 
 
-# TMDB statuses that mean a show will not air new episodes
+# catalog statuses that mean a show will not air new episodes
 SHOW_ENDED_STATUSES = ("Ended", "Canceled")
 
-# TMDB production status -> the English source string we localize. Unknown
+# catalog production status -> the English source string we localize. Unknown
 # values fall through untranslated rather than hiding information.
 _SHOW_STATUS_LABELS = {
     "Returning Series": "Airing",
@@ -182,25 +189,25 @@ def season_run_fact(episodes: list[dict], _) -> tuple[str | None, str | None, st
     for what the card is actually about.
 
     A season isn't "Ended"/"Finished" the way a show or a user's own
-    watch-status can be — TMDB never marks a season itself as cancelled, it
+    watch-status can be — the catalog never marks a season itself as cancelled, it
     just has episodes that have or haven't aired yet — so the three
     possible states are `"unaired"` (not started), `"airing"` (some
     episodes out, some still to come) and `"aired"` (fully out), not the
     show-status "Airing"/"Ended" pairing.
 
-    `episodes` is `api.tmdb_season()`'s episode list (each carrying its own
-    `air_date`, a TMDB "YYYY-MM-DD" string or None for an unannounced one).
+    `episodes` is `api.catalog_season()`'s episode list (each carrying its own
+    `air_date`, a "YYYY-MM-DD" string or None for an unannounced one).
 
     Returns `(date_range, status_text, kind)` — `date_range` is the single
     date when the season only has one dated episode so far, or a "first –
     last" span; each date is reformatted to "05 Jan 2010" rather than left
-    as TMDB's raw "2010-01-05", since the ISO string's own internal "-"
+    as the catalog's raw "2010-01-05", since the ISO string's own internal "-"
     would otherwise sit right next to the "–" joining the two dates and
     read as one continuous run of dashes instead of two dates and a
     separator. `status_text` is the translated "Unaired"/"Airing"/"Aired"
     label; `kind` is the same value untranslated, for callers that want to
     branch on it (e.g. coloring). All three are None when no episode has a
-    known air date yet (a season TMDB hasn't scheduled)."""
+    known air date yet (a season the catalog hasn't scheduled)."""
     dates = sorted(e["air_date"] for e in episodes if e.get("air_date"))
     if not dates:
         return None, None, None
@@ -232,16 +239,16 @@ def episode_air_status_fact(air_date: str | None, _) -> tuple[str | None, str | 
 
 
 def is_future_episode(air_date: str | None) -> bool:
-    """True when `air_date` (a TMDB "YYYY-MM-DD" string) names a day that
+    """True when `air_date` (a "YYYY-MM-DD" string) names a day that
     hasn't happened yet — the guard against marking an unaired episode
-    watched. None/empty (unannounced, no date TMDB has committed to yet) is
+    watched. None/empty (unannounced, no date the catalog has committed to yet) is
     not treated as "future": there's nothing to compare against, so those
     stay ungated rather than blocked on a date that doesn't exist."""
     return bool(air_date) and air_date > date.today().isoformat()
 
 
 def format_air_date(air_date: str, _) -> str:
-    """ "05 Jan 2010" for a TMDB "YYYY-MM-DD" string — the same
+    """ "05 Jan 2010" for a "YYYY-MM-DD" string — the same
     human-readable format used elsewhere in this module (`season_run_fact`),
     reused for the "Airs on <date>" tooltip on a disabled future-episode
     checkmark."""
@@ -251,7 +258,7 @@ def format_air_date(air_date: str, _) -> str:
 def upcoming_fact(release_date: str | None, _) -> tuple[str | None, str | None]:
     """(label, formatted_date) — the "Upcoming" badge text and its display-
     formatted date, for a movie/series/season that hasn't been released yet
-    (`release_date` a TMDB "YYYY-MM-DD" string: a film's release date, a
+    (`release_date` a "YYYY-MM-DD" string: a film's release date, a
     show's first-air date, or a season's own premiere date). Both None when
     there's no date, or it's already past — an already-released title needs
     no badge at all, same reasoning as `is_future_episode`'s None/empty
@@ -288,12 +295,19 @@ def episodes_text(count: int, _) -> str:
     return _("1 episode") if count == 1 else _("{n} episodes").format(n=count)
 
 
+def season_option_text(name: str, count: int, _) -> str:
+    """A season's dropdown entry: 'Name · 1 ep' for a season of one episode, else 'Name · 8 eps'."""
+    if count == 1:
+        return _("{name} · {n} ep").format(name=name, n=count)
+    return _("{name} · {n} eps").format(name=name, n=count)
+
+
 def show_facts(data: dict, _) -> tuple[list[str], bool | None]:
     """Season/episode count + ongoing/ended status (+ end year, once
     ended) — the compact "what kind of thing is this, is it still going"
     facts line shown on the title page, reused verbatim by share cards so
     the two never drift apart. `data` is any dict carrying
-    total_seasons/total_episodes/show_status/last_air_year (a TMDB details
+    total_seasons/total_episodes/show_status/last_air_year (a catalog details
     blob or a LibraryEntryOut) — fields it doesn't have are treated as
     unknown rather than raising.
 
@@ -306,7 +320,7 @@ def show_facts(data: dict, _) -> tuple[list[str], bool | None]:
     facts = []
     if data.get("total_seasons"):
         counts = [seasons_text(data["total_seasons"], _)]
-        # total_episodes is independently nullable (tmdb_store.py) — TMDB
+        # total_episodes is independently nullable (the backend's catalog store) — the catalog
         # occasionally has a season count without an episode count yet.
         if data.get("total_episodes"):
             counts.append(episodes_text(data["total_episodes"], _))

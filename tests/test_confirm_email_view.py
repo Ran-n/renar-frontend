@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/12/07 16:22:46.347728
+Revised: 2026/12/15 19:00:59.514772
 
 Tests for views/auth/confirm_email_view.py.
 
@@ -25,8 +25,15 @@ import httpx
 import pytest
 from tests_support_dialogs import add_dialogs
 
-from api_client import ApiClient, ApiError
-from views.auth.confirm_code import code_sent_at, forget_code, normalized, stamp_code_sent
+from api_client import ApiClient, ApiError, LoginChallenge
+from views.auth.confirm_code import (
+    code_sent_at,
+    forget_code,
+    forget_stored_code,
+    normalized,
+    restore_code_sent,
+    stamp_code_sent,
+)
 from views.auth.confirm_email_view import confirm_email_view
 from views.auth.current_account import open_confirm_email
 
@@ -609,15 +616,24 @@ class TestResendCooldownDetail:
 
 
 class TestPersistCodeSentAt:
-    def test_save_coroutine_stores_preferences(self, monkeypatch):
-        """stamp_code_sent's _save coroutine writes to SharedPreferences."""
+    def test_save_coroutine_stores_the_time_in_preferences_and_the_address_in_secure_storage(self, monkeypatch):
+        """stamp_code_sent's _save coroutine: the time in SharedPreferences, the address only in SecureStorage."""
         written: dict = {}
+        secure: dict = {}
 
         class _MockPrefs:
             async def set(self, key, value):
                 written[key] = value
 
+            async def remove(self, key):
+                pass
+
+        class _RecordingStorage:
+            async def set(self, key, value):
+                secure[key] = value
+
         monkeypatch.setattr("flet.SharedPreferences", _MockPrefs)
+        monkeypatch.setattr(fss, "SecureStorage", _RecordingStorage)
 
         tasks: list = []
         page = FakePage()
@@ -626,7 +642,75 @@ class TestPersistCodeSentAt:
         save_fn, save_a, save_k = tasks[0]
         asyncio.run(save_fn(*save_a, **save_k))
         assert "renar.confirm_code_sent_at" in written
-        assert "renar.confirm_code_email" in written
+        assert secure == {"renar.confirm_code_email": "alice@example.com"}
+        assert "alice@example.com" not in repr(written)
+
+    def test_an_address_left_in_plain_preferences_by_an_earlier_build_is_removed(self, monkeypatch):
+        removed: list = []
+
+        class _Prefs:
+            async def set(self, key, value):
+                pass
+
+            async def remove(self, key):
+                removed.append(key)
+
+        monkeypatch.setattr("flet.SharedPreferences", _Prefs)
+        monkeypatch.setattr(fss, "SecureStorage", _MockSecureStorage)
+        tasks: list = []
+        page = FakePage()
+        page.run_task = lambda fn, *a, **k: tasks.append((fn, a, k))
+        stamp_code_sent(page, "alice@example.com")
+        asyncio.run(tasks[0][0]())
+        assert removed == ["renar.confirm_code_email"]
+
+    def test_a_stamp_is_restored_from_secure_storage_and_a_failed_read_is_logged(self, monkeypatch, caplog):
+        values = {"renar.confirm_code_sent_at": 5.0}
+
+        class _Prefs:
+            async def get(self, key):
+                return values.get(key)
+
+        class _Storage:
+            async def get(self, key):
+                return "Alice@Example.com" if key == "renar.confirm_code_email" else None
+
+        monkeypatch.setattr("flet.SharedPreferences", _Prefs)
+        monkeypatch.setattr(fss, "SecureStorage", _Storage)
+        page = FakePage()
+        asyncio.run(restore_code_sent(page))
+        assert page._persisted_confirm_code == {"sent_at": 5.0, "email": "alice@example.com"}
+
+    def test_a_restore_that_cannot_read_storage_is_logged_and_carries_on(self, monkeypatch, caplog):
+        class _Broken:
+            async def get(self, key):
+                raise RuntimeError("no storage")
+
+        monkeypatch.setattr("flet.SharedPreferences", _Broken)
+        monkeypatch.setattr(fss, "SecureStorage", _Broken)
+        page = FakePage()
+        asyncio.run(restore_code_sent(page))  # must not raise: the app goes on to the login screen
+        assert page._persisted_confirm_code is None
+        assert "could not read the last confirmation code" in caplog.text
+
+    def test_sign_out_clears_the_stored_address_even_when_this_run_knows_no_stamp(self, monkeypatch):
+        removed: list = []
+
+        class _Prefs:
+            async def remove(self, key):
+                removed.append(("prefs", key))
+
+        class _Storage:
+            async def remove(self, key):
+                removed.append(("secure", key))
+
+        monkeypatch.setattr("flet.SharedPreferences", _Prefs)
+        monkeypatch.setattr(fss, "SecureStorage", _Storage)
+        page, tasks = FakePage(), []
+        page.run_task = tasks.append
+        forget_stored_code(page)
+        asyncio.run(tasks[0]())
+        assert ("secure", "renar.confirm_code_email") in removed
 
     @staticmethod
     def _forget():
@@ -634,21 +718,24 @@ class TestPersistCodeSentAt:
         page.run_task = tasks.append
         page._persisted_confirm_code = {"sent_at": 1.0, "email": "alice@example.com"}
         forget_code(page)
-        forget_code(page)
         assert page._persisted_confirm_code is None
-        assert len(tasks) == 1
+        assert len(tasks) == 1  # one removal per forget, stamp or not (a start may have missed reading it)
         asyncio.run(tasks[0]())
 
     def test_a_forgotten_code_is_not_left_for_the_next_start(self, monkeypatch):
         prefs = MagicMock(remove=AsyncMock())
+        secure = MagicMock(remove=AsyncMock())
         monkeypatch.setattr("flet.SharedPreferences", lambda: prefs)
+        monkeypatch.setattr(fss, "SecureStorage", lambda: secure)
         self._forget()
         removed = {call.args[0] for call in prefs.remove.await_args_list}
         assert removed == {"renar.confirm_code_sent_at", "renar.confirm_code_email"}
+        secure.remove.assert_awaited_once_with("renar.confirm_code_email")
 
     def test_a_code_that_could_not_be_forgotten_is_logged(self, monkeypatch, caplog):
         prefs = MagicMock(remove=AsyncMock(side_effect=RuntimeError("no storage")))
         monkeypatch.setattr("flet.SharedPreferences", lambda: prefs)
+        monkeypatch.setattr(fss, "SecureStorage", _MockSecureStorage)
         self._forget()
         assert "could not forget the last confirmation code" in caplog.text
 
@@ -670,6 +757,21 @@ class TestDoConfirm:
         asyncio.run(_get_confirm_button(view).on_click(None))
         api.confirm_email.assert_called_once_with("alice", "pw", "123456")
         api.login.assert_called_once()
+
+    def test_confirm_then_a_login_challenge_opens_the_code_screen(self, monkeypatch):
+        monkeypatch.setattr(fss, "SecureStorage", _MockSecureStorage)
+        done = AsyncMock()
+        monkeypatch.setattr("views.auth.confirm_email_view.complete_login", done)
+        page, navigated, kept = FakePage(), [], {}
+        page.navigate = navigated.append
+        page.session = SimpleNamespace(store=SimpleNamespace(set=kept.__setitem__, get=kept.get))
+        view, page, api = _build(page=page)
+        api.login.side_effect = LoginChallenge(401, "code_required", "ch-1")
+        _get_code(view).value = "123456"
+        asyncio.run(_get_confirm_button(view).on_click(None))
+        assert navigated[-1] == "/login/code"
+        assert kept["login_challenge"] == "ch-1"
+        done.assert_not_awaited()
 
     def test_confirm_success_session_skips_login(self, monkeypatch):
         monkeypatch.setattr(fss, "SecureStorage", _MockSecureStorage)
@@ -878,7 +980,7 @@ class TestDoEditEmail:
         save_btn.on_click(None)
         fn2, a2, k2 = save_tasks[0]
         asyncio.run(fn2(*a2, **k2))
-        dialog_error = dialog.content.controls[1]
+        dialog_error = dialog.content.controls[2]
         assert dialog_error.visible is True
 
     def test_edit_email_api_error_shows_dialog_error(self):  # noqa: PLR0914 until BACKLOG B63 splits it
@@ -900,7 +1002,7 @@ class TestDoEditEmail:
         save_btn.on_click(None)
         fn2, a2, k2 = save_tasks[0]
         asyncio.run(fn2(*a2, **k2))
-        dialog_error = dialog.content.controls[1]
+        dialog_error = dialog.content.controls[2]
         assert dialog_error.visible is True
 
     def test_edit_email_network_error_shows_dialog_error(self):  # noqa: PLR0914 until BACKLOG B63 splits it
@@ -922,7 +1024,7 @@ class TestDoEditEmail:
         save_btn.on_click(None)
         fn2, a2, k2 = save_tasks[0]
         asyncio.run(fn2(*a2, **k2))
-        dialog_error = dialog.content.controls[1]
+        dialog_error = dialog.content.controls[2]
         assert dialog_error.visible is True
 
     def test_edit_email_cancel_closes_dialog(self):
@@ -1087,9 +1189,9 @@ class TestEditEmailLeavesAWorkingScreen:
         api.change_unconfirmed_email.assert_called_once()
 
 
-async def _inline(fn, *args):
+async def _inline(fn, *args, **kwargs):
     await asyncio.sleep(0)
-    return fn(*args)
+    return fn(*args, **kwargs)
 
 
 def test_a_timer_that_outlives_its_session_is_logged_quietly(caplog):
@@ -1195,12 +1297,12 @@ class TestLoggedInByAddress:
         """Regression: "Incorrect username or password", though the change worked."""
         _view, page, _api = self._changed()
         assert page.navigated == ["/login"]
-        assert page._auth_draft == {"username": "", "password": "pw"}
+        assert page._auth_draft == {"username": ""}  # the password is never kept after a change
         assert page._dialogs[-1].content.value == self.SAID
 
     @pytest.mark.parametrize(
         ("username", "error"),
-        [("alice", ApiError(401, "Incorrect username or password")), (OLD, ApiError(403, "Access blocked"))],
+        [("alice", ApiError(401, "Incorrect username or password")), (OLD, ApiError(403, "This account is suspended"))],
     )
     def test_any_other_refusal_is_shown(self, username, error):
         view, page, _api = self._changed(username, error)
@@ -1443,8 +1545,174 @@ def test_both_bodies_keep_clear_of_the_system_bars(draft):
 
 
 class TestConfirmEmailViewBackground:
-    def test_confirm_email_view_paints_the_dark_tonal_surface(self):
+    def test_confirm_email_view_paints_the_dark_gruvbox_background(self):
         page = FakePage()
         page.theme_mode = ft.ThemeMode.DARK
         page._auth_draft = {"username": "alice", "password": "pw", "email": "alice@example.com"}
-        assert confirm_email_view(page, make_api()).bgcolor == "#17130b"
+        assert confirm_email_view(page, make_api()).bgcolor == "#282828"
+
+
+class TestOneRequestAtATime:
+    """Regressions: Enter and a tap sent two codes, and a request ending re-enabled
+    Confirm while the resend cooldown was still running."""
+
+    def _build_captured(self):
+        tasks: list = []
+        page = FakePage()
+        page.run_task = lambda fn, *a, **k: tasks.append((fn, a, k))
+        page._auth_draft = {
+            "username": "alice",
+            "password": "pw",
+            "email": "alice@example.com",
+            "confirm_reason": "register",
+        }
+        _stamp(page)
+        api = make_api()
+        view = confirm_email_view(page, api)
+        return view, api, tasks
+
+    def test_enter_and_a_tap_together_confirm_once(self, monkeypatch):
+        monkeypatch.setattr("views.auth.confirm_email_view.complete_login", AsyncMock())
+        view, api, _tasks = self._build_captured()
+        _get_code(view).value = "123456"
+        confirm = _get_confirm_button(view).on_click
+
+        async def both():
+            await asyncio.gather(confirm(None), confirm(None))
+
+        with patch("views.auth.confirm_email_view.asyncio.to_thread", _inline):
+            asyncio.run(both())
+        api.confirm_email.assert_called_once()
+
+    def test_enter_and_a_tap_together_send_one_resend(self):
+        view, api, tasks = self._build_captured()
+        tasks.clear()
+        _get_resend_link(view).on_click(None)
+        _get_resend_link(view).on_click(None)
+        resends = [(fn, a) for fn, a, _k in tasks if fn.__name__ == "do_resend"]
+
+        async def both():
+            await asyncio.gather(*(fn(*a) for fn, a in resends))
+
+        with patch("views.auth.confirm_email_view.asyncio.to_thread", _inline):
+            asyncio.run(both())
+        api.resend_confirmation.assert_called_once()
+
+    def test_a_failed_resend_keeps_confirm_disabled_while_the_cooldown_runs(self, monkeypatch):
+        import contextlib
+
+        view, api, tasks = self._build_captured()
+        _get_stale_notice(view).visible = True
+        api.resend_confirmation.side_effect = ApiError(429, "Too many")
+
+        async def _raise_cancelled(n):
+            raise asyncio.CancelledError
+
+        monkeypatch.setattr("asyncio.sleep", _raise_cancelled)
+        tick_fn, tick_a, tick_k = next(t for t in tasks if t[0].__name__ == "tick")
+        with contextlib.suppress(asyncio.CancelledError):
+            asyncio.run(tick_fn(*tick_a, **tick_k))
+        assert _get_confirm_button(view).disabled is True
+
+        _get_resend_link(view).on_click(None)  # the request: it fails, and its end must not re-enable Confirm
+        fn, args, kwargs = tasks[-1]
+        asyncio.run(fn(*args, **kwargs))
+        assert _get_confirm_button(view).disabled is True
+
+
+class TestEditEmailWithAnAuthenticator:
+    """renar-backend asks an account with an authenticator for its code too (401 without it)."""
+
+    NEEDED = ApiError(401, "code_required")
+    WRONG = ApiError(401, "Wrong authenticator code")
+
+    def _open(self, refusals=()):
+        view, page, api = _build(confirm_reason="login_blocked")
+        api.change_unconfirmed_email.side_effect = [*refusals, {"email": "new@example.com"}]
+        add_dialogs(page)
+        page.run_task = (
+            lambda fn, *a, **k: asyncio.run(fn(*a, **k)) if fn.__name__ in ("do_edit_email", "save") else None
+        )
+        return view, page, api
+
+    @staticmethod
+    def _dialog(view, page):
+        _get_edit_email_button(view).on_click(None)
+        dialog = page._dialogs[-1]
+        dialog.content.controls[0].value = "new@example.com"
+        return dialog
+
+    @staticmethod
+    def _save(dialog):
+        dialog.actions[1].on_click(None)
+
+    def test_the_code_field_is_hidden_until_the_server_asks_for_it(self):
+        view, page, api = self._open()
+        dialog = self._dialog(view, page)
+        assert dialog.content.controls[1].visible is False
+        self._save(dialog)
+        assert api.change_unconfirmed_email.call_args.kwargs == {"code": None}
+
+    def test_a_refusal_for_want_of_a_code_shows_the_field_and_says_why(self):
+        view, page, api = self._open([self.NEEDED])
+        dialog = self._dialog(view, page)
+        self._save(dialog)
+        code, error = dialog.content.controls[1], dialog.content.controls[2]
+        assert code.visible is True
+        assert error.value == "This account has an authenticator: enter its code too."
+
+    def test_the_typed_code_goes_with_the_address_without_spaces(self):
+        view, page, api = self._open([self.NEEDED])
+        dialog = self._dialog(view, page)
+        self._save(dialog)
+        dialog.content.controls[1].value = "123 456"
+        self._save(dialog)
+        api.change_unconfirmed_email.assert_called_with("alice", "pw", "new@example.com", code="123456")
+        assert page._auth_draft["email"] == "new@example.com"
+
+    def test_an_empty_code_is_asked_for_before_anything_is_sent(self):
+        view, page, api = self._open([self.NEEDED])
+        dialog = self._dialog(view, page)
+        self._save(dialog)
+        self._save(dialog)
+        assert api.change_unconfirmed_email.call_count == 1
+        assert dialog.content.controls[2].value == "Enter the code"
+
+    def test_a_wrong_code_shows_the_servers_line(self):
+        view, page, api = self._open([self.NEEDED, self.WRONG])
+        dialog = self._dialog(view, page)
+        self._save(dialog)
+        dialog.content.controls[1].value = "000000"
+        self._save(dialog)
+        assert dialog.content.controls[1].visible is True
+        assert dialog.content.controls[2].value == "Wrong authenticator code"
+
+    def test_a_wrong_code_before_the_field_shows_is_not_read_as_a_request_for_one(self):
+        view, page, api = self._open([self.WRONG])
+        dialog = self._dialog(view, page)
+        self._save(dialog)
+        assert dialog.content.controls[1].visible is False
+        assert dialog.content.controls[2].value == "Wrong authenticator code"
+
+    def test_a_wrong_password_never_shows_the_field(self):
+        view, page, api = self._open([ApiError(401, "Incorrect username or password")])
+        dialog = self._dialog(view, page)
+        self._save(dialog)
+        assert dialog.content.controls[1].visible is False
+        assert dialog.content.controls[2].value == "Incorrect username or password"
+
+    def test_once_asked_the_next_edit_shows_the_field_at_once(self):
+        view, page, api = self._open([self.NEEDED])
+        self._save(self._dialog(view, page))
+        assert self._dialog(view, page).content.controls[1].visible is True
+
+    def test_the_session_variant_never_asks(self):
+        view, page, api = _build(token="tok", confirm_reason="login_reminder")
+        add_dialogs(page)
+        page.run_task = (
+            lambda fn, *a, **k: asyncio.run(fn(*a, **k)) if fn.__name__ in ("do_edit_email", "save") else None
+        )
+        dialog = self._dialog(view, page)
+        self._save(dialog)
+        api.change_unconfirmed_email_session.assert_called_once_with("new@example.com")
+        assert dialog.content.controls[1].visible is False

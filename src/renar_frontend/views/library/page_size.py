@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.403069
-Revised: 2026/12/07 17:22:56.224313
+Revised: 2026/12/14 01:38:35.296686
 
 Library page size: how many items the Library loads per request.
 
@@ -44,11 +44,17 @@ async def load_page_size(api: ApiClient) -> int | None:
     except Exception:
         _log.warning("could not read the saved library page size — using the default", exc_info=True)
         return None
+    if not raw:
+        return None  # nothing saved yet
     try:
         size = int(raw)
     except (TypeError, ValueError):
+        _log.warning("saved library page size is not a number — using the default")
         return None
-    return size if size in PAGE_SIZES else None
+    if size not in PAGE_SIZES:
+        _log.warning("saved library page size is not one of the offered sizes — using the default")
+        return None
+    return size
 
 
 async def save_page_size(api: ApiClient, size: int) -> bool:

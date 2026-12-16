@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:07:38.333016
-Revised: 2026/12/07 17:22:57.492508
+Revised: 2026/12/14 01:22:57.767159
 
 When something was watched, shown and changed in place (renar-backend item 60).
 
@@ -23,6 +23,7 @@ from datetime import date, datetime, timedelta, timezone, tzinfo
 import flet as ft
 
 from api_client import ApiClient, log_api_failure
+from branding.text_colors import text_error
 from client_clock import picked_day
 from i18n import tr
 from media_labels import format_moment
@@ -132,7 +133,7 @@ class WatchDateLine:
         self._when = when
         self._device_offset = device_offset
         self._on_picked = on_picked
-        self._error = ft.Text(_("That moment hasn't come yet"), size=12, color=ft.Colors.ERROR, visible=False)
+        self._error = ft.Text(_("That moment hasn't come yet"), size=12, color=text_error(), visible=False)
         self._button = ft.Container(
             content=ft.Row(
                 [
@@ -199,10 +200,13 @@ def watch_date_line(
     _ = tr(page)
     notify = make_notifier(page)
     unreachable = _("Cannot reach server")
+    route = page.route  # the screen the line sits on (the title or the episode screen)
     holder: dict[str, WatchDateLine] = {}
 
     def failed(message: str) -> None:
         holder["line"].set_saving(False)
+        if page.route != route:
+            return  # the reader has left the screen: no toast over another one
         notify(message if message == unreachable else _("Could not change the date — please try again."), error=True)
 
     def succeeded() -> None:

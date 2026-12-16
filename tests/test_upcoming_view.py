@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/12/07 16:22:47.953686
+Revised: 2026/12/14 18:52:19.065330
 
 Tests for views/home/upcoming_view.py.
 
@@ -26,6 +26,7 @@ import httpx
 import pytest
 
 from api_client import ApiClient, ApiError
+from i18n.translations import TRANSLATIONS
 from views.home.upcoming_view import MEDIA_TYPES, _countdown, _filter_keys, upcoming_view
 
 
@@ -36,6 +37,7 @@ def _tr(s):
 def fake_page() -> SimpleNamespace:
     session_store: dict = {}
     page = SimpleNamespace()
+    page.route = "/upcoming"
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
     page.width = 480
@@ -50,6 +52,8 @@ def fake_page() -> SimpleNamespace:
         )
     )
     page.navigate = lambda route: None
+    page.dialogs = []  # the notices the screen shows (snackbars)
+    page.show_dialog = page.dialogs.append
     return page
 
 
@@ -116,7 +120,7 @@ class TestCountdownFuture:
 
     def test_sixty_days_rounds_to_two_months(self):
         label, _ = _countdown(60, _tr)
-        assert label == "2 MO"
+        assert label == "2 MOS"
 
     def test_later_tier_uses_later_color_override(self):
         _, color = _countdown(30, _tr, colors={"later": "#0000FF"})
@@ -159,7 +163,32 @@ class TestCountdownPast:
 
     def test_minus_sixty_rounds_to_two_months_ago(self):
         label, _ = _countdown(-60, _tr)
-        assert label == "2 MO AGO"
+        assert label == "2 MOS AGO"
+
+    def test_months_ago_is_singular_for_one_month(self):
+        label, _ = _countdown(-30, _tr)
+        assert label == "1 MO AGO"
+        assert "MOS" not in label
+
+    def test_months_label_is_plural_for_multiple_months(self):
+        label, _ = _countdown(60, _tr)
+        assert "MOS" in label
+
+    @pytest.mark.parametrize(
+        ("lang", "plural_word"),
+        [("gl", "MESES"), ("pt", "MESES"), ("es", "MESES")],  # Esperanto abbreviates both: MON.
+    )
+    def test_plural_countdown_labels_use_the_plural_word_in_each_language(self, lang, plural_word):
+        table = TRANSLATIONS[lang]
+        translate = table.__getitem__
+        future_label, _ = _countdown(60, translate)
+        past_label, _ = _countdown(-60, translate)
+        single_label, _ = _countdown(30, translate)
+        assert future_label == table["{n} MOS"].format(n=2)
+        assert past_label == table["{n} MOS AGO"].format(n=2)
+        assert plural_word in future_label
+        assert plural_word in past_label
+        assert plural_word not in single_label  # one month keeps the singular abbreviation
 
     def test_minus_365_rounds_to_one_year_ago(self):
         label, _ = _countdown(-365, _tr)
@@ -292,7 +321,7 @@ def _base_entry(**overrides):
         "episode": 5,
         "episode_name": "Box Cutter",
         "poster_url": None,
-        "tmdb_id": 1396,
+        "title_id": 1396,
     }
     base.update(overrides)
     return base
@@ -454,7 +483,7 @@ class TestTileRendering:
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
         api.me.return_value = {"is_premium": False}
-        film_entry = _base_entry(media_type="film", item_id=7, tmdb_id=12)
+        film_entry = _base_entry(media_type="film", item_id=7, title_id=12)
         api.upcoming.return_value = [film_entry]
         api.upcoming_history.return_value = []
         page = fake_page()
@@ -1262,6 +1291,7 @@ class TestCachedBranches:
         stack = view.controls[2]
         items_column = stack.controls[0]
         assert not any(isinstance(c, ft.Text) and c.color == ft.Colors.ERROR for c in items_column.controls)
+        assert [d.content.value for d in page.dialogs] == ["Could not refresh the list"]
 
 
 # ---------------------------------------------------------------------------
@@ -1434,6 +1464,7 @@ class TestUpcomingExceptionWithCache:
         stack = view.controls[2]
         items_column = stack.controls[0]
         assert not any(isinstance(c, ft.Text) and c.color == ft.Colors.ERROR for c in items_column.controls)
+        assert [d.content.value for d in page.dialogs] == ["Could not refresh the list"]
 
 
 # ---------------------------------------------------------------------------

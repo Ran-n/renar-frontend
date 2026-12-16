@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:46:33.887719
-Revised: 2026/11/29 17:46:33.887719
+Revised: 2026/12/13 07:47:10.225575
 
 Build-side collection of the Python packages' notices: the installed distributions
 that the app's `[project].dependencies` pull in, each with the license files its
@@ -28,7 +28,12 @@ from license_data import (
 
 # Packages whose distribution ships no license file (see license_data.fallback_license).
 # flet-apk-installer is part of this repository.
-_FALLBACKS = {"flet": APACHE, "flet-apk-installer": PROJECT}
+_FALLBACKS = {
+    "flet": APACHE,
+    "flet-apk-installer": PROJECT,
+    "flet-barcode-scanner": PROJECT,
+    "flet-splash-theme": PROJECT,
+}
 
 
 def _installed_closure(requirements: list[str]) -> list[metadata.Distribution]:

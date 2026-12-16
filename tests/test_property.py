@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:44:54.804947
-Revised: 2026/12/01 10:32:41.167338
+Revised: 2026/12/11 14:14:26.923186
 
 Property-based tests (hypothesis) for pure functions: instead of a handful
 of hand-picked examples, these assert an invariant holds across a wide
@@ -22,7 +22,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from api_client import _tmdb_resize
+from api_client import ApiClient
 from client_clock import MAX_UTC_OFFSET_MINUTES
 from i18n.translations import TRANSLATIONS
 from image_meta import image_size
@@ -72,15 +72,17 @@ def test_is_future_episode_false_for_today_or_any_date_before(days_ago: int):
 
 
 @given(st.sampled_from(["w92", "w154", "w185", "w342", "w500", "w780", "original"]))
-def test_tmdb_resize_output_always_uses_the_requested_size_bucket(size: str):
-    url = "https://image.tmdb.org/t/p/w342/abc123.jpg"
-    assert f"/t/p/{size}/" in _tmdb_resize(url, size)
+def test_a_title_poster_takes_the_requested_size_and_one_size_only(size: str):
+    api = ApiClient(base_url="http://test.invalid")
+    url = api.poster_src("/images/titles/7/poster?size=w342&v=2", size=size)
+    assert url.endswith(f"v=2&size={size}")
+    assert url.count("size=") == 1
 
 
-@given(st.text(min_size=1, max_size=100))
-def test_tmdb_resize_is_a_noop_for_any_non_tmdb_url(url: str):
-    if "image.tmdb.org/t/p/" not in url:
-        assert _tmdb_resize(url, "w92") == url
+@given(st.text(min_size=1, max_size=100).filter(lambda s: not s.startswith("/")))
+def test_a_picture_path_that_is_not_a_title_poster_is_not_resized(url: str):
+    api = ApiClient(base_url="http://test.invalid")
+    assert api.poster_src(url, size="w92") == url
 
 
 @given(_isodate)

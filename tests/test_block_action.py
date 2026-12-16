@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:30:49.477456
-Revised: 2026/11/29 16:25:46.854517
+Revised: 2026/12/14 18:35:23.533477
 
 Tests for views/social/block_action.py: the confirmation dialog, Cancel,
 the confirmed block (API call, snackbar, on_done) and the error paths.
@@ -65,7 +65,7 @@ def test_api_error_notifies_and_skips_on_done():
     page, api, on_done, dialog = _open(api=api)
     dialog.actions[1].on_click(None)
     assert page.open_dialogs == []  # closed, so the error snackbar is visible
-    assert snackbar_texts(page) == ["User not found"]
+    assert snackbar_texts(page) == ["That was deleted meanwhile."]
     assert snackbars(page)[0].bgcolor == ft.Colors.ERROR
     on_done.assert_not_called()
 

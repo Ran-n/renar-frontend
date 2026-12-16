@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:11:22.860209
-Revised: 2026/12/01 11:00:37.726588
+Revised: 2026/12/14 01:22:58.658874
 
 Unit tests for views/title/watch_date.py (item 52): the watch date line shown,
 hidden and undated; the two pickers (each dismissal, the same moment, a time
@@ -39,7 +39,7 @@ JAN_5 = WatchDate("2026-01-05T20:40:00+00:00", 60)  # 21:40 on a UTC+1 clock
 
 
 def fake_page() -> SimpleNamespace:
-    page = SimpleNamespace(_renar_lang="en", theme_mode=ft.ThemeMode.DARK)
+    page = SimpleNamespace(route="/title", _renar_lang="en", theme_mode=ft.ThemeMode.DARK)
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
     page.session = SimpleNamespace(store=SimpleNamespace(set=lambda *a, **k: None, get=lambda *a, **k: None))
     page.navigate = lambda route: None
@@ -250,6 +250,13 @@ class TestSaving:
         assert snack.content.value == "Could not change the date — please try again."
         assert label(line) == "Watched 05 Jan 2026 21:40"
         assert button(line).disabled is False and button(line).opacity == 1.0
+        on_saved.assert_not_called()
+
+    def test_a_refusal_after_the_reader_has_left_the_screen_is_not_toasted(self):
+        page, line, _save, on_saved = build(save=MagicMock(side_effect=ApiError(422, "watched_at is before 1900")))
+        page.route = "/library"
+        self._pick(page, line)
+        assert not any(isinstance(d, ft.SnackBar) for d in page._dialogs)
         on_saved.assert_not_called()
 
     def test_no_connection_says_so(self):

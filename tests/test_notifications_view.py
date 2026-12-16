@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/12/01 09:57:38.922173
+Revised: 2026/12/14 01:08:15.465268
 
 Tests for views/social/notifications_view.py.
 """
@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
 import flet as ft
 import pytest
 from tests_support_dialogs import add_dialogs
+from tests_support_license import shown_texts
 
 from api_client import ApiClient, ApiError
 from views.social.notifications_view import notifications_view
@@ -98,9 +99,9 @@ class TestNotificationsViewConstruction:
         assert all(isinstance(c, ft.Card) for c in column.controls)
 
     def test_api_error_shows_error_text(self):
-        view = notifications_view(fake_page(), make_api(error=ApiError(500, "oops")))
+        view = notifications_view(fake_page(), make_api(error=ApiError(500, "The server is busy, please try again")))
         column = view.controls[0]
-        assert any(isinstance(c, ft.Text) for c in column.controls)
+        assert "The server is busy, please try again" in shown_texts(column)
 
     def test_401_triggers_logout(self):
         api = make_api(error=ApiError(401, "Unauthorized"))
@@ -110,7 +111,7 @@ class TestNotificationsViewConstruction:
     def test_generic_exception_shows_server_error(self):
         view = notifications_view(fake_page(), make_api(error=RuntimeError("nope")))
         column = view.controls[0]
-        assert any(isinstance(c, ft.Text) and "Something went wrong" in (c.value or "") for c in column.controls)
+        assert "Something went wrong" in shown_texts(column)
 
 
 class TestNotificationTileCallbacks:
@@ -144,6 +145,18 @@ class TestNotificationTileCallbacks:
         e = SimpleNamespace(control=tile)
         tile.on_click(e)
         api.mark_notification_read.assert_called()
+
+    def test_a_plain_tap_reloads_on_a_worker_thread_not_the_ui_thread(self):
+        """The reload is a blocking API call: from a tap it is queued, never run inline."""
+        page, api, tile, _notif = self._build(make_notif(read=True, media_item_id=None))
+        api.notifications.reset_mock()
+        queued = []
+        page.run_thread = lambda fn, *a, **k: queued.append(fn)
+        tile.on_click(SimpleNamespace(control=tile))
+        api.notifications.assert_not_called()
+        assert len(queued) == 1
+        queued[0]()
+        api.notifications.assert_called()
 
     def test_click_unread_notif_no_media_item_calls_load(self):
         page, api, tile, notif = self._build(make_notif(read=False, media_item_id=None))
@@ -247,3 +260,37 @@ class TestNotificationMarkReadException:
         delete_all_btn.on_click(None)
         column = view.controls[0]
         assert len(column.controls) == 1
+
+
+class TestDeleteOneAtATime:
+    def _row(self, notif):
+        queued = []
+        api = make_api([notif])
+        page = fake_page()
+        view = notifications_view(page, api)
+        tile = view.controls[0].controls[0].content
+        page.run_thread = lambda fn, *a, **k: queued.append(fn)  # the delete waits for its worker
+        return api, tile, queued
+
+    def test_a_second_tap_while_the_delete_runs_sends_nothing(self):
+        notif = make_notif(read=True)
+        api, tile, queued = self._row(notif)
+        delete = tile.trailing.controls[0]
+        delete.on_click(SimpleNamespace(control=delete))
+        delete.on_click(SimpleNamespace(control=delete))
+        assert len(queued) == 1
+        queued[0]()
+        api.delete_notification.assert_called_once_with(notif["id"])
+
+    @pytest.mark.parametrize("error", [ApiError(500, "boom"), ApiError(401, "expired")])
+    def test_a_failed_delete_frees_the_row_for_another_try(self, error):
+        notif = make_notif(read=True)
+        api, tile, queued = self._row(notif)
+        api.delete_notification.side_effect = error
+        delete = tile.trailing.controls[0]
+        delete.on_click(SimpleNamespace(control=delete))
+        queued.pop()()
+        delete.on_click(SimpleNamespace(control=delete))
+        assert len(queued) == 1
+        queued.pop()()
+        assert api.delete_notification.call_count == 2

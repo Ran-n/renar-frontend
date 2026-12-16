@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/01 20:05:00.000000
-Revised: 2026/12/07 17:22:56.427825
+Revised: 2026/12/14 01:30:32.543490
 
 Build a custom theme: one seed color (fed to Flet/Material's own scheme
 derivation, same as Nord/Dracula/etc. — see branding.themes.
@@ -44,8 +44,11 @@ from branding.themes import (
     build_theme_from_palette,
     get_custom_theme,
     save_custom_theme,
+    themed_view,
 )
 from i18n import tr
+from views.load_failure import failure_with_retry
+from views.single_action import SingleAction
 from views.ui import (
     api_error_message,
     back_button,
@@ -493,6 +496,9 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa
                 spacing=6,
             )
 
+        # the save writes the theme list it read: two saves at once would both take the same new id
+        saving = SingleAction(page, api, lambda msg: notify(msg, error=True))
+
         def do_save(e):  # noqa: PLR0915 until BACKLOG B37 splits it
             spec = current_spec()
             if not spec["label"].strip():
@@ -502,6 +508,8 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa
             label_field.error = None
             if not is_valid_hex_color(spec["seed_color"]):
                 notify(_("Fix the seed color first"), error=True)
+                return
+            if not saving.claim():  # a save is already running: a second tap must not make a second theme
                 return
             save_btn.disabled = True
             page.update()
@@ -515,10 +523,12 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa
                     saved = await save_custom_theme(to_save)
                 except Exception:
                     log_api_failure(_log, "failed to save custom theme")
+                    saving.release()
                     save_btn.disabled = False
                     notify(_("Could not save this theme"), error=True)
                     page.update()
                     return
+                saving.release()  # the save is done; the button stays disabled after success
                 notify(_("Theme saved"))
                 # if this theme is the one currently applied, refresh the
                 # live app colors instead of leaving the pre-edit ones shown
@@ -624,6 +634,11 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa
         ]
         render_preview()
 
+    def retry() -> None:
+        content.controls = [loading_row(page)]
+        page.update()
+        page.run_task(load)  # async load: run_task, the coroutine needs the event loop
+
     async def load():
         try:
             user = await asyncio.to_thread(api.me)
@@ -631,16 +646,17 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
+            content.controls = [failure_with_retry(page, api_error_message(err, _), retry)]
             page.update()
             return
         except Exception as err:
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
+            content.controls = [failure_with_retry(page, api_error_message(err, _), retry)]
             page.update()
             return
         build(user, palette)
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/custom-theme-builder",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/custom-themes"),

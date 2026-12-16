@@ -2,16 +2,17 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.412384
-Revised: 2026/11/25 11:34:48.617790
+Revised: 2026/12/14 04:43:17.771792
 
 Unit tests for views/stats/stats_shows_view.py.
 """
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import flet as ft
 import pytest
+from tests_support_social import route_to_navigate
 
 from api_client import ApiClient
 from views.stats.stats_shows_view import stats_shows_view
@@ -23,7 +24,7 @@ def fake_page() -> SimpleNamespace:
     page.theme_mode = ft.ThemeMode.DARK
     page.update = lambda: None
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-    page.run_task = lambda fn, *a, **k: None
+    route_to_navigate(page)
     page.navigate = lambda route: None
     page.views = []
     page.show_dialog = lambda d: None
@@ -80,7 +81,7 @@ class TestStatsShowsViewFill:
 
     def test_none_stats_shows_error_text(self):
         view = stats_shows_view(fake_page(), make_api(None))
-        text = _content(view).controls[0]
+        text = _content(view).controls[0].controls[0]
         assert text.color == ft.Colors.ERROR
 
     def test_one_show_renders_one_container(self):
@@ -126,3 +127,12 @@ def test_one_episode_is_singular(episodes, text):
     stats = {"most_watched_shows": [_make_show(episodes=episodes)]}
     row = _content(stats_shows_view(fake_page(), make_api(stats))).controls[0].content
     assert row.controls[2].controls[1].value == text
+
+
+class TestMedalColours:
+    def test_the_top_three_ranks_take_the_text_shade_of_their_accent(self):
+        stats = {"most_watched_shows": [_make_show(f"Show {i}") for i in range(3)]}
+        with patch("views.stats.stats_shows_view.text_accent", side_effect=lambda page, key: f"text-{key}"):
+            view = stats_shows_view(fake_page(), make_api(stats))
+        colours = [row.content.controls[0].color for row in _content(view).controls]
+        assert colours == ["text-yellow", "text-gray", "text-orange"]

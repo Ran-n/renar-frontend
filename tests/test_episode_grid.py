@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:45.077410
-Revised: 2026/12/07 16:22:46.658559
+Revised: 2026/12/11 14:14:26.601477
 
 Tests for the whole-show episode-grade share card: gathering the grades
 (views/title/episode_grid.py), drawing the grid (share_grid_card), sharing it
@@ -35,7 +35,7 @@ def _api() -> MagicMock:
     api = MagicMock(spec=ApiClient)
     api.poster_src.return_value = None
     catalog = {1: [_ep(1, 2, 70), _ep(1, 1, 90)], 2: [_ep(2, 1, 0)], 3: []}
-    api.tmdb_season.side_effect = lambda tmdb_id, number, lang: catalog[number]
+    api.catalog_season.side_effect = lambda title_id, number, lang: catalog[number]
     api.show_episode_ratings.return_value = [{"season": 1, "episode": 2, "average": 64, "count": 3}]
     api.list_episodes.return_value = {
         "watched": [
@@ -47,7 +47,7 @@ def _api() -> MagicMock:
 
 
 def _load(api, source, item_id=5):
-    return load_episode_grid(api, tmdb_id=202, item_id=item_id, season_numbers=[1, 2, 3], source=source, lang="gl")
+    return load_episode_grid(api, title_id=202, item_id=item_id, season_numbers=[1, 2, 3], source=source, lang="gl")
 
 
 class TestGradesGrid:
@@ -83,7 +83,7 @@ class TestLoadEpisodeGrid:
     def test_every_season_is_fetched_in_the_viewers_language(self):
         api = _api()
         _load(api, SOURCE_TMDB)
-        assert sorted(c.args for c in api.tmdb_season.call_args_list) == [
+        assert sorted(c.args for c in api.catalog_season.call_args_list) == [
             (202, 1, "gl"),
             (202, 2, "gl"),
             (202, 3, "gl"),
@@ -100,7 +100,7 @@ class TestLoadEpisodeGrid:
     def test_a_failed_season_fetch_fails_the_whole_grid(self):
         """Never a grid with a season silently missing."""
         api = _api()
-        api.tmdb_season.side_effect = OSError("down")
+        api.catalog_season.side_effect = OSError("down")
         with pytest.raises(OSError):
             _load(api, SOURCE_TMDB)
 
@@ -312,14 +312,14 @@ class TestTitlePageMenu:
         from views.title.title_view import title_view
 
         ctx = {
-            "catalog": {"tmdb_id": 202, "title": "Dark", "year": 2017, "poster_url": None, "vote_average": None},
+            "catalog": {"title_id": 202, "title": "Dark", "year": 2017, "poster_url": None, "vote_average": None},
             "media_type": "tv_show",
             "back": "/explore",
         }
         api = make_api()
-        api.get_media_by_tmdb.return_value = None
-        api.tmdb_details.return_value = make_show_details()
-        api.tmdb_season.return_value = []
+        api.get_media_by_title.return_value = None
+        api.catalog_details.return_value = make_show_details()
+        api.catalog_season.return_value = []
         view = title_view(fake_page(ctx), api)
         assert [i.content for i in _grid_button(view).items] == ["Renar average", "TMDB average"]
 

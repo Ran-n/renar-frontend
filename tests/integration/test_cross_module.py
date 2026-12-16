@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:44:37.684272
-Revised: 2026/11/29 16:25:45.852964
+Revised: 2026/12/13 23:42:16.823160
 
 Cross-module wiring tests: multiple frontend modules exercised together
 against a fake HTTP transport (no live backend, no subprocess — fast). The
@@ -72,7 +72,7 @@ class TestErrorWiring:
         assert exc_info.value.status_code == 401
         assert exc_info.value.detail == "Incorrect password"
 
-    def test_pydantic_validation_error_list_joined_into_one_message(self):
+    def test_a_pydantic_validation_list_keeps_its_first_problem_with_the_field(self):
         client = _client_with_transport(
             lambda r: httpx.Response(
                 422,
@@ -86,7 +86,7 @@ class TestErrorWiring:
         )
         with pytest.raises(ApiError) as exc_info:
             client.me()
-        assert exc_info.value.detail == "Field required; String too short"
+        assert exc_info.value.detail == "username: Field required"
 
     def test_non_json_error_body_gives_no_detail(self):
         client = _client_with_transport(lambda r: httpx.Response(500, text="Internal Server Error"))
@@ -95,14 +95,14 @@ class TestErrorWiring:
         assert exc_info.value.status_code == 500
         assert exc_info.value.detail == ""
 
-    def test_get_media_by_tmdb_swallows_404_returns_none(self):
+    def test_get_media_by_title_swallows_404_returns_none(self):
         client = _client_with_transport(lambda r: httpx.Response(404, json={"detail": "not found"}))
-        assert client.get_media_by_tmdb("film", 123) is None
+        assert client.get_media_by_title(123) is None
 
-    def test_get_media_by_tmdb_reraises_non_404(self):
+    def test_get_media_by_title_reraises_non_404(self):
         client = _client_with_transport(lambda r: httpx.Response(500, json={"detail": "boom"}))
         with pytest.raises(ApiError):
-            client.get_media_by_tmdb("film", 123)
+            client.get_media_by_title(123)
 
 
 class TestErrorDetailFeedsDisplay:

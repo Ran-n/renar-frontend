@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:40:00.000000
-Revised: 2026/12/08 23:46:22.986361
+Revised: 2026/12/14 18:21:15.702753
 
 Streams an update's APK into its `.part` file. A dropped connection resumes
 from the bytes already on disk (HTTP Range); a cancel (the app closing) stops
@@ -14,12 +14,15 @@ import logging
 import math
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
 import httpx
+
+from api_client import InsecureRedirectError
 from app_update_release import MAX_RELEASE_BYTES, Verdict, file_verdict
 
 _log = logging.getLogger(__name__)
@@ -46,6 +49,16 @@ class DownloadTooLarge(Exception):
 
 class DownloadNotHttps(Exception):
     """Raised before a request is sent to an address that isn't https, including a redirect's next hop."""
+
+
+@contextmanager
+def _not_https_refusal() -> Iterator[None]:
+    """A built copy's client refuses a plain-http hop before the download's own hook sees it (api_client raises
+    InsecureRedirectError): the same refusal as the download's, so it is reported the same way."""
+    try:
+        yield
+    except InsecureRedirectError as exc:
+        raise DownloadNotHttps(str(exc)) from exc
 
 
 def refuse_plain_http(request: httpx.Request) -> None:
@@ -133,7 +146,7 @@ class Downloader:
         if offset >= run.expected:
             return
         headers = {"Range": f"bytes={offset}-"} if offset else {}
-        with self._client_factory() as client:
+        with self._client_factory() as client, _not_https_refusal():
             client.event_hooks["request"].append(refuse_plain_http)
             with client.stream("GET", url, headers=headers) as response:
                 response.raise_for_status()

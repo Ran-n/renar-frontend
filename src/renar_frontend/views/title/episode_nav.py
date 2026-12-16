@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.767082
-Revised: 2026/11/29 23:26:20.687632
+Revised: 2026/12/14 01:22:57.710428
 
 Moving around the episode screen: the previous and next episode (within the loaded season, then across a season
 boundary), the reload button, and the horizontal swipe that drives both. The loads it starts are episode_loading.load.
@@ -37,10 +37,11 @@ def go_to(screen: ScreenPort, direction: int) -> None:
         _settle(screen)  # nav_click already swapped the body for the spinner; redraw the episode on screen
         return
     try:
-        adj_eps = screen.api.tmdb_season(screen.show.tmdb_id, target_season, language=get_lang(screen.page))
+        adj_eps = screen.api.catalog_season(screen.show.title_id, target_season, language=get_lang(screen.page))
     except Exception as err:
-        log_api_failure(_log, "could not load adjacent season %d for tmdb_id=%r", target_season, screen.show.tmdb_id)
+        log_api_failure(_log, "could not load adjacent season %d for title_id=%r", target_season, screen.show.title_id)
         if isinstance(err, ApiError) and handle_401(screen.page, screen.api, err):
+            screen.state["busy"] = False  # released before leaving: a stuck busy flag would ignore every later swipe
             return
         _notify_season_error(screen, err)
         _settle(screen)

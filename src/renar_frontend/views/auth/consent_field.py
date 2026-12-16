@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/22 01:51:04.712250
-Revised: 2026/12/07 17:22:55.810339
+Revised: 2026/12/11 18:38:30.692912
 
 The sign-up consent checkbox for register_view(): "I'm 14 or older and I
 accept the Terms of Service and the Privacy Policy", with both names as
@@ -17,6 +17,7 @@ from collections.abc import Callable
 
 import flet as ft
 
+from branding.text_colors import text_primary
 from views.profile.legal_view import PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL, legal_url
 from views.ui import open_url
 
@@ -53,7 +54,7 @@ class ConsentField:
 
 
 def _spans(page: ft.Page, template: str, links: dict[str, tuple[str, str]]) -> list[ft.TextSpan]:
-    link_style = ft.TextStyle(color=ft.Colors.PRIMARY, decoration=ft.TextDecoration.UNDERLINE)
+    link_style = ft.TextStyle(color=text_primary(), decoration=ft.TextDecoration.UNDERLINE)
     spans = []
     for i, part in enumerate(_PLACEHOLDER.split(template)):
         if i % 2 == 0:

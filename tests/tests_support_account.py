@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 15:03:08.685693
-Revised: 2026/11/25 15:03:08.685693
+Revised: 2026/12/14 00:55:04.724465
 
 Answers of the server to who is signed in, while something else happens.
 """
@@ -13,14 +13,14 @@ from types import SimpleNamespace
 from views.auth.current_account import refresh_account
 
 
-def answering(answer, meanwhile=lambda: None):
+def answering(answer, meanwhile=lambda: None, token="tok"):
     """A server that takes long enough for `meanwhile` to happen."""
 
     def me():
         meanwhile()
         return answer
 
-    return SimpleNamespace(me=me)
+    return SimpleNamespace(token=token, me=me)
 
 
 class Question:

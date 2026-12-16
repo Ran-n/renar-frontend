@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.478655
-Revised: 2026/12/09 01:05:33.568480
+Revised: 2026/12/14 18:21:15.609219
 
 Scaled-down copy of renar-backend's AbuseGuardMiddleware for this web
 server (a raw Flet/FastAPI app on its own port, scanned independently of
@@ -16,12 +16,17 @@ using the exact same tables/escalation logic the backend uses for its own
 offenders — this process has no database of its own — so bans and strike
 counts survive a restart here and are shared with the API. If the backend
 is unreachable, both fall back to a local-only, non-persisted ban so the
-defense still works; it just isn't shared or remembered across a restart. A client
-address that is not an IP (a request with no client, seen as "unknown") is
-never sent: the backend refuses it, so that ban stays local.
+defense still works; it just isn't shared or remembered across a restart. A visitor with no usable
+address (a forwarded address that is not an IP, or no client address at all: the shared keys
+"unknown-forwarded" and "unknown") is never sent and never banned: many visitors share that key, so it is
+only throttled (`forwarded_client.bannable`).
 
-The full ban list is pulled at startup (`_load_shared_state`, so a restart
-here doesn't grant amnesty to anything already known), then re-pulled on a
+The visitor's address comes from `forwarded_client.client_ip`: the connection's peer, or the address a
+trusted proxy forwarded for it (see that module).
+
+The full ban list is pulled before the server starts (`load_shared_state`, called by
+serve_web.run and handed to the middleware, so a restart here doesn't grant amnesty to
+anything already known; the middleware's construction never calls the backend), then re-pulled on a
 long interval (default 60 minutes — see SYNC_INTERVAL_SECONDS) to catch a
 permaban recorded only on the backend (e.g. its own honeypot/admin bait)
 that this process was never told about directly. Permabans from that
@@ -50,6 +55,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from api_client import build_channel, log_api_failure, new_http_client
+from forwarded_client import bannable, client_ip
 from release_channels import SOURCE_CHANNEL
 
 _log = logging.getLogger(__name__)
@@ -58,17 +64,32 @@ _MINUTE = 60.0
 
 
 _TRUE_WORDS = ("1", "true", "yes", "on")
+_FALSE_WORDS = ("0", "false", "no", "off")
 
 
 def _env_switch_on(name: str) -> bool:
-    """A switch from the environment: on when the variable is unset, else on only for a true word (see _TRUE_WORDS)."""
-    value = os.environ.get(name)
-    return value is None or value.strip().lower() in _TRUE_WORDS
+    """A switch from the environment that is on unless turned off: off only for a false word (see _FALSE_WORDS).
+    Unset or blank is on, and so is a value that is neither a true nor a false word, with a warning: a typo must
+    not turn the guard off on a public server."""
+    value = os.environ.get(name, "").strip().lower()
+    if value in _FALSE_WORDS:
+        return False
+    if value and value not in _TRUE_WORDS:
+        _log.warning("%s=%r is not a yes or no word; keeping it on", name, value)
+    return True
 
 
 def _env_int(name: str, default: int) -> int:
+    """A whole number from the environment; unset or blank is the default. A value that is not a number is logged
+    as an error naming the variable, and the default is used, so a typo cannot stop the web server at import."""
     value = os.environ.get(name)
-    return int(value) if value else default
+    if not value:
+        return default
+    try:
+        return int(value)
+    except ValueError:
+        _log.error("%s=%r is not a whole number; using the default %s", name, value, default)
+        return default
 
 
 ENABLED = _env_switch_on("RENAR_ABUSE_GUARD_ENABLED")
@@ -210,17 +231,20 @@ def _report_permaban(ip: str, reason: str) -> None:
         log_api_failure(_log, "could not report permaban for %s to backend", ip)
 
 
-def _load_shared_state() -> tuple[set[str], dict[str, float]]:
+def load_shared_state() -> tuple[set[str], dict[str, float]]:
     """Preload both permabans and still-active temp bans from the backend,
-    so a restart here doesn't grant amnesty to either kind."""
+    so a restart here doesn't grant amnesty to either kind. Nothing shared when the backend can't be used: this
+    process then keeps its bans local, as the module docstring describes."""
     if not INTERNAL_SECRET:
         return set(), {}
-    headers = _secret_headers()
     try:
+        headers = _secret_headers()
         resp = _backend_request("GET", f"{BACKEND_URL}/svc/bans", headers=headers)
         resp.raise_for_status()
         data = resp.json()
         return set(data["ips"]), dict(data["temp_bans"])
+    except InsecureBackendError:
+        return set(), {}  # logged at ERROR where it was raised
     except Exception:
         log_api_failure(_log, "could not preload shared ban state from backend")
         return set(), {}
@@ -264,20 +288,20 @@ def _throttled(retry_after: int | None = None) -> JSONResponse:
     return _refused(429, "Too many requests", {"Retry-After": str(retry_after)} if retry_after is not None else None)
 
 
-def _scope_ip(scope: Scope) -> str:
-    client = scope.get("client")
-    return client[0] if client else "unknown"
-
-
 class AbuseGuardMiddleware:
     """Pure ASGI, not Starlette's BaseHTTPMiddleware: that one only ever sees
     plain HTTP requests, so the websocket carrying every Flet session went
     through unguarded. Both scopes are checked here. A refused websocket is
-    closed before it is accepted, so the client sees a failed handshake."""
+    closed before it is accepted, so the client sees a failed handshake.
 
-    def __init__(self, app: ASGIApp):
+    `state` is the backend's ban list from `load_shared_state()`, loaded by the caller before the server starts. The
+    middleware is built on the first request, on the event loop, so it never fetches anything itself; no state means
+    no bans known yet, until the periodic sync."""
+
+    def __init__(self, app: ASGIApp, state: tuple[set[str], dict[str, float]] | None = None):
         self.app = app
-        self.permabanned, self.banned_until = _load_shared_state()
+        permabanned, banned_until = state if state is not None else (set(), {})
+        self.permabanned, self.banned_until = set(permabanned), dict(banned_until)
         self.hits: dict[str, deque[float]] = defaultdict(deque)
         self._background: list[asyncio.Task] = []
 
@@ -286,7 +310,7 @@ class AbuseGuardMiddleware:
             await self.app(scope, receive, send)
             return
         self._start_background()
-        ip = _scope_ip(scope)
+        ip = client_ip(scope)
         if ip in EXEMPT_IPS:
             await self.app(scope, receive, send)
             return
@@ -300,7 +324,7 @@ class AbuseGuardMiddleware:
 
     async def _sync_once(self) -> None:
         try:
-            ips, temp_bans = await asyncio.to_thread(_load_shared_state)
+            ips, temp_bans = await asyncio.to_thread(load_shared_state)
         except Exception:
             log_api_failure(_log, "periodic permaban sync failed")
             return
@@ -341,19 +365,22 @@ class AbuseGuardMiddleware:
         asyncio.get_running_loop().run_in_executor(None, _report_permaban, ip, reason)
 
     async def _refusal(self, ip: str, path: str) -> Response | None:
-        """The answer for a request that must not reach the app, else None."""
+        """The answer for a request that must not reach the app, else None. The shared key of the visitors with no
+        usable address (or no client) is never permabanned or flood-banned (one of them would ban all of them): only
+        throttled."""
         now = time.time()
         standing = self._standing_ban(ip, now)
         if standing is not None:
             return standing
         if _is_honeypot(path):
-            await self._permaban(ip, f"honeypot hit: {path}")
+            if bannable(ip):
+                await self._permaban(ip, f"honeypot hit: {path}")
             # look like any other missing path; don't reveal the trap
             return _refused(404, "Not Found")
         hits = self.hits[ip]
         _prune(hits, now - _MINUTE)
         hits.append(now)
-        if len(hits) > FLOOD_BAN_PER_MINUTE:
+        if len(hits) > FLOOD_BAN_PER_MINUTE and bannable(ip):
             await self._ban_flood(ip, now)
             return _throttled()
         # over the soft limit: throttle, never ban — could be a busy office or
@@ -361,6 +388,8 @@ class AbuseGuardMiddleware:
         return _throttled() if len(hits) > RATE_LIMIT_PER_MINUTE else None
 
     def _standing_ban(self, ip: str, now: float) -> Response | None:
+        if not bannable(ip):
+            return None  # a backend or stored ban never reaches the shared key: its visitors are only throttled
         if ip in self.permabanned:
             return _refused(403, "Forbidden")
         until = self.banned_until.get(ip)

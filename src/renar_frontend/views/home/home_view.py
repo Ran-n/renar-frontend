@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 23:13:48.975998
-Revised: 2026/12/07 17:22:56.042607
+Revised: 2026/12/14 18:43:18.637317
 
 Home view: a featured "continue watching" card for the most recent
 in-progress title, plus a short list of everything else in progress.
@@ -17,18 +17,22 @@ import threading
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, submit_all
+from api_client import ApiClient, ApiError, log_api_failure, log_unread_failures, submit_all
 from api_params import MediaQuery
 from branding import needs_halo
+from branding.text_colors import text_error, text_user_colour
 from branding.themes import (
     DEFAULT_EPISODE_LABEL_STYLE,
     DEFAULT_PROGRESS_STYLE,
     accents,
     contrast_on,
     format_episode_label,
+    themed_view,
 )
-from i18n import tr
+from i18n import get_lang, tr
 from media_labels import TYPE_ICONS
+from views.home.book_home_card import BookCard
+from views.library.library_view import shown_title
 from views.nav import build_home_bottom_bar
 from views.next_episode import is_caught_up, mark_next_episode_watched
 from views.ui import (
@@ -215,6 +219,8 @@ def _chip(text: str, color: str) -> ft.Container:
     # their own chip background — same fix as the ring/pill: a thin rim tied
     # to the theme's own foreground guarantees the chip's edge stays visible.
     neutral = color and needs_halo(color)
+    # the dot and the fill keep the user's colour; the figure is drawn in a shade readable on the surface
+    text_colour = text_user_colour(color)
     return ft.Container(
         content=ft.Row(
             [
@@ -225,7 +231,7 @@ def _chip(text: str, color: str) -> ft.Container:
                     bgcolor=color,
                     border=ft.Border.all(1, ft.Colors.with_opacity(0.4, ft.Colors.ON_SURFACE)) if neutral else None,
                 ),
-                ft.Text(text, size=10, weight=ft.FontWeight.W_800, color=color, style=halo_style(color)),
+                ft.Text(text, size=10, weight=ft.FontWeight.W_800, color=text_colour, style=halo_style(text_colour)),
             ],
             spacing=5,
             tight=True,
@@ -578,27 +584,76 @@ def render_continuing_row(
     return row
 
 
+def season_fraction(item: dict) -> float | None:
+    """How much of the next episode's season is watched, 0 to 1. next_episode is the episode to watch next, so the
+    ones before it are watched. None when the season's size is unknown."""
+    total = item.get("next_season_total_episodes")
+    if not total:
+        return None
+    watched = max(0, (item.get("next_episode") or 1) - 1)
+    return min(1.0, watched / total)
+
+
+def _fetch_home(api: ApiClient, lang: str) -> tuple[bool, dict, list]:
+    """The fresh (hero_enabled, progress prefs, items) of the home screen, the account and the list fetched at once."""
+    # home_progress_prefs is gated on is_premium, and premium can lapse
+    # or get revoked with no client-side action to invalidate a cached
+    # entry — trusting a stale cache here would let a lapsed user keep
+    # a premium style/colors indefinitely for the life of the app
+    # process. So unlike a plain preference, this (and hero_enabled,
+    # same call) is always re-derived from a fresh /auth/me here,
+    # every visit, same as the item list below. Profile/Premium's
+    # cache_invalidate("home") calls still give an instant
+    # same-session update instead of waiting for the next visit.
+    # independent calls: one round trip, not two
+    me_future, items_future = submit_all(
+        api.me,
+        lambda: api.list_media(
+            MediaQuery(status_filter="watching", order_by="last_watched", limit=_MAX_FETCH, lang=lang)
+        ),
+    )
+    try:
+        user = me_future.result()
+    except Exception:
+        log_unread_failures(_log, items_future)  # the caller shows this failure; the list's own failure is logged here
+        raise
+    fresh_hero = bool(user.get("home_hero_enabled", True))
+    premium = bool(user.get("is_premium"))
+    fresh_prefs = {
+        "style": user.get("home_progress_style", DEFAULT_PROGRESS_STYLE) if premium else DEFAULT_PROGRESS_STYLE,
+        "season_color": user.get("home_season_color") if premium else None,
+        "series_color": user.get("home_series_color") if premium else None,
+        "episode_style": (
+            user.get("episode_label_style", DEFAULT_EPISODE_LABEL_STYLE) if premium else DEFAULT_EPISODE_LABEL_STYLE
+        ),
+    }
+    # _MAX_FETCH is the most this view could ever render (a very tall
+    # screen, hero off) — how many of these actually show is decided
+    # per-render by _visible_row_count, not by what's fetched here.
+    return fresh_hero, fresh_prefs, items_future.result()
+
+
 # Size reason: over the limits until BACKLOG B38 splits it.
 def home_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B38 splits it
     _ = tr(page)
     notify = make_notifier(page)
     body = ft.Column(spacing=10, scroll=ft.ScrollMode.AUTO, expand=True)
 
-    def open_detail(item_id: int):
-        page.session.store.set("title_ctx", {"item_id": item_id, "back": "/home"})
+    def open_detail(item_id: int, media_type: str | None = None):
+        page.session.store.set("title_ctx", {"item_id": item_id, "back": "/home", "media_type": media_type})
         page.navigate("/title")
 
     def open_item(item: dict):
         """Card body → the next episode to watch; the poster thumbnail
         stays the shortcut to the show/title page (wired separately)."""
         season, episode = item.get("next_season"), item.get("next_episode")
-        if item["media_type"] == "tv_show" and item.get("tmdb_id") and season is not None and episode is not None:
+        if item["media_type"] == "tv_show" and item.get("title_id") and season is not None and episode is not None:
             page.session.store.set(
                 "episode_ctx",
                 {
-                    "tmdb_id": item["tmdb_id"],
+                    "title_id": item["title_id"],
                     "item_id": item["id"],
-                    "show_title": item.get("title", "?"),
+                    "show_title": shown_title(page, item),
                     "show_poster_url": item.get("poster_url"),
                     "season": season,
                     "episode": episode,
@@ -607,9 +662,11 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914,
             )
             page.navigate("/episode")
         else:
-            open_detail(item["id"])
+            open_detail(item["id"], item["media_type"])
 
-    def watch_next_episode(item: dict, on_done):
+    def watch_next_episode(item: dict, on_done, busy_control: ft.Control | None = None):
+        """One tap sends one request: `busy_control` (the tapped button) is disabled until the answer comes back, and a
+        tap while it is out is dropped by run_action."""
         stored: dict = {}
 
         def mark():
@@ -631,24 +688,23 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914,
             on_error=lambda msg: notify(msg, error=True),
             unreachable_msg=_("Cannot reach server"),
             on_success=marked,
+            busy_control=busy_control,
         )
 
     def hero_card(item: dict, on_watched) -> ft.Container:
+        if item["media_type"] == "book":
+            return BookCard(page, api, item, on_changed=on_watched).control()
         se = next_episode_label(item, prefs["episode_style"], page)
         show_progress = (
             min(1.0, (item.get("episodes_watched") or 0) / item["total_episodes"])
             if item.get("total_episodes")
             else None
         )
-        season_progress = (
-            min(1.0, (item.get("next_episode") or 0) / item["next_season_total_episodes"])
-            if item.get("next_season_total_episodes")
-            else None
-        )
+        season_progress = season_fraction(item)
         return render_hero_card(
             api,
             _,
-            title=item["title"],
+            title=shown_title(page, item),
             meta_bits=[b for b in (se, item.get("next_episode_name")) if b],
             backdrop_url=item.get("backdrop_url"),
             poster_url=item.get("poster_url"),
@@ -663,24 +719,22 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914,
             watch_label=_("Mark as watched") if item["media_type"] == "film" else _("Mark next episode watched"),
             on_click=lambda e: open_item(item),
             on_poster_click=lambda e: open_detail(item["id"]),
-            on_watch_click=lambda e: watch_next_episode(item, on_watched),
+            on_watch_click=lambda e: watch_next_episode(item, on_watched, e.control),
         )
 
     def continuing_row(item: dict, on_watched) -> ft.Container:
+        if item["media_type"] == "book":
+            return BookCard(page, api, item, on_changed=on_watched).control()
         se = next_episode_label(item, prefs["episode_style"], page)
         show_progress = (
             min(1.0, (item.get("episodes_watched") or 0) / item["total_episodes"])
             if item.get("total_episodes")
             else None
         )
-        season_progress = (
-            min(1.0, (item.get("next_episode") or 0) / item["next_season_total_episodes"])
-            if item.get("next_season_total_episodes")
-            else None
-        )
+        season_progress = season_fraction(item)
         return render_continuing_row(
             api,
-            title=item["title"],
+            title=shown_title(page, item),
             meta=" · ".join(b for b in (se, item.get("next_episode_name")) if b),
             poster_url=item.get("poster_url"),
             media_type=item["media_type"],
@@ -693,7 +747,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914,
             watch_tooltip=_("Mark as watched") if item["media_type"] == "film" else _("Watched next episode"),
             on_click=lambda e: open_item(item),
             on_poster_click=lambda e: open_detail(item["id"]),
-            on_watch_click=lambda e: watch_next_episode(item, on_watched),
+            on_watch_click=lambda e: watch_next_episode(item, on_watched, e.control),
         )
 
     # "Continue-watching hero" preference (Profile → Home) — off falls back
@@ -767,7 +821,7 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914,
         n = _visible_row_count(page, hero_enabled[0])
 
         if hero_enabled[0]:
-            controls: list[ft.Control] = [hero_card(items[0], refresh_ref["fn"])]
+            controls: list[ft.Control] = [_guarded_row(hero_card, items[0], refresh_ref["fn"])]
             rest = items[1 : 1 + n]
             if rest:
                 controls.append(
@@ -781,9 +835,9 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914,
                         padding=ft.Padding(top=6, bottom=2),
                     )
                 )
-                controls.extend(continuing_row(it, refresh_ref["fn"]) for it in rest)
+                controls.extend(_guarded_row(continuing_row, it, refresh_ref["fn"]) for it in rest)
         else:
-            controls = [continuing_row(it, refresh_ref["fn"]) for it in items[:n]]
+            controls = [_guarded_row(continuing_row, it, refresh_ref["fn"]) for it in items[:n]]
         controls.append(
             ft.Container(
                 content=ft.TextButton(_("See full library →"), on_click=lambda e: page.navigate("/library")),
@@ -827,65 +881,75 @@ def home_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914,
         timer.start()
         return True
 
-    def refresh():  # noqa: PLR0915 until BACKLOG B38 splits it
+    def _guarded_row(build, item: dict, on_watched) -> ft.Control:
+        """One item's row, or a line saying it could not be shown: a bad item must not blank the whole list."""
+        try:
+            return build(item, on_watched)
+        except Exception:
+            _log.error("could not draw the home row of item %r", item.get("id"), exc_info=True)
+            return ft.Text(tr(page)("This item couldn't be shown"), color=text_error())
+
+    def _show_load_error(message: str) -> None:
+        """The error that replaces the spinner when nothing has painted, with a "Try again" that starts a fresh round of
+        attempts."""
+        body.controls = [
+            ft.Text(message, color=text_error()),
+            ft.TextButton(tr(page)("Try again"), on_click=lambda e: _try_again()),
+        ]
+        page.update()
+
+    def _try_again() -> None:
+        _retry["attempt"] = 0
+        body.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(refresh)
+
+    # newest refresh wins: several can overlap (a watched tap, a retry timer, "Try again"), and an older answer must
+    # neither overwrite the newer list in the "home" cache nor put its error on screen (same as Explore's `latest`)
+    latest = {"token": None}
+
+    def _refresh_failed(err: Exception, cached, token: object) -> None:
+        if isinstance(err, ApiError) and handle_401(page, api, err):
+            return
+        if latest["token"] is not token:
+            return  # a newer refresh is on its way and decides what is shown
+        retrying = _retry_if_stuck()
+        if cached is None:
+            message = api_error_message(err, _)  # logs the failure, whether or not another attempt is coming
+            # retry budget exhausted with nothing ever painted — leaving
+            # `body` on the spinner here means it stays that way forever,
+            # since nothing else will repaint this screen on its own.
+            # The inline error is the one notice: no toast on top of it.
+            if not retrying:
+                _show_load_error(message)
+        else:
+            # the last-known list stays on screen; say the refresh did not happen, once the attempts are spent
+            log_api_failure(_log, "could not refresh the home list")
+            if not retrying and page.route == "/home":  # no toast once the reader has left Home
+                notify(_("Could not refresh the list"), error=True)
+
+    def refresh():
+        token = latest["token"] = object()
         cached = api.cache_get("home")
         if cached is not None:
             hero_enabled[0], fresh_prefs, items = cached
             prefs.update(fresh_prefs)
             render(items)  # paint the last-known home instantly, then refresh below
         try:
-            # home_progress_prefs is gated on is_premium, and premium can lapse
-            # or get revoked with no client-side action to invalidate a cached
-            # entry — trusting a stale cache here would let a lapsed user keep
-            # a premium style/colors indefinitely for the life of the app
-            # process. So unlike a plain preference, this (and hero_enabled,
-            # same call) is always re-derived from a fresh /auth/me here,
-            # every visit, same as the item list below. Profile/Premium's
-            # cache_invalidate("home") calls still give an instant
-            # same-session update instead of waiting for the next visit.
-            # independent calls: one round trip, not two
-            me_future, items_future = submit_all(
-                api.me,
-                lambda: api.list_media(MediaQuery(status_filter="watching", order_by="last_watched", limit=_MAX_FETCH)),
-            )
-            user = me_future.result()
-            fresh_hero = bool(user.get("home_hero_enabled", True))
-            premium = bool(user.get("is_premium"))
-            fresh_prefs = {
-                "style": user.get("home_progress_style", DEFAULT_PROGRESS_STYLE) if premium else DEFAULT_PROGRESS_STYLE,
-                "season_color": user.get("home_season_color") if premium else None,
-                "series_color": user.get("home_series_color") if premium else None,
-                "episode_style": (
-                    user.get("episode_label_style", DEFAULT_EPISODE_LABEL_STYLE)
-                    if premium
-                    else DEFAULT_EPISODE_LABEL_STYLE
-                ),
-            }
-            # _MAX_FETCH is the most this view could ever render (a very tall
-            # screen, hero off) — how many of these actually show is decided
-            # per-render by _visible_row_count, not by what's fetched here.
-            items = items_future.result()
+            fresh_hero, fresh_prefs, items = _fetch_home(api, get_lang(page))
         except Exception as err:
-            if isinstance(err, ApiError) and handle_401(page, api, err):
-                return
-            retrying = _retry_if_stuck()
-            if cached is None:
-                message = api_error_message(err, _)
-                notify(message, error=True)
-                # retry budget exhausted with nothing ever painted — leaving
-                # `body` on the spinner here means it stays that way forever,
-                # since nothing else will repaint this screen on its own
-                if not retrying:
-                    body.controls = [ft.Text(message, color=ft.Colors.ERROR)]
-                    page.update()
+            _refresh_failed(err, cached, token)
             return
+        if latest["token"] is not token:
+            return  # a newer refresh answered or will: this list must not reach the cache or the screen
         _retry["attempt"] = 0
         if api.cache_set_changed("home", (fresh_hero, fresh_prefs, items)):
             hero_enabled[0] = fresh_hero
             prefs.update(fresh_prefs)
             render(items)  # unchanged data keeps the rows already on screen
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/home",
         appbar=ft.AppBar(
             leading=home_button(page, tooltip=_("Home"), auto_draw=True),

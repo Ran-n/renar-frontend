@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 02:41:09.226800
-Revised: 2026/12/08 14:54:10.165197
+Revised: 2026/12/16 00:10:16.333366
 
 E2E coverage for blocking a user from their comment and unblocking them
 from Profile → Blocked users, driving the real Flet web renderer with
@@ -22,8 +22,9 @@ Pixel coordinates, discovered by screenshot iteration on 2026-11-15:
   Block dialog: Cancel (838,448), Block (909,448)
   Title page back arrow: (28,28)
   Profile nav tab: (1152,745); after 5×wheel(0,150) the Social section
-    shows Activity feed (640,116), Notifications (640,163),
-    Blocked users (640,210)
+    shows Activity feed (640,180), Notifications (640,228),
+    Blocked users (640,276) (64px lower since the Account section gained the
+    "Security" tile, 2026-12-16)
   Blocked users page: first row's Unblock button (1214,98)
 
 Assertions go through the backend API ("UI drives the action, API confirms
@@ -85,7 +86,7 @@ def _open_blocked_users(page):
         page.mouse.wheel(0, 150)
         page.wait_for_timeout(200)
     page.wait_for_timeout(300)
-    page.mouse.click(640, 210)  # Social section: Blocked users
+    page.mouse.click(640, 276)  # Social section: Blocked users
     page.wait_for_timeout(2000)
 
 
@@ -117,7 +118,7 @@ def test_block_author_from_comment_then_unblock_from_profile(page, live_web, liv
 
         def visible_comments() -> list[str]:
             return [
-                c["text"] for c in api_client.comments(ThreadRef(media_type="film", tmdb_id=None, title=BLOCK_TITLE))
+                c["text"] for c in api_client.comments(ThreadRef(media_type="film", title_id=None, title=BLOCK_TITLE))
             ]
 
         assert visible_comments() == [COMMENT_TEXT], "seeding failed: the other account's comment isn't visible"

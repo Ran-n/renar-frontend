@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/11/30 08:44:01.650420
+Revised: 2026/12/11 14:14:26.574249
 
 Marking an episode watched asks about the episodes left unwatched before it,
 in earlier seasons too. A season that cannot be loaded must not quietly drop
@@ -31,12 +31,12 @@ def _season_two_view(season_one_error: Exception | None = None):
         list_episodes={"watched": [], "custom_stills": []},
     )
 
-    def season(tmdb_id, number, lang):
+    def season(title_id, number, lang):
         if number == 1 and season_one_error is not None:
             raise season_one_error
         return [make_ep(episode=1), make_ep(episode=2, name="Second")]
 
-    api.tmdb_season.side_effect = season
+    api.catalog_season.side_effect = season
     return view, page
 
 

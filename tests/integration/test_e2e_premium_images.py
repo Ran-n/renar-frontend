@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 17:20:26.623708
-Revised: 2026/12/07 16:22:45.084253
+Revised: 2026/12/11 18:26:14.827045
 
 E2E coverage for Premium's custom poster/backdrop/episode-still pickers
 (views/title/image_pickers.py's `open_poster_picker`/`open_backdrop_picker`/
@@ -13,19 +13,19 @@ against a fixed 1280x800 viewport — see conftest.py's `page` fixture and
 memory/renar-frontend-ui-verification-workflow.md for why: the canvas is a
 Flutter surface, not real DOM, so role/text locators don't work here).
 
-Uses `live_backend_with_tmdb`/`live_web_with_tmdb` (real TMDB_API_KEY) like
-test_e2e_episodes.py — these pickers need real TMDB alternate-image data,
+Uses `live_backend_fake_catalog`/`live_web_fake_catalog` like test_e2e_episodes.py —
+these pickers need alternate images, which the fake catalog answers offline (no TMDB key),
 and premium status is seeded through `POST /_itest/set_premium/{username}`
 (same shortcut as test_e2e_premium.py) since no payment processor exists yet.
 
 Discovery finding: the picker grid's tile images (`ft.Image(src=...)`,
-fetched through the `/tmdb/image` proxy) do not render in this headless
+fetched through Renar's `/images` routes) do not render in this headless
 Chromium/Playwright environment — screenshots show only the "current
 selection" tile (highlighted with an opaque `ft.Colors.PRIMARY` background,
 independent of whether its photo loaded), every other tile is visually
 blank against the dialog's own dark background. Verified this is a test-
 environment image-loading quirk, not a real picker bug: querying the
-backend's `/tmdb/posters` endpoint directly returns 40 real alternates for
+backend's `/catalog/{title_id}/artwork` endpoint directly returns real alternates for
 these titles, and blindly clicking the second tile's *computed* grid
 position (tile 1's position + `preview_width/height + spacing`, same layout
 the dialog itself uses) reliably applies a different image — confirmed via
@@ -66,10 +66,10 @@ pytestmark = [pytest.mark.ui, pytest.mark.regression]
 _PASSWORD = "IntegrationTest123!"
 
 
-# The picker's alternates come from TMDB over the network, and saving a pick is
+# The picker's alternates come from the catalog over the network, and saving a pick is
 # a round trip of its own: fixed 2 s waits for both failed about one full-suite
 # run in two.
-_PICKER_LOAD_MS = 8000  # TMDB tiles load over the network; 4 s clicked too early on a busy machine
+_PICKER_LOAD_MS = 8000  # catalog tiles load over the network; 4 s clicked too early on a busy machine
 _SAVE_TIMEOUT_MS = 10000
 
 
@@ -141,23 +141,23 @@ def _add_film_and_open_title(page, live_backend, username, *, title: str):
     page.mouse.click(128, 745)  # bottom nav: Library
     page.wait_for_timeout(1500)
     page.mouse.click(224, 490)  # top-left card (only entry)
-    page.wait_for_timeout(8000)  # concurrent TMDB round-trips on first title-page load
+    page.wait_for_timeout(8000)  # concurrent catalog round-trips on first title-page load
 
     return item_id, auth_headers
 
 
-def test_pick_alternate_poster_persists(page, live_web_with_tmdb, live_backend_with_tmdb):
-    """Picking a different TMDB poster in the poster picker saves it as the
+def test_pick_alternate_poster_persists(page, live_web_fake_catalog, live_backend_fake_catalog):
+    """Picking a different poster in the poster picker saves it as the
     item's custom poster.
 
     Assertion: GET /media returns a non-null `custom_poster_url` for the
     item after the click (null before — confirms the change is real).
     """
-    live_web, live_backend = live_web_with_tmdb, live_backend_with_tmdb
+    live_web, live_backend = live_web_fake_catalog, live_backend_fake_catalog
 
     username = f"e2eimgp_{uuid.uuid4().hex[:8]}"
     _register_premium_and_login(page, live_web, live_backend, username)
-    item_id, auth_headers = _add_film_and_open_title(page, live_backend, username, title="Inception")
+    item_id, auth_headers = _add_film_and_open_title(page, live_backend, username, title="Pride & Prejudice")
 
     before = httpx.get(f"{live_backend}/media", headers=auth_headers, timeout=10).json()[0]
     assert before["custom_poster_url"] is None
@@ -174,18 +174,18 @@ def test_pick_alternate_poster_persists(page, live_web_with_tmdb, live_backend_w
     assert after["custom_poster_url"] is not None, "expected a custom_poster_url after picking an alternate poster"
 
 
-def test_pick_alternate_backdrop_persists(page, live_web_with_tmdb, live_backend_with_tmdb):
-    """Picking a different TMDB backdrop in the backdrop picker saves it as
+def test_pick_alternate_backdrop_persists(page, live_web_fake_catalog, live_backend_fake_catalog):
+    """Picking a different backdrop in the backdrop picker saves it as
     the item's custom backdrop.
 
     Assertion: GET /media returns a non-null `custom_backdrop_url` for the
     item after the click.
     """
-    live_web, live_backend = live_web_with_tmdb, live_backend_with_tmdb
+    live_web, live_backend = live_web_fake_catalog, live_backend_fake_catalog
 
     username = f"e2eimgb_{uuid.uuid4().hex[:8]}"
     _register_premium_and_login(page, live_web, live_backend, username)
-    item_id, auth_headers = _add_film_and_open_title(page, live_backend, username, title="Inception")
+    item_id, auth_headers = _add_film_and_open_title(page, live_backend, username, title="Pride & Prejudice")
 
     before = httpx.get(f"{live_backend}/media", headers=auth_headers, timeout=10).json()[0]
     assert before["custom_backdrop_url"] is None
@@ -204,18 +204,18 @@ def test_pick_alternate_backdrop_persists(page, live_web_with_tmdb, live_backend
     )
 
 
-def test_pick_alternate_episode_still_persists(page, live_web_with_tmdb, live_backend_with_tmdb):
-    """Picking a different TMDB still in the episode-still picker saves it
+def test_pick_alternate_episode_still_persists(page, live_web_fake_catalog, live_backend_fake_catalog):
+    """Picking a different still in the episode-still picker saves it
     for that specific episode.
 
     Assertion: GET /media/{id}/episodes' `custom_stills` list gains an entry
     for (season=1, episode=1) — empty before the click.
     """
-    live_web, live_backend = live_web_with_tmdb, live_backend_with_tmdb
+    live_web, live_backend = live_web_fake_catalog, live_backend_fake_catalog
 
     username = f"e2eimgs_{uuid.uuid4().hex[:8]}"
     _register_premium_and_login(page, live_web, live_backend, username)
-    item_id, auth_headers = _add_succession_and_open(page, live_backend, username)
+    item_id, auth_headers = _add_series_and_open(page, live_backend, username)
 
     before = httpx.get(f"{live_backend}/media/{item_id}/episodes", headers=auth_headers, timeout=10).json()
     assert before["custom_stills"] == []
@@ -226,14 +226,14 @@ def test_pick_alternate_episode_still_persists(page, live_web_with_tmdb, live_ba
     assert (1, 1) in stills, f"expected a custom still recorded for S01E01, got: {after['custom_stills']!r}"
 
 
-def _add_succession_and_open(page, live_backend, username):
-    """Add Succession from the TV Shows tab of Explore, then open its title page; returns (item_id, auth_headers)."""
+def _add_series_and_open(page, live_backend, username):
+    """Add Larkhollow from the TV Shows tab of Explore, then open its title page; returns (item_id, auth_headers)."""
     page.mouse.click(384, 745)  # Explore
     page.wait_for_timeout(1500)
-    page.mouse.click(179, 152)  # TV Shows tab — Succession's first Explore result is unambiguously the show
+    page.mouse.click(179, 152)  # TV Shows tab — the fixed series is the only show the search finds
     page.wait_for_timeout(1000)
     page.mouse.click(400, 86)  # search field
-    page.keyboard.type("Succession")
+    page.keyboard.type("Larkhollow")
     page.wait_for_timeout(3000)
     page.mouse.click(138, 508)  # add first result
     page.wait_for_timeout(2000)
@@ -263,7 +263,7 @@ def _open_episode_one(page):
         page.mouse.wheel(0, 150)
         page.wait_for_timeout(100)
     page.wait_for_timeout(500)
-    page.mouse.click(300, 283)  # Episode 1's title text — opens the episode page
+    page.mouse.click(300, 245)  # Episode 1's title text — opens the episode page
     page.wait_for_timeout(3000)
 
 
@@ -272,7 +272,7 @@ def _pick_second_still(page, live_backend, item_id, auth_headers):
     """Open the episode's still picker, pick the second still, and return the episodes once it is saved."""
     page.mouse.click(1242, 94)  # still edit button (same corner as the backdrop banner's)
     page.wait_for_timeout(_PICKER_LOAD_MS)
-    page.mouse.click(654, 353)  # 2nd still tile (computed grid position — see module docstring)
+    page.mouse.click(678, 285)  # 2nd still tile (the stills sit higher: no upload button above them)
     return _poll(
         page,
         lambda: httpx.get(f"{live_backend}/media/{item_id}/episodes", headers=auth_headers, timeout=10).json(),

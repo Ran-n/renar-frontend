@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 13:53:27.138731
-Revised: 2026/12/01 12:47:15.623038
+Revised: 2026/12/13 22:29:25.364113
 
 Let a browser leave the web server at any moment.
 
@@ -30,8 +30,9 @@ from types import SimpleNamespace
 
 from flet_web.fastapi.flet_app import FletApp
 from flet_web.fastapi.flet_app_manager import FletAppManager
-from session_exit import end_session
 from starlette.websockets import WebSocketDisconnect
+
+from session_exit import end_session
 
 _log = logging.getLogger(__name__)
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/12/09 00:59:19.903706
+Revised: 2026/12/14 18:42:41.339407
 
 Tests for views/profile/user_profile_view.py.
 """
@@ -121,7 +121,9 @@ class TestUserProfileView:
     def test_api_error_shows_error_message(self):
         view, _, _ = build_view(error=ApiError(404, "Not found"))
         content = view.controls[0]
-        assert any(isinstance(c, ft.Text) and "Not found" in (c.value or "") for c in content.controls)
+        assert any(
+            isinstance(t, ft.Text) and "Not found" in (t.value or "") for c in content.controls for t in c.controls
+        )
 
     def test_401_triggers_logout(self):
         _, api, _ = build_view(error=ApiError(401, "Unauthorized"))
@@ -130,7 +132,11 @@ class TestUserProfileView:
     def test_generic_exception_shows_server_error(self):
         view, _, _ = build_view(error=RuntimeError("boom"))
         content = view.controls[0]
-        assert any(isinstance(c, ft.Text) and "Something went wrong" in (c.value or "") for c in content.controls)
+        assert any(
+            isinstance(t, ft.Text) and "Something went wrong" in (t.value or "")
+            for c in content.controls
+            for t in c.controls
+        )
 
     def test_item_with_tv_show_and_episodes(self):
         tv_item = {**MINIMAL_ITEM, "media_type": "tv_show", "episodes_watched": 5, "total_episodes": 10}
@@ -221,7 +227,7 @@ class TestReportProfile:
         view, api, page = build_with_dialogs()
         api.report_user.side_effect = ApiError(404, "User not found")
         social.menu_item(overflow_menu(view), "Report").on_click(None)
-        assert social.snackbar_texts(page) == ["User not found"]
+        assert social.snackbar_texts(page) == ["That was deleted meanwhile."]
         assert social.snackbars(page)[0].bgcolor == ft.Colors.ERROR
         assert social.menu_labels(overflow_menu(view)) == ["Report", "Block"]
 
@@ -257,10 +263,10 @@ class TestBlockFromProfile:
 
     def test_block_error_is_shown_and_stays_on_the_profile(self):
         view, api, page = build_with_dialogs()
-        api.block_user.side_effect = ApiError(500, "Server error")
+        api.block_user.side_effect = ApiError(500, "The server is busy, please try again")
         social.menu_item(overflow_menu(view), "Block").on_click(None)
         social.alert_dialogs(page)[0].actions[1].on_click(None)
-        assert social.snackbar_texts(page) == ["Server error"]
+        assert social.snackbar_texts(page) == ["The server is busy, please try again"]
         assert page.navigated == []
 
 

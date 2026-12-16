@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:22:00.000000
-Revised: 2026/11/29 22:29:48.038406
+Revised: 2026/12/14 01:08:14.230718
 
 Tests for views/profile/export_data_view.py.
 
@@ -19,9 +19,11 @@ from unittest.mock import MagicMock, patch
 
 import flet as ft
 import httpx
+import pytest
+from tests_support_license import shown_texts
 
 from api_client import ApiClient, ApiError
-from views.profile.export_data_view import _category_chip, export_data_view
+from views.profile.export_data_view import _category_chip, _failed_text, export_data_view
 
 
 def _fake_page():
@@ -354,3 +356,87 @@ class TestPollStatus:
             mock_time.sleep = lambda s: None
             run_load()
         assert api.export_status.call_count == 3
+
+
+def _controls(control):
+    yield control
+    for child in [*(getattr(control, "controls", None) or []), getattr(control, "content", None)]:
+        if child is not None:
+            yield from _controls(child)
+
+
+class TestFailedExportText:
+    def test_a_reason_the_app_has_words_for_is_shown_in_them(self):
+        text = _failed_text("An export is already in progress", lambda s: s)
+        assert text == "Export failed: An export is already in progress"
+
+    def test_a_reason_the_app_has_no_words_for_is_logged_not_shown(self, caplog):
+        with caplog.at_level(logging.DEBUG, logger="views.profile.export_data_view"):
+            text = _failed_text("db deadlock at line 3", lambda s: s)
+        assert text == "Export failed: Something went wrong"
+        assert "db deadlock at line 3" in caplog.text
+
+    @pytest.mark.parametrize("error", [None, ""])
+    def test_no_reason_gives_the_generic_line(self, error):
+        assert _failed_text(error, lambda s: s) == "Export failed: Something went wrong"
+
+
+class TestFailedExportOnScreen:
+    def test_a_failed_export_shows_no_raw_server_text(self):
+        view = export_data_view(_fake_page(), _make_api("failed", error="db deadlock at line 3"))
+        texts = shown_texts(view)
+        assert "Export failed: Something went wrong" in texts
+        assert not any("deadlock" in text for text in texts)
+
+    def test_a_known_reason_is_shown_in_the_users_words(self):
+        view = export_data_view(_fake_page(), _make_api("failed", error="An export is already in progress"))
+        assert "Export failed: An export is already in progress" in shown_texts(view)
+
+    def test_the_failed_status_is_drawn_in_the_error_colour(self, monkeypatch):
+        monkeypatch.setattr("views.profile.export_data_view.text_error", lambda: "#abcdef")
+        view = export_data_view(_fake_page(), _make_api("failed"))
+        status = next(
+            c for c in _controls(view) if isinstance(c, ft.Text) and (c.value or "").startswith("Export failed")
+        )
+        assert status.color == "#abcdef"
+
+
+class TestRequestOnceAtATime:
+    def _view(self, api):
+        queued = []
+        page = _fake_page()
+        page.run_thread = lambda fn, *a, **k: queued.append(fn)  # the request waits for its worker, as on a device
+        view = export_data_view(page, api)
+        queued.clear()  # the view's own status load is not a request
+        retry = next(c for c in _controls(view) if isinstance(c, ft.TextButton) and c.content == "Request a new export")
+        return retry, queued
+
+    def test_a_second_tap_while_the_request_is_sent_sends_nothing(self):
+        api = _make_api("never_requested")
+        retry, queued = self._view(api)
+        retry.on_click(None)
+        retry.on_click(None)
+        assert retry.disabled is True
+        assert len(queued) == 1
+        queued[0]()
+        api.request_export.assert_called_once_with()
+
+    def test_a_refused_request_frees_the_retry_link(self):
+        api = _make_api("never_requested")
+        api.request_export.side_effect = ApiError(429, "slow down")
+        retry, queued = self._view(api)
+        retry.on_click(None)
+        queued.pop()()
+        assert retry.disabled is False
+        retry.on_click(None)
+        assert len(queued) == 1
+
+    def test_a_request_that_signs_out_frees_the_flag(self):
+        api = _make_api("never_requested")
+        api.request_export.side_effect = ApiError(401, "expired")
+        retry, queued = self._view(api)
+        retry.on_click(None)
+        queued.pop()()
+        retry.on_click(None)
+        queued.pop()()
+        assert api.request_export.call_count == 2

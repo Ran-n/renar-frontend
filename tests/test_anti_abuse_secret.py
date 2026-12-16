@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 22:30:00.000000
-Revised: 2026/12/09 01:05:33.606557
+Revised: 2026/12/14 18:21:16.055525
 
 The anti-abuse secret (X-Internal-Secret) goes over https, or over plain http only
 to a loopback address; in a source checkout also to a private-network or
@@ -16,9 +16,11 @@ import logging
 from unittest.mock import MagicMock, patch
 
 import pytest
+from fastapi import FastAPI
+from starlette.testclient import TestClient
 
 import anti_abuse
-from anti_abuse import InsecureBackendError
+from anti_abuse import AbuseGuardMiddleware, InsecureBackendError
 
 MARKER = "marker-value-0042"
 
@@ -136,11 +138,27 @@ def test_a_strike_report_to_a_plain_http_backend_falls_back_to_a_local_ban(monke
     assert "RENAR_INTERNAL_SECRET not sent" in caplog.text
 
 
-def test_the_startup_preload_sends_nothing_to_a_plain_http_backend(monkeypatch, secret):
+def test_the_startup_preload_sends_nothing_to_a_plain_http_backend(monkeypatch, secret, caplog):
     _backend(monkeypatch, "http://api.renar.app")
-    with patch.object(anti_abuse, "_backend_request") as get, pytest.raises(InsecureBackendError):
-        anti_abuse._load_shared_state()
+    with caplog.at_level(logging.ERROR, logger="anti_abuse"), patch.object(anti_abuse, "_backend_request") as get:
+        assert anti_abuse.load_shared_state() == (set(), {})
     get.assert_not_called()
+    assert "RENAR_INTERNAL_SECRET not sent" in caplog.text
+
+
+def test_a_guard_with_a_plain_http_backend_still_serves_and_keeps_its_bans_local(monkeypatch, secret):
+    _backend(monkeypatch, "http://api.renar.app")
+    monkeypatch.setattr(anti_abuse, "ENABLED", True)
+    app = FastAPI()
+    app.add_middleware(AbuseGuardMiddleware)
+
+    @app.get("/")
+    def home():
+        return {"ok": True}
+
+    with patch.object(anti_abuse, "_backend_request") as backend, TestClient(app) as client:
+        assert client.get("/").status_code == 200
+    backend.assert_not_called()
 
 
 def test_a_permaban_report_to_https_carries_the_secret(monkeypatch, secret):

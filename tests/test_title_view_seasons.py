@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.856878
-Revised: 2026/12/07 16:22:47.717690
+Revised: 2026/12/16 00:10:16.229693
 
 Tests for views/title/title_view.py: marking seasons and whole shows, and the
 states where that would lose data.
@@ -51,10 +51,10 @@ class _Show:
         self.api = make_api()
         total = {"total_episodes": 2, "episodes_watched": len(watched), **item}
         self.api.get_media.return_value = make_show_item(**total)
-        self.api.tmdb_details.return_value = make_show_details(
+        self.api.catalog_details.return_value = make_show_details(
             seasons=[{"season": n, "name": f"Season {n}", "episode_count": 5} for n in (1, 2)]
         )
-        self.api.tmdb_season.side_effect = lambda _id, season, language=None, **k: [_episode(season, 1)]
+        self.api.catalog_season.side_effect = lambda _id, season, language=None, **k: [_episode(season, 1)]
         self.api.list_episodes.return_value = {
             **_SUMMARY,
             "watched": [{"season": s, "episode": e, "rating": None, "rewatch_count": rw} for s, e, rw in watched],
@@ -110,7 +110,7 @@ class TestLatestSeasonWins:
         show.pick_season(2)
         show.pick_season(1)
         held[1]()
-        show.api.tmdb_season.side_effect = RuntimeError("down")
+        show.api.catalog_season.side_effect = RuntimeError("down")
         held[0]()
         assert "S1 E1" in show.texts()
 
@@ -202,15 +202,28 @@ class TestFailedLoads:
     def test_failed_details_say_so_and_can_be_retried(self):
         """Regression: the Episodes section just wasn't there."""
         show = _Show()
-        details = show.api.tmdb_details.return_value
-        show.api.tmdb_details.side_effect = RuntimeError("down")
+        details = show.api.catalog_details.return_value
+        show.api.catalog_details.side_effect = RuntimeError("down")
         show.view = title_view(show.page, show.api)
         assert "Could not load episodes" in show.texts()
 
-        show.api.tmdb_details.side_effect = None
-        show.api.tmdb_details.return_value = details
-        show.button("Try again").on_click(None)
+        show.api.catalog_details.side_effect = None
+        show.api.catalog_details.return_value = details
+        retry = next(c for c in show.controls() if isinstance(c, ft.OutlinedButton) and c.content == "Try again")
+        retry.on_click(None)
         assert "S1 E1" in show.texts()
+
+    def test_a_show_the_catalog_has_no_entry_for_offers_the_link(self):
+        """Regression: every entry has a Renar title id now, also one typed by hand, and the catalog's 404 for it
+        showed "Could not load episodes" with a retry that could never work, instead of "Link to catalog"."""
+        show = _Show()
+        show.api.catalog_details.side_effect = ApiError(404, "Not found")
+        show.api.catalog_credits.side_effect = ApiError(404, "Not found")
+        show.view = title_view(show.page, show.api)
+        texts = show.texts()
+        assert "Could not load episodes" not in texts
+        assert "This show isn't linked to the catalog, so episodes and poster are unavailable." in texts
+        assert any(isinstance(c, ft.OutlinedButton) and c.content == "Link to catalog" for c in show.controls())
 
     def test_a_refused_status_goes_back_to_the_stored_one(self):
         """Regression: the dropdown kept the status that was never saved."""
@@ -219,11 +232,11 @@ class TestFailedLoads:
         def status_dropdown():
             return next(c for c in show.controls() if isinstance(c, ft.Dropdown) and c.label == "Status")
 
-        show.api.update_media.side_effect = ApiError(422, "Not allowed")
+        show.api.update_media.side_effect = ApiError(422, "season and episode must be given together")
         dropdown = status_dropdown()
         dropdown.value = "dropped"
         dropdown.on_select(MagicMock(control=dropdown))
-        assert ("Not allowed", True) in show.notices
+        assert ("season and episode must be given together", True) in show.notices
         assert status_dropdown().value == "watching"
 
 

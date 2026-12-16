@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.502147
-Revised: 2026/09/17 10:13:10.535966
+Revised: 2026/12/14 04:43:16.524824
 
 Unit tests for views/stats/stats_ratings_view.py.
 """
@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
+from tests_support_social import route_to_navigate
 
 from api_client import ApiClient
 from views.stats.stats_ratings_view import stats_ratings_view
@@ -22,7 +23,7 @@ def fake_page() -> SimpleNamespace:
     page.theme_mode = ft.ThemeMode.DARK
     page.update = lambda: None
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-    page.run_task = lambda fn, *a, **k: None
+    route_to_navigate(page)
     page.navigate = lambda route: None
     page.views = []
     page.show_dialog = lambda d: None
@@ -64,7 +65,7 @@ class TestStatsRatingsViewRoute:
 class TestStatsRatingsViewFill:
     def test_none_stats_shows_error_text(self):
         view = stats_ratings_view(fake_page(), make_api(None))
-        text = _content(view).controls[0]
+        text = _content(view).controls[0].controls[0]
         assert text.color == ft.Colors.ERROR
 
     def test_stat_card_row_is_first_control_when_stats_present(self):

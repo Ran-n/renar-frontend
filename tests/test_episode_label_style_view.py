@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/11/30 08:44:02.771528
+Revised: 2026/12/14 04:43:12.929887
 
 Tests for views/home/episode_label_style_view.py.
 
@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
+from tests_support_social import route_to_navigate
 
 from api_client import ApiClient, ApiError
 from api_params import ProfileUpdate
@@ -31,7 +32,7 @@ def _page_without_thread() -> SimpleNamespace:
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
     page.update = lambda: None
-    page.run_task = lambda fn, *a, **k: None
+    route_to_navigate(page)
     page.navigate = MagicMock()
     page.views = []
     page.show_dialog = lambda d: None
@@ -215,15 +216,38 @@ class TestChooseStyle:
         api.update_profile.assert_called_once_with(ProfileUpdate(episode_label_style="verbose"))
 
 
+class TestNewestPickWins:
+    def test_picks_made_while_one_is_on_its_way_are_saved_in_order_and_the_last_one_stays(self):
+        api = make_api(user=PREMIUM_USER_LITERAL)
+        page = fake_page()
+        view = episode_label_style_view(page, api)
+        content = _content(view)
+        api.update_profile.reset_mock()
+        sent: list[str] = []
+
+        def answer(payload):
+            sent.append(payload.episode_label_style)
+            if len(sent) == 1:
+                content.controls[4].on_click(SimpleNamespace())  # a second pick while the first is on its way
+            return None
+
+        api.update_profile.side_effect = answer
+        content.controls[1].on_click(SimpleNamespace())
+        assert sent == ["cross", "verbose"]
+        api.cache_invalidate.assert_called_with("home")
+
+
 class TestLoadErrors:
     def test_api_error_shows_error_text(self):
-        api = make_api(error=ApiError(500, "db down"))
+        api = make_api(error=ApiError(500, "The server is busy, please try again"))
         view = episode_label_style_view(fake_page(), api)
         content = _content(view)
         assert len(content.controls) == 1
-        assert isinstance(content.controls[0], ft.Text)
-        assert content.controls[0].color == ft.Colors.ERROR
-        assert content.controls[0].value == "db down"
+        failure = content.controls[0]
+        assert isinstance(failure, ft.Column)
+        assert failure.controls[0].color == ft.Colors.ERROR
+        assert failure.controls[0].value == "The server is busy, please try again"
+        assert isinstance(failure.controls[1], ft.OutlinedButton)  # Try again
 
     def test_401_error_calls_logout(self):
         api = make_api(error=ApiError(401, "Unauthorized"))
@@ -235,8 +259,9 @@ class TestLoadErrors:
         view = episode_label_style_view(fake_page(), api)
         content = _content(view)
         assert len(content.controls) == 1
-        assert isinstance(content.controls[0], ft.Text)
-        assert content.controls[0].color == ft.Colors.ERROR
+        assert isinstance(content.controls[0], ft.Column)
+        assert content.controls[0].controls[0].color == ft.Colors.ERROR
+        assert isinstance(content.controls[0].controls[1], ft.OutlinedButton)  # Try again
 
     def test_loading_spinner_shown_when_run_thread_is_noop(self):
         api = make_api()

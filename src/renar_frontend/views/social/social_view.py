@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.091201
-Revised: 2026/12/07 17:22:56.746306
+Revised: 2026/12/14 19:31:47.799805
 
 Social view: activity feed of followed users, user search, following list.
 """
@@ -12,12 +12,15 @@ import threading
 
 import flet as ft
 
-from api_client import FEED_PAGE_SIZE, ApiClient, ApiError, log_api_failure
+from api_client import FEED_PAGE_SIZE, ApiClient, ApiError
 from branding import avatar, username_controls
+from branding.themes import themed_view
 from i18n import tr
 from media_labels import format_moment_day, status_verb
 from views.lazy_list import fill_chunked
+from views.load_failure import failure_with_retry
 from views.offset_pages import OffsetPages
+from views.social.people_counts import search_row_counts
 from views.title.rating_widget import mini_arc_badge
 from views.ui import (
     api_error_message,
@@ -79,9 +82,12 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
         if entry["media_type"] == "tv_show" and entry.get("episodes_watched"):
             eps = entry["episodes_watched"]
             if entry.get("total_episodes"):
-                text_parts.append(_("{eps}/{total} eps").format(eps=eps, total=entry["total_episodes"]))
+                total = entry["total_episodes"]
+                text_parts.append(_("{eps}/1 ep" if total == 1 else "{eps}/{total} eps").format(eps=eps, total=total))
             else:
-                text_parts.append(_("{eps} eps").format(eps=eps))
+                text_parts.append(_("1 ep" if eps == 1 else "{eps} eps").format(eps=eps))
+        if entry["media_type"] == "book" and entry.get("pages_read"):
+            text_parts.append(_("Page {n}").format(n=entry["pages_read"]))
         leading = poster_image(api, entry.get("poster_url"), ft.Icons.MOVIE, width=40, height=60, border_radius=4)
 
         # Build subtitle: text parts + optional arc rating badge + date fallback.
@@ -107,7 +113,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
                         # TextSpan can't hold a widget, so the badge sits in a
                         # Row right after the username and the rest wraps in
                         # its own expanding Text.
-                        *username_controls(entry, size=14, _=_),
+                        *username_controls(entry, page=page, size=14, _=_),
                         ft.Text(f" {verb} {entry['title']}", size=14, weight=ft.FontWeight.W_500, expand=True),
                     ],
                 ),
@@ -142,24 +148,34 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
             ),
         )
 
+    latest_feed: dict = {"token": None}
+
+    def retry_feed() -> None:
+        feed_column.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load_feed)
+
     def load_feed():
+        token = latest_feed["token"] = object()
         cached = api.cache_get("feed")
         if cached is not None:
             render_feed(cached)  # paint the last-known feed instantly, then refresh below
         try:
             entries = api.feed()
-        except ApiError as err:
-            if handle_401(page, api, err):
-                return
-            if cached is None:
-                feed_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-                page.update()
-            return
         except Exception as err:
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
+            message = api_error_message(err, _)  # logs the failure, once
+            if latest_feed["token"] is not token:
+                return  # a newer load is on its way: its answer wins
             if cached is None:
-                feed_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
+                feed_column.controls = [failure_with_retry(page, message, retry_feed)]
                 page.update()
+            elif page.route == "/social":  # the last-known feed stays on screen; say the refresh did not happen
+                notify(message, error=True)  # (not once the reader has left Social: no toast there)
             return
+        if latest_feed["token"] is not token:
+            return  # checked before the cache write: a superseded answer must not overwrite the newer one
         if api.cache_set_changed("feed", entries):
             render_feed(entries)  # unchanged data keeps the rows already on screen
 
@@ -170,10 +186,8 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
 
         return ft.ListTile(
             leading=avatar(u, 20, api),
-            title=ft.Row(username_controls(u, size=14, _=_, expand=True), spacing=4),
-            subtitle=ft.Text(
-                _("{items} saved · {followers} followers").format(items=u["items"], followers=u["followers"])
-            ),
+            title=ft.Row(username_controls(u, page=page, size=14, _=_, expand=True), spacing=4),
+            subtitle=ft.Text(search_row_counts(u, _)),
             trailing=button,
             on_click=lambda e, uid=u["id"]: open_user_profile(page, uid),
         )
@@ -185,12 +199,16 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
         if not q:
             return
         token = latest_search["token"] = object()
+        search_results.controls = [loading_row(page)]  # the spinner shows while the search runs
+        page.update()
         try:
             users = api.search_users(q)
         except Exception as err:
             if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
             if latest_search["token"] is token:
+                search_results.controls = []  # the spinner must not outlive a failed search
+                page.update()
                 notify(api_error_message(err, _), error=True)
             return
         if latest_search["token"] is not token:
@@ -213,55 +231,53 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
             load_more=load_more,
         )
 
-    # Size reason: over the limits until BACKLOG B61 splits it.
-    def load_following():  # noqa: C901, PLR0915 until BACKLOG B61 splits it
+    # the newest load wins: an earlier tab switch's answer must not paint over it
+    latest_following: dict = {"token": None}
+
+    def retry_following() -> None:
+        following_column.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load_following)
+
+    def show_following_failure(err: Exception) -> None:
+        following_column.controls = [failure_with_retry(page, api_error_message(err, _), retry_following)]
+        page.update()
+
+    def load_following():
+        token = latest_following["token"] = object()
+
+        def current() -> bool:
+            return latest_following["token"] is token
+
         try:
             # me() already ran at login/startup and populated user_id — only
             # fall back to a fresh round-trip if it somehow hasn't
             user_id = api.user_id or api.me()["id"]
-        except ApiError as err:
-            if handle_401(page, api, err):
-                return
-            following_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-            page.update()
-            return
+            users = api.following(user_id, limit=_FOLLOWING_PAGE_SIZE, offset=0)
         except Exception as err:
-            following_column.controls = [ft.Text(api_error_message(err, _))]
-            page.update()
-            return
-
-        def fetch_page(offset: int) -> list[dict]:
-            return api.following(user_id, limit=_FOLLOWING_PAGE_SIZE, offset=offset)
-
-        try:
-            users = fetch_page(0)
-        except ApiError as err:
-            if handle_401(page, api, err):
+            if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
-            following_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-            page.update()
+            if current():
+                show_following_failure(err)
             return
-        except Exception as err:
-            following_column.controls = [ft.Text(api_error_message(err, _))]
-            page.update()
-            return
+        if not current():
+            return  # a newer load is on its way: its list wins
 
         state = {"offset": len(users), "has_more": len(users) == _FOLLOWING_PAGE_SIZE}
         fetch_lock = threading.Lock()
 
         def fetch_more() -> list[dict]:
             # guards overlapping scroll-triggered calls from fill_chunked so
-            # neither double-fetches a page
+            # neither double-fetches a page; a superseded list fetches nothing
             with fetch_lock:
-                if not state["has_more"]:
+                if not state["has_more"] or not current():
                     return []
                 try:
-                    more = fetch_page(state["offset"])
+                    more = api.following(user_id, limit=_FOLLOWING_PAGE_SIZE, offset=state["offset"])
                 except Exception as err:
-                    log_api_failure(_log, "following fetch_more failed at offset %d", state["offset"])
                     if isinstance(err, ApiError) and handle_401(page, api, err):
                         return []
-                    raise  # a later scroll tries again: the list hasn't ended
+                    raise  # the lazy list logs it; a later scroll tries again: the list hasn't ended
                 state["offset"] += len(more)
                 state["has_more"] = len(more) == _FOLLOWING_PAGE_SIZE
                 return more
@@ -312,7 +328,8 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
         ),
     )
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/social",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/profile"),

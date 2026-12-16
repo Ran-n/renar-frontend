@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/09 10:00:00.000000
-Revised: 2026/12/09 00:54:21.017163
+Revised: 2026/12/14 01:17:04.641871
 
 Every httpx client the app makes is built by one factory (api_client's
 new_http_client and new_async_http_client), so the plain-http refusal of a
@@ -67,7 +67,8 @@ def test_a_built_copy_still_fetches_https_from_the_async_factory(monkeypatch):
 
 
 def test_the_image_and_share_card_clients_carry_the_refusal():
-    for client in (image_disk_cache._client, share_cover._client):
+    # both build their client on first use (_http), so each is asked for one here
+    for client in (image_disk_cache._http(), share_cover._http()):
         assert api_client.refuse_plain_http_in_built_copy in client.event_hooks["request"]
 
 

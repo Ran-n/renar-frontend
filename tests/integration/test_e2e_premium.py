@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:29:25.040562
-Revised: 2026/12/07 16:22:44.928151
+Revised: 2026/12/16 00:10:16.524613
 
 E2E coverage for the Premium page's edit actions (ring/username color
 pickers, verification request), driving the real Flet web renderer with
@@ -26,7 +26,8 @@ Chromium + Flet session (2026-09-05). Coordinate map:
   Skip tour:              (52,628)
   Bottom nav Profile:     (1152,745)
   Profile scroll (mouse over (640,400), wheel(0,150) x3) reveals:
-    Premium tile:         (640,321) — "Active until <date>" subtitle confirms premium is active
+    Premium tile:         (640,393) — "Active until <date>" subtitle confirms premium is active
+                          (72px lower since the Account section gained the "Security" tile, 2026-12-16)
   Premium page (no further scroll needed, fits in one screen):
     Ring color swatches:   y=369, x=46 (none/clear) then 86,126,166,206,246,286,326,366,406,446,486,526
                             (amber),566(black),606(white),646(grey)
@@ -84,7 +85,7 @@ def _login_and_open_premium(page, live_web, live_backend, username):
         page.wait_for_timeout(150)
     page.wait_for_timeout(500)
 
-    page.mouse.click(640, 321)  # Premium tile
+    page.mouse.click(640, 393)  # Premium tile
     page.wait_for_timeout(2000)
 
 

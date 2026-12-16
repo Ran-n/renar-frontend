@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 22:23:49.861733
-Revised: 2026/11/30 08:44:05.950341
+Revised: 2026/12/09 23:24:21.647588
 
 launcher.py's license stamping, for real: the build writes the notices and the app license to the stamps the packaged
 app reads, a build with a pubspec.lock stamps the Flutter list too, and a package without license text stops the build.
@@ -75,3 +75,19 @@ def test_a_package_without_license_text_stops_the_build_before_it_starts(tmp_pat
         launcher_mod._stamp_licenses(tmp_path / "build" / "flutter")
     assert not full.exists()
     assert not app.exists()
+
+
+def test_no_lock_is_never_stale(tmp_path):
+    assert launcher_mod._stale_flutter_lock(tmp_path / "build" / "flutter") is False
+
+
+def test_a_lock_naming_packages_the_cache_lacks_is_stale_and_says_so(tmp_path, caplog):
+    build_dir = tmp_path / "build" / "flutter"
+    build_dir.mkdir(parents=True)
+    lock = (
+        "packages:\n  picker:\n    description:\n      url: https://pub.dev\n    source: hosted\n    version: 2.1.6\n"
+    )
+    (build_dir / "pubspec.lock").write_text(lock, encoding="utf-8")
+    with patch.object(licenses, "default_pub_cache", return_value=tmp_path / "cache"), caplog.at_level("INFO"):
+        assert launcher_mod._stale_flutter_lock(build_dir) is True
+    assert "picker 2.1.6" in caplog.text

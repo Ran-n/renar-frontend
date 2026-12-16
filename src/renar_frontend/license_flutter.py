@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:46:34.295585
-Revised: 2026/12/07 17:22:55.088293
+Revised: 2026/12/13 07:47:10.162084
 
 Build-side collection of the Flutter packages' notices: every package in the
 flet build's pubspec.lock (from the pub cache, or a local path), and the Flutter
@@ -27,10 +27,12 @@ from license_data import (
 )
 
 # Packages whose folder has no LICENSE file (see license_data.fallback_license):
-# flet_secure_storage and flet_webview are flet's Dart side (Apache-2.0); flet_apk_installer
-# and icon_theme_switcher live in this repository.
+# flet_secure_storage and flet_webview are flet's Dart side (Apache-2.0); flet_apk_installer,
+# flet_barcode_scanner, flet_splash_theme and icon_theme_switcher live in this repository.
 _FALLBACKS = {
     "flet_apk_installer": PROJECT,
+    "flet_barcode_scanner": PROJECT,
+    "flet_splash_theme": PROJECT,
     "flet_secure_storage": APACHE,
     "flet_webview": APACHE,
     "icon_theme_switcher": PROJECT,
@@ -166,6 +168,17 @@ def flutter_licenses(pubspec_lock: Path, pub_cache: Path, sdk_root: Path | None 
     if uses_sdk:
         notices.append(_sdk_notice(sdk_root))
     return sorted(notices, key=by_name)
+
+
+def stale_packages(pubspec_lock: Path, pub_cache: Path) -> list[str]:
+    """The hosted packages of a pubspec.lock whose folder isn't in the pub cache, as
+    "name version". A lock left by an older build names versions the cache has moved past;
+    a lock the flet pass has just written names none."""
+    return [
+        f"{package.name} {package.version}"
+        for package in _parse_lock(pubspec_lock.read_text(encoding="utf-8"))
+        if package.source == "hosted" and not _package_folder(package, pubspec_lock.parent, pub_cache).is_dir()
+    ]
 
 
 def flutter_sdk_root(build_dir: Path) -> Path | None:

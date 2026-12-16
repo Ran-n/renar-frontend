@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by branding-tools/gen_splash_theme_android.py from THEMES: change those, not this file. -->
+<resources>
+    <style name="renar_splash_gruvbox" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#282828</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_dark</item>
+        <item name="android:windowBackground">#282828</item>
+        <item name="android:statusBarColor">#282828</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_gruvbox_hard" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#1d2021</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_dark</item>
+        <item name="android:windowBackground">#1d2021</item>
+        <item name="android:statusBarColor">#1d2021</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_gruvbox_light" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#fbf1c7</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_light</item>
+        <item name="android:windowBackground">#fbf1c7</item>
+        <item name="android:statusBarColor">#fbf1c7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_midnight" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#141218</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_dark</item>
+        <item name="android:windowBackground">#141218</item>
+        <item name="android:statusBarColor">#141218</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_light" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#fffbfe</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_light</item>
+        <item name="android:windowBackground">#fffbfe</item>
+        <item name="android:statusBarColor">#fffbfe</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_nord" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#2e3440</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_dark</item>
+        <item name="android:windowBackground">#2e3440</item>
+        <item name="android:statusBarColor">#2e3440</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_dracula" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#282a36</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_dark</item>
+        <item name="android:windowBackground">#282a36</item>
+        <item name="android:statusBarColor">#282a36</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_solarized_light" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#fdf6e3</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_light</item>
+        <item name="android:windowBackground">#fdf6e3</item>
+        <item name="android:statusBarColor">#fdf6e3</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_solarized_dark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#002b36</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_dark</item>
+        <item name="android:windowBackground">#002b36</item>
+        <item name="android:statusBarColor">#002b36</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_catppuccin" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#1e1e2e</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_dark</item>
+        <item name="android:windowBackground">#1e1e2e</item>
+        <item name="android:statusBarColor">#1e1e2e</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_monokai" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#272822</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_dark</item>
+        <item name="android:windowBackground">#272822</item>
+        <item name="android:statusBarColor">#272822</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_one_dark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#282c34</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_dark</item>
+        <item name="android:windowBackground">#282c34</item>
+        <item name="android:statusBarColor">#282c34</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_everforest" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#2d353b</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_dark</item>
+        <item name="android:windowBackground">#2d353b</item>
+        <item name="android:statusBarColor">#2d353b</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_everforest_light" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#f3ead3</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_light</item>
+        <item name="android:windowBackground">#f3ead3</item>
+        <item name="android:statusBarColor">#f3ead3</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_catppuccin_latte" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#eff1f5</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_light</item>
+        <item name="android:windowBackground">#eff1f5</item>
+        <item name="android:statusBarColor">#eff1f5</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_ayu_dark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#1f2430</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_dark</item>
+        <item name="android:windowBackground">#1f2430</item>
+        <item name="android:statusBarColor">#1f2430</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="renar_splash_ayu_light" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#fafafa</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_light</item>
+        <item name="android:windowBackground">#fafafa</item>
+        <item name="android:statusBarColor">#fafafa</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+</resources>

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 20:15:32.333588
-Revised: 2026/12/07 16:22:44.710088
+Revised: 2026/12/16 00:10:16.481240
 
 Full user-journey E2E test: register -> log in -> search Explore -> add a
 title -> rate it -> sign out -> log back in, driving the real Flet web
@@ -11,13 +11,9 @@ clicks against a fixed 1280x800 viewport — see conftest.py's `page` fixture
 and memory/renar-frontend-ui-verification-workflow.md for why: the canvas
 is a Flutter surface, not real DOM, so role/text locators don't work here).
 
-Uses `live_backend_with_tmdb`/`live_web_with_tmdb` (a separate backend
-instance, real TMDB_API_KEY read from renar-backend/.env — see conftest.py)
-instead of the plain `live_backend`/`live_web` every other integration test
-uses, so this is the one test in the suite that makes real outbound network
-calls (to TMDB) and skips outright if no key is configured there. Kept
-deliberately isolated to this one file rather than switching the shared
-fixtures, so the rest of the suite stays fast/offline/deterministic.
+Uses `live_backend_fake_catalog`/`live_web_fake_catalog`: the fixed film of
+renar-backend's _test_tmdb.py answers the Explore search, so the journey makes
+no TMDB call and needs no key.
 
 Where a step has no reliable on-screen signal to assert against (Flutter
 canvas, no DOM), the assertion instead goes through the backend API against
@@ -37,6 +33,9 @@ _log = logging.getLogger("renar_frontend.tests.journey")
 
 USERNAME = "e2ejourney"
 PASSWORD = "IntegrationTest123!"
+# The fixed film of _test_tmdb.py: the search finds it by this text alone (the series is "Pride and Prejudice").
+FILM_QUERY = "Pride & Prejudice"
+FILM_TITLE = "Pride & Prejudice (fixture film)"
 AMBER_BUTTON = (250, 189, 47)  # the login/register button's fill color
 
 
@@ -105,8 +104,8 @@ def _wait_for_pixel(page, x, y, color, seconds: float = 20) -> float | None:
     return time.monotonic() - started
 
 
-def test_register_add_rate_and_sign_out_journey(page, live_web_with_tmdb, live_backend_with_tmdb):
-    live_web, live_backend = live_web_with_tmdb, live_backend_with_tmdb
+def test_register_add_rate_and_sign_out_journey(page, live_web_fake_catalog, live_backend_fake_catalog):
+    live_web, live_backend = live_web_fake_catalog, live_backend_fake_catalog
 
     page.goto(live_web)
     page.wait_for_selector("flt-glass-pane", state="attached", timeout=20000)
@@ -116,7 +115,7 @@ def test_register_add_rate_and_sign_out_journey(page, live_web_with_tmdb, live_b
     login_r = _register_in_ui(page, live_backend)
     _log_in_and_skip_prompts(page)
     headers = {"Authorization": f"Bearer {login_r.json()['access_token']}"}
-    item_id = _add_heat_from_explore(page, live_backend, headers)
+    item_id = _add_film_from_explore(page, live_backend, headers)
     _rate_in_ui(page, live_backend, headers, item_id)
     _sign_out(page)
     _log_back_in_and_check(page, live_backend, item_id)
@@ -155,18 +154,18 @@ def _log_in_and_skip_prompts(page):
     page.wait_for_timeout(500)
 
 
-def _add_heat_from_explore(page, live_backend, headers):
-    """Search Explore and add a real title, for real, through the UI; returns the new library entry's id."""
+def _add_film_from_explore(page, live_backend, headers):
+    """Search Explore and add the fixed film through the UI; returns the new library entry's id."""
     page.mouse.click(384, 745)  # bottom nav: Explore
     page.wait_for_timeout(1500)
     page.mouse.click(400, 86)  # search field
-    page.keyboard.type("Heat")
+    page.keyboard.type(FILM_QUERY)
     page.wait_for_timeout(3000)
-    page.mouse.click(138, 508)  # add button on the first result ("Heat", 1995)
+    page.mouse.click(138, 508)  # add button on the first result (the fixed film)
 
     entries = _wait_for_library(live_backend, headers)
     assert len(entries) == 1, "the Explore add button didn't create exactly one library entry"
-    assert entries[0]["title"] == "Heat"
+    assert entries[0]["title"] == FILM_TITLE
     return entries[0]["id"]
 
 
@@ -179,10 +178,11 @@ def _rate_in_ui(page, live_backend, headers, item_id):
     page.wait_for_timeout(1500)
     page.mouse.click(238, 358)  # "Rate" button
     _wait_until_still(page)  # the dialog animates in; Flutter ignores a tap on it until it has settled
-    page.mouse.click(770, 528)  # checkmark: save the gauge's default rating
+    # the dialog hugs its title: with the fixture film's long name the checkmark is at x≈806 (770 is on the X)
+    page.mouse.click(806, 528)  # checkmark: save the gauge's default rating
     rating = _wait_for_rating(live_backend, headers, item_id, seconds=5)
     if rating is None:  # a tap that landed while the dialog was still settling is lost: save once more (idempotent)
-        page.mouse.click(770, 528)
+        page.mouse.click(806, 528)
         rating = _wait_for_rating(live_backend, headers, item_id)
     assert rating is not None, "rating dialog's Save didn't persist a rating"
 
@@ -220,5 +220,5 @@ def _log_back_in_and_check(page, live_backend, item_id):
     relogin_headers = {"Authorization": f"Bearer {relogin_r.json()['access_token']}"}
     final_r = httpx.get(f"{live_backend}/media/{item_id}", headers=relogin_headers, timeout=10)
     final_r.raise_for_status()
-    assert final_r.json()["title"] == "Heat"
+    assert final_r.json()["title"] == FILM_TITLE
     assert final_r.json()["rating"] is not None

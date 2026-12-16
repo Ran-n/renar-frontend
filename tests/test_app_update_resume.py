@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/12/08 23:46:23.021176
+Revised: 2026/12/13 22:29:29.435286
 
 The APK download survives a dropped connection: it asks for the bytes it lacks
 (HTTP Range) and carries on from the file on disk, a server that ignores Range
@@ -12,11 +12,11 @@ also hear the states in the order they were taken.
 
 import threading
 
-import app_update_download
 import httpx
 import pytest
 from tests_support_signing import signature_fields
 
+import app_update_download
 from renar_frontend.app_update import DownloadResult, State, Transport, UpdateController, UpdateTarget, apk_filename
 
 APK = b"PK\x03\x04" + b"renar-update-" * 4000

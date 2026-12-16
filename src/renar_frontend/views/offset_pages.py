@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:14:53.061660
-Revised: 2026/12/07 17:22:56.256636
+Revised: 2026/12/14 00:12:38.568671
 
 Pages a server list by offset for the lazy list (views/lazy_list.py): hand
 ``pages.load_more`` to ``fill_chunked`` with the first page, and each scroll to
@@ -61,11 +61,11 @@ class OffsetPages:
             try:
                 more = self._fetch(self._offset)
             except Exception as err:
-                log_api_failure(_log, "loading the page at offset %d failed", self._offset)
                 if self._on_failure(err):
+                    log_api_failure(_log, "the page at offset %d ended by the failure handler", self._offset)
                     self._has_more = False
                     return []
-                raise  # the lazy list shows a retry tile; the next try asks for the same page
+                raise  # the lazy list logs it and shows a retry tile; the next try asks for the same page
             self._offset += len(more)
             self._has_more = len(more) >= self._page_size
             return more

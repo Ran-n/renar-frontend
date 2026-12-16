@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.045170
-Revised: 2026/12/08 19:15:22.033247
+Revised: 2026/12/14 01:02:56.619525
 
 Takes one file the user picks and hands its bytes to a view: read directly
 on desktop and Android, uploaded to the Flet server first on web (browsers
@@ -143,8 +143,14 @@ class FileIntake:
         sweep_in_background(page, folder)
 
     async def pick(self, extensions: list[str]) -> bool:
-        """Open the dialog; False when the user chose nothing."""
-        files = await self._picker.pick_files(allow_multiple=False, allowed_extensions=extensions)
+        """Open the dialog. False when the user chose nothing; True when a file was picked, or the dialog's own
+        failure was shown here (the caller must not replace that line)."""
+        try:
+            files = await self._picker.pick_files(allow_multiple=False, allowed_extensions=extensions)
+        except Exception:
+            _log.warning("could not open the file picker", exc_info=True)
+            self._set_status(tr(self._page)("Something went wrong"), error=True)
+            return True
         if not files:
             return False
         picked = files[0]

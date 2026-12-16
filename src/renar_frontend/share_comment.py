@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:12:41.345551
-Revised: 2026/12/07 17:22:55.332381
+Revised: 2026/12/11 17:54:11.023056
 
 Paints and saves a comment share card: the quote sheet, the header, the author row, the quote, the
 date and the reactions footer.
@@ -12,6 +12,7 @@ from pathlib import Path
 
 from api_client import ApiClient
 from branding import needs_halo
+from branding.name_contrast import readable_name_color
 from share_avatar import Avatar, _draw_avatar
 from share_badges import MiniGrade, _mini_grade_pill
 from share_canvas import Shadow, _drop_shadow, _on_layer, _padded, _paste, _pil, _rounded_panel
@@ -21,7 +22,7 @@ from share_files import _new_card_path
 from share_footer import _branding_mark
 from share_icons import Reaction, _reaction_pill
 from share_marks import Circle, _draw_badge_glyph, _draw_seen_glyph
-from share_palette import _ACCENT, _BG_RGBA, _FG, _FG_DIM, _hex_to_rgb
+from share_palette import _ACCENT, _BG, _BG_RGBA, _FG, _FG_DIM, _hex_to_rgb
 from share_text import TextLook, _draw_tracked, _font, _halo_text
 
 
@@ -89,8 +90,10 @@ def _paint_comment_rule(canvas, layout: _CommentLayout) -> None:
 
 
 def _paint_author_name(canvas, card: CommentCard, author_font, *, anchor_xy: tuple[float, float]) -> None:
-    """The commenter's name: in their own colour, with a light halo when that colour needs one."""
-    name_rgb = _hex_to_rgb(card.author_name_color) if card.author_name_color else _FG
+    """The commenter's name: in their own colour, made readable on the card's opaque sheet, with a light halo when that
+    colour needs one."""
+    name_hex = readable_name_color(card.author_name_color, "#{:02x}{:02x}{:02x}".format(*_BG))
+    name_rgb = _hex_to_rgb(name_hex) if name_hex else _FG
     use_halo = bool(card.author_name_color) and needs_halo(card.author_name_color)
     look = TextLook(
         font=author_font,

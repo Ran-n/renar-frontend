@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:45.724961
-Revised: 2026/11/30 08:44:16.725713
+Revised: 2026/12/11 14:14:27.134583
 
 Shared builders for tests that need the share call a real view makes: each
 builds the view with its own test module's fakes, taps its share control
@@ -24,7 +24,7 @@ def build_title_share(*, rating: int | None):
     page = fake_page({"item_id": 42, "back": "/library"})
     api = make_api()
     api.get_media.return_value = make_film_item(rating=rating)
-    api.tmdb_details.return_value = make_film_details()
+    api.catalog_details.return_value = make_film_details()
     api.title_ratings.return_value = {"average": 74, "count": 12}
     view = title_view(page, api)
     button = next(a for a in view.appbar.actions if isinstance(a, ft.IconButton) and a.icon == ft.Icons.SHARE_OUTLINED)

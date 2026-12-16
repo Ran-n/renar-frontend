@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.866443
-Revised: 2026/12/09 01:01:42.641141
+Revised: 2026/12/14 18:55:19.198243
 
 Unit tests for views/profile/profile_view.py.
 Tests the _count_col pure helper directly, and the full view-construction
@@ -19,6 +19,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import flet as ft
 import pytest
 from tests_support_dialogs import add_dialogs
+from tests_support_license import shown_texts
 
 from api_client import ApiClient, ApiError
 from branding.themes import THEMES
@@ -48,6 +49,7 @@ def fake_page() -> SimpleNamespace:
 # Size reason: over the limits until BACKLOG B63 splits it.
 def make_api(user=None, stats=None, social=None, server=None, me_error=None) -> MagicMock:
     api = MagicMock(spec=ApiClient)
+    api.token = None  # the offline copy of the account has its own tests
     api.cache_get.return_value = None
     api.cache_set_changed.return_value = True
     api.image_src.return_value = None
@@ -138,8 +140,7 @@ class TestProfileViewFill:
     def test_none_user_shows_could_not_load_error(self):
         api = make_api(user=None)
         view = profile_view(fake_page(), api)
-        controls = _content(view).controls
-        assert any(isinstance(c, ft.Text) and "Could not load profile" in c.value for c in controls)
+        assert "Could not load profile" in shown_texts(_content(view))
 
     def test_401_triggers_logout_and_no_profile_error(self):
         api = make_api(me_error=ApiError(401, "Unauthorized"))
@@ -530,7 +531,23 @@ class TestProfileViewDialogs:
         new_tf.value = "newpass123"
         save_btn = dialog.actions[1]
         save_btn.on_click(SimpleNamespace(control=save_btn))
-        api.change_password.assert_called_with("oldpass", "newpass123")
+        api.change_password.assert_called_with("oldpass", "newpass123", code=None)
+        assert dialog.content.controls[2].visible is False  # no authenticator: no code field
+
+    def test_change_password_with_an_authenticator_sends_its_code(self):
+        page = fake_page()
+        api = make_api({**MINIMAL_USER, "authenticator_enabled": True}, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+        api.change_password.return_value = None
+        api.token = "newtoken"
+        view = profile_view(page, api)
+        tile = _find_tile(view, "Change password")
+        tile.on_click(SimpleNamespace(control=tile))
+        current_tf, new_tf, code_tf = page._dialogs[-1].content.controls[:3]
+        assert code_tf.visible is True
+        current_tf.value, new_tf.value, code_tf.value = "oldpass", "newpass123", "123 456"
+        save_btn = page._dialogs[-1].actions[1]
+        save_btn.on_click(SimpleNamespace(control=save_btn))
+        api.change_password.assert_called_with("oldpass", "newpass123", code="123456")
 
     def _change_password_failing(self, error):
         page = fake_page()
@@ -548,8 +565,8 @@ class TestProfileViewDialogs:
         """Regression: the server's 401 signed the user out."""
         api, dialog = self._change_password_failing(ApiError(401, "Current password is incorrect"))
         api.logout.assert_not_called()
-        assert dialog.content.controls[2].value == "Current password is incorrect"
-        assert dialog.content.controls[2].visible is True
+        assert dialog.content.controls[3].value == "Current password is incorrect"
+        assert dialog.content.controls[3].visible is True
 
     def test_an_expired_session_still_signs_out(self):
         api, _dialog = self._change_password_failing(ApiError(401, "Could not validate credentials"))
@@ -596,8 +613,7 @@ class TestProfileViewLoadPaths:
     def test_me_generic_exception_shows_could_not_load(self):
         api = make_api(me_error=RuntimeError("net fail"))
         view = profile_view(fake_page(), api)
-        controls = _content(view).controls
-        assert any(isinstance(c, ft.Text) and "Could not load profile" in c.value for c in controls)
+        assert "Could not load profile" in shown_texts(_content(view))
 
     def test_stats_failure_still_renders_profile(self):
         api = make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
@@ -1059,10 +1075,11 @@ class TestProfileParallelFetch:
             "profile", (MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
         )
 
-    def test_me_failure_leaves_everything_none(self):
+    def test_a_failed_load_with_nothing_cached_is_never_cached(self):
+        """The error is shown with a retry, but not stored: the next visit refreshes instead of repainting it."""
         api = make_api(me_error=RuntimeError("down"), stats=MINIMAL_STATS, server=MINIMAL_SERVER)
         profile_view(fake_page(), api)
-        api.cache_set_changed.assert_called_once_with("profile", (None, None, None, None))
+        api.cache_set_changed.assert_not_called()
 
 
 class TestBlockedUsersTile:
@@ -1080,6 +1097,17 @@ class TestBlockedUsersTile:
     def test_blocked_users_icon_is_used_by_no_other_tile(self):
         icons = [t.leading.icon for t in _all_tiles(_full_view()) if isinstance(t.leading, ft.Icon)]
         assert icons.count(ft.Icons.PERSON_OFF_OUTLINED) == 1
+
+
+def test_security_tile_opens_the_authenticator_page():
+    navigated = []
+    page = fake_page()
+    page.navigate = navigated.append
+    view = profile_view(page, make_api(MINIMAL_USER, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER))
+    tile = _find_tile(view, "Security")
+    assert tile.leading.icon == ft.Icons.SECURITY
+    tile.on_click(SimpleNamespace(control=tile))
+    assert navigated == ["/security"]
 
 
 @pytest.mark.parametrize(("error", "told"), [(RuntimeError("down"), True), (None, False)])
@@ -1129,7 +1157,7 @@ ABOUT_ROWS_AFTER_SERVER = [
 def opened_urls():
     """Every link the Profile opens through `open_url`, in order."""
     opened: list[str] = []
-    with patch("views.profile.profile_view.open_url", side_effect=lambda _page, url: opened.append(url)):
+    with patch("views.profile.profile_view.open_url", side_effect=lambda _page, url, **_kw: opened.append(url)):
         yield opened
 
 
@@ -1269,3 +1297,44 @@ class TestThemePickerLateRestoreDoesNotOverwriteATap:
         with patch("views.profile.profile_view.load_theme_mode", AsyncMock(return_value="dark")):
             asyncio.run(restore())
         assert len(theme_list.controls) == light_count
+
+
+class TestThemePickWhileOneSaves:
+    def test_a_theme_picked_while_the_last_pick_saves_is_refused_with_a_notice(self, monkeypatch):
+        monkeypatch.setattr(ft.Control, "update", lambda self, *a, **k: None)
+        page = fake_page()
+        page.run_task = MagicMock()
+        user = {**MINIMAL_USER, "is_premium": True}  # every theme can be picked
+        api = make_api(user, MINIMAL_STATS, MINIMAL_SOCIAL, MINIMAL_SERVER)
+        view = profile_view(page, api)
+        tile = _find_tile(view, "Theme")
+
+        def free_rows():
+            tile.on_click(SimpleNamespace(control=tile))
+            rows = page._dialogs[-1].content.controls[2].controls
+            return [
+                row
+                for row in rows
+                if getattr(row.on_click, "__name__", "") == "<lambda>" and not row.content.controls[1].weight
+            ]
+
+        saves: list = []
+
+        def save(update):
+            saves.append(update)
+            free_rows()[1].on_click(None)  # the picker opened again, and another theme tapped meanwhile
+            return user
+
+        api.update_profile.side_effect = save
+        free_rows()[0].on_click(None)
+        assert len(saves) == 1
+        bars = [d for d in page._dialogs if isinstance(d, ft.SnackBar)]
+        assert [bar.content.value for bar in bars] == ["Still saving the last change."]
+
+
+class TestDeletionSubtitleToday:
+    def test_zero_days_left_reads_as_scheduled_not_in_zero_days(self):
+        from views.profile.profile_view import _deletion_subtitle
+
+        assert _deletion_subtitle(0, lambda s: s) == "This account is scheduled for permanent deletion."
+        assert _deletion_subtitle(1, lambda s: s) == "This account will be permanently deleted in 1 day."

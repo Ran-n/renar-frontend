@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 21:55:39.904968
-Revised: 2026/11/30 23:08:36.110519
+Revised: 2026/12/14 20:18:55.379446
 
 The integration test servers leave nothing behind: a start that fails (the
 process exits at once, never answers, or never pre-loads) stops the process
@@ -18,6 +18,7 @@ from pathlib import Path
 
 import psutil
 import pytest
+from integration import servers
 from integration.servers import (
     LEFTOVER_AGE_S,
     LEFTOVER_PREFIX,
@@ -154,3 +155,23 @@ def test_a_server_started_by_a_launcher_is_stopped_with_it():
         assert children
     assert not any(child.is_running() and child.status() != psutil.STATUS_ZOMBIE for child in children)
     assert not server.log_path.exists()
+
+
+def test_a_removal_held_for_a_moment_is_tried_again(tmp_path, monkeypatch):
+    """Regression: under a busy full run the server's log was still held when it was removed, so it stayed behind."""
+    held = tmp_path / "held.log"
+    held.write_text("x")
+    real_unlink = Path.unlink
+    refusals = []
+
+    def unlink_held_once(self, missing_ok=False):
+        if self == held and not refusals:
+            refusals.append(self)
+            raise PermissionError("in use")
+        real_unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", unlink_held_once)
+    monkeypatch.setattr(servers, "REMOVE_PAUSE_S", 0)
+    servers.remove(held)
+    assert refusals == [held]
+    assert not held.exists()

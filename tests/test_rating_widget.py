@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:58:28.633479
-Revised: 2026/11/30 08:44:11.234363
+Revised: 2026/12/13 23:13:45.308512
 
 Tests for the pure geometry/color math in views/title/rating_widget.py —
 the arc gauge's coordinate conversions and the score-to-color banding. Also
@@ -30,6 +30,7 @@ from views.title.rating_widget import (
     compact_rating_chip,
     make_rating_arc_shapes,
     mini_arc_badge,
+    rating_from_text,
 )
 
 
@@ -369,3 +370,40 @@ class TestCompactRatingChip:
         page = fake_page(ft.ThemeMode.DARK)
         chip = compact_rating_chip(page, 50)
         assert chip.content.color == ft.Colors.WHITE
+
+
+class TestCompactChipFollowsTheSystemTheme:
+    def test_system_theme_with_a_light_os_uses_black_text(self):
+        page = fake_page(ft.ThemeMode.SYSTEM)
+        page.platform_brightness = ft.Brightness.LIGHT
+        chip = compact_rating_chip(page, 50)
+        assert chip.content.color == ft.Colors.BLACK
+
+    def test_system_theme_with_a_dark_os_uses_white_text(self):
+        page = fake_page(ft.ThemeMode.SYSTEM)
+        page.platform_brightness = ft.Brightness.DARK
+        chip = compact_rating_chip(page, 50)
+        assert chip.content.color == ft.Colors.WHITE
+
+
+class TestRatingFromText:
+    @pytest.mark.parametrize(("text", "expected"), [("42", 42), ("1", 1), ("100", 100), (" 75 ", 75)])
+    def test_a_number_in_range_is_kept(self, text, expected):
+        assert rating_from_text(text) == expected
+
+    @pytest.mark.parametrize(("text", "expected"), [("0", 1), ("000", 1), ("250", 100), ("999", 100)])
+    def test_a_number_out_of_range_is_clamped_to_the_gauge(self, text, expected):
+        assert rating_from_text(text) == expected
+
+    @pytest.mark.parametrize("text", ["", "   ", None, "abc", "4.5", "-3", "²", "٣", "½"])
+    def test_text_that_is_no_number_gives_none(self, text):
+        assert rating_from_text(text) is None
+
+
+class TestGaugeFieldSink:
+    def test_the_sink_receives_the_text_field_showing_the_value(self):
+        received = []
+        build_rating_gauge(fake_page(), 50, lambda v: None, field_sink=received.append)
+        assert len(received) == 1
+        assert isinstance(received[0], ft.TextField)
+        assert received[0].value == "50"

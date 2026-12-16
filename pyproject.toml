@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/11/30 22:16:35.450179
-#+ Revised: 	2026/12/09 09:53:24.650663
+#+ Revised: 	2026/12/14 01:36:12.759556
 # ------------------------------------------------------------------------------
 
 [project]
@@ -20,6 +20,11 @@ dependencies = [
     # opens Android's installer for an in-app update. See [tool.uv.sources]
     # and [tool.flet.dev_packages] below for how it's found.
     "flet-apk-installer",
+    # Local Flet service extension (flutter_packages/flet_barcode_scanner/): the camera that reads a book's barcode (TODO 67).
+    "flet-barcode-scanner",
+    # Local Flet service extension (flutter_packages/flet_splash_theme/): sets the Android system splash to the chosen
+    # theme (Android 13+, TODO 60).
+    "flet-splash-theme",
     "httpx>=0.28",
     "python-dotenv>=1.0",
     # flet's Android/iOS build occasionally drops transitive deps that aren't
@@ -32,6 +37,8 @@ dependencies = [
     # flet build's own mobile wheel index lags behind PyPI proper and only
     # had up to 12.2.0 at the time this was pinned — no upper/exact pin here
     # so each platform's build can resolve whatever it actually has.
+    # The QR code of an authenticator key (views/auth/authenticator_setup.py): pure Python, so every target bundles it.
+    "segno>=1.6",
 ]
 
 [project.scripts]
@@ -79,10 +86,17 @@ dev = [
     "blake3>=1.0.11",
     "cryptography>=50.0.2",
     "psutil>=7.2.2",
+    # tests/test_theme_contrast.py rebuilds Flutter's seed-colour scheme to measure each theme's text contrast.
+    "materialyoucolor>=3.1.0",
 ]
 
 [tool.flet]
 product = "Renar"
+# The Windows exe's company (Properties → Details, and Flet's copyright line
+# "Copyright © <year> Breren"), which also names the app's data folders:
+# %APPDATA%\Breren\Renar and %LOCALAPPDATA%\Breren\Renar. platform_data.py
+# moves what older builds left under Flet's placeholder, "Your Company".
+company = "Breren"
 org = "com.breren"
 # The Android applicationId (and iOS/macOS bundle id): renar.app reversed.
 # Permanent once the app exists on Google Play, never change it.
@@ -94,9 +108,24 @@ bundle_id = "app.renar"
 # Dart Extension().
 [tool.flet.dev_packages]
 flet-apk-installer = "flutter_packages/flet_apk_installer"
+flet-barcode-scanner = "flutter_packages/flet_barcode_scanner"
+flet-splash-theme = "flutter_packages/flet_splash_theme"
 
 [tool.flet.app]
 path = "src/renar_frontend"
+
+# blake3 is the one package only the desktop updater needs at run time: it checks each download against the release's
+# .b3 file (update/signature.py). It has no Android wheel, so it is listed per desktop target, never in
+# [project].dependencies: `flet build` reads [tool.flet.<platform>].dependencies for that target alone (flet_cli
+# commands/build_base.py, package_python_app). The apk and aab builds bundle nothing new.
+[tool.flet.windows]
+dependencies = ["blake3>=1.0.11"]
+
+[tool.flet.macos]
+dependencies = ["blake3>=1.0.11"]
+
+[tool.flet.linux]
+dependencies = ["blake3>=1.0.11"]
 
 # path_provider_foundation >= 2.5 pulls objective_c >= 9.2, which needs the
 # Dart native-assets experiment and breaks `flet build`.
@@ -143,33 +172,15 @@ desaturate_tinted_to_grayscale_ios = true
 # the application's default android:icon, never the icon_theme_switcher
 # aliases. Matches flutter_native_splash's color_dark below so the default
 # icon is the dark variant everywhere the alias trick doesn't reach.
-adaptive_icon_background = "#222222"
+adaptive_icon_background = "#282828"
 adaptive_icon_monochrome = "../../src/renar_frontend/assets/icon-monochrome.png"
 
-# The OS-level launch splash (static image, can't animate, can't read
-# SharedPreferences or run any code at all — this is baked into the OS's
-# own launch-screen resource at build time, shown before the Flutter engine
-# and its plugin channels exist, let alone Python). Colors are deliberately
-# theme-neutral (plain Material light/dark greys), not any specific saved
-# theme's palette (was Gruvbox's bg0 — GRUVBOX_LIGHT/GRUVBOX from
-# branding/themes.py — until an account on a different theme found the
-# hand-off jarring: a distinctly-tinted screen swapping to a differently-
-# tinted one). This is the one loading layer that's a genuinely hard
-# constraint, not a choice — launcher.py's _patch_loading_page() (the very
-# next layer, running as real Dart code once the Flutter engine is up)
-# *can* read the saved theme via SharedPreferences and does, so it renders
-# in the real theme and main.py's own splash hands off to it without a
-# second visible re-skin. This neutral flash is real but brief: gone the
-# instant Flutter's engine spins up, well before that.
-#
-# Literally the same values as launcher.py's _LOADING_PAGE_BG_LIGHT/DARK
-# (Material's own "no seed" default) — not independently chosen greys. Any
-# theme with no explicit bgcolor of its own (every built-in seed-only theme,
-# every custom theme) has loading_page.dart fall back to that same constant,
-# so for that common case the one unavoidable flash above is the only
-# transition: without this match, that fallback screen would itself be a
-# second, subtly different grey, adding a redundant flash of its own on top
-# of the genuinely unavoidable one.
+# The OS-level launch splash colours: what Android paints before any app code runs, on Android 12 and older and on the
+# first launch after install. Android 13 and newer name a style per theme at run time instead (TODO 60): see
+# src/renar_frontend/branding/system_splash.py and flutter_packages/flet_splash_theme/. The fixed colours are the Gruvbox
+# page colours of the look a signed-out or first-launch screen paints (branding/boot_look.py): light #fbf1c7 (GRUVBOX_LIGHT
+# bg0), dark #282828 (GRUVBOX bg0, the default theme). Flet writes them into the launch theme's splash colour resource
+# (`flet_splash_background`, values/colors.xml and values-night/colors.xml).
 #
 # This has to be the flat `tool.flet.splash.*` key `flet build`'s own
 # customize_splash_images() actually reads (mirrors --splash-color/
@@ -186,8 +197,8 @@ adaptive_icon_monochrome = "../../src/renar_frontend/assets/icon-monochrome.png"
 # splash_dark.* against `dark_color` (the dark background, icon.png's pale-
 # mark variant) — see find_platform_image() in flet_cli's build_base.py.
 [tool.flet.splash]
-color = "#fffbfe"
-dark_color = "#141218"
+color = "#fbf1c7"
+dark_color = "#282828"
 
 # Renar's own boot screen: the `renar` screen of the flet_apk_installer extension (lib/src/boot_screen.dart), which
 # paints the saved theme before Python starts. Flet 1.1 picks a screen by this name; the screen takes no options here.
@@ -203,6 +214,8 @@ build-backend = "hatchling.build"
 # extensions from before flet build's first `dart pub get`.
 [tool.uv.sources]
 flet-apk-installer = { path = "flutter_packages/flet_apk_installer", editable = false }
+flet-barcode-scanner = { path = "flutter_packages/flet_barcode_scanner", editable = false }
+flet-splash-theme = { path = "flutter_packages/flet_splash_theme", editable = false }
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/renar_frontend"]
@@ -219,6 +232,7 @@ markers = [
     "page_deadline(seconds): a browser-driven test long by design gets this many seconds instead of the usual page deadline",
     "snapshot: compares a derived value against a checked-in baseline (tests/snapshots/); re-run with UPDATE_SNAPSHOTS=1 to accept an intentional change",
     "security: SAST (bandit) + dependency vulnerability (pip-audit) scan — hits the network, kept out of the default run",
+    "desktop: starts the app in a Windows window and compares its rendered screens (tests/rendered/); kept out of the default run",
 ]
 # All non-unit marker kinds spin up real processes (backend server,
 # sometimes a browser) and take seconds instead of milliseconds — kept out
@@ -226,7 +240,7 @@ markers = [
 # also needs network access (pip-audit queries a vulnerability database).
 # Select them explicitly: `pytest -m integration`, `pytest -m ui`, or
 # `pytest -m "integration or ui or visual" tests/integration`.
-addopts = "-m \"not integration and not ui and not visual and not security\""
+addopts = "-m \"not integration and not ui and not visual and not security and not desktop\""
 
 [tool.coverage.run]
 # Every data file (incl. the per-subprocess parallel ones) stays in one
@@ -286,7 +300,7 @@ max-locals = 10
 
 # flet is not packaged with an app prefix: these top-level modules are ours
 [tool.ruff.lint.isort]
-known-first-party = ["_api_url", "_build_channel", "_version", "android_restart", "anti_abuse", "api_client", "api_params", "app_update", "client_clock", "async_logging", "events_stream", "exit_guard", "flet_thread_safety", "image_disk_cache", "image_meta", "launcher", "license_data", "license_flutter", "license_python", "licenses", "local_port", "main", "media_labels", "prewarm", "serve_web", "share", "share_avatar", "share_badges", "share_canvas", "share_comment", "share_comment_layout", "share_cover", "share_files", "share_footer", "share_grid", "share_grid_card", "share_hero", "share_icons", "share_marks", "share_palette", "share_prefs", "share_text", "share_title_cards", "ui_responsiveness", "web_disconnect", "branding", "i18n", "views", "build_paths", "ed25519", "update_signature", "release_sign", "release_channels", "window_memory"]
+known-first-party = ["_api_url", "_build_channel", "_version", "android_restart", "anti_abuse", "api_client", "api_params", "app_update", "client_clock", "async_logging", "events_stream", "exit_guard", "flet_thread_safety", "image_disk_cache", "image_meta", "launcher", "license_data", "license_flutter", "license_python", "licenses", "local_port", "main", "media_labels", "prewarm", "serve_web", "share", "share_avatar", "share_badges", "share_canvas", "share_comment", "share_comment_layout", "share_cover", "share_files", "share_footer", "share_grid", "share_grid_card", "share_hero", "share_icons", "share_marks", "share_palette", "share_prefs", "share_text", "share_title_cards", "ui_responsiveness", "web_disconnect", "branding", "i18n", "views", "build_paths", "ed25519", "update_signature", "release_sign", "release_channels", "window_memory", "update", "secure_removal", "session_exit", "app_update_release", "app_update_download", "helper_interpreter", "api_catalog", "barcode_scanner", "book_labels", "isbn_rules", "platform_data", "uploads", "session_keys", "forwarded_client"]
 
 # main.py must configure logging/env/warnings and brand flet_web assets
 # before flet and the views are imported

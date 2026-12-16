@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/01 20:00:00.000000
-Revised: 2026/12/07 17:22:56.458266
+Revised: 2026/12/14 03:13:36.402256
 
 List of the user's saved custom themes: apply / share (export) / delete,
 plus the import entry point (paste a share code or pick a .json file). One
@@ -26,25 +26,37 @@ import base64
 import binascii
 import json
 import logging
-import re
 
 import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
+from branding.text_colors import text_error
 from branding.themes import (
     ACCENT_KEYS,
+    THEME_COLOR_KEYS,
     apply_custom_theme,
     delete_custom_theme,
     get_custom_theme,
     list_custom_themes,
     revert_to_last_theme,
     save_custom_theme,
+    themed_view,
 )
 from i18n import tr
-from views.ui import api_error_message, back_button, close_dialog, handle_401, loading_row, make_notifier
+from views.load_failure import failure_with_retry
+from views.single_action import SingleAction
+from views.ui import (
+    api_error_message,
+    back_button,
+    close_dialog,
+    handle_401,
+    is_valid_hex_color,
+    loading_row,
+    make_notifier,
+)
 
 _log = logging.getLogger(__name__)
-_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+_IMPORT_MODES = ("dark", "light")
 
 
 def _encode_share_code(theme: dict) -> str:
@@ -59,6 +71,48 @@ def _decode_share_code(code: str) -> dict:
     if not isinstance(payload, dict):
         raise ValueError("not a theme")
     return payload
+
+
+def _checked_hex_map(value: object, keys: tuple[str, ...], what: str) -> dict[str, str]:
+    """An imported colour map (accents or theme colours): only known keys, each one a #rrggbb colour."""
+    if not isinstance(value, dict):
+        raise ValueError(f"{what}s are not an object")
+    for key, colour in value.items():
+        if key not in keys:
+            raise ValueError(f"unknown {what} {key!r}")
+        if not isinstance(colour, str) or not is_valid_hex_color(colour):
+            raise ValueError(f"{what} {key!r} is not a #rrggbb colour")
+    return dict(value)
+
+
+def checked_import(payload: object) -> dict:
+    """The saved-theme fields of an imported payload, each one checked. ValueError for anything the theme builder could
+    not read (#fff, a colour name, #AARRGGBB, an unknown mode or role), so a bad paste is refused before it is saved."""
+    if not isinstance(payload, dict):
+        raise ValueError("not a theme")
+    label, mode = payload.get("label", ""), payload.get("mode", "dark")
+    if not isinstance(label, str) or mode not in _IMPORT_MODES:
+        raise ValueError("the label or mode is not valid")
+    seed = payload.get("seed_color")
+    if not isinstance(seed, str) or not is_valid_hex_color(seed):
+        raise ValueError("the seed colour is not #rrggbb")
+    return {
+        "label": label,
+        "mode": mode,
+        "seed_color": seed,
+        "accents": _checked_hex_map(payload.get("accents") or {}, ACCENT_KEYS, "accent"),
+        "theme_colors": _checked_hex_map(payload.get("theme_colors") or {}, THEME_COLOR_KEYS, "theme colour"),
+    }
+
+
+def _preview_payload(text: str) -> dict | None:
+    """The checked payload of what is in the import field, None while it is not (yet) a whole valid theme code."""
+    try:
+        return checked_import(_decode_share_code(text))
+    except Exception:
+        # a half-typed or half-pasted code is expected to fail here; import_from_code's own handler reports it
+        _log.debug("no preview for what is in the import field yet", exc_info=True)
+        return None
 
 
 # Size reason: over the limits until BACKLOG B37 splits it.
@@ -185,9 +239,13 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
                         notify(_("Could not delete this theme"), error=True)
                         return
                     if active:
-                        await revert_to_last_theme(page)
-                        page.update()
-                    await load()
+                        try:
+                            await revert_to_last_theme(page)
+                            page.update()
+                        except Exception:
+                            log_api_failure(_log, "failed to revert to the previous theme after a delete")
+                            notify(_("Could not switch back"), error=True)
+                    await load()  # always: the deleted theme must leave the list even when the revert failed
 
                 page.run_task(do_delete_and_refresh)
 
@@ -197,7 +255,7 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
                 actions=[
                     ft.TextButton(_("Cancel"), on_click=lambda e2: close_dialog(page, dialog)),
                     ft.TextButton(
-                        content=ft.Text(_("Delete"), color=ft.Colors.ERROR),
+                        content=ft.Text(_("Delete"), color=text_error()),
                         on_click=confirm,
                     ),
                 ],
@@ -219,7 +277,7 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
                             ft.PopupMenuItem(content=ft.Text(_("Edit")), icon=ft.Icons.EDIT_OUTLINED, on_click=do_edit),
                             ft.PopupMenuItem(content=ft.Text(_("Share")), icon=ft.Icons.IOS_SHARE, on_click=do_share),
                             ft.PopupMenuItem(
-                                content=ft.Text(_("Delete"), color=ft.Colors.ERROR),
+                                content=ft.Text(_("Delete"), color=text_error()),
                                 icon=ft.Icon(ft.Icons.DELETE_OUTLINE, color=ft.Colors.ERROR),
                                 on_click=do_delete,
                             ),
@@ -333,22 +391,24 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         )
         page.show_dialog(dialog)
 
-    import_dialog: dict = {"open": None}
+    # "saving": the one slot an import takes while its save runs (SingleAction, a holder like "open")
+    import_dialog: dict = {"open": None, "saving": SingleAction(page, api, lambda msg: notify(msg, error=True))}
 
     def do_import(payload: dict) -> None:
+        if not import_dialog[
+            "saving"
+        ].claim():  # an import is already saving: a second tap must not make a second theme
+            return
+
         async def import_and_refresh():
             try:
-                await save_custom_theme({
-                    "label": payload.get("label", ""),
-                    "mode": payload.get("mode", "dark"),
-                    "seed_color": payload.get("seed_color", ""),
-                    "accents": payload.get("accents") or {},
-                    "theme_colors": payload.get("theme_colors") or {},
-                })
+                await save_custom_theme(payload)  # already checked by checked_import
             except Exception:
                 log_api_failure(_log, "failed to import custom theme")
+                import_dialog["saving"].release()
                 notify(_("Could not import this theme"), error=True)
                 return
+            import_dialog["saving"].release()
             close_dialog(page, import_dialog["open"])
             notify(_("Theme imported"))
             import_field.value = ""
@@ -358,7 +418,7 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
 
     def import_from_code(e):
         try:
-            payload = _decode_share_code(import_field.value or "")
+            payload = checked_import(_decode_share_code(import_field.value or ""))
         except (ValueError, binascii.Error, UnicodeDecodeError, json.JSONDecodeError):
             notify(_("That doesn't look like a valid theme code"), error=True)
             return
@@ -371,7 +431,7 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         if not files:
             return
         try:
-            payload = json.loads(files[0].bytes.decode())
+            payload = checked_import(json.loads(files[0].bytes.decode()))
         except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
             notify(_("That doesn't look like a valid theme file"), error=True)
             return
@@ -385,28 +445,15 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         # decode most of the time, that's not an error worth surfacing here;
         # import_from_code's try/except is the one that actually matters.
         text = (import_field.value or "").strip()
-        payload = None
-        try:
-            payload = _decode_share_code(text)
-        except Exception:
-            _log.debug("no preview for what is in the import field yet", exc_info=True)
-        valid = (
-            isinstance(payload, dict)
-            and isinstance(payload.get("seed_color"), str)
-            and _HEX_RE.fullmatch(payload["seed_color"])
-        )
+        payload = _preview_payload(text)
         import_code_btn.disabled = not text
-        if valid:
+        if payload is not None:
             import_preview.content = ft.Row(
                 [
-                    mini_preview({
-                        "seed_color": payload["seed_color"],
-                        "accents": payload.get("accents") or {},
-                        "mode": payload.get("mode"),
-                    }),
+                    mini_preview(payload),
                     ft.Column(
                         [
-                            ft.Text(payload.get("label") or _("Untitled theme"), size=13, weight=ft.FontWeight.W_600),
+                            ft.Text(payload["label"] or _("Untitled theme"), size=13, weight=ft.FontWeight.W_600),
                             ft.Text(_("Ready to import"), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
                         ],
                         spacing=2,
@@ -415,7 +462,7 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
                 spacing=10,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             )
-        import_preview.visible = valid
+        import_preview.visible = payload is not None
         page.update()
 
     import_field.on_change = lambda e: refresh_import_preview()
@@ -609,23 +656,25 @@ def custom_themes_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         new_theme_fab.visible = premium
         page.update()
 
+    def retry() -> None:
+        content.controls = [loading_row(page)]
+        page.update()
+        page.run_task(load)  # async load: run_task, the coroutine needs the event loop
+
     async def load():
+        # one guard for the whole load: a failure anywhere leaves the error and its retry, never the spinner
         try:
             user = await asyncio.to_thread(api.me)
-        except ApiError as err:
-            if handle_401(page, api, err):
-                return
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-            page.update()
-            return
+            themes = await list_custom_themes()
+            fill(user, themes)
         except Exception as err:
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
+            content.controls = [failure_with_retry(page, api_error_message(err, _), retry)]
             page.update()
-            return
-        themes = await list_custom_themes()
-        fill(user, themes)
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/custom-themes",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/profile"),

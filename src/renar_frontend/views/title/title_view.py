@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/12/09 01:01:42.609255
+Revised: 2026/12/16 00:10:15.450811
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -12,19 +12,23 @@ library, your tracking controls (status, grade, episodes, favorite) when it is.
 # File-size reason: over 500 lines until its split, planned in BACKLOG.md B36, lands.
 
 import logging
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
 from api_params import BulkEpisodes, EpisodeKey, EpisodeWrite
-from branding.themes import accents
+from book_labels import kind_label
+from branding.text_colors import text_accent, text_primary
+from branding.themes import accents, themed_view
 from i18n import get_lang, tr
 from media_labels import (
     active_status_options,
     episodes_text,
     format_air_date,
     is_future_episode,
+    season_option_text,
     season_run_fact,
     show_facts,
     show_status_fact,
@@ -37,20 +41,23 @@ from share_title_cards import SeasonCard, TitleCard
 from views.confirm_dialog import Confirmation, open_confirm_dialog
 from views.lazy_list import PROGRESSIVE_FIRST, cancel_fill, fill_progressively, isolate, update_with_row
 from views.library.lists_view import open_add_to_list_dialog
+from views.load_failure import failure_with_retry
 from views.single_action import SingleAction
-from views.title.backdrop_picker import open_backdrop_picker
+from views.title.adaptations_row import NO_CATALOG_ENTRY, fill_based_on, link_slot
+from views.title.book_page import book_page_view, is_book_context
 from views.title.comments_widget import build_comments
 from views.title.episode_grid import SOURCE_OWN, SOURCE_RENAR, SOURCE_TMDB, load_episode_grid
 from views.title.episode_state import watched_index
+from views.title.image_pickers import open_backdrop_picker, open_poster_picker
 from views.title.mark_earlier_dialog import open_mark_earlier_dialog, open_unmark_later_dialog
 from views.title.people_row import build_people_row
-from views.title.poster_picker import open_poster_picker
 from views.title.rating_dialog import open_rating_dialog
 from views.title.rating_history_dialog import open_rating_history_dialog
 from views.title.rating_widget import clamp_rating, make_rating_arc_shapes, rating_badges_row, rating_icon_button
 from views.title.relink_dialog import open_relink_dialog
 from views.title.reviews_widget import build_reviews
 from views.title.rewatch_widget import make_rewatch_arc_shapes, open_rewatch_history_dialog, rewatch_icon_button
+from views.title.title_route import on_title_route
 from views.title.watch_date import film_watch_date, watch_date_line
 from views.title.watch_place import WatchPlaceChip, date_and_place
 from views.title.watch_place_marks import place_of
@@ -73,10 +80,60 @@ from views.ui import (
 
 _log = logging.getLogger(__name__)
 
-# TMDB's crew job for a show's creators (routers/tmdb.py sends it). A value to
+# The catalog's crew job for a show's creators (the backend sends it). A value to
 # compare against, never shown: the screen shows the translated "Creator".
 _CREATOR_ROLE = "Created by"
 _ACTIVITY_TAB_KEY = "renar.title.activity_tab"
+
+
+_SESSION_ENDED = object()
+
+
+def _settle(page: ft.Page, api: ApiClient, key: str, *, future) -> tuple[object, bool]:
+    """(answer, failed) for one fetch. A failure gives its empty stand-in (None for the film's watch); a 401
+    gives _SESSION_ENDED, the reader having been sent to sign in."""
+    try:
+        return future.result(), False
+    except Exception as err:
+        log_api_failure(_log, "could not load %s", key)
+        if isinstance(err, ApiError) and handle_401(page, api, err):
+            return _SESSION_ENDED, True
+        return (None if key == "film_watch" else {}), True
+
+
+def _unless_not_in_catalog(fetch: Callable[[], dict]) -> Callable[[], dict | None]:
+    """A catalog fetch (details, credits) where the catalog's 404 is an answer, not a failure: every library entry has
+    a Renar title id, also one typed by hand or left unmatched by an import, and the catalog has no entry for those.
+    None then, so the page offers "Link to catalog" instead of "Could not load episodes"."""
+
+    def run() -> dict | None:
+        try:
+            return fetch()
+        except ApiError as err:
+            if err.status_code != NO_CATALOG_ENTRY:
+                raise
+            _log.debug("title has no catalog entry: shown from its own fields")
+            return None
+
+    return run
+
+
+def _run_fetches(
+    page: ft.Page, api: ApiClient, fetches: dict[str, Callable[[], object]]
+) -> tuple[dict, set[str]] | None:
+    """Every fetch at once: (answers, names of the failed ones), or None when the session ended."""
+    results: dict[str, object] = {}
+    failed: set[str] = set()
+    with ThreadPoolExecutor(max_workers=len(fetches)) as pool:
+        futures = {key: pool.submit(fn) for key, fn in fetches.items()}
+        for key, future in futures.items():
+            value, did_fail = _settle(page, api, key, future=future)
+            if value is _SESSION_ENDED:
+                return None
+            results[key] = value
+            if did_fail:
+                failed.add(key)
+    return results, failed
 
 
 def _activity_tab_key(user_id: int | None) -> str:
@@ -92,6 +149,13 @@ async def save_activity_tab(index: int, user_id: int | None) -> None:
         _log.warning("could not save the comments or reviews tab", exc_info=True)
 
 
+def _season_failure_text(watched_value: bool, _: Callable[[str], str]) -> str:
+    """The notice for seasons that did not take a whole-show mark (or unmark); the caller fills in `{seasons}`."""
+    if watched_value:
+        return _("Could not mark season(s) {seasons} — please try again")
+    return _("Could not unmark season(s) {seasons} — please try again")
+
+
 async def load_activity_tab(user_id: int | None) -> int | None:
     try:
         return await ft.SharedPreferences().get(_activity_tab_key(user_id))
@@ -102,8 +166,10 @@ async def load_activity_tab(user_id: int | None) -> int | None:
 
 # Size reason: over the limits until BACKLOG B36 splits it.
 def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
-    _ = tr(page)
     ctx: dict = page.session.store.get("title_ctx") or {}
+    if is_book_context(ctx):
+        return book_page_view(page, api)  # a book has no film or series side: it never reaches this screen's loader
+    _ = tr(page)
     back_route: str = ctx.get("back", "/library")
 
     # A round trip through the episode detail screen (grade/ungrade, mark
@@ -119,8 +185,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
     if _return_state is not None:
         _matches_return = (ctx.get("item_id") is not None and _return_state.get("item_id") == ctx.get("item_id")) or (
             ctx.get("item_id") is None
-            and (ctx.get("catalog") or {}).get("tmdb_id") is not None
-            and _return_state.get("tmdb_id") == (ctx.get("catalog") or {}).get("tmdb_id")
+            and (ctx.get("catalog") or {}).get("title_id") is not None
+            and _return_state.get("title_id") == (ctx.get("catalog") or {}).get("title_id")
         )
         if not _matches_return:
             _return_state = None
@@ -134,6 +200,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         "ratings": {},
         "rewatch_count": 0,
         "details_failed": False,
+        "not_in_catalog": False,  # the catalog has no entry for this title id (typed by hand, or never matched)
         "film_watch": None,  # a completed film's newest watch: date and place (watch_date.film_watch_date)
     }
 
@@ -146,7 +213,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
     # scroll restore).
     scroll_state: dict = {"pixels": (_return_state or {}).get("scroll") or 0.0}
     body.on_scroll = lambda e: scroll_state.__setitem__("pixels", e.pixels)
-    summary_text = ft.Text(size=13, color=ft.Colors.PRIMARY)
+    summary_text = ft.Text(size=13, color=text_primary())
     episodes_section = ft.Column(spacing=6)
     fav_button = ft.IconButton(ft.Icons.FAVORITE_BORDER, tooltip=_("Favorite"), visible=False)
     share_button = ft.IconButton(ft.Icons.SHARE_OUTLINED, tooltip=_("Share"))
@@ -166,13 +233,13 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         return (state["item"] or state["catalog"]).get("title", "?")
 
     def display_title() -> str:
-        # localized title from TMDB (fetched in the user's app language),
+        # localized title from the catalog (fetched in the user's app language),
         # falling back to the canonical one until details load or for
-        # a manually-entered item with no TMDB match
+        # a manually-entered item with no catalog match
         return state["details"].get("title") or canonical_title()
 
-    def tmdb_id():
-        return (state["item"] or {}).get("tmdb_id") or state["catalog"].get("tmdb_id")
+    def title_id():
+        return (state["item"] or {}).get("title_id") or state["catalog"].get("title_id")
 
     def media_type() -> str:
         if state["item"]:
@@ -209,13 +276,13 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
 
     def refresh_ratings():
         # state["ratings"] (Renar community average + the "overall" badge
-        # blending it with TMDB's) is only ever fetched once in load() —
+        # blending it with the catalog's) is only ever fetched once in load() —
         # a rating change shifts this title's Renar average, so without this
         # the scores_row badges kept showing the pre-grade numbers until the
         # next full page visit even though the user's own grade_btn updated
         # immediately via build().
         try:
-            state["ratings"] = api.title_ratings(media_type(), tmdb_id(), canonical_title())
+            state["ratings"] = api.title_ratings(media_type(), title_id(), canonical_title())
         except Exception:
             log_api_failure(_log, "could not refresh title ratings")
 
@@ -279,7 +346,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             chip = WatchPlaceChip(page, api, where, lambda new: api.set_watch_place(item_id, new), saved)
         return date_and_place(line, chip)
 
-    def patch_item(payload: dict, needs_summary: bool = False):
+    def patch_item(payload: dict, needs_summary: bool = False, busy_control: ft.Control | None = None):
         # api.update_media already returns the full updated item, so a plain
         # field patch (favorite, status) needs nothing further — only a
         # rating change shifts combined_score, which lives in the separate
@@ -314,6 +381,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             on_error=on_refused,
             unreachable_msg=_("Cannot reach server"),
             on_success=on_patched,
+            busy_control=busy_control,
         )
 
     def rewatch_show(e):
@@ -326,6 +394,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             notify(_('Marked "{title}" as rewatched').format(title=display_title()))
             page.update()
 
+        # the button is disabled while its rewatch is on its way: a second tap must not log a second rewatch
         run_action(
             page,
             api,
@@ -333,6 +402,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             on_error=lambda msg: notify(msg, error=True),
             unreachable_msg=_("Cannot reach server"),
             on_success=on_rewatched,
+            busy_control=e.control,
         )
 
     def rewatch_history_show(e):
@@ -382,7 +452,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             "title_episode_return",
             {
                 "item_id": (state["item"] or {}).get("id"),
-                "tmdb_id": tmdb_id(),
+                "title_id": title_id(),
                 "season": ep["season"],
                 "scroll": scroll_state["pixels"],
             },
@@ -398,7 +468,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         page.session.store.set(
             "episode_ctx",
             {
-                "tmdb_id": tmdb_id(),
+                "title_id": title_id(),
                 "item_id": (state["item"] or {}).get("id"),
                 # canonical, not the localized display_title(): this seeds
                 # comment threads / new Title rows via post_comment when the
@@ -419,7 +489,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         episodes_section.controls = []
         if media_type() != "tv_show":
             return
-        if not tmdb_id():
+        if not title_id() or state["not_in_catalog"]:
             controls = [
                 section(_("Episodes")),
                 ft.Text(
@@ -449,10 +519,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             if state["details_failed"]:
                 episodes_section.controls = [
                     section(_("Episodes")),
-                    ft.Row([
-                        ft.Text(_("Could not load episodes"), color=ft.Colors.ERROR, expand=True),
-                        ft.IconButton(ft.Icons.REFRESH, tooltip=_("Try again"), on_click=reload),
-                    ]),
+                    failure_with_retry(page, _("Could not load episodes"), reload),
                 ]
             return
 
@@ -484,7 +551,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             dense=True,
             value=str(seasons[0]["season"]),
             options=[
-                ft.dropdown.Option(str(s["season"]), _("{name} · {n} eps").format(name=s["name"], n=s["episode_count"]))
+                ft.dropdown.Option(str(s["season"]), season_option_text(s["name"], s["episode_count"], _))
                 for s in seasons
             ],
             on_select=lambda e: load_season(int(e.control.value)),
@@ -501,7 +568,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         # Both need a real `icon` from construction, not just from
         # render_mark_all()/render_mark_show() below: render_mark_show()
         # returns early (before ever setting `.icon`) whenever the item has
-        # no total_episodes yet (e.g. a just-added show TMDB hasn't finished
+        # no total_episodes yet (e.g. a just-added show the catalog hasn't finished
         # syncing), and an invisible IconButton still has to satisfy
         # Flutter's "must have either icon or content" invariant even while
         # hidden — an icon-less one crashed the whole title page with a red
@@ -515,7 +582,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             def handler(e):
                 item, cat, details = state["item"], state["catalog"], state["details"]
                 card_source = item or cat
-                id_, lang = tmdb_id(), get_lang(page)
+                id_, lang = title_id(), get_lang(page)
                 item_id = item["id"] if item else None
                 share_episode_grid_card(
                     page,
@@ -529,7 +596,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                     ),
                     load_seasons=lambda: load_episode_grid(
                         api,
-                        tmdb_id=id_,
+                        title_id=id_,
                         item_id=item_id,
                         season_numbers=[s["season"] for s in seasons],
                         source=source,
@@ -616,7 +683,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                 page,
                 _("Rate {name}").format(name=info["name"] if info else _("Season")),
                 clamp_rating(season_grades["ratings"].get(season_num)),
-                save,
+                on_save=save,
             )
 
         def note_episode_write(summary: dict, season_num: int, *, unwatched_aired: bool = False):
@@ -625,8 +692,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             unwatching an aired episode always un-completes its season."""
             if summary.get("season_completed"):
                 season_grades["completed"].add(season_num)
-                if season_num not in season_grades["ratings"]:
-                    notify(_("Season finished — you can rate it now"))
+                if season_num not in season_grades["ratings"] and on_title_route(page):
+                    notify(_("Season finished — you can rate it now"))  # not over another screen once the reader left
             elif unwatched_aired:
                 season_grades["completed"].discard(season_num)
             render_season_rate()
@@ -647,16 +714,20 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             show_status_text, show_status_ended = show_status_fact(show_data, _)
             show_status = (show_status_text, show_status_ended) if show_status_text else None
             show_title = display_title()
-            id_ = tmdb_id()
+            id_ = title_id()
             lang = get_lang(page)
             season_grade = season_grades["ratings"].get(season_num)
 
             def work():
                 try:
-                    eps = api.tmdb_season(id_, season_num, language=lang)
+                    eps = api.catalog_season(id_, season_num, language=lang)
                 except Exception:
                     log_api_failure(_log, "could not load season %d episodes for share card", season_num)
-                    eps = []
+                    # the card's dates and status both come from these episodes: a card without them would be wrong,
+                    # so none is shared and the reader is told to try again
+                    if on_title_route(page):  # the reader has left the title: the toast would show over another screen
+                        notify(_("Could not load episodes"), error=True)
+                    return
                 date_range, season_status_text, season_status_kind = season_run_fact(eps, _)
                 share_season_card(
                     page,
@@ -710,7 +781,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         # Size reason: over the limits until BACKLOG B36 splits it.
         def load_season_work(item, season_num: int, token: object):  # noqa: C901, PLR0912, PLR0915 until BACKLOG B36 splits it
             try:
-                eps = api.tmdb_season(tmdb_id(), season_num, language=get_lang(page))
+                eps = api.catalog_season(title_id(), season_num, language=get_lang(page))
             except Exception as err:
                 log_api_failure(_log, "could not load season %d episodes", season_num)
                 if isinstance(err, ApiError) and handle_401(page, api, err):
@@ -718,7 +789,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                 if latest_season["token"] is not token:
                     return
                 cancel_fill(episode_list)
-                episode_list.controls = [ft.Text(_("Could not load episodes"))]
+                episode_list.controls = [failure_with_retry(page, _("Could not load episodes"), reload_season)]
                 page.update()
                 return
             watched_data = {}
@@ -733,14 +804,15 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                     # No watch buttons without it: everything would look
                     # unwatched, and marking an episode again wipes its rating.
                     history_known = False
-                    notify(_("Could not load what you have watched"), error=True)
+                    if on_title_route(page):  # the reader has left the title: the toast would show over another screen
+                        notify(_("Could not load what you have watched"), error=True)
             if latest_season["token"] is not token:
                 return
             can_mark = bool(item) and history_known
             date_range, _season_status_label, season_status_kind = season_run_fact(eps, _)
             if season_status_kind == "unaired":
                 season_status_text.value = f"{_('Unaired')} · {date_range}" if date_range else _("Unaired")
-                season_status_text.color = accents(page)["yellow"]
+                season_status_text.color = text_accent(page, "yellow")
                 season_status_text.style = halo_style(season_status_text.color)
                 season_status_text.visible = True
             else:
@@ -843,7 +915,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                     number_badge.bgcolor = (
                         ft.Colors.with_opacity(0.16, ft.Colors.PRIMARY) if w else ft.Colors.SURFACE_CONTAINER_HIGHEST
                     )
-                    number_badge.content.color = ft.Colors.PRIMARY if w else ft.Colors.ON_SURFACE_VARIANT
+                    number_badge.content.color = text_primary() if w else ft.Colors.ON_SURFACE_VARIANT
                     row_container.bgcolor = ft.Colors.with_opacity(0.05, ft.Colors.PRIMARY) if w else None
 
                 # Size reason: over the limits until BACKLOG B36 splits it.
@@ -866,7 +938,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                     if ep["season"] > 1:  # noqa: PLR1702 until BACKLOG B36 splits it
                         with ThreadPoolExecutor(max_workers=4) as pool:
                             futures = {
-                                s: pool.submit(api.tmdb_season, tmdb_id(), s, get_lang(page))
+                                s: pool.submit(api.catalog_season, title_id(), s, get_lang(page))
                                 for s in range(1, ep["season"])
                             }
                             for s, fut in futures.items():
@@ -1009,7 +1081,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                             apply_summary(holder["s"])
                             render()
                             push()
-                            if holder["s"].get("rating_cleared"):
+                            if holder["s"].get("rating_cleared") and on_title_route(page):
                                 notify(_("Rating removed"))
 
                         saving.run(
@@ -1053,6 +1125,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                         push()
                         apply_item_status(holder["s"])
                         render_mark_show()
+                        if not on_title_route(page):
+                            return  # the reader has left the title: the gap offer would open over another screen
                         if now_watched:
                             mark_earlier_gap()
                         else:
@@ -1103,7 +1177,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                         page,
                         _("Rate {name}").format(name=f"{ep['episode']}. {ep['name']}"),
                         clamp_rating((row_state["w"] or {}).get("rating")),
-                        save,
+                        on_save=save,
                     )
 
                 def do_rewatch(e):
@@ -1207,8 +1281,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                     ft.Text(
                         f"{_('Unaired')} · {format_air_date(ep['air_date'], _)}",
                         size=11,
-                        color=accents(page)["yellow"],
-                        style=halo_style(accents(page)["yellow"]),
+                        color=text_accent(page, "yellow"),
+                        style=halo_style(text_accent(page, "yellow")),
                         weight=ft.FontWeight.W_600,
                     )
                     if is_future_episode(ep.get("air_date"))
@@ -1327,7 +1401,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                 failed_seasons: list[int] = []
 
                 def do_mark():
-                    # One tmdb_season fetch + one bulk_episodes call per season,
+                    # One catalog_season fetch + one bulk_episodes call per season,
                     # in parallel — the seasons aren't cached anywhere except
                     # the one currently on screen, so every other season's
                     # episode list has to be fetched fresh to know what to mark.
@@ -1338,7 +1412,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                     # season still pending in iteration order).
                     with ThreadPoolExecutor(max_workers=4) as pool:
                         futures = {
-                            s["season"]: pool.submit(api.tmdb_season, tmdb_id(), s["season"], get_lang(page))
+                            s["season"]: pool.submit(api.catalog_season, title_id(), s["season"], get_lang(page))
                             for s in seasons_now
                         }
                         for season_num_, fut in futures.items():
@@ -1378,10 +1452,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                     reload_season()
                     if failed_seasons:
                         seasons_str = ", ".join(str(s) for s in sorted(failed_seasons))
-                        notify(
-                            _("Could not mark season(s) {seasons} — please try again").format(seasons=seasons_str),
-                            error=True,
-                        )
+                        notify(_season_failure_text(watched_value, _).format(seasons=seasons_str), error=True)
 
                 def on_mark_error(msg: str):
                     notify(msg, error=True)
@@ -1448,7 +1519,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
     # ---------- header + actions ----------
 
     def toggle_favorite(e):
-        patch_item({"is_favorite": not state["item"]["is_favorite"]})
+        patch_item({"is_favorite": not state["item"]["is_favorite"]}, busy_control=e.control)
 
     def open_poster_zoom(e):
         src = (state["item"] or state["catalog"]).get("poster_url") or state["details"].get("poster_url")
@@ -1511,8 +1582,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
 
         year = source.get("year") or details.get("year")
 
-        # not-yet-released badge: details.get("release_date") is TMDB's raw
-        # release/first-air date (film or show alike — see tmdb.py's
+        # not-yet-released badge: details.get("release_date") is the catalog's raw
+        # release/first-air date (film or show alike — see the backend's catalog details
         # _map_details), preferred over source's own release_date since it's
         # only ever populated for linked films (Title.release_date is
         # "film-only" per models.py, tv release timing lives in
@@ -1556,7 +1627,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                 year=year,
                 rating=share_rating,
                 rating_source=share_rating_source,
-                kind=_("Film") if media_type() == "film" else _("TV Show"),
+                kind=_(kind_label(media_type())),
                 extra_meta=facts,
                 show_ended=status_ended,
             ),
@@ -1564,7 +1635,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             own_rating=clamp_rating((state["item"] or {}).get("rating")),
         )
         add_to_list_button.on_click = lambda e: open_add_to_list_dialog(
-            page, api, notify, media_type(), tmdb_id(), canonical_title()
+            page, api, notify, media_type(), title_id(), canonical_title()
         )
         title_line = ft.Text(
             display_title() + (f" ({year})" if year else ""),
@@ -1637,7 +1708,8 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         # cards already do, rather than blending into the same dim color as
         # the season/episode-count facts around it.
         if status_ended is not None and facts:
-            status_color = theme_accents["red"] if status_ended else theme_accents["green"]
+            # the lifted text shade, so the span reads on the surface and its halo matches the colour
+            status_color = text_accent(page, "red") if status_ended else text_accent(page, "green")
             lead = " · ".join(facts[:-1])
             spans = []
             if lead:
@@ -1669,7 +1741,11 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             # count is context for this specific badge, so it rides as a
             # tooltip on it — a bare "N ratings" floating next to the row
             # had no visible link to which badge it was about.
-            renar_tip = _("{count} ratings").format(count=renar_count) if renar_count else None
+            renar_tip = (
+                _("1 rating" if renar_count == 1 else "{count} ratings").format(count=renar_count)
+                if renar_count
+                else None
+            )
             badge_pairs.append(("renar", renar_avg, renar_tip))
         if vote:
             badge_pairs.append(("tmdb", vote, None))
@@ -1677,6 +1753,14 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         scores_row.visible = bool(badge_pairs)
 
         # ---------- tracking: what the viewer has done with it ----------
+        def pick_status(e):
+            if getattr(e.control, "_renar_busy", False):
+                # a status save is on its way: the second pick is not sent, and the picker goes back to what is stored
+                e.control.value = state["item"]["status"]
+                page.update()
+                return
+            patch_item({"status": e.control.value}, busy_control=e.control)
+
         if item:
             status_dd = ft.Dropdown(
                 label=_("Status"),
@@ -1686,7 +1770,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                 options=[
                     ft.dropdown.Option(v, _(lbl)) for v, lbl in status_options(media_type(), show_status=show_status)
                 ],
-                on_select=lambda e: patch_item({"status": e.control.value}),
+                on_select=pick_status,
             )
 
             def rate_show(e):
@@ -1694,7 +1778,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                     page,
                     _("Rate {name}").format(name=display_title()),
                     clamp_rating(item.get("rating")),
-                    lambda v: patch_item({"rating": v}, needs_summary=True),
+                    on_save=lambda v: patch_item({"rating": v}, needs_summary=True),
                 )
 
             rw_count = state.get("rewatch_count") or 0
@@ -1790,7 +1874,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                     "title": canonical_title(),
                     "year": cat.get("year") or details.get("year"),
                     "poster_url": cat.get("poster_url") or details.get("poster_url"),
-                    "tmdb_id": cat.get("tmdb_id"),
+                    "title_id": cat.get("title_id"),
                     "url": cat.get("url"),
                     "status": status_dd.value,
                     "runtime_minutes": details.get("runtime_minutes"),
@@ -1890,17 +1974,18 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             cast_controls.append(cached["cast_row"])
             body.controls += cast_controls
         body.controls += [episodes_section] if episodes_section.controls else []
+        body.controls += [cached.setdefault("based_on", link_slot())]
         if cached["comments"] is None:
             cached["comments"] = build_comments(
                 page,
                 api,
                 notify,
                 media_type(),
-                tmdb_id(),
+                title_id(),
                 canonical_title(),
                 scroll_container=body,
                 poster_url=source.get("poster_url") or details.get("poster_url"),
-                kind=_("Film") if media_type() == "film" else _("TV Show"),
+                kind=_(kind_label(media_type())),
             )
         if cached["reviews"] is None:
             cached["reviews"] = build_reviews(
@@ -1908,11 +1993,11 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                 api,
                 notify,
                 media_type(),
-                tmdb_id(),
+                title_id(),
                 canonical_title(),
                 can_review=bool(state.get("can_review")),
                 poster_url=source.get("poster_url") or details.get("poster_url"),
-                kind=_("Film") if media_type() == "film" else _("TV Show"),
+                kind=_(kind_label(media_type())),
             )
         if cached["activity_tabs"] is None:
             # Comments and Reviews used to stack one under the other — two
@@ -1962,68 +2047,87 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
 
     # ---------- load ----------
 
+    # newest load wins: a reload, a relink or a start over the same page must not be painted over by an older
+    # load that answers late, so every load checks it is still the newest before it writes or paints
+    latest = {"token": None}
+
     # Size reason: over the limits until BACKLOG B36 splits it.
-    def load():  # noqa: C901, PLR0915 until BACKLOG B36 splits it
+    def load():  # noqa: C901, PLR0911, PLR0912, PLR0915 until BACKLOG B36 splits it
+        token = latest["token"] = object()
         try:
             if ctx.get("item_id"):
-                state["item"] = api.get_media(ctx["item_id"])
-            elif state["catalog"].get("tmdb_id"):
-                state["item"] = api.get_media_by_tmdb(media_type(), state["catalog"]["tmdb_id"])
+                item = api.get_media(ctx["item_id"])
+            elif state["catalog"].get("title_id"):
+                item = api.get_media_by_title(state["catalog"]["title_id"])
+            else:
+                item = state["item"]
         except ApiError as err:
-            if handle_401(page, api, err):
+            if handle_401(page, api, err) or latest["token"] is not token:
                 return
-            body.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
+            body.controls = [failure_with_retry(page, api_error_message(err, _), reload)]
             page.update()
             return
         except Exception:
             log_api_failure(_log, "could not load title source")
-            body.controls = [ft.Text(_("Could not load this title"), color=ft.Colors.ERROR)]
+            if latest["token"] is not token:
+                return
+            body.controls = [failure_with_retry(page, _("Could not load this title"), reload)]
             page.update()
             return
+        if latest["token"] is not token:
+            return
+        state["item"] = item
 
         # details, credits and ratings are independent — fetch them at once so
         # the spinner shows for one round-trip, not three. A manually-entered
-        # item with no tmdb_id has neither and falls back to the catalog/item
+        # item with no title_id has neither and falls back to the catalog/item
         # fields already in `source` (see build()).
         fetches = {
-            "ratings": lambda: api.title_ratings(media_type(), tmdb_id(), canonical_title()),
+            "ratings": lambda: api.title_ratings(media_type(), title_id(), canonical_title()),
             "can_review": lambda: api.me().get("can_review", False),
             "film_watch": lambda: film_watch_date(api, state["item"]),
         }
-        if media_type() in ("film", "tv_show") and tmdb_id():
-            fetches["details"] = lambda: api.tmdb_details(media_type(), tmdb_id(), language=get_lang(page))
-            fetches["credits"] = lambda: api.tmdb_credits(media_type(), tmdb_id())
-        failed: set[str] = set()
-        with ThreadPoolExecutor(max_workers=len(fetches)) as pool:  # noqa: PLR1702 until BACKLOG B36 splits it
-            futures = {key: pool.submit(fn) for key, fn in fetches.items()}
-            for key, future in futures.items():
-                try:
-                    state[key] = future.result()
-                except Exception as err:
-                    log_api_failure(_log, "could not load %s", key)
-                    if isinstance(err, ApiError) and handle_401(page, api, err):
-                        return
-                    state[key] = {}
-                    failed.add(key)
+        if media_type() in ("film", "tv_show") and title_id():
+            fetches["details"] = _unless_not_in_catalog(
+                lambda: api.catalog_details(title_id(), language=get_lang(page))
+            )
+            fetches["credits"] = _unless_not_in_catalog(lambda: api.catalog_credits(title_id()))
+        fetched = _run_fetches(page, api, fetches)
+        if fetched is None or latest["token"] is not token:
+            return
+        results, failed = fetched
+        state.update(results)
         state["details_failed"] = "details" in failed
+        state["not_in_catalog"] = "details" in results and state["details"] is None
+        for key in ("details", "credits"):
+            state[key] = state[key] or {}
 
         # for tracked shows with seasons, load_season (via build_episodes)
         # fetches the watched list and applies the summary itself — a separate
         # refresh_summary would fetch the exact same data twice
         will_load_season = bool(
-            state["item"] and media_type() == "tv_show" and tmdb_id() and state["details"].get("seasons")
+            state["item"] and media_type() == "tv_show" and title_id() and state["details"].get("seasons")
         )
+        if latest["token"] is not token:
+            return
         if not will_load_season:
             refresh_summary()
+        if latest["token"] is not token:
+            return
         build_episodes(initial=True)
+        if latest["token"] is not token:
+            return
         build()
+        if media_type() in ("film", "tv_show") and title_id():
+            page.run_thread(lambda: fill_based_on(page, api, title_id(), slot=cached["based_on"]))
 
     def reload(e=None):
         body.controls = [loading_row(page)]
         page.update()
         page.run_thread(load)
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/title",
         appbar=ft.AppBar(
             leading=back_button(page, back_route),

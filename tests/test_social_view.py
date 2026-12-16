@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/12/07 16:22:47.559818
+Revised: 2026/12/14 19:28:41.695372
 
 Tests for views/social/social_view.py.
 """
@@ -34,6 +34,7 @@ def fake_page() -> FakePage:
     page.run_task = run_now
     page.navigate = lambda route: None
     page.push_route = AsyncMock()
+    page.route = "/social"
     page.views = []
     page.height = 850
     page.width = 480
@@ -484,3 +485,15 @@ def test_a_name_color_that_could_vanish_gets_its_halo():
     name = card.content.title.controls[0]
     assert name.value == "ana"
     assert name.style.shadow
+
+
+class TestFailedRefreshWithACachedFeed:
+    def test_the_failure_is_said_once_and_the_cached_feed_stays(self, monkeypatch):
+        import views.social.social_view as social_view_mod
+
+        notify = MagicMock()
+        monkeypatch.setattr(social_view_mod, "make_notifier", lambda page: notify)
+        api = make_api(feed=ApiError(503, "down"))
+        api.cache_get.return_value = [MINIMAL_ENTRY]
+        build_view(api)
+        assert [call.kwargs for call in notify.call_args_list] == [{"error": True}]

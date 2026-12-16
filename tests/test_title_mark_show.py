@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/11/29 16:25:50.347022
+Revised: 2026/12/14 00:16:36.427133
 
 The whole-show button on a title's season view follows the show's counters as
 they change: marking the last episode of a show turns it into "Unmark whole
@@ -13,7 +13,7 @@ the season loaded with.
 import flet as ft
 from test_title_view import _all_controls, _body, fake_page, make_api, make_show_details, make_show_item
 
-from views.title.title_view import title_view
+from views.title.title_view import _season_failure_text, title_view
 
 
 def _mark_show_button(view) -> ft.IconButton:
@@ -27,15 +27,15 @@ def _mark_show_button(view) -> ft.IconButton:
 def test_marking_the_last_episode_turns_the_whole_show_button_into_unmark():
     page = fake_page({"item_id": 43, "back": "/library"})
     api = make_api()
-    item = make_show_item(id=43, tmdb_id=202, total_episodes=1, episodes_watched=0)
+    item = make_show_item(id=43, title_id=202, total_episodes=1, episodes_watched=0)
     api.get_media.return_value = item
     api.update_media.return_value = item
-    api.tmdb_details.return_value = make_show_details(
+    api.catalog_details.return_value = make_show_details(
         seasons=[{"season": 1, "name": "Season 1", "episode_count": 1}],
         total_episodes=1,
         total_seasons=1,
     )
-    api.tmdb_season.return_value = [
+    api.catalog_season.return_value = [
         {
             "season": 1,
             "episode": 1,
@@ -58,3 +58,12 @@ def test_marking_the_last_episode_turns_the_whole_show_button_into_unmark():
 
     assert before.tooltip == "Unmark whole show as watched"
     assert before.icon_color == ft.Colors.PRIMARY
+
+
+class TestSeasonFailureNotice:
+    def test_marking_and_unmarking_each_name_their_own_action(self):
+        def identity(text: str) -> str:
+            return text
+
+        assert _season_failure_text(True, identity) == "Could not mark season(s) {seasons} — please try again"
+        assert _season_failure_text(False, identity) == "Could not unmark season(s) {seasons} — please try again"

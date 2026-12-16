@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 01:00:00.000000
-Revised: 2026/12/01 11:00:37.360756
+Revised: 2026/12/11 14:14:25.164107
 
 Parameter objects for the API client's calls that took too many arguments or flags. Each field is one request value;
 the client turns them into the same payloads it always sent.
@@ -127,11 +127,11 @@ class BulkEpisodes:
 
 @dataclass(frozen=True)
 class ThreadRef:
-    """The discussion a comment or review belongs to: a title by its `tmdb_id` (or by `title` when it has none), and
+    """The discussion a comment or review belongs to: a title by its `title_id` (or by `title` when it has none), and
     for an episode thread its `season` and `episode`."""
 
     media_type: str
-    tmdb_id: int | None
+    title_id: int | None
     title: str
     season: int | None = None
     episode: int | None = None

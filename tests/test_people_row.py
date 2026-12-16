@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/08/28 16:45:50.045077
+Revised: 2026/12/13 22:50:30.542467
 
 Unit tests for views/title/people_row.py — covers build_people_row:
 person with no profile photo (CircleAvatar fallback), person with a profile
@@ -109,4 +109,18 @@ class TestPeopleRowCharacter:
         api = make_api(poster_src_result=None)
         result = build_people_row([], api)
         assert isinstance(result, ft.Container)
+        assert result.content.controls == []
+
+
+class TestPeopleRowWithoutAName:
+    def test_a_person_without_a_name_is_skipped_instead_of_failing_the_row(self):
+        api = make_api(poster_src_result=None)
+        result = build_people_row([make_person(name=None), make_person(name="Dana")], api)
+        cards = result.content.controls
+        assert len(cards) == 1
+        assert cards[0].controls[1].value == "Dana"
+
+    def test_a_person_with_an_empty_name_is_skipped(self):
+        api = make_api(poster_src_result=None)
+        result = build_people_row([make_person(name="")], api)
         assert result.content.controls == []

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 20:30:00.000000
-Revised: 2026/12/07 16:22:46.281957
+Revised: 2026/12/14 18:41:26.439593
 
 Unit tests for the own-comment "more" menu in views/title/comments_widget.py
 — covers the rework from a single-item PopupMenuButton into a direct delete
@@ -215,9 +215,9 @@ class TestDeleteAction:
 
     def test_failed_delete_notifies_the_error_instead_of_reloading(self):
         section, api, notify = build(make_comment(mine=True, id=42))
-        api.delete_comment.side_effect = ApiError(500, "boom")
+        api.delete_comment.side_effect = ApiError(500, "The server is busy, please try again")
         _tap_delete(section).actions[1].on_click(None)
-        notify.assert_called_once_with("boom", error=True)
+        notify.assert_called_once_with("The server is busy, please try again", error=True)
         assert api.comments.call_count == 1  # no reload after a failed delete
 
 
@@ -317,7 +317,7 @@ class TestReportToggle:
         section, api, notify = build(make_comment(mine=False, id=5, reported_by_me=False))
         api.report_comment.side_effect = ApiError(404, "Not found")
         more_menu_of(section).items[0].on_click(None)
-        notify.assert_called_once_with("Not found", error=True)
+        notify.assert_called_once_with("That was deleted meanwhile.", error=True)
         assert more_menu_of(section).items[0].content.value == "Report"
 
 
@@ -368,7 +368,7 @@ class TestBlockAuthor:
         api.block_user.side_effect = ApiError(404, "User not found")
         social.menu_item(more_menu_of(section), "Block author").on_click(None)
         social.alert_dialogs(page)[0].actions[1].on_click(None)
-        assert social.snackbar_texts(page) == ["User not found"]
+        assert social.snackbar_texts(page) == ["That was deleted meanwhile."]
         assert api.comments.call_count == 1
         assert isinstance(more_menu_of(section), ft.PopupMenuButton)
 
@@ -478,7 +478,10 @@ class TestRerenderComments:
         api.comments.side_effect = RuntimeError("network error")
         section = build_comments(fake_page(), api, MagicMock(), "film", None, "Test")
         comments_col = section.controls[1].content
-        assert any(isinstance(c, ft.Text) for c in comments_col.controls)
+        (failure,) = comments_col.controls
+        assert isinstance(failure, ft.Column)
+        assert failure.controls[0].color == ft.Colors.ERROR
+        assert isinstance(failure.controls[1], ft.OutlinedButton)  # Try again
 
 
 class TestRefreshMyRating:
@@ -776,7 +779,7 @@ class TestARepaintKeepsWhatTheReaderOpened:
         section.controls[0].controls[0].value = "new"
         section.controls[0].controls[0].on_submit(None)
         assert self._body(section).controls[1].value == "still here"
-        notify.assert_called_once_with("Could not load comments", error=True)
+        notify.assert_called_once_with("Something went wrong", error=True)
 
     def test_an_expired_session_signs_out(self):
         section, api, _notify = build(make_comment(id=3))
@@ -798,3 +801,16 @@ def test_the_date_is_written_out():
     section = build(make_comment(created_at="2026-08-21T12:00:00+00:00"))[0]
     header = section.controls[1].content.controls[0].content.controls[1].controls[0]
     assert header.controls[-1].value == "21 Aug 2026"
+
+
+def test_a_season_on_a_film_comment_is_refused_in_words():
+    api = MagicMock(spec=ApiClient)
+    api.image_src.return_value = None
+    api.comments.return_value = []
+    api.post_comment.side_effect = ApiError(422, "a film or book thread has no season or episode")
+    notify = MagicMock()
+    section = build_comments(fake_page(), api, notify, "film", None, "Test")
+    field = section.controls[0].controls[0]
+    field.value = "Hello world"
+    field.on_submit(None)
+    notify.assert_called_once_with("Films and books have no seasons or episodes.", error=True)

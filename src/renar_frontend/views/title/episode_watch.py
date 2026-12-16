@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.756102
-Revised: 2026/12/07 17:22:57.138485
+Revised: 2026/12/14 01:22:57.653345
 
 The watch controls of one episode as they are drawn: the check that marks it watched, the rating and
 rewatch buttons beside it, and when and where it was watched under them. Shown only for a show in the user's library.
@@ -13,6 +13,7 @@ import flet as ft
 
 from i18n import tr
 from media_labels import format_air_date, is_future_episode
+from views.load_failure import failure_with_retry
 from views.single_action import SingleAction
 from views.title.episode_history import refresh_watch
 from views.title.episode_state import EpisodeSnapshot, ScreenPort
@@ -30,7 +31,7 @@ def watch_section(screen: ScreenPort, snap: EpisodeSnapshot) -> list:
     if not screen.show.item_id:
         return []
     if screen.state["history_failed"]:
-        return [_retry_row(screen)]
+        return [failure_with_retry(screen.page, tr(screen.page)("Could not load what you have watched"), screen.reload)]
     saving = SingleAction(screen.page, screen.api, lambda msg: screen.notify(msg, error=True))
     return [action_row(screen, snap, saving), *_date_line(screen, snap)]
 
@@ -62,14 +63,6 @@ def _date_line(screen: ScreenPort, snap: EpisodeSnapshot) -> list:
             saved,
         )
     return date_and_place(line, chip)
-
-
-def _retry_row(screen: ScreenPort) -> ft.Row:
-    _ = tr(screen.page)
-    return ft.Row([
-        ft.Text(_("Could not load what you have watched"), color=ft.Colors.ERROR, expand=True),
-        ft.IconButton(ft.Icons.REFRESH, tooltip=_("Try again"), on_click=lambda e: screen.reload(e)),
-    ])
 
 
 def action_row(screen: ScreenPort, snap: EpisodeSnapshot, saving: SingleAction) -> ft.Row:

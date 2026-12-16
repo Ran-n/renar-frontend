@@ -31,7 +31,7 @@
 <body>
 <main>
 <h1>Política de privacidad — Renar</h1>
-<p><em>Última actualización: 23 de noviembre de 2026</em></p>
+<p><em>Última actualización: 13 de diciembre de 2026</em></p>
 <p>Ambas versiones lingüísticas de este documento tienen el mismo valor; si difieren, se aplica la más favorable para ti.</p>
 <p class="lang-switch"><a href="/privacy/" hreflang="en" lang="en">Read in English</a></p>
 <h2>Quiénes somos</h2>
@@ -58,13 +58,23 @@ o más, y, si creas códigos de invitación, qué códigos creaste. De forma opc
 de perfil y una imagen de fondo que subas. Toda imagen subida se recodifica en nuestro
 servidor, lo que elimina los metadatos incrustados, como los datos de la cámara o la
 ubicación.</p>
-<p><strong>Datos de la biblioteca.</strong> Los títulos que sigues, su estado de visionado, tus valoraciones
+<p><strong>Autenticador.</strong> Si activas un autenticador (obligatorio en las cuentas con rol de
+moderador o administrador), guardamos su secreto cifrado (AES-256-GCM, con una clave
+guardada fuera de la base de datos), el intervalo del último código que usaste (para que el
+mismo código no pueda usarse dos veces) y tus diez códigos de recuperación solo como hashes,
+cada uno marcado en cuanto se usa. Desactivar el autenticador, o eliminar tu cuenta, los
+borra.</p>
+<p><strong>Datos de la biblioteca.</strong> Los títulos que sigues, su estado de visionado y cuándo cambió cada estado, tus valoraciones
 (incluidas las valoraciones por temporada y por episodio), notas, un enlace opcional que
 asocies a una entrada, favoritos, el progreso por episodio, y tu historial de visionados y
-de re-visionados con sus fechas. Si estableces un póster, un fondo o una imagen de episodio
+de re-visionados con sus fechas, el desfase horario (respecto a UTC) de tu dispositivo en ese momento y, si lo indicas, dónde lo viste (un servicio de streaming, un cine, una televisión, un disco, un archivo u otro). Si estableces un póster, un fondo o una imagen de episodio
 personalizados (una función premium), esa imagen también se almacena. También tus listas y
 las notificaciones dentro de la aplicación que creamos sobre nuevos episodios y estrenos de
 los títulos que sigues.</p>
+<p>En los libros: las páginas que has leído, el número de páginas de tu ejemplar si lo indicas,
+qué edición tienes (si la eliges, escribes o escaneas su ISBN, o la deducimos nosotros) y tus
+relecturas. Los datos de una edición (ISBN, editorial, año, idioma, número de páginas) vienen
+de Open Library y los comparten todos los que tienen esa edición.</p>
 <p><strong>Importaciones.</strong> Si importas una exportación de TV Time o de Renar, leemos el archivo para
 crear tus entradas de biblioteca, listas y comentarios, y no conservamos el archivo en sí.
 Para hacer coincidir los títulos, enviamos a TMDB y TheTVDB los nombres o identificadores de
@@ -102,6 +112,9 @@ vendemos tus datos a nadie.</p>
 guarda en tu dispositivo tu token de inicio de sesión y algunos ajustes para que sigas con la
 sesión iniciada; esto es estrictamente necesario para el servicio que solicitaste. Cloudflare
 puede establecer cookies de seguridad estrictamente necesarias.</p>
+<p><strong>Cámara.</strong> En Android, la aplicación puede usar tu cámara para escanear el código de barras
+de un libro, solo cuando se lo pides. El código se lee en tu teléfono: no se guarda ni se
+envía ninguna foto, solo el ISBN leído, que luego se busca como uno escrito.</p>
 <h2>Por qué tratamos estos datos y con qué base jurídica</h2>
 <ul>
 <li><strong>Para prestar el servicio</strong> (tu cuenta, la confirmación del correo electrónico, la biblioteca, las listas, las funciones sociales, las importaciones, las exportaciones, las notificaciones, las funciones premium y las preferencias): es necesario para ejecutar el contrato que tenemos contigo (artículo 6, apartado 1, letra b), del RGPD).</li>
@@ -132,16 +145,25 @@ tratamiento independiente.</p>
 personas usuarias». <strong>Los tribunales y las autoridades</strong> reciben datos solo cuando la ley nos
 obliga a compartirlos. No vendemos tus datos ni los compartimos con nadie más.</p>
 <h2>Servicios de terceros que usamos para obtener metadatos de contenido</h2>
-<p>Para mostrar pósteres, títulos, listas de episodios y otros metadatos de las películas y series
-que sigues, nuestro servidor consulta:</p>
+<p>Para mostrar pósteres, títulos, listas de episodios y otros metadatos de las películas, series y
+libros que sigues, nuestro servidor consulta:</p>
 <ul>
 <li><strong>The Movie Database (TMDB)</strong></li>
 <li><strong>TheTVDB</strong>: se usa solo como alternativa para identificar títulos que TMDB no puede hacer coincidir, sobre todo durante las importaciones de TV Time</li>
+<li><strong>Open Library</strong> (del Internet Archive): para los libros, el texto que escribes al buscar un libro, el ISBN que escribes o escaneas y los identificadores de los libros, ediciones y portadas que abres</li>
+<li><strong>Wikidata</strong> (de la Fundación Wikimedia): para saber qué películas y series se basan en qué libros, solo con los identificadores de esos títulos</li>
 </ul>
 <p>Estas consultas se hacen por título o identificador, no por tu información personal de la cuenta:
 no enviamos tu correo electrónico, tu nombre de usuario ni tu contraseña a estos servicios, y las
 imágenes las descarga nuestro servidor, de modo que tu dispositivo no contacta con ellos. Las
 políticas de privacidad de estos servicios rigen cómo tratan las peticiones que les enviamos.</p>
+<p><strong>Comprobación de actualizaciones desde tu dispositivo.</strong> La aplicación de escritorio
+(Windows, Linux y macOS) comprueba si hay una versión más reciente preguntando directamente a
+GitHub (api.github.com) y GitLab (gitlab.com), no a nuestro servidor, y descarga de ahí la
+actualización. Esas peticiones llevan tu dirección IP y la versión de la aplicación (como
+<code>User-Agent: Renar/&lt;versión&gt;</code>), nunca los datos de tu cuenta. La aplicación de Android
+pregunta a nuestro servidor. Las políticas de privacidad de GitHub y GitLab rigen esas
+peticiones.</p>
 <h2>Cuánto tiempo los conservamos</h2>
 <ul>
 <li><strong>Cuenta, biblioteca, contenido social y preferencias:</strong> mientras exista tu cuenta. Al eliminar tu cuenta (en la aplicación, en nuestra página web de eliminación de cuentas o mediante una solicitud a <a href="mailto:privacy@renar.app">privacy@renar.app</a>) se inicia un período de gracia de 30 días, durante el cual tu cuenta permanece activa y visible para los demás, y volver a iniciar sesión cancela la eliminación. Después, eliminamos tu registro de usuario y todas las entradas de biblioteca, el historial de visionado, las valoraciones, las reseñas, los comentarios (con las respuestas que haya bajo ellos), las listas, los seguimientos, los bloqueos, las denuncias hechas por ti o sobre ti, las notificaciones, los registros de inicio de sesión y de uso, las imágenes y las preferencias.</li>

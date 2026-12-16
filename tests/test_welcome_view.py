@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:03:13.966228
-Revised: 2026/12/02 23:02:43.434212
+Revised: 2026/12/13 23:31:09.930972
 
 Tests for views/auth/welcome_view.py: the pixel-to-Alignment-fraction
 conversion and the full onboarding tour (view construction, per-step
@@ -326,7 +326,7 @@ class TestWelcomeViewNavigation:
             next_btn.on_click(None)
         assert any(r in navigated for r in ["/home", "/library"])
 
-    def test_a_failed_save_is_logged_at_warning_and_the_tour_still_leaves(self, monkeypatch, caplog):
+    def test_a_failed_save_is_logged_once_by_the_error_handler_and_the_tour_still_leaves(self, monkeypatch, caplog):
         navigated = []
         monkeypatch.setattr("views.auth.welcome_view.navigate_safe", lambda page, route: navigated.append(route))
         api = make_api()
@@ -336,10 +336,10 @@ class TestWelcomeViewNavigation:
         for _ in range(7):
             next_btn.on_click(None)
         assert navigated == ["/home"]
-        warnings = [r for r in caplog.records if r.levelno == logging.WARNING and "has_seen_welcome" in r.getMessage()]
-        assert len(warnings) == 1
-        assert "could not save has_seen_welcome" in warnings[0].getMessage()
-        assert "leaving the tour anyway" in warnings[0].getMessage()
+        # api_error_message logs the failure (once, at error level for an unknown one); the welcome screen adds none
+        errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+        assert [r.name for r in errors] == ["views.ui"]
+        assert not [r for r in caplog.records if r.name == "views.auth.welcome_view" and r.levelno >= logging.WARNING]
 
     def test_a_successful_save_logs_no_warning(self, monkeypatch, caplog):
         monkeypatch.setattr("views.auth.welcome_view.navigate_safe", lambda page, route: None)

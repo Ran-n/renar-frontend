@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 17:01:47.841369
-Revised: 2026/12/09 00:54:18.926845
+Revised: 2026/12/14 18:22:04.238679
 
 AbuseGuardMiddleware for the frontend's web server: a scaled-down mirror of
 renar-backend's guard (honeypots + flood/soft-limit throttling), plus
@@ -203,7 +203,7 @@ def test_preloads_shared_bans_on_startup(monkeypatch):
     monkeypatch.setattr(anti_abuse, "_backend_request", lambda *a, **kw: FakeResponse())
 
     app = FastAPI()
-    app.add_middleware(AbuseGuardMiddleware)
+    app.add_middleware(AbuseGuardMiddleware, state=anti_abuse.load_shared_state())
 
     @app.get("/")
     def home():
@@ -225,7 +225,7 @@ def test_preloads_active_temp_bans_on_startup(monkeypatch):
     monkeypatch.setattr(anti_abuse, "_backend_request", lambda *a, **kw: FakeResponse())
 
     app = FastAPI()
-    app.add_middleware(AbuseGuardMiddleware)
+    app.add_middleware(AbuseGuardMiddleware, state=anti_abuse.load_shared_state())
 
     @app.get("/")
     def home():
@@ -431,3 +431,29 @@ def test_a_valid_ip_address_is_still_shared(monkeypatch, ip):
     monkeypatch.setattr(anti_abuse, "_backend_request", _post_recorder(calls))
     anti_abuse._report_permaban(ip, "honeypot")
     assert len(calls) == 1 and calls[0][1]["json"]["ip"] == ip
+
+
+@pytest.mark.parametrize("value", [None, "", "   "])
+def test_an_unset_or_blank_guard_switch_is_on(monkeypatch, value):
+    name = "RENAR_TEST_GUARD_SWITCH"
+    if value is None:
+        monkeypatch.delenv(name, raising=False)
+    else:
+        monkeypatch.setenv(name, value)
+    assert anti_abuse._env_switch_on(name) is True
+
+
+@pytest.mark.parametrize(
+    ("value", "on"), [("1", True), ("yes", True), ("off", False), ("0", False), ("No", False), ("false", False)]
+)
+def test_a_set_guard_switch_is_off_only_for_a_false_word(monkeypatch, value, on):
+    monkeypatch.setenv("RENAR_TEST_GUARD_SWITCH", value)
+    assert anti_abuse._env_switch_on("RENAR_TEST_GUARD_SWITCH") is on
+
+
+@pytest.mark.parametrize("value", ["ture", "enabled", "disabled"])
+def test_a_guard_switch_typo_keeps_it_on_with_a_warning(monkeypatch, caplog, value):
+    monkeypatch.setenv("RENAR_TEST_GUARD_SWITCH", value)
+    with caplog.at_level("WARNING", logger="anti_abuse"):
+        assert anti_abuse._env_switch_on("RENAR_TEST_GUARD_SWITCH") is True
+    assert "keeping it on" in caplog.text

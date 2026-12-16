@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/12/07 17:22:54.963210
+Revised: 2026/12/13 23:13:45.225994
 
 App themes. Gruvbox dark is the default.
 """
@@ -11,6 +11,7 @@ App themes. Gruvbox dark is the default.
 import json
 import logging
 import os
+import re
 from concurrent.futures import Future, ThreadPoolExecutor
 from enum import Enum
 
@@ -233,6 +234,14 @@ GRUVBOX_MEDIUM = {
 }
 
 
+# Text-only shades, each at WCAG 4.5:1 on every surface its text sits on. Each keeps its base colour's hue; only the
+# lightness moves. on_surface_variant and on_primary are text-only ColorScheme roles; primary and error are fills too,
+# so their text shade lives in the theme's "text" entry (read by branding.text_colors) and the fill keeps the base.
+GRUVBOX_DARK_TEXT = {"fg_dim": "#aea08c", "error": "#fc7b6c"}
+GRUVBOX_HARD_TEXT = {"error": "#fb5845"}
+GRUVBOX_LIGHT_TEXT = {"fg_dim": "#6a5f56", "on_primary": "#211b02", "primary": "#86570f", "yellow": "#86570f"}
+
+
 def _gruvbox_dark_theme(surfaces: dict[str, str]) -> ft.Theme:
     bg0 = surfaces["bg0"]
     return ft.Theme(
@@ -248,7 +257,7 @@ def _gruvbox_dark_theme(surfaces: dict[str, str]) -> ft.Theme:
             surface=bg0,
             on_surface=GRUVBOX["fg"],
             surface_container_highest=surfaces["bg1"],
-            on_surface_variant=GRUVBOX["fg_dim"],
+            on_surface_variant=GRUVBOX_DARK_TEXT["fg_dim"],
             error=GRUVBOX["red"],
             outline=surfaces["outline"],
         ),
@@ -282,6 +291,7 @@ THEMES: dict[str, dict] = {
         "bgcolor": GRUVBOX_MEDIUM["bg0"],
         "premium": False,
         "accents": {k: GRUVBOX[k] for k in ACCENT_KEYS},
+        "text": {"error": GRUVBOX_DARK_TEXT["error"]},
         "theme": _gruvbox_dark_theme(GRUVBOX_MEDIUM),
     },
     "gruvbox_hard": {
@@ -290,6 +300,7 @@ THEMES: dict[str, dict] = {
         "bgcolor": GRUVBOX_HARD["bg0"],
         "premium": True,
         "accents": {k: GRUVBOX[k] for k in ACCENT_KEYS},
+        "text": {"error": GRUVBOX_HARD_TEXT["error"]},
         "theme": _gruvbox_dark_theme(GRUVBOX_HARD),
     },
     "gruvbox_light": {
@@ -298,11 +309,12 @@ THEMES: dict[str, dict] = {
         "bgcolor": GRUVBOX_LIGHT["bg0"],
         "premium": True,
         "accents": {k: GRUVBOX_LIGHT[k] for k in ACCENT_KEYS},
+        "text": {"primary": GRUVBOX_LIGHT_TEXT["primary"], "yellow": GRUVBOX_LIGHT_TEXT["yellow"]},
         "theme": ft.Theme(
             color_scheme_seed=GRUVBOX_LIGHT["yellow"],
             color_scheme=ft.ColorScheme(
                 primary=GRUVBOX_LIGHT["yellow"],
-                on_primary=GRUVBOX_LIGHT["bg0"],
+                on_primary=GRUVBOX_LIGHT_TEXT["on_primary"],
                 primary_container=GRUVBOX_LIGHT["bg2"],
                 on_primary_container=GRUVBOX_LIGHT["dark"],
                 secondary=GRUVBOX_LIGHT["orange"],
@@ -311,7 +323,7 @@ THEMES: dict[str, dict] = {
                 surface=GRUVBOX_LIGHT["bg0"],
                 on_surface=GRUVBOX_LIGHT["fg"],
                 surface_container_highest=GRUVBOX_LIGHT["bg1"],
-                on_surface_variant=GRUVBOX_LIGHT["fg_dim"],
+                on_surface_variant=GRUVBOX_LIGHT_TEXT["fg_dim"],
                 error=GRUVBOX_LIGHT["red"],
                 outline=GRUVBOX_LIGHT["bg2"],
             ),
@@ -350,6 +362,7 @@ THEMES: dict[str, dict] = {
             "purple": ft.Colors.PURPLE_600,
             "aqua": ft.Colors.TEAL_700,
         },
+        "text": {"yellow": "#965400"},
     },
     "nord": {
         "label": "Nord",
@@ -374,6 +387,7 @@ THEMES: dict[str, dict] = {
         "premium": True,
         "theme": ft.Theme(color_scheme_seed=SOLARIZED["blue"]),
         "accents": {k: SOLARIZED[k] for k in ACCENT_KEYS},
+        "text": {"yellow": "#7f6000"},
     },
     "solarized_dark": {
         "label": "Solarized dark",
@@ -382,6 +396,7 @@ THEMES: dict[str, dict] = {
         "premium": True,
         "theme": ft.Theme(color_scheme_seed=SOLARIZED_DARK["blue"]),
         "accents": {k: SOLARIZED_DARK[k] for k in ACCENT_KEYS},
+        "text": {"yellow": "#c69600"},
     },
     "catppuccin": {
         "label": "Catppuccin mocha",
@@ -422,6 +437,7 @@ THEMES: dict[str, dict] = {
         "premium": True,
         "theme": ft.Theme(color_scheme_seed=EVERFOREST_LIGHT["green"]),
         "accents": {k: EVERFOREST_LIGHT[k] for k in ACCENT_KEYS},
+        "text": {"yellow": "#835e00"},
     },
     "catppuccin_latte": {
         "label": "Catppuccin latte",
@@ -430,6 +446,7 @@ THEMES: dict[str, dict] = {
         "premium": True,
         "theme": ft.Theme(color_scheme_seed=CATPPUCCIN_LATTE["blue"]),
         "accents": {k: CATPPUCCIN_LATTE[k] for k in ACCENT_KEYS},
+        "text": {"yellow": "#8e5a12"},
     },
     "ayu_dark": {
         "label": "Ayu dark",
@@ -446,6 +463,7 @@ THEMES: dict[str, dict] = {
         "premium": True,
         "theme": ft.Theme(color_scheme_seed=AYU_LIGHT["blue"]),
         "accents": {k: AYU_LIGHT[k] for k in ACCENT_KEYS},
+        "text": {"yellow": "#8e590a"},
     },
 }
 
@@ -511,11 +529,26 @@ def format_episode_label(style: str, season: int, episode: int, page: ft.Page) -
     return f"{season}×{episode:02d}"
 
 
+_HEX_COLOUR = re.compile(r"#?(?:[0-9a-fA-F]{3}){1,2}")
+
+
+def hex_channels(hex_color: str) -> tuple[int, int, int]:
+    """(r, g, b) in 0..255 of a #rgb or #rrggbb colour (the # optional). The one hex parser the theme code shares:
+    ValueError for anything else (a colour name, #rrggbbaa, an empty string, a non-string), so no caller reads a bad
+    colour as a number."""
+    if not isinstance(hex_color, str) or not _HEX_COLOUR.fullmatch(hex_color):
+        raise ValueError(f"not a hex colour: {hex_color!r}")
+    digits = hex_color.lstrip("#")
+    if len(digits) == 3:
+        digits = "".join(c * 2 for c in digits)
+    return int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16)
+
+
 def relative_luminance(hex_color: str) -> float:
-    """WCAG relative luminance (0 black .. 1 white) of an sRGB hex colour."""
+    """WCAG relative luminance (0 black .. 1 white) of an sRGB hex colour; ValueError if it is not one."""
     linear = []
-    for i in (0, 2, 4):
-        c = int(hex_color.lstrip("#")[i : i + 2], 16) / 255
+    for channel in hex_channels(hex_color):
+        c = channel / 255
         linear.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
     r, g, b = linear
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
@@ -544,13 +577,14 @@ def build_theme_from_palette(spec: dict) -> ft.Theme:
     ColorScheme alongside it only overrides the roles actually set (see
     _gruvbox_dark_theme above, which does exactly this and is this app's
     shipped default theme) — unset roles keep coming from the seed. Each
-    overridden role also gets a matching on_<role>/​<role>_container/
+    overridden role also gets a matching on_<role>/<role>_container/
     on_<role>_container computed here (not left to the seed's originals),
     since those need to contrast against the *override*, not the seed."""
     colors = spec.get("theme_colors") or {}
-    if not colors:
-        return ft.Theme(color_scheme_seed=spec["seed_color"], surfaces=SEED_SURFACES)
     light = spec["mode"] == "light"
+    fallback_bg = SPLASH_BG_LIGHT if light else SPLASH_BG_DARK  # a custom theme paints this (theme_background)
+    if not colors:
+        return paint_theme_canvas(ft.Theme(color_scheme_seed=spec["seed_color"], surfaces=SEED_SURFACES), fallback_bg)
     blend_toward = "#ffffff" if light else "#000000"
     scheme_kwargs = {}
     for role, value in colors.items():
@@ -559,9 +593,18 @@ def build_theme_from_palette(spec: dict) -> ft.Theme:
         scheme_kwargs[f"on_{role}"] = contrast_on(value)
         scheme_kwargs[f"{role}_container"] = container
         scheme_kwargs[f"on_{role}_container"] = contrast_on(container)
-    return ft.Theme(
+    theme = ft.Theme(
         color_scheme_seed=spec["seed_color"], color_scheme=ft.ColorScheme(**scheme_kwargs), surfaces=SEED_SURFACES
     )
+    return paint_theme_text(paint_theme_canvas(theme, fallback_bg), _custom_text_shades(spec))
+
+
+def _custom_text_shades(spec: dict) -> dict:
+    """The text-only shades of a custom theme's primary and error, for paint_theme_text: the user's own colour lifted to
+    4.5:1 on the app's surfaces, None where the user set no colour (Flutter then keeps its own)."""
+    from .text_colors import custom_text_shade  # text_colors imports this module, so the import waits for the call
+
+    return {role: custom_text_shade(spec, role, None) for role in ("primary", "error")}
 
 
 def get_theme(page: ft.Page) -> str:
@@ -588,10 +631,88 @@ def accents(page: ft.Page) -> dict[str, str]:
 # What the splash falls back to for a theme carrying no background of its
 # own (every seed-only built-in, every custom theme — see apply_custom_theme's
 # page.bgcolor = None). Material's own "no seed" defaults, kept identical to
-# launcher.py's _LOADING_PAGE_BG_LIGHT/DARK and pyproject.toml's
-# [tool.flet.splash] so all three loading layers agree on that common case.
+# launcher.py's _BOOT_BG_LIGHT/DARK (the boot screen's fallback). They are not
+# the Android system splash colours any more: those are pyproject.toml's
+# [tool.flet.splash] (Gruvbox page colours) and, from Android 13, each
+# theme's own style (TODO 60, branding/system_splash.py).
 SPLASH_BG_LIGHT = "#fffbfe"
 SPLASH_BG_DARK = "#141218"
+
+
+def paint_theme_canvas(theme: ft.Theme, bg: str) -> ft.Theme:
+    """Gives `theme` the background `bg` for the route behind each view. Flet's page transitions paint the theme's
+    canvas, and a theme with no canvas colour falls back to Material's default dark #121212 (Flet's neutral surfaces).
+    That was the blank frame between the splash and Home on a signed-in cold start in dark mode (item 60)."""
+    theme.canvas_color = bg
+    theme.scaffold_bgcolor = bg
+    return theme
+
+
+def paint_theme_text(theme: ft.Theme, text: dict) -> ft.Theme:
+    """Gives `theme`'s text-only shades to the widgets Flutter draws in ColorScheme.primary or error by itself: a
+    TextField's floating label, a TextButton's text (the language picker), a TextField's error line. Without this they
+    showed the amber fill on the light look at about 2.75:1 (item 41's follow-up). A theme with no shade keeps
+    Flutter's."""
+    if text.get("primary") or text.get("error"):
+        theme.input_decoration_theme = ft.InputDecorationTheme(
+            floating_label_style=ft.TextStyle(color=text["primary"]) if text.get("primary") else None,
+            error_style=ft.TextStyle(color=text["error"]) if text.get("error") else None,
+        )
+    if text.get("primary"):
+        theme.text_button_theme = ft.TextButtonTheme(style=ft.ButtonStyle(color=text["primary"]))
+    return theme
+
+
+def built_in_background(spec: dict) -> str:
+    return spec["bgcolor"] or (SPLASH_BG_LIGHT if spec["mode"] == ft.ThemeMode.LIGHT else SPLASH_BG_DARK)
+
+
+for _spec in THEMES.values():
+    paint_theme_canvas(_spec["theme"], built_in_background(_spec))
+    paint_theme_text(_spec["theme"], _spec.get("text", {}))
+
+
+def paint_theme_slots(page: ft.Page, theme: ft.Theme, bg: str) -> None:
+    """Puts `theme` in every slot Flutter can paint from: the light theme and the dark theme (the same object, so the
+    brightness the page is in never reads a different theme), and the page background. Every route that sets a theme
+    goes through here, so no slot can keep a stale or default value (item 60)."""
+    page.theme = theme
+    page.dark_theme = theme
+    page.bgcolor = bg
+
+
+def paint_provisional_theme(page: ft.Page, cached_splash: dict | None) -> None:
+    """Until load_saved_theme() picks the real theme, the first frames paint the background the boot screen showed. A
+    cached background of a built-in theme paints that theme; a cached background of a custom theme paints a neutral
+    theme with that background; no cache paints the signed-out look of the brightness (what the boot screen shows on a
+    first launch). Every slot carries it before the first view is pushed (item 60). The real theme then replaces it
+    with the same slots, so load_saved_theme() changes nothing a user sees."""
+    if page.theme is not None:
+        return
+    light = page.theme_mode == ft.ThemeMode.LIGHT
+    if cached_splash is None:
+        spec = THEMES[SIGNED_OUT_LIGHT_THEME if light else DEFAULT_THEME]
+        paint_theme_slots(page, spec["theme"], built_in_background(spec))
+        return
+    bg = cached_splash["bg"]
+    match = next((spec for spec in THEMES.values() if built_in_background(spec) == bg), None)
+    if match is not None:
+        paint_theme_slots(page, match["theme"], bg)
+    else:
+        paint_theme_slots(page, paint_theme_canvas(ft.Theme(), bg), bg)
+
+
+def paint_before_first_state(page: ft.Page, cached: dict | None) -> None:
+    """Paints the provisional theme before the first page state is sent (TODO 60). Flet's before_main hook calls it
+    while the client registers, after the client's platform and brightness are known, so the first route never paints
+    Flutter's own default theme. `cached` is the previous run's splash colours (None on web and on a first launch).
+    main() repeats the same mode choice, and paint_provisional_theme changes nothing once a theme is set."""
+    if cached is not None:
+        page.theme_mode = ft.ThemeMode.LIGHT if cached["light"] else ft.ThemeMode.DARK
+    else:
+        page.theme_mode = ft.ThemeMode.LIGHT if page.platform_brightness == ft.Brightness.LIGHT else ft.ThemeMode.DARK
+    paint_provisional_theme(page, cached)
+
 
 _SPLASH_CACHE_NAME = ".splash_colors.json"
 
@@ -641,14 +762,22 @@ def cache_splash_colors(page: ft.Page) -> Future | None:
     if page.web:
         return None
     bg, accent = splash_colors(page)
-    if not (isinstance(bg, str) and bg.startswith("#")) or not (isinstance(accent, str) and accent.startswith("#")):
-        # ft.Colors enums are str subclasses but their values ("amber400",
-        # "primary", …) are not hex literals — Dart can't paint them.
-        # Only cache when both sides are proper hex colors; the file of the
-        # previous theme goes, or the next start would paint that one.
+    light = page.theme_mode == ft.ThemeMode.LIGHT
+    if not (isinstance(bg, str) and bg.startswith("#")):
+        # ft.Colors enums are str subclasses but their values are not hex literals, and Dart can't paint them. The
+        # file of the previous theme goes, or the next start would paint that one.
         return _splash_writer.submit(_delete_splash_cache, _splash_cache_path())
-    payload = {"bg": bg, "accent": accent, "light": page.theme_mode == ft.ThemeMode.LIGHT}
+    if not (isinstance(accent, str) and accent.startswith("#")):
+        # A named accent (Midnight's, or a Material colour) has no hex for Dart: the boot screen and the splash both
+        # paint the neutral grey for it. Caching without it made Midnight's next cold start paint the signed-out look.
+        accent = _NEUTRAL_ACCENT_LIGHT if light else _NEUTRAL_ACCENT_DARK
+    payload = {"bg": bg, "accent": accent, "light": light}
     return _splash_writer.submit(_write_splash_cache, _splash_cache_path(), payload)
+
+
+# The neutral accent of the boot screen (boot_screen.dart's fallback for a theme with no hex accent), by brightness.
+_NEUTRAL_ACCENT_LIGHT = "#757575"
+_NEUTRAL_ACCENT_DARK = "#bdbdbd"
 
 
 def _write_splash_cache(path: str, payload: dict) -> None:
@@ -692,10 +821,10 @@ def cached_splash_colors() -> dict | None:
 
 
 def _shift(hex_color: str, toward: str, amount: float) -> str:
-    """Blend `hex_color` toward `toward` by `amount` (0-1)."""
-    a = hex_color.lstrip("#")
-    b = toward.lstrip("#")
-    r, g, bl = (int(a[i : i + 2], 16) + (int(b[i : i + 2], 16) - int(a[i : i + 2], 16)) * amount for i in (0, 2, 4))
+    """Blend `hex_color` toward `toward` by `amount` (0-1). ValueError if either colour is not hex."""
+    r, g, bl = (
+        start + (end - start) * amount for start, end in zip(hex_channels(hex_color), hex_channels(toward), strict=True)
+    )
     return f"#{round(r):02x}{round(g):02x}{round(bl):02x}"
 
 
@@ -758,13 +887,15 @@ def show_theme(page: ft.Page, name: str) -> None:
     """Put built-in theme `name` on screen without saving it — the part of
     apply_theme() that needs no await, so a sync route handler can use it
     (see match_signed_out_theme)."""
+    from .text_follow import follow_text_shades, snapshot_text
+
+    before_text = snapshot_text(page)  # the text shades the open screens were drawn with
     spec = THEMES.get(name) or THEMES[DEFAULT_THEME]
     resolved_name = name if name in THEMES else DEFAULT_THEME
     page._renar_theme = resolved_name
     page._renar_custom_theme = None  # a built-in theme is mutually exclusive with a custom one
-    page.theme = spec["theme"]
     page.theme_mode = spec["mode"]
-    page.bgcolor = spec["bgcolor"]
+    paint_theme_slots(page, spec["theme"], theme_background(page))
     from . import sync_logo_theme
 
     sync_logo_theme(page)
@@ -784,12 +915,17 @@ def show_theme(page: ft.Page, name: str) -> None:
     # goes out with the page's own first render regardless.
     if page.window.parent is not None:
         page.window.update()
+    follow_text_shades(page, before_text)
     # Unconditional, not gated on `save`: this cache is what the *next* cold
     # start paints its splash with before it can await anything, so it has to
     # track the theme actually on screen — including the save=False apply
     # load_saved_theme() does at startup, which is the only one a user who
     # never changes theme again would ever get.
     cache_splash_colors(page)
+    # The Android system splash (TODO 60): Android 13+ paints this theme's own style from the next cold start.
+    from .system_splash import builtin_style_name, show_splash_style
+
+    show_splash_style(page, builtin_style_name(resolved_name))
 
 
 # Signed-out screens (sign in, register, confirm e-mail) on a device where
@@ -800,17 +936,6 @@ def show_theme(page: ft.Page, name: str) -> None:
 # comes back. A theme someone did pick on this device always wins.
 SIGNED_OUT_LIGHT_THEME = "gruvbox_light"
 
-# The surface Flutter paints behind a signed-out screen that has no background of its own: the tonal surface the Gruvbox
-# seed gives each look (measured on a cold start). Pinned so a switch can paint the same colour: page.bgcolor only
-# reaches the view that is on screen, so a view that was on screen at the switch would keep the old look.
-_SIGNED_OUT_TONAL = {ft.ThemeMode.DARK: "#17130b", ft.ThemeMode.LIGHT: "#fff8f4"}
-_SIGNED_OUT_THEMES = ("gruvbox", SIGNED_OUT_LIGHT_THEME)
-
-
-def signed_out_tonal(is_light: bool) -> str:
-    """The signed-out surface of a light or dark look (the boot screen paints it too, see boot_look.py)."""
-    return _SIGNED_OUT_TONAL[ft.ThemeMode.LIGHT if is_light else ft.ThemeMode.DARK]
-
 
 def is_light_theme(page: ft.Page) -> bool:
     """The active theme's brightness: a light theme, or the system's light mode when the theme follows it."""
@@ -819,21 +944,23 @@ def is_light_theme(page: ft.Page) -> bool:
     return page.theme_mode == ft.ThemeMode.LIGHT
 
 
-def signed_out_background(page: ft.Page) -> str | None:
-    """Background of a signed-out screen (sign in, create account, confirm e-mail) on `page`: the tonal surface for the
-    Gruvbox look shown. None for any other theme, which keeps the background it always had."""
-    if get_custom_theme(page) is not None or get_theme(page) not in _SIGNED_OUT_THEMES:
-        return None
-    return _SIGNED_OUT_TONAL[ft.ThemeMode.LIGHT if is_light_theme(page) else ft.ThemeMode.DARK]
+def theme_background(page: ft.Page) -> str:
+    """The background every screen paints on `page`: the active theme's own `bgcolor`, or for a theme without one (the
+    seed-only built-ins and every custom theme) the splash fallback of its brightness. The boot screen paints the same
+    colours (launcher._theme_splash_table), so a cold start keeps one background from boot to the first screen."""
+    custom = get_custom_theme(page)
+    spec_bg = None if custom is not None else (THEMES.get(get_theme(page)) or THEMES[DEFAULT_THEME])["bgcolor"]
+    return spec_bg or (SPLASH_BG_LIGHT if is_light_theme(page) else SPLASH_BG_DARK)
 
 
-def signed_out_view(page: ft.Page, **kwargs) -> ft.View:
-    """An ft.View for a signed-out screen: painted with `signed_out_background` and kept in step with the look on a
-    switch, without rebuilding the screen (so nothing typed is lost)."""
+def themed_view(page: ft.Page, **kwargs) -> ft.View:
+    """An ft.View painted with `theme_background` and kept in step with the theme on a switch, without rebuilding the
+    screen (so nothing typed is lost). page.bgcolor alone only reaches the view on screen when it is set, so a view
+    built later would fall back to the theme's tonal surface; every screen is built through this instead."""
     from . import follow_theme
 
-    view = ft.View(bgcolor=signed_out_background(page), **kwargs)
-    follow_theme(page, view, signed_out_background, "bgcolor")
+    view = ft.View(bgcolor=theme_background(page), **kwargs)
+    follow_theme(page, view, theme_background, "bgcolor")
     return view
 
 
@@ -878,11 +1005,13 @@ def show_custom_theme(page: ft.Page, spec: dict) -> None:
     """Put a user-built custom theme on screen without saving it (see build_theme_from_palette). Unlike show_theme,
     `spec` isn't looked up in THEMES — it's the full palette dict (as returned by POST/GET /custom-themes), stored on
     the page so accents()/surface_colors() can read it back."""
+    from .text_follow import follow_text_shades, snapshot_text
+
+    before_text = snapshot_text(page)
     page._renar_theme = None
     page._renar_custom_theme = spec
-    page.theme = build_theme_from_palette(spec)
     page.theme_mode = ft.ThemeMode.LIGHT if spec["mode"] == "light" else ft.ThemeMode.DARK
-    page.bgcolor = None
+    paint_theme_slots(page, build_theme_from_palette(spec), theme_background(page))
     from . import sync_logo_theme
 
     sync_logo_theme(page)
@@ -890,7 +1019,11 @@ def show_custom_theme(page: ft.Page, spec: dict) -> None:
     page.window.icon = fallback_icon  # custom themes have no dedicated taskbar icon
     if page.window.parent is not None:
         page.window.update()
+    follow_text_shades(page, before_text)
     cache_splash_colors(page)  # see the same call in apply_theme
+    from .system_splash import custom_style_name, show_splash_style
+
+    show_splash_style(page, custom_style_name(spec))  # TODO 60: the nearest built-in's splash style
 
 
 async def apply_custom_theme(page: ft.Page, spec: dict) -> None:

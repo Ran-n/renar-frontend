@@ -1,0 +1,29 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/13 07:47:10.067296
+#+ Revised: 	2026/12/13 07:47:10.067296
+# ------------------------------------------------------------------------------
+
+name: flet_splash_theme
+description: >
+  Flet service that sets the Android system splash's style to the user's chosen theme (Android 13+).
+  Android-only native side; other platforms answer "unsupported".
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+  flutter: ">=3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Pinned by the generated app's own dependency_overrides to the Flet version the build uses.
+  flet: any
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.breren.flet_splash_theme
+        pluginClass: FletSplashThemePlugin

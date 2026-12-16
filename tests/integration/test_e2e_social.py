@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/03 00:00:00.000000
-Revised: 2026/12/07 16:22:45.500312
+Revised: 2026/12/16 00:10:16.298357
 
 E2E coverage for the social follow/unfollow journey and activity feed,
 driving the real Flet web renderer with Playwright the same way
@@ -117,10 +117,11 @@ def _navigate_to_social(page, live_web, username):
         page.wait_for_timeout(200)
     page.wait_for_timeout(300)
 
-    # "Activity feed" tile is at screen y≈116 after the 750px scroll.
-    # Confirmed by screenshot: SOCIAL section header at y≈85, tile centre
-    # at y≈116, Notifications tile below at y≈163.
-    page.mouse.click(640, 116)
+    # "Activity feed" tile is at screen y≈180 after the 750px scroll.
+    # Confirmed by screenshot (2026-12-16, 64px lower than before: the Account
+    # section gained the "Security" tile): SOCIAL section header at y≈149,
+    # tile centre at y≈180, Notifications tile below at y≈228.
+    page.mouse.click(640, 180)
     page.wait_for_timeout(2000)
 
 

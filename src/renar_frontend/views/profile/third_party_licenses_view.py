@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:46:35.707765
-Revised: 2026/11/30 08:43:44.024097
+Revised: 2026/12/11 18:38:31.421089
 
 Third-party licenses view (Profile → About → Third-party licenses): every package
 the app bundles, in two groups (App code (Python), Engine and plugins (Flutter/Dart)),
@@ -15,6 +15,8 @@ import logging
 import flet as ft
 
 from api_client import ApiClient
+from branding.text_colors import text_error, text_primary
+from branding.themes import themed_view
 from i18n import tr
 from license_data import Licenses, Notice
 from licenses import load_licenses
@@ -38,7 +40,7 @@ def _rows(licenses: Licenses, _) -> list[dict]:
 
 def _header_row(label: str) -> ft.Control:
     return ft.Container(
-        content=ft.Text(label.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY),
+        content=ft.Text(label.upper(), size=11, weight=ft.FontWeight.W_600, color=text_primary()),
         padding=ft.Padding.only(left=16, top=18, bottom=6),
     )
 
@@ -70,7 +72,7 @@ def _load_into(page: ft.Page, column: ft.Column, _) -> None:
         licenses = load_licenses()
     except (OSError, ValueError, KeyError, TypeError):
         _log.error("the third-party license list can't be read", exc_info=True)
-        column.controls = [ft.Text(_("Could not load the license text."), color=ft.Colors.ERROR)]
+        column.controls = [ft.Text(_("Could not load the license text."), color=text_error())]
         page.update()
         return
     fill_chunked(page, column, _rows(licenses, _), lambda item: _row(item, _))
@@ -80,7 +82,8 @@ def third_party_licenses_view(page: ft.Page, api: ApiClient) -> ft.View:
     _ = tr(page)
     column = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=0, controls=[loading_row(page)])
     page.run_thread(_load_into, page, column, _)
-    return ft.View(
+    return themed_view(
+        page,
         route=ROUTE,
         appbar=ft.AppBar(leading=back_button(page, "/profile"), title=ft.Text(_("Third-party licenses"))),
         controls=[column],

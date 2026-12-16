@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/11/25 09:42:34.305861
+Revised: 2026/12/14 01:05:10.260336
 
 Tests for views/profile/custom_theme_builder_view.py.
 The async load() is exercised via page.run_task which we run synchronously
@@ -124,7 +124,7 @@ class TestCustomThemeBuilderViewConstruction:
     def test_api_error_shows_error(self):
         view, _, _ = build_view(error=ApiError(500, "err"))
         content = view.controls[0]
-        assert any(isinstance(c, ft.Text) for c in content.controls)
+        assert any(isinstance(t, ft.Text) for c in content.controls for t in c.controls)
 
     def test_401_triggers_logout(self):
         view, api, _ = build_view(error=ApiError(401, "Unauthorized"))
@@ -133,7 +133,7 @@ class TestCustomThemeBuilderViewConstruction:
     def test_generic_exception_shows_server_error(self):
         view, _, _ = build_view(error=RuntimeError("boom"))
         content = view.controls[0]
-        assert any(isinstance(c, ft.Text) for c in content.controls)
+        assert any(isinstance(t, ft.Text) for c in content.controls for t in c.controls)
 
     def test_free_user_sees_locked_message(self):
         view, _, _ = build_view(user=FREE_USER)

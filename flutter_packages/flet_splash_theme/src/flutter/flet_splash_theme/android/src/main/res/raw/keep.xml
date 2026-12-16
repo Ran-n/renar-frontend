@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by branding-tools/gen_splash_theme_android.py: change that, not this file. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@style/renar_splash_*,@drawable/renar_splash_icon_*" />

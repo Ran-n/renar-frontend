@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:29:07.026508
-Revised: 2026/12/07 17:22:56.398738
+Revised: 2026/12/14 18:32:00.055076
 
 Profile → Blocked users: everyone the user blocked, each with an inline
 Unblock button. Blocking itself starts from the other person's profile,
@@ -13,9 +13,13 @@ import logging
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import BLOCKED_PAGE_SIZE, ApiClient, ApiError
 from branding import avatar, username_controls
+from branding.themes import themed_view
 from i18n import tr
+from views.lazy_list import fill_chunked
+from views.load_failure import failure_with_retry
+from views.offset_pages import OffsetPages
 from views.ui import api_error_message, back_button, handle_401, loading_row, make_notifier, run_action
 
 _log = logging.getLogger(__name__)
@@ -31,9 +35,25 @@ def blocked_users_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
     _ = tr(page)
     notify = make_notifier(page)
     rows = ft.Column(spacing=0, scroll=ft.ScrollMode.AUTO, expand=True)
+    # Paged by BLOCKED_PAGE_SIZE through the lazy list: scrolling to the end loads the next page. `users` is handed
+    # over by reference, so a later page is appended to it.
+    users: list[dict] = []
+    paging: dict = {"pages": None}  # the pages after the first, kept so scrolling on asks for the right next page
 
     def empty_state() -> ft.Control:
         return ft.Text(_("You haven't blocked anyone"), color=ft.Colors.ON_SURFACE_VARIANT)
+
+    def render_users():
+        pages = paging["pages"]
+        fill_chunked(
+            page,
+            rows,
+            users,
+            user_row,
+            empty_state=empty_state(),
+            load_more=pages.load_more if pages else None,
+            show_end_indicator=False,  # a short list of rows needs no "end of the list" line, as on notifications
+        )
 
     def user_row(user: dict) -> ft.Control:
         unblock_button = ft.OutlinedButton(_("Unblock"))
@@ -41,7 +61,7 @@ def blocked_users_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
             content=ft.Row(
                 [
                     avatar(user, 18, api),
-                    ft.Row(username_controls(user, size=14, _=_), spacing=4, expand=True),
+                    ft.Row(username_controls(user, page=page, size=14, _=_), spacing=4, expand=True),
                     unblock_button,
                 ],
                 spacing=12,
@@ -51,11 +71,11 @@ def blocked_users_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         )
 
         def on_unblocked():
-            rows.controls.remove(row)
-            if not rows.controls:
-                rows.controls = [empty_state()]
+            users[:] = [other for other in users if other["id"] != user["id"]]
+            if paging["pages"] is not None:
+                paging["pages"].removed()  # the server's list is one shorter: the next page starts one earlier
+            render_users()
             notify(_("{username} unblocked").format(username=user["username"]))
-            page.update()
 
         def unblock(e):
             run_action(
@@ -71,13 +91,18 @@ def blocked_users_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         unblock_button.on_click = unblock
         return row
 
+    def retry():
+        rows.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
     def show_error(message: str) -> None:
-        rows.controls = [ft.Text(message, color=ft.Colors.ERROR)]
+        rows.controls = [failure_with_retry(page, message, retry)]
         page.update()
 
     def load():
         try:
-            users = api.blocked_users()
+            fetched = api.blocked_users()
         except ApiError as err:
             if handle_401(page, api, err):
                 return
@@ -86,12 +111,19 @@ def blocked_users_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         except Exception as err:
             show_error(api_error_message(err, _))
             return
-        rows.controls = [user_row(user) for user in users] or [empty_state()]
-        page.update()
+        users[:] = fetched
+        paging["pages"] = OffsetPages(
+            lambda offset: api.blocked_users(offset=offset),
+            BLOCKED_PAGE_SIZE,
+            len(fetched),
+            on_failure=lambda err: isinstance(err, ApiError) and handle_401(page, api, err),
+        )
+        render_users()
 
     rows.controls = [loading_row(page)]
     page.run_thread(load)
-    return ft.View(
+    return themed_view(
+        page,
         route=ROUTE,
         appbar=ft.AppBar(leading=back_button(page, "/profile"), title=ft.Text(_("Blocked users"))),
         controls=[rows],

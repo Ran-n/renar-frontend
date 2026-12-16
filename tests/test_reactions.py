@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:45.396863
-Revised: 2026/11/29 16:25:49.637794
+Revised: 2026/12/14 00:16:36.272853
 
 Unit tests for views/title/reactions.py — the like/dislike pills shared by
 the comments thread and the reviews list: the local state a tap implies
@@ -23,6 +23,7 @@ from api_client import ApiClient, ApiError
 from views.title.reactions import (
     DISLIKE,
     LIKE,
+    PENDING_OPACITY,
     ReactionCalls,
     action_button,
     apply_reaction,
@@ -107,6 +108,7 @@ class TestPillLook:
             active=True,
             count=3,
             color=ft.Colors.PRIMARY,
+            text_color=ft.Colors.PRIMARY,
             tooltip="Unlike",
             on_click=None,
         )
@@ -122,6 +124,7 @@ class TestPillLook:
             active=False,
             count=0,
             color=ft.Colors.PRIMARY,
+            text_color=ft.Colors.PRIMARY,
             tooltip="Like",
             on_click=None,
         )
@@ -131,6 +134,34 @@ class TestPillLook:
     def test_action_button_is_dense(self):
         button = action_button(icon=ft.Icons.SHARE_OUTLINED)
         assert (button.width, button.height, button.icon_size) == (32, 32, 18)
+
+
+class TestPillTextShade:
+    def test_the_count_takes_the_text_shade_and_the_icon_keeps_the_fill(self):
+        pill = reaction_pill(
+            active_icon=ft.Icons.THUMB_DOWN,
+            inactive_icon=ft.Icons.THUMB_DOWN_OUTLINED,
+            active=True,
+            count=2,
+            color=ft.Colors.ERROR,
+            text_color="TEXT_SHADE",
+            tooltip="Remove dislike",
+            on_click=None,
+        )
+        icon, count = pill.content.controls
+        assert count.color == "TEXT_SHADE"
+        assert icon.color == ft.Colors.ERROR
+
+    def test_the_like_and_dislike_counts_use_the_primary_and_error_text_shades(self, monkeypatch):
+        from views.title import reactions as reactions_mod
+
+        monkeypatch.setattr(reactions_mod, "text_primary", lambda: "TEXT_PRIMARY")
+        monkeypatch.setattr(reactions_mod, "text_error", lambda: "TEXT_ERROR")
+        like, dislike, *_ = build(make_item(likes=1, liked_by_me=True, dislikes=1, disliked_by_me=True))
+        assert like.content.controls[1].color == "TEXT_PRIMARY"
+        assert like.content.controls[0].color == ft.Colors.PRIMARY
+        assert dislike.content.controls[1].color == "TEXT_ERROR"
+        assert dislike.content.controls[0].color == ft.Colors.ERROR
 
 
 class TestWiring:
@@ -178,9 +209,9 @@ class TestWiring:
         """A refused reaction is reported, never applied locally."""
         item = make_item()
         like, _dislike, calls, notify, on_changed = build(item)
-        calls.like.side_effect = ApiError(500, "boom")
+        calls.like.side_effect = ApiError(500, "The server is busy, please try again")
         like.on_click(None)
-        notify.assert_called_once_with("boom", error=True)
+        notify.assert_called_once_with("The server is busy, please try again", error=True)
         on_changed.assert_not_called()
         assert item == make_item()
 
@@ -202,3 +233,21 @@ class TestWiring:
         like.on_click(None)
         assert seen == [True]
         assert like.disabled is False
+
+    def test_pill_is_dimmed_while_its_request_runs_and_restored_after(self):
+        """The pill looks unavailable during the request, not only refuses the tap (see reactions._request)."""
+        item = make_item()
+        like, _dislike, calls, _notify, _on_changed = build(item)
+        seen = []
+        calls.like.side_effect = lambda _id: seen.append(like.opacity)
+        like.on_click(None)
+        assert seen == [PENDING_OPACITY]
+        assert like.opacity == 1.0
+
+    def test_pill_is_restored_when_the_request_fails(self):
+        item = make_item()
+        like, _dislike, calls, notify, _on_changed = build(item)
+        calls.like.side_effect = ApiError(500, "The server is busy, please try again")
+        like.on_click(None)
+        notify.assert_called_once_with("The server is busy, please try again", error=True)
+        assert like.opacity == 1.0

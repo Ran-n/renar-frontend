@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/16 09:21:34.634563
-Revised: 2026/12/07 17:22:55.874557
+Revised: 2026/12/13 23:13:44.533968
 
 First-login welcome tour: a handful of steps introducing the app's main
 sections, shown once (has_seen_welcome flips server-side so it doesn't
@@ -22,17 +22,20 @@ stays in control of pacing.
 """
 
 import logging
+import threading
 
 import flet as ft
 
 from api_client import ApiClient, log_api_failure
 from api_params import ProfileUpdate
 from branding import animated_logo, drawing_logo, logo
+from branding.themes import themed_view
 from i18n import tr
 from views.nav import destinations
 from views.ui import navigate_safe, run_action
 
 _log = logging.getLogger(__name__)
+_PREFS_WAIT_SECONDS = 5  # the tour's own pref read; past this the Library default is used
 
 # The tour's colours are theme roles, so they show the look of the theme in use: the device's look until a theme is
 # chosen (themes.match_signed_out_theme, Session.ONBOARDING), the chosen theme after that. Text sits only on the
@@ -103,7 +106,7 @@ def _steps(_):
             "intro",
             None,
             _("Welcome to Renar"),
-            _("Your films & TV shows in one place. Here's a quick look at what's where."),
+            _("Your films, shows & books in one place. Here's a quick look at what's where."),
         ),
         (
             "home",
@@ -281,6 +284,7 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     _ = tr(page)
     steps = _steps(_)
     state = {"index": 0, "home_on_launch": True, "busy": False}
+    prefs_loaded = threading.Event()  # set once load() has read the pref, or failed to
 
     intro_logo = ft.Container(content=drawing_logo(96, page=page), alignment=ft.Alignment.CENTER, height=0)
     hint_text = ft.Text(size=12, color=_ROLE_TEXT, text_align=ft.TextAlign.CENTER)
@@ -326,7 +330,7 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         ),
     )
     root_stack = ft.Stack([chrome_layer, spotlight_layer, content_layer], expand=True)
-    view = ft.View(route="/welcome", controls=[root_stack], padding=0)
+    view = themed_view(page, route="/welcome", controls=[root_stack], padding=0)
 
     def go_next(e=None):
         if state["index"] < len(steps) - 1:
@@ -425,16 +429,20 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             state["busy"] = False
             navigate_safe(page, "/home" if state["home_on_launch"] else "/library")
 
-        def on_error(msg: str):
-            # best-effort: don't strand the user on the tour if the sync fails, but record why it was not saved
-            _log.warning("welcome tour: could not save has_seen_welcome, leaving the tour anyway: %s", msg)
+        def on_error(_msg: str):
+            # best-effort: don't strand the user on the tour if the sync fails; run_action already logged why
             state["busy"] = False
             navigate_safe(page, "/home" if state["home_on_launch"] else "/library")
+
+        def save_seen():
+            # the landing screen depends on home_on_launch: wait for the read before it is used
+            prefs_loaded.wait(timeout=_PREFS_WAIT_SECONDS)
+            return api.update_profile(ProfileUpdate(has_seen_welcome=True))
 
         run_action(
             page,
             api,
-            lambda: api.update_profile(ProfileUpdate(has_seen_welcome=True)),
+            save_seen,
             on_error=on_error,
             unreachable_msg=_("Cannot reach server"),
             on_success=on_success,
@@ -453,6 +461,8 @@ def welcome_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             state["home_on_launch"] = bool(user.get("home_on_launch", True))
         except Exception:
             log_api_failure(_log, "welcome tour: could not fetch user prefs")
+        finally:
+            prefs_loaded.set()
         render()
 
     render()

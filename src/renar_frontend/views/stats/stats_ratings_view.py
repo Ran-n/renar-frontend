@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/17 10:04:58.875573
-Revised: 2026/12/07 17:22:56.859248
+Revised: 2026/12/14 01:05:04.532935
 
 Stats detail: full rating distribution.
 """
@@ -10,9 +10,9 @@ Stats detail: full rating distribution.
 import flet as ft
 
 from api_client import ApiClient
-from branding.themes import accents
+from branding.themes import accents, themed_view
 from i18n import tr
-from views.stats.stats_shared import load_stats, stat_card, stats_content_column
+from views.stats.stats_shared import load_stats, stat_card, stats_content_column, stats_failure_row
 from views.ui import back_button, loading_row
 
 
@@ -27,7 +27,7 @@ def stats_ratings_view(page: ft.Page, api: ApiClient) -> ft.View:
     # Size reason: over the limits until BACKLOG B60 splits it.
     def fill(s: dict | None):
         if s is None:
-            content.controls.append(ft.Text(_("Could not load stats"), color=ft.Colors.ERROR))
+            content.controls.append(stats_failure_row(page, content, load))
             return
         acc = accents(page)
         dist = s.get("rating_distribution") or {}
@@ -37,7 +37,10 @@ def stats_ratings_view(page: ft.Page, api: ApiClient) -> ft.View:
             ft.Row(
                 [
                     stat_card(
-                        str(s["avg_rating"]) if s["avg_rating"] else "—", _("Avg rating"), ft.Icons.STAR, acc["yellow"]
+                        f"{float(s['avg_rating']):.1f}" if s["avg_rating"] else "—",
+                        _("Avg rating"),
+                        ft.Icons.STAR,
+                        acc["yellow"],
                     ),
                     stat_card(str(total_rated), _("Total rated"), ft.Icons.RATE_REVIEW, acc["blue"]),
                 ],
@@ -84,7 +87,8 @@ def stats_ratings_view(page: ft.Page, api: ApiClient) -> ft.View:
             )
         content.controls.append(ft.Column(bars, spacing=3))
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/stats/ratings",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/stats"),

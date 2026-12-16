@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:30:45.606685
-Revised: 2026/11/29 16:25:51.168872
+Revised: 2026/12/14 04:43:11.294552
 
 Shared fakes for the block/report tests: a synchronous fake Page that
 records dialogs and snackbars, and helpers to read them back.
@@ -32,6 +32,17 @@ def run_now(fn, *args, **kwargs):
     return None
 
 
+def route_to_navigate(page) -> None:
+    """Makes a safe navigation (page.run_task + page.push_route, as go_back and navigate_safe use) land in
+    page.navigate, run at once, so a test that asserts page.navigate sees every navigation."""
+
+    async def push_route(route: str) -> None:
+        page.navigate(route)
+
+    page.push_route = push_route
+    page.run_task = run_now
+
+
 class FakePage(SimpleNamespace):
     """Hashable (branding keeps a WeakKeyDictionary of pages)."""
 
@@ -48,7 +59,7 @@ def fake_page(view_routes: tuple[str, ...] = ()) -> FakePage:
     page.theme_mode = ft.ThemeMode.DARK
     page.update = lambda: None
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-    page.run_task = lambda fn, *a, **k: None
+    route_to_navigate(page)
     page.navigated = []
     page.navigate = lambda route: page.navigated.append(route)
     page.views = [SimpleNamespace(route=r) for r in view_routes]

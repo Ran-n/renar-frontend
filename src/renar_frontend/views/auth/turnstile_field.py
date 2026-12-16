@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/19 00:00:00.000000
-Revised: 2026/12/07 17:22:55.841862
+Revised: 2026/12/13 22:25:39.436197
 
 Cloudflare Turnstile widget for register_view(). Styled as one more outlined
 field (same border/radius as the TextFields around it) wrapping a WebView
@@ -142,21 +142,31 @@ class TurnstileField:
         self.control.visible = True
         self.page.update()
 
-        if webview is not None and self.page.platform in _INLINE_WEBVIEW_PLATFORMS:
-            # webview_flutter's Android/iOS/macOS backend leaves JavaScript
-            # disabled unless told otherwise (flutter's own default) —
-            # flet_webview never sets it, so without this the Turnstile
-            # widget page loads (plain GET, no JS needed for that) but its
-            # <script src=".../api.js"> never runs: the checkbox never
-            # renders and the "Verifying..." placeholder text is all that's
-            # ever seen, silently, forever. The web build's WebView maps to
-            # a real browser iframe (webview_web.dart) which doesn't even
-            # implement this method — JS is already on there, so this call
-            # is Android/iOS/macOS-only, matching the `if` guard above.
-            await webview.set_javascript_mode(JavaScriptMode.UNRESTRICTED)
+        if webview is not None and not await self._enable_javascript(webview):
+            return  # the failure is shown with a Try again
 
         self._poll_generation += 1
         self.page.run_task(self._poll_for_token, session["session_id"], self._poll_generation)
+
+    async def _enable_javascript(self, webview: WebView) -> bool:
+        """webview_flutter's Android/iOS/macOS backend leaves JavaScript disabled unless
+        told otherwise (flutter's own default) — flet_webview never sets it, so without
+        this the Turnstile widget page loads (plain GET, no JS needed for that) but its
+        <script src=".../api.js"> never runs: the checkbox never renders and the
+        "Verifying..." placeholder text is all that's ever seen, silently, forever. The
+        web build's WebView maps to a real browser iframe (webview_web.dart) which
+        doesn't even implement this method — JS is already on there, so this call is
+        Android/iOS/macOS-only. A failure is logged and shown with a Try again, since no
+        token can come from a widget that cannot run."""
+        if self.page.platform not in _INLINE_WEBVIEW_PLATFORMS:
+            return True
+        try:
+            await webview.set_javascript_mode(JavaScriptMode.UNRESTRICTED)
+        except Exception:
+            _log.warning("turnstile: could not turn JavaScript on in the verification view", exc_info=True)
+            self._show_retry(self._("Something went wrong"))
+            return False
+        return True
 
     async def renew(self) -> None:
         """Start over with a new check, after a sign-up that failed: Cloudflare
@@ -229,10 +239,11 @@ class TurnstileField:
                 # text's own middle.
                 ft.Container(
                     content=ft.Container(
+                        # white on #16a34a is 3.3:1 (the 3:1 icon rule); #22c55e was 2.3:1
                         content=ft.Icon(ft.Icons.CHECK, color="#ffffff", size=13),
                         width=_icon_size,
                         height=_icon_size,
-                        bgcolor="#22c55e",
+                        bgcolor="#16a34a",
                         border_radius=_icon_size / 2,
                         alignment=ft.Alignment.CENTER,
                     ),

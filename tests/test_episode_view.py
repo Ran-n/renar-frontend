@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:59.607035
-Revised: 2026/12/01 11:00:37.790557
+Revised: 2026/12/14 01:22:58.631542
 
 Unit tests for views/title/episode_view.py and the episode_* modules it hands to — covers view construction (route,
 appbar), load() API wiring, go_to() within-season and cross-season navigation,
@@ -50,6 +50,7 @@ class _Page:
 def fake_page(ctx: dict | None = None) -> _Page:
     page = _Page()
     page._renar_lang = "en"
+    page.route = "/episode"
     page.theme_mode = ft.ThemeMode.DARK
     page.update = lambda: None
     page.run_thread = lambda fn, *a, **k: fn(*a, **k)
@@ -78,7 +79,7 @@ def make_api(**return_overrides) -> MagicMock:
     api = MagicMock(spec=ApiClient)
     api.image_src.return_value = None
     api.poster_src.return_value = None
-    api.tmdb_season.return_value = [make_ep(episode=1), make_ep(episode=2, name="Second")]
+    api.catalog_season.return_value = [make_ep(episode=1), make_ep(episode=2, name="Second")]
     api.list_episodes.return_value = {"watched": [], "custom_stills": []}
     api.me.return_value = {"is_premium": False}
     api.episode_ratings.return_value = {"average": None, "count": 0}
@@ -90,14 +91,14 @@ def make_api(**return_overrides) -> MagicMock:
 
 def build_view(
     *,
-    tmdb_id: int = 101,
+    title_id: int = 101,
     item_id: int | None = None,
     season: int = 1,
     episode: int = 1,
     **api_overrides,
 ) -> tuple:
     ctx = {
-        "tmdb_id": tmdb_id,
+        "title_id": title_id,
         "item_id": item_id,
         "show_title": "Test Show",
         "show_poster_url": None,
@@ -154,16 +155,16 @@ class TestEpisodeViewConstruction:
 
 
 class TestEpisodeViewLoad:
-    def test_calls_tmdb_season_with_correct_tmdb_id_and_season(self):
-        _, _, api = build_view(tmdb_id=42, season=3, episode=1)
-        api.tmdb_season.assert_called_with(42, 3, "en")
+    def test_calls_catalog_season_with_correct_catalog_id_and_season(self):
+        _, _, api = build_view(title_id=42, season=3, episode=1)
+        api.catalog_season.assert_called_with(42, 3, "en")
 
     def test_calls_me_for_episode_label_style(self):
         _, _, api = build_view()
         api.me.assert_called_once()
 
     def test_calls_episode_ratings_with_correct_args(self):
-        _, _, api = build_view(tmdb_id=7, season=2, episode=4)
+        _, _, api = build_view(title_id=7, season=2, episode=4)
         api.episode_ratings.assert_called_with(7, 2, 4)
 
     def test_does_not_call_list_episodes_when_no_item_id(self):
@@ -174,9 +175,9 @@ class TestEpisodeViewLoad:
         _, _, api = build_view(item_id=99)
         api.list_episodes.assert_called_with(99)
 
-    def test_tmdb_season_failure_shows_error_text_in_body(self):
+    def test_catalog_season_failure_shows_error_text_in_body(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": None,
             "show_title": "X",
             "show_poster_url": None,
@@ -187,10 +188,12 @@ class TestEpisodeViewLoad:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.tmdb_season.side_effect = Exception("network error")
+        api.catalog_season.side_effect = Exception("network error")
         view = episode_view(page, api)
         body = _body(view)
-        assert any(isinstance(c, ft.Text) and c.color == ft.Colors.ERROR for c in body.controls)
+        failure = next(c for c in body.controls if isinstance(c, ft.Column))
+        assert failure.controls[0].color == ft.Colors.ERROR
+        assert isinstance(failure.controls[1], ft.OutlinedButton)  # Try again
 
     def test_episode_not_in_season_list_shows_error_text(self):
         view, _, _ = build_view(episode=99)
@@ -199,7 +202,7 @@ class TestEpisodeViewLoad:
 
     def test_premium_user_gets_episode_style_from_me(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": None,
             "show_title": "X",
             "show_poster_url": None,
@@ -242,7 +245,7 @@ class TestEpisodeViewUntrackedBuild:
 
     def test_overview_section_shown_when_present(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": None,
             "show_title": "X",
             "show_poster_url": None,
@@ -253,7 +256,7 @@ class TestEpisodeViewUntrackedBuild:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.tmdb_season.return_value = [make_ep(episode=1, overview="A great episode.")]
+        api.catalog_season.return_value = [make_ep(episode=1, overview="A great episode.")]
         view = episode_view(page, api)
         body = _body(view)
         section_texts = [c for c in body.controls if isinstance(c, ft.Text) and c.value == "Overview"]
@@ -290,7 +293,7 @@ class TestEpisodeViewTrackedBuild:
 
     def test_check_btn_is_check_circle_when_watched(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -317,7 +320,7 @@ class TestEpisodeViewTrackedBuild:
 
     def test_check_btn_disabled_for_future_episode(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -328,7 +331,7 @@ class TestEpisodeViewTrackedBuild:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.tmdb_season.return_value = [make_ep(episode=1, air_date="2099-12-31")]
+        api.catalog_season.return_value = [make_ep(episode=1, air_date="2099-12-31")]
         view = episode_view(page, api)
         body = _body(view)
         action_rows = [
@@ -351,7 +354,7 @@ class TestEpisodeViewTrackedBuild:
 
     def test_rate_and_rewatch_buttons_added_when_watched(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -379,7 +382,7 @@ class TestEpisodeViewTrackedBuild:
 class TestEpisodeViewToggle:
     def _make_tracked_view(self, watched: bool):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -437,33 +440,33 @@ class TestEpisodeViewToggle:
 class TestEpisodeViewNavigation:
     def test_swipe_right_to_left_advances_episode(self):
         view, _, api = build_view(episode=1)
-        count_before = api.tmdb_season.call_count
+        count_before = api.catalog_season.call_count
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(-300.0))
-        assert api.tmdb_season.call_count > count_before
+        assert api.catalog_season.call_count > count_before
 
     def test_swipe_left_to_right_goes_back_an_episode(self):
         view, _, api = build_view(episode=2)
-        count_before = api.tmdb_season.call_count
+        count_before = api.catalog_season.call_count
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(300.0))
-        assert api.tmdb_season.call_count > count_before
+        assert api.catalog_season.call_count > count_before
 
     def test_swipe_below_threshold_is_ignored(self):
         view, _, api = build_view(episode=1)
-        count_before = api.tmdb_season.call_count
+        count_before = api.catalog_season.call_count
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(-100.0))
-        assert api.tmdb_season.call_count == count_before
+        assert api.catalog_season.call_count == count_before
 
     def test_swipe_below_threshold_positive_ignored(self):
         view, _, api = build_view(episode=2)
-        count_before = api.tmdb_season.call_count
+        count_before = api.catalog_season.call_count
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(100.0))
-        assert api.tmdb_season.call_count == count_before
+        assert api.catalog_season.call_count == count_before
 
     def test_no_prev_season_when_at_season_one_start(self):
         view, _, api = build_view(season=1, episode=1)
-        api.tmdb_season.reset_mock()
+        api.catalog_season.reset_mock()
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(300.0))
-        api.tmdb_season.assert_not_called()
+        api.catalog_season.assert_not_called()
 
     def test_no_prev_season_at_boundary_repaints_body_not_stuck_on_spinner(self):
         # nav_click swaps `body` for the loading spinner *before* go_to()
@@ -474,37 +477,37 @@ class TestEpisodeViewNavigation:
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(300.0))
         assert len(_body(view).controls) > 1
 
-    def test_crossing_to_next_season_calls_tmdb_season_for_that_season(self):
+    def test_crossing_to_next_season_calls_catalog_season_for_that_season(self):
         view, _, api = build_view(season=1, episode=2)
-        api.tmdb_season.side_effect = None
-        api.tmdb_season.return_value = [make_ep(episode=1)]
-        api.tmdb_season.reset_mock()
+        api.catalog_season.side_effect = None
+        api.catalog_season.return_value = [make_ep(episode=1)]
+        api.catalog_season.reset_mock()
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(-300.0))
-        called_seasons = [c.args[1] for c in api.tmdb_season.call_args_list]
+        called_seasons = [c.args[1] for c in api.catalog_season.call_args_list]
         assert 2 in called_seasons
 
     def test_empty_adjacent_season_does_not_navigate(self):
         view, _, api = build_view(season=1, episode=2)
-        count_before = api.tmdb_season.call_count
-        api.tmdb_season.side_effect = None
-        api.tmdb_season.return_value = []
+        count_before = api.catalog_season.call_count
+        api.catalog_season.side_effect = None
+        api.catalog_season.return_value = []
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(-300.0))
-        assert api.tmdb_season.call_count > count_before
+        assert api.catalog_season.call_count > count_before
 
     def test_empty_adjacent_season_repaints_body_not_stuck_on_spinner(self):
         # same stuck-spinner risk as the season-1-start boundary above, but
         # for the "next season fetched empty/fails" early return
         view, _, api = build_view(season=1, episode=2)
-        api.tmdb_season.side_effect = None
-        api.tmdb_season.return_value = []
+        api.catalog_season.side_effect = None
+        api.catalog_season.return_value = []
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(-300.0))
         assert len(_body(view).controls) > 1
 
     def test_zero_velocity_is_ignored(self):
         view, _, api = build_view(episode=1)
-        count_before = api.tmdb_season.call_count
+        count_before = api.catalog_season.call_count
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(0.0))
-        assert api.tmdb_season.call_count == count_before
+        assert api.catalog_season.call_count == count_before
 
 
 class TestEpisodeViewBadgePairs:
@@ -516,7 +519,7 @@ class TestEpisodeViewBadgePairs:
 
     def test_scores_row_visible_when_tmdb_vote_present(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": None,
             "show_title": "X",
             "show_poster_url": None,
@@ -527,13 +530,13 @@ class TestEpisodeViewBadgePairs:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.tmdb_season.return_value = [make_ep(episode=1, vote_average=7.5, vote_count=500)]
+        api.catalog_season.return_value = [make_ep(episode=1, vote_average=7.5, vote_count=500)]
         view = episode_view(page, api)
         assert isinstance(view, ft.View)
 
     def test_renar_count_tooltip_shown_when_renar_ratings_exist(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": None,
             "show_title": "X",
             "show_poster_url": None,
@@ -551,12 +554,12 @@ class TestEpisodeViewBadgePairs:
 
 class TestEpisodeViewRefreshRatings:
     def test_episode_ratings_fetched_on_initial_load(self):
-        _, _, api = build_view(tmdb_id=5, season=1, episode=1)
+        _, _, api = build_view(title_id=5, season=1, episode=1)
         api.episode_ratings.assert_called_with(5, 1, 1)
 
     def test_rate_btn_opens_dialog_when_clicked(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -599,7 +602,7 @@ class TestEpisodeViewContextHandling:
 
 def _watched_view(*, rewatch_count=0, rating=None):
     ctx = {
-        "tmdb_id": 1,
+        "title_id": 1,
         "item_id": 55,
         "show_title": "X",
         "show_poster_url": None,
@@ -639,7 +642,7 @@ class TestEpisodeViewOpenSeries:
         assert stored.get("item_id") == 55
 
     def test_catalog_title_button_stores_catalog_ctx_before_navigate(self):
-        view, page, api = build_view(item_id=None, tmdb_id=42)
+        view, page, api = build_view(item_id=None, title_id=42)
         title_btn = view.appbar.title
         title_btn.on_click(None)
         stored = page.session.store.get("title_ctx")
@@ -650,7 +653,7 @@ class TestEpisodeViewOpenSeries:
 class TestEpisodeViewLoadFailures:
     def test_me_exception_uses_default_episode_style(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": None,
             "show_title": "X",
             "show_poster_url": None,
@@ -667,7 +670,7 @@ class TestEpisodeViewLoadFailures:
 
     def test_episode_ratings_exception_does_not_crash_load(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": None,
             "show_title": "X",
             "show_poster_url": None,
@@ -684,7 +687,7 @@ class TestEpisodeViewLoadFailures:
 
     def test_list_episodes_exception_does_not_crash_load(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -702,7 +705,9 @@ class TestEpisodeViewLoadFailures:
         failed = next(
             c
             for c in _body(view).controls
-            if isinstance(c, ft.Row) and c.controls and getattr(c.controls[0], "value", "").startswith("Could not load")
+            if isinstance(c, ft.Column)
+            and c.controls
+            and getattr(c.controls[0], "value", "").startswith("Could not load")
         )
         assert not any(isinstance(c, ft.IconButton) and c.tooltip == "Mark watched" for c in _all_controls(view))
 
@@ -726,14 +731,14 @@ class TestEpisodeViewLoadFailures:
             return_value=lambda text, error=False: notices.append((text, error)),
         ):
             view, _page, api = build_view(season=1, episode=2)
-        api.tmdb_season.side_effect = error
+        api.catalog_season.side_effect = error
         _swipe_area(view).on_horizontal_drag_end(_fake_drag_end(-300.0))
         assert notices == [(message, is_error)]
 
     def test_an_expired_session_signs_out(self):
         _view, page, api = build_view(season=1, episode=2)
         page.run_thread = lambda fn, *a, **k: fn(*a, **k)
-        api.tmdb_season.side_effect = ApiError(401, "Could not validate credentials")
+        api.catalog_season.side_effect = ApiError(401, "Could not validate credentials")
         _swipe_area(_view).on_horizontal_drag_end(_fake_drag_end(-300.0))
         api.logout.assert_called()
 
@@ -741,7 +746,7 @@ class TestEpisodeViewLoadFailures:
 class TestEpisodeViewBothRatingsOverall:
     def test_both_renar_and_tmdb_ratings_produce_overall_badge(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": None,
             "show_title": "X",
             "show_poster_url": None,
@@ -752,14 +757,14 @@ class TestEpisodeViewBothRatingsOverall:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.tmdb_season.return_value = [make_ep(episode=1, vote_average=7.0, vote_count=100)]
+        api.catalog_season.return_value = [make_ep(episode=1, vote_average=7.0, vote_count=100)]
         api.episode_ratings.return_value = {"average": 80, "count": 50}
         view = episode_view(page, api)
         assert isinstance(view, ft.View)
 
     def test_both_ratings_zero_votes_still_shows_overall(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": None,
             "show_title": "X",
             "show_poster_url": None,
@@ -770,7 +775,7 @@ class TestEpisodeViewBothRatingsOverall:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.tmdb_season.return_value = [make_ep(episode=1, vote_average=8.0, vote_count=0)]
+        api.catalog_season.return_value = [make_ep(episode=1, vote_average=8.0, vote_count=0)]
         api.episode_ratings.return_value = {"average": 70, "count": 0}
         view = episode_view(page, api)
         assert isinstance(view, ft.View)
@@ -779,7 +784,7 @@ class TestEpisodeViewBothRatingsOverall:
 class TestEpisodeViewGuestStars:
     def test_guest_stars_section_present_in_body(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": None,
             "show_title": "X",
             "show_poster_url": None,
@@ -791,7 +796,7 @@ class TestEpisodeViewGuestStars:
         page = fake_page(ctx)
         api = make_api()
         api.poster_src = MagicMock(return_value=None)
-        api.tmdb_season.return_value = [
+        api.catalog_season.return_value = [
             make_ep(episode=1, guest_stars=[{"name": "Alice", "profile_url": None, "character": "Hero"}])
         ]
         view = episode_view(page, api)
@@ -803,7 +808,7 @@ class TestEpisodeViewGuestStars:
 class TestEpisodeViewCustomStill:
     def test_custom_still_loaded_from_list_episodes_response(self):
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -816,7 +821,7 @@ class TestEpisodeViewCustomStill:
         api = make_api()
         api.list_episodes.return_value = {
             "watched": [],
-            "custom_stills": [{"season": 1, "episode": 1, "still_url": "http://custom.jpg", "still_source_url": None}],
+            "custom_stills": [{"season": 1, "episode": 1, "still_url": "http://custom.jpg", "still_artwork_id": None}],
         }
         view = episode_view(page, api)
         assert isinstance(view, ft.View)
@@ -977,7 +982,7 @@ class TestEpisodeViewStillPicker:
         from unittest.mock import patch as _patch
 
         ctx = {
-            "tmdb_id": 101,
+            "title_id": 101,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -1000,7 +1005,7 @@ class TestEpisodeViewStillPicker:
             and c.on_click is not None
         ]
         assert len(edit_btns) >= 1
-        updated = {"still_url": "http://cdn.test/new.jpg", "still_source_url": None}
+        updated = {"still_url": "http://cdn.test/new.jpg", "still_artwork_id": None}
         with _patch("views.title.episode_header.open_episode_still_picker") as mock_picker:
 
             def fake_picker(*args):
@@ -1075,7 +1080,7 @@ class TestEpisodeViewEarlierLaterGap:
     def _make_ep1_with_ep2_watched(self) -> tuple:
         """Episode 1 viewed; both ep1 and ep2 are watched — unwatching ep1 triggers mark_later_gap."""
         ctx = {
-            "tmdb_id": 101,
+            "title_id": 101,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -1086,7 +1091,7 @@ class TestEpisodeViewEarlierLaterGap:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.tmdb_season.return_value = [
+        api.catalog_season.return_value = [
             make_ep(episode=1, name="Pilot"),
             make_ep(episode=2, name="Second"),
         ]
@@ -1164,7 +1169,7 @@ class TestEpisodeViewEarlierLaterGap:
 class TestEpisodeViewGuestRowCaching:
     def test_guest_row_is_cached_on_second_build(self):
         ctx = {
-            "tmdb_id": 101,
+            "title_id": 101,
             "item_id": None,
             "show_title": "X",
             "show_poster_url": None,
@@ -1175,7 +1180,7 @@ class TestEpisodeViewGuestRowCaching:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.tmdb_season.return_value = [
+        api.catalog_season.return_value = [
             make_ep(episode=1, name="Pilot", guest_stars=[{"name": "Alice", "profile_url": None, "character": "Hero"}]),
             make_ep(episode=2, name="Second"),
         ]
@@ -1185,7 +1190,7 @@ class TestEpisodeViewGuestRowCaching:
     def test_guest_row_cache_used_on_rate_rebuild(self):
         """Covers 596->598: guest_row already cached — build() uses cached row instead of rebuilding."""
         ctx = {
-            "tmdb_id": 101,
+            "title_id": 101,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -1196,7 +1201,7 @@ class TestEpisodeViewGuestRowCaching:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.tmdb_season.return_value = [
+        api.catalog_season.return_value = [
             make_ep(episode=1, name="Pilot", guest_stars=[{"name": "Alice", "profile_url": None, "character": "Hero"}]),
         ]
         api.list_episodes.return_value = {
@@ -1224,7 +1229,7 @@ class TestEpisodeViewMarkEarlierGap:
     def _make_s2e1_view_with_s1_unwatched(self) -> tuple:
         """Episode S2E1 viewed; season 1 has unwatched episodes — marking watched triggers earlier gap."""
         ctx = {
-            "tmdb_id": 101,
+            "title_id": 101,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -1235,7 +1240,7 @@ class TestEpisodeViewMarkEarlierGap:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.tmdb_season.return_value = [
+        api.catalog_season.return_value = [
             make_ep(episode=1, name="S2E1"),
         ]
         api.list_episodes.return_value = {
@@ -1258,7 +1263,7 @@ class TestEpisodeViewMarkEarlierGap:
             "item_status": "watching",
             "item_episodes_watched": 1,
         }
-        api.tmdb_season.side_effect = [
+        api.catalog_season.side_effect = [
             [make_ep(episode=1, name="S2E1")],
             [make_ep(episode=1, name="S1E1"), make_ep(episode=2, name="S1E2")],
         ]
@@ -1276,7 +1281,7 @@ class TestEpisodeViewMarkEarlierGap:
             "item_status": "watching",
             "item_episodes_watched": 1,
         }
-        api.tmdb_season.side_effect = [
+        api.catalog_season.side_effect = [
             [make_ep(episode=1, name="S2E1")],
             [make_ep(episode=1, name="S1E1"), make_ep(episode=2, name="S1E2")],
         ]
@@ -1295,9 +1300,9 @@ class TestEpisodeViewMarkEarlierGap:
 
     def test_earlier_gap_s1_fetch_exception_logs_and_continues(self):
         """Lines 262-269: Exception in fut.result() → log_api_failure + continue.
-        api.tmdb_season raises for S1 season fetch, so the exception block executes."""
+        api.catalog_season raises for S1 season fetch, so the exception block executes."""
         ctx = {
-            "tmdb_id": 101,
+            "title_id": 101,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -1309,12 +1314,12 @@ class TestEpisodeViewMarkEarlierGap:
         page = fake_page(ctx)
         api = make_api()
 
-        def _tmdb_season_se(tmdb_id, season, lang=None, **k):
+        def _catalog_season_se(title_id, season, lang=None, **k):
             if season == 2:
                 return [make_ep(episode=1, name="S2E1")]
             raise RuntimeError("S1 fetch failed")
 
-        api.tmdb_season.side_effect = _tmdb_season_se
+        api.catalog_season.side_effect = _catalog_season_se
         api.list_episodes.return_value = {
             "watched": [{"season": 2, "episode": 1, "rating": None, "rewatch_count": 0}],
             "custom_stills": [],
@@ -1336,7 +1341,7 @@ class TestEpisodeViewMarkEarlierGap:
         Uses season=3 so loop iterates twice: s=1 (all watched → missing=[]) → 276->259 (continue)
         then s=2 (some unwatched → missing non-empty → dialog shown)."""
         ctx = {
-            "tmdb_id": 101,
+            "title_id": 101,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -1348,14 +1353,14 @@ class TestEpisodeViewMarkEarlierGap:
         page = fake_page(ctx)
         api = make_api()
 
-        def _tmdb_se(tmdb_id, season, lang=None, **k):
+        def _catalog_se(title_id, season, lang=None, **k):
             if season == 3:
                 return [make_ep(episode=1, name="S3E1")]
             if season == 1:
                 return [make_ep(episode=1, name="S1E1")]
             return [make_ep(episode=1, name="S2E1")]
 
-        api.tmdb_season.side_effect = _tmdb_se
+        api.catalog_season.side_effect = _catalog_se
         api.list_episodes.return_value = {
             "watched": [
                 {"season": 3, "episode": 1, "rating": None, "rewatch_count": 0},
@@ -1379,7 +1384,7 @@ class TestEpisodeViewMarkEarlierGap:
         """Lines 290-292, 313: api.bulk_episodes raises for earlier_gap → errors.append(s)
         → on_done fires → errors non-empty → notify error."""
         ctx = {
-            "tmdb_id": 101,
+            "title_id": 101,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -1391,12 +1396,12 @@ class TestEpisodeViewMarkEarlierGap:
         page = fake_page(ctx)
         api = make_api()
 
-        def _tmdb_se(tmdb_id, season, lang=None, **k):
+        def _catalog_se(title_id, season, lang=None, **k):
             if season == 2:
                 return [make_ep(episode=1, name="S2E1")]
             return [make_ep(episode=1, name="S1E1"), make_ep(episode=2, name="S1E2")]
 
-        api.tmdb_season.side_effect = _tmdb_se
+        api.catalog_season.side_effect = _catalog_se
         api.list_episodes.return_value = {
             "watched": [{"season": 2, "episode": 1, "rating": None, "rewatch_count": 0}],
             "custom_stills": [],
@@ -1423,7 +1428,7 @@ class TestEpisodeViewMarkEarlierGap:
         """Lines 294-300, 313: api.bulk_episodes raises for current_gap (season=1, episode=3).
         S1E1 and S1E2 not watched → current_gap=[E1,E2]; bulk raises → errors.append(season)."""
         ctx = {
-            "tmdb_id": 101,
+            "title_id": 101,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -1434,7 +1439,7 @@ class TestEpisodeViewMarkEarlierGap:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.tmdb_season.return_value = [
+        api.catalog_season.return_value = [
             make_ep(episode=1, name="S1E1"),
             make_ep(episode=2, name="S1E2"),
             make_ep(episode=3, name="S1E3"),
@@ -1489,7 +1494,7 @@ class TestEpisodeViewAiredGuard:
 
         future = (datetime.date.today() + datetime.timedelta(days=90)).isoformat()
         ctx = {
-            "tmdb_id": 101,
+            "title_id": 101,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -1500,7 +1505,7 @@ class TestEpisodeViewAiredGuard:
         }
         page = fake_page(ctx)
         api = make_api()
-        api.tmdb_season.return_value = [make_ep(episode=1, name="Pilot", air_date=future)]
+        api.catalog_season.return_value = [make_ep(episode=1, name="Pilot", air_date=future)]
         api.list_episodes.return_value = {"watched": [], "custom_stills": []}
         view = episode_view(page, api)
         body = _body(view)
@@ -1519,7 +1524,7 @@ class TestEpisodeViewAiredGuard:
 class TestEpisodeViewUndoRewatch:
     def test_check_btn_with_rewatch_calls_undo_rewatch(self):
         ctx = {
-            "tmdb_id": 101,
+            "title_id": 101,
             "item_id": 55,
             "show_title": "X",
             "show_poster_url": None,
@@ -1555,7 +1560,7 @@ class TestEpisodeViewMarkAllAndShowButtonForEpisode:
         # Test the guard by using a deferred run_thread that holds the load
         # in-flight while we fire the second swipe.
         ctx = {
-            "tmdb_id": 1,
+            "title_id": 1,
             "item_id": None,
             "show_title": "X",
             "show_poster_url": None,
@@ -1571,7 +1576,7 @@ class TestEpisodeViewMarkAllAndShowButtonForEpisode:
         view = episode_view(page, api)
         pending.clear()
         swipe = _swipe_area(view)
-        api.tmdb_season.reset_mock()
+        api.catalog_season.reset_mock()
         swipe.on_horizontal_drag_end(_fake_drag_end(-300.0))
         count_before = len(pending)
         swipe.on_horizontal_drag_end(_fake_drag_end(-300.0))

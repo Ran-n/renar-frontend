@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:01.902083
-Revised: 2026/12/07 17:22:56.192727
+Revised: 2026/12/14 18:31:59.662737
 
 Custom lists: "My Lists" overview (create/rename/delete) and a single
 list's browse screen (remove item, reorder via up/down). Independent of
@@ -15,13 +15,31 @@ from collections.abc import Callable
 
 import flet as ft
 
-from api_client import ApiClient, ApiError, log_api_failure
+from api_client import LIST_PAGE_SIZE, ApiClient, ApiError, log_api_failure
+from branding.text_colors import text_error
+from branding.themes import themed_view
 from i18n import tr
 from views.confirm_dialog import Confirmation, open_confirm_dialog
+from views.lazy_list import fill_chunked
+from views.load_failure import failure_with_retry
+from views.offset_pages import OffsetPages
 from views.single_action import SingleAction
 from views.ui import back_button, close_dialog, handle_401, loading_row, make_notifier, poster_image, run_action
 
 _log = logging.getLogger(__name__)
+
+
+def _show_load_error(page: ft.Page, content: ft.Column, message: str, *, load: Callable[[], None]) -> None:
+    """A failed list load: the error line, with a "Try again" that shows the loading row and runs `load` on a worker."""
+
+    def retry() -> None:
+        content.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
+    content.controls = [failure_with_retry(page, message, retry)]
+    page.update()
+
 
 _LIST_ROW_PX = 56  # a one-line ListTile
 _LIST_PICKER_MAX_PX = 360
@@ -32,7 +50,7 @@ def _name_dialog(page: ft.Page, title: str, initial: str, on_submit) -> None:
     """`on_submit(name, save_button, close)` runs for every accepted tap."""
     _ = tr(page)
     name_field = ft.TextField(label=_("Name"), value=initial, autofocus=True, max_length=100)
-    err_text = ft.Text(color=ft.Colors.ERROR, visible=False, size=12)
+    err_text = ft.Text(color=text_error(), visible=False, size=12)
     save_btn = ft.TextButton(_("Save"))
 
     def do_submit(e):
@@ -66,7 +84,7 @@ def open_add_to_list_dialog(  # noqa: C901, PLR0915 until BACKLOG B38 splits it
     api: ApiClient,
     notify,
     media_type: str,
-    tmdb_id: int | None,
+    title_id: int | None,
     title: str,
 ) -> None:
     """Shared "Add to list…" picker — a checkbox per existing list plus an
@@ -81,7 +99,7 @@ def open_add_to_list_dialog(  # noqa: C901, PLR0915 until BACKLOG B38 splits it
 
     def add_to(list_id: int, list_name: str):
         saving.run(
-            lambda: api.add_list_item(list_id, media_type, tmdb_id, title),
+            lambda: api.add_list_item(list_id, media_type, title_id, title),
             lambda: on_added(list_name, lambda: close_dialog(page, dialog)),
         )
 
@@ -98,7 +116,7 @@ def open_add_to_list_dialog(  # noqa: C901, PLR0915 until BACKLOG B38 splits it
                 elif created["name"] != name:
                     api.rename_list(created["id"], name)
                     created["name"] = name
-                api.add_list_item(created["id"], media_type, tmdb_id, title)
+                api.add_list_item(created["id"], media_type, title_id, title)
 
             saving.run(action, lambda: on_added(name, close), busy_control=save_btn)
 
@@ -117,15 +135,26 @@ def open_add_to_list_dialog(  # noqa: C901, PLR0915 until BACKLOG B38 splits it
     )
     page.show_dialog(dialog)
 
+    latest: dict = {"token": None}  # the newest picker load: an overtaken one must not paint its lists
+
+    def retry() -> None:
+        body.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
     def load():
+        token = latest["token"] = object()
         try:
-            lists = api.lists()
+            lists = api.all_lists()  # every list: "New list…" sits below them and a partial set would hide some
         except Exception as err:
             log_api_failure(_log, "could not load lists for add-to-list picker")
             if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
-            body.controls = [ft.Text(_("Could not load lists"), color=ft.Colors.ERROR)]
-            page.update()
+            if latest["token"] is token:
+                body.controls = [failure_with_retry(page, _("Could not load lists"), retry)]
+                page.update()
+            return
+        if latest["token"] is not token:
             return
         rows = [
             ft.ListTile(
@@ -213,42 +242,62 @@ def lists_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915
 
         _name_dialog(page, _("New list"), "", submit)
 
+    latest: dict = {"token": None}  # the newest list load: an overtaken one must not paint over the newer one
+    # Paged by LIST_PAGE_SIZE and shown through the lazy list, so scrolling to the end loads the next page, as on
+    # the other paged screens. `shown` is handed over by reference: a later page is appended to it.
+    shown: list[dict] = []
+    paging: dict = {"pages": None}  # the pages after the first, kept so scrolling on asks for the right next page
+
+    def empty_state() -> ft.Control:
+        return ft.Container(
+            content=ft.Column(
+                [
+                    ft.Icon(ft.Icons.PLAYLIST_PLAY, size=40, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ft.Text(_("No lists yet"), color=ft.Colors.ON_SURFACE_VARIANT),
+                ],
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=8,
+            ),
+            padding=32,
+            alignment=ft.Alignment.CENTER,
+        )
+
+    def render_lists():
+        pages = paging["pages"]
+        fill_chunked(
+            page,
+            content,
+            shown,
+            list_tile,
+            empty_state=empty_state(),
+            load_more=pages.load_more if pages else None,
+            show_end_indicator=False,  # a short list of rows needs no "end of the list" line, as on notifications
+        )
+
     def load():
+        token = latest["token"] = object()
         try:
             lists = api.lists()
-        except ApiError as err:
-            if handle_401(page, api, err):
+        except Exception as err:
+            if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
             log_api_failure(_log, "could not load lists")
-            content.controls = [ft.Text(_("Could not load lists"), color=ft.Colors.ERROR)]
-            page.update()
+            if latest["token"] is token:
+                _show_load_error(page, content, _("Could not load lists"), load=load)
             return
-        except Exception:
-            log_api_failure(_log, "could not load lists")
-            content.controls = [ft.Text(_("Could not load lists"), color=ft.Colors.ERROR)]
-            page.update()
+        if latest["token"] is not token:
             return
+        shown[:] = lists
+        paging["pages"] = OffsetPages(
+            lambda offset: api.lists(offset=offset),
+            LIST_PAGE_SIZE,
+            len(lists),
+            on_failure=lambda err: isinstance(err, ApiError) and handle_401(page, api, err),
+        )
+        render_lists()
 
-        if not lists:
-            content.controls = [
-                ft.Container(
-                    content=ft.Column(
-                        [
-                            ft.Icon(ft.Icons.PLAYLIST_PLAY, size=40, color=ft.Colors.ON_SURFACE_VARIANT),
-                            ft.Text(_("No lists yet"), color=ft.Colors.ON_SURFACE_VARIANT),
-                        ],
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=8,
-                    ),
-                    padding=32,
-                    alignment=ft.Alignment.CENTER,
-                )
-            ]
-        else:
-            content.controls = [list_tile(lst) for lst in lists]
-        page.update()
-
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/lists",
         appbar=ft.AppBar(
             leading=back_button(page, "/profile"),
@@ -357,24 +406,24 @@ def list_detail_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, P
             padding=ft.Padding.symmetric(vertical=4),
         )
 
+    latest: dict = {"token": None}  # the newest load of this list: an overtaken one must not paint over it
+
     def load():
         if list_id is None:
-            content.controls = [ft.Text(_("Could not load list"), color=ft.Colors.ERROR)]
+            content.controls = [ft.Text(_("Could not load list"), color=text_error())]
             page.update()
             return
+        token = latest["token"] = object()
         try:
             lst = api.get_list(list_id)
-        except ApiError as err:
-            if handle_401(page, api, err):
+        except Exception as err:
+            if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
             log_api_failure(_log, "could not load list id=%r", list_id)
-            content.controls = [ft.Text(_("Could not load list"), color=ft.Colors.ERROR)]
-            page.update()
+            if latest["token"] is token:
+                _show_load_error(page, content, _("Could not load list"), load=load)
             return
-        except Exception:
-            log_api_failure(_log, "could not load list id=%r", list_id)
-            content.controls = [ft.Text(_("Could not load list"), color=ft.Colors.ERROR)]
-            page.update()
+        if latest["token"] is not token:
             return
 
         state["list"] = lst
@@ -390,7 +439,8 @@ def list_detail_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, P
             content.controls = [item_row(item, i, len(items)) for i, item in enumerate(items)]
         page.update()
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/list-detail",
         appbar=ft.AppBar(leading=back_button(page, "/lists"), title=ft.Text(_("List"))),
         controls=[content],

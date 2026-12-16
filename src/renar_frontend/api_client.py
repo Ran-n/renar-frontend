@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/12/09 00:54:14.634712
+Revised: 2026/12/15 19:00:59.485263
 
 HTTP client for the Renar backend API.
 """
@@ -23,14 +23,15 @@ from contextlib import contextmanager
 from datetime import datetime
 from email.message import Message
 from email.utils import decode_rfc2231
-from functools import cache
+from functools import cache, partial, wraps
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _pkg_version
 from pathlib import Path, PurePath
-from urllib.parse import unquote
+from urllib.parse import parse_qsl, unquote, urlencode
 
 import httpx
 
+from api_catalog import CatalogApiMixin
 from api_params import (
     BulkEpisodes,
     DiaryQuery,
@@ -51,8 +52,8 @@ _log = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"
 
-# The cached views a watch date feeds: Home's order (last watched first) and the stats' days.
-_WATCH_DATE_CACHES = ("home", "stats")
+# The cached views an episode, season, watch, status or rating feeds: Home's order and rows, and the stats.
+_HOME_CACHES = ("home", "stats")
 
 # Most recently used per-view results kept by the result cache.
 _RESULT_CACHE_SIZE = 32
@@ -95,6 +96,20 @@ def submit_all(*calls: Callable[[], object]) -> list[Future]:
     for future in futures:
         future.add_done_callback(_forget_fetch)
     return futures
+
+
+def _log_unread_failure(log: logging.Logger, future: Future) -> None:
+    exc = None if future.cancelled() else future.exception()
+    if exc is not None:
+        log.debug("background request failed after the main request failed", exc_info=exc)
+
+
+def log_unread_failures(log: logging.Logger, *futures: Future | None) -> None:
+    """Log, at debug, the failure of each `submit_all` future whose result its caller will never read (an earlier call
+    it depended on failed and was shown). Logged when the future ends, so the caller never waits for it."""
+    for future in futures:
+        if future is not None:
+            future.add_done_callback(partial(_log_unread_failure, log))
 
 
 @cache  # dist-metadata lookup scans site-packages — do it once, not per render
@@ -183,25 +198,16 @@ def startup_base_url(env_url: str | None) -> str:
     return configured_base_url()
 
 
-_TMDB_PREFIX = "https://image.tmdb.org/t/p/"
+_SIZED_PICTURE = re.compile(r"/images/titles/\d+/(poster|backdrop)\?")
 
 
-def _tmdb_resize(url: str, size: str | None) -> str:
-    """Rewrite the size segment of a TMDB image URL (no-op for other URLs).
-
-    List rows show 44x66 thumbnails — requesting w92 (~4 KB) instead of the
-    stored w342 (~40 KB) cuts first-load traffic by an order of magnitude.
-
-    POSTER URLs only: TMDB size buckets differ per image kind (posters have
-    w92/w154/w342/w780; profile photos only w45/w185/h632; stills w300).
-    Passing a poster size for a profile/still URL builds a bucket that does
-    not exist upstream and 404s — leave `size` unset for those.
-    """
-    if not size or not url.startswith(_TMDB_PREFIX):
-        return url
-    rest = url[len(_TMDB_PREFIX) :]  # "<size>/<filename>"
-    _, _, filename = rest.partition("/")
-    return f"{_TMDB_PREFIX}{size}/{filename}" if filename else url
+def _with_size(path: str, size: str | None) -> str:
+    """`path` with its ``size`` query parameter set to `size` (other parameters kept)."""
+    if not size:
+        return path
+    base, _, query = path.partition("?")
+    pairs = [(k, v) for k, v in parse_qsl(query) if k != "size"] + [("size", size)]
+    return f"{base}?{urlencode(pairs)}"
 
 
 class InsecureRedirectError(httpx.HTTPError):
@@ -243,6 +249,35 @@ class ApiError(Exception):
         super().__init__(f"{status_code}: {detail}")
 
 
+# The two answers of POST /auth/login for an account whose authenticator must be used
+# (renar-backend: optional for users, required for admins): enter its code, or set one
+# up first. Each carries a short-lived ``challenge`` that opens only that next step.
+CODE_REQUIRED = "code_required"
+AUTHENTICATOR_REQUIRED = "authenticator_required"
+# The detail of a refused authenticator code, also of a missing one where a password
+# alone is not enough (POST /auth/change-unconfirmed-email answers it with a 401).
+WRONG_AUTHENTICATOR_CODE = "Wrong authenticator code"
+
+
+class LoginChallenge(ApiError):
+    """The password was right, but signing in needs the authenticator next."""
+
+    def __init__(self, status_code: int, detail: str, challenge: str):
+        super().__init__(status_code, detail)
+        self.challenge = challenge
+
+
+def _login_challenge(resp: httpx.Response) -> LoginChallenge | None:
+    try:
+        body = resp.json()
+    except ValueError:
+        return None
+    if not isinstance(body, dict) or body.get("detail") not in (CODE_REQUIRED, AUTHENTICATOR_REQUIRED):
+        return None
+    challenge = body.get("challenge")
+    return LoginChallenge(resp.status_code, body["detail"], challenge) if isinstance(challenge, str) else None
+
+
 class StaleSessionError(ApiError):
     """The answer to a request sent before a sign-out. It belongs to a session that is over: showing or caching it
     would put one account's data in front of the next one, and treating its
@@ -273,8 +308,23 @@ def _error_detail(resp: httpx.Response) -> str:
         )
         return ""
     if isinstance(detail, list):  # pydantic validation errors
-        return "; ".join(str(e.get("msg", e)) if isinstance(e, dict) else str(e) for e in detail)
+        return _validation_detail(detail)
     return str(detail)
+
+
+_VALUE_ERROR_PREFIX = "Value error, "
+
+
+def _validation_detail(errors: list) -> str:
+    """A validation answer's first problem as `<field>: <message>` (pydantic's own English, its "Value error, " prefix
+    dropped), so i18n/server_text.py can name the field in the user's language; `<message>` alone when no field is
+    named."""
+    first = errors[0] if errors else ""
+    if not isinstance(first, dict):
+        return str(first)
+    message = str(first.get("msg", "")).removeprefix(_VALUE_ERROR_PREFIX)
+    fields = [part for part in first.get("loc", ()) if isinstance(part, str) and part != "body"]
+    return f"{fields[-1]}: {message}" if fields else message
 
 
 _DEFAULT_CHARSET = "utf-8"
@@ -346,6 +396,12 @@ NOTIFICATION_PAGE_SIZE = 50
 FEED_PAGE_SIZE = 50
 USER_MEDIA_PAGE_SIZE = 100
 
+# Entries per page of GET /lists and GET /users/blocked (renar-backend: their `limit`
+# defaults to DEFAULT_LIST_LIMIT in routers/_paging.py, 60). Sent explicitly, so a
+# page this long may have more after it.
+LIST_PAGE_SIZE = 60
+BLOCKED_PAGE_SIZE = 60
+
 
 def _moment_fields(moment: datetime) -> dict:
     """The body fields of a watch date: the moment and its clock, in minutes east of UTC."""
@@ -358,6 +414,17 @@ def _moment_fields(moment: datetime) -> dict:
 def _offset_param(offset: int) -> dict:
     """``offset`` for a paged GET, left out for the first page."""
     return {"offset": offset} if offset else {}
+
+
+def _all_pages(fetch: Callable[[int], list[dict]], page_size: int) -> list[dict]:
+    """Every entry of an offset-paged list: pages are asked for, each from where the last ended, until one comes
+    back shorter than ``page_size``."""
+    entries: list[dict] = []
+    while True:
+        page_entries = fetch(len(entries))
+        entries.extend(page_entries)
+        if len(page_entries) < page_size:
+            return entries
 
 
 # What the server picks when GET /media is sent without a limit.
@@ -417,7 +484,20 @@ def warm_tls() -> None:
         _log.exception("loading the trusted certificates failed; the first request will try again")
 
 
-class ApiClient:
+def _changes_home(write):
+    """A write that changes what Home or the stats show: once it succeeds, the cached copies are dropped, so the next
+    read of Home fetches the new state instead of repainting the state from before the tap."""
+
+    @wraps(write)
+    def changed(self, *args, **kwargs):
+        result = write(self, *args, **kwargs)
+        self._drop_home_caches()
+        return result
+
+    return changed
+
+
+class ApiClient(CatalogApiMixin):
     # declared on the class (not only in __init__) so `MagicMock(spec=ApiClient)`
     # test doubles expose it too
     user_id: int | None = None
@@ -431,6 +511,7 @@ class ApiClient:
         self.token: str | None = None
         self.user_id: int | None = None  # populated by me(); scopes per-account shared_preferences keys (e.g. language)
         self.on_logout = None  # optional callback (e.g. clear stored token)
+        self.on_server_version = None  # optional callback(version) for every server_info() answer (the desktop updater)
         self._session = 0  # counts sign-outs: tells an answer of an ended session (see _send)
         # one pooled client, avoiding a new TCP+TLS handshake per call; built on
         # first use, so making an ApiClient on the UI loop loads no certificates
@@ -575,19 +656,17 @@ class ApiClient:
         return f"{self.base_url}{path}" if path.startswith("/") else path
 
     def poster_src(self, url: str | None, size: str | None = None) -> str | None:
-        """Absolute, client-fetchable URL for a poster/backdrop/profile image.
+        """Absolute, client-fetchable URL for a poster, backdrop or other picture.
 
-        TMDB URLs go through our same-origin proxy (`/tmdb/image/...`) so the
-        client's own image loader fetches and caches them directly — no bytes
-        are read or re-encoded server-side. Relative backend paths (custom
-        overrides, e.g. `/images/<hash>`) get the base URL prefixed; anything
-        else (an already-absolute URL) passes through.
+        Pictures are Renar's own `/images/...` paths (TODO 78): the base URL is
+        prefixed, and `size` replaces the size of a title's poster or backdrop
+        (the only kinds with several sizes). Anything else that is already
+        absolute passes through unchanged.
         """
         if not url:
             return None
-        if url.startswith(_TMDB_PREFIX):
-            url = _tmdb_resize(url, size)
-            return self._full_url(f"/tmdb/image/{url[len(_TMDB_PREFIX) :]}")
+        if url.startswith("/"):
+            return self._full_url(_with_size(url, size) if _SIZED_PICTURE.match(url) else url)
         return self._full_url(url)
 
     def image_src(self, path: str | None) -> str | None:
@@ -615,7 +694,8 @@ class ApiClient:
 
     def _handle(self, resp: httpx.Response):
         if resp.status_code >= 400:
-            raise ApiError(resp.status_code, _error_detail(resp))
+            challenge = _login_challenge(resp) if resp.status_code in (401, 403) else None
+            raise challenge or ApiError(resp.status_code, _error_detail(resp))
         if resp.status_code == 204:
             return None
         return resp.json()
@@ -625,10 +705,11 @@ class ApiClient:
         sent again after each `_GET_RETRY_DELAYS_S` wait; other methods are
         never re-sent, since a write may already have reached the server."""
         delays = _GET_RETRY_DELAYS_S if method.upper() == "GET" else ()
+        extra_headers = kwargs.pop("headers", {})  # e.g. a sign-in challenge in place of the session token
         for delay in (*delays, None):
             try:
                 with self._lease() as client:
-                    return client.request(method, path, headers=self._headers(), **kwargs)
+                    return client.request(method, path, headers={**self._headers(), **extra_headers}, **kwargs)
             except httpx.TransportError as exc:
                 if delay is None:
                     raise
@@ -675,6 +756,11 @@ class ApiClient:
             done = self._last_write_done
         return done is not None and time.monotonic() - done < _OWN_ECHO_WINDOW_S
 
+    def writes_in_flight(self) -> int:
+        """How many writes are in flight now. A desktop restart waits while any is (closing would lose it)."""
+        with self._write_lock:
+            return self._writes_in_flight
+
     # ---------- auth ----------
 
     def register(self, form: Registration) -> dict:
@@ -697,6 +783,12 @@ class ApiClient:
         signup screen decide whether to show an invite-code field before
         the user submits anything."""
         return self._request("GET", "/auth/registration-status")
+
+    def username_available(self, name: str) -> dict:
+        """Unauthenticated: {available, reason, message} — whether signing up
+        with ``name`` would work now (reason "taken" or "invalid"). Asked as
+        the name is typed (views/auth/username_check.py)."""
+        return self._request("GET", "/auth/username-available", params={"username": name})
 
     def turnstile_widget_url(self, session_id: str, theme: str, mode: TurnstileMode = TurnstileMode.EMBED) -> str:
         """Absolute URL for the Turnstile widget page a WebView loads directly
@@ -724,16 +816,55 @@ class ApiClient:
         return self._request("GET", f"/auth/turnstile-token/{session_id}").get("token")
 
     def login(self, username: str, password: str) -> None:
+        """Raises LoginChallenge when the account's authenticator comes next."""
         data = self._request(
             "POST",
             "/auth/login",
             data={"username": username, "password": password},
         )
+        self._take_token(data["access_token"])
+
+    def _take_token(self, token: str) -> None:
         if self.token is not None:
             # a saved one the server couldn't be asked about at start, perhaps
             # of another account: what was asked with it is over
             self._start_over()
-        self.token = data["access_token"]
+        self.token = token
+
+    # ---------- authenticator ----------
+    # ``challenge`` is LoginChallenge.challenge during a sign-in; None when the
+    # signed-in user manages their own authenticator (Profile › Security).
+
+    @staticmethod
+    def _as(challenge: str | None) -> dict:
+        return {"headers": {"Authorization": f"Bearer {challenge}"}} if challenge else {}
+
+    def login_with_code(self, challenge: str, code: str) -> None:
+        """The second sign-in step: the authenticator's code, or a recovery code."""
+        data = self._request("POST", "/auth/login/code", json={"challenge": challenge, "code": code})
+        self._take_token(data["access_token"])
+
+    def authenticator_begin(self, challenge: str | None = None) -> dict:
+        """{secret, otpauth_uri} of a new authenticator, not on until confirmed."""
+        return self._request("POST", "/auth/authenticator/begin", **self._as(challenge))
+
+    def authenticator_confirm(self, code: str, challenge: str | None = None) -> list[str]:
+        """Turn it on with a first code; returns the recovery codes (shown once).
+        During a sign-in the answer also holds the session's token."""
+        data = self._request("POST", "/auth/authenticator/confirm", json={"code": code}, **self._as(challenge))
+        if data.get("access_token"):
+            self._take_token(data["access_token"])
+        return data["recovery_codes"]
+
+    def authenticator_status(self) -> dict:
+        """{enabled, required, recovery_codes_left} of the signed-in account."""
+        return self._request("GET", "/auth/authenticator")
+
+    def authenticator_new_codes(self, code: str) -> list[str]:
+        return self._request("POST", "/auth/authenticator/recovery-codes", json={"code": code})["recovery_codes"]
+
+    def authenticator_disable(self, code: str) -> None:
+        self._request("POST", "/auth/authenticator/disable", json={"code": code})
 
     def confirm_email(self, username: str, password: str, code: str) -> dict:
         """Credential-based, not bearer-token-based — matches the backend's
@@ -746,15 +877,17 @@ class ApiClient:
             json={"username": username, "password": password, "code": code},
         )
 
-    def change_unconfirmed_email(self, username: str, password: str, email: str) -> dict:
+    def change_unconfirmed_email(self, username: str, password: str, email: str, *, code: str | None = None) -> dict:
         """Fix a typo'd registration email before the account has ever been
         confirmed — only valid in that exact window (see the backend
-        endpoint's docstring). Returns {"email": "<normalized>"}."""
-        return self._request(
-            "POST",
-            "/auth/change-unconfirmed-email",
-            json={"username": username, "password": password, "email": email},
-        )
+        endpoint's docstring). Returns {"email": "<normalized>"}. ``code``: a
+        current authenticator code, needed when the account has one (without
+        it the server answers 401 CODE_REQUIRED; a wrong one, 401
+        WRONG_AUTHENTICATOR_CODE)."""
+        body = {"username": username, "password": password, "email": email}
+        if code:
+            body["code"] = code
+        return self._request("POST", "/auth/change-unconfirmed-email", json=body)
 
     def resend_confirmation(self, username: str, password: str) -> None:
         self._request(
@@ -797,8 +930,12 @@ class ApiClient:
         return data
 
     def server_info(self) -> dict:
-        """Backend version and reachability, from the unauthenticated `GET /`."""
-        return self._request("GET", "/")
+        """Backend version and reachability, from the unauthenticated `GET /`. See `on_server_version`."""
+        info = self._request("GET", "/")
+        version = info.get("version") if isinstance(info, dict) else None
+        if self.on_server_version is not None and isinstance(version, str):
+            self.on_server_version(version)
+        return info
 
     def latest_app_release(self, platform: str) -> dict | None:
         """Newest uploaded APK for `platform` (e.g. `android-arm64-v8a`), or
@@ -819,15 +956,15 @@ class ApiClient:
     def update_profile(self, update: ProfileUpdate) -> dict:
         return self._request("PATCH", "/auth/profile", json=update.payload())
 
-    def change_password(self, current: str, new: str) -> None:
+    def change_password(self, current: str, new: str, *, code: str | None = None) -> None:
+        """``code``: a current authenticator code, needed when the account has one."""
         # The backend invalidates every token issued before this call
         # (including the one authenticating it), so it hands back a fresh
         # one — swap it in or the very next request 401s.
-        data = self._request(
-            "POST",
-            "/auth/change_password",
-            json={"current_password": current, "new_password": new},
-        )
+        body = {"current_password": current, "new_password": new}
+        if code:
+            body["code"] = code
+        data = self._request("POST", "/auth/change_password", json=body)
         self.token = data["access_token"]
 
     def request_account_deletion(self) -> None:
@@ -858,31 +995,14 @@ class ApiClient:
     def list_media_keys(self) -> list[dict]:
         return self._request("GET", "/media/keys")
 
-    def get_media_by_tmdb(self, media_type: str, tmdb_id: int) -> dict | None:
+    def get_media_by_title(self, title_id: int) -> dict | None:
+        """The user's entry for one title, or None when the title isn't in their library."""
         try:
-            return self._request("GET", "/media/by_tmdb", params={"media_type": media_type, "tmdb_id": tmdb_id})
+            return self._request("GET", f"/media/by-title/{title_id}")
         except ApiError as err:
             if err.status_code == 404:
                 return None
             raise
-
-    def tmdb_search(self, query: str, media_type: str, language: str = "en") -> list[dict]:
-        return self._request(
-            "GET", "/tmdb/search", params={"query": query, "media_type": media_type, "language": language}
-        )
-
-    def tmdb_trending(self, media_type: str, language: str = "en") -> list[dict]:
-        return self._request("GET", "/tmdb/trending", params={"media_type": media_type, "language": language})
-
-    def tmdb_popular(self, media_type: str, language: str = "en") -> list[dict]:
-        return self._request("GET", "/tmdb/popular", params={"media_type": media_type, "language": language})
-
-    def tmdb_details(self, media_type: str, tmdb_id: int, language: str = "en") -> dict:
-        return self._request(
-            "GET",
-            "/tmdb/details",
-            params={"media_type": media_type, "tmdb_id": tmdb_id, "language": language},
-        )
 
     def stats(self, utc_offset: int | None = None) -> dict:
         """Watch statistics. `utc_offset` (minutes east of UTC) is the clock
@@ -922,13 +1042,6 @@ class ApiClient:
         if q.utc_offset_to is not None:
             params["utc_offset_to"] = q.utc_offset_to
         return self._request("GET", "/diary", params=params)
-
-    def tmdb_credits(self, media_type: str, tmdb_id: int) -> dict:
-        return self._request(
-            "GET",
-            "/tmdb/credits",
-            params={"media_type": media_type, "tmdb_id": tmdb_id},
-        )
 
     def upcoming(self, status_filter: str | None = None, media_type: str | None = None) -> list[dict]:
         params: dict = {}
@@ -996,18 +1109,12 @@ class ApiClient:
             raise ApiError(resp.status_code, _error_detail(resp))
         return _attachment_filename(resp.headers.get("content-disposition", "")), resp.content
 
-    def tmdb_season(self, tmdb_id: int, season_number: int, language: str = "en") -> list[dict]:
-        return self._request(
-            "GET",
-            "/tmdb/season",
-            params={"tmdb_id": tmdb_id, "season_number": season_number, "language": language},
-        )
-
     # ---------- episodes ----------
 
     def list_episodes(self, item_id: int) -> dict:
         return self._request("GET", f"/media/{item_id}/episodes")
 
+    @_changes_home
     def set_episode(self, ref: EpisodeKey, write: EpisodeWrite | None = None) -> dict:
         state = write or EpisodeWrite()
         return self._request(
@@ -1016,13 +1123,16 @@ class ApiClient:
             json={"watched": state.watched, "rating": state.rating},
         )
 
+    @_changes_home
     def set_season_rating(self, item_id: int, season: int, rating: int) -> dict:
         """Rate a fully watched season (1-100); 409 while it isn't."""
         return self._request("PUT", f"/media/{item_id}/seasons/{season}/rating", json={"rating": rating})
 
+    @_changes_home
     def clear_season_rating(self, item_id: int, season: int) -> None:
         self._request("DELETE", f"/media/{item_id}/seasons/{season}/rating")
 
+    @_changes_home
     def bulk_episodes(self, bulk: BulkEpisodes) -> dict:
         return self._request(
             "POST",
@@ -1030,6 +1140,7 @@ class ApiClient:
             json={"season": bulk.season, "episodes": bulk.episodes, "watched": bulk.watched},
         )
 
+    @_changes_home
     def rewatch(self, item_id: int, season: int | None = None, episode: int | None = None) -> dict:
         return self._request(
             "POST",
@@ -1037,6 +1148,7 @@ class ApiClient:
             json={"season": season, "episode": episode},
         )
 
+    @_changes_home
     def undo_rewatch(self, item_id: int, season: int | None = None, episode: int | None = None) -> dict:
         return self._request(
             "DELETE",
@@ -1052,9 +1164,11 @@ class ApiClient:
             params["episode"] = episode
         return self._request("GET", f"/media/{item_id}/rewatch-events", params=params)
 
+    @_changes_home
     def delete_rewatch_event(self, item_id: int, event_id: int) -> dict:
         return self._request("DELETE", f"/media/{item_id}/rewatch-events/{event_id}")
 
+    @_changes_home
     def rate_watch_event(self, item_id: int, event_id: int, rating: int | None) -> dict:
         """PATCH /media/{item_id}/rewatch-events/{event_id} — set or clear the
         per-watch-through rating for one rewatch event.  Returns the same
@@ -1066,6 +1180,7 @@ class ApiClient:
         )
 
     # Size reason: over the limits until BACKLOG B44 splits it.
+    @_changes_home
     def set_watch_date(
         self, item_id: int, moment: datetime, season: int | None = None, episode: int | None = None
     ) -> dict:
@@ -1076,25 +1191,21 @@ class ApiClient:
         body = _moment_fields(moment)
         if season is not None:
             body |= {"season": season, "episode": episode}
-        summary = self._request("PATCH", f"/media/{item_id}/watch-date", json=body)
-        self._drop_watch_caches()
-        return summary
+        return self._request("PATCH", f"/media/{item_id}/watch-date", json=body)
 
+    @_changes_home
     def set_watch_event_date(self, item_id: int, event_id: int, moment: datetime) -> dict:
         """PATCH /media/{item_id}/rewatch-events/{event_id}/date: date one
         watch-through, the first one included. Answers the item's rating summary."""
-        summary = self._request(
-            "PATCH", f"/media/{item_id}/rewatch-events/{event_id}/date", json=_moment_fields(moment)
-        )
-        self._drop_watch_caches()
-        return summary
+        return self._request("PATCH", f"/media/{item_id}/rewatch-events/{event_id}/date", json=_moment_fields(moment))
 
     def streaming_providers(self) -> list[dict]:
         """GET /streaming/providers: the streaming services a watch place can
-        name, `[{id, name, logo_url}]` in TMDB's display order (item 66)."""
+        name, `[{id, name, logo_url}]` in the order the backend lists them (item 66)."""
         return self._request("GET", "/streaming/providers")
 
     # Size reason: over the limits until BACKLOG B44 splits it.
+    @_changes_home
     def set_watch_place(
         self, item_id: int, where: WatchPlaceKey, season: int | None = None, episode: int | None = None
     ) -> dict:
@@ -1106,6 +1217,7 @@ class ApiClient:
             body |= {"season": season, "episode": episode}
         return self._request("PUT", f"/media/{item_id}/watch-place", json=body)
 
+    @_changes_home
     def set_watch_event_place(self, item_id: int, event_id: int, where: WatchPlaceKey) -> dict:
         """PUT /media/{item_id}/rewatch-events/{event_id}/place: where one
         watch-through happened. An empty `where` clears it."""
@@ -1115,36 +1227,36 @@ class ApiClient:
             json={"place": where.place, "provider_id": where.provider_id},
         )
 
-    def _drop_watch_caches(self) -> None:
-        """A watch's date moved: Home's order and the stats' days are read again."""
-        for key in _WATCH_DATE_CACHES:
+    def _drop_home_caches(self) -> None:
+        """The state Home and the stats show moved: they are read again on next use."""
+        for key in _HOME_CACHES:
             self.cache_invalidate(key)
 
-    def title_ratings(self, media_type: str, tmdb_id: int | None, title: str) -> dict:
+    def title_ratings(self, media_type: str, title_id: int | None, title: str) -> dict:
         params = {"media_type": media_type}
-        if tmdb_id:
-            params["tmdb_id"] = tmdb_id
+        if title_id:
+            params["title_id"] = title_id
         else:
             params["title"] = title
         return self._request("GET", "/media/ratings", params=params)
 
-    def title_ratings_batch(self, media_type: str, tmdb_ids: list[int]) -> dict:
-        """Renar average+count for many tmdb_ids at once, keyed by tmdb_id
+    def title_ratings_batch(self, media_type: str, title_ids: list[int]) -> dict:
+        """Renar average+count for many title ids at once, keyed by title id
         as a string. Used by Explore's result grid so it doesn't fire one
         /media/ratings request per card."""
-        return self._request("POST", "/media/ratings/batch", json={"media_type": media_type, "tmdb_ids": tmdb_ids})
+        return self._request("POST", "/media/ratings/batch", json={"media_type": media_type, "title_ids": title_ids})
 
-    def episode_ratings(self, tmdb_id: int, season: int, episode: int) -> dict:
+    def episode_ratings(self, title_id: int, season: int, episode: int) -> dict:
         """Renar average+count for one episode — the per-episode counterpart
         to title_ratings."""
-        params = {"tmdb_id": tmdb_id, "season": season, "episode": episode}
+        params = {"title_id": title_id, "season": season, "episode": episode}
         return self._request("GET", "/media/episode-ratings", params=params)
 
-    def show_episode_ratings(self, tmdb_id: int) -> list[dict]:
+    def show_episode_ratings(self, title_id: int) -> list[dict]:
         """Renar average+count for every rated episode of a show, as
         {season, episode, average, count} rows: one request for the whole
         show instead of one episode_ratings call per episode."""
-        return self._request("GET", "/media/episode-ratings/show", params={"tmdb_id": tmdb_id})
+        return self._request("GET", "/media/episode-ratings/show", params={"title_id": title_id})
 
     # ---------- social ----------
 
@@ -1168,9 +1280,9 @@ class ApiClient:
     def unblock_user(self, user_id: int) -> None:
         self._request("DELETE", f"/users/{user_id}/block")
 
-    def blocked_users(self) -> list[dict]:
-        """The users this account blocked, newest block first."""
-        return self._request("GET", "/users/blocked")
+    def blocked_users(self, limit: int = BLOCKED_PAGE_SIZE, offset: int = 0) -> list[dict]:
+        """One page (BLOCKED_PAGE_SIZE) of the users this account blocked, newest block first, from `offset`."""
+        return self._request("GET", "/users/blocked", params={"limit": limit, **_offset_param(offset)})
 
     def report_user(self, user_id: int) -> None:
         self._request("POST", f"/users/{user_id}/report")
@@ -1216,35 +1328,28 @@ class ApiClient:
     def withdraw_verification_request(self) -> dict:
         return self._request("DELETE", "/premium/verification-request")
 
-    def tmdb_posters(self, media_type: str, tmdb_id: int) -> list[dict]:
-        return self._request("GET", "/tmdb/posters", params={"media_type": media_type, "tmdb_id": tmdb_id})
-
-    def set_custom_poster(self, item_id: int, image_b64: str | None = None, tmdb_url: str | None = None) -> dict:
-        payload = {"image_b64": image_b64} if image_b64 else {"tmdb_url": tmdb_url}
+    @_changes_home
+    def set_custom_poster(self, item_id: int, image_b64: str | None = None, artwork_id: str | None = None) -> dict:
+        payload = {"image_b64": image_b64} if image_b64 else {"artwork_id": artwork_id}
         return self._request("PUT", f"/media/{item_id}/poster", json=payload)
 
+    @_changes_home
     def clear_custom_poster(self, item_id: int) -> dict:
         return self._request("DELETE", f"/media/{item_id}/poster")
 
-    def tmdb_backdrops(self, media_type: str, tmdb_id: int) -> list[dict]:
-        return self._request("GET", "/tmdb/backdrops", params={"media_type": media_type, "tmdb_id": tmdb_id})
-
-    def set_custom_backdrop(self, item_id: int, image_b64: str | None = None, tmdb_url: str | None = None) -> dict:
-        payload = {"image_b64": image_b64} if image_b64 else {"tmdb_url": tmdb_url}
+    @_changes_home
+    def set_custom_backdrop(self, item_id: int, image_b64: str | None = None, artwork_id: str | None = None) -> dict:
+        payload = {"image_b64": image_b64} if image_b64 else {"artwork_id": artwork_id}
         return self._request("PUT", f"/media/{item_id}/backdrop", json=payload)
 
+    @_changes_home
     def clear_custom_backdrop(self, item_id: int) -> dict:
         return self._request("DELETE", f"/media/{item_id}/backdrop")
 
-    def tmdb_episode_stills(self, tmdb_id: int, season: int, episode: int) -> list[dict]:
-        return self._request(
-            "GET", "/tmdb/episode-stills", params={"tmdb_id": tmdb_id, "season": season, "episode": episode}
-        )
-
     def set_custom_episode_still(
-        self, ref: EpisodeKey, image_b64: str | None = None, tmdb_url: str | None = None
+        self, ref: EpisodeKey, image_b64: str | None = None, artwork_id: str | None = None
     ) -> dict:
-        payload = {"image_b64": image_b64} if image_b64 else {"tmdb_url": tmdb_url}
+        payload = {"image_b64": image_b64} if image_b64 else {"artwork_id": artwork_id}
         return self._request("PUT", f"/media/{ref.item_id}/episodes/{ref.season}/{ref.episode}/still", json=payload)
 
     def clear_custom_episode_still(self, item_id: int, season: int, episode: int) -> dict:
@@ -1261,8 +1366,8 @@ class ApiClient:
             params["season"] = thread.season
         if thread.episode is not None:
             params["episode"] = thread.episode
-        if thread.tmdb_id:
-            params["tmdb_id"] = thread.tmdb_id
+        if thread.title_id:
+            params["title_id"] = thread.title_id
         else:
             params["title"] = thread.title
         return self._request("GET", "/comments", params=params)
@@ -1275,8 +1380,8 @@ class ApiClient:
             "episode": thread.episode,
             "parent_id": parent_id,
         }
-        if thread.tmdb_id:
-            payload["tmdb_id"] = thread.tmdb_id
+        if thread.title_id:
+            payload["title_id"] = thread.title_id
         else:
             payload["title"] = thread.title
         return self._request("POST", "/comments", json=payload)
@@ -1304,8 +1409,13 @@ class ApiClient:
 
     # ---------- lists ----------
 
-    def lists(self) -> list[dict]:
-        return self._request("GET", "/lists")
+    def lists(self, limit: int = LIST_PAGE_SIZE, offset: int = 0) -> list[dict]:
+        """One page (LIST_PAGE_SIZE) of the caller's lists, newest first, from `offset`."""
+        return self._request("GET", "/lists", params={"limit": limit, **_offset_param(offset)})
+
+    def all_lists(self) -> list[dict]:
+        """Every list the caller has, for a caller that needs the complete set (the add-to-list picker)."""
+        return _all_pages(lambda offset: self.lists(offset=offset), LIST_PAGE_SIZE)
 
     def create_list(self, name: str) -> dict:
         return self._request("POST", "/lists", json={"name": name})
@@ -1320,10 +1430,10 @@ class ApiClient:
         self._request("DELETE", f"/lists/{list_id}")
 
     # Size reason: over the limits until BACKLOG B44 splits it.
-    def add_list_item(self, list_id: int, media_type: str, tmdb_id: int | None, title: str) -> dict:
+    def add_list_item(self, list_id: int, media_type: str, title_id: int | None, title: str) -> dict:
         payload = {"media_type": media_type, "title": title}
-        if tmdb_id:
-            payload["tmdb_id"] = tmdb_id
+        if title_id:
+            payload["title_id"] = title_id
         return self._request("POST", f"/lists/{list_id}/items", json=payload)
 
     def remove_list_item(self, list_id: int, item_id: int) -> None:
@@ -1334,18 +1444,18 @@ class ApiClient:
 
     # ---------- reviews ----------
 
-    def reviews(self, media_type: str, tmdb_id: int | None, title: str) -> list[dict]:
+    def reviews(self, media_type: str, title_id: int | None, title: str) -> list[dict]:
         params = {"media_type": media_type}
-        if tmdb_id:
-            params["tmdb_id"] = tmdb_id
+        if title_id:
+            params["title_id"] = title_id
         else:
             params["title"] = title
         return self._request("GET", "/media/reviews", params=params)
 
     def create_review(self, thread: ThreadRef, text: str, rating: int) -> dict:
         params = {"media_type": thread.media_type}
-        if thread.tmdb_id:
-            params["tmdb_id"] = thread.tmdb_id
+        if thread.title_id:
+            params["title_id"] = thread.title_id
         else:
             params["title"] = thread.title
         return self._request("POST", "/media/reviews", params=params, json={"text": text, "rating": rating})
@@ -1395,14 +1505,17 @@ class ApiClient:
     def delete_all_notifications(self) -> None:
         self._request("DELETE", "/notifications")
 
+    @_changes_home
     def create_media(self, payload: dict) -> dict:
         return self._request("POST", "/media", json=payload)
 
     def get_media(self, item_id: int) -> dict:
         return self._request("GET", f"/media/{item_id}")
 
+    @_changes_home
     def update_media(self, item_id: int, payload: dict) -> dict:
         return self._request("PATCH", f"/media/{item_id}", json=payload)
 
+    @_changes_home
     def delete_media(self, item_id: int) -> None:
         self._request("DELETE", f"/media/{item_id}")

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:34:24.469461
-Revised: 2026/12/07 16:22:44.555618
+Revised: 2026/12/16 00:10:16.364956
 
 E2E coverage for the "Export your data" flow, driving the real Flet web
 renderer with Playwright the same way test_e2e_journey.py does
@@ -27,7 +27,7 @@ Chromium + Flet session (2026-09-05). Coordinate map:
   Login form:              username (639,423), password (639,481), submit (639,559)
   Skip tour:                (52,628)
   Bottom nav Profile:       (1152,745)
-  "Export your data" tile:  (640,556)
+  "Export your data" tile:  (640,620) (64px lower since the "Security" tile, 2026-12-16)
   Request export / Download button (same slot, swaps icon+action on state): (640,493)
 
 /export/data/status resolved to "ready" almost immediately in this test
@@ -88,7 +88,7 @@ def _request_export_in_ui(page, live_web, username):
     page.mouse.click(1152, 745)  # bottom nav: Profile
     page.wait_for_timeout(1500)
 
-    page.mouse.click(640, 556)  # Export your data tile
+    page.mouse.click(640, 620)  # Export your data tile
     page.wait_for_timeout(2000)
 
     page.mouse.click(640, 493)  # Request export

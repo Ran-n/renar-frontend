@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:02.025136
-Revised: 2026/12/07 17:22:57.397693
+Revised: 2026/12/14 01:22:57.943170
 
 Reviews section for the title page: longer, considered write-ups distinct
 from the casual Comments thread. The composer is only shown to whitelisted
@@ -19,15 +19,17 @@ import flet as ft
 from api_client import ApiClient, ApiError, log_api_failure
 from api_params import ThreadRef
 from branding import avatar, username_controls
+from branding.text_colors import text_primary
 from i18n import tr
 from media_labels import format_moment_day
 from share import share_comment_card
 from share_comment_layout import CommentCard
 from views.confirm_dialog import Confirmation, open_confirm_dialog
+from views.load_failure import failure_with_retry
 from views.single_action import SingleAction
 from views.social.block_action import block_menu_item, confirm_block
 from views.social.report_action import ReportCalls, report_menu_item, toggle_report
-from views.title.rating_widget import build_rating_gauge
+from views.title.rating_widget import build_rating_gauge, rating_from_text
 from views.title.reactions import ReactionCalls, action_button, build_reaction_pills
 from views.ui import close_dialog, handle_401, loading_row, open_user_profile
 
@@ -40,7 +42,7 @@ def _open_composer(
     api: ApiClient,
     notify,
     media_type: str,
-    tmdb_id: int | None,
+    title_id: int | None,
     title: str,
     on_saved,
     existing: dict | None = None,
@@ -48,7 +50,10 @@ def _open_composer(
     _ = tr(page)
     single = SingleAction(page, api, lambda msg: notify(msg, error=True))
     state = {"rating": (existing or {}).get("rating") or 70}
-    gauge = build_rating_gauge(page, state["rating"], lambda v: state.__setitem__("rating", v))
+    rating_fields: list[ft.TextField] = []
+    gauge = build_rating_gauge(
+        page, state["rating"], lambda v: state.__setitem__("rating", v), field_sink=rating_fields.append
+    )
     text_field = ft.TextField(
         value=(existing or {}).get("text", ""),
         hint_text=_("Write your review…"),
@@ -61,13 +66,15 @@ def _open_composer(
 
     def save(e):
         text = (text_field.value or "").strip()
-        if not text:
+        if not text or not _take_typed_rating(
+            rating_fields, state, lambda: notify(_("Enter a rating from 1 to 100"), error=True)
+        ):
             return
 
         def action():
             if existing is not None:
                 return api.update_review(existing["id"], text, state["rating"])
-            return api.create_review(ThreadRef(media_type, tmdb_id, title), text, state["rating"])
+            return api.create_review(ThreadRef(media_type, title_id, title), text, state["rating"])
 
         single.run(action, lambda: (close_dialog(page, dialog), on_saved()), busy_control=save_btn)
 
@@ -98,7 +105,7 @@ def build_reviews(  # noqa: C901, PLR0915 until BACKLOG B36 splits it
     api: ApiClient,
     notify,
     media_type: str,
-    tmdb_id: int | None,
+    title_id: int | None,
     title: str,
     can_review: bool = False,
     poster_url: str | None = None,
@@ -123,7 +130,7 @@ def build_reviews(  # noqa: C901, PLR0915 until BACKLOG B36 splits it
             open_confirm_dialog(page, words, lambda: single.run(lambda: api.delete_review(rv["id"]), load_reviews))
 
         def do_edit(e, rv=rv):
-            _open_composer(page, api, notify, media_type, tmdb_id, title, load_reviews, existing=rv)
+            _open_composer(page, api, notify, media_type, title_id, title, load_reviews, existing=rv)
 
         def report(e, rv=rv):
             toggle_report(page, api, notify, _, report_calls, rv, on_changed=rerender_reviews)
@@ -193,11 +200,11 @@ def build_reviews(  # noqa: C901, PLR0915 until BACKLOG B36 splits it
             ft.Row(
                 [
                     ft.Container(
-                        content=ft.Row(username_controls(rv, size=13, _=_), spacing=4, tight=True),
+                        content=ft.Row(username_controls(rv, page=page, size=13, _=_), spacing=4, tight=True),
                         on_click=open_author,
                     ),
                     ft.Container(
-                        content=ft.Text(str(rv["rating"]), size=13, weight=ft.FontWeight.BOLD, color=ft.Colors.PRIMARY),
+                        content=ft.Text(str(rv["rating"]), size=13, weight=ft.FontWeight.BOLD, color=text_primary()),
                         bgcolor=ft.Colors.with_opacity(0.14, ft.Colors.PRIMARY),
                         border_radius=999,
                         padding=ft.Padding.symmetric(vertical=2, horizontal=8),
@@ -234,17 +241,22 @@ def build_reviews(  # noqa: C901, PLR0915 until BACKLOG B36 splits it
             reviews_column.controls = controls
         page.update()
 
+    def retry_reviews():
+        reviews_column.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load_reviews)
+
     def load_reviews():
         try:
-            rvs = api.reviews(media_type, tmdb_id, title)
+            rvs = api.reviews(media_type, title_id, title)
         except Exception as err:
-            log_api_failure(_log, "could not load reviews for tmdb_id=%r", tmdb_id)
+            log_api_failure(_log, "could not load reviews for title_id=%r", title_id)
             if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
             if latest_reviews:
                 notify(_("Could not load reviews"), error=True)  # the list on screen stays
                 return
-            reviews_column.controls = [ft.Text(_("Could not load reviews"))]
+            reviews_column.controls = [failure_with_retry(page, _("Could not load reviews"), retry_reviews)]
             page.update()
             return
         latest_reviews[:] = rvs
@@ -253,7 +265,7 @@ def build_reviews(  # noqa: C901, PLR0915 until BACKLOG B36 splits it
         rerender_reviews()
 
     def open_new(e):
-        _open_composer(page, api, notify, media_type, tmdb_id, title, load_reviews)
+        _open_composer(page, api, notify, media_type, title_id, title, load_reviews)
 
     composer_row.controls = [
         ft.OutlinedButton(_("Write a review"), icon=ft.Icons.RATE_REVIEW_OUTLINED, on_click=open_new)
@@ -268,3 +280,17 @@ def build_reviews(  # noqa: C901, PLR0915 until BACKLOG B36 splits it
     reviews_column.controls = [loading_row(page)]
     page.run_thread(load_reviews)
     return section
+
+
+def _take_typed_rating(fields: list[ft.TextField], state: dict, refuse) -> bool:
+    """Put the rating the gauge's field shows into `state` (clamped into 1-100, the field rewritten to match), so a
+    review saves what the field reads. A field with no number calls `refuse` and gives False."""
+    if not fields:
+        return True
+    value = rating_from_text(fields[0].value)
+    if value is None:
+        refuse()
+        return False
+    fields[0].value = str(value)
+    state["rating"] = value
+    return True

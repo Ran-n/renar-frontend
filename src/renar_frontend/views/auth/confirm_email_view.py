@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/20 13:20:00.000000
-Revised: 2026/12/07 17:22:55.777548
+Revised: 2026/12/15 18:53:21.094349
 
 Email confirmation code entry — reached from register_view (right after
 account creation), from login_view (when /auth/login 403s with
@@ -24,11 +24,14 @@ import time
 
 import flet as ft
 
-from api_client import ApiClient, ApiError
+from api_client import ApiClient, ApiError, LoginChallenge
 from branding import animated_logo, drawing_logo, primary_button
-from branding.themes import accents, signed_out_view
+from branding.text_colors import text_error
+from branding.themes import accents, themed_view
 from i18n import tr
-from views.auth.auth_views import complete_login
+from views.auth import login_challenge
+from views.auth.auth_views import back_to_login, complete_login
+from views.auth.authenticator_code import code_field, reveal_when_needed, typed_code
 from views.auth.confirm_code import CodeTarget, forget_code
 from views.auth.current_account import correct_address
 from views.ui import (
@@ -86,7 +89,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         # Lost state — e.g. the app was killed and relaunched mid-flow, or
         # this route was reached directly. Nothing to confirm with; send the
         # user back rather than build a form that can only ever 401.
-        return signed_out_view(
+        return themed_view(
             page,
             route="/confirm-email",
             controls=[
@@ -199,7 +202,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
     # narrow phone width and clip the label off-screen if forced side by side.
     info_row = ft.Row(_sent_to_controls(), alignment=ft.MainAxisAlignment.CENTER, spacing=2, wrap=True)
     email_line = ft.Column([info_row, edit_email_button], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=0)
-    error_text = ft.Text(color=ft.Colors.ERROR, visible=False)
+    error_text = ft.Text(color=text_error(), visible=False)
 
     stale_notice = _notice_card(ft.Icons.WARNING_AMBER_ROUNDED, accents(page)["yellow"], "")
     stale_notice.visible = False
@@ -242,7 +245,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         else:
             code.value = ""
             code_fill.width = 0
-            confirm_button.disabled = False  # the resend cooldown no longer applies to it
+            _refresh_buttons()  # the resend cooldown no longer applies to Confirm
 
     # A code that's just quietly expired without ever being submitted would
     # otherwise leave this screen showing "enter your code" forever — the
@@ -263,19 +266,28 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
     # active) and confirm_button itself once set_stale wires it to do_resend
     # — both need disabling together while the cooldown is live, so this is
     # one switch rather than two copies of the same disable/countdown logic.
-    _resend_cooldown = {"generation": 0}
+    _resend_cooldown = {"generation": 0, "active": False}
+    # A request in flight (busy) also disables both. Every writer sets its own flag
+    # and calls _refresh_buttons, so the cooldown tick and a request can't re-enable
+    # each other's button.
+    busy_state = {"now": False}
+
+    def _refresh_buttons() -> None:
+        busy, cooling = busy_state["now"], _resend_cooldown["active"]
+        resend_link.disabled = busy or cooling
+        confirm_button.disabled = busy or (cooling and stale_notice.visible)
 
     def _set_resend_cooldown_ui(remaining: float) -> None:
         active = remaining > 0
-        resend_link.disabled = active
+        _resend_cooldown["active"] = active
         resend_link.content = (
             _("Resend code ({seconds}s)").format(seconds=int(remaining) + 1) if active else _("Resend code")
         )
         if stale_notice.visible:
-            confirm_button.disabled = active
             confirm_button.tooltip = (
                 _("Wait {seconds}s to resend").format(seconds=int(remaining) + 1) if active else _("Send code")
             )
+        _refresh_buttons()
         repaint()
 
     def repaint() -> None:
@@ -373,25 +385,39 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
     account_state_control = _notice_card(account_state_icon, account_state_color, account_state_text or "")
     account_state_control.visible = account_state_text is not None
 
+    # An account with an authenticator also needs its code to change the address
+    # with the password (renar-backend's /auth/change-unconfirmed-email): known
+    # from the first refusal on, so a later edit asks for it at once.
+    needs_code = {"now": False}
+
+    async def send_new_address(new_email: str, entered_code: str | None) -> dict:
+        if use_session:  # the token proves who it is: no password, no code
+            return await asyncio.to_thread(api.change_unconfirmed_email_session, new_email)
+        return await asyncio.to_thread(
+            api.change_unconfirmed_email, target.username, password, new_email, code=entered_code
+        )
+
     # Size reason: over the limits until BACKLOG B39 splits it.
     async def do_edit_email(e):  # noqa: PLR0915 until BACKLOG B39 splits it
         email_field = ft.TextField(label=_("Email"), value=target.email, width=280, autofocus=True)
-        dialog_error = ft.Text(color=ft.Colors.ERROR, visible=False)
+        code_tf = code_field(_("Authenticator code"), width=280, visible=needs_code["now"])
+        dialog_error = ft.Text(color=text_error(), visible=False)
         saving = {"now": False}  # every save sends a code: a second tap must not
 
         async def save(ev):  # noqa: PLR0915 until BACKLOG B39 splits it
             new_email = (email_field.value or "").strip()
+            entered_code = typed_code(code_tf) if code_tf.visible else None
             if saving["now"]:
                 return
             if not new_email:
                 set_field_error(page, dialog_error, _("Enter an email address"))
                 return
+            if code_tf.visible and not entered_code:
+                set_field_error(page, dialog_error, _("Enter the code"))
+                return
             saving["now"] = True
             try:
-                if use_session:
-                    result = await asyncio.to_thread(api.change_unconfirmed_email_session, new_email)
-                else:
-                    result = await asyncio.to_thread(api.change_unconfirmed_email, target.username, password, new_email)
+                result = await send_new_address(new_email, entered_code)
                 target.corrected(result["email"])
                 draft.update(username=target.username, email=target.email)
                 show_address()
@@ -406,6 +432,8 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
             except ApiError as err:
                 if session_ended(err):
                     close_dialog(page, dialog)
+                elif reveal_when_needed(page, code_tf, dialog_error, err=err):
+                    needs_code["now"] = True
                 else:
                     set_field_error(page, dialog_error, api_error_message(err, _))
             except Exception as err:
@@ -417,7 +445,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
 
         dialog = ft.AlertDialog(
             title=ft.Text(_("Edit email address")),
-            content=ft.Column([email_field, dialog_error], tight=True, width=280),
+            content=ft.Column([email_field, code_tf, dialog_error], tight=True, width=280),
             actions=[
                 ft.TextButton(_("Cancel"), on_click=lambda e: close_dialog(page, dialog)),
                 ft.TextButton(_("Save"), on_click=lambda e: page.run_task(save, e)),
@@ -431,9 +459,10 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
     notify = make_notifier(page)
 
     def set_busy(busy: bool):
+        busy_state["now"] = busy
         code.disabled = busy
         edit_email_button.disabled = busy
-        confirm_button.disabled = busy
+        _refresh_buttons()
         confirm_button.icon_color = ft.Colors.TRANSPARENT if busy else None
         confirm_button.opacity = 0.5 if busy else 1
         loading_overlay.visible = busy
@@ -486,17 +515,22 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         if not use_session:  # else the valid token just resumes
             try:
                 await asyncio.to_thread(api.login, target.username, password)
+            except LoginChallenge as challenge:  # the account's authenticator comes next
+                page.navigate(login_challenge.remember(page, challenge))
+                return
             except ApiError as err:
                 if err.status_code != 401 or "@" not in target.username:
                     raise
                 # the address that let the code in is no longer the account's
-                page._auth_draft = {"username": "", "password": password}
+                page._auth_draft = {"username": ""}  # the password is not kept for the next visit
                 notify(_("Your email is changed. Log in with the new one."))
                 page.navigate("/login")
                 return
         await complete_login(page, api)
 
     async def do_confirm(e):
+        if busy_state["now"]:
+            return  # Enter and a tap together: one code goes out
         error_text.visible = False
         entered = (code.value or "").strip()
         if len(entered) != 6:
@@ -517,6 +551,8 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
             set_busy(False)
 
     async def do_resend(e):
+        if busy_state["now"]:
+            return  # a second tap would send a second code
         set_busy(True)
         try:
             if use_session:
@@ -566,7 +602,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         tooltip=_("Back") if use_session else _("Back to login"),
         # session mode: still logged in, so "back" means dismiss the
         # reminder and resume, not log out
-        on_click=(lambda e: page.run_task(resume_session)) if use_session else (lambda e: page.navigate("/login")),
+        on_click=(lambda e: page.run_task(resume_session)) if use_session else (lambda e: back_to_login(page)),
     )
 
     # Only meaningful in session mode: the credential-based paths (register,
@@ -649,7 +685,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
-    return signed_out_view(
+    return themed_view(
         page,
         route="/confirm-email",
         controls=[ft.SafeArea(ft.Container(content=form, expand=True, alignment=ft.Alignment.CENTER), expand=True)],

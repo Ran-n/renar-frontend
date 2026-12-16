@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:13.392075
-Revised: 2026/11/15 02:45:27.671640
+Revised: 2026/12/14 04:34:25.379993
 
 Tests for the navigation helpers in views/ui.py: open_user_profile and
 back_button. Both only touch page.session/page.views/page.navigate, so a
 minimal fake Page is enough — no running Flet app needed.
 """
 
+import asyncio
 from types import SimpleNamespace
 
 import flet as ft
@@ -31,6 +32,12 @@ class FakePage:
         self.navigated: list[str] = []
 
     def navigate(self, route: str) -> None:
+        self.navigated.append(route)
+
+    def run_task(self, handler) -> None:
+        asyncio.run(handler())  # the page's loop, run to completion here
+
+    async def push_route(self, route: str) -> None:
         self.navigated.append(route)
 
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/27 00:00:00.000000
-Revised: 2026/12/07 17:22:56.541650
+Revised: 2026/12/15 18:53:21.040596
 
 One upload button for every import origin Renar understands (a Renar
 export, a TV Time GDPR export, and whatever gets added later) — the backend
@@ -33,6 +33,7 @@ than in the shared branding/ package, which is Renar's own identity only.
 import base64
 import logging
 import time
+from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
@@ -41,7 +42,10 @@ import httpx
 
 from api_client import ApiClient, ApiError, log_api_failure
 from branding import logo, primary_button
+from branding.text_colors import text_error
+from branding.themes import themed_view
 from i18n import get_lang, tr
+from i18n.server_text import server_text
 from views.file_intake import FileIntake
 from views.ui import (
     POLL_FAILURE_LIMIT,
@@ -56,6 +60,23 @@ from views.ui import (
 )
 
 _log = logging.getLogger(__name__)
+
+
+def _failed_text(error: str | None, _) -> str:
+    """The failed-import line. The server's reason is shown in the user's language when the app has words for it,
+    else the generic reason; the server's own text goes to the debug log."""
+    _log.debug("import failed, server text: %s", error)
+    shown = server_text(error, _) if error else None
+    return _("Import failed: {error}").format(error=shown or _("Something went wrong"))
+
+
+def wrapping_up(status: dict) -> bool:
+    """An import that has ended but still reads `finished: false`: GET /import/status says so until the
+    server frees the account's import slot, a moment later. Its screen keeps what it shows and polls on;
+    redrawing it would drop every stage back to not started. "Done" and "Failed" are the stages
+    renar-backend's importers end on (not labels: neither is in KIND_STAGES, neither is shown)."""
+    return not status.get("finished") and status.get("stage") in {"Done", "Failed"}
+
 
 _ASSETS = Path(__file__).resolve().parent.parent.parent / "assets"
 
@@ -126,15 +147,24 @@ KIND_RECAP = {
 # under the recap card, per kind.
 KIND_EXTRA_BITS = {
     "renar": [
-        ("{n} entries already in your library", "library_updated"),
-        ("{n} follows already in place", "follows_skipped"),
-        ("{n} comments couldn't be reattached", "comments_skipped"),
+        ("{n} entries already in your library", "1 entry already in your library", "library_updated"),
+        ("{n} follows already in place", "1 follow already in place", "follows_skipped"),
+        ("{n} comments couldn't be reattached", "1 comment couldn't be reattached", "comments_skipped"),
     ],
     "tvtime": [
-        ("{n} updated with new data", "updated"),
-        ("{n} already in your library", "skipped"),
+        ("{n} updated with new data", "1 updated with new data", "updated"),
+        ("{n} already in your library", None, "skipped"),
     ],
 }
+
+
+def _extra_bit_text(row: tuple[str, str | None, str], summary: dict, translate) -> str:
+    """The translated extra-bit line of a KIND_EXTRA_BITS row: the singular wording at exactly one, when it has one."""
+    plural, singular, field = row
+    n = summary[field]
+    if n == 1 and singular is not None:
+        return translate(singular)
+    return translate(plural).format(n=n)
 
 
 # Every source's mark sits in the same _MARK_SLOT-sized box so the cards
@@ -261,6 +291,24 @@ def _recap_row(icon, label: str, value: str) -> ft.Container:
     )
 
 
+# A 413 (the upload is over the limit: the server's own check, or a proxy's, which sends no detail) and a 503 with
+# no detail (a proxy's page) are the import's refusals: they are shown in the import's own words.
+_UPLOAD_REFUSALS = {
+    413: "That file is too large to import.",
+    503: "The import could not be started. Please try again shortly.",
+}
+
+
+def _in_import_words(send: Callable[[], dict]) -> dict:
+    """What `send` answers, with the refusals of _UPLOAD_REFUSALS said in the import's words."""
+    try:
+        return send()
+    except ApiError as err:
+        if err.status_code == 413 or (err.status_code == 503 and not err.detail):
+            raise ApiError(err.status_code, _UPLOAD_REFUSALS[err.status_code]) from err
+        raise
+
+
 # Size reason: over the limits until BACKLOG B37 splits it.
 def import_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914, PLR0915 until BACKLOG B37 splits it
     _ = tr(page)
@@ -343,7 +391,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
 
     def set_stage(msg: str, error: bool = False):
         upload_status_text.value = msg
-        upload_status_text.color = ft.Colors.ERROR if error else None
+        upload_status_text.color = text_error() if error else None
         page.update()
 
     # Size reason: over the limits until BACKLOG B37 splits it.
@@ -384,7 +432,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
 
         controls = [header, ft.Container(height=20), recap_card]
 
-        extra_bits = [_(label).format(n=s[field]) for label, field in KIND_EXTRA_BITS.get(kind, []) if s.get(field)]
+        extra_bits = [_extra_bit_text(row, s, _) for row in KIND_EXTRA_BITS.get(kind, []) if s.get(row[2])]
         if extra_bits:
             controls.append(
                 ft.Text(
@@ -407,7 +455,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
                             ft.Text(
                                 _("{n} failed due to a server error, try re-running the import").format(n=s["errors"]),
                                 size=12,
-                                color=ft.Colors.ERROR,
+                                color=text_error(),
                                 expand=True,
                             ),
                         ],
@@ -431,7 +479,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
                             ),
                             ft.Text(
                                 _(
-                                    "These may not be on TMDB yet, or the title didn't match closely enough. "
+                                    "These may not be in the catalog yet, or the title didn't match closely enough. "
                                     "Try re-running the import later."
                                 ),
                                 text_align=ft.TextAlign.JUSTIFY,
@@ -512,6 +560,10 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
                 build_stages(kind)
                 if not safe_update():
                     return
+            if wrapping_up(st):
+                _log.debug("import ended, waiting for the server to release it")
+                time.sleep(1)
+                continue
 
             stages = KIND_STAGES.get(kind_seen, [])
             stage = st.get("stage") or ""
@@ -559,7 +611,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
                 overall_bar.visible = False
                 stage_list.visible = False
                 if st.get("error"):
-                    set_stage(_("Import failed: {error}").format(error=st["error"]), error=True)
+                    set_stage(_failed_text(st.get("error"), _), error=True)
                     result_column.controls = []
                     pick_btn.disabled = chosen["kind"] is None
                     sources_section.visible = True
@@ -609,7 +661,7 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
         run_action(
             page,
             api,
-            lambda: api.import_data(raw, name, chosen["kind"]),
+            lambda: _in_import_words(lambda: api.import_data(raw, name, chosen["kind"])),
             on_error=on_upload_error,
             unreachable_msg=_("Cannot reach server"),
             on_success=poll_status,
@@ -625,8 +677,8 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
     def show_load_failed(message: str):
         """Where the sources would be: without them there is nothing to pick."""
         sources_row.controls = [
-            ft.Text(message, color=ft.Colors.ERROR),
-            ft.IconButton(ft.Icons.REFRESH, tooltip=_("Try again"), on_click=reload),
+            ft.Text(message, color=text_error()),
+            ft.OutlinedButton(_("Try again"), icon=ft.Icons.REFRESH, on_click=reload),
         ]
         page.update()
 
@@ -707,7 +759,8 @@ def import_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
         spacing=8,
     )
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/import",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/profile"),

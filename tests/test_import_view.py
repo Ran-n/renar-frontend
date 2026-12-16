@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/30 00:00:00.000000
-Revised: 2026/12/08 19:16:13.782764
+Revised: 2026/12/15 18:48:26.251051
 
 Tests for views/profile/import_view.py.
 
@@ -26,9 +26,11 @@ import pytest
 
 import views.profile.import_view as iview
 from api_client import ApiClient, ApiError
+from i18n.translations import TRANSLATIONS
 from views.profile.import_view import (
     KIND_RECAP,
     KIND_STAGES,
+    _failed_text,
     _grouped,
     _recap_row,
     _source_card,
@@ -741,3 +743,139 @@ def _walk(control):
     for child in [getattr(control, "content", None), *(getattr(control, "controls", None) or [])]:
         if isinstance(child, ft.Control):
             yield from _walk(child)
+
+
+class TestFailedImportText:
+    def test_a_reason_the_app_has_words_for_is_shown_in_them(self):
+        text = _failed_text("An import is already running", lambda s: s)
+        assert text == "Import failed: Another import is still running. Try again when it has finished."
+
+    def test_a_reason_the_app_has_no_words_for_is_logged_not_shown(self, caplog):
+        with caplog.at_level(logging.DEBUG, logger="views.profile.import_view"):
+            text = _failed_text("db deadlock at line 3", lambda s: s)
+        assert text == "Import failed: Something went wrong"
+        assert "db deadlock at line 3" in caplog.text
+
+
+def test_a_failed_sources_load_offers_a_labelled_try_again():
+    api = _make_api(sources=[{"kind": "renar", "label": "Renar"}])
+    api.import_sources.side_effect = httpx.ConnectError("down")
+    view = import_view(_fake_page(), api)
+    labelled = [c for c in _walk(view) if isinstance(c, ft.OutlinedButton) and c.content == "Try again"]
+    assert len(labelled) == 1
+
+
+class TestImportRefusalsAreWorded:
+    """The upload's refusal reaches the status line as the plain sentence, not the server's words."""
+
+    @pytest.mark.parametrize(
+        ("status", "detail", "shown"),
+        [
+            (409, "An import is already running", "Another import is still running. Try again when it has finished."),
+            (413, "File too large", "That file is too large to import."),
+            (413, "Request body too large", "That file is too large to import."),
+            (413, "", "That file is too large to import."),
+            (503, "", "The import could not be started. Please try again shortly."),
+        ],
+    )
+    def test_the_upload_refusal_shows_its_sentence(self, tmp_path, status, detail, shown):
+        api = _make_api()
+        api.import_data.side_effect = ApiError(status, detail)
+        with patch("views.profile.import_view.UPLOAD_DIR", tmp_path):
+            page, view, on_upload_cb, picker = _view_with_captured_picker(api=api)
+        page.get_upload_url = lambda name, _ttl: name
+        picker.pick_files = AsyncMock(return_value=[SimpleNamespace(path=None, name="test.zip", size=5)])
+        picker.upload = AsyncMock()
+        pick_btn = next(c for c in view.controls[0].controls if isinstance(c, ft.IconButton))
+        asyncio.run(pick_btn.on_click(None))
+        (tmp_path / picker.upload.call_args.args[0][0].upload_url).write_bytes(b"fake content")
+        on_upload_cb(SimpleNamespace(error=None, progress=1.0, file_name="test.zip"))
+        assert (shown, ft.Colors.ERROR) in _status_texts(view.controls[0])
+
+
+class TestExtraBitText:
+    def test_one_uses_the_singular_wording_when_the_row_has_one(self):
+        row = iview.KIND_EXTRA_BITS["renar"][0]
+        assert iview._extra_bit_text(row, {row[2]: 1}, lambda s: s) == "1 entry already in your library"
+
+    def test_more_than_one_uses_the_plural_wording(self):
+        row = iview.KIND_EXTRA_BITS["renar"][0]
+        assert iview._extra_bit_text(row, {row[2]: 3}, lambda s: s) == "3 entries already in your library"
+
+    def test_a_row_without_a_singular_uses_the_plural_wording_for_any_count(self):
+        row = ("{n} updated with new data", None, "updated")
+        assert iview._extra_bit_text(row, {"updated": 1}, lambda s: s) == "1 updated with new data"
+
+    @pytest.mark.parametrize("lang", ["gl", "pt", "es", "eo"])
+    def test_each_renar_row_reads_singular_at_one_and_plural_above_in_every_language(self, lang):
+        table = TRANSLATIONS[lang]
+        rows = [row for kind in ("renar", "tvtime") for row in iview.KIND_EXTRA_BITS[kind] if row[1]]
+        for row in rows:
+            plural, singular, field = row
+            assert iview._extra_bit_text(row, {field: 1}, table.__getitem__) == table[singular]
+            assert iview._extra_bit_text(row, {field: 2}, table.__getitem__) == table[plural].format(n=2)
+
+
+class TestWrappingUp:
+    """renar-backend keeps `finished: false` on an ended import until its slot is freed."""
+
+    @pytest.mark.parametrize(
+        ("status", "expected"),
+        [
+            ({"finished": False, "stage": "Done"}, True),
+            ({"finished": False, "stage": "Failed"}, True),
+            ({"finished": True, "stage": "Done"}, False),
+            ({"finished": False, "stage": KIND_STAGES["renar"][0]}, False),
+            ({"finished": False, "stage": None}, False),
+        ],
+    )
+    def test_only_an_ended_but_unreleased_import_is_wrapping_up(self, status, expected):
+        assert iview.wrapping_up(status) is expected
+
+    @staticmethod
+    def _checked_rows_at_each_wait(poll_calls):
+        seen: list[int] = []
+        holder: dict = {}
+
+        def sleep(_seconds):
+            seen.append(sum(1 for c in _walk(holder["view"]) if getattr(c, "icon", None) == ft.Icons.CHECK_CIRCLE))
+
+        def build(page, api):
+            holder["view"] = import_view(page, api)
+            return holder["view"]
+
+        with patch("views.profile.import_view.time") as mock_time:
+            mock_time.sleep = sleep
+            page, view = _run_poll_with(build, poll_calls)
+        return seen, page, view
+
+    @pytest.mark.parametrize(("stage", "error"), [("Done", None), ("Failed", "disk full")])
+    def test_polling_goes_on_and_the_stages_stay_as_they_were(self, stage, error):
+        last = KIND_STAGES["renar"][-1]
+        ended = {"kind": "renar", "stage": stage, "error": error, "total": 0, "done": 0, "summary": {}}
+        seen, _page, _view = self._checked_rows_at_each_wait([
+            {"kind": "renar", "finished": False, "stage": last, "total": 10, "done": 5},
+            {**ended, "finished": False},
+            {**ended, "finished": False},
+            {**ended, "finished": True},
+        ])
+        before_end = len(KIND_STAGES["renar"]) - 1
+        assert seen == [before_end, before_end, before_end]  # never dropped back to "not started"
+
+
+def _run_poll_with(build, poll_calls, *, kind="renar"):
+    """_run_poll, with the view built by `build`."""
+    api = MagicMock(spec=ApiClient)
+    api.import_sources.return_value = []
+    captured: list = []
+    page = _fake_page()
+    page.run_thread = lambda fn, *a, **k: captured.append((fn, a, k))
+    api.import_status.return_value = {"kind": kind, "finished": False}
+    view = build(page, api)
+    api.import_status.side_effect = [{"kind": kind, "finished": False}, *poll_calls]
+    fn, a, k = _poll_job(captured)
+    page.views = [view]
+    fn(*a, **k)
+    page.views = []
+    assert api.import_status.call_count == len(poll_calls) + 1  # load's own, then every poll
+    return page, view

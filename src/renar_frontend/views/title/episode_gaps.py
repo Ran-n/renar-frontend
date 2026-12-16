@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.762608
-Revised: 2026/12/07 17:22:57.027204
+Revised: 2026/12/14 00:12:40.319633
 
 The two catch-up offers after a watch change: marking the unwatched episodes before one just marked (in this season and
 every earlier one), and unmarking the watched episodes after one just unmarked. Both act through the server and then
@@ -11,6 +11,8 @@ re-read the watch list, never by reconstructing it locally.
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
+
+import flet as ft
 
 from api_client import log_api_failure
 from api_params import BulkEpisodes
@@ -23,13 +25,23 @@ from views.ui import run_action
 _log = logging.getLogger(__name__)
 
 
+def on_episode_route(page: ft.Page) -> bool:
+    """True while the episode screen is the one on the page. A question or repaint for it is dropped once the user has
+    navigated away, since it would open over (or redraw behind) another screen."""
+    return page.route == "/episode"
+
+
 def open_earlier_gap(screen: ScreenPort, here: Position) -> None:
     """Offer to catch up the unwatched episodes before `here`: the rest of this season, and every earlier season too
     (fetched fresh here, since only the current season's list is cached). A season that did not load refuses the offer
     instead of silently dropping out of the count."""
     _ = tr(screen.page)
+    if not on_episode_route(screen.page):
+        return
     current_gap = _current_season_gap(screen, here)
     earlier_gap, unreadable = _earlier_season_gaps(screen, here.season)
+    if not on_episode_route(screen.page):
+        return  # the user navigated away while the seasons were read: no notice, no dialog
     if unreadable:
         screen.notify(
             _("Could not load seasons {seasons} to check earlier episodes. Try again.").format(
@@ -62,10 +74,10 @@ def _earlier_season_gaps(screen: ScreenPort, here_season: int) -> tuple[dict[int
     unreadable: list[int] = []
     if here_season <= 1:
         return earlier, unreadable
-    tmdb_id = screen.show.tmdb_id
+    title_id = screen.show.title_id
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = {
-            s: pool.submit(screen.api.tmdb_season, tmdb_id, s, get_lang(screen.page)) for s in range(1, here_season)
+            s: pool.submit(screen.api.catalog_season, title_id, s, get_lang(screen.page)) for s in range(1, here_season)
         }
         for s, fut in futures.items():
             try:
@@ -73,9 +85,9 @@ def _earlier_season_gaps(screen: ScreenPort, here_season: int) -> tuple[dict[int
             except Exception:
                 log_api_failure(
                     _log,
-                    "could not load season %d for tmdb_id=%r while checking earlier gaps",
+                    "could not load season %d for title_id=%r while checking earlier gaps",
                     s,
-                    tmdb_id,
+                    title_id,
                 )
                 unreadable.append(s)
                 continue
@@ -103,6 +115,8 @@ def _earlier_confirm(screen: ScreenPort, here: Position, current_gap: list, earl
             screen.apply_watched(screen.api.list_episodes(screen.show.item_id))
 
         def on_done():
+            if not on_episode_route(screen.page):
+                return  # the change is saved; nothing is drawn or said on another screen
             screen.repaint()
             if errors:
                 screen.notify(_("Could not mark all earlier episodes — please try again"), error=True)
@@ -146,6 +160,8 @@ def open_later_gap(screen: ScreenPort, here: Position) -> None:
     """Offer to unmark every watched episode after `here`, in this season or any later one. No extra fetch is needed:
     the watch list already spans the whole show."""
     _ = tr(screen.page)
+    if not on_episode_route(screen.page):
+        return
     later = [
         (s, e)
         for (s, e) in screen.state["watched_all"]
@@ -163,6 +179,8 @@ def open_later_gap(screen: ScreenPort, here: Position) -> None:
             screen.apply_watched(screen.api.list_episodes(screen.show.item_id))
 
         def on_done():
+            if not on_episode_route(screen.page):
+                return  # the change is saved; nothing is drawn or said on another screen
             screen.repaint()
             if errors:
                 screen.notify(_("Could not unmark all later episodes — please try again"), error=True)

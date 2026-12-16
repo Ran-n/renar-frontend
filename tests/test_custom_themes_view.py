@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/12/07 16:22:46.417398
+Revised: 2026/12/14 03:22:10.396332
 
 Tests for views/profile/custom_themes_view.py — the saved-themes list,
 share-code encode/decode, import dialog, and fill() variations.
@@ -19,12 +19,15 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
+import pytest
 from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from views.profile.custom_themes_view import (
     _decode_share_code,
     _encode_share_code,
+    _preview_payload,
+    checked_import,
     custom_themes_view,
 )
 
@@ -148,7 +151,7 @@ class TestCustomThemesViewConstruction:
         view, _, _ = build_view(error=ApiError(500, "err"))
         content_stack = view.controls[0]
         content = content_stack.controls[0]
-        assert any(isinstance(c, ft.Text) for c in content.controls)
+        assert any(isinstance(t, ft.Text) for c in content.controls for t in c.controls)
 
     def test_401_triggers_logout(self):
         view, api, _ = build_view(error=ApiError(401, "Unauthorized"))
@@ -158,7 +161,7 @@ class TestCustomThemesViewConstruction:
         view, _, _ = build_view(error=RuntimeError("boom"))
         content_stack = view.controls[0]
         content = content_stack.controls[0]
-        assert any(isinstance(c, ft.Text) for c in content.controls)
+        assert any(isinstance(t, ft.Text) for c in content.controls for t in c.controls)
 
 
 class TestFillVariations:
@@ -752,3 +755,132 @@ class TestPickAndImportFileBranches:
                 paste_btn.on_click(SimpleNamespace(control=paste_btn))
                 # field value unchanged — the `if text:` branch was not taken
                 assert import_field.value == original_value
+
+
+BAD_IMPORTS = [
+    ["not", "a", "theme"],
+    {**SAMPLE_THEME, "seed_color": "#fff"},
+    {**SAMPLE_THEME, "seed_color": "red"},
+    {**SAMPLE_THEME, "seed_color": "#AARRGGBB"},
+    {**SAMPLE_THEME, "seed_color": ""},
+    {**SAMPLE_THEME, "seed_color": 7},
+    {**SAMPLE_THEME, "accents": {"blue": "#fff"}},
+    {**SAMPLE_THEME, "accents": {"chartreuse": "#112233"}},
+    {**SAMPLE_THEME, "accents": ["#112233"]},
+    {**SAMPLE_THEME, "theme_colors": {"primary": "blue"}},
+    {**SAMPLE_THEME, "theme_colors": {"tertiary_bad": "#112233"}},
+    {**SAMPLE_THEME, "theme_colors": {"primary": None}},
+    {**SAMPLE_THEME, "mode": "sepia"},
+    {**SAMPLE_THEME, "label": 7},
+]
+
+
+class TestCheckedImport:
+    def test_a_valid_payload_keeps_its_fields(self):
+        payload = {**SAMPLE_THEME, "theme_colors": {"primary": "#112233"}}
+        assert checked_import(payload) == {
+            "label": "Ocean",
+            "mode": "dark",
+            "seed_color": "#1a6b8a",
+            "accents": {"blue": "#1a1a2e"},
+            "theme_colors": {"primary": "#112233"},
+        }
+
+    def test_missing_optional_fields_take_their_defaults(self):
+        assert checked_import({"seed_color": "#112233"}) == {
+            "label": "",
+            "mode": "dark",
+            "seed_color": "#112233",
+            "accents": {},
+            "theme_colors": {},
+        }
+
+    @pytest.mark.parametrize("payload", BAD_IMPORTS)
+    def test_a_colour_or_field_the_builder_cannot_read_is_refused(self, payload):
+        with pytest.raises(ValueError):
+            checked_import(payload)
+
+    def test_the_preview_shows_only_a_whole_valid_code(self):
+        assert _preview_payload(_encode_share_code(SAMPLE_THEME))["seed_color"] == "#1a6b8a"
+        assert _preview_payload(_encode_share_code({**SAMPLE_THEME, "accents": {"blue": "#fff"}})) is None
+        assert _preview_payload("garbage") is None
+
+    def test_a_bad_code_is_refused_before_anything_is_saved(self):
+        bad_code = _encode_share_code({**SAMPLE_THEME, "accents": {"blue": "#fff"}})
+        with (
+            patch(_LIST_PATCH, new_callable=AsyncMock, return_value=[]),
+            patch(_APPLY_PATCH, new_callable=AsyncMock),
+            patch(_DELETE_PATCH, new_callable=AsyncMock),
+            patch(_REVERT_PATCH, new_callable=AsyncMock),
+            patch(_SAVE_PATCH, new_callable=AsyncMock) as mock_save,
+            patch(_GET_PATCH, return_value=None),
+        ):
+            page = fake_page()
+            view = custom_themes_view(page, make_api(PREMIUM_USER))
+            import_btn = view.appbar.actions[0]
+            import_btn.on_click(SimpleNamespace(control=import_btn))
+            import_col = page._dialogs[-1].content
+            import_col.controls[1].value = bad_code
+            import_col.controls[3].on_click(SimpleNamespace(control=import_col.controls[3]))
+            mock_save.assert_not_called()
+
+
+class TestLoadGuard:
+    def test_a_load_that_fails_while_filling_shows_the_error_and_a_retry(self):
+        view, _, _ = build_view(themes=[{"label": "broken, no id"}])
+        failure = view.controls[0].controls[0].controls[0]
+        assert failure.controls[0].value == "Something went wrong"
+        assert isinstance(failure.controls[1], ft.OutlinedButton)
+
+
+class TestDeleteOfTheAppliedTheme:
+    def test_a_failed_switch_back_still_removes_the_theme_and_says_so(self):
+        listing = AsyncMock(return_value=[SAMPLE_THEME])
+        notifier = MagicMock()
+        with (
+            patch(_LIST_PATCH, listing),
+            patch(_APPLY_PATCH, new_callable=AsyncMock),
+            patch(_DELETE_PATCH, new_callable=AsyncMock) as mock_delete,
+            patch(_REVERT_PATCH, new_callable=AsyncMock, side_effect=Exception("revert failed")),
+            patch(_SAVE_PATCH, new_callable=AsyncMock),
+            patch(_GET_PATCH, return_value=SAMPLE_THEME),
+            patch("views.profile.custom_themes_view.make_notifier", return_value=notifier),
+        ):
+            page = fake_page()
+            view = custom_themes_view(page, make_api(PREMIUM_USER))
+            theme_row = view.controls[0].controls[0].controls[1]
+            menu = next(c for c in theme_row.content.controls if isinstance(c, ft.PopupMenuButton))
+            menu.items[2].on_click(SimpleNamespace(control=menu.items[2]))
+            confirm = page._dialogs[-1]
+            confirm.actions[1].on_click(SimpleNamespace(control=confirm.actions[1]))
+        mock_delete.assert_awaited_once()
+        notifier.assert_any_call("Could not switch back", error=True)
+        assert listing.await_count == 2  # the list loads again after the delete, the failed switch or not
+
+
+class TestImportOnce:
+    def test_a_second_tap_while_the_import_saves_makes_no_second_save(self):
+        code = _encode_share_code(SAMPLE_THEME)
+        with (
+            patch(_LIST_PATCH, new_callable=AsyncMock, return_value=[]),
+            patch(_SAVE_PATCH, new_callable=AsyncMock) as mock_save,
+            patch(_GET_PATCH, return_value=None),
+        ):
+            page = fake_page()
+            view = custom_themes_view(page, make_api(PREMIUM_USER))
+            pending = []
+            page.run_task = lambda fn, *a, **k: pending.append(fn)
+            import_btn = view.appbar.actions[0]
+            import_btn.on_click(SimpleNamespace(control=import_btn))
+            import_col = page._dialogs[-1].content
+            field, button = import_col.controls[1], import_col.controls[3]
+            field.value = code
+            button.on_click(SimpleNamespace(control=button))
+            button.on_click(SimpleNamespace(control=button))
+            assert len(pending) == 1
+            asyncio.run(pending[0]())
+            assert mock_save.await_count == 1
+            field.value = code  # once the first has finished, a new import works again
+            button.on_click(SimpleNamespace(control=button))
+            asyncio.run(pending[-1]())
+            assert mock_save.await_count == 2

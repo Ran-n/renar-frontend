@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/15 17:38:22.479575
-Revised: 2026/12/08 18:44:05.197015
+Revised: 2026/12/14 01:17:26.701535
 
 Tests for the share card modules (share_avatar, share_badges, share_canvas, share_comment,
 share_comment_layout, share_cover, share_files, share_footer, share_hero, share_icons, share_marks,
@@ -416,28 +416,28 @@ class TestFetchCover:
     def test_successful_fetch_returns_correct_size(self):
         api = _fake_api()
         resp = _mock_http_response(_png_bytes(100, 150))
-        with patch.object(share_cover._client, "get", return_value=resp):
+        with patch.object(share_cover._http(), "get", return_value=resp):
             result = share_cover._fetch_cover(api, "http://x.com/img.jpg", (80, 80))
         assert result is not None
         assert result.size == (80, 80)
 
     def test_http_error_returns_none(self):
         api = _fake_api()
-        with patch.object(share_cover._client, "get", side_effect=Exception("network down")):
+        with patch.object(share_cover._http(), "get", side_effect=Exception("network down")):
             result = share_cover._fetch_cover(api, "http://x.com/img.jpg", (80, 80))
         assert result is None
 
     def test_wide_image_cover_crops_to_box(self):
         api = _fake_api()
         resp = _mock_http_response(_png_bytes(300, 100))
-        with patch.object(share_cover._client, "get", return_value=resp):
+        with patch.object(share_cover._http(), "get", return_value=resp):
             result = share_cover._fetch_cover(api, "http://x.com/img.jpg", (80, 80))
         assert result.size == (80, 80)
 
     def test_size_param_forwarded_to_api(self):
         api = _fake_api()
         resp = _mock_http_response(_png_bytes(100, 100))
-        with patch.object(share_cover._client, "get", return_value=resp):
+        with patch.object(share_cover._http(), "get", return_value=resp):
             share_cover._fetch_cover(api, "http://x.com/img.jpg", (80, 80), size="original")
         api.poster_src.assert_called_once_with("http://x.com/img.jpg", size="original")
 
@@ -463,7 +463,7 @@ class TestBackdropLayer:
     def test_successful_fetch_returns_rgba(self):
         api = _fake_api()
         resp = _mock_http_response(_png_bytes(200, 100))
-        with patch.object(share_cover._client, "get", return_value=resp):
+        with patch.object(share_cover._http(), "get", return_value=resp):
             result = share_cover._backdrop_layer(api, "http://x.com/bg.jpg", 200, h=100)
         assert result.mode == "RGBA"
         assert result.size == (200, 100)
@@ -506,7 +506,7 @@ class TestPosterTile:
     def test_with_photo_returns_correct_size(self):
         api = _fake_api()
         resp = _mock_http_response(_png_bytes(60, 90))
-        with patch.object(share_cover._client, "get", return_value=resp):
+        with patch.object(share_cover._http(), "get", return_value=resp):
             tile = share_cover._poster_tile(api, "http://x.com/p.jpg", (60, 90), radius=8)
         assert tile.size == (60, 90)
 
@@ -659,7 +659,7 @@ class TestDrawAvatar:
     def test_with_photo(self):
         api = _fake_api()
         resp = _mock_http_response(_png_bytes(120, 120))
-        with patch.object(share_cover._client, "get", return_value=resp):
+        with patch.object(share_cover._http(), "get", return_value=resp):
             share_avatar._draw_avatar(
                 self.canvas,
                 api,
@@ -1190,3 +1190,20 @@ class TestNeutralAvatarRing:
     def test_a_black_ring_is_outlined_on_the_dark_card(self):
         assert self._ring_edge("#000000") > 90
         assert self._ring_edge("#d65d0e") < 60
+
+
+def test_the_cover_client_is_built_once_with_the_shared_tls_context(monkeypatch):
+    from api_client import _tls_context
+
+    monkeypatch.setattr(share_cover, "_client", None)
+    built = []
+
+    def fake_new_http_client(**kwargs):
+        built.append(kwargs)
+        return MagicMock(name="client")
+
+    monkeypatch.setattr(share_cover, "new_http_client", fake_new_http_client)
+    first = share_cover._http()
+    assert share_cover._http() is first
+    assert len(built) == 1
+    assert built[0]["verify"] is _tls_context()

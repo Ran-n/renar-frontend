@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:45:13.678931
-Revised: 2026/12/07 17:22:57.549081
+Revised: 2026/12/14 01:22:57.738400
 
 Where something was watched (renar-backend item 66), chosen in the page.
 
@@ -24,6 +24,7 @@ import flet as ft
 from api_client import ApiClient, log_api_failure
 from api_params import WatchPlaceKey
 from i18n import tr
+from views.load_failure import failure_with_retry
 from views.title.watch_place_marks import (
     MAX_SERVICES_SHOWN,
     PLACES,
@@ -146,23 +147,15 @@ class WatchPlaceChip:
         self._render_services()
 
     def retry(self, e=None) -> None:
+        self._show_status(None)
         self._page.run_task(self._load_services)
 
     def _show_status(self, message: str | None) -> None:
         """A spinner while the services load (None), or a failure with "Try again"."""
-        _ = tr(self._page)
         if message is None:
             self._services.controls = [ft.ProgressRing(width=18, height=18, stroke_width=2)]
         else:
-            self._services.controls = [
-                ft.Row(
-                    [
-                        ft.Text(message, size=13, color=ft.Colors.ERROR),
-                        ft.TextButton(_("Try again"), on_click=self.retry),
-                    ],
-                    wrap=True,
-                )
-            ]
+            self._services.controls = [failure_with_retry(self._page, message, self.retry)]
         self._page.update()
 
     def _render_services(self) -> None:
@@ -192,9 +185,12 @@ class WatchPlaceChip:
         self._set_saving(True)
         _ = tr(self._page)
         unreachable = _("Cannot reach server")
+        route = self._page.route
 
         def failed(message: str) -> None:
             self._set_saving(False)
+            if self._page.route != route:
+                return  # the reader has left the screen: no toast over another one
             text = message if message == unreachable else _("Could not save where you watched it — please try again.")
             make_notifier(self._page)(text, error=True)
 

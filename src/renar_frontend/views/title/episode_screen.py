@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.750972
-Revised: 2026/11/30 08:43:47.958359
+Revised: 2026/12/14 03:44:10.067605
 
 The episode detail screen's state and its build. Holds what is on screen, the watch state of every episode the screen
 knows, and the cached widgets that survive a rebuild. The sections it draws live in episode_header.py, episode_watch.py
@@ -14,10 +14,12 @@ import logging
 import flet as ft
 
 from api_client import ApiClient, log_api_failure
-from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label
+from branding.text_colors import text_error
+from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label, themed_view
 from i18n import tr
 from views.title import episode_nav
 from views.title.comments_widget import build_comments
+from views.title.episode_gaps import on_episode_route
 from views.title.episode_header import header_controls, section_label
 from views.title.episode_loading import load
 from views.title.episode_state import EpisodeRef, EpisodeSnapshot, Position, watched_index
@@ -43,7 +45,7 @@ class EpisodeScreen:
             "eps": None,
             "watched_all": {},
             "custom_still_url": None,
-            "custom_still_source_url": None,
+            "custom_still_artwork_id": None,
             "episode_style": DEFAULT_EPISODE_LABEL_STYLE,
             "ep_ratings": {"average": None, "count": 0},
             "history_failed": False,
@@ -58,11 +60,11 @@ class EpisodeScreen:
         self.notify = make_notifier(page)
 
     def title_button(self) -> ft.Container:
-        tmdb_id = self.show.tmdb_id
+        title_id = self.show.title_id
         return ft.Container(
             content=self.title_text,
-            on_click=self.open_series if tmdb_id else None,
-            ink=bool(tmdb_id),
+            on_click=self.open_series if title_id else None,
+            ink=bool(title_id),
             border_radius=6,
             padding=ft.Padding.symmetric(horizontal=4),
         )
@@ -72,7 +74,7 @@ class EpisodeScreen:
         if self.show.item_id:
             ctx_out["item_id"] = self.show.item_id
         else:
-            ctx_out["catalog"] = {"tmdb_id": self.show.tmdb_id, "title": self.show.title}
+            ctx_out["catalog"] = {"title_id": self.show.title_id, "title": self.show.title}
             ctx_out["media_type"] = "tv_show"
         self.page.session.store.set("title_ctx", ctx_out)
         self.page.navigate("/title")
@@ -83,7 +85,8 @@ class EpisodeScreen:
             on_horizontal_drag_end=lambda e: episode_nav.on_swipe_end(self, e),
             expand=True,
         )
-        view = ft.View(
+        view = themed_view(
+            self.page,
             route="/episode",
             appbar=ft.AppBar(
                 leading=back_button(self.page, self.back_route),
@@ -120,13 +123,17 @@ class EpisodeScreen:
     def reload(self, e=None) -> None:
         episode_nav.reload(self, e)
 
-    def refresh_ep_ratings(self, where: Position) -> None:
+    def refresh_ep_ratings(self, where: Position, *, quiet: bool = False) -> None:
         """Re-read the community average after this episode's own grade changed. It is a single indexed AVG/COUNT query,
-        so refetching the one row is as cheap as the badge being stale is wrong."""
+        so refetching the one row is as cheap as the badge being stale is wrong. A failed read says so, while this
+        episode is still on the page, unless the caller has already said so (``quiet``)."""
         try:
-            ratings = self.api.episode_ratings(self.show.tmdb_id, *where)
+            ratings = self.api.episode_ratings(self.show.title_id, *where)
         except Exception:
             log_api_failure(_log, "could not refresh episode ratings for %d×%02d", *where)
+            # the community average on screen is not the server's now: say so, while this episode is still on the page
+            if not quiet and on_episode_route(self.page) and where == (self.season, self.episode):
+                self.notify(tr(self.page)("Could not load episode grades"), error=True)
             return
         if where == (self.season, self.episode):
             self.state["ep_ratings"] = ratings
@@ -138,7 +145,7 @@ class EpisodeScreen:
         here = Position(self.season, self.episode)
         ep = self.state["ep"]
         if ep is None:
-            self.body.controls = [ft.Text(_("Episode not found"), color=ft.Colors.ERROR)]
+            self.body.controls = [ft.Text(_("Episode not found"), color=text_error())]
             self.page.update()
             return
         label = format_episode_label(self.state["episode_style"], self.season, self.episode, self.page)
@@ -160,7 +167,7 @@ class EpisodeScreen:
                 self.api,
                 self.notify,
                 "tv_show",
-                self.show.tmdb_id,
+                self.show.title_id,
                 ep["name"],
                 season=self.season,
                 episode=self.episode,

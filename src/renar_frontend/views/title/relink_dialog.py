@@ -2,11 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 00:00:00.000000
-Revised: 2026/12/07 17:22:57.370048
+Revised: 2026/12/13 22:30:08.481648
 
 "Link to catalog" dialog for an entry that came out of an import with no
-TMDB match (Title.tmdb_id is None — no poster, no episode tracking).
-Lets the user search TMDB and pick the right match by hand.
+catalog match (Title.title_id is None — no poster, no episode tracking).
+Lets the user search the catalog and pick the right match by hand.
 """
 
 import logging
@@ -14,6 +14,7 @@ import logging
 import flet as ft
 
 from api_client import ApiClient, ApiError
+from branding.text_colors import text_error
 from i18n import get_lang, tr
 from views.ui import api_error_message, close_dialog, handle_401, loading_row, make_notifier, poster_image, run_action
 
@@ -66,7 +67,7 @@ def open_relink_dialog(  # noqa: C901, PLR0915 until BACKLOG B36 splits it
 
     def set_status(msg: str, error: bool = False):
         status_text.value = msg
-        status_text.color = ft.Colors.ERROR if error else ft.Colors.ON_SURFACE_VARIANT
+        status_text.color = text_error() if error else ft.Colors.ON_SURFACE_VARIANT
         page.update()
 
     def pick(result: dict):
@@ -74,7 +75,7 @@ def open_relink_dialog(  # noqa: C901, PLR0915 until BACKLOG B36 splits it
         set_status("")
 
         def do_relink():
-            api.update_media(item_id, {"tmdb_id": result["tmdb_id"]})
+            api.update_media(item_id, {"title_id": result["title_id"]})
 
         def on_error(msg: str):
             set_busy(False)
@@ -135,13 +136,13 @@ def open_relink_dialog(  # noqa: C901, PLR0915 until BACKLOG B36 splits it
 
         def work():
             try:
-                results = api.tmdb_search(query, media_type, get_lang(page))
+                results = api.catalog_search(query, media_type, get_lang(page))
             except Exception as err:
                 if isinstance(err, ApiError) and handle_401(page, api, err):
                     return
                 if latest["token"] is token:
                     reason = api_error_message(err, _)
-                    results_col.controls = [ft.Text(reason, color=ft.Colors.ERROR)]
+                    results_col.controls = [ft.Text(reason, color=text_error())]
                     page.update()
                 return
             if latest["token"] is token:  # a newer search's results win

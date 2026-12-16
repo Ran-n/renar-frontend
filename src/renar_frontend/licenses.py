@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:46:33.245716
-Revised: 2026/11/29 22:29:48.002734
+Revised: 2026/12/09 23:24:21.511685
 
 License data for Profile → About: what the app shows (`load_licenses`), what a build
 writes into its stamp (`collect_licenses`), and the Profile label of the build.
@@ -29,7 +29,7 @@ from license_data import (
     licenses_from_json,
     stamp_text,
 )
-from license_flutter import default_pub_cache, flutter_licenses, flutter_sdk_root
+from license_flutter import default_pub_cache, flutter_licenses, flutter_sdk_root, stale_packages
 from license_python import python_licenses
 
 __all__ = [
@@ -67,6 +67,15 @@ def collect_licenses(build_dir: Path) -> Licenses:
     if lock.is_file():
         flutter = flutter_licenses(lock, default_pub_cache(), flutter_sdk_root(build_dir))
     return Licenses(app=app_license(), python=python_licenses(), flutter=flutter)
+
+
+def stale_lock_packages(build_dir: Path) -> list[str]:
+    """The packages build_dir/pubspec.lock names that the pub cache doesn't have (empty
+    when there is no lock): such a lock is from an older build, not this one."""
+    lock = build_dir / "pubspec.lock"
+    if not lock.is_file():
+        return []
+    return stale_packages(lock, default_pub_cache())
 
 
 def load_app_license(stamp: Path = APP_STAMP) -> AppLicense:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.784892
-Revised: 2026/12/07 17:22:57.343081
+Revised: 2026/12/14 18:33:35.565154
 
 Like/dislike controls shared by everything a user can react to on a title
 page (comments and reviews): the tinted pill, the local state update a tap
@@ -15,10 +15,14 @@ from dataclasses import dataclass
 import flet as ft
 
 from api_client import ApiClient
+from branding.text_colors import text_error, text_primary
+from views.lazy_list import update_with_row
 from views.ui import run_action
 
 LIKE = "like"
 DISLIKE = "dislike"
+# The look of a control that cannot take a tap right now (see ui.run_action's busy_control): a pill dimmed to 38%.
+PENDING_OPACITY = 0.38
 
 
 @dataclass(frozen=True)
@@ -40,16 +44,18 @@ def action_button(**kwargs) -> ft.IconButton:
 
 # Size reason: over the limits until BACKLOG B36 splits it.
 def reaction_pill(
-    *, active_icon, inactive_icon, active: bool, count: int, color: str, tooltip: str, on_click
+    *, active_icon, inactive_icon, active: bool, count: int, color: str, text_color: str, tooltip: str, on_click
 ) -> ft.Container:
     """Like/dislike as a tinted pill (icon + count), not a bare icon with
     Flet's default notification-style badge — a solid circle stamped on the
     icon's corner reads as an unread alert, not a tally."""
     fg = color if active else ft.Colors.ON_SURFACE_VARIANT
+    # the count is text: a shade readable on the surface, while the icon keeps the fill colour
+    text_fg = text_color if active else ft.Colors.ON_SURFACE_VARIANT
     row = [ft.Icon(active_icon if active else inactive_icon, size=15, color=fg)]
     if count:
         row.append(
-            ft.Text(str(count), size=12, color=fg, weight=ft.FontWeight.W_600 if active else ft.FontWeight.W_400)
+            ft.Text(str(count), size=12, color=text_fg, weight=ft.FontWeight.W_600 if active else ft.FontWeight.W_400)
         )
     return ft.Container(
         content=ft.Row(row, spacing=4, tight=True),
@@ -85,6 +91,21 @@ def apply_reaction(item: dict, kind: str) -> None:
         item[other_mine] = False
 
 
+def _request(page: ft.Page, pill: ft.Container, call: Callable[[], None]) -> None:
+    """The request of one tap, run off the UI thread: the pill is restored as soon as the request ends, whatever the
+    outcome (a 401 ends the request with no callback at all, so this cannot wait for one)."""
+    try:
+        call()
+    finally:
+        _set_pending(page, pill, False)
+
+
+def _set_pending(page: ft.Page, pill: ft.Container, pending: bool) -> None:
+    """Dim the pill while its request is on its way, so it looks as unavailable as it is."""
+    pill.opacity = PENDING_OPACITY if pending else 1.0
+    update_with_row(page, pill)
+
+
 # Size reason: over the limits until BACKLOG B36 splits it.
 def build_reaction_pills(
     page: ft.Page,
@@ -113,18 +134,22 @@ def build_reaction_pills(
             else:
                 call = calls.undislike if item["disliked_by_me"] else calls.dislike
 
+            pill = pills[kind]
+
             def on_success():
                 apply_reaction(item, kind)
                 on_changed()
 
+            _set_pending(page, pill, True)
             run_action(
                 page,
                 api,
-                lambda: call(item["id"]),
+                lambda: _request(page, pill, lambda: call(item["id"])),
                 on_error=lambda msg: notify(msg, error=True),
                 unreachable_msg=_("Cannot reach server"),
                 on_success=on_success,
-                busy_control=pills.get(kind),
+                busy_control=pill,
+                gone="That was deleted meanwhile.",
             )
 
         return on_click
@@ -135,6 +160,7 @@ def build_reaction_pills(
         active=item["liked_by_me"],
         count=item["likes"],
         color=ft.Colors.PRIMARY,
+        text_color=text_primary(),
         tooltip=_("Unlike") if item["liked_by_me"] else _("Like"),
         on_click=toggle(LIKE),
     )
@@ -144,6 +170,7 @@ def build_reaction_pills(
         active=item["disliked_by_me"],
         count=item["dislikes"],
         color=ft.Colors.ERROR,
+        text_color=text_error(),
         tooltip=_("Remove dislike") if item["disliked_by_me"] else _("Dislike"),
         on_click=toggle(DISLIKE),
     )

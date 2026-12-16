@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/18 00:00:00.000000
-Revised: 2026/12/07 17:22:56.317284
+Revised: 2026/12/14 18:31:26.703133
 
 About view: the story behind the name, the mark, and the palette.
 """
@@ -22,6 +22,8 @@ from branding import (
     logo,
 )
 from branding.mark_gesture import MarkLook
+from branding.text_colors import text_primary
+from branding.themes import themed_view
 from i18n import tr
 from views.ui import back_button
 
@@ -57,7 +59,7 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
                 [
                     ft.Column(
                         [
-                            ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY),
+                            ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=text_primary()),
                             ft.Text(subtitle, size=13, color=ft.Colors.ON_SURFACE_VARIANT),
                         ],
                         spacing=2,
@@ -209,21 +211,21 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
                 pair(
                     _("ren — journey"),
                     _(
-                        "From a root for flowing and running its course — the same sense "
-                        "behind river names across old Celtic Europe, where a life, like a "
-                        "current, moves and doesn't repeat itself."
+                        "From a root for flowing and running its course, the same one behind "
+                        "old Celtic river names such as the Rhine (Gaulish Rēnos): a life, "
+                        "like a current, moves on and doesn't repeat itself."
                     ),
                 ),
                 pair(
                     _("-ar — vessel"),
                     _(
-                        "A suffix still alive in Galician today, the one in pomar (orchard — "
-                        '"place of apples") or hogar (hearth — "place of home"): a small '
+                        "A Latin suffix still alive in Galician, the one in pomar (orchard, "
+                        '"place of apples") and fogar (hearth, "place of fire"): a small '
                         "ending that turns a thing into the place where it gathers and stays."
                     ),
                 ),
                 section_divider(),
-                pair(_("Pronunciation"), _("REN-ar — /ˈre.nar/, with a light rolled r, as in Galician.")),
+                pair(_("Pronunciation"), _("REN-ar — /ˈre.nar/, with a rolled r, as in Galician.")),
                 section_divider(),
                 aside(
                     _(
@@ -240,9 +242,11 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
                 section_head(_("The mark")),
                 body(
                     _(
-                        "A single unbroken line spirals outward from a point at the centre "
-                        "into a ring that holds it — one continuous mark, not two symbols "
-                        "side by side."
+                        "Every life shares the same few things: a point where it starts, a "
+                        "line, and two rings around them. Everything else is personal: where "
+                        "the point sits, how big the circle is, how far apart the rings are, "
+                        "how thick the line runs and which way it goes. This mark is one life "
+                        "drawn that way."
                     )
                 ),
                 ft.Row(
@@ -260,21 +264,31 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
                     spacing=16,
                 ),
                 pair(
-                    _("Open end — Ren"),
+                    _("The point — the start"),
                     _(
-                        "The line begins as a single point at the centre: a person, at the "
-                        "very start of their own life, with everything still ahead of them. "
-                        "From there it spirals outward, loop by loop — each turn a subjourney "
-                        "of its own, one book, one film, one evening — still loose, still "
-                        "unfinished, because there's always another to come."
+                        "You, at birth. It's also the vessel: it goes with you and carries "
+                        "your record, whether that's an app, a diary or only memory. It can "
+                        "sit at the centre or nearer one edge, so some roads ahead are longer "
+                        "than others."
                     ),
                 ),
                 pair(
-                    _("Closed end — Ar"),
+                    _("The line — ren"),
                     _(
-                        "It doesn't taper as it nears the ring. It meets it and stops, caught "
-                        "by the boundary — the one ending that always arrives, and always "
-                        "without warning. The vessel that keeps what passed through it."
+                        "Your life. It thins as it goes, like a crayon wearing down, because "
+                        "time is being spent; how thick it starts and how fast it thins "
+                        "differ for everyone. Some lines run straight from start to end; "
+                        "others loop and spiral, living more in the same time. The finished "
+                        "line is the renar: the log of a life."
+                    ),
+                ),
+                pair(
+                    _("The rings — the end"),
+                    _(
+                        "Reaching the inner ring is when the end is marked. The gap after it "
+                        "is extra time, like stoppage time in a match: some lives end right "
+                        "at the first ring, others get a few more minutes, but every line "
+                        "ends before the second. Past it lies the otherworld."
                     ),
                 ),
                 section_divider(),
@@ -283,6 +297,14 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
                         "The spiral and its ring take their shape from the cup-and-ring carvings "
                         "left across Atlantic Galicia in the Bronze Age, and from the old "
                         "tradition of giving a seal or coin die a fixed boundary to live inside."
+                    )
+                ),
+                aside(
+                    _(
+                        "The rings are the threshold of the otherworld of Celtic and Galician "
+                        "lore, which the dead reach by a crossing, much as Charon ferried them "
+                        "in Greek myth. Galicia still says that whoever doesn't go to San "
+                        "Andrés de Teixido alive goes there dead."
                     )
                 ),
                 section_divider(),
@@ -297,7 +319,7 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
                     [
                         swatch(_SLATE_INK, _("Slate ink"), _("The mark and the type.")),
                         swatch(_PATINA, _("Patina"), _("The single accent color, used once per view.")),
-                        swatch(_BRONZE, _("Bronze"), _("Reserved for the vessel end of the mark.")),
+                        swatch(_BRONZE, _("Bronze"), _("Reserved for the point where the line starts.")),
                         swatch(_STONE, _("Stone"), _("The ground the mark rests on.")),
                     ],
                     spacing=10,
@@ -305,7 +327,7 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
             ),
             ft.Container(
                 content=ft.Text(
-                    "ren — journey · -ar — vessel",
+                    _("ren — journey · -ar — vessel"),
                     size=11,
                     color=ft.Colors.ON_SURFACE_VARIANT,
                     text_align=ft.TextAlign.CENTER,
@@ -322,7 +344,8 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
 
-    return ft.View(
+    return themed_view(
+        page,
         route="/about",
         appbar=ft.AppBar(
             leading=back_button(page, "/profile"),

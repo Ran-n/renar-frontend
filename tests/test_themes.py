@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/30 17:58:03.050976
-Revised: 2026/12/02 23:02:43.407339
+Revised: 2026/12/13 22:25:41.210372
 
 Tests for branding/themes.py's color helpers: _shift's hex blending and
 surface_colors' theme-driven (bgcolor, text_color) pair, used by the
@@ -42,6 +42,7 @@ from branding.themes import (
     format_episode_label,
     get_custom_theme,
     get_theme,
+    hex_channels,
     list_custom_themes,
     load_saved_theme,
     match_signed_out_theme,
@@ -49,11 +50,11 @@ from branding.themes import (
     save_custom_theme,
     show_custom_theme,
     show_theme,
-    signed_out_background,
-    signed_out_view,
     splash_colors,
     surface_colors,
+    theme_background,
     theme_was_chosen,
+    themed_view,
 )
 
 
@@ -95,6 +96,30 @@ def make_prefs(*, get_return=None, raises=False) -> AsyncMock:
         prefs.set = AsyncMock()
         prefs.remove = AsyncMock()
     return prefs
+
+
+# ---------- hex_channels (the one hex parser) ----------
+
+
+class TestHexChannels:
+    @pytest.mark.parametrize(
+        ("colour", "expected"),
+        [("#fff", (255, 255, 255)), ("112233", (17, 34, 51)), ("#1a2b3c", (26, 43, 60)), ("#ABCDEF", (171, 205, 239))],
+    )
+    def test_reads_short_and_long_hex_with_or_without_the_hash(self, colour, expected):
+        assert hex_channels(colour) == expected
+
+    @pytest.mark.parametrize("colour", ["#AARRGGBB", "#ffffffff", "red", "", "#zzzzzz", "##fff", "#fffff", None, 7])
+    def test_refuses_anything_else_with_a_value_error(self, colour):
+        with pytest.raises(ValueError):
+            hex_channels(colour)
+
+    def test_every_colour_reader_refuses_the_same_input(self):
+        from branding.themes import relative_luminance
+
+        for reader in (relative_luminance, contrast_on, lambda c: _shift(c, "#ffffff", 0.5)):
+            with pytest.raises(ValueError):
+                reader("#AARRGGBB")
 
 
 # ---------- _shift ----------
@@ -328,16 +353,18 @@ class TestSplashColorsCaching:
                 result = cached_splash_colors()
         assert result is None
 
-    def test_cache_splash_skips_write_when_accent_is_a_token(self):
+    def test_cache_splash_caches_a_named_accent_as_the_boot_screen_grey(self):
+        # Midnight's accent is a named colour, which Dart can't paint: the cache keeps its background and the grey the
+        # boot screen paints for it, so the next cold start paints Midnight (TODO 60), not the signed-out look.
         page = FakePage()
         page._renar_theme = "midnight"
         page._renar_custom_theme = None
         page.theme_mode = ft.ThemeMode.DARK
         page.bgcolor = None
         with tempfile.TemporaryDirectory() as tmpdir, patch.dict(os.environ, {"FLET_APP_STORAGE_DATA": tmpdir}):
-            cache_splash_colors(page)
+            cache_splash_colors(page).result()
             result = cached_splash_colors()
-        assert result is None
+        assert result == {"bg": "#141218", "accent": "#bdbdbd", "light": False}
 
     def test_a_theme_it_cannot_paint_drops_the_previous_colors(self):
         # they stayed, and every start after painted the theme left behind
@@ -345,7 +372,7 @@ class TestSplashColorsCaching:
         page._renar_theme = "midnight"
         page._renar_custom_theme = None
         page.theme_mode = ft.ThemeMode.DARK
-        page.bgcolor = None
+        page.bgcolor = "amber800"  # a named background: Dart can't paint it, so nothing may stay cached
         with tempfile.TemporaryDirectory() as tmpdir, patch.dict(os.environ, {"FLET_APP_STORAGE_DATA": tmpdir}):
             cache_splash_colors(fake_page("gruvbox")).result()
             assert cached_splash_colors() is not None
@@ -356,7 +383,7 @@ class TestSplashColorsCaching:
     def test_colors_that_cannot_be_deleted_are_logged(self, caplog):
         page = FakePage()
         page._renar_theme, page._renar_custom_theme = "midnight", None
-        page.theme_mode, page.bgcolor = ft.ThemeMode.DARK, None
+        page.theme_mode, page.bgcolor = ft.ThemeMode.DARK, "amber800"  # a named background: the cache must be deleted
         with patch("branding.themes.os.remove", side_effect=PermissionError), caplog.at_level("WARNING"):
             cache_splash_colors(page).result()
         assert "could not delete the cached splash colors" in caplog.text
@@ -948,33 +975,39 @@ class TestThemeWasChosen:
         assert theme_was_chosen(page) is True
 
 
-class TestSignedOutBackground:
-    """The signed-out screens paint the Gruvbox tonal surface of the look on screen, and a switch repaints them in place
-    (item 41): the same colour a cold start shows, so the screen is the same either way."""
+class TestThemeBackground:
+    """Every screen paints the theme's own background, and a switch repaints it in place (items 41 and 60): the same
+    colour the boot screen paints, so a cold start keeps one background."""
 
-    def test_gruvbox_soft_on_dark_paints_the_dark_tonal_surface(self):
-        page = fake_page("gruvbox")
-        assert signed_out_background(page) == "#17130b"
+    def test_gruvbox_soft_paints_its_palette_background(self):
+        assert theme_background(fake_page("gruvbox")) == "#282828"
 
-    def test_gruvbox_light_paints_the_light_tonal_surface(self):
-        page = fake_page("gruvbox_light")
-        assert signed_out_background(page) == "#fff8f4"
+    def test_gruvbox_light_paints_its_palette_background(self):
+        assert theme_background(fake_page("gruvbox_light")) == THEMES["gruvbox_light"]["bgcolor"]
 
-    def test_any_other_theme_keeps_its_own_background(self):
-        assert signed_out_background(fake_page("nord")) is None
+    def test_nord_paints_its_palette_background(self):
+        assert theme_background(fake_page("nord")) == THEMES["nord"]["bgcolor"]
 
-    def test_a_custom_theme_keeps_its_own_background(self):
+    def test_a_custom_theme_paints_the_fallback_of_its_brightness(self):
         page = fake_page("gruvbox")
         page._renar_custom_theme = {"mode": "dark", "seed_color": "#112233"}
-        assert signed_out_background(page) is None
+        assert theme_background(page) == "#141218"
 
-    def test_a_signed_out_view_follows_a_switch_in_place(self):
+    def test_a_themed_view_follows_a_switch_in_place(self):
         page = fake_page_with_window("gruvbox")
-        view = signed_out_view(page, route="/login")
-        assert view.bgcolor == "#17130b"
+        view = themed_view(page, route="/home")
+        assert view.bgcolor == "#282828"
         with (
             patch("branding.themes.cache_splash_colors"),
             patch("os.path.isfile", return_value=False),
         ):
             show_theme(page, "gruvbox_light")
-        assert view.bgcolor == "#fff8f4"
+        assert view.bgcolor == THEMES["gruvbox_light"]["bgcolor"]
+
+    def test_a_themed_view_follows_a_switch_to_a_custom_theme(self):
+        page = fake_page_with_window("gruvbox")
+        view = themed_view(page, route="/home")
+        with patch("branding.themes.cache_splash_colors"):
+            show_custom_theme(page, {"mode": "light", "seed_color": "#00ff00"})
+        assert view.bgcolor == "#fffbfe"
+        assert page.bgcolor == "#fffbfe"

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:47:01.453992
-Revised: 2026/12/07 17:22:56.012319
+Revised: 2026/12/14 04:43:09.454256
 
 Home progress style: pick how the per-item progress indicator on Home looks
 (rings / capsule bar / percent chips). A compact 3-way selector applies the
@@ -15,15 +15,19 @@ separate page.
 """
 
 import logging
+from collections.abc import Callable
 
 import flet as ft
 
 from api_client import ApiClient, ApiError
 from api_params import PremiumStyle, ProfileUpdate
 from branding import premium_icon
-from branding.themes import DEFAULT_PROGRESS_STYLE, PROGRESS_STYLES, accents
+from branding.text_colors import text_primary
+from branding.themes import DEFAULT_PROGRESS_STYLE, PROGRESS_STYLES, accents, themed_view
 from i18n import tr
 from views.home.home_view import render_continuing_row, render_hero_card
+from views.home.newest_save import Done, NewestSave
+from views.load_failure import failure_with_retry
 from views.ui import (
     api_error_message,
     back_button,
@@ -31,7 +35,6 @@ from views.ui import (
     handle_401,
     loading_row,
     make_notifier,
-    run_action,
     sync_own_settings,
 )
 
@@ -49,6 +52,18 @@ _STYLE_ICONS = {
 }
 
 
+def _colour_sender(api: ApiClient, api_field: str):
+    """The PATCH of one progress colour: ``api_field`` is "home_season_color" or "home_series_color"."""
+    return lambda color: api.update_premium_style(PremiumStyle(**{api_field: color}))
+
+
+def _take_stored(saves: dict[str, NewestSave], stored: dict[str, object]) -> None:
+    """Each setting's stored value (from a fill) becomes its save's confirmed value; a save with a request on its way
+    keeps its state, and that request's answer sets it."""
+    for key, value in stored.items():
+        saves[key].reset_to(value)
+
+
 # Size reason: over the limits until BACKLOG B38 splits it.
 def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B38 splits it
     _ = tr(page)
@@ -59,11 +74,28 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa:
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
     notify = make_notifier(page)
+    # Built with the view, not per fill(): a style answer re-runs fill(), and new saves there would drop the
+    # in-flight guard. `screen` holds the revert of the fill on screen, so a late colour answer lands on it.
+    saves: dict[str, NewestSave] = {}  # "style", "season", "series"
+    screen: dict[str, Callable[[str, str], None]] = {}
+
+    def colour_done(key: str, default_key: str) -> Done:
+        def done(user: object, error: str | None, newest: bool) -> None:
+            if error is not None:
+                notify(error, error=True)
+                if newest:
+                    screen["revert"](key, default_key)
+                return
+            if newest:
+                api.cache_invalidate("home")
+                sync_own_settings(page, user)
+
+        return done
 
     def card(controls: list, title: str | None = None) -> ft.Container:
         rows = []
         if title:
-            rows.append(ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY))
+            rows.append(ft.Text(title.upper(), size=11, weight=ft.FontWeight.W_600, color=text_primary()))
         rows.extend(controls)
         return ft.Container(
             content=ft.Column(rows, spacing=10),
@@ -133,35 +165,29 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa:
         # default is a separate, deliberate action (the radio dot on each
         # chip, not the chip itself) precisely so it doesn't fire on every
         # click made while just looking around.
-        preview_style = {"key": current_style}
+        # "default" is the account default the radio dots show: the stored style, moved only by a
+        # save's answer (a failed newest save puts back the one the server holds, see revert_style).
+        preview_style = {"key": current_style, "default": current_style}
 
-        def sync_and_refill(action):
-            """Runs a PATCH `action` and re-renders straight from its
-            response instead of `load()`-ing afterwards — every PATCH here
-            (`/auth/profile`, `/premium/style`) already hands back the full
-            updated user, and the palette these edits pick from never
-            changes as a side effect of picking from it. A round-trip that
-            re-fetches both anyway (GET /auth/me + GET /premium/palette) for
-            information already sitting in the response is two requests
-            this page doesn't need to make."""
-            result = {}
-
-            def do_action():
-                result["user"] = action()
-
-            def on_synced():
+        def style_settled(user: object, error: str | None, newest: bool) -> None:
+            """The newest style choice's answer re-renders straight from the response (`/auth/profile` hands back the
+            full updated user), instead of `load()`-ing afterwards: the palette never changes as a side effect."""
+            if error is not None:
+                notify(error, error=True)
+                if newest:
+                    revert_style()
+            elif newest:
                 api.cache_invalidate("home")
-                sync_own_settings(page, result["user"])
-                fill(result["user"], palette)
+                sync_own_settings(page, user)
+                fill(user, palette)
 
-            run_action(
-                page,
-                api,
-                do_action,
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=on_synced,
-            )
+        def revert_style() -> None:
+            """Shows the style the server holds (its last answer) after a failed save of the newest choice: the preview,
+            the chip highlight and the radio dot all go back to it."""
+            stored = saves["style"].confirmed
+            preview_style["default"] = stored
+            preview_style["key"] = stored
+            render()
 
         def select_style(key: str):
             """Browsing only — moves the big preview, never the account."""
@@ -170,12 +196,9 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa:
 
         def mark_default(key: str):
             """The one action that actually writes: the radio dot's, not the
-            chip's. No-op if it's already the default so a stray extra tap
-            can't fire a pointless PATCH."""
-            if key == current_style:
-                return
+            chip's. A choice already the newest (the default, or the one on its way) is not sent again."""
             preview_style["key"] = key
-            sync_and_refill(lambda: api.update_profile(ProfileUpdate(home_progress_style=key)))
+            saves["style"].choose(key, style_settled)
 
         def style_radio(key: str, is_default: bool, locked: bool) -> ft.Container:
             if locked:
@@ -224,7 +247,7 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa:
                         # chip (below) only ever changes the preview, even
                         # for a locked style, so comparing all 3 (including
                         # ones you don't own yet) is always free to do.
-                        ft.Container(content=style_radio(key, key == current_style, locked), top=3, right=3),
+                        ft.Container(content=style_radio(key, key == preview_style["default"], locked), top=3, right=3),
                     ],
                 ),
                 expand=True,
@@ -244,13 +267,28 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa:
             "series": user.get("home_series_color") if premium else None,
         }
         colors_pickers: dict[str, ft.Column] = {}
+        if not saves:  # the first fill only: later fills keep the saves and their in-flight state
+            saves["style"] = NewestSave(
+                page,
+                api,
+                lambda key: api.update_profile(ProfileUpdate(home_progress_style=key)),
+                initial=current_style,
+            )
+            saves["season"] = NewestSave(
+                page, api, _colour_sender(api, "home_season_color"), initial=raw_colors["season"]
+            )
+            saves["series"] = NewestSave(
+                page, api, _colour_sender(api, "home_series_color"), initial=raw_colors["series"]
+            )
 
-        # Size reason: over the limits until BACKLOG B38 splits it.
-        def apply_color(key: str, api_field: str, default_key: str, color: str | None):
+        # the reload's stored values are what a failed save goes back to, even when the account changed elsewhere
+        _take_stored(saves, {"style": current_style, "season": raw_colors["season"], "series": raw_colors["series"]})
+
+        def apply_color(key: str, default_key: str, color: str | None):
             """Moves the live preview and fires the PATCH in the background,
-            instead of routing through sync_and_refill like mark_default
-            does — a color change doesn't need anything back from the
-            server (the palette it picks from never changes), so waiting on
+            instead of waiting for the server like mark_default does — a
+            color change doesn't need anything back from the server (the
+            palette it picks from never changes), so waiting on
             a round-trip before the swatch ring and previews move would
             only make picking a color feel slower than it has to. It would
             also force a full fill() re-run, which recreates every
@@ -263,42 +301,24 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa:
             whole page) from scratch on every pick; see `preview_cards`'s
             comment above for why a color-only change only ever needs to
             move the existing cards' own progress-indicator colors."""
-            previous_raw = raw_colors[key]
-            previous_preview = preview_colors[key]
             raw_colors[key] = color
             preview_colors[key] = color or accents(page)[default_key]
             recolor_preview()
-            result = {}
+            saves[key].choose(color, colour_done(key, default_key))
 
-            def do_action():
-                result["user"] = api.update_premium_style(PremiumStyle(**{api_field: color}))
-
-            def on_synced():
-                api.cache_invalidate("home")
-                sync_own_settings(page, result["user"])
-
-            run_action(
-                page,
-                api,
-                do_action,
-                on_error=lambda msg: revert_color(key, previous_raw, previous_preview, msg),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=on_synced,
-            )
-
-        # Size reason: over the limits until BACKLOG B38 splits it.
-        def revert_color(key: str, previous_raw: str | None, previous_preview: str, msg: str):
-            raw_colors[key] = previous_raw
-            preview_colors[key] = previous_preview
-            colors_pickers[key].data["set_value"](previous_raw)
+        def revert_color(key: str, default_key: str) -> None:
+            """Shows the colour the server holds (its last answer) after a failed save of the newest pick."""
+            stored = saves[key].confirmed
+            raw_colors[key] = stored
+            preview_colors[key] = stored or accents(page)[default_key]
+            colors_pickers[key].data["set_value"](stored)
             recolor_preview()
-            notify(msg, error=True)
 
         def pick_season(color):
-            apply_color("season", "home_season_color", "yellow", color)
+            apply_color("season", "yellow", color)
 
         def pick_series(color):
-            apply_color("series", "home_series_color", "blue", color)
+            apply_color("series", "blue", color)
 
         if premium:
             colors_pickers["season"] = color_picker_with_hex(
@@ -399,25 +419,28 @@ def home_progress_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa:
             ]
             page.update()
 
+        screen["revert"] = revert_color  # the fill on screen: a late colour answer reverts this one's picker
         render()
+
+    def retry() -> None:
+        content.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
 
     def load():
         try:
             user = api.me()
             palette = api.premium_palette() if user.get("is_premium") else []
-        except ApiError as err:
-            if handle_401(page, api, err):
-                return
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-            page.update()
-            return
         except Exception as err:
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
+            content.controls = [failure_with_retry(page, api_error_message(err, _), retry)]  # logs it once
             page.update()
             return
         fill(user, palette)
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/home-progress-style",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/profile"),

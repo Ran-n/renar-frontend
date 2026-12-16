@@ -2,22 +2,30 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 10:52:54.426915
-Revised: 2026/11/25 15:34:13.275940
+Revised: 2026/12/14 18:34:27.148156
 
 When the last confirmation code went out, and to which address: what lets the
 code screen take up a code sent elsewhere (another screen, an earlier run).
 This stamp is the only record of it.
 """
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass
 
 import flet as ft
+import flet_secure_storage as fss
 
 _log = logging.getLogger(__name__)
 
+# One lock for the stored code's writes and removals: a save can't land after the removal of a sign-out. A save
+# scheduled before a forget is skipped (see _generation).
+_stored_lock = asyncio.Lock()
+
 _SENT_AT_KEY = "renar.confirm_code_sent_at"
+# The address (or username) the code went to: kept in the device's secure storage. The plain preferences held it under
+# this same name before; that copy is removed, never read.
 _EMAIL_KEY = "renar.confirm_code_email"
 
 # Between the owners of one code: no address or username has a line break.
@@ -36,14 +44,21 @@ def stamp_code_sent(page: ft.Page, *owners: str) -> float:
     address = _OWNER_SEPARATOR.join(map(normalized, owners))
     page._persisted_confirm_code = {"sent_at": sent_at, "email": address}
 
+    generation = _generation(page)
+
     async def _save():
-        try:
-            prefs = ft.SharedPreferences()
-            await prefs.set(_SENT_AT_KEY, sent_at)
-            await prefs.set(_EMAIL_KEY, address)
-        except Exception:
-            # only the next app start misses it: it asks for a new code
-            _log.warning("could not save when the confirmation code was sent", exc_info=True)
+        async with _stored_lock:
+            if _generation(page) != generation:
+                _log.info("the code was forgotten after it was sent — not saving it")
+                return
+            try:
+                prefs = ft.SharedPreferences()
+                await prefs.set(_SENT_AT_KEY, sent_at)
+                await prefs.remove(_EMAIL_KEY)  # an address left in plain preferences by an earlier build
+                await fss.SecureStorage().set(_EMAIL_KEY, address)
+            except Exception:
+                # only the next app start misses it: it asks for a new code
+                _log.warning("could not save when the confirmation code was sent", exc_info=True)
 
     page.run_task(_save)
     return sent_at
@@ -51,30 +66,59 @@ def stamp_code_sent(page: ft.Page, *owners: str) -> float:
 
 async def restore_code_sent(page: ft.Page) -> None:
     """Take up the stamp an earlier run left. Read once at startup: the code
-    screen is built without being able to wait for it."""
+    screen is built without being able to wait for it. A stamp that can't be read
+    is logged and left out: the next start asks for a new code. The address an
+    earlier build left in plain preferences is removed here, never read."""
     prefs = ft.SharedPreferences()
-    sent_at = await prefs.get(_SENT_AT_KEY)
-    email = await prefs.get(_EMAIL_KEY)
+    await _drop_plain_address(prefs)  # first: a failed read below must not keep it
+    try:
+        sent_at = await prefs.get(_SENT_AT_KEY)
+        email = await fss.SecureStorage().get(_EMAIL_KEY)
+    except Exception:
+        _log.warning("could not read the last confirmation code — starting without it", exc_info=True)
+        return
     if sent_at is not None and email:
         page._persisted_confirm_code = {"sent_at": sent_at, "email": normalized(email)}
 
 
+async def _drop_plain_address(prefs: ft.SharedPreferences) -> None:
+    """The address an earlier build kept in plain preferences goes; a failure is logged and the start carries on."""
+    try:
+        await prefs.remove(_EMAIL_KEY)
+    except Exception:
+        _log.warning("could not remove the address an earlier build kept in plain preferences", exc_info=True)
+
+
 def forget_code(page: ft.Page) -> None:
-    """The last code can't be entered anymore: used, or voided by the server."""
-    if getattr(page, "_persisted_confirm_code", None) is None:
-        return
+    """The last code can't be entered anymore: used, or voided by the server. The stored address goes too, whether
+    or not this run holds a stamp."""
+    forget_stored_code(page)
+
+
+def forget_stored_code(page: ft.Page) -> None:
+    """Drops the stamp here and the stored address, whether or not this run knows of a stamp (a start that could not
+    read it still stored one). Sign-out uses this: no address may outlive the account it belongs to. Saves already
+    scheduled are skipped (the generation moved on)."""
     page._persisted_confirm_code = None
+    page._confirm_code_generation = _generation(page) + 1
 
     async def _remove():
-        try:
-            prefs = ft.SharedPreferences()
-            await prefs.remove(_SENT_AT_KEY)
-            await prefs.remove(_EMAIL_KEY)
-        except Exception:
-            # only the next app start sees it: its code is refused, and a new one offered
-            _log.warning("could not forget the last confirmation code", exc_info=True)
+        async with _stored_lock:
+            try:
+                prefs = ft.SharedPreferences()
+                await prefs.remove(_SENT_AT_KEY)
+                await prefs.remove(_EMAIL_KEY)
+                await fss.SecureStorage().remove(_EMAIL_KEY)
+            except Exception:
+                # only the next app start sees it: its code is refused, and a new one offered
+                _log.warning("could not forget the last confirmation code", exc_info=True)
 
     page.run_task(_remove)
+
+
+def _generation(page: ft.Page) -> int:
+    """Counts the forgets of this page: a save scheduled before one is skipped."""
+    return getattr(page, "_confirm_code_generation", 0)
 
 
 def code_sent_at(page: ft.Page, *owners: str) -> float | None:

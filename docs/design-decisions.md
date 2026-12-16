@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/08 23:49:47.287627
++ Revised: 	2026/12/15 18:25:28.115343
 -->
 
 # Design decisions
@@ -213,8 +213,8 @@ once the first response lands, matching every other view.
 ### Posters and avatars load by URL, not fetched-and-embedded server-side
 
 `ApiClient.poster_src`/`image_src` build an absolute, client-fetchable URL
-(TMDB posters go through the same-origin `/tmdb/image/...` proxy; backend
-paths like `/images/<hash>` get the base URL prefixed) and every `ft.Image`
+(catalog pictures are Renar's own `/images/...` routes, so they are same-origin;
+backend paths get the base URL prefixed) and every `ft.Image`
 uses that URL directly as `src`. Flet's own client fetches, decodes and
 caches each image itself.
 
@@ -346,7 +346,7 @@ per-viewer).
 
 ### Genres arrive as `list[str]`, never a comma-joined string
 
-Every API payload that carries genres (`/media` entries, `/tmdb/details`)
+Every API payload that carries genres (`/media` entries, `/catalog/{title_id}`)
 uses a JSON list; the UI renders chips directly from it and passes it
 through opaquely when creating library entries.
 
@@ -587,8 +587,8 @@ events stream for that hour. `release_session()` now stops the stream and calls
 session that comes back, and restarts the stream when signed in. While closed
 nothing is pooled: a call still made gets a one-off connection, closed when its
 request ends. A desktop window close (`prevent_close` set, never on web) also
-cancels a running update download (`UpdateController.cancel`, waiting up to 2 s
-for its thread); the `.part` file stays, and so does it at the next start
+cancels a running update download (`UpdateController.cancel_download` only signals it, so a click never waits; the
+app's close waits up to 2 s for the thread); the `.part` file stays, and so does it at the next start
 (`cleanup()` keeps the current release's), so the next Update asks only for
 the missing bytes (HTTP Range, `app_update_download.py`). A download that fails on the network after its last
 retry, or runs past its 30-minute limit, keeps its `.part` the same way; only a damaged file or a bad signature
@@ -664,10 +664,10 @@ Since 0.25.1 the app no longer uses skwasm (next section), and CanvasKit
 doesn't need these headers. They stay because switching back without them is
 the silent hang above.
 
-**Why `credentialless` instead of `require-corp`:** the backend's
-`/tmdb/image` proxy and TMDB's own CDN are third-party origins that serve
-no `Cross-Origin-Resource-Policy` header, and the images carry no
-credentials. `require-corp` would block them; `credentialless` allows
+**Why `credentialless` instead of `require-corp`:** the pictures the app
+loads come from Renar's own `/images` routes (same origin), but an image
+that a host serves without a `Cross-Origin-Resource-Policy` header and
+without credentials would be blocked by `require-corp`. `require-corp` would block them; `credentialless` allows
 no-credentials cross-origin resources while still enabling isolation (and
 therefore `SharedArrayBuffer`) for first-party content.
 
@@ -715,7 +715,10 @@ match the backend's `RENAR_INTERNAL_SECRET`): honeypot hits go straight to
 and go through the backend's own escalating strike logic (temp ban →
 doubling on repeat offenses → permaban past the threshold) rather than a
 flat local ban. Both permabans and active temp bans are preloaded from the
-backend on startup. That keeps one shared, persisted ban/strike state
+backend before the web server starts: `serve_web.run` calls `load_shared_state()` and hands the result to
+`AbuseGuardMiddleware(state=...)`, because Starlette builds the middleware on the first request, on the event loop, and a
+slow backend must not stall that visitor. The middleware never calls the backend itself, and an unreachable backend
+starts the server with no shared bans. That keeps one shared, persisted ban/strike state
 without the frontend needing direct Postgres access, and means an IP banned
 or struck on either surface is blocked on both. If the secret is unset, or
 the backend is unreachable at the moment of a ban, the guard falls back to a
@@ -752,7 +755,11 @@ testing: a copy built that way would have sent its users' passwords in the clear
 Every HTTP client the app makes is built by one factory, `api_client.new_http_client` (and
 `new_async_http_client` for the events stream), whose request hook refuses a plain-http address in a built copy,
 redirect hops included. That covers the API, the image and share-card downloads, the update check and download,
-the events stream and the anti-abuse calls. Only `launcher.py`, the build and publish tool, makes its own client.
+the events stream and the anti-abuse calls. Only `launcher.py`, the build and publish tool, makes its own client. Its `--publish` upload sends the admin token and
+the Cloudflare Access secret. A `--publish` build refuses plain http before it starts (`_check_release_api_url`). The
+publish without a build (the README's one-liner calls `_publish_credentials` and `_publish_apks` directly) takes https,
+or plain http to 127.0.0.1, ::1 or localhost, by `_check_publish_url`, which runs before any credential is read or
+request is made, in both functions.
 
 ### Web uploads are size-limited
 
@@ -780,6 +787,23 @@ be many megabytes: reading it on the event loop froze the app.
 
 An empty file is refused before its upload: Flet's client counts progress in
 the chunks it reads, so one without any never reports that it finished.
+
+### The web guard believes a forwarded address only from a trusted proxy (`forwarded_client.py`)
+
+`uv run web` counts each visitor by address, and its loopback exemption is for this machine's own callers. A reverse
+proxy or a Cloudflare Tunnel on this machine connects from loopback, so every visitor would look exempt. The guard
+therefore takes the visitor's address from `CF-Connecting-IP`, else the right-most `X-Forwarded-For` entry that is not
+a trusted proxy, but only when the connection comes from one of `RENAR_TRUSTED_PROXIES` (default loopback). Any other
+peer is its own address. A trusted proxy whose right-most `X-Forwarded-For` entry is not an IP (such as `ip:port`) gives
+no usable address: the visitor is counted under the fixed key `unknown-forwarded`, and never exempt as the proxy's own loopback
+address would be. That key is never permabanned or flood-banned (one ban would lock out every such visitor at once):
+a honeypot hit still gets the 404 and the flood still gets the 429, and the key is only throttled by the rate limit.
+The first such answer is logged once.
+
+**Why:** a header from any peer would let a direct client claim an exempt address (127.0.0.1) or put a victim's address
+on the ban list. This is the rule the backend follows (`users/proxy_networks.py`). uvicorn also rewrites the address
+from `X-Forwarded-For` for a loopback peer (`FORWARDED_ALLOW_IPS`, default loopback), so both lists are documented in
+the README together.
 
 ### `launcher.py` deletes `build/<platform>/` before every dev run
 
@@ -919,6 +943,63 @@ developer account is also created ($25 paid). **Still open:** the local
 before that backup exists would permanently block future updates to the
 Play listing.
 
+### The signup checks the username as it is typed (decided 2026-12-08)
+
+`views/auth/username_check.py` puts a line under the signup's username field:
+"Checking…", then "Available" (the theme's green, with a check icon), "Taken"
+or the server's own reason for an invalid name (translated through the same
+table as every server detail). It asks renar-backend's
+`GET /auth/username-available` 0.5 s after the last keystroke, for names of 3
+or more characters, so a pause in typing costs one small request; the backend
+gives the route its own per-IP budget, apart from sign-in and registration.
+
+- **Why live:** before, a taken name came back only after **Create account**,
+  as "Username or email already taken" under the whole form, without saying
+  which field; people guessed and submitted again. The owner chose a check as
+  the name is typed, like GitHub's signup, after weighing that load.
+- **Why only the username:** the e-mail field is never checked live, so the
+  screen can't be used to find out who has an account.
+- **Why failures stay quiet:** a failed check (no network, 429, an older
+  backend without the route) empties the line and logs a WARNING. The submit
+  checks the name anyway, so a missing hint blocks nobody, and the line never
+  disables **Create account**.
+- **Stale answers:** each keystroke bumps a counter; a check that wakes from
+  its pause or comes back after a newer keystroke drops its answer.
+- A draft restored from `_auth_draft` is checked once when the screen opens.
+
+### Sign-in asks for the authenticator code (decided 2026-12-07)
+
+renar-backend gives an account one authenticator, shared by the admin panel and the
+app. After a right password, `POST /auth/login` answers `401 code_required` for an
+account that has one, or `403 authenticator_required` for an account with a role
+(an admin) that has none, each with a short-lived `challenge` instead of a token.
+`ApiClient` raises `LoginChallenge` for those two; the login and the
+confirm-email screens keep the challenge in the page's session store
+(`views/auth/login_challenge.py`, never on disk) and open `/login/code` or
+`/login/authenticator`.
+
+- **Code screen** (`authenticator_views.code_view`): 6 digits or a recovery code,
+  with the one-time-code autofill hint. A wrong code shows the server's reason and
+  keeps the screen; Back returns to the password and drops the challenge.
+- **Set-up** (`authenticator_setup.py`): the same steps at sign-in (with the
+  challenge) and in Profile › Security (with the session): a new secret as a QR
+  code and as a key in groups of four, the first code, then the ten recovery codes
+  shown once with Copy and "I saved them".
+- **Why the QR code is black on white in both looks:** scanners expect dark
+  modules on a light ground; an inverted code fails on many of them. `segno`
+  draws it (pure Python, so it builds for Android too).
+- **Profile › Security:** on/off, the recovery codes left, new codes and turn
+  off, each asking for a current code in place (no dialog). An account with a
+  role can't turn it off, so that button is replaced by a line saying why.
+- **Why a wrong code there is not a 401:** a 401 on a signed-in call means the
+  session ended and the app signs out (`handle_401`); renar-backend answers a
+  wrong code on those routes with 400, and only `/auth/login/code` with 401.
+- Without a pending challenge (it expired after ten minutes, or the app
+  restarted) both screens say "This sign-in has expired; sign in again".
+- **Change password** asks for the authenticator code too (a field shown only
+  when `/auth/me` says `authenticator_enabled`): renar-backend refuses a new
+  password on the old one alone for such an account.
+
 ### Desktop Turnstile opens the system browser instead of an inline WebView
 
 `turnstile_field.py`'s `configure()` embeds the Cloudflare Turnstile widget
@@ -973,6 +1054,37 @@ browser `<iframe>`, which already has JS on and doesn't even implement
 `set_javascript_mode` — calling it there would hit an unimplemented
 Dart method for no reason.
 
+### The Windows app's company is Breren, and its data folder moved there
+
+`pyproject.toml`'s `[tool.flet]` names `company = "Breren"`. Up to 0.27.x it had
+none, so Flet used its placeholder: the exe's Properties → Details said "Your
+Company", and Flutter, which names a Windows app's folders after the company in
+the exe's version resource, kept the data in `%APPDATA%\Your Company\Renar`
+(`shared_preferences.json`, with the window size and position, and the splash
+colour cache) and the log in `%LOCALAPPDATA%\Your Company\Renar`.
+Now they are `%APPDATA%\Breren\Renar` and `%LOCALAPPDATA%\Breren\Renar`, and Flet
+writes the copyright line "Copyright © <year> Breren" from the same key. `org`
+and `bundle_id` are unchanged: the Android applicationId must never change.
+
+**Why now:** after 1.0, moving the folder means moving real users' data, so it
+moved before.
+
+**The move:** `platform_data.move_old_company_folder()` runs when `main.py` is
+imported, before the first paint reads the splash cache (it is read
+synchronously, so the move can't wait for an awaited task) and before the page
+connects, so it never holds the UI loop. Only the packaged Windows app moves
+anything: its data folder (`FLET_APP_STORAGE_DATA`) lies under the Breren folder,
+which no dev run, web server or phone has. Every file of the old folder moves
+(`os.replace`, not a copy, so no stale twin stays) to the same place in the new
+one, which Flutter may already have created; a file the new folder already has
+wins and the old copy stays. Emptied old folders are removed, and the "Your
+Company" folder too when nothing else is in it. A failed move is a WARNING and
+the app starts with the new folder: the worst case is one first-launch look.
+The old log folder isn't moved: the log starts afresh on every run.
+Checked on a 0.27.5-based Windows build (2026-12-09): the exe says Breren, and
+both files arrived under `Breren\Renar` on its first start, log line
+"moved 2 file(s) of app data".
+
 ### `uv run build` stamps the app version into `_version.py`
 
 `_stamp_app_version()` in `launcher.py` writes `project.version` from
@@ -1019,6 +1131,20 @@ both beside the version.
 **Why:** a Play (`aab`) install must only ever update through Play, and at
 runtime there is no way to tell an `aab` install from a sideloaded `apk` one.
 The stamp is what lets the in-app updater run only on sideloaded builds.
+
+### No bridge release for the old Android package (decided 2026-12-10)
+
+v0.23.0 renamed the Android package from `com.breren.renar_frontend` to `app.renar`. A bridge release that only
+old-package copies would receive was planned and dropped: v0.22.x and v0.23.0 send byte-identical update requests
+(same path, headers and httpx version, no package name), so neither the backend nor a release feed can serve one copy
+something different from the other. A copy on the old package keeps updating through its own updater; moving to the
+new package is a fresh install of the current APK.
+
+### The GitLab projects are public (decided 2026-12-10)
+
+The updater's second source is `https://gitlab.com/api/v4/projects/Ran-n%2Frenar-frontend/releases/permalink/latest`.
+It answered 404 to anyone signed out while the GitLab projects were private, so `renar-frontend` and `renar-backend`
+on GitLab were made public, like their GitHub copies, and the feed now answers without an account.
 
 ### The Android launcher icons open the app through a separate entry
 
@@ -1130,6 +1256,22 @@ loads more, and a failed page shows the lazy list's retry tile. Deleting a
 notification moves the next page back by one (`removed()`), or the entry
 that slid into the gap would be skipped.
 
+The lists (`GET /lists`) and blocked users (`GET /users/blocked`) take
+`limit` (1 to 500; 60 when omitted, sent as `LIST_PAGE_SIZE` and
+`BLOCKED_PAGE_SIZE`) and `offset`, and return a bare array with no total.
+The lists overview and the blocked users screen page them like the feed,
+and unblocking a user moves the next page back by one. The add-to-list
+picker is the exception: "New list…" sits below every list, and a partial
+set would hide some, so `ApiClient.all_lists()` fetches every page (a short
+page is the last) before the picker is drawn.
+
+Comment replies have no paging of their own. `GET /comments` nests each
+page's replies under their roots, and the server keeps at most 1,000
+replies a page (`THREAD_REPLY_CAP`), dropping the newest past that with no
+continuation or count in the response. The app cannot fetch the rest: a
+thread with more than 1,000 replies under one page of 100 roots needs a
+backend change (a replies endpoint, or a `has_more` flag).
+
 **Comments use a "Load more comments" button, not the scroll:** the thread
 sits inside the title page's own scrolling column, so it never scrolls by
 itself and the lazy list's scroll hook can't fire. A failed page leaves the
@@ -1227,6 +1369,134 @@ belongs to the release it was started for. Old downloads are only cleaned up
 after a check that succeeded, so starting offline never deletes the verified
 APK waiting to be installed.
 
+### The desktop updater reads the forges and swaps the whole installed folder
+
+Windows, Linux and macOS copies (`src/renar_frontend/update/`) check for, verify and install updates from inside
+the app. The Android updater (`app_update*.py`) keeps its own path, unchanged.
+
+- **The forges, not the backend.** A check asks GitHub (`/repos/Ran-n/renar-frontend/releases/latest`) and GitLab
+  (`/projects/Ran-n%2Frenar-frontend/releases/permalink/latest`) at once, over HTTPS only, and takes the newer
+  answer. The GitLab project is public, so its feed is read anonymously. One failing forge is ignored while the other
+  answers; both failing is "couldn't check", with each reason in the log.
+- **The proof before the download.** The release must carry `renar-<version>-<target>-portable.zip` with its `.b3`
+  and `.minisig`. The `.minisig` must state this version, file name and the `.b3` hash, signed by a built-in key
+  (`release_sign.py` signs desktop assets as it signs APKs; no second tool). After the download the BLAKE3 must equal
+  the `.b3` and the first signature must hold over the zip's BLAKE2b-512.
+- **A folder, not one exe.** The Flet desktop build is a folder (runner exe and data), so the zip holds the folder's
+  files at its root. The updater unpacks it beside the install folder as `<name>.new`, moves the installed folder to
+  `<name>.old-<time>`, moves the new one into place, and moves the old one back if that fails. Leftovers older than
+  40 minutes are removed at the next replacement and at each start of the app (not on an install folder that needs administrator rights to change, which only an elevated update can sweep), but only folders the updater made: it writes a `.renar-update-folder`
+  mark inside its `<name>.new` and each folder it moves aside (the mark code is in `update/marked_folders.py`), clears the mark from the installed copy, and deletes
+  only marked folders. An unmarked `<name>.new` with files in it is refused with a logged error and left
+  alone; an empty one (a stop between removing the mark and the folder) is removed, and a link (symlink or junction)
+  is never taken as marked, so nothing is deleted through it. Unpacking
+  refuses a zip whose declared size, or the bytes actually written, goes past 2 GiB.
+- **The helper runs outside the folder it replaces.** Windows cannot rename a folder a running exe lives in, so the
+  app copies its own folder to a temporary folder and starts that copy's exe with
+  `--replace-installed <install-dir> <download> <blake3>`, then exits. The helper retries the swap for up to 60 s
+  while the app closes, starts the installed exe again through Explorer (so it never keeps administrator rights),
+  and exits 0 (installed), 1 (failed; the old folder is back in place) or 2 (refused; the download is not the one asked
+  for, nothing changed). If the old folder cannot be moved back either, it stays at `<name>.old-<time>` unmarked, so no
+  sweep deletes it, the install folder is absent until the copy is moved back by hand, and the ERROR log names both paths.
+- **All-users installs.** When the folder beside the install cannot be written (Program Files), the helper is started
+  with `runas`, so Windows shows its prompt; a refused prompt is "no permission" and nothing changes. The helper reads
+  the download once into memory (refused past 200 MiB, `MAX_RELEASE_BYTES`), checks its BLAKE3 and unpacks those same
+  bytes. It never opens the file again: the zip sits in the user-writable cache, so a same-user process could swap it
+  between a check and an unpack, and an elevated helper would install the swapped bytes. Reading once closes that
+  window. Only the checked bytes are unpacked, and a mismatch is refused as before (exit 2, nothing changed).
+- **Restart.** "Update and restart" starts the helper and closes the window. "Busy" means the app has writes in flight
+  (`ApiClient.writes_in_flight()`, the Setup's `busy` check). A restart asked for while busy waits: the banner and
+  Settings say "Renar {version} is installed. It starts when you close Renar.", and `on_app_exit` starts the helper
+  when the window closes (`session_exit.py`).
+- **Checks.** 60 s after start, then every 24 h after a success or every hour after a failure; "Check for updates
+  automatically" can stop them. Skipping a version hides its banner until "Stop skipping". The banner closes for the
+  run only. A newer server version starts a check at once, whatever the setting says (`schedule.ServerWatch`, fed by
+  every `server_info()` answer, the `GET /` version). The newest version seen is saved in the choices file (`server`),
+  so an upgrade made while the app was closed triggers a check on the next run; the very first answer only sets the
+  baseline. This is the backend's version, not a data schema version: no server answer carries one yet, so "data
+  written by a newer version" is approximated by it.
+- **One rule picks the updater.** `update/runtime.update_kind(platform, channel, target)`: a sideloaded Android apk
+  runs `app_update`, a Windows, Linux or macOS release copy runs this updater, and every other build runs none.
+  `start_updater` starts it.
+- **A replacement that failed says so on the next start.** The app is closed before the helper swaps the folder, so
+  the helper's exit code (1 or 2) is left in `last-install.json` beside the download. The next start reads it once and
+  deletes it (`update/last_install.py`). The banner shows "Renar {version} was not installed" with a Releases link from
+  the start of the run, until its own ✕, while no download or restart is under way. Its ✕ never hides the offer behind
+  it: that offer (if any) then shows, and the offer has its own ✕ (`views/update_desktop_banner.py`). A restart asked
+  for "when Renar closes" that can't start the helper (the prompt refused, or the helper failed to start) writes the
+  same file from the closing app (`DesktopUpdater._record_missed_install`), so it is named on the next start too.
+  A helper that dies before it has an outcome (a broken copy, an import error) would otherwise leave nothing, so the app
+  first writes `pending-install.json` (the new version, the version it replaces, the time) and the helper deletes it
+  once the outcome is known (replaced by `last-install.json` on failure). A marker still there at the next start, older
+  than 5 minutes (`PENDING_GRACE_S`, longer than the helper's 60 s wait for the app to close), with the running version
+  still the one it replaces, is named as not installed (`take_abandoned_install`). A younger marker is left alone, as the
+  helper may still be waiting for the app to close or for an administrator's answer.
+- **The helper runs on Windows only, so far.** It runs in the interpreter `helper_interpreter.py` ships, and only
+  Windows builds ship one (`python.exe`); a Linux or macOS copy's install ends in `START_FAILED`. On macOS the folder a
+  replacement swaps is the `.app` bundle (`update/runtime.install_dir_of`). The rest (an interpreter per platform, the
+  bundle's exe path, the macOS zip layout) is TODO 79, which must land before TODO 75 publishes Linux or macOS zips.
+- **An older all-users copy can be removed.** The all-users record's `InstallLocation` names another folder, its
+  `DisplayVersion` is older, and its `UninstallString` program lies inside that folder: Settings offers "Remove the
+  old copy". The uninstaller runs elevated (`elevation.run_elevated_and_wait`, ShellExecuteEx and a wait for its exit
+  code) and the result is reported: removed, refused (no permission), the exit code, or not started
+  (`update/removal.py`). The record stays until the uninstaller removes it; a folder already gone is not offered.
+- **Slow downloads are logged, not stopped.** A first byte more than 60 s after the request, or an average under
+  20 KiB/s after the first 10 s, logs one WARNING to `renar::update` each. The download goes on. The 60 s read timeout
+  (STALL_S) still ends a download with no data for 60 s, as before: the limit is unchanged.
+- **BLAKE3 needs the `blake3` package in the desktop build.** The package has no Android wheel, so it is not a
+  runtime dependency of the shared app. `flet build` bundles every `[project].dependencies` entry into every target,
+  and also the `[tool.flet.<platform>].dependencies` list of the target being built (read by the installed `flet_cli`
+  in `commands/build_base.py` `package_python_app`, platforms `windows`, `macos`, `linux`, `android`, `ios`, `web`).
+  Without `blake3` a desktop copy refuses every download with "this build can't check downloads". The decision: it is
+  listed under `[tool.flet.windows]`, `[tool.flet.macos]` and `[tool.flet.linux]` only (`blake3>=1.0.11`), and the
+  shared list and the Android, iOS and web targets never carry it. `uv.lock` gets nothing from it.
+- **Stored choices** (automatic checks on or off, the skipped version) are a small JSON file in the updates folder.
+- **Real-build finding (2026-12-10, TODO 74): the packaged runner never reaches the helper.** On a real Windows build
+  (`build/windows`, `renar-frontend.exe`) the replacement helper started as `<exe> --replace-installed ...` opened a
+  visible window and never ran its Python: `renar-update-helper.log` was never created, and the process stayed alive.
+  The cause is in the Flet host's `main.dart` (`main(List<String> args)`): any argument on a desktop build sends the
+  app into the developer-mode branch (`_args.isNotEmpty && isDesktopPlatform()`), which takes `args[0]` as a page URL
+  and never starts Python. The Windows runner (`windows/runner/main.cpp`) also creates its window before Dart runs,
+  so the window cannot be avoided from Dart alone.
+  **Decision: the helper runs without the runner.** The build copies its own Python interpreter, `python.exe`, into the
+  Windows folder (`helper_interpreter.py`, a step after the last flet pass). The copy loads the app's runtime DLL,
+  and the build stops unless the copy reports the same Python version as the build's own. The helper is started as
+  `python.exe -I -c <bootstrap> --replace-installed <install-dir> <download> <blake3> <runner exe name>` from the
+  temporary copy of the install folder, with `CREATE_NO_WINDOW`. The runner's name is passed explicitly, since
+  `sys.executable` is now the interpreter. Why not a runner patch: the runner's early exit would need the serious_python
+  entry point with the app's `main.py`, which is not documented, and the Dart host would still need a change.
+  Observed on the real build (0.27.5 then 0.27.6, copies in a neutral folder): argv reached Python (log line with the
+  full argv), `sys.executable` was the temporary copy's `python.exe`, the helper showed no visible window in any
+  run (0 visible top-level windows of its process), a successful run swapped the folder to 0.27.6 (old copy kept at
+  `Renar.old-<time>`, the zip deleted, restart by Explorer, exe version 0.27.6), and a run where the new folder could
+  not be put in place (a file held open in the staged folder) exited 1, restored the old folder unchanged and wrote
+  `last-install.json` `{"version": "0.27.5", "code": 1}`. A missing or refused download exited 2 and restarted the
+  installed copy. Known leftover: the staged `<name>.new` folder stays when it is held open at cleanup time (the
+  cleanup logs that error and keeps the folder's mark, so the 40-minute sweep removes it). Not yet seen: the banner click and the UAC prompt.
+
+**Why:** the Android updater asks the backend, and the house rule is that every app updates in every install mode.
+A desktop copy has no store, and the owner wants the forges to be the source of truth. Swapping the whole folder
+matches how the Flet build is shipped; swapping one exe would leave the data and runner out of step.
+
+### The updater removes superseded downloads, and stamps a swapped-out folder with the swap time
+
+After each successful update check, the downloads of older releases go: Android's APKs and `.part` files, and the
+desktop `renar-update-*` zips and `.part` files. The offer the app shows (ready, downloading or installing) is kept.
+A declined or failed install keeps its download until the next successful check removes it; with automatic checks
+off, that waits for a manual check. The start is never a sweep: another copy of the app may be using its zip. Only update-download names are touched: the choices and the record of a missed
+install are never removed.
+
+Update checks may overlap (the automatic one, a server version change, "Check now"). The check started last is the one
+whose answer is kept: an older answer that finishes later is dropped, and a failed check keeps a release already on
+offer. The keep list and the deletions run under the controller's lock, so a download started meanwhile keeps its
+`.part`. The offer being checked, downloaded or ready is always kept.
+
+The desktop swap stamps the folder it moves aside with the swap's time. A rename keeps the folder's old modification
+time, and the 40-minute leftover sweep reads modification times, so without the stamp the copy just replaced would be
+deleted at once.
+
+**Why:** a release is up to 200 MiB and nothing removed the older ones, so they piled up on disk.
+
 ### `--publish` authenticates with the backend's API token, keyed by host
 
 `uv run build apk --split --publish` sends `Authorization: Bearer
@@ -1311,7 +1581,12 @@ raises the same error where the user sees it. Code: `prewarm.py`.
 
 `main.py` stores and retrieves the login token via
 `flet_secure_storage.SecureStorage` (Keychain on iOS/macOS, Android Keystore
-on Android, DPAPI on Windows) rather than Flet's `SharedPreferences`.
+on Android, Windows Credential Manager on Windows) rather than Flet's `SharedPreferences`.
+
+Sign-out removes the token in the background, tried twice (`secure_removal.remove_secret`): a failed first try is a
+WARNING with its traceback, a failed second try an ERROR, and the sign-out goes on. A token left behind is read again
+at the next start, which signs back in, so the ERROR says so. A refused saved session (401) is cleared the same way
+but without a retry: each removal's failure is a WARNING, and the start still shows the sign-in screen.
 
 **Why:** `SharedPreferences` is plaintext (an `NSUserDefaults` plist on iOS,
 a plain XML file on Android). A token stored there is readable by anyone with
@@ -1333,6 +1608,23 @@ be verified right now. Clearing it would silently log them out, requiring a
 fresh username/password entry the next time they're online. Only the server's
 explicit 401 (`{"detail": "Invalid or expired token"}`) is evidence that the
 token itself is bad and should be discarded; a transport failure is not.
+
+An unreachable server opens the usual first screen when the last `/auth/me` answer for this sign-in is kept on
+the device (`views/auth/saved_account.py`; `current_account.py` decides when). The answer is kept in the secure storage under `renar.account`
+(`session_keys.py`), as JSON with the account and a SHA-256 digest of the token it was asked with: never the token,
+never plain preferences, never a log line. It is written whenever the newest question about the account succeeds, after a profile or
+e-mail save (under the sign-in the last answer, or the offline start, named), and removed at sign-out, on a refused token (401) and at account deletion (which does not sign out, so the next start
+online keeps a new one). Offline, the app sets the account id (which scopes every saved filter), applies the language
+and title names, opens the first screen and shows "Cannot reach server". An answer that can't be read is ignored with a
+warning; one that belongs to another sign-in is ignored too. With no answer the sign-in screen shows the notice and the
+token is kept, as before. An offline start with an answer keeps asking `/auth/me` in the background, after 5 s, 15 s,
+30 s, 60 s, 120 s and then every 5 min (about 40 minutes in all). The first answer applies a changed language and
+reloads the screen, as an online check does. A sign-out or another sign-in stops the retries, and closing the session
+cancels them. A 401 on that answer signs out as usual.
+
+The theme is not taken from the account. This frontend has no server-to-device theme sync: the theme picker saves the
+theme on the device, and `update_profile(theme=...)` only records the pick. Offline, the screens use the device's own
+theme, exactly as an online start does.
 
 ### A bypassed account's email verification is offered, never enforced
 
@@ -1519,7 +1811,7 @@ them touched the real cause. Connecting a phone and measuring found it in one
 pass. The recipe:
 
 ```bash
-adb install -r build/apk/renar-frontend-arm64-v8a.apk
+adb install -r build/apk/renar-<version>-arm64-v8a.apk
 adb shell am force-stop app.renar                     # cold start, NOT pm clear
 adb shell monkey -p app.renar -c android.intent.category.LAUNCHER 1
 adb shell screenrecord --time-limit 30 /sdcard/cold.mp4
@@ -1844,6 +2136,16 @@ that pass has run.
 `flet build` pass, so on a clean `build/` the launcher stamps the Flutter list
 after that pass and runs one more pass, which packs it into the app.
 
+**When the lock before the pass is trusted:** a `pubspec.lock` left in
+`build/flutter` by an older build can name package versions the pub cache has
+since moved past (seen 2026-12-06: `android_file_picker 2.1.6` while the cache
+held 2.2.2), and reading it stopped every build. Before the first pass,
+`_stale_flutter_lock()` looks for any hosted package of the lock missing from
+the pub cache; if one is, the stamp waits for the fresh lock the pass writes,
+and the stamp after the pass is the one that must find every license (a
+package without license text still stops the build there). `uv run build
+--help` (or `-h`) goes straight to flet and stamps nothing.
+
 **Where a notice text has to come from:** flet's wheel declares Apache-2.0 but
 ships no text, so the standard Apache-2.0 text is bundled
 (`assets/licenses/apache-2.0.txt`). The project's own packages
@@ -1867,7 +2169,7 @@ by the theme's brightness, not by the OS.
 
 ### English source strings are the translation keys — no key namespace
 
-`i18n.py`'s `tr(page)` returns a function that looks up the literal English
+`i18n/__init__.py`'s `tr(page)` returns a function that looks up the literal English
 string in the current language's table (`translations.py`); an untranslated
 or brand-new string just falls through and displays in English.
 
@@ -2014,6 +2316,40 @@ itself except the label — which `status_row` now calls too, passing its
 own `on_change` to move the mini-card preview in lockstep. Any future fix
 to the swatch/hex-field sync logic now only has one place to land.
 
+### Text colours reach 4.5:1 in every theme
+
+Decided 2026-12-11, the owner's choice ("darken text tokens"). Each built-in theme keeps its look: backgrounds, accents
+and surfaces stay. Only text moves, to a darker or lighter shade of the same hue (lightness only, the way
+`name_contrast.py` moves a user's name colour), until every text role reads at WCAG 4.5:1 on each surface it is drawn
+on. Before, Gruvbox light's amber text was about 2.75:1 on tonal cards, its links 3.3 to 3.6:1, the cream labels on its
+amber buttons 3.2 to 3.6:1, and grey secondary text 2.2 to 4.2:1 across the light and dark looks. Those are below WCAG
+AA for body text, so every theme, light and dark, is held to the same bar.
+
+How it is built:
+- A fill role that is also used as text (`primary`, `error`, the accent yellow) keeps its fill. Its text shade is a
+  theme entry (`"text"` in `THEMES`, `branding/themes.py`), read by `text_primary()`, `text_error()` and
+  `text_accent(page, "yellow")` (`branding/text_colors.py`). A theme without a shade uses the Material token.
+- Pure text roles (`on_surface_variant` for grey text, `on_primary` for labels on amber buttons) are set in the
+  Gruvbox ColorScheme. No other role is overridden, so Flutter still derives every other role from the seed.
+- Seed-only built-ins (Flutter derives their whole scheme) need no overrides: `materialyoucolor`, a dev-only
+  dependency, reproduces Flutter's tonal-spot scheme (2021 spec) in the tests, and every derived text role passes.
+  The app ships no palette for them.
+- Custom themes have no shade of their own, so an accent, and the user's own primary or error colour
+  (`theme_colors`), used as text is lifted by `readable_name_color`, the same rule as a user's name colour
+  (`custom_text_shade`); the fields, error lines and text buttons of a custom theme take those shades too
+  (`build_theme_from_palette` → `paint_theme_text`). A built-in accent stored by name (Midnight's `amber400`) is read
+  as its Material hex (`name_contrast.named_hex`, checked against Flutter's `colors.dart`) before it is measured.
+- A pasted or imported custom theme is checked colour by colour (`#rrggbb`, known keys) before it is saved or
+  previewed (`custom_themes_view.checked_import`), so a malformed code is refused instead of crashing the theme build.
+- `tests/test_theme_contrast.py` checks every built-in theme in its own look, a grid of custom seeds and the splash
+  backgrounds, text against each surface it is drawn on (page, tonal containers, primary and secondary fills).
+  `tests/test_text_colour_sources.py` fails when a Text or TextStyle takes its colour from a fill-only role.
+
+A text shade is read when a view is built, so every theme switch (built-in, custom, or the OS light/dark on the signed-out
+screens) runs `branding/text_follow.py`: it snapshots the shades before the switch, and afterwards sets each Text on the
+open views and overlays that still holds an old shade to the new one. Nothing is rebuilt, so scroll position and typed
+input stay. Fill colours are Flutter tokens and follow the theme at once, as before.
+
 ### Signed-out screens follow the OS light/dark until a theme is chosen
 
 The free default theme is Gruvbox soft, which is dark, so the sign-in,
@@ -2053,11 +2389,34 @@ but the theme's surface everywhere else. Now:
   (`mark_look`). A look whose frame files aren't in memory yet is read on a worker
   thread (`page.run_thread`), never on the UI loop. A tap or double-tap after the
   switch plays the new look's frames, and a reveal in progress ends.
-- **The background.** `show_theme` still sets `page.bgcolor`, which the signed-in screens depend on, and Flet paints
-  it only on a view already on screen. So the signed-out views do not rely on it: `branding/themes.py`'s
-  `signed_out_view` gives each one `bgcolor=signed_out_background(page)`, the tonal surface the Gruvbox seed gives that
-  look (`#17130b` dark, `#fff8f4` light, the colours a cold start paints), and `branding.follow_theme` keeps it in step
-  with a switch, without rebuilding the screen. Signed-in screens and every other theme are unchanged.
+- **The background.** Flet paints `page.bgcolor` only on a view already on screen, so no screen relies on it: every
+  view is built through `branding/themes.py`'s `themed_view`, which gives it `bgcolor=theme_background(page)` and
+  keeps it in step with a switch through `branding.follow_theme`, without rebuilding the screen. See "Every screen
+  paints its theme's own background" below for the colour.
+
+### Every screen paints its theme's own background (decided 2026-12-10)
+
+Signed-in views used to have no `bgcolor`, so they showed the tonal surface Flutter derives from the theme's seed
+(`#17130b` for Gruvbox soft), while the boot screen painted the theme's palette colour (`#282828`): a signed-in cold
+start went grey, near-black, warm dark. The signed-out screens had been pinned to that tonal surface instead.
+
+The owner chose the palette: every screen, signed in or out, paints `theme_background(page)`, which is the theme's own
+`bgcolor` (Gruvbox `bg0`, Nord `bg0`, …), what the theme picker promises. A theme without one (Midnight violet,
+Light, and every custom theme) paints the splash fallback of its brightness (`SPLASH_BG_DARK` `#141218`,
+`SPLASH_BG_LIGHT` `#fffbfe`), the colour the boot screen and `launcher._theme_splash_table` already paint for it. So
+boot and the first screen agree for every theme, and the boot screen needs no measured tonal colours. Cards, sheets
+and other surfaces keep their tonal colours from the seed. `tests/test_theme_background.py` fails on any bare
+`ft.View(` under `views/`.
+
+### Theme slots are set together, and the provisional theme is the signed-out look (item 60)
+
+`branding/themes.py` `paint_theme_slots(page, theme, bg)` sets `page.theme`, `page.dark_theme` (the same theme object,
+so the brightness never reads a different theme) and `page.bgcolor` in one call. Every route that changes the theme goes
+through it, so no slot keeps a stale or default value. Before the first view is pushed, `paint_provisional_theme` fills
+the slots from the splash cache: a cached built-in background paints that theme, a cached custom background paints a
+neutral theme with that colour, and with no cache it paints the signed-out look of the brightness (the default theme in
+dark, `SIGNED_OUT_LIGHT_THEME` in light). The real theme then replaces the slots with the same colours, so a cold start
+shows one background from the boot screen to Home, for every theme and in both OS looks.
 
 
 Tests: `tests/integration/test_e2e_signed_out_themes.py` renders sign in,
@@ -2067,6 +2426,41 @@ the background matches and the title stays readable. A switched sign-in
 screen must equal a cold start's background and keep the mark at 3:1 contrast
 with it. The default Playwright fixture pins `color_scheme="dark"`, so other
 pixel checks don't depend on headless Chromium's default (light).
+
+### The Android system splash follows the chosen theme (TODO 60)
+
+The system splash is the first frame of a cold start on Android, painted by Android before any app code runs. It can't
+read the saved theme, so it used one fixed colour for every theme and both OS looks. Now:
+
+- **Android 13 and newer** (API 33): the app names a splash style per built-in theme, `renar_splash_<key>`, with
+  `Activity.getSplashScreen().setSplashScreenTheme(...)`. It is called whenever a built-in or custom theme is shown
+  (`show_theme`, `show_custom_theme`, so also at start after `load_saved_theme`), and only sent when the style changes.
+  The style's background is the theme's page background (its `bgcolor`, or the splash fallback of its brightness for a
+  seed-only theme), so the splash matches the first screen. Its icon is the light or dark mark by the theme's
+  brightness, not the OS's: Android's own `-night` icon would show the pale mark on a light theme under OS dark.
+- **A custom theme** has no style of its own. It paints the splash fallback of its brightness (`SPLASH_BG_LIGHT` or
+  `SPLASH_BG_DARK`), so it takes the built-in style of the same brightness whose background is nearest in OKLab
+  (`branding/system_splash.py`, `nearest_builtin`; ties go to the first built-in in THEMES order). Today that is always
+  `renar_splash_light` for a light custom theme and `renar_splash_midnight` for a dark one, because both fallbacks are
+  built-in backgrounds. The rule stays general for a custom theme with its own background.
+- **Android 12 and older, and the first launch after install** (no style set yet): the fixed colours of
+  `pyproject.toml` `[tool.flet.splash]`, `#fbf1c7` (Gruvbox light `bg0`) and `#282828` (Gruvbox `bg0`, the default). They
+  are the signed-out look (`branding/boot_look.py`), so a signed-out screen matches them in both OS looks. They used to be
+  `#fffbfe` and `#141218`, the neutral Material greys. The in-app fallback `SPLASH_BG_LIGHT`/`SPLASH_BG_DARK` is unchanged:
+  it is the page colour of seed-only and custom themes, not the system splash. On Android 12 a seed-only theme therefore
+  changes from the Gruvbox splash to its own page colour once the app starts.
+- **Where the code lives:** `flutter_packages/flet_splash_theme/` (the Python `SplashTheme` service, the Dart method
+  channel and the Kotlin plugin, the generated `res/values/renar_splash_themes.xml` and the two icon sets).
+  `branding-tools/gen_splash_theme_android.py` generates the styles from THEMES and the icons from `assets/splash_android.png`
+  and `assets/splash_dark_android.png` (rendered as Flet renders its Android 12 splash icon, 128 colours). The test
+  `tests/test_system_splash_resources.py` fails when the checked-in styles differ from THEMES.
+- **Release builds keep the styles.** Release builds shrink resources (R8), and the styles and icons are only found by
+  name at run time (`getIdentifier`), so the shrinker dropped them: the native side answered `unknown_style` and the
+  splash stayed on the fixed colour. `res/raw/keep.xml` (generated by `android_keep_xml()`) lists them in `tools:keep`.
+  `tests/test_system_splash_resources.py` fails when that file is missing a style.
+- **Checked on the API 34 emulator (2026-12-13):** the style set in one run is the one the next cold start paints, and a
+  style set from the running activity applies to the next start. Still not verified: Android 12 (fixed colours, no
+  API 31-32 device here), and the status bar of the boot screen, which is not the page colour for light themes (TODO 60).
 
 ### Custom themes are frontend-only — no sync, no backend, by design
 
@@ -2148,12 +2542,27 @@ key sets diverge from each other, or when a translation drops/invents a
 `{placeholder}` its English source has. Dynamic strings the scan can't see
 (status labels/verbs resolved at runtime) are covered explicitly in
 `tests/test_media_labels.py`. The server's error details are the other
-dynamic case: the app shows `_(detail)`, so every detail it can receive is
-listed in `i18n/server_details.py` and `tests/test_server_details.py`
-checks each is translated everywhere. When a `renar-backend` checkout sits
-next to this repository, the same test fails on any detail the backend
-sends outside the admin panel that the list doesn't name (add it there,
-translate it, or name it in `NOT_SHOWN` when the app never shows it).
+dynamic case. `i18n/server_text.py` turns a detail into the user's words:
+a detail listed in `i18n/server_details.py` is shown as `_(detail)`; a
+technical one (a field name, the server's clock) in its plainer alias
+(`SERVER_DETAIL_ALIASES`); one with a value in it (a count, a date, an
+import's kind) through `SERVER_DETAIL_PATTERNS`, which fill the key's
+`{fields}` from the match. A refused form field arrives as pydantic's list;
+`api_client._validation_detail` keeps its first problem as
+`<field>: <message>`, which a pattern names in the user's language (a short
+password, an invalid e-mail), or which shows the message alone when the
+app knows it. **Anything else shows the generic "The server returned an
+error (HTTP n)" line and logs a warning, never the server's English**
+(sweep of 2026-12-13: registration, invite-code and confirmation-code
+refusals, premium styles and watch dates reached Galician screens in
+English). `tests/test_server_details.py` checks every table, and when a
+`renar-backend` checkout sits next to this repository it fails on any
+literal detail the backend sends outside the admin panel (`detail=`
+keywords and the positional detail of `_rejected` and `WatchDateError`)
+that no list or pattern covers (add it, translate it, or name it in
+`NOT_SHOWN` when the app never shows it). f-string details and
+`str(exc)` details are not seen by the scan: check them by hand when the
+backend adds one.
 
 **Why:** with English-strings-as-keys, a missing translation degrades
 silently to English — invisible in an English dev environment, glaring for
@@ -3101,12 +3510,12 @@ backslash paths (with the forward-slash form alone, `tools/` was bundled).
 The 14 peer files at `src/renar_frontend/` were regrouped into two
 domain subpackages. Files that are cross-cutting infrastructure
 (`main.py`, `launcher.py`, `serve_web.py`, `api_client.py`, `_api_url.py`,
-`_version.py`, `anti_abuse.py`, `image_meta.py`, `media_labels.py`)
+`_version.py`, `anti_abuse.py`, `forwarded_client.py`, `image_meta.py`, `media_labels.py`)
 stay at root level.
 
 | subpackage | moved files | closed over |
 |---|---|---|
-| `i18n/` | `i18n.py` (→ `__init__.py`), `translations.py` | translation logic + the data it operates on: `i18n.py` is the sole importer of `translations.py`, they always change together |
+| `i18n/` | `i18n.py` (→ `__init__.py`), `translations.py` | translation logic + the data it operates on: `i18n/__init__.py` and `i18n/server_text.py` are the only app importers of `translations.py`, so they change with it |
 | `branding/` | `branding.py` (→ `__init__.py`), `brand_flet_web.py`, `themes.py` | all three govern the app's visual identity — artwork/badges in `branding`, PWA icon injection in `brand_flet_web`, and the theme/accent palette in `themes`; a brand refresh touches all three |
 
 `anti_abuse.py` stays at root despite being used only by `serve_web.py`;
@@ -3148,7 +3557,7 @@ stay directly under `views/`.
 | `views/auth/` | `auth_views.py`, `welcome_view.py` | login/register and the first-launch tour change together with auth flow |
 | `views/home/` | `home_view.py`, `episode_label_style_view.py`, `explore_view.py`, `upcoming_view.py` | the "continue watching" hub and its discovery tabs; `episode_label_style_view` is tightly coupled to `home_view`'s premium style-picker shape |
 | `views/library/` | `library_view.py` | library browsing |
-| `views/title/` | `title_view.py`, `episode_view.py`, `image_pickers.py`, `backdrop_picker.py`, `episode_still_picker.py`, `poster_picker.py`, `comments_widget.py`, `people_row.py`, `rating_dialog.py` | all co-located because `comments_widget` and `people_row` are only ever imported by `title_view` and `episode_view`, and all three picker re-exports delegate directly to `image_pickers.py` |
+| `views/title/` | `title_view.py`, `episode_view.py`, `image_pickers.py`, `comments_widget.py`, `people_row.py`, `rating_dialog.py` | all co-located because `comments_widget` and `people_row` are only ever imported by `title_view` and `episode_view`; the poster, backdrop and episode-still pickers are all in `image_pickers.py` (the old one-picker re-export modules are gone, no compatibility kept before 1.0) |
 | `views/profile/` | `profile_view.py`, `edit_profile_view.py`, `user_profile_view.py` | own profile, edit, and public profile; all change with the user identity model |
 | `views/social/` | `social_view.py`, `notifications_view.py` | social feed and notification inbox; change together with follower/activity features |
 | `views/stats/` | `stats_view.py`, `stats_shared.py`, `stats_activity_view.py`, `stats_genres_view.py`, `stats_ratings_view.py`, `stats_shows_view.py`, `ranking_view.py` | six views all import from `stats_shared.py`; ranking belongs here rather than home because it imports `stats_shared` data helpers |
@@ -3245,16 +3654,33 @@ fast:
   entire language shrinking/disappearing or a client method being
   renamed/removed, which a per-key diff wouldn't call out as clearly.
   `UPDATE_SNAPSHOTS=1` accepts an intentional change.
-- **visual** (`tests/integration/test_visual.py`) — screenshots the boot
-  screen and diffs it pixel-by-pixel against a checked-in baseline PNG
-  (`tests/integration/visual_baselines/`), since the Flet canvas is a
-  Flutter surface rendered to `<canvas>`/WebGL, not real DOM — no
+- **visual** (`tests/integration/test_visual*.py`, `test_e2e_authenticator.py`,
+  `test_e2e_username_check.py`, `test_e2e_books.py`) — screenshots each screen and
+  diffs it pixel-by-pixel against a checked-in baseline PNG
+  (`tests/integration/visual_baselines/`). Every screen has a `_dark` and a
+  `_light` baseline: the signed-out screens (sign-in, sign-up, the welcome tour)
+  follow the OS scheme through the browser's `color_scheme`; signed-in screens
+  get light from the premium "Gruvbox light" theme, picked in Profile's Theme
+  dialog (`visual_support.use_light_theme`). Screens are reached by their route
+  (`visual_support.open_route`) once the account is signed in, so the layout of
+  Profile's rows does not matter; `Screen`/`Site`/`shot_screen` in
+  `visual_support.py` describe a new one, and `visual_baseline.compare_to_baseline`
+  takes `ignore` boxes for text that changes with the data (a rank among the
+  accounts of the shared test schema). The modules: `test_visual.py` (Library,
+  title, Profile, Stats, Premium style, About), `test_visual_watch.py` (watch date and
+  place), `test_visual_signed_out.py`, `test_visual_home.py` (Home, Explore,
+  Upcoming, Social, Notifications), `test_visual_account.py` (Import, Export, Edit
+  profile, Legal, Licence, Themes builder), `test_visual_stats.py` (the six Stats
+  sub-views). The episode watch-date baselines page through the fictional series
+  "Larkhollow" of the fake catalog (renar-backend's `_test_tmdb_series.py`), so they need no key.
+  The canvas is a Flutter surface rendered to `<canvas>`/WebGL, not real DOM — no
   DOM-based assertion could see a broken layout or wrong theme color the
   way `ui`-marked tests' pixel-coordinate clicks already have to work
   around (see `renar-frontend-ui-verification-workflow.md`). Deliberately
   loose (2% differing-pixel budget): font hinting/anti-aliasing isn't
   bit-identical across machines/GPUs. `UPDATE_SNAPSHOTS=1` accepts an
-  intentional visual change.
+  intentional visual change; look at every PNG it writes, in both looks, before
+  committing it.
 - **security** (`tests/test_security_scan.py`) — bandit (SAST) + pip-audit
   (dependency vulnerabilities) run as real pytest tests. False positives
   (i18n translation strings tripping the hardcoded-password heuristic, the
@@ -3278,24 +3704,18 @@ through real pixel-coordinate Playwright clicks against the live Flet web
 canvas — including the add-to-library step, via Explore's actual
 search-and-add UI, not a seeded API call.
 
-**Why a separate fixture pair:** every other integration test spawns its
-backend through the plain `live_backend`/`live_web` fixtures, which force
-`TMDB_API_KEY=""` (`renar_backend._test_server`'s `setdefault`) — no real
-outbound network call, no dependency on TMDB being reachable or rate
-limits, from the bulk of the suite. This one test needs Explore to return
-real search results, so it uses `live_backend_with_tmdb`/
-`live_web_with_tmdb` instead: a *separate* backend instance (own port, own
-Postgres schema) spawned with the real key read straight out of the
-sibling renar-backend's `.env` (`conftest.py`'s `_read_tmdb_key`, via
-`python-dotenv`). `_test_server.py`'s env setup uses `setdefault`, not a
-hard overwrite, specifically so a caller can pass a real key through like
-this without needing a second code path in the test server itself. If no
-key is configured there, the fixture skips the test outright rather than
-failing — this is the one test in the whole suite allowed to depend on
-live network access.
+**No real key anywhere in the suite:** `renar_backend._test_server` sets
+`TMDB_API_KEY=""` for every test backend (whatever the shell or `.env`
+holds), so the plain `live_backend`/`live_web` make no TMDB call. The
+rendered and e2e tests that need TMDB-shaped data (search, seasons,
+stills, alternate images, services) use `live_backend_fake_catalog`/
+`live_web_fake_catalog` instead, which answer from the fixed catalog of
+`renar_backend._test_tmdb` and `_test_tmdb_series`. Nothing reads
+`renar-backend/.env` any more; a live test against real TMDB would need its
+own `live` marker, excluded from the default and visual runs, and none exists. No test in the suite needs network access.
 
 **Why not seed through the API instead:** that was the first version of
-this test (before finding the real key was available), and it works, but
+this test (before the fake catalog existed), and it works, but
 it isn't testing the thing "add a title" is actually supposed to test —
 Explore's search UI, the add button's TMDB round trip, and the toast/
 checkmark feedback wiring `explore_view.py` handles. `LibraryEntryCreate`
@@ -3368,7 +3788,7 @@ what remained was excluded by design, not undone work. Final state:
   68 of the backend's 88 documented JSON endpoints (recounted 2026-11-15
   from the OpenAPI schema, when blocking added `GET /users/blocked` and its
   test also validated `GET /media/reviews`), across four functions — three offline, plus `_tmdb`
-  against a separate `live_backend_with_tmdb` instance so the rest of the
+  against the fake catalog (`live_backend_fake_catalog`) so the rest of the
   suite stays network-free. Of the other 20, these can't run here: `/svc/*`
   (no static admin secret in the test env), the poster/backdrop/still
   *PUT* variants (need real image bytes; DELETE covers the same schema)
@@ -3423,7 +3843,7 @@ named step helpers, one per phase of the journey (`tests/integration/test_e2e_*.
 
 ### How the limits are enforced
 
-`uv run ruff check` enforces what ruff can measure (`pyproject.toml`, the same settings as renar-backend): complexity
+Run `uv run ruff check`: ruff is not in the dev group or `uv.lock`, so `uv run` uses the ruff on your PATH (install it yourself, e.g. `uv tool install ruff`). It enforces what ruff can measure (`pyproject.toml`, the same settings as renar-backend): complexity
 10 (`C901`), 25 statements, 10 branches, 10 locals, nesting of 3, 6 returns, 5 boolean terms, and no unused or
 blanket `noqa` (`RUF100`, `PGH004`). `tests/test_code_limits.py` (logic in `tests/_code_limits.py`, the same checker
 as renar-backend's) checks the rest over every Python folder: at most 4 parameters and 3 positional ones (pytest's
@@ -4148,3 +4568,254 @@ identity before the server sees it; a service token is the way a script
 passes. Both-or-neither is enforced before the slow build, and a 302/403
 answer is reported as "Cloudflare Access blocked the upload" instead of a
 page of Cloudflare HTML. The secret is never logged.
+
+## Books (TODO 62–67)
+
+### Books come through the backend, never from Open Library
+
+The app calls `/catalog/*` for books (with `?type=book`) and the book side of `/media/*` only. The backend reads Open
+Library and Wikidata, so the client has one host, one cache and no third-party User-Agent. `api_catalog.py` is a mixin
+`ApiClient` inherits, so the client module doesn't grow with each catalog feature.
+
+### A book is a book by its work id, not its edition
+
+`views/home/explore_books.py: book_key` keys a book by `("book", title_id)`. Every edition of one work is
+the same title for "already in library" and for ratings. The edition is a separate choice (`edition_picker.py`).
+
+### Editions are chosen by id or ISBN, never both
+
+The server refuses an `edition_id` and an `isbn` in one request (422). A scanned or typed ISBN is sent as
+`isbn` alone; a list row is sent as `openlibrary_edition_id`. The edition's tag follows the server's
+`edition_source`: "Guessed" for the app's guess, "Scanned" for an ISBN, none for a picked edition.
+
+### A book's page never calls TMDB
+
+`title_view` hands a book context to `book_page.py` before it loads anything. The title context carries
+`media_type` (set by Library, Home, the diary and Explore), so the book page is chosen without a round trip.
+
+### Page progress saves once
+
+The inline page field saves on Enter or blur, and an unchanged value sends nothing (`book_progress.py`). Home's
+quick "+10" and "+25" move the shown page at once and send one request after 600 ms of no taps
+(`views/home/quick_pages.py`). Both show the server's entry afterwards.
+
+### Book ↔ screen links: a missing Wikidata is "try later", not an error
+
+A 503 "Wikidata is unavailable" hides the row for that visit, with a DEBUG log and no SnackBar. Any other failure
+shows the usual SnackBar. Home asks for a book's links once per session (`book_home_card.py: _LINKS`) and asks again
+only after a 503.
+
+### ISBN is checked before it is sent
+
+`isbn_rules.py` verifies the check digit of ISBN-10 and ISBN-13 (hyphens and spaces allowed), so a typo never costs a
+request. The backend checks the same rule. `barcode_scanner.py` releases the camera on every exit path. The
+camera is the local `flet_barcode_scanner` extension (`flutter_packages/flet_barcode_scanner/`): a Python `Service`
+(`BarcodeCamera.scan(texts)`, wrapped by `barcode_scanner.FletScanner`) and a Dart screen on `mobile_scanner`
+(EAN-13 only). The Dart side returns the ISBN-13 of
+the first 978/979 code, `""` when closed, `"denied"` or `"error:<message>"`. The words on the screen come from the app,
+so the native side has no translations. Only Android gets a camera (`is_android(page)`); desktop and web, and a build
+without the extension, get `NoScanner` and the ISBN field. The Dart side compiled and ran on the emulator; the scan
+on a real phone is still open (TODO 67).
+
+## Rendered desktop tests of the updater (TODO 77)
+
+### The test seams live in the test launcher, not in the app
+
+`tests/rendered/app_launcher.py` starts the real `main` and patches the update seams before the updater modules are
+imported: the release target, the update HTTP client, the download client, the release key, the first-check delay and
+the clock. Nothing in `src/` is changed for the tests. The fake forges (`fake_forge.py`) answer the real GitHub and GitLab
+addresses through an in-process `httpx.MockTransport`, so no socket is opened and no request leaves the machine.
+
+### The user's data is never read or written
+
+Flet's `SharedPreferences` lives in the roaming profile (`%APPDATA%\Breren\Renar\shared_preferences.json`), and the
+Flutter client keeps its storage paths out of reach of environment variables. So the launcher replaces
+`SharedPreferences`, `StoragePaths` and secure storage with scratch-folder stand-ins. The test run verified that the
+user's preference file keeps its size and modification time.
+
+### The window is nearly transparent, not hidden
+
+Three ways to keep the window out of sight were tried on Windows:
+
+- moving it off screen stops Flutter painting, so `PrintWindow` returns a stale or blank frame;
+- `DwmSetWindowAttribute(DWMWA_CLOAK)` is refused for a window owned by another process;
+- launching the Flet client on a separate desktop did not put its window there.
+
+What works is a layered window at alpha 1 of 255, kept out of the taskbar. Flutter keeps painting it, and nothing is
+visible. Alpha 0 also stops the repaints, so frames came back mixed. After each theme switch the launcher also resizes
+the window by one pixel and back, so the whole surface is redrawn.
+
+### Captures are of the client area, settled, and cropped to the Updates block
+
+The window frame changes with focus and with the real mouse pointer (a hovered close button turns red), so the captures
+take the client area only. A capture is taken once three frames in a row match. Settings captures are cropped to the
+Updates block; the author block below it is left out so no personal detail is baselined. Banner captures are the whole
+client area with the Profile scrolled to the top, which shows only the fake account.
+
+### Pixel comparison
+
+A pixel counts as different when its luminance differs by more than 32 steps, and a capture matches when at most 2% of
+its pixels differ. The differences seen with the anti-aliasing and the repaints were under 64 steps; a stale theme shows
+far more.
+
+### Machine-independent text
+
+The app runs with `TZ=UTC0`, so "Checked at HH:MM" reads the same on every machine. The updater's clock is pinned.
+
+### Baselines are reviewed by eye
+
+Every PNG under `tests/rendered/baselines/` was looked at before it was accepted. A run that fails writes its capture to
+`RENDERED_ACTUAL_DIR` when that variable is set, for review. Refresh the baselines only with `UPDATE_SNAPSHOTS=1`.
+
+### The "not installed" notice has its own app start
+
+The notice is read once when the app starts, from `last-install.json`, so `test_update_after_failed_install.py` starts
+its own process with the marker in place.
+
+
+## Title ids and the supplier-neutral catalog (TODO 78)
+
+### The app names every title by its Renar id
+
+The backend answers with Renar's title id (`title_id`) for films, series and books, and with its own `/images/...`
+picture URLs. The supplier's own ids (TMDB ids, Open Library work and edition ids) and supplier-named routes and fields
+are gone from the API (renar-backend item 85, no backward compatibility before 1.0), so the app keeps none of them: a
+title in a session store, a view, a list or a cache key is its `title_id`.
+
+### The vocabulary is converted at one edge
+
+The catalog says `id` and `type` (`film`, `series`, `book`); the stored media types are `film`, `tv_show`, `book`. The
+conversion lives in `api_catalog.py` (`catalog_type`, `_title`) and nowhere else, so a view never sees `series`
+and the catalog never sees `tv_show`.
+
+### Pictures come from Renar, and only a title's poster or backdrop is resized
+
+`ApiClient.poster_src` prefixes the base URL to a `/images/...` path. A `size` replaces the size of a title's poster or
+backdrop (the only pictures with several sizes on the backend); a person's photo, a still or an artwork keeps the size
+the backend gave it. The app never builds a supplier image URL.
+
+### The supplier is named only where it is credited
+
+The attribution page (Legal) and the score-source marks on rating badges and share cards name TMDB, because TMDB's terms
+ask for its credit where its data is shown. Nothing else in the app names a supplier: `tests/test_no_supplier_names.py`
+scans the syntax tree of every module and fails on a supplier name in code outside those files.
+
+### A book page makes no film or series call (decided 2026-12-11)
+
+Opening a book asks only for the book (`/catalog/{id}`) and its screen adaptations (`/catalog/{id}/adaptations`): no
+seasons, credits or artwork. The backend may fetch a linked film's or series' details once to fill its "On screen" card,
+then serves them from its cache; that is the card's own data, not a film call from the book page.
+
+## Readable username colours
+
+### A premium name colour is moved in lightness, never refused or hidden
+
+A premium user picks any hex for `name_color` (the palette is a suggested list). Drawn as-is, a colour can vanish into
+its backdrop: `#3F51B5` is 1.7:1 on the dark theme's card. `branding.name_contrast.readable_name_color` keeps the hue and
+saturation and moves only the HLS lightness, toward white on a dark backdrop and toward black on a light one, in steps of
+1/255, until the contrast is at least 4.5:1 (WCAG relative luminance) on the rounded 8-bit colour. A colour already that
+readable is returned unchanged. Pure black or white always reaches 4.5:1 on the side it moves to, so the search always
+ends.
+
+### The backdrop is the hardest one the name can sit on, not a guess
+
+Text is checked against one backdrop per brightness, chosen so that every real surface of that brightness is no harder:
+the lightest dark surface (`app_backdrop(False)`), or the darkest light one (`app_backdrop(True)`). A colour that reads
+on the hardest surface reads on every easier one, because contrast only grows as the surface moves away from the text's
+side. The candidates are every explicit surface of every built-in theme (page and card roles) plus the Material 3 tonal
+surfaces Flet derives for seed-only and custom themes (dark tones 6 to 24, light tones 87 to 100). Those tones are the
+Material 3 tone table; the rendered colour is not reproduced locally, so the bound assumes Flet's tonal surfaces stay in
+that range. A rendered check on a theme that departs from it would show it.
+
+- Profile headers with a background image sit under a 60% black scrim: the lightest possible result is a white image
+  under it, `#666666` (`SCRIM_BACKDROP`). `header_backdrop(user, api)` is the one answer both the header and its names
+  use, so a header that shows no image is read on the app surface, not the scrim.
+- Share cards paint a fixed opaque sheet (`#282828`), so their name is read on that sheet, whatever the app theme is.
+
+### A theme switch re-reads the name
+
+`username_controls` takes `page` (a required keyword) and registers the name's colour with `follow_theme`, so a switch
+between dark and light re-reads it through `_refresh_followers`, like the logos. Without that, a name built under the
+dark theme would keep its dark-theme colour after `themed_view` keeps the screen alive.
+
+### The halo stays a separate decision
+
+`needs_halo` still decides the soft glow for neutral colours (a swatch-border and ring concern with six other callers).
+The glow is decoration; the contrast fix does not depend on it.
+
+## Start-up colours on Android (TODO 60)
+
+### The status bar takes the page's colour, with the icons by brightness, and no framework scrim
+
+Measured on the AVD (API 34), a transparent status bar that is not contrast-checked is drawn at 0.75 times the page
+colour, so the boot screen's bar read darker than its page on every theme (the cause of the 0.75 factor is not
+confirmed; the fix does not depend on it) (Gruvbox light `#bab393` over `#f9efc4`). The fix sets the
+bar to the page colour in three places: the generated splash styles (`statusBarColor`, `windowLightStatusBar`,
+`enforceStatusBarContrast=false`, from THEMES in `branding/system_splash.py`), the plugin's `paintWindow` (the same
+attributes on the activity window), and the boot screen's own `AnnotatedRegion<SystemUiOverlayStyle>`.
+
+### The first page state carries the cached theme, so Flutter's default never paints
+
+Flet's `before_main` hook runs while the client registers, after the platform and brightness are known and before the
+first page state goes out. `paint_before_first_state` (branding/themes.py) sends the cached theme there. Before, the
+theme came in a later update, and the first route painted Flutter's own default theme for one frame: `#111111` in OS
+dark and `#ffffff` in OS light. The activity window was never the source: it already had the theme's colour.
+
+### A named accent is cached as the boot screen's grey
+
+Midnight's accent is a named colour, which Dart can't paint. The start-up cache used to drop the whole entry for such a
+theme, so the next cold start had no cache and painted the signed-out look (Gruvbox soft or light) until the saved
+theme arrived. The cache now keeps the background and stores the neutral grey the boot screen paints for a theme with
+no hex accent (`#757575` light, `#bdbdbd` dark).
+
+### The boot screen's guess is not painted again
+
+Flet's boot overlay can build the boot screen a second time before the first screen is up (the trace shows a second
+`RenarBootScreen` state about 80 ms after the first one read the saved look). The new state started from the OS's
+signed-out guess (Gruvbox light on a light OS, Gruvbox soft on a dark one) and painted it for the frames its own
+preferences read took: one frame of Gruvbox light in 2 of 10 pre-fix custom-light starts (two builds) (`initState` then the guess
+drawn 28 ms before the saved look), and the guess also repainted the window's splash style. Now the process keeps the
+look it last read (`lastReadBootLook` in `boot_saved_look.dart`), a screen built again starts from it, and only a look
+that was read paints the window. The boot screen's first state can still show the guess until its first read ends; no
+such frame appeared in 40 cold starts after the fix (the matrix in the next paragraph).
+
+Some frames of the earlier matrix were another app's: a Gruvbox-coloured launch screen of another app on the shared
+phone. The matrix now starts from the launcher and checks that Renar is the foreground activity after each start, so a
+frame of another app cannot count as Renar's. On the fixed build, 40 cold starts (default, Gruvbox hard, Midnight and a
+light custom theme, 5 each in OS dark and OS light) showed no frame off the theme's background from launch to Home.
+
+The first-read case is now closed by construction: until a saved look is read, the boot screen paints nothing of its
+own (a transparent scaffold, so the window shows through), and no OS guess reaches the window. A screen built before the
+first read is the only one that waits for the read to end.
+
+Phase 2 check, on that build: 40 cold starts (default, Gruvbox hard, Midnight and a light custom theme, 5 each in OS dark
+and OS light) with every page-margin frame off the theme's background: none, after the launcher and the Android splash.
+Two starts (default dark 3 and Gruvbox hard light 2) each had one black frame, while another session's emulator was
+running on the same host; both were re-run and the re-runs were clean. The first runs are kept in the scratch folder. A clean-install first launch (no saved theme) shows the signed-out look
+for the OS, Gruvbox light on a light OS, with no off-theme frame.
+
+Still open (TODO 60 (a)): the light-to-light status-bar switch was not captured with the app in front; the owner's
+OS-dark Midnight case, about 1 s of Gruvbox soft's `#272727` in 1 of 3 starts on an earlier build, was not reproduced
+(15 pre-fix and 10 fixed-build starts, plus 5 more here) and its cause is not known.
+
+## Beyond films, series and books (product direction, open)
+
+Talked through on 2026-12-15; nothing is built and nothing is planned in TODO.md yet.
+
+- **One app to open.** The owner wants Renar to grow into the one app where a life is logged (concerts and museums
+  are already B3/B4; training was the case discussed), not a set of separate apps. Renar keeps its name: renaming the
+  media part felt like a step back, and the name already means "the log of a life" (see
+  [name-and-mark.md](name-and-mark.md)). Focused marketing still argues for adding one domain at a time.
+- **The app's shape stays.** Rejected in the mock-ups: a central "+ Log" button, moving or replacing the bottom tabs,
+  and a new look. A new domain must fit the current Home (Continue hero, "Also in progress", See full library) and
+  Library tabs. Showing training only as a Home card was not convincing either.
+- **Proposal waiting for the owner's verdict: a training plan works like a series.** Library gets a Training tab with
+  the same status chips; a plan's page is a show's page (Status, Rate, Restart for Rewatch, cycles as seasons,
+  sessions as the episode grid); a session's page is an episode's page (check, Rate as "how it felt", date ✎,
+  Where? as the gym) with its sets typed in place, the only new editor. On a training day the plan is the Continue
+  card with "Log session". The mock-up is the "Renar with everything" artifact
+  (https://claude.ai/artifact/MqPSj4YrXVrawCQnhihf2G). Today `MediaType` is only film, tv_show and book, so this needs
+  a new type and backend tables.
+- **Sign in with Renar.** If separate apps ever share the account, the Renar backend acts as the OAuth/OIDC identity
+  provider; splitting auth into its own service is not needed for that.
+- **A "your own renar" generator** (each person's mark drawn from their own life) was judged a gimmick for now.

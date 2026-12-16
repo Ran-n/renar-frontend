@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.787609
-Revised: 2026/12/07 17:22:56.684877
+Revised: 2026/12/14 19:24:06.676201
 
 Notification center: new-episode alerts for tracked shows.
 """
@@ -13,11 +13,14 @@ import re
 import flet as ft
 
 from api_client import NOTIFICATION_PAGE_SIZE, ApiClient, ApiError, log_api_failure
+from branding.themes import themed_view
 from i18n import tr
 from views.confirm_dialog import Confirmation, open_confirm_dialog
 from views.lazy_list import fill_chunked
+from views.load_failure import failure_with_retry
 from views.offset_pages import OffsetPages
 from views.single_action import SingleAction
+from views.social.notification_text import notification_body, notification_title
 from views.ui import (
     api_error_message,
     back_button,
@@ -55,6 +58,9 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
     # repaint from it directly instead of re-issuing `GET /notifications`
     # and rebuilding every tile just to flip one flag or drop one row
     latest_notifs: list = []
+    # the newest load's token: a load that was overtaken by a change of the list (mark, delete, ...) must not paint
+    # the rows it fetched before that change over the ones on screen
+    latest: dict = {"token": None}
 
     # Size reason: over the limits until BACKLOG B61 splits it.
     def tile(n: dict) -> ft.Card:  # noqa: C901, PLR0915 until BACKLOG B61 splits it
@@ -64,9 +70,9 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
                 navigate_safe(page, "/title")
             elif link := first_link(n.get("body", "")):
                 open_url(page, link)
-                load()
+                page.run_thread(load)  # the fetch is a blocking API call: never on the UI thread
             else:
-                load()
+                page.run_thread(load)
 
         def on_click(e, n=n):
             if n["read"]:
@@ -85,6 +91,7 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
 
         def on_mark_read(e, n=n):
             def on_read():
+                latest["token"] = object()
                 n["read"] = True
                 render_notifs()
 
@@ -99,44 +106,45 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
 
         def on_delete(e, n=n):
             def on_deleted():
+                latest["token"] = object()
                 latest_notifs[:] = [it for it in latest_notifs if it["id"] != n["id"]]
                 if paging["pages"] is not None:
                     paging["pages"].removed()
                 render_notifs()
 
-            run_action(
-                page,
-                api,
-                lambda: api.delete_notification(n["id"]),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=on_deleted,
-            )
+            deleting.run(lambda: api.delete_notification(n["id"]), on_deleted, busy_control=e.control)
 
+        # An unread row sits on the primary-container tint, so its ink is the matching on-container colour; the
+        # default greys and the primary accent fall below contrast on that tint.
+        ink = None if n["read"] else ft.Colors.ON_PRIMARY_CONTAINER
         trailing_actions = []
         if not n["read"]:
             trailing_actions.append(
                 ft.IconButton(
                     ft.Icons.DONE,
                     icon_size=16,
+                    icon_color=ink,
                     tooltip=_("Mark as read"),
                     on_click=on_mark_read,
                 )
             )
-        trailing_actions.append(ft.IconButton(ft.Icons.CLOSE, icon_size=16, tooltip=_("Delete"), on_click=on_delete))
+        trailing_actions.append(
+            ft.IconButton(ft.Icons.CLOSE, icon_size=16, icon_color=ink, tooltip=_("Delete"), on_click=on_delete)
+        )
 
         return ft.Card(
             bgcolor=None if n["read"] else ft.Colors.PRIMARY_CONTAINER,
             content=ft.ListTile(
                 leading=ft.Icon(
                     ft.Icons.GAVEL if n.get("kind") == LEGAL_UPDATE else ft.Icons.TV,
-                    color=ft.Colors.ON_SURFACE_VARIANT if n["read"] else ft.Colors.PRIMARY,
+                    color=ft.Colors.ON_SURFACE_VARIANT if n["read"] else ink,
                 ),
                 title=ft.Text(
-                    n["title"],
+                    notification_title(n, _),
+                    color=ink,
                     weight=ft.FontWeight.W_400 if n["read"] else ft.FontWeight.BOLD,
                 ),
-                subtitle=ft.Text(n["body"]),
+                subtitle=ft.Text(notification_body(n, _), color=ink),
                 trailing=ft.Row(trailing_actions, spacing=0, tight=True),
                 on_click=on_click,
             ),
@@ -177,19 +185,31 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
             show_end_indicator=False,  # a short list of cards needs no "end of the list" line
         )
 
+    def retry():
+        items_column.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
+    def show_failure(message: str) -> None:
+        items_column.controls = [failure_with_retry(page, message, retry)]
+        page.update()
+
     def load():
+        token = latest["token"] = object()
         try:
             notifs = api.notifications()
         except ApiError as err:
             if handle_401(page, api, err):
                 return
-            items_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-            page.update()
+            if latest["token"] is token:
+                show_failure(api_error_message(err, _))
             return
         except Exception as err:
-            items_column.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-            page.update()
+            if latest["token"] is token:
+                show_failure(api_error_message(err, _))
             return
+        if latest["token"] is not token:
+            return  # the list changed while this fetch ran: what is on screen is newer
         latest_notifs[:] = notifs
         paging["pages"] = OffsetPages(
             lambda offset: api.notifications(offset=offset),
@@ -201,9 +221,11 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
 
     def mark_all(e):
         def on_marked():
+            latest["token"] = object()
             for n in latest_notifs:
                 n["read"] = True
             render_notifs()
+            page.run_thread(load)  # a load that was in flight may have fetched the rows before this change
 
         run_action(
             page,
@@ -216,6 +238,7 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
 
     def delete_all(e):
         def on_deleted():
+            latest["token"] = object()
             latest_notifs.clear()
             paging["pages"] = None  # nothing is left on the server either
             render_notifs()
@@ -223,7 +246,8 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         words = Confirmation(_("Delete all notifications?"), _("This can't be undone."), _("Delete all"))
         open_confirm_dialog(page, words, lambda: deleting.run(api.delete_all_notifications, on_deleted))
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/notifications",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/library"),

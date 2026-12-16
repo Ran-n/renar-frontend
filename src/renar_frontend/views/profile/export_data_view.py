@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 00:00:00.000000
-Revised: 2026/12/07 17:22:56.513482
+Revised: 2026/12/14 18:10:58.225100
 
 Export your personal data (GDPR Art. 20 — the right to data portability).
 Available to every account regardless of premium status: premium only
@@ -20,7 +20,10 @@ import httpx
 
 from api_client import ApiClient, ApiError, log_api_failure
 from branding import primary_button
+from branding.text_colors import text_error
+from branding.themes import themed_view
 from i18n import tr
+from i18n.server_text import server_text
 from views.ui import (
     POLL_FAILURE_LIMIT,
     POLL_RETRY_S,
@@ -33,6 +36,17 @@ from views.ui import (
 )
 
 _log = logging.getLogger(__name__)
+
+
+def _update_page(page: ft.Page) -> bool:
+    """page.update() from a worker thread: False (and a log line) when the session closed first."""
+    try:
+        page.update()
+        return True
+    except RuntimeError:
+        _log.info("export status poll stopped: session closed mid-update")
+        return False
+
 
 _CONTENT_WIDTH = 340
 
@@ -54,6 +68,14 @@ _STATE_STYLE = {
     "ready": (ft.Icons.CHECK_CIRCLE, ft.Colors.PRIMARY),
     "failed": (ft.Icons.ERROR_OUTLINE, ft.Colors.ERROR),
 }
+
+
+def _failed_text(error: str | None, _) -> str:
+    """The failed-export line. The server's reason is shown in the user's language when the app has words for it,
+    else the generic reason; the server's own text goes to the debug log."""
+    _log.debug("export failed, server text: %s", error)
+    shown = server_text(error, _) if error else None
+    return _("Export failed: {error}").format(error=shown or _("Something went wrong"))
 
 
 def _category_chip(icon, label: str) -> ft.Container:
@@ -126,7 +148,8 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, P
     # "Unknown control: FilePicker".
     picker = ft.FilePicker()
 
-    def set_status(msg: str, state: str = "processing") -> None:
+    def set_status(msg: str, state: str = "processing") -> bool:
+        """Shows the status; False when the page is gone, so the poll loop stops."""
         icon, color = _STATE_STYLE.get(state, (ft.Icons.SCHEDULE, ft.Colors.PRIMARY))
         status_icon.icon = icon
         status_icon.color = color
@@ -134,10 +157,10 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, P
         status_card.border = ft.Border.only(left=ft.BorderSide(3, color))
         status_card.content = status_row
         status_text.value = msg
-        status_text.color = color if state == "failed" else ft.Colors.ON_SURFACE
+        status_text.color = text_error() if state == "failed" else ft.Colors.ON_SURFACE
         status_bar.visible = state in ("queued", "processing")
         status_card.visible = True
-        page.update()
+        return _update_page(page)
 
     # Size reason: over the limits until BACKLOG B37 splits it.
     def _set_action(icon, tooltip: str, on_click, disabled: bool = False) -> None:
@@ -183,51 +206,83 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, P
 
             state = st.get("state")
             if state == "queued":
-                set_status(_("Queued…"), state="queued")
+                shown = set_status(_("Queued…"), state="queued")
             elif state == "processing":
-                set_status(_("Preparing your export…"), state="processing")
+                shown = set_status(_("Preparing your export…"), state="processing")
             elif state == "ready":
                 _set_action(ft.Icons.SAVE_ALT, _("Download"), download_export)
                 retry_link.visible = True
+                retry_link.disabled = False
                 set_status(_("Your export is ready."), state="ready")
                 return
             elif state == "failed":
                 _set_action(ft.Icons.DOWNLOAD_OUTLINED, _("Retry export"), request_export)
-                set_status(_("Export failed: {error}").format(error=st.get("error") or ""), state="failed")
+                set_status(_failed_text(st.get("error"), _), state="failed")
                 return
             else:  # never_requested
                 _set_action(ft.Icons.DOWNLOAD_OUTLINED, _("Request export"), request_export)
                 status_card.visible = False
-                page.update()
+                _update_page(page)
                 return
-            page.update()
+            if not shown:
+                return
             time.sleep(2)
 
     def _reset_buttons() -> None:
         action_btn.disabled = False
+        retry_link.disabled = False
         page.update()
 
+    # True from a tap on either request button until the server has answered it: a second tap in that window is
+    # ignored, not sent as a second request.
+    requesting = {"on": False}
+
+    def _send_request() -> None:
+        try:
+            api.request_export()
+        except BaseException:
+            requesting["on"] = False  # a 401 gives no callback: release here
+            raise
+
+    def _request_failed(msg: str) -> None:
+        requesting["on"] = False
+        set_status(msg, state="failed")
+        _reset_buttons()
+
+    def _request_accepted() -> None:
+        requesting["on"] = False
+        poll_status()
+
     def request_export(e):
+        if requesting["on"]:
+            return
+        requesting["on"] = True
         action_btn.disabled = True
+        retry_link.disabled = True
         set_status(_("Requesting…"), state="queued")
         run_action(
             page,
             api,
-            api.request_export,
+            _send_request,
             # Retry link's visibility is left untouched here on purpose — a
             # rejection (e.g. the cooldown 429) means the old ready export,
             # and the link to request a new one, are both still exactly
             # where they were; only poll_status's success path hides it,
             # once a fresh build is actually confirmed under way.
-            on_error=lambda msg: (set_status(msg, state="failed"), _reset_buttons()),
+            on_error=_request_failed,
             unreachable_msg=_("Cannot reach server"),
-            on_success=poll_status,
+            on_success=_request_accepted,
         )
 
     action_btn.on_click = request_export
     retry_link.on_click = request_export
 
+    # True from a tap on Download until its file is saved or the download failed: a second tap in that window would
+    # start a second download and a second save dialog.
+    downloading = {"on": False}
+
     def _finish_download() -> None:
+        downloading["on"] = False
         action_btn.disabled = False
         page.update()
 
@@ -247,6 +302,9 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, P
             _finish_download()
 
     def download_export(e):
+        if downloading["on"]:
+            return
+        downloading["on"] = True
         action_btn.disabled = True
         page.update()
 
@@ -254,9 +312,8 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, P
             try:
                 filename, content = api.download_export()
             except ApiError as err:
-                if handle_401(page, api, err):
-                    return
-                notify(api_error_message(err, _), error=True)
+                if not handle_401(page, api, err):  # a 401 has sent the reader to log in
+                    notify(api_error_message(err, _), error=True)
                 _finish_download()
                 return
             except Exception as err:
@@ -282,18 +339,20 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, P
         state = st.get("state")
         if state in ("queued", "processing"):
             action_btn.disabled = True
-            set_status(_("Queued…") if state == "queued" else _("Preparing your export…"), state=state)
+            if not set_status(_("Queued…") if state == "queued" else _("Preparing your export…"), state=state):
+                return  # the page is gone: nothing to poll for
             poll_status()
         elif state == "ready":
             _set_action(ft.Icons.SAVE_ALT, _("Download"), download_export)
             retry_link.visible = True
+            retry_link.disabled = False
             set_status(_("Your export is ready."), state="ready")
         elif state == "failed":
             _set_action(ft.Icons.DOWNLOAD_OUTLINED, _("Retry export"), request_export)
-            set_status(_("Export failed: {error}").format(error=st.get("error") or ""), state="failed")
+            set_status(_failed_text(st.get("error"), _), state="failed")
         else:  # never_requested: nothing to report
             status_card.visible = False
-        page.update()
+        _update_page(page)
 
     body = ft.Column(
         [
@@ -350,7 +409,8 @@ def export_data_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, P
         spacing=10,
     )
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/export-data",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/profile"),

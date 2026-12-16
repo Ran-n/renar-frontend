@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/11/30 08:44:04.658561
+Revised: 2026/12/14 04:43:12.327916
 
 Tests for views/home/home_progress_style_view.py.
 
@@ -24,6 +24,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import flet as ft
+from tests_support_social import route_to_navigate
 
 from api_client import ApiClient, ApiError
 from api_params import PremiumStyle, ProfileUpdate
@@ -35,7 +36,7 @@ def _page_without_thread() -> SimpleNamespace:
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
     page.update = lambda: None
-    page.run_task = lambda fn, *a, **k: None
+    route_to_navigate(page)
     page.navigate = MagicMock()
     page.views = []
     page.show_dialog = lambda d: None
@@ -311,7 +312,7 @@ class TestApplyColor:
         # revert_color calls notify which calls page.show_dialog
         assert len(dialogs) > 0
 
-    def test_clicking_clear_swatch_calls_update_premium_style_with_none(self):
+    def test_clearing_a_swatch_that_is_already_clear_sends_nothing(self):
         _, api, _, content = self._build_premium()
         colors_card = content.controls[3]
         inner = colors_card.content
@@ -319,7 +320,7 @@ class TestApplyColor:
         swatch_row = season_picker.controls[1]
         clear_swatch = swatch_row.controls[0]
         clear_swatch.on_click(SimpleNamespace())
-        api.update_premium_style.assert_called_once_with(PremiumStyle(home_season_color=None))
+        api.update_premium_style.assert_not_called()  # the stored colour is already none
 
 
 class TestLoadErrors:
@@ -328,7 +329,8 @@ class TestLoadErrors:
         view = home_progress_style_view(fake_page(), api)
         content = _content(view)
         assert len(content.controls) == 1
-        assert content.controls[0].color == ft.Colors.ERROR
+        assert content.controls[0].controls[0].color == ft.Colors.ERROR
+        assert isinstance(content.controls[0].controls[1], ft.OutlinedButton)  # Try again
 
     def test_401_calls_logout(self):
         api = make_api(error=ApiError(401, "Unauthorized"))
@@ -340,10 +342,63 @@ class TestLoadErrors:
         view = home_progress_style_view(fake_page(), api)
         content = _content(view)
         assert len(content.controls) == 1
-        assert content.controls[0].color == ft.Colors.ERROR
+        assert content.controls[0].controls[0].color == ft.Colors.ERROR
+        assert isinstance(content.controls[0].controls[1], ft.OutlinedButton)  # Try again
 
     def test_loading_shown_when_run_thread_is_noop(self):
         page = fake_page_with_parked_threads()
         view = home_progress_style_view(page, make_api())
         content = _content(view)
         assert len(content.controls) == 1
+
+
+class TestAFailedStyleChoiceGoesBackToTheStoredStyle:
+    """A failed newest style choice puts the preview, the chip highlight and the radio dot back on the style the server
+    holds (its last answer), not on the one the reader tapped."""
+
+    _INDEX = {"rings": 0, "capsule": 1, "chips": 2}
+
+    def _built(self):
+        api = make_api(user=PREMIUM_USER, palette=PALETTE)
+        return home_progress_style_view(fake_page(), api), api
+
+    def _chip(self, view, key):
+        return _content(view).controls[1].controls[self._INDEX[key]]
+
+    def _radio(self, view, key):
+        return self._chip(view, key).content.controls[1].content
+
+    def _highlighted(self, view) -> str:
+        return next(
+            k
+            for k in self._INDEX
+            if self._chip(view, k).content.controls[0].content.controls[0].color == ft.Colors.PRIMARY
+        )
+
+    def _checked(self, view) -> str:
+        return next(k for k in self._INDEX if self._radio(view, k).content.icon == ft.Icons.RADIO_BUTTON_CHECKED)
+
+    def test_a_failed_choice_puts_the_highlight_and_the_radio_back_on_the_stored_style(self):
+        view, api = self._built()
+        api.update_profile.side_effect = ApiError(500, "boom")
+        self._chip(view, "chips").on_click(SimpleNamespace())  # browsing: the preview and highlight move
+        assert self._highlighted(view) == "chips"
+        self._radio(view, "chips").on_click(SimpleNamespace())  # the dot: the save that fails
+        assert self._highlighted(view) == "capsule"
+        assert self._checked(view) == "capsule"
+
+    def test_a_newer_failed_choice_goes_back_to_the_answer_of_the_older_one(self):
+        view, api = self._built()
+        chips_radio = self._radio(view, "chips")
+
+        def update_profile(body):
+            if api.update_profile.call_count == 1:
+                chips_radio.on_click(SimpleNamespace())  # a second dot is tapped while the first is on its way
+                return {"home_progress_style": "rings"}
+            raise ApiError(500, "boom")
+
+        api.update_profile.side_effect = update_profile
+        self._radio(view, "rings").on_click(SimpleNamespace())
+        assert api.update_profile.call_count == 2
+        assert self._highlighted(view) == "rings"
+        assert self._checked(view) == "rings"

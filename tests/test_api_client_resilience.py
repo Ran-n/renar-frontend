@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/12/08 18:47:54.801523
+Revised: 2026/12/13 23:21:55.457371
 
 ApiClient's failure handling, with the HTTP layer faked by httpx.MockTransport:
 a non-JSON error body never becomes the message, the result cache is bounded,
@@ -51,12 +51,12 @@ def test_json_detail_is_the_message():
     assert caught.value.detail == "Bad request here"
 
 
-def test_validation_list_detail_is_joined_into_one_message():
-    body = {"detail": [{"msg": "field required"}, {"msg": "value is not a valid email"}]}
+def test_a_validation_answer_keeps_its_first_problem_with_the_field():
+    body = {"detail": [{"loc": ["body", "email"], "msg": "value is not a valid email address: no @"}, {"msg": "x"}]}
     api = client_with(lambda request: reply(422, json_body=body))
     with pytest.raises(ApiError) as caught:
         api.stats()
-    assert caught.value.detail == "field required; value is not a valid email"
+    assert caught.value.detail == "email: value is not a valid email address: no @"
 
 
 def test_the_raw_body_is_never_logged(caplog):

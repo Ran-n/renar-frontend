@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 00:29:06.116896
-Revised: 2026/12/07 17:22:56.715514
+Revised: 2026/12/14 18:33:35.600135
 
 Reporting to the moderators, shared by everything reportable (comments,
 reviews, profiles): one menu entry and one toggle, so the three behave the
@@ -16,6 +16,9 @@ import flet as ft
 
 from api_client import ApiClient
 from views.ui import run_action
+
+# ids of the targets whose report is on its way: a double tap sends one request, not two
+_in_flight: set[int] = set()
 
 
 @dataclass(frozen=True)
@@ -53,9 +56,21 @@ def toggle_report(
     take the report back when it is already reported. On success flips
     `target["reported_by_me"]`, says so and calls `on_changed` (the caller's
     repaint). On failure shows the error and leaves the state alone."""
+    key = id(target)
+    if key in _in_flight:
+        return  # a second tap while the first report is still being sent
+    _in_flight.add(key)
     reported = target.get("reported_by_me", False)
 
+    def send():
+        try:
+            (calls.unreport if reported else calls.report)(target["id"])
+        except BaseException:
+            _in_flight.discard(key)  # a failed call never reaches on_done: release here, on every failure
+            raise
+
     def on_done():
+        _in_flight.discard(key)
         target["reported_by_me"] = not reported
         notify(_("Report removed") if reported else calls.reported_message)
         on_changed()
@@ -63,8 +78,9 @@ def toggle_report(
     run_action(
         page,
         api,
-        lambda: (calls.unreport if reported else calls.report)(target["id"]),
+        send,
         on_error=lambda msg: notify(msg, error=True),
         unreachable_msg=_("Cannot reach server"),
         on_success=on_done,
+        gone="That was deleted meanwhile.",
     )

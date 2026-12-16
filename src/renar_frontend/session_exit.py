@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:50:00.000000
-Revised: 2026/12/09 00:50:10.795435
+Revised: 2026/12/14 02:10:34.812606
 
 What ends a session, and what a desktop window close ends.
 
@@ -28,6 +28,7 @@ import app_update
 import window_memory
 from api_client import ApiClient
 from events_stream import EventsListener
+from update.runtime import desktop
 
 _log = logging.getLogger(__name__)
 
@@ -134,6 +135,40 @@ async def _quiet_period() -> None:
     await asyncio.sleep(GEOMETRY_QUIET_SECONDS)
 
 
+async def _stop_updaters() -> None:
+    """At window close, off the UI loop: running downloads stop, then a pending desktop restart starts (its helper).
+    Each updater runs even when the other failed, and each failure is logged."""
+    controller = app_update.controller()
+    if controller is not None:
+        try:
+            await asyncio.to_thread(controller.cancel)  # cancel() waits for the download thread to end
+        except Exception:
+            _log.exception("stopping the app update at window close failed")
+    desktop_updater = desktop()
+    if desktop_updater is not None:
+        try:
+            await asyncio.to_thread(desktop_updater.on_app_exit)
+        except Exception:
+            _log.exception("starting the pending desktop update at window close failed")
+
+
+async def _close_steps(page: ft.Page, api: ApiClient, events: EventsListener) -> None:
+    """The steps of a window close. Each runs even when an earlier one failed, and each failure is logged: a failed
+    release must not skip stopping the updaters."""
+    try:
+        await window_memory.remember(page)  # the last geometry, written before the window goes
+    except Exception:
+        _log.exception("saving the window geometry at close failed")
+    try:
+        release_session(api, events, "window closed")
+    except Exception:
+        _log.exception("releasing the session at window close failed")
+    try:
+        await _stop_updaters()
+    except Exception:
+        _log.exception("stopping the updaters at window close failed")
+
+
 def _window_handler(page: ft.Page, api: ApiClient, events: EventsListener):
     # the save the last move or resize scheduled; a newer event replaces it
     pending: list[asyncio.Task] = []
@@ -155,14 +190,7 @@ def _window_handler(page: ft.Page, api: ApiClient, events: EventsListener):
             return
         try:
             cancel_pending()
-            await window_memory.remember(page)  # the last geometry, written before the window goes
-            release_session(api, events, "window closed")
-            controller = app_update.controller()
-            if controller is not None:
-                # off the UI loop: cancel() waits for the download thread to end
-                await asyncio.to_thread(controller.cancel)
-        except Exception:
-            _log.exception("releasing the session at window close failed")
+            await _close_steps(page, api, events)
         finally:
             await page.window.destroy()
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:16:18.208809
-Revised: 2026/12/07 17:22:55.711619
+Revised: 2026/12/14 01:36:12.318905
 
 Release signatures in minisign's format, as the in-app updater standard asks:
 anyone can check a download with ``minisign -Vm <file> -P <key>``.
@@ -60,7 +60,7 @@ class ReleaseKey:
 
 
 # The signing key first; the second is the backup, kept only in the owner's
-# KeePass, used only to sign a key rotation. README "Check a download" lists
+# KeePass, used only to sign a key rotation. README "Release signing" (under Mobile) lists
 # both in minisign's form (tests/test_update_signature.py keeps them equal).
 RELEASE_KEYS: tuple[ReleaseKey, ...] = (
     ReleaseKey(
@@ -92,10 +92,16 @@ def trusted_comment(version: str, file_name: str, blake3_hex: str) -> str:
 
 
 def _b64(text: str, what: str) -> bytes:
+    """The bytes of a base64 line. The line must be the one canonical encoding of them: a line whose unused bits
+    differ still decodes to the same bytes, so it is refused, and a signature file is accepted only as written."""
+    line = text.strip()
     try:
-        return base64.b64decode(text.strip(), validate=True)
+        raw = base64.b64decode(line, validate=True)
     except (binascii.Error, ValueError) as exc:
         raise SignatureError(f"unreadable signature: {what} is not base64") from exc
+    if base64.b64encode(raw).decode("ascii") != line:
+        raise SignatureError(f"unreadable signature: {what} is not in canonical base64")
+    return raw
 
 
 def parse(text: str) -> Minisig:

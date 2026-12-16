@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/12/07 16:22:46.738127
+Revised: 2026/12/14 19:24:10.712995
 
 Tests for views/home/explore_view.py.
 
@@ -42,8 +42,10 @@ from views.home.explore_view import MEDIA_TYPE_TAB_INDEX, _filter_keys, explore_
 def fake_page() -> SimpleNamespace:
     session_store: dict = {}
     page = SimpleNamespace()
+    page.route = "/explore"
     page._renar_lang = "en"
     page.theme_mode = ft.ThemeMode.DARK
+    page.platform = ft.PagePlatform.WINDOWS
     page.width = 480
     page.height = 800
     page.update = lambda: None
@@ -64,7 +66,7 @@ def make_result(**overrides) -> dict:
         "title": "Heat",
         "year": 1995,
         "media_type": "film",
-        "tmdb_id": 949,
+        "title_id": 949,
         "poster_url": None,
         "vote_average": 7.6,
         "vote_count": 5000,
@@ -102,8 +104,11 @@ class TestMediaTypeTabIndex:
     def test_tv_show_maps_to_two(self):
         assert MEDIA_TYPE_TAB_INDEX["tv_show"] == 2
 
-    def test_three_entries_total(self):
-        assert len(MEDIA_TYPE_TAB_INDEX) == 3
+    def test_book_maps_to_three(self):
+        assert MEDIA_TYPE_TAB_INDEX["book"] == 3
+
+    def test_four_entries_total(self):
+        assert len(MEDIA_TYPE_TAB_INDEX) == 4
 
 
 class TestExploreViewStructure:
@@ -124,9 +129,9 @@ class TestExploreViewStructure:
         view, _, _ = self._build()
         assert view.appbar.title.value == "Explore"
 
-    def test_view_has_five_controls(self):
+    def test_view_has_six_controls(self):
         view, _, _ = self._build()
-        assert len(view.controls) == 5
+        assert len(view.controls) == 6
 
     def test_first_control_is_search_field_container(self):
         view, _, _ = self._build()
@@ -139,11 +144,11 @@ class TestExploreViewStructure:
         field = view.controls[0].content
         assert field.prefix_icon == ft.Icons.SEARCH
 
-    def test_second_control_is_tabs_with_three_entries(self):
+    def test_second_control_is_tabs_with_four_entries(self):
         view, _, _ = self._build()
         tabs = view.controls[1]
         assert isinstance(tabs, ft.Tabs)
-        assert tabs.length == 3
+        assert tabs.length == 4
 
     def test_third_control_is_row_with_feed_selector(self):
         view, _, _ = self._build()
@@ -162,7 +167,7 @@ class TestExploreViewStructure:
 
     def test_fifth_control_is_gridview(self):
         view, _, _ = self._build()
-        grid = view.controls[4]
+        grid = view.controls[5]
         assert isinstance(grid, ft.GridView)
 
     def test_navigation_bar_is_present(self):
@@ -171,9 +176,9 @@ class TestExploreViewStructure:
 
     def test_no_catalog_api_calls_when_run_task_is_noop(self):
         view, api, _ = self._build()
-        api.tmdb_trending.assert_not_called()
-        api.tmdb_popular.assert_not_called()
-        api.tmdb_search.assert_not_called()
+        api.catalog_trending.assert_not_called()
+        api.catalog_popular.assert_not_called()
+        api.catalog_search.assert_not_called()
 
     def test_explore_ctx_query_is_consumed_from_session(self):
         api = MagicMock(spec=ApiClient)
@@ -244,7 +249,7 @@ class TestExploreViewResultCard:
     def test_add_button_is_disabled_for_already_added_item(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         api = MagicMock(spec=ApiClient)
         api.user_id = 1
-        result = make_result(tmdb_id=949, media_type="film")
+        result = make_result(title_id=949, media_type="film")
         cached = [result]
         api.cache_get.return_value = cached
         api.image_src = MagicMock(return_value=None)
@@ -268,7 +273,7 @@ class TestExploreViewResultCard:
 
         tile_fn = captured["tile_fn"]
 
-        already_added_result = make_result(tmdb_id=949, media_type="film")
+        already_added_result = make_result(title_id=949, media_type="film")
         card_not_in_lib = tile_fn(already_added_result)
         assert isinstance(card_not_in_lib, ft.Container)
         col = card_not_in_lib.content
@@ -279,12 +284,12 @@ class TestExploreViewResultCard:
 
 
 class TestAddItemNoTmdbId:
-    def test_add_item_with_no_tmdb_id_skips_details_call(self):
-        """Line 190->197: r.get('tmdb_id') is None → False branch → skip tmdb_details, go direct to create_media."""
-        _, add_btn, _, api, _ = _card_with_button(tmdb_id=None)
+    def test_add_item_with_no_catalog_id_skips_details_call(self):
+        """Line 190->197: r.get('title_id') is None → False branch → skip catalog_details, go direct to create_media."""
+        _, add_btn, _, api, _ = _card_with_button(title_id=None)
         assert add_btn is not None, "the grid built no card"
         add_btn.on_click(SimpleNamespace())
-        api.tmdb_details.assert_not_called()
+        api.catalog_details.assert_not_called()
         api.create_media.assert_called_once()
 
 
@@ -366,6 +371,40 @@ class TestLoadAndApplyFiltersExplore:
         assert view is not None
 
 
+class TestSavedFiltersAfterATap:
+    """The saved filters, read in the background, never replace a tab or feed the reader chose meanwhile."""
+
+    def test_a_tab_tapped_while_the_saved_filters_load_is_kept(self):
+        import asyncio
+        from unittest.mock import patch as _patch
+
+        run_tasks = []
+        page = fake_page()
+        page.run_task = lambda fn, *a, **k: run_tasks.append((fn, a))
+        api = MagicMock(spec=ApiClient)
+        api.user_id = 1
+        api.image_src = MagicMock(return_value=None)
+        api.poster_src = MagicMock(return_value=None)
+        saved_index = MEDIA_TYPE_TAB_INDEX["film"]
+        tapped_index = 0 if saved_index else 1
+        holder = {}
+
+        async def mock_lef(_api):
+            tabs = holder["tabs"]
+            tabs.selected_index = tapped_index
+            tabs.on_change(SimpleNamespace(control=tabs))  # the reader taps a tab while the prefs are read
+            return ("film", "popular")
+
+        with _patch("views.home.explore_view.load_explore_filters", side_effect=mock_lef):
+            view = explore_view(page, api)
+            holder["tabs"] = view.controls[1]  # the type tabs, as _trigger_load reaches them
+            fn, args = run_tasks[0]
+            asyncio.run(fn(*args))
+
+        assert holder["tabs"].selected_index == tapped_index
+        assert holder["tabs"].selected_index != saved_index
+
+
 # ---------------------------------------------------------------------------
 # Search-field and clear-button callbacks
 # ---------------------------------------------------------------------------
@@ -445,13 +484,13 @@ def _trigger_load(media_type_index=1, results=None, ratings=None, error=None, fe
     api.poster_src = MagicMock(return_value=None)
     catalog = results if results is not None else [make_result()]
     if error is not None:
-        api.tmdb_trending.side_effect = error
-        api.tmdb_popular.side_effect = error
-        api.tmdb_search.side_effect = error
+        api.catalog_trending.side_effect = error
+        api.catalog_popular.side_effect = error
+        api.catalog_search.side_effect = error
     else:
-        api.tmdb_trending.return_value = catalog
-        api.tmdb_popular.return_value = catalog
-        api.tmdb_search.return_value = catalog
+        api.catalog_trending.return_value = catalog
+        api.catalog_popular.return_value = catalog
+        api.catalog_search.return_value = catalog
     api.list_media_keys.return_value = []
     api.title_ratings_batch.return_value = ratings or {}
 
@@ -469,21 +508,21 @@ def _trigger_load(media_type_index=1, results=None, ratings=None, error=None, fe
 
 
 class TestLoadViaTabChange:
-    def test_film_tab_calls_tmdb_trending(self):
+    def test_film_tab_calls_catalog_trending(self):
         _, api, _ = _trigger_load(media_type_index=1)
-        api.tmdb_trending.assert_called()
+        api.catalog_trending.assert_called()
 
-    def test_tv_show_tab_calls_tmdb_trending(self):
+    def test_tv_show_tab_calls_catalog_trending(self):
         _, api, _ = _trigger_load(media_type_index=2)
-        api.tmdb_trending.assert_called()
+        api.catalog_trending.assert_called()
 
     def test_all_tab_calls_film_and_tv_trending(self):
         _, api, _ = _trigger_load(media_type_index=0)
-        assert api.tmdb_trending.call_count >= 2
+        assert api.catalog_trending.call_count >= 2
 
     def test_grid_populated_after_load(self):
         view, _, _ = _trigger_load()
-        grid = view.controls[4]
+        grid = view.controls[5]
         assert len(grid.controls) > 0
 
     def test_api_error_hides_loading(self):
@@ -496,7 +535,7 @@ class TestLoadViaTabChange:
         loading = view.controls[2].controls[1]
         assert not loading.visible
 
-    def test_feed_popular_calls_tmdb_popular(self):
+    def test_feed_popular_calls_catalog_popular(self):
         from unittest.mock import patch as _patch
 
         api = MagicMock(spec=ApiClient)
@@ -505,8 +544,8 @@ class TestLoadViaTabChange:
         api.cache_set_changed.return_value = True
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
-        api.tmdb_trending.return_value = [make_result()]
-        api.tmdb_popular.return_value = [make_result()]
+        api.catalog_trending.return_value = [make_result()]
+        api.catalog_popular.return_value = [make_result()]
         api.list_media_keys.return_value = []
         api.title_ratings_batch.return_value = {}
         page = fake_page()
@@ -518,7 +557,7 @@ class TestLoadViaTabChange:
             feed_selector = feed_row.controls[0]
             e = SimpleNamespace(control=SimpleNamespace(selected={"popular"}))
             feed_selector.on_change(e)
-        api.tmdb_popular.assert_called()
+        api.catalog_popular.assert_called()
 
     def test_list_media_keys_called_on_first_load(self):
         _, api, _ = _trigger_load()
@@ -532,7 +571,7 @@ class TestLoadViaTabChange:
         _, api, _ = _trigger_load()
         api.cache_set_changed.assert_called()
 
-    def test_search_query_calls_tmdb_search(self):
+    def test_search_query_calls_catalog_search(self):
         from unittest.mock import patch as _patch
 
         api = MagicMock(spec=ApiClient)
@@ -541,7 +580,7 @@ class TestLoadViaTabChange:
         api.cache_set_changed.return_value = True
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
-        api.tmdb_search.return_value = [make_result()]
+        api.catalog_search.return_value = [make_result()]
         api.list_media_keys.return_value = []
         api.title_ratings_batch.return_value = {}
         page = fake_page()
@@ -554,7 +593,7 @@ class TestLoadViaTabChange:
             tabs = view.controls[1]
             e = SimpleNamespace(control=SimpleNamespace(selected_index=1))
             tabs.on_change(e)
-        api.tmdb_search.assert_called()
+        api.catalog_search.assert_called()
 
 
 class TestLoadWithCache:
@@ -566,7 +605,7 @@ class TestLoadWithCache:
         api.cache_set_changed.return_value = False
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
-        api.tmdb_trending.return_value = [make_result()]
+        api.catalog_trending.return_value = [make_result()]
         api.list_media_keys.return_value = []
         api.title_ratings_batch.return_value = {}
         api.cache_get.return_value = [make_result()]
@@ -578,7 +617,7 @@ class TestLoadWithCache:
             tabs = view.controls[1]
             e = SimpleNamespace(control=SimpleNamespace(selected_index=1))
             tabs.on_change(e)
-        api.tmdb_trending.assert_called()
+        api.catalog_trending.assert_called()
 
 
 # ---------------------------------------------------------------------------
@@ -595,7 +634,7 @@ def _card_from_grid(result, ratings=None):
     api.cache_set_changed.return_value = True
     api.image_src = MagicMock(return_value=None)
     api.poster_src = MagicMock(return_value=None)
-    api.tmdb_trending.return_value = [result]
+    api.catalog_trending.return_value = [result]
     api.list_media_keys.return_value = []
     api.title_ratings_batch.return_value = ratings or {}
     page = fake_page()
@@ -606,13 +645,13 @@ def _card_from_grid(result, ratings=None):
         tabs = view.controls[1]
         e = SimpleNamespace(control=SimpleNamespace(selected_index=1))
         tabs.on_change(e)
-    grid = view.controls[4]
+    grid = view.controls[5]
     return grid.controls[0] if grid.controls else None
 
 
 class TestResultCardBadgePaths:
     def test_renar_rating_badge_present(self):
-        result = make_result(tmdb_id=949, media_type="film")
+        result = make_result(title_id=949, media_type="film")
         ratings = {"949": {"average": 8.5, "count": 100}}
         card = _card_from_grid(result, ratings)
         assert card is not None, "the grid built no card"
@@ -622,7 +661,7 @@ class TestResultCardBadgePaths:
         assert badge.content is not None
 
     def test_tmdb_rating_badge_when_no_renar(self):
-        result = make_result(tmdb_id=949, media_type="film", vote_average=7.2, vote_count=3000)
+        result = make_result(title_id=949, media_type="film", vote_average=7.2, vote_count=3000)
         card = _card_from_grid(result, {})
         assert card is not None, "the grid built no card"
         action_row = card.content.controls[2]
@@ -630,7 +669,7 @@ class TestResultCardBadgePaths:
         assert isinstance(badge, ft.Container)
 
     def test_empty_badge_when_no_ratings(self):
-        result = make_result(tmdb_id=949, media_type="film")
+        result = make_result(title_id=949, media_type="film")
         result["vote_average"] = None
         result["vote_count"] = 0
         card = _card_from_grid(result, {})
@@ -646,20 +685,20 @@ class TestResultCardBadgePaths:
 # ---------------------------------------------------------------------------
 
 
-def _card_with_button(tmdb_id=777):
+def _card_with_button(title_id=777):
     from unittest.mock import patch as _patch
 
-    result = make_result(tmdb_id=tmdb_id, media_type="film")
+    result = make_result(title_id=title_id, media_type="film")
     api = MagicMock(spec=ApiClient)
     api.user_id = 1
     api.cache_get.return_value = None
     api.cache_set_changed.return_value = True
     api.image_src = MagicMock(return_value=None)
     api.poster_src = MagicMock(return_value=None)
-    api.tmdb_trending.return_value = [result]
+    api.catalog_trending.return_value = [result]
     api.list_media_keys.return_value = []
     api.title_ratings_batch.return_value = {}
-    api.tmdb_details.return_value = {}
+    api.catalog_details.return_value = {}
     api.create_media.return_value = {"id": 1}
     page = fake_page()
     page.show_dialog = lambda d: None
@@ -669,7 +708,7 @@ def _card_with_button(tmdb_id=777):
         tabs = view.controls[1]
         e = SimpleNamespace(control=SimpleNamespace(selected_index=1))
         tabs.on_change(e)
-    grid = view.controls[4]
+    grid = view.controls[5]
     if not grid.controls:
         return None, None, None, api, page
     card = grid.controls[0]
@@ -684,11 +723,18 @@ class TestAddItemCallbacks:
         add_btn.on_click(SimpleNamespace())
         api.create_media.assert_called_once()
 
-    def test_add_click_calls_tmdb_details(self):
+    def test_a_second_tap_before_the_first_add_is_sent_is_refused(self):
+        _, add_btn, _, api, _ = _card_with_button()
+        assert add_btn is not None, "the grid built no card"
+        api.create_media.side_effect = lambda payload: add_btn.on_click(SimpleNamespace()) or {}
+        add_btn.on_click(SimpleNamespace())
+        assert api.create_media.call_count == 1
+
+    def test_add_click_calls_catalog_details(self):
         _, add_btn, _, api, _ = _card_with_button()
         assert add_btn is not None, "the grid built no card"
         add_btn.on_click(SimpleNamespace())
-        api.tmdb_details.assert_called()
+        api.catalog_details.assert_called()
 
     def test_add_button_disabled_after_success(self):
         _, add_btn, _, _, _ = _card_with_button()
@@ -705,10 +751,10 @@ class TestAddItemCallbacks:
         api.cache_set_changed.return_value = True
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
-        api.tmdb_trending.return_value = [make_result(tmdb_id=888, media_type="film")]
+        api.catalog_trending.return_value = [make_result(title_id=888, media_type="film")]
         api.list_media_keys.return_value = []
         api.title_ratings_batch.return_value = {}
-        api.tmdb_details.return_value = {}
+        api.catalog_details.return_value = {}
         api.create_media.side_effect = ApiError(422, "duplicate")
         dialogs = []
         page = fake_page()
@@ -719,7 +765,7 @@ class TestAddItemCallbacks:
             tabs = view.controls[1]
             e = SimpleNamespace(control=SimpleNamespace(selected_index=1))
             tabs.on_change(e)
-        grid = view.controls[4]
+        grid = view.controls[5]
         assert grid.controls, "the grid built no card"
         add_btn = grid.controls[0].content.controls[2].controls[1]
         add_btn.on_click(SimpleNamespace())
@@ -735,10 +781,10 @@ class TestAddItemCallbacks:
         api.cache_set_changed.return_value = True
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
-        api.tmdb_trending.return_value = [make_result(tmdb_id=999, media_type="film")]
+        api.catalog_trending.return_value = [make_result(title_id=999, media_type="film")]
         api.list_media_keys.return_value = []
         api.title_ratings_batch.return_value = {}
-        api.tmdb_details.return_value = {}
+        api.catalog_details.return_value = {}
         api.create_media.side_effect = ConnectionError("down")
         page = fake_page()
         page.show_dialog = lambda d: None
@@ -748,7 +794,7 @@ class TestAddItemCallbacks:
             tabs = view.controls[1]
             e = SimpleNamespace(control=SimpleNamespace(selected_index=1))
             tabs.on_change(e)
-        grid = view.controls[4]
+        grid = view.controls[5]
         assert grid.controls, "the grid built no card"
         add_btn = grid.controls[0].content.controls[2].controls[1]
         add_btn.on_click(SimpleNamespace())
@@ -771,7 +817,7 @@ class TestOpenCatalog:
         api.cache_set_changed.return_value = True
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
-        api.tmdb_trending.return_value = [make_result()]
+        api.catalog_trending.return_value = [make_result()]
         api.list_media_keys.return_value = []
         api.title_ratings_batch.return_value = {}
         page = fake_page()
@@ -784,7 +830,7 @@ class TestOpenCatalog:
             tabs = view.controls[1]
             e = SimpleNamespace(control=SimpleNamespace(selected_index=1))
             tabs.on_change(e)
-        grid = view.controls[4]
+        grid = view.controls[5]
         assert grid.controls, "the grid built no card"
         card = grid.controls[0]
         card.on_click(SimpleNamespace())
@@ -855,12 +901,12 @@ class TestSearchTimerCancel:
 
 
 # ---------------------------------------------------------------------------
-# item_key fallback to title when tmdb_id is absent
+# item_key fallback to title when title_id is absent
 # ---------------------------------------------------------------------------
 
 
 class TestItemKeyNoTmdbId:
-    def test_item_key_without_tmdb_id_uses_title(self):
+    def test_item_key_without_catalog_id_uses_title(self):
         from unittest.mock import patch as _patch
 
         api = MagicMock(spec=ApiClient)
@@ -870,7 +916,7 @@ class TestItemKeyNoTmdbId:
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
         no_tmdb = {"title": "Orphan Film", "media_type": "film", "year": 2020, "poster_url": None, "vote_average": None}
-        api.tmdb_trending.return_value = [no_tmdb]
+        api.catalog_trending.return_value = [no_tmdb]
         api.list_media_keys.return_value = []
         api.title_ratings_batch.return_value = {}
         page = fake_page()
@@ -881,7 +927,7 @@ class TestItemKeyNoTmdbId:
             tabs = view.controls[1]
             e = SimpleNamespace(control=SimpleNamespace(selected_index=1))
             tabs.on_change(e)
-        grid = view.controls[4]
+        grid = view.controls[5]
         assert len(grid.controls) > 0  # card rendered for no-tmdb item
 
 
@@ -891,7 +937,7 @@ class TestItemKeyNoTmdbId:
 
 
 class TestLoadAllWithQuery:
-    def test_all_tab_with_query_calls_tmdb_search_for_both_types(self):
+    def test_all_tab_with_query_calls_catalog_search_for_both_types(self):
         from unittest.mock import patch as _patch
 
         api = MagicMock(spec=ApiClient)
@@ -900,7 +946,7 @@ class TestLoadAllWithQuery:
         api.cache_set_changed.return_value = True
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
-        api.tmdb_search.return_value = [make_result()]
+        api.catalog_search.return_value = [make_result()]
         api.list_media_keys.return_value = []
         api.title_ratings_batch.return_value = {}
         page = fake_page()
@@ -913,16 +959,16 @@ class TestLoadAllWithQuery:
             tabs = view.controls[1]
             e = SimpleNamespace(control=SimpleNamespace(selected_index=0))  # All
             tabs.on_change(e)
-        assert api.tmdb_search.call_count >= 2  # film + tv_show
+        assert api.catalog_search.call_count >= 2  # film + tv_show
 
 
 # ---------------------------------------------------------------------------
-# load() with feed=popular, non-all, no query → api.tmdb_popular()
+# load() with feed=popular, non-all, no query → api.catalog_popular()
 # ---------------------------------------------------------------------------
 
 
 class TestLoadPopularDirect:
-    def test_popular_feed_film_tab_no_query_calls_tmdb_popular(self):
+    def test_popular_feed_film_tab_no_query_calls_catalog_popular(self):
         from unittest.mock import patch as _patch
 
         api = MagicMock(spec=ApiClient)
@@ -931,8 +977,8 @@ class TestLoadPopularDirect:
         api.cache_set_changed.return_value = True
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
-        api.tmdb_trending.return_value = []
-        api.tmdb_popular.return_value = [make_result()]
+        api.catalog_trending.return_value = []
+        api.catalog_popular.return_value = [make_result()]
         api.list_media_keys.return_value = []
         api.title_ratings_batch.return_value = {}
         page = fake_page()
@@ -949,7 +995,7 @@ class TestLoadPopularDirect:
             tabs = view.controls[1]
             e_tab = SimpleNamespace(control=SimpleNamespace(selected_index=1))  # film
             tabs.on_change(e_tab)
-        api.tmdb_popular.assert_called()
+        api.catalog_popular.assert_called()
 
 
 # ---------------------------------------------------------------------------
@@ -967,7 +1013,7 @@ class TestLoadRenarRatingsException:
         api.cache_set_changed.return_value = True
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
-        api.tmdb_trending.return_value = [make_result(tmdb_id=100, media_type="film")]
+        api.catalog_trending.return_value = [make_result(title_id=100, media_type="film")]
         api.list_media_keys.return_value = []
         api.title_ratings_batch.side_effect = ConnectionError("ratings down")
         page = fake_page()
@@ -997,7 +1043,7 @@ class TestLoadKeysException:
         api.cache_set_changed.return_value = True
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
-        api.tmdb_trending.return_value = [make_result()]
+        api.catalog_trending.return_value = [make_result()]
         api.list_media_keys.side_effect = ConnectionError("lib down")
         api.title_ratings_batch.return_value = {}
         page = fake_page()
@@ -1028,9 +1074,9 @@ def _load_with_catalog_error(error, with_cache=False):
     api.cache_set_changed.return_value = True
     api.image_src = MagicMock(return_value=None)
     api.poster_src = MagicMock(return_value=None)
-    api.tmdb_trending.side_effect = error
-    api.tmdb_popular.side_effect = error
-    api.tmdb_search.side_effect = error
+    api.catalog_trending.side_effect = error
+    api.catalog_popular.side_effect = error
+    api.catalog_search.side_effect = error
     api.list_media_keys.return_value = []
     api.title_ratings_batch.return_value = {}
     dialogs = []
@@ -1046,18 +1092,18 @@ def _load_with_catalog_error(error, with_cache=False):
 
 
 class TestLoadErrorWithKeyThread:
-    def test_api_error_during_catalog_shows_snackbar(self):
+    def test_api_error_with_nothing_shown_is_an_inline_error_not_a_snackbar(self):
         view, _, dialogs = _load_with_catalog_error(ApiError(503, "catalog down"))
-        assert len(dialogs) > 0
+        assert dialogs == []  # the inline error with its "Try again" is the notice
 
     def test_api_error_with_cache_no_snackbar(self):
         view, _, dialogs = _load_with_catalog_error(ApiError(503, "catalog down"), with_cache=True)
         # snackbar may be shown, grid has stale cached data — just verify no crash
         assert view is not None
 
-    def test_connection_error_during_catalog_shows_snackbar(self):
+    def test_connection_error_with_nothing_shown_is_an_inline_error_not_a_snackbar(self):
         view, _, dialogs = _load_with_catalog_error(ConnectionError("catalog down"))
-        assert len(dialogs) > 0
+        assert dialogs == []  # the inline error with its "Try again" is the notice
 
     def test_connection_error_with_cache_no_crash(self):
         view, _, dialogs = _load_with_catalog_error(ConnectionError("catalog down"), with_cache=True)
@@ -1076,7 +1122,7 @@ class TestLoadErrorWithKeyThread:
         api.cache_set_changed.return_value = False  # not changed
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
-        api.tmdb_trending.return_value = [make_result()]
+        api.catalog_trending.return_value = [make_result()]
         api.list_media_keys.return_value = []
         api.title_ratings_batch.return_value = {}
         page = fake_page()
@@ -1100,14 +1146,14 @@ class TestAlreadyAddedCard:
     def test_already_added_item_has_no_add_click_handler(self):
         from unittest.mock import patch as _patch
 
-        result = make_result(tmdb_id=555, media_type="film")
+        result = make_result(title_id=555, media_type="film")
         api = MagicMock(spec=ApiClient)
         api.user_id = 1
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
-        api.tmdb_trending.return_value = [result]
+        api.catalog_trending.return_value = [result]
         # Return result as a known library key so already_added=True
         api.list_media_keys.return_value = [result]  # same item
         api.title_ratings_batch.return_value = {}
@@ -1119,7 +1165,7 @@ class TestAlreadyAddedCard:
             tabs = view.controls[1]
             e = SimpleNamespace(control=SimpleNamespace(selected_index=1))
             tabs.on_change(e)
-        grid = view.controls[4]
+        grid = view.controls[5]
         assert grid.controls, "the grid built no card"
         card = grid.controls[0]
         add_btn = card.content.controls[2].controls[1]
@@ -1143,7 +1189,7 @@ class TestSecondLoadCoverage:
         api.image_src = MagicMock(return_value=None)
         api.poster_src = MagicMock(return_value=None)
         result = make_result()
-        api.tmdb_trending.return_value = [result]
+        api.catalog_trending.return_value = [result]
         api.list_media_keys.return_value = []
         api.title_ratings_batch.return_value = {}
         page = fake_page()
@@ -1185,7 +1231,7 @@ class TestSecondLoadCoverage:
         page.show_dialog = lambda d: dialogs.append(d)
 
         # First load succeeds (sets library_keys_loaded=True)
-        api.tmdb_trending.return_value = [result]
+        api.catalog_trending.return_value = [result]
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
         with _patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
@@ -1196,14 +1242,14 @@ class TestSecondLoadCoverage:
             tabs.on_change(e1)
 
         # Second load: library_keys_loaded=True, catalog raises ApiError
-        api.tmdb_trending.side_effect = ApiError(503, "catalog down")
+        api.catalog_trending.side_effect = ApiError(503, "catalog down")
         api.cache_get.return_value = None  # no cached data → show snackbar
         with _patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
             e2 = SimpleNamespace(control=SimpleNamespace(selected_index=2))
             tabs.on_change(e2)
 
         # 426->428 branch: key_load_thread=None (already loaded) → no join
-        assert len(dialogs) > 0  # snackbar shown
+        assert dialogs == []  # nothing was on screen: the inline error with its "Try again" is the notice
 
     def test_second_load_with_connection_error_no_key_thread(self):  # noqa: PLR0915 until BACKLOG B63 splits it
         from unittest.mock import patch as _patch
@@ -1220,7 +1266,7 @@ class TestSecondLoadCoverage:
         page.show_dialog = lambda d: dialogs.append(d)
 
         # First load succeeds
-        api.tmdb_trending.return_value = [result]
+        api.catalog_trending.return_value = [result]
         api.cache_get.return_value = None
         api.cache_set_changed.return_value = True
         with _patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
@@ -1231,14 +1277,14 @@ class TestSecondLoadCoverage:
             tabs.on_change(e1)
 
         # Second load: library_keys_loaded=True, catalog raises ConnectionError
-        api.tmdb_trending.side_effect = ConnectionError("down")
+        api.catalog_trending.side_effect = ConnectionError("down")
         api.cache_get.return_value = None  # no cached data → show snackbar
         with _patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
             e2 = SimpleNamespace(control=SimpleNamespace(selected_index=2))
             tabs.on_change(e2)
 
         # 439->441 branch: key_load_thread=None → no join
-        assert len(dialogs) > 0
+        assert dialogs == []  # nothing was on screen: the inline error is the notice
 
 
 class _Screen:
@@ -1263,14 +1309,21 @@ class _Screen:
 
     @property
     def hint(self):
-        container = self.view.controls[3]
-        return container.content.value if container.visible else None
+        container = self.view.controls[4]
+        if not container.visible:
+            return None
+        content = container.content
+        return content.value if isinstance(content, ft.Text) else content.controls[0].value
+
+    @property
+    def retry_button(self):
+        return self.view.controls[4].content.controls[1]
 
     def badge_tooltips(self):
         return [card.content.controls[2].controls[0].tooltip for card in self._cards()]
 
     def _cards(self):
-        return [c for c in self.view.controls[4].controls if isinstance(c.content, ft.Column)]
+        return [c for c in self.view.controls[5].controls if isinstance(c.content, ft.Column)]
 
 
 class TestNothingToShow:
@@ -1279,13 +1332,13 @@ class TestNothingToShow:
 
     def test_no_results_say_so(self):
         screen = _Screen()
-        screen.api.tmdb_trending.return_value = []
+        screen.api.catalog_trending.return_value = []
         screen.pick(1)
         assert screen.hint == "No matches found"
 
     def test_results_hide_the_hint(self):
         screen = _Screen()
-        screen.api.tmdb_trending.side_effect = [[], [make_result()]]
+        screen.api.catalog_trending.side_effect = [[], [make_result()]]
         screen.pick(1)
         screen.pick(1)
         assert screen.hint is None
@@ -1293,7 +1346,7 @@ class TestNothingToShow:
     @pytest.mark.parametrize(
         ("error", "text"),
         [
-            (ApiError(502, "Could not reach TMDB"), "Could not reach TMDB"),
+            (ApiError(502, "The film catalog is unavailable"), "The film catalog is unavailable"),
             (httpx.ConnectError("x"), "Cannot reach server"),
             (RuntimeError("x"), "Something went wrong"),
         ],
@@ -1301,9 +1354,20 @@ class TestNothingToShow:
     def test_a_failed_first_load_stays_readable(self, error, text):
         screen = _Screen()
         screen.page.show_dialog = lambda d: None
-        screen.api.tmdb_trending.side_effect = error
+        screen.api.catalog_trending.side_effect = error
         screen.pick(1)
         assert screen.hint == text
+        assert isinstance(screen.retry_button, ft.OutlinedButton)
+
+    def test_try_again_loads_the_results_once_the_server_answers(self):
+        screen = _Screen()
+        screen.page.show_dialog = lambda d: None
+        screen.api.catalog_trending.side_effect = [ConnectionError("down"), [make_result()]]
+        screen.pick(1)
+        with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
+            screen.retry_button.on_click(None)
+        assert screen.hint is None
+        assert screen.api.catalog_trending.call_count == 2
 
 
 class TestRenarRatingsOfASupersededLoad:
@@ -1311,8 +1375,8 @@ class TestRenarRatingsOfASupersededLoad:
         """Regression: the slow first search came back last and took the
         ratings away from the cards of the second."""
         screen = _Screen()
-        screen.api.tmdb_trending.side_effect = lambda media_type, **k: [
-            make_result(media_type=media_type, tmdb_id=1 if media_type == "film" else 2)
+        screen.api.catalog_trending.side_effect = lambda media_type, **k: [
+            make_result(media_type=media_type, title_id=1 if media_type == "film" else 2)
         ]
 
         def ratings(media_type, ids):
@@ -1325,11 +1389,35 @@ class TestRenarRatingsOfASupersededLoad:
         assert screen.badge_tooltips() == ["Renar · 3 ratings"]
 
 
+def test_one_renar_rating_is_singular():
+    """Regression: the badge's tooltip read "Renar · 1 ratings"."""
+    screen = _Screen()
+    screen.api.catalog_trending.return_value = [make_result(title_id=1)]
+    screen.api.title_ratings_batch.side_effect = lambda media_type, ids: {str(ids[0]): {"average": 90, "count": 1}}
+    screen.pick(1)
+    assert screen.badge_tooltips() == ["Renar · 1 rating"]
+
+
 def test_adding_with_an_expired_session_signs_out():
     screen = _Screen()
-    screen.api.tmdb_trending.return_value = [make_result()]
+    screen.api.catalog_trending.return_value = [make_result()]
     screen.pick(1)
-    screen.api.tmdb_details.side_effect = ApiError(401, "Could not validate credentials")
-    button = screen.view.controls[4].controls[0].content.controls[2].controls[1]
+    screen.api.catalog_details.side_effect = ApiError(401, "Could not validate credentials")
+    button = screen.view.controls[5].controls[0].content.controls[2].controls[1]
     button.on_click(None)
     screen.api.logout.assert_called_once()
+
+
+class TestDebouncedSearchOffExplore:
+    def test_a_debounced_search_runs_nothing_once_the_reader_has_left_explore(self):
+        view, api, page = _build_explore_noop()
+        search_field = view.controls[0].content
+        page.run_thread = MagicMock()
+        with patch("views.home.explore_view.threading.Timer") as timer_cls:
+            search_field.on_change(SimpleNamespace(control=SimpleNamespace(value="Inc")))
+        timer_cls.call_args.args[1]()  # the timer fires: it hands the search to run_thread
+        (search,) = page.run_thread.call_args.args
+        api.reset_mock()
+        page.route = "/title"
+        search()
+        assert api.mock_calls == []  # the search would have asked the API first (cache_get)

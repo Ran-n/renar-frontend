@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/12/07 16:22:46.574388
+Revised: 2026/12/14 01:13:52.519091
 
 Tests for views/profile/edit_profile_view.py.
 """
@@ -15,6 +15,7 @@ from unittest.mock import MagicMock, patch
 import flet as ft
 import pytest
 from tests_support_dialogs import add_dialogs
+from tests_support_license import shown_texts
 
 from api_client import ApiClient, ApiError
 from api_params import ProfileUpdate
@@ -53,6 +54,7 @@ def make_api(user=None, error=None) -> MagicMock:
         user = MINIMAL_USER
     u = dict(user)  # copy so on_field_saved mutations don't pollute the shared constant
     api = MagicMock(spec=ApiClient)
+    api.token = None  # no sign-in to keep the answer for: the offline copy has its own tests
     api.image_src.return_value = None
     if error is not None:
         api.me.side_effect = error
@@ -78,9 +80,9 @@ class TestEditProfileViewConstruction:
         assert len(content.controls) > 3
 
     def test_api_error_shows_error_text(self):
-        view = edit_profile_view(fake_page(), make_api(error=ApiError(500, "server err")))
+        view = edit_profile_view(fake_page(), make_api(error=ApiError(500, "The server is busy, please try again")))
         content = view.controls[0]
-        assert any(isinstance(c, ft.Text) and "server err" in (c.value or "") for c in content.controls)
+        assert "The server is busy, please try again" in shown_texts(content)
 
     def test_401_triggers_logout(self):
         api = make_api(error=ApiError(401, "Unauthorized"))
@@ -90,7 +92,7 @@ class TestEditProfileViewConstruction:
     def test_generic_exception_shows_server_error(self):
         view = edit_profile_view(fake_page(), make_api(error=RuntimeError("boom")))
         content = view.controls[0]
-        assert any(isinstance(c, ft.Text) and "Something went wrong" in (c.value or "") for c in content.controls)
+        assert "Something went wrong" in shown_texts(content)
 
     def test_username_field_pre_filled(self):
         view = edit_profile_view(fake_page(), make_api())
@@ -672,3 +674,51 @@ class TestOnlyCancelSendsTheCurrentEmail:
         name.value = MINIMAL_USER["username"].upper()
         icon.on_click(None)
         api.update_profile.assert_called_once_with(ProfileUpdate(username=MINIMAL_USER["username"].upper()))
+
+
+class TestAvatarSaveOneAtATime:
+    def _view(self, monkeypatch):
+        seen = {"opened": 0, "on_confirm": None, "on_pick": None}
+
+        def fake_picker(*args):
+            seen["on_pick"] = args[1]
+            return ft.Container()
+
+        def fake_position(*args, **kwargs):
+            seen["opened"] += 1
+            seen["on_confirm"] = kwargs["on_confirm"]
+
+        monkeypatch.setattr("views.profile.edit_profile_view.image_file_picker", fake_picker)
+        monkeypatch.setattr("views.profile.edit_profile_view.open_position_dialog", fake_position)
+        queued = []
+        page = fake_page()
+        page.run_thread = lambda fn, *a, **k: queued.append(fn)  # a save waits for its worker, as on a device
+        api = make_api()
+        edit_profile_view(page, api)
+        queued.clear()  # the view's own load is not a save
+        return seen, queued, api
+
+    def test_a_second_apply_while_a_save_runs_sends_nothing(self, monkeypatch):
+        seen, queued, api = self._view(monkeypatch)
+        seen["on_pick"](b"photo")
+        seen["on_confirm"](b"photo", None)
+        seen["on_confirm"](b"photo", None)
+        assert len(queued) == 1
+        queued[0]()
+        api.update_profile.assert_called_once()
+
+    def test_the_picker_does_not_open_again_while_a_save_runs(self, monkeypatch):
+        seen, _queued, _api = self._view(monkeypatch)
+        seen["on_pick"](b"photo")
+        seen["on_confirm"](b"photo", None)
+        seen["on_pick"](b"photo")
+        assert seen["opened"] == 1
+
+    def test_a_failed_save_frees_the_picker(self, monkeypatch):
+        seen, queued, api = self._view(monkeypatch)
+        api.update_profile.side_effect = Exception("boom")
+        seen["on_pick"](b"photo")
+        seen["on_confirm"](b"photo", None)
+        queued.pop()()
+        seen["on_confirm"](b"photo", None)
+        assert len(queued) == 1

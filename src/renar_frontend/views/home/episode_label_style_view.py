@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/21 08:30:14.250068
-Revised: 2026/12/07 17:22:55.944248
+Revised: 2026/12/14 01:22:58.097480
 
 Episode label style: pick how season/episode numbers are shown next to
 episode titles (Upcoming, Title, Episode) — e.g. "1×05" vs "S01E05" vs
@@ -11,21 +11,23 @@ home_progress_style_view.py, just without the color pickers.
 """
 
 import logging
+from collections.abc import Callable
 
 import flet as ft
 
 from api_client import ApiClient, ApiError
 from api_params import ProfileUpdate
 from branding import premium_icon
-from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, EPISODE_LABEL_STYLES, format_episode_label
+from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, EPISODE_LABEL_STYLES, format_episode_label, themed_view
 from i18n import tr
+from views.home.newest_save import NewestSave
+from views.load_failure import failure_with_retry
 from views.ui import (
     api_error_message,
     back_button,
     handle_401,
     loading_row,
     make_notifier,
-    run_action,
     sync_own_settings,
 )
 
@@ -35,11 +37,31 @@ _PREVIEW_SEASON = 1
 _PREVIEW_EPISODE = 5
 
 
+def _style_chooser(page: ft.Page, api: ApiClient, *, load: Callable[[], None], stored: str) -> Callable[[str], None]:
+    """The style picker's choose: the newest pick is what is saved (NewestSave), and once the newest one is
+    answered the page is read again."""
+    notify = make_notifier(page)
+    saves = NewestSave(
+        page, api, lambda key: api.update_profile(ProfileUpdate(episode_label_style=key)), initial=stored
+    )
+
+    def on_done(_answer: object, error: str | None, newest: bool) -> None:
+        if error is not None:
+            notify(error, error=True)
+        elif newest:
+            api.cache_invalidate("home")
+            load()
+
+    def choose(key: str) -> None:
+        saves.choose(key, on_done)
+
+    return choose
+
+
 # Size reason: over the limits until BACKLOG B38 splits it.
-def episode_label_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915 until BACKLOG B38 splits it
+def episode_label_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: PLR0915 until BACKLOG B38 splits it
     _ = tr(page)
     content = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=14)
-    notify = make_notifier(page)
 
     # Size reason: over the limits until BACKLOG B38 splits it.
     def fill(user: dict):
@@ -47,23 +69,7 @@ def episode_label_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa:
         current_style = (
             user.get("episode_label_style", DEFAULT_EPISODE_LABEL_STYLE) if premium else DEFAULT_EPISODE_LABEL_STYLE
         )
-
-        def choose_style(key: str):
-            if key == current_style:
-                return
-
-            def on_synced():
-                api.cache_invalidate("home")
-                load()
-
-            run_action(
-                page,
-                api,
-                lambda: api.update_profile(ProfileUpdate(episode_label_style=key)),
-                on_error=lambda msg: notify(msg, error=True),
-                unreachable_msg=_("Cannot reach server"),
-                on_success=on_synced,
-            )
+        choose_style = _style_chooser(page, api, load=load, stored=current_style)
 
         def row_preview(what: str) -> ft.Container:
             """Mockup of an Upcoming/Library row — same poster+title+meta shape
@@ -136,17 +142,18 @@ def episode_label_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa:
         ]
         page.update()
 
+    def retry() -> None:
+        content.controls = [loading_row(page)]
+        page.update()
+        page.run_thread(load)
+
     def load():
         try:
             user = api.me()
-        except ApiError as err:
-            if handle_401(page, api, err):
-                return
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
-            page.update()
-            return
         except Exception as err:
-            content.controls = [ft.Text(api_error_message(err, _), color=ft.Colors.ERROR)]
+            if isinstance(err, ApiError) and handle_401(page, api, err):
+                return
+            content.controls = [failure_with_retry(page, api_error_message(err, _), retry)]  # logs it once
             page.update()
             return
         # Every style pick routes back through this same `load()` on
@@ -157,7 +164,8 @@ def episode_label_style_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa:
         sync_own_settings(page, user)
         fill(user)
 
-    view = ft.View(
+    view = themed_view(
+        page,
         route="/episode-label-style",
         appbar=ft.AppBar(
             leading=back_button(page, fallback="/profile"),

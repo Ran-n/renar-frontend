@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:45.184916
-Revised: 2026/12/07 16:22:46.967379
+Revised: 2026/12/14 01:57:03.995643
 
 Tests for the configurable library page size: the stored preference
 (views/library/page_size.py), the Library paging with it, and the Profile
@@ -52,6 +52,7 @@ def memory_prefs(monkeypatch):
 
 def _api(user_id: int | None = 7) -> MagicMock:
     api = MagicMock(spec=ApiClient)
+    api.token = None  # the offline copy of the account has its own tests
     api.list_media_page.side_effect = pages_as_asked(api)
     api.user_id = user_id
     return api
@@ -147,7 +148,7 @@ def _item(i: int) -> dict:
         "total_episodes": None,
         "show_status": None,
         "url": None,
-        "tmdb_id": 900 + i,
+        "title_id": 900 + i,
         "rating": None,
         "year": 1995,
         "backdrop_url": None,
@@ -160,6 +161,7 @@ FREE_ME = {"is_premium": False}
 
 def _open_library(me: dict, items: list[dict]):
     api = MagicMock(spec=ApiClient)
+    api.token = None  # the offline copy of the account has its own tests
     api.list_media_page.side_effect = pages_as_asked(api)
     api.user_id = 7
     api.cache_get.return_value = None
@@ -311,6 +313,7 @@ def _profile_page() -> SimpleNamespace:
 
 def _open_profile(me: dict):
     api = MagicMock(spec=ApiClient)
+    api.token = None  # the offline copy of the account has its own tests
     api.list_media_page.side_effect = pages_as_asked(api)
     api.user_id = 7
     api.cache_get.return_value = None

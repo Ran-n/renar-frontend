@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 18:07:57.524679
-Revised: 2026/12/07 17:22:57.257690
+Revised: 2026/12/13 23:13:43.837082
 
 Shared 1-100 semicircle gauge rating dialog, used by the title and episode pages.
 """
@@ -10,26 +10,24 @@ Shared 1-100 semicircle gauge rating dialog, used by the title and episode pages
 import flet as ft
 
 from i18n import tr
-from views.title.rating_widget import build_rating_gauge
-from views.ui import close_dialog
+from views.title.rating_widget import build_rating_gauge, rating_from_text
+from views.ui import close_dialog, make_notifier
 
 
-# Size reason: over the limits until BACKLOG B36 splits it.
-def open_rating_dialog(page: ft.Page, title: str, current: int | None, on_save):
+def open_rating_dialog(page: ft.Page, title: str, current: int | None, *, on_save):
     _ = tr(page)
 
-    # Mutable holder so the save callback sees the latest value, whichever
-    # input method (drag, tap, or typing the number itself) last set it.
-    state = {"value": current or 70}
-
-    def on_change(v: int) -> None:
-        state["value"] = v
-
-    gauge = build_rating_gauge(page, current, on_change)
+    # The gauge's text field is what Save reads: whichever input method (drag, tap, or typing the number) last moved
+    # the gauge, a typed value is the one that is kept, so the saved number is always the one on screen.
+    fields: list[ft.TextField] = []
+    gauge = build_rating_gauge(page, current, lambda v: None, field_sink=fields.append)
 
     def save(e):
+        value = _saved_rating(page, fields[0])
+        if value is None:
+            return
         close_dialog(page, dialog)
-        on_save(state["value"])
+        on_save(value)
 
     def clear(e):
         close_dialog(page, dialog)
@@ -54,3 +52,14 @@ def open_rating_dialog(page: ft.Page, title: str, current: int | None, on_save):
         actions=actions,
     )
     page.show_dialog(dialog)
+
+
+def _saved_rating(page: ft.Page, field: ft.TextField) -> int | None:
+    """The rating a Save keeps: the typed number, clamped into 1-100 (a 0 keeps 1, a 250 keeps 100), and the field is
+    rewritten to show it. A field with no number keeps the dialog open and says why; None is returned then."""
+    value = rating_from_text(field.value)
+    if value is None:
+        make_notifier(page)(tr(page)("Enter a rating from 1 to 100"), error=True)
+        return None
+    field.value = str(value)
+    return value

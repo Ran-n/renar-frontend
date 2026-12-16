@@ -1,12 +1,12 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/11/30 22:16:35.450179
-#+ Revised: 	2026/12/14 01:36:12.759556
+#+ Revised: 	2026/12/16 01:28:20.736565
 # ------------------------------------------------------------------------------
 
 [project]
 name = "renar-frontend"
-version = "0.27.5"
+version = "0.28.0"
 description = "Flet app (desktop, web and mobile) for Renar — your personal media tracker."
 readme = "README.md"
 authors = [{ name = "Ran#" }]

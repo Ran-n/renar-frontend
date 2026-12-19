@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/12/14 18:36:26.328464
+Revised: 2026/12/20 00:34:11.718983
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -1239,6 +1239,7 @@ def poster_image(
     border_radius: int = 6,
     icon_size: int = 20,
     expand: bool = False,
+    fit: ft.BoxFit = ft.BoxFit.COVER,
 ) -> ft.Container:
     """A poster tile: the image over `fallback_icon`, which shows until the
     image is painted and stays for one that never loads (Flet's Image has no
@@ -1270,7 +1271,7 @@ def poster_image(
     layers = ft.Stack(
         [
             ft.Container(content=fallback, alignment=ft.Alignment.CENTER, left=0, top=0, right=0, bottom=0),
-            ft.Image(src=src, fit=ft.BoxFit.COVER, error_content=ft.Container()),
+            ft.Image(src=src, fit=fit, error_content=ft.Container()),
         ],
         fit=ft.StackFit.PASS_THROUGH,
     )

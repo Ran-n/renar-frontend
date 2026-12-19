@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/11 15:23:07.125962
-Revised: 2026/12/11 16:55:46.468115
+Revised: 2026/12/20 00:34:12.198312
 
 
 Books in the real web app, in both looks (light: Gruvbox light through the premium theme dialog, dark: the default),
@@ -11,6 +11,7 @@ offline. Each test seeds its reader through the API, drives the page with pixel-
 1280x800 viewport, and compares the settled screen with a reviewed PNG in visual_baselines/ (TODO 62-66):
 
   explore_books_{dark,light}        Explore > Books, Trending (62)
+  explore_books_phone_{dark,light}  the same on a phone's width, with covers of other shapes shown whole (framed covers)
   library_books_{dark,light}        Library > Books, the book and not the film (63)
   book_page_{dark,light}            the book's page: status, page 50 of 480, edition, "On screen" (63, 65, 66)
   film_based_on_book_{dark,light}   the 2005 film's page with its "Based on the book" card (65)
@@ -21,8 +22,11 @@ offline. Each test seeds its reader through the API, drives the page with pixel-
 Regenerate with UPDATE_SNAPSHOTS=1 on this file only, then look at every PNG it writes.
 """
 
+import io
+
 import httpx
 import pytest
+from PIL import Image, ImageDraw
 
 from api_client import ApiClient
 
@@ -43,6 +47,8 @@ _BOOKS_TAB = (263, 150)  # Explore's and Library's fourth tab (the filter tab in
 _FIRST_CARD = (224, 490)  # the top-left card of Library's grid
 _EDITION_LINE = (200, 643)  # "Edition: ..." under the book's "On screen" row
 _LOOKS = ("dark", "light")
+_PHONE = {"width": 393, "height": 851}
+_COVER_SHAPES = ((320, 500), (400, 500), (300, 500))  # real covers: the usual one, a squarish one, a narrow one
 
 
 def _seed_reader(client: ApiClient, backend: str, look: str) -> str:
@@ -118,6 +124,47 @@ def test_explore_books_matches_baseline(page, live_web_fake_catalog, seeded):
     page.mouse.click(*_BOOKS_TAB)
     page.wait_for_timeout(2500)
     compare_to_baseline(f"explore_books_{look}", settled_png(page))
+
+
+def _framed_cover(size: tuple[int, int]) -> bytes:
+    """A cover with a frame at its very edge and lines inside: a cropped side loses its frame, a blown-up one blurs."""
+    width, height = size
+    cover = Image.new("RGB", size, "#264653")
+    draw = ImageDraw.Draw(cover)
+    draw.rectangle((0, 0, width - 1, height - 1), outline="#e9c46a", width=12)
+    for y in range(60, height - 60, 24):
+        draw.line((50, y, width - 50, y), fill="#f4f1de", width=3)
+    out = io.BytesIO()
+    cover.save(out, "PNG")
+    return out.getvalue()
+
+
+def _serve_framed_covers(page) -> list[str]:
+    """Every title poster becomes a framed cover, one shape after the other. Returns the addresses asked for."""
+    asked: list[str] = []
+
+    def answer(route) -> None:
+        if route.request.url not in asked:
+            asked.append(route.request.url)
+        shape = _COVER_SHAPES[asked.index(route.request.url) % len(_COVER_SHAPES)]
+        route.fulfill(body=_framed_cover(shape), content_type="image/png", headers={"Access-Control-Allow-Origin": "*"})
+
+    page.route("**/images/titles/*/poster*", answer)
+    return asked
+
+
+def test_explore_books_on_a_phone_matches_baseline(page, live_web_fake_catalog, seeded):
+    look, _backend, username = seeded
+    _show_in_look(page, live_web_fake_catalog, (look, username))
+    asked = _serve_framed_covers(page)
+    page.mouse.click(*_NAV_EXPLORE)
+    page.wait_for_timeout(2000)
+    page.mouse.click(*_BOOKS_TAB)
+    page.wait_for_timeout(1500)
+    page.set_viewport_size(_PHONE)
+    page.wait_for_timeout(2500)
+    assert any("size=w500" in url for url in asked)  # the large cover, not Open Library's tiny one
+    compare_to_baseline(f"explore_books_phone_{look}", settled_png(page))
 
 
 def test_library_books_matches_baseline(page, live_web_fake_catalog, seeded):

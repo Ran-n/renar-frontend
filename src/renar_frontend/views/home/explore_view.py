@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/12/14 19:24:07.040394
+Revised: 2026/12/20 00:34:11.364609
 
 Explore view: trending/popular films & shows (the catalog), one-tap add.
 """
@@ -125,7 +125,9 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         # of one /media/ratings call per card.
         "renar_ratings": {},
     }
-    grid = ft.GridView(expand=True, max_extent=150, child_aspect_ratio=0.52, spacing=10, run_spacing=10)
+    # 0.46: under a card's picture come about 87 px of title, author and buttons, and what is left of the cell is a
+    # 2:3 picture area, on a phone's three 120 px columns as on a desktop's 140 px ones
+    grid = ft.GridView(expand=True, max_extent=150, child_aspect_ratio=0.46, spacing=10, run_spacing=10)
     loading = animated_logo(24, page=page)
     loading.visible = False
     empty_hint = ft.Container(
@@ -249,22 +251,23 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
 
     # Size reason: over the limits until BACKLOG B38 splits it.
     def result_card(r: dict) -> ft.Container:
+        media_type = r.get("media_type", state["media_type"])
+        is_book = media_type == BOOK
         poster = poster_image(
             api,
             r.get("poster_url"),
             ft.Icons.IMAGE_NOT_SUPPORTED,
             width=None,
             height=None,
-            # grid cells are ~150px wide (GridView max_extent=150 above);
-            # w342 (~40KB) was ~2.3x the pixels ever displayed here, and that
-            # excess is paid by every card in the grid on every cold load.
-            # w154 (~10KB) is the closest poster size to the actual cell size.
-            size="w154",
+            # a cell is up to 150 px wide, which is 360 to 450 real pixels on a phone's screen. Open Library has no
+            # cover between 180 px wide and the large one, which w500 asks for.
+            size="w500" if is_book else "w342",
             border_radius=8,
             icon_size=40,
             expand=True,
+            # covers come in every shape, unlike 2:3 film posters: shown whole, never cropped
+            fit=ft.BoxFit.CONTAIN if is_book else ft.BoxFit.COVER,
         )
-        media_type = r.get("media_type", state["media_type"])
         renar_rating = state["renar_ratings"].get((media_type, rating_id(r)))
         if renar_rating:
             count = renar_rating.get("count") or 0
@@ -317,7 +320,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                     author, size=11, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, color=ft.Colors.ON_SURFACE_VARIANT
                 )
             ]
-            if media_type == BOOK and (author := author_line(r))
+            if is_book and (author := author_line(r))
             else []
         )
         return ft.Container(
@@ -558,6 +561,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         state["media_type"] = _TAB_TYPES[e.control.selected_index]
         feed_selector.visible = True
         isbn_toggle.visible = state["media_type"] == BOOK
+        isbn_panel.visible = isbn_panel.visible and isbn_toggle.visible  # its button is gone on the other tabs
         persist_filters()
         page.run_thread(load)
 

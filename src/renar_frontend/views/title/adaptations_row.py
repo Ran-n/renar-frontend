@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/10 10:34:14.094043
-Revised: 2026/12/16 00:02:27.471944
+Revised: 2026/12/20 00:38:32.738062
 
 
 Book <-> screen links (TODO 65): "On screen" on a book's page (the films and
@@ -93,7 +93,7 @@ def link_card(page: ft.Page, api: ApiClient, link: dict) -> ft.Control:
         caption.append(ft.Text(match, size=11, color=ft.Colors.ON_SURFACE_VARIANT))
     if link.get("in_library"):
         caption.append(ft.Text(translate("In your library"), size=11, color=text_primary()))
-    poster = poster_image(api, link.get("poster_url"), ft.Icons.IMAGE_NOT_SUPPORTED, width=96, height=144, size="w154")
+    poster = poster_image(api, link.get("poster_url"), ft.Icons.IMAGE_NOT_SUPPORTED, width=96, height=144, size="w342")
     return ft.Container(
         content=ft.Column([poster, *caption], spacing=4, tight=True, width=96),
         on_click=lambda e: _open(page, link),

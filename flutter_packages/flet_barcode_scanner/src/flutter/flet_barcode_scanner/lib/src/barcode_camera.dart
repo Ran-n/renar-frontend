@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'scan_page.dart';
 
 /// Bridges the Python `BarcodeCamera.scan(texts)` call to the camera screen. Every outcome is a string the
-/// Python side maps: the ISBN-13, "" (closed), "denied" (no camera permission) or "error:<message>".
+/// Python side maps: the ISBN-13, "" (closed), "type" (the reader types it instead), "denied" (no camera
+/// permission) or "error:<message>".
 class BarcodeCameraService extends FletService {
   BarcodeCameraService({required super.control});
 

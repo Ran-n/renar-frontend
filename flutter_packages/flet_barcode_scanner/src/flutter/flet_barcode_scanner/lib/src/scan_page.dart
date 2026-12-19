@@ -1,12 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'ean13.dart';
+import 'scan_frame.dart';
 
 /// The full-screen camera: reads EAN-13 codes until one is a book's, then pops it with the ISBN-13.
-/// Disposing the screen disposes the controller, which releases the camera on every way out.
+/// Every other end pops a word the app maps: "" (closed), "type" (the reader types the ISBN instead), "denied"
+/// (no camera permission) or "error:<code>". Disposing the screen disposes the controller, which releases the
+/// camera on every way out.
 class ScanPage extends StatefulWidget {
   const ScanPage({super.key, required this.texts});
 
@@ -18,12 +22,20 @@ class ScanPage extends StatefulWidget {
 
 class _ScanPageState extends State<ScanPage> {
   final MobileScannerController _controller = MobileScannerController(formats: const [BarcodeFormat.ean13]);
+  late final ScanTexts _texts = ScanTexts(widget.texts);
   bool _answered = false;
-  bool _deniedPopped = false;
   bool _showNotBook = false;
   Timer? _notBookTimer;
 
-  String _text(String key) => widget.texts[key] ?? "";
+  /// Close the screen with its one answer: a second pop would close the app's own page underneath.
+  void _answer(String answer) {
+    if (_answered || !mounted) {
+      return;
+    }
+    _answered = true;
+    _notBookTimer?.cancel();
+    Navigator.of(context).pop(answer);
+  }
 
   void _onDetect(BarcodeCapture capture) {
     if (_answered) {
@@ -32,9 +44,8 @@ class _ScanPageState extends State<ScanPage> {
     for (final barcode in capture.barcodes) {
       final isbn = bookIsbnOf(barcode.rawValue);
       if (isbn != null) {
-        _answered = true;
-        _notBookTimer?.cancel();
-        Navigator.of(context).pop(isbn);
+        unawaited(HapticFeedback.mediumImpact());
+        _answer(isbn);
         return;
       }
     }
@@ -46,6 +57,39 @@ class _ScanPageState extends State<ScanPage> {
     });
   }
 
+  /// The camera can't be used: leave with why. Runs during a build, so the pop waits for the frame to end.
+  Widget _onCameraError(BuildContext context, MobileScannerException error) {
+    final answer = switch (error.errorCode) {
+      MobileScannerErrorCode.permissionDenied => "denied",
+      MobileScannerErrorCode.unsupported || MobileScannerErrorCode.genericError => "error:${error.errorCode.name}",
+      _ => null, // about the order of calls, not about the camera
+    };
+    if (answer != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _answer(answer));
+    }
+    return const ColoredBox(color: Colors.black);
+  }
+
+  String _message(MobileScannerState state) {
+    if (!state.isInitialized) {
+      return _texts.reason; // behind the system's own question about the camera
+    }
+    return _showNotBook ? _texts.notBook : _texts.hint;
+  }
+
+  Widget _frame(BuildContext context, MobileScannerState state, Widget? _) {
+    final light = state.torchState;
+    return ScanFrame(
+      texts: _texts,
+      message: _message(state),
+      warning: _showNotBook,
+      onClose: () => _answer(""),
+      onType: () => _answer("type"),
+      lightOn: light == TorchState.unavailable ? null : light == TorchState.on,
+      onLight: () => unawaited(_controller.toggleTorch()),
+    );
+  }
+
   @override
   void dispose() {
     _notBookTimer?.cancel();
@@ -55,56 +99,17 @@ class _ScanPageState extends State<ScanPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_text("title")),
-        leading: IconButton(
-          tooltip: _text("close"),
-          icon: const Icon(Icons.close),
-          onPressed: () => Navigator.of(context).pop(""),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            MobileScanner(controller: _controller, onDetect: _onDetect, errorBuilder: _onCameraError),
+            ValueListenableBuilder(valueListenable: _controller, builder: _frame),
+          ],
         ),
-      ),
-      body: Stack(
-        alignment: Alignment.center,
-        children: [
-          MobileScanner(
-            controller: _controller,
-            onDetect: _onDetect,
-            errorBuilder: (context, error) {
-              // errorBuilder runs on every build while the error persists: pop once, or a later pop
-              // would close the app's own page underneath.
-              if (error.errorCode == MobileScannerErrorCode.permissionDenied && !_deniedPopped) {
-                _deniedPopped = true;
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) {
-                    Navigator.of(context).pop("denied");
-                  }
-                });
-              }
-              return const SizedBox.shrink();
-            },
-          ),
-          IgnorePointer(
-            child: Container(
-              width: 260,
-              height: 160,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.white, width: 3),
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 32,
-            child: Text(
-              _showNotBook ? _text("not_book") : _text("hint"),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 16),
-            ),
-          ),
-        ],
       ),
     );
   }

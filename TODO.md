@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/16 01:29:51.264518
++ Revised: 	2026/12/20 00:38:17.604842
 -->
 
 # TODO
@@ -528,10 +528,9 @@ ISBN. The edition picker (item 66) also gets "Scan barcode" to set the edition o
 - [ ] On a real Android phone, scanning a book opens it with the right edition and page count, and the camera light
       goes off right after. (Emulator 2026-12-13 ticked the rest: the camera permission prompt appears, a refusal shows
       "Allow the camera to read the ISBN barcode on a book" with the ISBN field, and allowing opens the camera view with
-      its close button. The emulator's camera can't read a barcode, so the scan itself stays here.)
+      its close button. The camera screen was redrawn on 2026-12-20, with a light button and a vibration to check on the
+      same phone. The emulator's camera can't read a barcode, so the scan itself stays here.)
 - [ ] Typing the ISBN works on desktop and web.
-- [ ] `dart analyze` is clean in `flutter_packages/flet_barcode_scanner/src/flutter/flet_barcode_scanner` (the
-      2026-12-14 sweep could not run it: its packages were not in the pub cache offline).
 - [ ] All four locales are complete; the full suite, the plugin test and the rendered tests pass.
 
 ## 68. Authenticator code at login, and anyone can turn one on

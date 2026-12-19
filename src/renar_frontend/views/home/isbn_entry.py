@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/10 10:34:14.829212
-Revised: 2026/12/14 03:37:29.333092
+Revised: 2026/12/20 00:34:11.580096
 
 
 Typing a book's ISBN (TODO 67): an inline field with its check digit verified
@@ -22,9 +22,11 @@ import flet as ft
 from api_client import ApiClient, ApiError
 from barcode_scanner import (
     NoScanner,
+    NotABookBarcode,
     PermissionDenied,
     ScannerUnavailable,
     ScanTexts,
+    TypeIsbnInstead,
     scan_book_isbn,
     scanner_for_this_build,
 )
@@ -89,6 +91,10 @@ class IsbnEntry:
             visible=scanner_available(page),
             on_click=lambda e: self.scan(),
         )
+        self._close = ft.IconButton(
+            ft.Icons.CLOSE, tooltip=self._("Close"), visible=False, on_click=lambda e: self._show_panel(False)
+        )
+        self._panel: ft.Container | None = None  # set by dock()
         self._lookup_button = ft.FilledTonalButton(
             self._("Look up"), icon=ft.Icons.SEARCH, on_click=lambda e: page.run_thread(self.lookup)
         )
@@ -96,12 +102,27 @@ class IsbnEntry:
     def control(self) -> ft.Column:
         return ft.Column(
             [
-                ft.Row([self.field, self._lookup_button, self._scan], spacing=8, wrap=True),
+                ft.Row([self.field, self._lookup_button, self._scan, self._close], spacing=8, wrap=True),
                 self._status,
             ],
             spacing=8,
             tight=True,
         )
+
+    def dock(self, panel: ft.Container) -> None:
+        """Live in ``panel``, hidden until there is something to read or type. The scan button is then the one that
+        opens the camera from outside, so the panel has a close button in its place."""
+        self._panel = panel
+        self._scan.visible = False
+        self._close.visible = True
+
+    def _show_panel(self, visible: bool) -> None:
+        if not visible:
+            self._status.controls = []
+            self.field.error_text = None
+        if self._panel is not None:
+            self._panel.visible = visible
+        self._page.update()
 
     def lookup(self) -> None:
         """Check the typed ISBN, then ask the backend for its book and edition. Only the newest lookup acts, and only
@@ -113,7 +134,9 @@ class IsbnEntry:
             self._refuse(self._(problem))
             return
         isbn13 = normalise_isbn(text)
-        self._status.controls = []
+        self.field.error_text = None
+        self._status.controls = [ft.ProgressRing(width=18, height=18, stroke_width=2)]
+        self._page.update()
         try:
             found = self._api.catalog_isbn(isbn13, language=get_lang(self._page))
         except Exception as err:
@@ -121,7 +144,7 @@ class IsbnEntry:
             return
         if not self._is_current(token, route):
             return
-        self.field.error_text = None
+        self._status.controls = []
         try:
             self._on_found(self._card(found, isbn13))
         except Exception as err:
@@ -158,7 +181,9 @@ class IsbnEntry:
         if isinstance(err, ApiError) and err.status_code == REFUSED:
             self._refuse(message)
         else:
+            self._status.controls = []
             self._notify(message, error=True)
+            self._page.update()
 
     def _not_found(self) -> None:
         """The book isn't known: say so, and offer a title search when there is one."""
@@ -170,6 +195,7 @@ class IsbnEntry:
 
     def _refuse(self, message: str) -> None:
         """Show why the ISBN was refused, in the field, and put the cursor back there."""
+        self._status.controls = []
         self.field.error_text = message
         self._page.update()
         self._page.run_task(self.field.focus)
@@ -184,15 +210,22 @@ class IsbnEntry:
             hint=self._("Point the camera at the barcode on the back of the book"),
             not_book=self._("That's not a book barcode"),
             close=self._("Close"),
+            reason=self._("Allow the camera to read the ISBN barcode on a book"),
+            type_isbn=self._("Type the ISBN"),
+            light=self._("Light on or off"),
         )
-        # The in-app reason, shown before the system asks for the camera; a refusal replaces it with why.
-        self._status.controls = [ft.Text(self._("Allow the camera to read the ISBN barcode on a book"), size=13)]
-        self._page.update()
         try:
             isbn = await scan_book_isbn(scanner_for_this_build(is_android(self._page)), texts)
         except ScannerUnavailable:
             self._scan.visible = False
-            self._page.update()
+            self._show_panel(True)
+            return
+        except TypeIsbnInstead:
+            self._show_panel(True)
+            await self.field.focus()
+            return
+        except NotABookBarcode:
+            self._show_scan_problem(self._("That's not a book barcode"))
             return
         except PermissionDenied:
             self._show_scan_problem(
@@ -203,28 +236,28 @@ class IsbnEntry:
             _log.warning("could not scan a book's barcode", exc_info=True)
             self._show_scan_problem(self._("Couldn't scan the barcode"))
             return
-        if isbn is None:
-            self._status.controls = [ft.Text(self._("That's not a book barcode"), size=13)]
-            self._page.update()
+        if isbn is None:  # the reader closed the camera: the screen stays as it was
             return
         self.field.value = isbn
+        self._show_panel(True)
         self._page.run_thread(self.lookup)
 
     def _show_scan_problem(self, message: str) -> None:
         self._status.controls = [ft.Text(message, color=text_error(), size=13)]
-        self._page.update()
+        self._show_panel(True)
 
 
 def barcode_button(page: ft.Page, entry: IsbnEntry, panel: ft.Container) -> ft.IconButton:
-    """Explore's Books button (item 67). Where the build has a camera it opens the camera, and the panel is shown so a
-    refusal or a failure has somewhere to appear; where it has none, the button shows and hides the typed-ISBN panel."""
+    """Explore's Books button (item 67). Where the build has a camera it opens the camera, and the panel shows only
+    when the scan has something to say (a code being looked up, a refusal, a failure) or the reader chose to type; where
+    it has none, the button shows and hides the typed-ISBN panel."""
     _ = tr(page)
     camera = scanner_available(page)
+    if camera:
+        entry.dock(panel)
 
     def on_click(e: ft.ControlEvent) -> None:
         if camera:
-            panel.visible = True
-            page.update()
             entry.scan()
         else:
             panel.visible = not panel.visible

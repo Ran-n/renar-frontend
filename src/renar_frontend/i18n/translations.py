@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/15 18:48:25.564262
+Revised: 2026/12/20 00:34:11.238534
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -295,6 +295,7 @@ GL = {
     "Search by title": "Buscar por título",
     "That's not a book barcode": "Ese non é un código de barras de libro",
     "Type the ISBN": "Escribe o ISBN",
+    "Light on or off": "Acender ou apagar a luz",
     "Use this edition": "Usar esta edición",
     "Choose your edition": "Escolle a túa edición",
     "Edition: {details}": "Edición: {details}",
@@ -1826,6 +1827,7 @@ PT = {
     "Search by title": "Pesquisar por título",
     "That's not a book barcode": "Esse não é um código de barras de livro",
     "Type the ISBN": "Digite o ISBN",
+    "Light on or off": "Ligar ou desligar a luz",
     "Use this edition": "Usar esta edição",
     "Choose your edition": "Escolha a sua edição",
     "Edition: {details}": "Edição: {details}",
@@ -3365,6 +3367,7 @@ ES = {
     "Search by title": "Buscar por título",
     "That's not a book barcode": "Ese no es un código de barras de libro",
     "Type the ISBN": "Escribe el ISBN",
+    "Light on or off": "Encender o apagar la luz",
     "Use this edition": "Usar esta edición",
     "Choose your edition": "Elige tu edición",
     "Edition: {details}": "Edición: {details}",
@@ -4902,6 +4905,7 @@ EO = {
     "Search by title": "Serĉi laŭ titolo",
     "That's not a book barcode": "Tio ne estas strekkodo de libro",
     "Type the ISBN": "Tajpu la ISBN",
+    "Light on or off": "Ŝalti aŭ malŝalti la lumon",
     "Use this edition": "Uzi ĉi tiun eldonon",
     "Choose your edition": "Elektu vian eldonon",
     "Edition: {details}": "Eldono: {details}",

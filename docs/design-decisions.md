@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/15 18:25:28.115343
++ Revised: 	2026/12/20 00:38:17.542848
 -->
 
 # Design decisions
@@ -4612,10 +4612,26 @@ request. The backend checks the same rule. `barcode_scanner.py` releases the cam
 camera is the local `flet_barcode_scanner` extension (`flutter_packages/flet_barcode_scanner/`): a Python `Service`
 (`BarcodeCamera.scan(texts)`, wrapped by `barcode_scanner.FletScanner`) and a Dart screen on `mobile_scanner`
 (EAN-13 only). The Dart side returns the ISBN-13 of
-the first 978/979 code, `""` when closed, `"denied"` or `"error:<message>"`. The words on the screen come from the app,
+the first 978/979 code, `""` when closed, `"type"` when the reader chose to type it, `"denied"` or `"error:<code>"`. The words on the screen come from the app,
 so the native side has no translations. Only Android gets a camera (`is_android(page)`); desktop and web, and a build
 without the extension, get `NoScanner` and the ISBN field. The Dart side compiled and ran on the emulator; the scan
 on a real phone is still open (TODO 67).
+
+### The ISBN panel opens only when a scan has something to say (2026-12-20)
+
+On a phone, Explore's scan button opens the camera and nothing else. Closing the camera leaves the screen as it was. The
+panel under the button (`IsbnEntry.dock`) opens for a code being looked up, a refused or broken camera, or "Type the
+ISBN" on the camera screen, and has its own close button. The reason for the camera permission is shown on the camera
+screen, behind the system's question. The screen is drawn by `scan_frame.dart` and tested with a fake camera in
+`test/scan_page_test.dart` (run `flutter test` in a copy of the package: it writes build folders). It is dark in both
+themes, since it lies over a dimmed picture; only its accent follows the theme.
+
+### Book covers in Explore are whole and large (2026-12-20)
+
+Covers come in every shape, so a book's card uses `BoxFit.CONTAIN`; film posters are 2:3 and still fill their tile. The
+grid's cell ratio (0.46) leaves a 2:3 picture area after the title, author and buttons. A 120 px column is 360 real
+pixels on a phone, so films ask for `w342` and books for `w500`: Open Library has covers about 40, 180 and 500 px wide,
+and only the last is wide enough.
 
 ## Rendered desktop tests of the updater (TODO 77)
 

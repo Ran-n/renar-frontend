@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/12/14 19:24:10.712995
+Revised: 2026/12/20 00:34:12.280120
 
 Tests for views/home/explore_view.py.
 
@@ -36,6 +36,7 @@ import httpx
 import pytest
 
 from api_client import ApiClient, ApiError
+from views.home import explore_view as explore_module
 from views.home.explore_view import MEDIA_TYPE_TAB_INDEX, _filter_keys, explore_view
 
 
@@ -505,6 +506,47 @@ def _trigger_load(media_type_index=1, results=None, ratings=None, error=None, fe
         tabs.on_change(e)
 
     return view, api, page
+
+
+class TestCardPictures:
+    """What a card asks for its picture: sharp on a phone, and a book's cover never cropped."""
+
+    def _picture(self, result: dict, tab: int) -> tuple[str, ft.Image]:
+        sizes = []
+
+        def poster_src(_api, url, size=None):
+            sizes.append(size)
+            return "http://test.invalid/cover.jpg"
+
+        with patch.object(explore_module, "poster_image", wraps=explore_module.poster_image) as made:
+            _trigger_load(media_type_index=tab, results=[result])
+        kwargs = made.call_args.kwargs
+        api = SimpleNamespace(poster_src=lambda url, size=None: poster_src(None, url, size))
+        with patch("views.ui.cached_path", return_value=None), patch("views.ui.warm"):
+            tile = explore_module.poster_image(api, "/images/titles/7/poster", "x", **kwargs)
+        return sizes[0], tile.content.controls[1]
+
+    def test_a_books_cover_is_the_large_one_shown_whole(self):
+        size, image = self._picture(make_result(media_type="book"), tab=3)
+        assert size == "w500"
+        assert image.fit == ft.BoxFit.CONTAIN
+
+    def test_a_films_poster_fills_its_tile(self):
+        size, image = self._picture(make_result(media_type="film"), tab=1)
+        assert size == "w342"
+        assert image.fit == ft.BoxFit.COVER
+
+
+class TestIsbnPanelAndTabs:
+    def test_leaving_the_books_tab_closes_the_isbn_panel(self):
+        view, _, _ = _trigger_load(media_type_index=3, results=[])
+        toggle, panel = view.controls[2].controls[2], view.controls[3]
+        toggle.on_click(None)  # a desktop has no camera: the button opens the field
+        assert panel.visible is True
+        with patch("views.lazy_list._commit", lambda pg, mutate: mutate()):
+            view.controls[1].on_change(SimpleNamespace(control=SimpleNamespace(selected_index=1)))
+        assert toggle.visible is False
+        assert panel.visible is False
 
 
 class TestLoadViaTabChange:

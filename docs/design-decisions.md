@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/20 00:38:17.542848
++ Revised: 	2026/12/20 00:51:51.015805
 -->
 
 # Design decisions
@@ -1161,6 +1161,12 @@ start on a device in light mode and at every switch between light and dark.
 `AppEntry` is never disabled, so nothing closes. `tests/test_icon_theme_switcher.py`
 checks the manifest for it; the behaviour itself needs a device: install, start
 in light mode, switch modes with the app open, and it must stay open.
+
+`IconLaunchActivity` is out of the recent apps (`excludeFromRecents`), and Android writes that on its intent as
+`FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS`. `AppEntry` is opened with a copy of the intent, so the copy must drop the flag.
+Up to 0.28.0 it didn't: the app was listed only while it was the last one used, and Android removed it soon after
+(`wm_destroy_activity … recent-task-trimmed`, seen on a phone on 2026-12-20). To check on a device: open Renar, open
+two other apps, and Renar must still be in the recent apps.
 
 ### The Android package name is `app.renar`
 

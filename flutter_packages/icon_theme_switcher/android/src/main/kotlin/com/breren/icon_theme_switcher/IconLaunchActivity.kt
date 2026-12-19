@@ -11,14 +11,20 @@ import android.os.Bundle
  * Android finishes every activity that was opened through an alias being
  * disabled. With the icons opening MainActivity directly, the app closed
  * itself each time IconThemeSwitcherPlugin swapped them.
+ *
+ * Android marks the intent of an activity that stays out of the recent apps,
+ * as this one does, with FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS. The app opens
+ * with a copy of that intent, so the copy drops the mark: with it, the app
+ * left the recent apps as soon as another one was opened.
  */
 class IconLaunchActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val flags = intent.flags and Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS.inv()
         startActivity(
             Intent(intent)
                 .setClassName(packageName, "com.breren.icon_theme_switcher.AppEntry")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                .setFlags(flags or Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         finish()
     }

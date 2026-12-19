@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/20 00:38:17.484609
++ Revised: 	2026/12/20 00:51:50.661961
 -->
 
 # Changelog
@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Explore's pictures are sharp on a phone, and its cards are taller, so posters and covers are no longer cut at the sides
 
 ### Fixed
+- Android: Renar stays in the recent apps after another app is opened
 - Closing the barcode camera without scanning leaves Explore as it was; it used to leave the ISBN field open with "That's not a book barcode"
 - Explore shows a book's cover whole, whatever its shape, and asks for the large one instead of a 40-pixel picture blown up
 - A camera that can't start goes back to the ISBN field with why, instead of leaving a black screen

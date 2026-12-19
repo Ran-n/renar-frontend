@@ -2,10 +2,10 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/24 10:11:55.626512
-Revised: 2026/11/24 10:11:55.626512
+Revised: 2026/12/20 00:51:50.573824
 
 The launcher icons of flutter_packages/icon_theme_switcher: swapping them
-must never close the app.
+must never close the app, nor keep it out of the recent apps.
 """
 
 import re
@@ -61,3 +61,16 @@ def test_the_launch_step_is_never_seen():
     assert activity.get(f"{_NS}theme") == "@android:style/Theme.NoDisplay"
     assert activity.get(f"{_NS}excludeFromRecents") == "true"
     assert activity.get(f"{_NS}exported") == "false"
+
+
+def test_the_app_is_not_opened_with_the_launch_steps_mark_to_stay_out_of_the_recent_apps():
+    """Android puts the mark on the launch step's own intent, which the app is opened with a copy of."""
+    launch = (_KOTLIN / "IconLaunchActivity.kt").read_text(encoding="utf-8")
+    assert "val flags = intent.flags and Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS.inv()" in launch
+    assert ".setFlags(flags or Intent.FLAG_ACTIVITY_NEW_TASK)" in launch
+    assert "addFlags" not in launch  # would keep the mark
+
+
+def test_only_the_launch_step_stays_out_of_the_recent_apps():
+    hidden = [e.get(f"{_NS}name") for e in _application() if e.get(f"{_NS}excludeFromRecents") == "true"]
+    assert hidden == [f"{_PACKAGE}IconLaunchActivity"]

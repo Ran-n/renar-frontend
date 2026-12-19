@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:24:17.533644
-Revised: 2026/12/07 16:22:45.572662
+Revised: 2026/12/16 01:29:13.717000
 
 E2E coverage for the four Stats drill-down pages (Activity, Most watched
 shows, Ratings, Genres), driving the real Flet web renderer with Playwright
@@ -135,8 +135,10 @@ def test_activity_drilldown_renders_streak_bar(page, live_web, live_backend, api
     page.wait_for_timeout(2000)
 
     # One row per weekday, Mon at y=403, 20 px apart: the bar is on today's row
-    # (the seeded episodes were watched today), not a fixed weekday's.
-    row_y = 403 + 20 * datetime.date.today().weekday()
+    # (the seeded episodes were watched today), not a fixed weekday's. The web app
+    # sends no clock (ApiClient.sends_clock), so the server counts days in UTC:
+    # between local and UTC midnight, the PC's "today" is the wrong row.
+    row_y = 403 + 20 * datetime.datetime.now(datetime.UTC).weekday()
     assert _pixel(page, 170, row_y) == AMBER_PRIMARY, "expected a filled amber bar for today's watch activity"
 
 

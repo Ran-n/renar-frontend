@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/14 19:27:32.761588
++ Revised: 	2026/12/16 01:29:51.238428
 -->
 
 # Backlog
@@ -14,9 +14,9 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **20** | **59** |
+| **20** | **60** |
 
-Next backlog number: 68
+Next backlog number: 69
 
 ## Index
 
@@ -79,6 +79,7 @@ Next backlog number: 68
 - [B64. Move to Flet 1.1.4](#b64-move-to-flet-114)
 - [B65. Wait for the screen, not the clock, in the pixel UI tests](#b65-wait-for-the-screen-not-the-clock-in-the-pixel-ui-tests)
 - [B67. Bring the updater, signing, tooling and shared view helpers within the clean-code limits](#b67-bring-the-updater-signing-tooling-and-shared-view-helpers-within-the-clean-code-limits)
+- [B68. Send the browser's UTC offset from the web app](#b68-send-the-browsers-utc-offset-from-the-web-app)
 
 ## Using the backlog
 
@@ -1268,3 +1269,19 @@ alone): a TMDB search not back yet, a file chooser opened late, a sign-out still
 - `grep -rn "BACKLOG B67" src tests branding-tools flutter_packages` lists what's left. The updater and signature code is security-relevant:
   its tests (`test_app_update*.py`, `test_update_signature.py`, `test_ed25519.py`) must stay green, and a fourth
   positional parameter made keyword-only needs every caller checked, including `page.run_thread`/`Thread(args=…)`.
+
+## B68. Send the browser's UTC offset from the web app
+
+**Added:** 2026-12-16
+**Why:** the web app sends no clock (`ApiClient.sends_clock` is off in `api_client.py`, because the web app runs in a
+server process whose clock isn't the visitor's), so the backend counts Stats days, the Activity drill-down and the
+diary in UTC for web users. A visitor east of UTC who watches something between local midnight and UTC midnight sees
+it on the previous day; the native apps send `X-UTC-Offset` and are right. Found on 2026-12-16 when
+`tests/integration/test_e2e_stats.py::test_activity_drilldown_renders_streak_bar` failed just after local midnight
+(the test now expects the UTC day, which is what the web app shows today).
+**Goal:** a web visitor's days follow their own clock, as on the phone.
+
+### Notes
+- The browser knows its offset (`new Date().getTimezoneOffset()`); Flet's page may expose it, or a small client
+  hook can send it once per session. The backend already takes `X-UTC-Offset` and `utc_offset` (stats).
+- Once done, revert the UTC expectation in `test_activity_drilldown_renders_streak_bar` to the local day.

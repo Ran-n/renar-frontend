@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/16 01:28:20.710171
++ Revised: 	2026/12/19 22:43:16.997772
 -->
 
 # Changelog
@@ -11,6 +11,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Fixed
+- The Stats browser test expects the UTC day, the one the web app shows, so it no longer fails between local and UTC midnight
 
 ## [0.28.0] - 2026-12-16
 

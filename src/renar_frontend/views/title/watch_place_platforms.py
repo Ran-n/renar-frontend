@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/20 17:57:06.897153
-Revised: 2026/12/20 22:41:28.277839
+Revised: 2026/12/20 22:50:58.143422
 
 The platforms of the place picker (item 53): a search field over a grid that shows the ones used before on this
 device first, then the server's order (those offered in the device's country first), then the ones that are no
@@ -28,7 +28,7 @@ from views.title.watch_place_marks import (
     session_providers,
 )
 from views.title.watch_place_prefs import load_remembered
-from views.title.watch_place_tiles import LOGO, Choice, heading, platform_grid
+from views.title.watch_place_tiles import LOGO, Choice, heading, mark_tiles, platform_grid
 
 _log = logging.getLogger(__name__)
 
@@ -99,6 +99,13 @@ class PlatformChoices:
         if len(listed) > self._limit:
             shown.append(ft.TextButton(_("Show more"), on_click=self._show_more))
         self.results.controls = [*shown, self._grid(sorted(own, key=_own_rank))] if own else shown
+
+    def mark(self, chosen: int | None) -> None:
+        """Mark `chosen` in the tiles already drawn, without drawing new ones; the caller updates the page."""
+        self._chosen = chosen
+        for grid in self.results.controls:
+            if isinstance(grid, ft.ResponsiveRow):
+                mark_tiles(grid.controls, ("platform", chosen))
 
     def _grid(self, services: list[dict]) -> ft.ResponsiveRow:
         _ = tr(self._page)

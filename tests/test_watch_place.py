@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:49:16.342937
-Revised: 2026/12/20 17:57:09.721050
+Revised: 2026/12/20 22:52:09.721248
 
 Unit tests for views/title/watch_place.py and watch_place_platforms.py (item 53):
 the chip's look, the screens and platforms opening in the page, both set one
@@ -244,6 +244,16 @@ class TestSaving:
         before = list(tiles(chip))
         tap(chip, "platform", 1_000_004)
         assert list(tiles(chip)) == before
+
+    def test_a_tap_restyles_the_same_tiles_instead_of_drawing_new_ones(self):
+        """Regression: on a phone, a platform tapped right after a screen was lost, the tiles being drawn anew."""
+        _page, chip, _save = opened()
+        before = tiles(chip)
+        tap(chip, "screen", "tv")
+        tap(chip, "platform", 8)
+        after = tiles(chip)
+        assert all(after[key] is each for key, each in before.items())
+        assert chosen(chip) == [("screen", "tv"), ("platform", 8)]
 
     def test_a_chosen_one_tapped_again_clears_only_itself(self):
         _page, chip, save = opened(WatchPlaceKey("tv", 8))

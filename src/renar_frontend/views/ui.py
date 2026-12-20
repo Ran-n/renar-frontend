@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 09:24:59.333627
-Revised: 2026/12/20 00:34:11.718983
+Revised: 2026/12/20 22:52:29.077719
 
 Small UI helpers shared across views: snackbars, loading placeholders,
 and poster images with an icon fallback.
@@ -1394,7 +1394,9 @@ def backdrop_banner(
         stack_controls = [
             ft.Container(
                 bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                alignment=ft.Alignment.CENTER,
+                # at the top: the poster and a name of up to four lines rise from the bottom over the middle
+                alignment=ft.Alignment.TOP_CENTER,
+                padding=ft.Padding.only(top=20),
                 content=ft.Icon(ft.Icons.MOVIE_OUTLINED, size=40, color=ft.Colors.ON_SURFACE_VARIANT),
                 top=0,
                 left=0,

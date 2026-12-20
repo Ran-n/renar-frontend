@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/20 17:57:06.984901
-Revised: 2026/12/20 17:57:06.984901
+Revised: 2026/12/20 22:50:58.178076
 
 How the place picker's choices look (item 53): a tile is a mark over its name, in equal columns so the rows line up
 and the width is used at any size; the chosen one is filled and outlined.
@@ -31,7 +31,7 @@ class Choice:
 
 def tile(choice: Choice, on_pick: Callable[[tuple[str, str | int]], None], *, lines: int) -> ft.Container:
     """`lines` is how many the name may take; a longer one is cut there and whole in the tooltip."""
-    return ft.Container(
+    made = ft.Container(
         content=ft.Column(
             [
                 choice.mark,
@@ -41,8 +41,6 @@ def tile(choice: Choice, on_pick: Callable[[tuple[str, str | int]], None], *, li
                     max_lines=lines,
                     overflow=ft.TextOverflow.ELLIPSIS,
                     text_align=ft.TextAlign.CENTER,
-                    weight=ft.FontWeight.W_600 if choice.chosen else None,
-                    color=ft.Colors.ON_PRIMARY_CONTAINER if choice.chosen else ft.Colors.ON_SURFACE,
                 ),
             ],
             spacing=4,
@@ -55,11 +53,27 @@ def tile(choice: Choice, on_pick: Callable[[tuple[str, str | int]], None], *, li
         ink=True,
         alignment=ft.Alignment.TOP_CENTER,
         border_radius=12,
-        bgcolor=ft.Colors.PRIMARY_CONTAINER if choice.chosen else None,
-        # always there, so choosing a tile never moves the others
-        border=ft.Border.all(1.5, ft.Colors.PRIMARY if choice.chosen else ft.Colors.TRANSPARENT),
         padding=ft.Padding.symmetric(horizontal=2, vertical=6),
     )
+    mark_chosen(made, choice.chosen)
+    return made
+
+
+def mark_chosen(made: ft.Container, chosen: bool) -> None:
+    """Show a tile as chosen or not, in place: a tap goes on reaching the same tiles, where new ones in their
+    stead would drop a tap made while they were being drawn."""
+    name = made.content.controls[1]
+    name.weight = ft.FontWeight.W_600 if chosen else None
+    name.color = ft.Colors.ON_PRIMARY_CONTAINER if chosen else ft.Colors.ON_SURFACE
+    made.bgcolor = ft.Colors.PRIMARY_CONTAINER if chosen else None
+    # always there, so choosing a tile never moves the others
+    made.border = ft.Border.all(1.5, ft.Colors.PRIMARY if chosen else ft.Colors.TRANSPARENT)
+
+
+def mark_tiles(tiles: list[ft.Control], key: tuple[str, str | int | None]) -> None:
+    """Mark the tile standing for `key` chosen and every other one not."""
+    for each in tiles:
+        mark_chosen(each, each.data == key)
 
 
 def screen_row(choices: list[Choice], on_pick: Callable) -> ft.Row:

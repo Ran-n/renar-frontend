@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:45:13.678931
-Revised: 2026/12/20 21:42:17.494396
+Revised: 2026/12/20 22:50:58.111512
 
 Where something was watched (renar-backend item 66), chosen in the page.
 
@@ -33,7 +33,7 @@ from views.title.watch_place_marks import (
 )
 from views.title.watch_place_platforms import PlatformChoices
 from views.title.watch_place_prefs import remember
-from views.title.watch_place_tiles import SCREEN_ICON, Choice, heading, screen_row
+from views.title.watch_place_tiles import SCREEN_ICON, Choice, heading, mark_tiles, screen_row
 from views.ui import make_notifier, run_action
 
 _PANEL_WIDTH = 520
@@ -113,6 +113,13 @@ class WatchPlaceChip:
         self.platforms.draw(self._where.provider_id)
         self._page.update()
 
+    def _mark(self) -> None:
+        """After a tap or a failed save: the same tiles, restyled, so a tap made meanwhile still reaches its tile."""
+        self._draw_chip()
+        mark_tiles(self._screens.content.controls, ("screen", self._where.screen))
+        self.platforms.mark(self._where.provider_id)
+        self._page.update()
+
     def toggle(self, e=None) -> None:
         self.panel.visible = not self.panel.visible
         self._page.update()
@@ -134,7 +141,7 @@ class WatchPlaceChip:
             start = not self._saving
             self._saving = True
             sent = self._where
-        self._redraw()
+        self._mark()
         if start:
             self._send(sent)
 
@@ -148,7 +155,7 @@ class WatchPlaceChip:
             with self._state:
                 self._saving = False
                 self._where = self._stored  # the taps made meanwhile were never sent: all of them go
-            self._redraw()
+            self._mark()
             if self._page.route == route:  # once the reader has left the screen: no toast over another one
                 self._say_failed(message if message == unreachable else None)
 

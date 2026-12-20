@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 17:20:26.623708
-Revised: 2026/12/11 18:26:14.827045
+Revised: 2026/12/20 14:41:47.982462
 
 E2E coverage for Premium's custom poster/backdrop/episode-still pickers
 (views/title/image_pickers.py's `open_poster_picker`/`open_backdrop_picker`/
@@ -60,6 +60,8 @@ import uuid
 
 import httpx
 import pytest
+
+from .fake_catalog import FIRST_RESULT_ADD
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
@@ -128,7 +130,7 @@ def _add_film_and_open_title(page, live_backend, username, *, title: str):
     page.mouse.click(400, 86)  # search field
     page.keyboard.type(title)
     page.wait_for_timeout(2000)
-    page.mouse.click(138, 508)  # add first result
+    page.mouse.click(*FIRST_RESULT_ADD)  # add first result
     page.wait_for_timeout(2000)
 
     login_r = httpx.post(f"{live_backend}/auth/login", data={"username": username, "password": _PASSWORD}, timeout=10)
@@ -235,7 +237,7 @@ def _add_series_and_open(page, live_backend, username):
     page.mouse.click(400, 86)  # search field
     page.keyboard.type("Larkhollow")
     page.wait_for_timeout(3000)
-    page.mouse.click(138, 508)  # add first result
+    page.mouse.click(*FIRST_RESULT_ADD)  # add first result
     page.wait_for_timeout(2000)
 
     login_r = httpx.post(f"{live_backend}/auth/login", data={"username": username, "password": _PASSWORD}, timeout=10)

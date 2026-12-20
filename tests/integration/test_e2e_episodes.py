@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/03 00:00:00.000000
-Revised: 2026/12/11 18:26:15.205338
+Revised: 2026/12/20 14:41:47.917108
 
 E2E coverage for episode-level tracking and rewatch, driving the real Flet
 web renderer with Playwright the same way test_e2e_journey.py does
@@ -68,7 +68,7 @@ from api_client import ApiClient
 from api_params import DiaryQuery, EpisodeKey
 
 from .conftest import register_and_login
-from .fake_catalog import FAKE_SERIES_QUERY, FAKE_SERIES_TITLE, catalog_title_id
+from .fake_catalog import FAKE_SERIES_QUERY, FAKE_SERIES_TITLE, FIRST_RESULT_ADD, catalog_title_id
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
@@ -146,9 +146,7 @@ def _add_first_search_result(page):
     page.wait_for_timeout(3000)  # catalog search round-trip
 
     # Add the first result — the fixed series "Larkhollow (fixture series)".
-    # Coordinate (138,508) is the add (+) icon-button in the bottom-left of the
-    # first result card; same x position as the journey test's "Heat" add button.
-    page.mouse.click(138, 508)
+    page.mouse.click(*FIRST_RESULT_ADD)
     page.wait_for_timeout(2000)
 
 

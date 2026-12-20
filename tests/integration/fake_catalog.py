@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/11 18:10:00.000000
-Revised: 2026/12/11 20:06:24.571814
+Revised: 2026/12/20 14:41:47.885118
 
 Helpers for the fixed catalog of renar-backend's fake TMDB (_test_tmdb.py, _test_tmdb_series.py), which the rendered
 and end-to-end tests use through `live_backend_fake_catalog`. Nothing here reads a real key or calls a third party.
@@ -18,6 +18,10 @@ from api_client import ApiClient
 # The fixed series of the fake catalog: the text Explore finds it by, and its full title.
 FAKE_SERIES_QUERY = "Larkhollow"
 FAKE_SERIES_TITLE = "Larkhollow (fixture series)"
+
+# The add (+) button of the first card in Explore, at the 1280x800 viewport: it moves with the grid's cell ratio
+# (explore_view.py), so every test that adds from Explore clicks this one.
+FIRST_RESULT_ADD = (138, 545)
 
 
 def catalog_title_id(client: ApiClient, query: str, kind: str) -> int:

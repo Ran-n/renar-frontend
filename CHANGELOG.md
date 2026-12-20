@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/20 13:13:33.156732
++ Revised: 	2026/12/20 14:52:00.630961
 -->
 
 # Changelog
@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Explore shows a book's cover whole, whatever its shape, and asks for the large one instead of a 40-pixel picture blown up
 - A camera that can't start goes back to the ISBN field with why, instead of leaving a black screen
 - The ISBN panel has one close button on a phone, inside the field, instead of a second scan button, and leaves with the Books tab
+- The browser tests that add a title from Explore click its add button where the taller cards put it
 - The Stats browser test expects the UTC day, the one the web app shows, so it no longer fails between local and UTC midnight
 
 ## [0.28.0] - 2026-12-16

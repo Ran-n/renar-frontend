@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 20:15:32.333588
-Revised: 2026/12/16 00:10:16.481240
+Revised: 2026/12/20 14:41:47.949967
 
 Full user-journey E2E test: register -> log in -> search Explore -> add a
 title -> rate it -> sign out -> log back in, driving the real Flet web
@@ -26,6 +26,8 @@ import time
 
 import httpx
 import pytest
+
+from .fake_catalog import FIRST_RESULT_ADD
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
@@ -161,7 +163,7 @@ def _add_film_from_explore(page, live_backend, headers):
     page.mouse.click(400, 86)  # search field
     page.keyboard.type(FILM_QUERY)
     page.wait_for_timeout(3000)
-    page.mouse.click(138, 508)  # add button on the first result (the fixed film)
+    page.mouse.click(*FIRST_RESULT_ADD)  # add button on the first result (the fixed film)
 
     entries = _wait_for_library(live_backend, headers)
     assert len(entries) == 1, "the Explore add button didn't create exactly one library entry"

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/20 23:04:19.482377
++ Revised: 	2026/12/20 23:11:36.971126
 -->
 
 # Changelog
@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - While the catalog is down the platform list is asked again at the next opening, instead of staying short for the whole session (needs the server update)
 - Long names are no longer cut on a title's banner and top bar, nor drawn over the empty banner's film icon, which now sits at its top
 - A platform tapped right after a screen is no longer lost on a phone: a tap restyles the tiles instead of drawing new ones
+- A watch's chip names its platform as soon as the title opens, instead of "Streaming" until the choices were opened
 - Explore shows TMDB's grade again for titles nobody on Renar has rated (needs the server update)
 - Android: Renar stays in the recent apps after another app is opened
 - Android: the bar at the bottom of the screen takes the theme's color instead of staying black, and the clock and battery are readable over the barcode camera in a light theme

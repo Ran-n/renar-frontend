@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:49:16.342937
-Revised: 2026/12/20 22:52:09.721248
+Revised: 2026/12/20 23:11:36.696967
 
 Unit tests for views/title/watch_place.py and watch_place_platforms.py (item 53):
 the chip's look, the screens and platforms opening in the page, both set one
@@ -149,11 +149,20 @@ class TestChip:
         assert chip.chip.content.controls[2].icon == ft.Icons.TV
         assert chip.chip.tooltip == "Where you watched it: Netflix · TV"
 
-    def test_opening_names_a_platform_not_known_before(self):
+    def test_a_platform_not_known_yet_is_named_without_opening(self):
+        """Regression: after a restart the chip said "Streaming" until the choices were opened."""
         _page, chip, _save = build(WatchPlaceKey(None, 8))
-        assert chip_label(chip) == "Streaming"
-        chip.toggle()
         assert chip_label(chip) == "Netflix"
+
+    def test_while_the_platforms_can_t_be_had_the_chip_says_streaming(self, caplog):
+        _page, chip, _save = build(WatchPlaceKey(None, 8), api=make_api(httpx.ConnectError("down")))
+        assert chip_label(chip) == "Streaming"
+        assert "could not name the watch's platform" in caplog.text
+
+    def test_a_chip_without_a_platform_fetches_nothing(self):
+        api = make_api()
+        build(WatchPlaceKey("tv"), api=api)
+        api.streaming_providers.assert_not_called()
 
     def test_in_the_user_s_language(self):
         _page, chip, _save = build(WatchPlaceKey("cinema"), lang="es")

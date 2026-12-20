@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:45:13.678931
-Revised: 2026/12/20 22:50:58.111512
+Revised: 2026/12/20 23:11:36.661438
 
 Where something was watched (renar-backend item 66), chosen in the page.
 
@@ -14,13 +14,15 @@ on the TV" is one tap each; tapping a chosen one again clears it. A tap shows at
 once and is saved behind it, and the choices stay open for the next one.
 """
 
+import asyncio
+import logging
 import threading
 from collections.abc import Callable
 from dataclasses import replace
 
 import flet as ft
 
-from api_client import ApiClient
+from api_client import ApiClient, log_api_failure
 from api_params import WatchPlaceKey
 from i18n import tr
 from views.title.watch_place_marks import (
@@ -30,12 +32,14 @@ from views.title.watch_place_marks import (
     place_name,
     platform_name,
     screen_name,
+    session_providers,
 )
 from views.title.watch_place_platforms import PlatformChoices
 from views.title.watch_place_prefs import remember
 from views.title.watch_place_tiles import SCREEN_ICON, Choice, heading, mark_tiles, screen_row
 from views.ui import make_notifier, run_action
 
+_log = logging.getLogger(__name__)
 _PANEL_WIDTH = 520
 
 
@@ -64,6 +68,21 @@ class WatchPlaceChip:
         self.panel = self._panel()
         self._draw_chip()
         self._draw_screens()
+        if where.provider_id is not None and known_providers(api) is None:
+            page.run_task(self._name_platform)  # the chip says "Streaming" until the names are had
+
+    async def _name_platform(self) -> None:
+        """Fetch the platforms off the UI loop, then name the chip's one. A failure leaves "Streaming": the place
+        is still right, only its name waits for the next opening."""
+        try:
+            services = await asyncio.to_thread(session_providers, self._api)
+        except Exception:
+            log_api_failure(_log, "could not name the watch's platform")
+            return
+        if self.platforms.services is None:  # a short list (the catalog down) is not kept by the session: keep it here
+            self.platforms.services = services
+        self._draw_chip()
+        self._page.update()
 
     def _panel(self) -> ft.Container:
         return ft.Container(

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/03 00:00:00.000000
-Revised: 2026/12/20 14:41:47.917108
+Revised: 2026/12/20 17:57:09.092763
 
 E2E coverage for episode-level tracking and rewatch, driving the real Flet
 web renderer with Playwright the same way test_e2e_journey.py does
@@ -393,8 +393,8 @@ def test_a_service_set_on_an_episode_carries_to_the_next_one_marked_and_clears( 
         page.mouse.click(60, 620)  # the first service
         page.wait_for_timeout(4000)
         client.set_episode(EpisodeKey(show["id"], 1, 2))
-        places = {w["episode"]: (w["place"], w["provider_id"]) for w in client.list_episodes(show["id"])["watched"]}
-        service = ("streaming", first_service["id"])
+        places = {w["episode"]: (w["screen"], w["provider_id"]) for w in client.list_episodes(show["id"])["watched"]}
+        service = (None, first_service["id"])
         assert places == {1: service, 2: service}, f"the API has {places!r}"
         assert _logo_drawn(page), "the chip shows the fallback icon, not the service's logo"
 
@@ -402,7 +402,7 @@ def test_a_service_set_on_an_episode_carries_to_the_next_one_marked_and_clears( 
         page.wait_for_timeout(4000)
         page.mouse.click(60, 620)  # the chosen one again (remembered, so still first): cleared
         page.wait_for_timeout(4000)
-        places = {w["episode"]: (w["place"], w["provider_id"]) for w in client.list_episodes(show["id"])["watched"]}
+        places = {w["episode"]: (w["screen"], w["provider_id"]) for w in client.list_episodes(show["id"])["watched"]}
         assert places == {1: (None, None), 2: service}, f"the API has {places!r}"
     finally:
         client.logout()

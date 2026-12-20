@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/12/15 19:00:59.485263
+Revised: 2026/12/20 17:57:07.328425
 
 HTTP client for the Renar backend API.
 """
@@ -504,6 +504,8 @@ class ApiClient(CatalogApiMixin):
     # Whether requests carry this device's clock (X-UTC-Offset, the stats' utc_offset). Off in the web app: it runs
     # in a server process, whose clock isn't the visitor's. main.py sets it.
     sends_clock: bool = False
+    # The device's countries (device_region.py), read once at start: the platforms offered there are listed first.
+    countries: tuple[str, ...] = ()
 
     def __init__(self, base_url: str = DEFAULT_BASE_URL, sends_clock: bool = False):
         self.base_url = base_url.rstrip("/")
@@ -1200,9 +1202,10 @@ class ApiClient(CatalogApiMixin):
         return self._request("PATCH", f"/media/{item_id}/rewatch-events/{event_id}/date", json=_moment_fields(moment))
 
     def streaming_providers(self) -> list[dict]:
-        """GET /streaming/providers: the streaming services a watch place can
-        name, `[{id, name, logo_url}]` in the order the backend lists them (item 66)."""
-        return self._request("GET", "/streaming/providers")
+        """GET /streaming/providers: the platforms a watch can name, `[{id, name, logo_url, own}]`, the ones offered
+        in this device's countries first (item 66). `own` marks what is no streaming service: a disc, Jellyfin…"""
+        params = {"country": list(self.countries)} if self.countries else None
+        return self._request("GET", "/streaming/providers", params=params)
 
     # Size reason: over the limits until BACKLOG B44 splits it.
     @_changes_home
@@ -1212,7 +1215,7 @@ class ApiClient(CatalogApiMixin):
         """PUT /media/{item_id}/watch-place: where an episode's first watch, or
         a film's newest watch (no season and episode), happened. An empty
         `where` clears it. Answers the item's rating summary."""
-        body = {"place": where.place, "provider_id": where.provider_id}
+        body = {"screen": where.screen, "provider_id": where.provider_id}
         if season is not None:
             body |= {"season": season, "episode": episode}
         return self._request("PUT", f"/media/{item_id}/watch-place", json=body)
@@ -1224,7 +1227,7 @@ class ApiClient(CatalogApiMixin):
         return self._request(
             "PUT",
             f"/media/{item_id}/rewatch-events/{event_id}/place",
-            json={"place": where.place, "provider_id": where.provider_id},
+            json={"screen": where.screen, "provider_id": where.provider_id},
         )
 
     def _drop_home_caches(self) -> None:

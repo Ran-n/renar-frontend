@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/20 00:34:11.238534
+Revised: 2026/12/20 17:57:07.471745
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -1333,7 +1333,14 @@ GL = {
     "Other": "Outro",
     "Streaming": "Streaming",
     "Where you watched it": "Onde o viches",
-    "Search services": "Buscar servizos",
+    "Screen": "Pantalla",
+    "Platform": "Plataforma",
+    "Computer": "Ordenador",
+    "Tablet": "Tableta",
+    "Phone": "Móbil",
+    "Pirated": "Pirata",
+    "TV channel": "Canle de TV",
+    "Search platforms": "Buscar plataformas",
     "Could not load the services": "Non se puideron cargar os servizos",
     "Could not save where you watched it — please try again.": "Non se puido gardar onde o viches — inténtao de novo.",
     # error details the server sends (i18n/server_details.py)
@@ -2866,7 +2873,14 @@ PT = {
     "Other": "Outro",
     "Streaming": "Streaming",
     "Where you watched it": "Onde o viu",
-    "Search services": "Procurar serviços",
+    "Screen": "Ecrã",
+    "Platform": "Plataforma",
+    "Computer": "Computador",
+    "Tablet": "Tablet",
+    "Phone": "Telemóvel",
+    "Pirated": "Pirata",
+    "TV channel": "Canal de TV",
+    "Search platforms": "Procurar plataformas",
     "Could not load the services": "Não foi possível carregar os serviços",
     "Could not save where you watched it — please try again.": "Não foi possível guardar onde o viu — tente novamente.",
     # error details the server sends (i18n/server_details.py)
@@ -4412,7 +4426,14 @@ ES = {
     "Other": "Otro",
     "Streaming": "Streaming",
     "Where you watched it": "Dónde lo viste",
-    "Search services": "Buscar servicios",
+    "Screen": "Pantalla",
+    "Platform": "Plataforma",
+    "Computer": "Ordenador",
+    "Tablet": "Tableta",
+    "Phone": "Móvil",
+    "Pirated": "Pirata",
+    "TV channel": "Canal de TV",
+    "Search platforms": "Buscar plataformas",
     "Could not load the services": "No se pudieron cargar los servicios",
     "Could not save where you watched it — please try again.": (
         "No se pudo guardar dónde lo viste — inténtalo de nuevo."
@@ -5939,7 +5960,14 @@ EO = {
     "Other": "Alia",
     "Streaming": "Retfluo",
     "Where you watched it": "Kie vi spektis ĝin",
-    "Search services": "Serĉi servojn",
+    "Screen": "Ekrano",
+    "Platform": "Platformo",
+    "Computer": "Komputilo",
+    "Tablet": "Tabuleto",
+    "Phone": "Telefono",
+    "Pirated": "Pirata",
+    "TV channel": "Televida kanalo",
+    "Search platforms": "Serĉi platformojn",
     "Could not load the services": "Ne eblis ŝargi la servojn",
     "Could not save where you watched it — please try again.": (
         "Ne eblis konservi, kie vi spektis ĝin — bonvolu provi denove."

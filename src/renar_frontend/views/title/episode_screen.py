@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.750972
-Revised: 2026/12/14 03:44:10.067605
+Revised: 2026/12/20 17:57:07.871865
 
 The episode detail screen's state and its build. Holds what is on screen, the watch state of every episode the screen
 knows, and the cached widgets that survive a rebuild. The sections it draws live in episode_header.py, episode_watch.py
@@ -18,6 +18,7 @@ from branding.text_colors import text_error
 from branding.themes import DEFAULT_EPISODE_LABEL_STYLE, format_episode_label, themed_view
 from i18n import tr
 from views.title import episode_nav
+from views.title.bar_title import bar_title, set_bar_title
 from views.title.comments_widget import build_comments
 from views.title.episode_gaps import on_episode_route
 from views.title.episode_header import header_controls, section_label
@@ -52,7 +53,7 @@ class EpisodeScreen:
             "busy": False,
         }
         self.body = ft.Column(scroll=ft.ScrollMode.AUTO, expand=True, spacing=18)
-        self.title_text = ft.Text(_("Episode"))
+        self.title_text = bar_title(_("Episode"))
         self.share_button = ft.IconButton(ft.Icons.SHARE_OUTLINED, tooltip=_("Share"))
         # Reused across builds of the same episode: rebuilding the comments widget would refetch the thread and discard
         # a half-typed draft; the guest cast never changes after load. load() clears these on a move to another episode.
@@ -149,7 +150,7 @@ class EpisodeScreen:
             self.page.update()
             return
         label = format_episode_label(self.state["episode_style"], self.season, self.episode, self.page)
-        self.title_text.value = f"{self.show.title} · {label}"
+        set_bar_title(self.title_text, f"{self.show.title} · {label}")
         watch = self.state["watch"]
         controls = header_controls(self, here, ep)
         comments = self._comments_widget(ep)

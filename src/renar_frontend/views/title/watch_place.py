@@ -2,231 +2,184 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:45:13.678931
-Revised: 2026/12/14 01:22:57.738400
+Revised: 2026/12/20 17:57:08.404869
 
 Where something was watched (renar-backend item 66), chosen in the page.
 
-Beside a watch's date (item 52) a chip shows the place: the streaming
-service's logo and name, or an icon and "Cinema", "TV", "Disc", "File",
-"Other"; "Where?" when not said. Tapping it opens the choices under the line,
-in the page (no dialog): the five places, then the services, the ones used
-before on this device first and the rest in the server's order, with a search
-field. Tapping the chosen one again clears it. The services are fetched once
-per session; when they can't be, the five places still work.
+Beside a watch's date (item 52) a chip shows the place: the platform's logo and
+name and the icon of the screen, either alone, or "Where?" when neither is said.
+Tapping it opens the choices under the line, in the page (no dialog). What it was
+seen on and the platform it came from are two separate choices, so "Prime Video,
+on the TV" is one tap each; tapping a chosen one again clears it. A tap shows at
+once and is saved behind it, and the choices stay open for the next one.
 """
 
-import asyncio
-import logging
 from collections.abc import Callable
+from dataclasses import replace
 
 import flet as ft
 
-from api_client import ApiClient, log_api_failure
+from api_client import ApiClient
 from api_params import WatchPlaceKey
 from i18n import tr
-from views.load_failure import failure_with_retry
 from views.title.watch_place_marks import (
-    MAX_SERVICES_SHOWN,
-    PLACES,
-    STREAMING_ICON,
+    SCREENS,
     known_providers,
-    logo_tile,
-    ordered_services,
-    place_mark,
+    place_marks,
     place_name,
-    session_providers,
+    platform_name,
+    screen_name,
 )
-from views.title.watch_place_prefs import load_remembered, remember
+from views.title.watch_place_platforms import PlatformChoices
+from views.title.watch_place_prefs import remember
+from views.title.watch_place_tiles import SCREEN_ICON, Choice, heading, screen_row
 from views.ui import make_notifier, run_action
 
-_log = logging.getLogger(__name__)
-
-_SAVING_OPACITY = 0.4
+_PANEL_WIDTH = 520
 
 
 class WatchPlaceChip:
     """The chip (`chip`) and the choices it opens (`panel`, placed under the
-    line). `save(where)` runs off the UI loop and sends the new place;
-    `on_saved` then repaints the page."""
+    line). `save(where)` runs off the UI loop: it sends the new place and lets
+    the page read it back, without a repaint, which would close the choices."""
 
-    # Size reason: over the limits until BACKLOG B36 splits it.
-    def __init__(
-        self,
-        page: ft.Page,
-        api: ApiClient,
-        where: WatchPlaceKey,
-        save: Callable[[WatchPlaceKey], object],
-        on_saved: Callable[[], None],
-    ):
-        _ = tr(page)
+    def __init__(self, page: ft.Page, api: ApiClient, where: WatchPlaceKey, *, save: Callable[[WatchPlaceKey], object]):
         self._page = page
         self._api = api
-        self._where = where
+        self._where = where  # as shown: the last tap, saved or on its way
+        self._stored = where  # as the server has it
         self._save = save
-        self._on_saved = on_saved
         self._saving = False
-        self._remembered: list[int] = []
-        self._search = ft.TextField(
-            hint_text=_("Search services"), dense=True, prefix_icon=ft.Icons.SEARCH, on_change=self._filter
-        )
-        # fixed-size chips, nothing expands: safe to wrap
-        self._services = ft.Row(wrap=True, spacing=6, run_spacing=6)
-        self.panel = ft.Container(
-            content=ft.Column([self._places_row(), self._search, self._services], spacing=8, tight=True),
-            visible=False,
-            padding=ft.Padding.only(top=4),
-        )
-        self.chip = self._chip()
-
-    def _chip(self) -> ft.Container:
-        _ = tr(self._page)
-        return ft.Container(
-            content=ft.Row(
-                [
-                    place_mark(self._api, self._where, known_providers(self._api)),
-                    ft.Text(
-                        place_name(self._where, known_providers(self._api), _),
-                        size=13,
-                        max_lines=1,
-                        overflow=ft.TextOverflow.ELLIPSIS,
-                    ),
-                ],
-                spacing=6,
-                tight=True,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
-            tooltip=_("Where you watched it"),
+        self._screens = ft.Container()
+        self.platforms = PlatformChoices(page, api, self.pick)
+        self.chip = ft.Container(
             on_click=self.toggle,
             ink=True,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             border_radius=16,
             padding=ft.Padding.symmetric(horizontal=10, vertical=4),
         )
+        self.panel = self._panel()
+        self._draw_chip()
+        self._draw_screens()
 
-    def _places_row(self) -> ft.Row:
-        _ = tr(self._page)
-        chips = [
-            self._choice(WatchPlaceKey(place), ft.Icon(icon, size=18), _(label))
-            for place, (icon, label) in PLACES.items()
-        ]
-        # fixed-size chips, nothing expands: safe to wrap
-        return ft.Row(chips, wrap=True, spacing=6, run_spacing=6)
-
-    def _choice(self, where: WatchPlaceKey, mark: ft.Control, label: str) -> ft.Container:
-        chosen = where == self._where
+    def _panel(self) -> ft.Container:
         return ft.Container(
-            content=ft.Row([mark, ft.Text(label, size=13)], spacing=6, tight=True),
-            bgcolor=ft.Colors.PRIMARY_CONTAINER if chosen else None,
-            border=ft.Border.all(1, ft.Colors.PRIMARY if chosen else ft.Colors.OUTLINE_VARIANT),
+            content=ft.Column(
+                [
+                    heading(tr(self._page)("Screen")),
+                    self._screens,
+                    self.platforms.search_row,
+                    self.platforms.results,
+                ],
+                spacing=8,
+                tight=True,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            ),
+            visible=False,
+            width=_PANEL_WIDTH,  # on a phone the page is narrower and wins
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             border_radius=16,
-            padding=ft.Padding.symmetric(horizontal=10, vertical=6),
-            on_click=lambda e: self.choose(where),
-            data=where,
+            padding=12,
         )
 
-    # ---------- opening and the services ----------
+    def _draw_chip(self) -> None:
+        _ = tr(self._page)
+        known = known_providers(self._api)
+        mark, *screen = place_marks(self._api, self._where, known)
+        label = platform_name(self._where, known, _) or screen_name(self._where, _) or _("Where?")
+        name = ft.Text(label, size=13, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, expand=True, expand_loose=True)
+        self.chip.content = ft.Row(
+            [mark, name, *screen], spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER
+        )
+        said = [place_name(self._where, known, _)] if self._where != WatchPlaceKey() else []
+        self.chip.tooltip = ": ".join([_("Where you watched it"), *said])
+
+    def _draw_screens(self) -> None:
+        _ = tr(self._page)
+        self._screens.content = screen_row(
+            [
+                Choice(("screen", key), ft.Icon(icon, size=SCREEN_ICON), _(label), key == self._where.screen)
+                for key, (icon, label) in SCREENS.items()
+            ],
+            self.pick,
+        )
+
+    def _redraw(self) -> None:
+        self._draw_chip()
+        self._draw_screens()
+        self.platforms.draw(self._where.provider_id)
+        self._page.update()
 
     def toggle(self, e=None) -> None:
-        if self._saving:
-            return
         self.panel.visible = not self.panel.visible
         self._page.update()
         if self.panel.visible:
-            self._page.run_task(self._load_services)
+            self._page.run_task(self._open_platforms)
 
-    async def _load_services(self) -> None:
-        self._remembered = await load_remembered(self._api)
-        if known_providers(self._api) is None:
-            self._show_status(None)
-            try:
-                await asyncio.to_thread(session_providers, self._api)
-            except Exception:
-                log_api_failure(_log, "could not load the streaming services")
-                self._show_status(tr(self._page)("Could not load the services"))
-                return
-        self._render_services()
-
-    def retry(self, e=None) -> None:
-        self._show_status(None)
-        self._page.run_task(self._load_services)
-
-    def _show_status(self, message: str | None) -> None:
-        """A spinner while the services load (None), or a failure with "Try again"."""
-        if message is None:
-            self._services.controls = [ft.ProgressRing(width=18, height=18, stroke_width=2)]
-        else:
-            self._services.controls = [failure_with_retry(self._page, message, self.retry)]
-        self._page.update()
-
-    def _render_services(self) -> None:
-        services = ordered_services(known_providers(self._api) or [], self._remembered, self._search.value or "")
-        self._services.controls = [
-            self._choice(WatchPlaceKey("streaming", p["id"]), self._service_mark(p), p["name"])
-            for p in services[:MAX_SERVICES_SHOWN]
-        ]
-        self._page.update()
-
-    def _service_mark(self, service: dict) -> ft.Control:
-        if service.get("logo_url"):
-            return logo_tile(self._api, service["logo_url"], 20)
-        return ft.Icon(STREAMING_ICON, size=18)
-
-    def _filter(self, e=None) -> None:
-        if known_providers(self._api) is not None:
-            self._render_services()
+    async def _open_platforms(self) -> None:
+        if await self.platforms.load(self._where.provider_id):
+            self._redraw()  # the chip too: it can name its platform now
 
     # ---------- saving ----------
 
-    def choose(self, where: WatchPlaceKey) -> None:
-        """Save `where`, or clear the place when it is the one already chosen."""
-        if self._saving:
-            return  # one change at a time: a second tap must not send another
-        new = WatchPlaceKey() if where == self._where else where
-        self._set_saving(True)
-        _ = tr(self._page)
-        unreachable = _("Cannot reach server")
+    def pick(self, key: tuple[str, str | int]) -> None:
+        """Choose a screen or a platform, or clear it when it is the one already chosen. The other one stays."""
+        kind, value = key
+        field = "screen" if kind == "screen" else "provider_id"
+        self._where = replace(self._where, **{field: None if getattr(self._where, field) == value else value})
+        self._redraw()
+        if not self._saving:
+            self._send()
+
+    def _send(self) -> None:
+        """Save what is shown. Taps made meanwhile are sent together when it ends, so the last one always wins."""
+        sent = self._where
+        self._saving = True
+        unreachable = tr(self._page)("Cannot reach server")
         route = self._page.route
 
         def failed(message: str) -> None:
-            self._set_saving(False)
-            if self._page.route != route:
-                return  # the reader has left the screen: no toast over another one
-            text = message if message == unreachable else _("Could not save where you watched it — please try again.")
-            make_notifier(self._page)(text, error=True)
-
-        def succeeded() -> None:
-            self._set_saving(False)
-            if new.provider_id is not None:
-                self._page.run_task(remember, self._api, new.provider_id)
-            self._on_saved()
+            self._saving = False
+            self._where = self._stored
+            self._redraw()
+            if self._page.route == route:  # once the reader has left the screen: no toast over another one
+                self._say_failed(message if message == unreachable else None)
 
         run_action(
             self._page,
             self._api,
-            lambda: self._save(new),
+            lambda: self._save(sent),
             on_error=failed,
             unreachable_msg=unreachable,
-            on_success=succeeded,
+            on_success=lambda: self._saved(sent),
         )
 
-    def _set_saving(self, saving: bool) -> None:
-        """The choices greyed out and deaf to taps while a place is on its way."""
-        self._saving = saving
-        self.panel.disabled = saving
-        self.panel.opacity = _SAVING_OPACITY if saving else 1.0
-        self._page.update()
+    def _saved(self, sent: WatchPlaceKey) -> None:
+        self._saving = False
+        if sent.provider_id is not None and sent.provider_id != self._stored.provider_id:
+            self._page.run_task(remember, self._api, sent.provider_id)
+        self._stored = sent
+        if self._where != sent:
+            self._send()
+
+    def _say_failed(self, message: str | None) -> None:
+        text = message or tr(self._page)("Could not save where you watched it — please try again.")
+        make_notifier(self._page)(text, error=True)
 
 
 def date_and_place(date_line: ft.Control | None, chip: WatchPlaceChip | None) -> list[ft.Control]:
     """The date line with the place chip beside it, and the choices under both.
-    The date gives way (it wraps) so the chip never pushes off a 360 px screen."""
+    Where both don't fit side by side the chip goes whole to the next line."""
     if date_line is None:
         return []
     if chip is None:
         return [date_line]
     row = ft.Row(
-        [ft.Container(content=date_line, expand=True, expand_loose=True), chip.chip],
+        [date_line, chip.chip],
+        wrap=True,
         spacing=8,
+        run_spacing=6,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
-    return [ft.Column([row, chip.panel], spacing=4, tight=True)]
+    return [ft.Column([row, chip.panel], spacing=8, tight=True)]

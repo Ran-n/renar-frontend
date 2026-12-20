@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 01:00:00.000000
-Revised: 2026/12/11 14:14:25.164107
+Revised: 2026/12/20 17:57:07.402587
 
 Parameter objects for the API client's calls that took too many arguments or flags. Each field is one request value;
 the client turns them into the same payloads it always sent.
@@ -156,13 +156,8 @@ class PremiumStyle:
 
 @dataclass(frozen=True)
 class WatchPlaceKey:
-    """Where a watch happened (renar-backend item 66): `place` is "streaming",
-    "cinema", "tv", "disc", "file" or "other", None when not said;
-    `provider_id` names the streaming service, set exactly with "streaming"."""
+    """Where a watch happened (renar-backend item 66), two separate facts, each None when not said: `screen` is what
+    it was seen on ("tv", "computer", "tablet", "phone" or "cinema"), `provider_id` the platform it came from."""
 
-    place: str | None = None
+    screen: str | None = None
     provider_id: int | None = None
-
-    def __post_init__(self) -> None:
-        if (self.place == "streaming") != (self.provider_id is not None):
-            raise ValueError("a streaming place needs a provider_id, and only it has one")

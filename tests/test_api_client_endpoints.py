@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/12/15 18:48:26.850104
+Revised: 2026/12/20 17:57:09.195406
 
 Endpoint-level tests for ApiClient: HTTP method/URL/body, response parsing,
 and ApiError propagation. Complements test_api_client.py which covers the
@@ -1720,32 +1720,40 @@ class TestWatchPlaces:
         mock_req, _ = stub(api, 200, [{"id": 8, "name": "Netflix", "logo_url": None}])
         assert api.streaming_providers() == [{"id": 8, "name": "Netflix", "logo_url": None}]
         assert mock_req.call_args.args[:2] == ("GET", "/streaming/providers")
+        assert mock_req.call_args.kwargs.get("params") is None
+
+    def test_names_the_device_s_countries(self):
+        api = make_client(token="tok")
+        api.countries = ("ES", "US")
+        mock_req, _ = stub(api, 200, [])
+        api.streaming_providers()
+        assert mock_req.call_args.kwargs["params"] == {"country": ["ES", "US"]}
 
     def test_sets_an_episode_s_service(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {"rewatch_count": 0})
-        api.set_watch_place(5, WatchPlaceKey("streaming", 8), season=1, episode=2)
+        api.set_watch_place(5, WatchPlaceKey("tv", 8), season=1, episode=2)
         assert mock_req.call_args.args[:2] == ("PUT", "/media/5/watch-place")
-        assert mock_req.call_args.kwargs["json"] == {"place": "streaming", "provider_id": 8, "season": 1, "episode": 2}
+        assert mock_req.call_args.kwargs["json"] == {"screen": "tv", "provider_id": 8, "season": 1, "episode": 2}
 
     def test_sets_a_film_s_place_without_season_or_episode(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {})
         api.set_watch_place(5, WatchPlaceKey("cinema"))
-        assert mock_req.call_args.kwargs["json"] == {"place": "cinema", "provider_id": None}
+        assert mock_req.call_args.kwargs["json"] == {"screen": "cinema", "provider_id": None}
 
     def test_clears_one_watch_through_s_place(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, {})
         api.set_watch_event_place(5, 99, WatchPlaceKey())
         assert mock_req.call_args.args[:2] == ("PUT", "/media/5/rewatch-events/99/place")
-        assert mock_req.call_args.kwargs["json"] == {"place": None, "provider_id": None}
+        assert mock_req.call_args.kwargs["json"] == {"screen": None, "provider_id": None}
 
     def test_a_refusal_is_an_api_error(self):
         api = make_client(token="tok")
         stub(api, 422, {"detail": "Unknown streaming service"})
         with pytest.raises(ApiError) as info:
-            api.set_watch_place(5, WatchPlaceKey("streaming", 8))
+            api.set_watch_place(5, WatchPlaceKey(None, 8))
         assert info.value.status_code == 422
 
 

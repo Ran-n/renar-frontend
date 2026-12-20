@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/14 00:22:44.925444
-Revised: 2026/12/14 03:22:09.518362
+Revised: 2026/12/20 17:57:09.287456
 
 Unit tests for views/stats/diary_view.py — the watch log: day headers, row
 content, opening an entry, the type and date filters with their
@@ -555,21 +555,21 @@ class TestPlaces:
 
     def test_a_service_shows_with_its_name(self):
         view, _api = self._build(
-            [make_entry(place="streaming", provider_id=8)], [{"id": 8, "name": "Netflix", "logo_url": None}]
+            [make_entry(screen=None, provider_id=8)], [{"id": 8, "name": "Netflix", "logo_url": None}]
         )
         assert "Netflix" in self._tooltips(rows(view)[0])
 
     def test_a_place_shows_its_name(self):
-        view, _api = self._build([make_film(place="cinema", provider_id=None)], [])
+        view, _api = self._build([make_film(screen="cinema", provider_id=None)], [])
         assert "Cinema" in self._tooltips(rows(view)[0])
 
     def test_no_mark_when_not_said(self):
-        view, _api = self._build([make_entry(place=None, provider_id=None)], [])
+        view, _api = self._build([make_entry(screen=None, provider_id=None)], [])
         assert not {"Cinema", "Streaming", "Netflix"} & set(self._tooltips(rows(view)[0]))
 
     def test_without_the_services_a_streaming_row_still_shows_a_mark(self, caplog):
         with caplog.at_level("WARNING"):
-            view, _api = self._build([make_entry(place="streaming", provider_id=8)], httpx.ConnectError("down"))
+            view, _api = self._build([make_entry(screen=None, provider_id=8)], httpx.ConnectError("down"))
         assert "Streaming" in self._tooltips(rows(view)[0])
         assert "could not load the streaming services" in caplog.text
 

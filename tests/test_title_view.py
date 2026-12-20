@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:10:31.365310
-Revised: 2026/12/15 18:48:27.120646
+Revised: 2026/12/20 17:57:09.627350
 
 Unit tests for views/title/title_view.py — covers view construction (route,
 appbar, fav_button visibility), load() API wiring for both tracked and untracked
@@ -3521,18 +3521,20 @@ class TestTitleViewFilmWatchDate:
 class TestTitleViewFilmWatchPlace:
     """Item 53: a finished film's newest watch says where it was watched; a choice saves it for the film."""
 
-    EVENT = {**TestTitleViewFilmWatchDate.EVENT, "place": "disc", "provider_id": None}
+    EVENT = {**TestTitleViewFilmWatchDate.EVENT, "screen": "tablet", "provider_id": None}
 
     @staticmethod
     def _chips(view) -> list:
         return [
-            c for c in _all_controls(_body(view)) if isinstance(c, ft.Container) and c.tooltip == "Where you watched it"
+            c
+            for c in _all_controls(_body(view))
+            if isinstance(c, ft.Container) and str(c.tooltip).startswith("Where you watched it")
         ]
 
     def test_the_place_sits_beside_the_date(self):
         view, _page, _api = TestTitleViewFilmWatchDate()._build([self.EVENT])
         (chip,) = self._chips(view)
-        assert chip.content.controls[1].value == "Disc"
+        assert chip.content.controls[1].value == "Tablet"
 
     def test_a_film_never_dated_has_no_place_to_set(self):
         view, _page, _api = TestTitleViewFilmWatchDate()._build([])
@@ -3546,14 +3548,14 @@ class TestTitleViewFilmWatchPlace:
         view, page, api = TestTitleViewFilmWatchDate()._build([self.EVENT])
         page.run_task = lambda fn, *a, **k: asyncio.run(fn(*a, **k))
         api.streaming_providers.return_value = []
-        api.list_rewatch_events.return_value = [{**self.EVENT, "place": "file"}]
+        api.list_rewatch_events.return_value = [{**self.EVENT, "screen": "phone"}]
         self._chips(view)[0].on_click(None)
-        file_choice = next(
-            c for c in _all_controls(_body(view)) if isinstance(c, ft.Container) and c.data == WatchPlaceKey("file")
+        phone = next(
+            c for c in _all_controls(_body(view)) if isinstance(c, ft.Container) and c.data == ("screen", "phone")
         )
-        file_choice.on_click(None)
-        api.set_watch_place.assert_called_once_with(42, WatchPlaceKey("file"))
-        assert self._chips(view)[0].content.controls[1].value == "File"
+        phone.on_click(None)
+        api.set_watch_place.assert_called_once_with(42, WatchPlaceKey("phone"))
+        assert self._chips(view)[0].content.controls[1].value == "Phone"
 
 
 def _activity_tabs(body):

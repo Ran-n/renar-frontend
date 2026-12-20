@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.242827
-Revised: 2026/12/20 00:34:11.364609
+Revised: 2026/12/20 17:57:07.626834
 
 Explore view: trending/popular films & shows (the catalog), one-tap add.
 """
@@ -23,19 +23,25 @@ from views.home.explore_books import (
     BOOK,
     BookFeed,
     add_payload,
-    author_line,
     book_feed,
     book_key,
     books_for_all,
     fetch_ratings,
     rating_id,
 )
+from views.home.explore_card import (
+    CELL_RATIO,
+    CardParts,
+    add_button,
+    explore_card,
+    show_addable,
+    show_added,
+)
 from views.home.isbn_entry import IsbnEntry, barcode_button, open_scanned_book
 from views.lazy_list import fill_chunked, update_with_row
 from views.load_failure import failure_with_retry
 from views.nav import build_navbar
-from views.title.rating_widget import compact_rating_chip
-from views.ui import api_error_message, handle_401, home_button, make_notifier, poster_image
+from views.ui import api_error_message, handle_401, home_button, make_notifier
 
 _log = logging.getLogger(__name__)
 
@@ -125,9 +131,7 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         # of one /media/ratings call per card.
         "renar_ratings": {},
     }
-    # 0.46: under a card's picture come about 87 px of title, author and buttons, and what is left of the cell is a
-    # 2:3 picture area, on a phone's three 120 px columns as on a desktop's 140 px ones
-    grid = ft.GridView(expand=True, max_extent=150, child_aspect_ratio=0.46, spacing=10, run_spacing=10)
+    grid = ft.GridView(expand=True, max_extent=150, child_aspect_ratio=CELL_RATIO, spacing=10, run_spacing=10)
     loading = animated_logo(24, page=page)
     loading.visible = False
     empty_hint = ft.Container(
@@ -234,63 +238,23 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
             notify(_('Added "{title}" to your library').format(title=r["title"]))
             state["library_keys"].add(item_key(r, media_type))
             if btn is not None:
-                btn.icon = ft.Icons.CHECK_CIRCLE
-                btn.icon_color = ft.Colors.PRIMARY
-                btn.tooltip = _("Already in your library")
-                btn.disabled = True
-                btn.on_click = None
+                show_added(page, btn)
                 update_with_row(page, btn)
         except Exception as err:
             if isinstance(err, ApiError) and handle_401(page, api, err):
                 return
             notify(api_error_message(err, _), error=True)
             if btn is not None:
-                btn.icon = ft.Icons.ADD_CIRCLE_OUTLINE
-                btn.disabled = False
+                show_addable(btn)
                 update_with_row(page, btn)
 
-    # Size reason: over the limits until BACKLOG B38 splits it.
     def result_card(r: dict) -> ft.Container:
         media_type = r.get("media_type", state["media_type"])
-        is_book = media_type == BOOK
-        poster = poster_image(
-            api,
-            r.get("poster_url"),
-            ft.Icons.IMAGE_NOT_SUPPORTED,
-            width=None,
-            height=None,
-            # a cell is up to 150 px wide, which is 360 to 450 real pixels on a phone's screen. Open Library has no
-            # cover between 180 px wide and the large one, which w500 asks for.
-            size="w500" if is_book else "w342",
-            border_radius=8,
-            icon_size=40,
-            expand=True,
-            # covers come in every shape, unlike 2:3 film posters: shown whole, never cropped
-            fit=ft.BoxFit.CONTAIN if is_book else ft.BoxFit.COVER,
-        )
-        renar_rating = state["renar_ratings"].get((media_type, rating_id(r)))
-        if renar_rating:
-            count = renar_rating.get("count") or 0
-            tip = (
-                _("Renar · 1 rating" if count == 1 else "Renar · {count} ratings").format(count=count)
-                if count
-                else None
-            )
-            rating_badge = compact_rating_chip(page, renar_rating["average"], tooltip=tip)
-        else:
-            rating_badge = ft.Container()
+        added = item_key(r, media_type) in state["library_keys"]
+        button = add_button(page, added)
+        if not added:
 
-        already_added = item_key(r, media_type) in state["library_keys"]
-        add_button = ft.IconButton(
-            ft.Icons.CHECK_CIRCLE if already_added else ft.Icons.ADD_CIRCLE_OUTLINE,
-            icon_size=20,
-            icon_color=ft.Colors.PRIMARY if already_added else None,
-            tooltip=_("Already in your library") if already_added else _("Add to library"),
-            disabled=already_added,
-        )
-        if not already_added:
-
-            def on_add_click(e, res=r, btn=add_button):
+            def on_add_click(e, res=r, btn=button):
                 # the button is taken on the click itself: this tap can take two sequential round trips
                 # (catalog_details + create_media), and a second tap before the worker starts must not add it twice
                 if btn.disabled:
@@ -300,59 +264,14 @@ def explore_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                 update_with_row(page, btn)
                 page.run_thread(add_item, res, btn)
 
-            add_button.on_click = on_add_click
+            button.on_click = on_add_click
 
         def open_catalog(e, res=r):
-            page.session.store.set(
-                "title_ctx",
-                {
-                    "catalog": res,
-                    "media_type": res.get("media_type", state["media_type"]),
-                    "back": "/explore",
-                },
-            )
+            page.session.store.set("title_ctx", {"catalog": res, "media_type": media_type, "back": "/explore"})
             page.navigate("/title")
 
-        # a book's card names its first author where a film's card has no line of its own
-        byline = (
-            [
-                ft.Text(
-                    author, size=11, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, color=ft.Colors.ON_SURFACE_VARIANT
-                )
-            ]
-            if is_book and (author := author_line(r))
-            else []
-        )
-        return ft.Container(
-            on_click=open_catalog,
-            ink=True,
-            border_radius=8,
-            content=ft.Column(
-                [
-                    poster,
-                    ft.Text(
-                        r["title"] + (f" ({r['year']})" if r.get("year") else ""),
-                        size=12,
-                        max_lines=1,
-                        overflow=ft.TextOverflow.ELLIPSIS,
-                    ),
-                    *byline,
-                    ft.Row(
-                        [
-                            rating_badge,
-                            add_button,
-                        ],
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    ),
-                ],
-                spacing=2,
-                # without this the Column shrink-wraps each child to its own
-                # width, so the poster's width=None Container never gets a
-                # tight width constraint and floats at its intrinsic size
-                # inside the grid cell instead of filling it
-                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-            ),
-        )
+        rating = state["renar_ratings"].get((media_type, rating_id(r)))
+        return explore_card(page, api, r, parts=CardParts(media_type, rating, button, open_catalog))
 
     def show_hint(text: str | None) -> None:
         """What to read where the results would be, when there are none."""

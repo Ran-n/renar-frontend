@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:49:30.744728
-Revised: 2026/12/01 11:00:37.667660
+Revised: 2026/12/20 17:57:09.806535
 
 Unit tests for views/title/watch_place_marks.py (item 53): the place of a
 watch row, every place's name, the services' order and search, fetching them
 once per session, and the diary's mark.
 """
 
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import flet as ft
@@ -18,19 +19,25 @@ import pytest
 from api_client import ApiClient
 from api_params import WatchPlaceKey
 from views.title.watch_place_marks import (
+    OWN_PLATFORMS,
     diary_place_mark,
     known_providers,
     ordered_services,
     place_name,
     place_of,
+    service_mark,
+    service_name,
     session_providers,
 )
 
+ASSETS = Path(__file__).resolve().parents[1] / "src" / "renar_frontend" / "assets"
 PROVIDERS = [
     {"id": 8, "name": "Netflix", "logo_url": "https://image.tmdb.org/t/p/w92/netflix.jpg"},
     {"id": 337, "name": "Disney Plus", "logo_url": None},
     {"id": 119, "name": "Amazon Prime Video", "logo_url": "https://image.tmdb.org/t/p/w92/prime.jpg"},
 ]
+PIRATED = {"id": 1_000_004, "name": "Pirated", "logo_url": None, "own": "pirated"}
+JELLYFIN = {"id": 1_000_005, "name": "Jellyfin", "logo_url": None, "own": "jellyfin"}
 
 
 def make_api(providers=PROVIDERS) -> MagicMock:
@@ -48,9 +55,9 @@ class TestMarks:
         assert place_of(None) is None
         assert place_of({"season": 1, "episode": 1}) is None
 
-    def test_a_row_gives_its_place(self):
-        assert place_of({"place": None}) == WatchPlaceKey()
-        assert place_of({"place": "streaming", "provider_id": 8}) == WatchPlaceKey("streaming", 8)
+    def test_a_row_gives_its_screen_and_platform(self):
+        assert place_of({"screen": None}) == WatchPlaceKey()
+        assert place_of({"screen": "tv", "provider_id": 8}) == WatchPlaceKey("tv", 8)
 
     @pytest.mark.parametrize(
         ("where", "name"),
@@ -58,31 +65,51 @@ class TestMarks:
             (WatchPlaceKey(), "Where?"),
             (WatchPlaceKey("cinema"), "Cinema"),
             (WatchPlaceKey("tv"), "TV"),
-            (WatchPlaceKey("disc"), "Disc"),
-            (WatchPlaceKey("file"), "File"),
-            (WatchPlaceKey("other"), "Other"),
-            (WatchPlaceKey("streaming", 8), "Netflix"),
-            (WatchPlaceKey("streaming", 999), "Streaming"),
+            (WatchPlaceKey("computer"), "Computer"),
+            (WatchPlaceKey("tablet"), "Tablet"),
+            (WatchPlaceKey("phone"), "Phone"),
+            (WatchPlaceKey("a screen of a newer server"), "Where?"),
+            (WatchPlaceKey(None, 8), "Netflix"),
+            (WatchPlaceKey("tv", 8), "Netflix · TV"),
+            (WatchPlaceKey("tv", 999), "Streaming · TV"),
         ],
     )
     def test_every_place_has_its_name(self, where, name):
         assert place_name(where, PROVIDERS, str) == name
 
-    def test_a_service_is_named_streaming_until_the_list_is_known(self):
-        assert place_name(WatchPlaceKey("streaming", 8), None, str) == "Streaming"
+    def test_a_platform_is_named_streaming_until_the_list_is_known(self):
+        assert place_name(WatchPlaceKey(None, 8), None, str) == "Streaming"
 
-    def test_a_streaming_place_needs_its_service_and_only_it_has_one(self):
-        with pytest.raises(ValueError):
-            WatchPlaceKey("streaming")
-        with pytest.raises(ValueError):
-            WatchPlaceKey("cinema", 8)
+    def test_our_own_names_are_translated_and_a_product_s_is_not(self):
+        assert service_name(PIRATED, {"Pirated": "Pirata"}.get) == "Pirata"
+        assert service_name(JELLYFIN, lambda text: pytest.fail(f"{text} was translated")) == "Jellyfin"
+
+    def test_a_platform_without_a_logo_gets_its_own_mark(self):
+        assert service_mark(make_api(), PIRATED, 36).icon == ft.Icons.SAILING_OUTLINED
+        assert service_mark(make_api(), JELLYFIN, 36).src == "platforms/jellyfin.svg"
+        assert service_mark(make_api(), PROVIDERS[1], 36).icon == ft.Icons.SMART_DISPLAY_OUTLINED
+
+    def test_every_picture_a_platform_names_is_in_the_assets(self):
+        pictures = [icon for icon, _label in OWN_PLATFORMS.values() if isinstance(icon, str)]
+        assert pictures
+        assert all((ASSETS / picture).is_file() for picture in pictures)
 
     def test_services_used_before_come_first_then_the_server_s_order(self):
-        assert [p["id"] for p in ordered_services(PROVIDERS, [119, 555])] == [119, 8, 337]
+        assert [p["id"] for p in ordered_services(PROVIDERS, [119, 555], str)] == [119, 8, 337]
 
     @pytest.mark.parametrize(("query", "ids"), [("prime", [119]), ("  NET ", [8]), ("", [8, 337, 119]), ("zzz", [])])
     def test_search_finds_names_in_any_case(self, query, ids):
-        assert [p["id"] for p in ordered_services(PROVIDERS, [], query)] == ids
+        assert [p["id"] for p in ordered_services(PROVIDERS, [], str, query=query)] == ids
+
+    def test_search_finds_our_own_names_as_they_are_shown(self):
+        assert ordered_services([PIRATED], [], {"Pirated": "Pirata"}.get, query="pirata") == [PIRATED]
+
+    @pytest.mark.parametrize(("first", "kept"), [([], 9), ([119], 119), ([9, 119], 9)])
+    def test_a_service_the_catalog_lists_twice_shows_once_and_the_chosen_one_is_kept(self, first, kept):
+        """Regression: "Amazon Prime Video" stood twice in the picker, side by side."""
+        twice = [{"id": 9, "name": "Amazon Prime Video", "logo_url": None}, *PROVIDERS]
+        ids = [p["id"] for p in ordered_services(twice, first, str)]
+        assert kept in ids and len({9, 119} & set(ids)) == 1
 
     def test_the_services_are_fetched_once_per_session(self):
         api = make_api()
@@ -100,15 +127,21 @@ class TestMarks:
         assert session_providers(api) == PROVIDERS
 
     def test_the_diary_shows_a_logo_with_its_name(self):
-        api = make_api()
-        mark = diary_place_mark(api, {"place": "streaming", "provider_id": 8}, PROVIDERS, str)
+        mark = diary_place_mark(make_api(), {"screen": None, "provider_id": 8}, PROVIDERS, str)
         assert mark.tooltip == "Netflix"
-        assert mark.content.shadow is not None  # the hairline halo keeps a dark logo's edge
+        (logo,) = mark.content.controls
+        assert logo.shadow is not None  # the hairline halo keeps a dark logo's edge
 
-    def test_the_diary_shows_a_place_s_icon(self):
-        mark = diary_place_mark(make_api(), {"place": "cinema", "provider_id": None}, None, str)
-        assert (mark.tooltip, mark.content.icon) == ("Cinema", ft.Icons.THEATERS)
+    def test_the_diary_shows_the_platform_and_then_the_screen(self):
+        mark = diary_place_mark(make_api(), {"screen": "tv", "provider_id": 8}, PROVIDERS, str)
+        assert mark.tooltip == "Netflix · TV"
+        assert mark.content.controls[1].icon == ft.Icons.TV
+
+    def test_the_diary_shows_a_screen_s_icon(self):
+        mark = diary_place_mark(make_api(), {"screen": "cinema", "provider_id": None}, None, str)
+        (icon,) = mark.content.controls
+        assert (mark.tooltip, icon.icon) == ("Cinema", ft.Icons.THEATERS)
 
     def test_the_diary_shows_nothing_when_not_said_or_unknown(self):
-        assert diary_place_mark(make_api(), {"place": None}, PROVIDERS, str) is None
+        assert diary_place_mark(make_api(), {"screen": None}, PROVIDERS, str) is None
         assert diary_place_mark(make_api(), {"watched_at": "2026-01-01T00:00:00Z"}, PROVIDERS, str) is None

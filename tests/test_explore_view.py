@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/12/20 00:34:12.280120
+Revised: 2026/12/20 17:57:09.548397
 
 Tests for views/home/explore_view.py.
 
@@ -36,7 +36,7 @@ import httpx
 import pytest
 
 from api_client import ApiClient, ApiError
-from views.home import explore_view as explore_module
+from views.home import explore_card as card_module
 from views.home.explore_view import MEDIA_TYPE_TAB_INDEX, _filter_keys, explore_view
 
 
@@ -197,6 +197,17 @@ class TestExploreViewStructure:
         assert tabs.selected_index == 0
 
 
+def card_button(card: ft.Container) -> ft.IconButton:
+    """The add button on a card's poster."""
+    return card.content.controls[0].controls[-1].content
+
+
+def card_facts(card: ft.Container) -> list:
+    """The year and, when there is one, the rating chip under a card's name."""
+    _name, facts = card.content.controls[1].controls[1].content.controls
+    return facts.controls
+
+
 class TestExploreViewResultCard:
     """result_card is an inner closure; exercise it by patching fill_chunked
     to intercept the tile-builder and call it directly with test data."""
@@ -247,7 +258,7 @@ class TestExploreViewResultCard:
             card = captured["tile_fn"](make_result())
             assert isinstance(card, ft.Container)
 
-    def test_add_button_is_disabled_for_already_added_item(self):  # noqa: PLR0914 until BACKLOG B63 splits it
+    def test_add_button_is_disabled_for_already_added_item(self):
         api = MagicMock(spec=ApiClient)
         api.user_id = 1
         result = make_result(title_id=949, media_type="film")
@@ -277,9 +288,7 @@ class TestExploreViewResultCard:
         already_added_result = make_result(title_id=949, media_type="film")
         card_not_in_lib = tile_fn(already_added_result)
         assert isinstance(card_not_in_lib, ft.Container)
-        col = card_not_in_lib.content
-        action_row = col.controls[2]
-        add_btn = action_row.controls[1]
+        add_btn = card_button(card_not_in_lib)
         assert isinstance(add_btn, ft.IconButton)
         assert not add_btn.disabled
 
@@ -518,12 +527,12 @@ class TestCardPictures:
             sizes.append(size)
             return "http://test.invalid/cover.jpg"
 
-        with patch.object(explore_module, "poster_image", wraps=explore_module.poster_image) as made:
+        with patch.object(card_module, "poster_image", wraps=card_module.poster_image) as made:
             _trigger_load(media_type_index=tab, results=[result])
         kwargs = made.call_args.kwargs
         api = SimpleNamespace(poster_src=lambda url, size=None: poster_src(None, url, size))
         with patch("views.ui.cached_path", return_value=None), patch("views.ui.warm"):
-            tile = explore_module.poster_image(api, "/images/titles/7/poster", "x", **kwargs)
+            tile = card_module.poster_image(api, "/images/titles/7/poster", "x", **kwargs)
         return sizes[0], tile.content.controls[1]
 
     def test_a_books_cover_is_the_large_one_shown_whole(self):
@@ -697,29 +706,15 @@ class TestResultCardBadgePaths:
         ratings = {"949": {"average": 8.5, "count": 100}}
         card = _card_from_grid(result, ratings)
         assert card is not None, "the grid built no card"
-        action_row = card.content.controls[2]
-        badge = action_row.controls[0]
+        badge = card_facts(card)[-1]
         assert isinstance(badge, ft.Container)
         assert badge.content is not None
 
-    def test_tmdb_rating_badge_when_no_renar(self):
-        result = make_result(title_id=949, media_type="film", vote_average=7.2, vote_count=3000)
-        card = _card_from_grid(result, {})
+    def test_no_badge_without_a_renar_rating(self):
+        card = _card_from_grid(make_result(title_id=949, media_type="film", vote_average=7.2, vote_count=3000), {})
         assert card is not None, "the grid built no card"
-        action_row = card.content.controls[2]
-        badge = action_row.controls[0]
-        assert isinstance(badge, ft.Container)
-
-    def test_empty_badge_when_no_ratings(self):
-        result = make_result(title_id=949, media_type="film")
-        result["vote_average"] = None
-        result["vote_count"] = 0
-        card = _card_from_grid(result, {})
-        assert card is not None, "the grid built no card"
-        action_row = card.content.controls[2]
-        badge = action_row.controls[0]
-        assert isinstance(badge, ft.Container)
-        assert badge.content is None
+        (facts,) = card_facts(card)
+        assert isinstance(facts, ft.Text)
 
 
 # ---------------------------------------------------------------------------
@@ -754,7 +749,7 @@ def _card_with_button(title_id=777):
     if not grid.controls:
         return None, None, None, api, page
     card = grid.controls[0]
-    add_btn = card.content.controls[2].controls[1]
+    add_btn = card_button(card)
     return card, add_btn, view, api, page
 
 
@@ -809,7 +804,7 @@ class TestAddItemCallbacks:
             tabs.on_change(e)
         grid = view.controls[5]
         assert grid.controls, "the grid built no card"
-        add_btn = grid.controls[0].content.controls[2].controls[1]
+        add_btn = card_button(grid.controls[0])
         add_btn.on_click(SimpleNamespace())
         assert not add_btn.disabled
         assert len(dialogs) > 0
@@ -838,7 +833,7 @@ class TestAddItemCallbacks:
             tabs.on_change(e)
         grid = view.controls[5]
         assert grid.controls, "the grid built no card"
-        add_btn = grid.controls[0].content.controls[2].controls[1]
+        add_btn = card_button(grid.controls[0])
         add_btn.on_click(SimpleNamespace())
         assert not add_btn.disabled
 
@@ -1210,7 +1205,7 @@ class TestAlreadyAddedCard:
         grid = view.controls[5]
         assert grid.controls, "the grid built no card"
         card = grid.controls[0]
-        add_btn = card.content.controls[2].controls[1]
+        add_btn = card_button(card)
         # already_added=True → on_click is None (258->261 branch)
         assert add_btn.on_click is None
         assert add_btn.disabled is True
@@ -1362,7 +1357,7 @@ class _Screen:
         return self.view.controls[4].content.controls[1]
 
     def badge_tooltips(self):
-        return [card.content.controls[2].controls[0].tooltip for card in self._cards()]
+        return [card_facts(card)[-1].tooltip for card in self._cards()]
 
     def _cards(self):
         return [c for c in self.view.controls[5].controls if isinstance(c.content, ft.Column)]
@@ -1445,7 +1440,7 @@ def test_adding_with_an_expired_session_signs_out():
     screen.api.catalog_trending.return_value = [make_result()]
     screen.pick(1)
     screen.api.catalog_details.side_effect = ApiError(401, "Could not validate credentials")
-    button = screen.view.controls[5].controls[0].content.controls[2].controls[1]
+    button = card_button(screen.view.controls[5].controls[0])
     button.on_click(None)
     screen.api.logout.assert_called_once()
 

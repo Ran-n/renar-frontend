@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.753472
-Revised: 2026/12/14 19:24:07.377681
+Revised: 2026/12/20 17:57:07.707760
 
 The top of the episode screen: the still with its air-date line, the community and TMDB score badges, the still
 edit button and the share button's facts. Every handler reads the screen's state when it runs, not when it is drawn.
@@ -65,7 +65,8 @@ def _name_and_air(ep: dict, still_url: str | None, air_text: ft.Text) -> ft.Colu
                 size=20,
                 weight=ft.FontWeight.BOLD,
                 color=ft.Colors.WHITE if still_url else None,
-                max_lines=2,
+                max_lines=3,
+                overflow=ft.TextOverflow.ELLIPSIS,
             ),
             air_text,
         ],

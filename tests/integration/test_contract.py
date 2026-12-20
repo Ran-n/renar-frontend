@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:14:21.401999
-Revised: 2026/12/15 19:09:09.105900
+Revised: 2026/12/20 17:57:09.017202
 
 Contract test: every request ApiClient can issue must be a route the live
 backend actually documents in its own OpenAPI schema, under the same HTTP
@@ -1021,7 +1021,7 @@ def test_watch_place_contract(live_backend):
 
     r = httpx.put(
         f"{live_backend}/media/{show_id}/watch-place",
-        json={"place": "cinema", "provider_id": None, "season": 1, "episode": 1},
+        json={"screen": "cinema", "provider_id": None, "season": 1, "episode": 1},
         headers=headers,
         timeout=10,
     )
@@ -1029,9 +1029,9 @@ def test_watch_place_contract(live_backend):
     _assert_valid(openapi, "/media/{item_id}/watch-place", "PUT", 200, r.json())
     httpx.put(f"{live_backend}/media/{show_id}/episodes/1/2", json={"watched": True}, headers=headers, timeout=10)
     watched = httpx.get(f"{live_backend}/media/{show_id}/episodes", headers=headers, timeout=10).json()["watched"]
-    assert {(w["episode"], w["place"]) for w in watched} == {(1, "cinema"), (2, "cinema")}
+    assert {(w["episode"], w["screen"]) for w in watched} == {(1, "cinema"), (2, "cinema")}
     diary = httpx.get(f"{live_backend}/diary", headers=headers, timeout=10).json()
-    assert {row["place"] for row in diary} == {"cinema"}
+    assert {row["screen"] for row in diary} == {"cinema"}
 
     events = httpx.get(
         f"{live_backend}/media/{show_id}/rewatch-events",
@@ -1041,7 +1041,7 @@ def test_watch_place_contract(live_backend):
     ).json()
     r = httpx.put(
         f"{live_backend}/media/{show_id}/rewatch-events/{events[0]['id']}/place",
-        json={"place": None, "provider_id": None},
+        json={"screen": None, "provider_id": None},
         headers=headers,
         timeout=10,
     )
@@ -1078,10 +1078,10 @@ def test_streaming_place_contract(live_backend_fake_catalog):
     httpx.put(f"{base}/media/{show_id}/episodes/1/1", json={"watched": True}, headers=headers, timeout=10)
     r = httpx.put(
         f"{base}/media/{show_id}/watch-place",
-        json={"place": "streaming", "provider_id": service["id"], "season": 1, "episode": 1},
+        json={"screen": "tv", "provider_id": service["id"], "season": 1, "episode": 1},
         headers=headers,
         timeout=10,
     )
     assert r.status_code == 200, f"streaming place: {r.text}"
     watched = httpx.get(f"{base}/media/{show_id}/episodes", headers=headers, timeout=10).json()["watched"][0]
-    assert (watched["place"], watched["provider_id"]) == ("streaming", service["id"])
+    assert (watched["screen"], watched["provider_id"]) == ("tv", service["id"])

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 14:42:04.817960
-Revised: 2026/12/15 20:02:45.072683
+Revised: 2026/12/20 17:57:08.936903
 
 ApiClient exercised against a real, running renar-backend (see
 tests/integration/conftest.py) instead of a mocked transport — catches
@@ -241,11 +241,11 @@ class TestWatchPlace:
         client.set_episode(EpisodeKey(show["id"], 1, 1))
         client.set_watch_place(show["id"], WatchPlaceKey("tv"), 1, 1)
         client.set_episode(EpisodeKey(show["id"], 1, 2))
-        watched = {w["episode"]: w["place"] for w in client.list_episodes(show["id"])["watched"]}
+        watched = {w["episode"]: w["screen"] for w in client.list_episodes(show["id"])["watched"]}
         assert watched == {1: "tv", 2: "tv"}
 
         client.set_watch_place(show["id"], WatchPlaceKey(), 1, 2)
-        watched = {w["episode"]: w["place"] for w in client.list_episodes(show["id"])["watched"]}
+        watched = {w["episode"]: w["screen"] for w in client.list_episodes(show["id"])["watched"]}
         assert watched == {1: "tv", 2: None}
 
     def test_a_film_s_place_and_one_watch_through_s(self, logged_in_client):
@@ -257,6 +257,6 @@ class TestWatchPlace:
         })
         client.set_watch_place(film["id"], WatchPlaceKey("cinema"))
         event = client.list_rewatch_events(film["id"])[0]
-        assert event["place"] == "cinema"
-        client.set_watch_event_place(film["id"], event["id"], WatchPlaceKey("disc"))
-        assert client.list_rewatch_events(film["id"])[0]["place"] == "disc"
+        assert event["screen"] == "cinema"
+        client.set_watch_event_place(film["id"], event["id"], WatchPlaceKey("phone"))
+        assert client.list_rewatch_events(film["id"])[0]["screen"] == "phone"

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:59.607035
-Revised: 2026/12/14 01:22:58.631542
+Revised: 2026/12/20 17:57:09.381153
 
 Unit tests for views/title/episode_view.py and the episode_* modules it hands to — covers view construction (route,
 appbar), load() API wiring, go_to() within-season and cross-season navigation,
@@ -1663,10 +1663,14 @@ class TestEpisodeViewWatchDate:
 class TestEpisodeViewWatchPlace:
     """Item 53: beside the date, where the episode was watched; a choice saves it for this episode."""
 
-    WATCHED = {**TestEpisodeViewWatchDate.WATCHED, "place": "cinema", "provider_id": None}
+    WATCHED = {**TestEpisodeViewWatchDate.WATCHED, "screen": "cinema", "provider_id": None}
 
     def _chips(self, view) -> list:
-        return [c for c in _all(_body(view)) if isinstance(c, ft.Container) and c.tooltip == "Where you watched it"]
+        return [
+            c
+            for c in _all(_body(view))
+            if isinstance(c, ft.Container) and str(c.tooltip).startswith("Where you watched it")
+        ]
 
     def test_the_place_sits_beside_the_date(self):
         view, _page, _api = TestEpisodeViewWatchDate()._build([self.WATCHED])
@@ -1685,9 +1689,9 @@ class TestEpisodeViewWatchPlace:
         view, page, api = TestEpisodeViewWatchDate()._build([self.WATCHED])
         page.run_task = lambda fn, *a, **k: asyncio.run(fn(*a, **k))
         api.streaming_providers.return_value = []
-        api.list_episodes.return_value = {"watched": [{**self.WATCHED, "place": "tv"}], "custom_stills": []}
+        api.list_episodes.return_value = {"watched": [{**self.WATCHED, "screen": "tv"}], "custom_stills": []}
         self._chips(view)[0].on_click(None)
-        tv = next(c for c in _all(_body(view)) if isinstance(c, ft.Container) and c.data == WatchPlaceKey("tv"))
+        tv = next(c for c in _all(_body(view)) if isinstance(c, ft.Container) and c.data == ("screen", "tv"))
         tv.on_click(None)
         api.set_watch_place.assert_called_once_with(55, WatchPlaceKey("tv"), 1, 1)
         assert self._chips(view)[0].content.controls[1].value == "TV"

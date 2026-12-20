@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:49:16.342937
-Revised: 2026/12/14 17:33:03.490276
+Revised: 2026/12/20 17:57:09.721050
 
-Unit tests for views/title/watch_place.py (item 53): the chip's look for each
-place, opening the choices in the page, each choice saved, the chosen one
-cleared, the services' order and search, a failed load and its retry, a
-failed save, a double tap, and an older server. Fake Page (threads and tasks
-inline, dialogs recorded), a MagicMock ApiClient and in-memory preferences.
+Unit tests for views/title/watch_place.py and watch_place_platforms.py (item 53):
+the chip's look, the screens and platforms opening in the page, both set one
+after the other, the chosen ones cleared, the platforms' order, search and
+"Show more", a failed load and its retry, a failed save, and taps during a save.
+Fake Page (threads and tasks inline, dialogs recorded), a MagicMock ApiClient
+and in-memory preferences.
 """
 
 import asyncio
@@ -28,10 +29,16 @@ from views.title.watch_place import WatchPlaceChip, date_and_place
 from views.title.watch_place_marks import session_providers
 
 NOT_SAID = WatchPlaceKey()
+OWN = [
+    {"id": 1_000_004, "name": "Pirated", "logo_url": None, "own": "pirated"},
+    {"id": 1_000_005, "name": "Jellyfin", "logo_url": None, "own": "jellyfin"},
+]
+OWN_NAMES = ["Jellyfin", "Pirated"]  # in the picker's order, not the server's
 PROVIDERS = [
     {"id": 8, "name": "Netflix", "logo_url": "https://image.tmdb.org/t/p/w92/netflix.jpg"},
     {"id": 337, "name": "Disney Plus", "logo_url": None},
     {"id": 119, "name": "Amazon Prime Video", "logo_url": "https://image.tmdb.org/t/p/w92/prime.jpg"},
+    *OWN,
 ]
 
 
@@ -77,168 +84,223 @@ def build(where=NOT_SAID, *, api=None, save=None, lang="en"):
     page = fake_page(lang)
     api = api or make_api()
     save = save or MagicMock(return_value={})
-    on_saved = MagicMock()
-    chip = WatchPlaceChip(page, api, where, save, on_saved)
-    return page, api, chip, save, on_saved
+    return page, WatchPlaceChip(page, api, where, save=save), save
+
+
+def opened(where=NOT_SAID, **kwargs):
+    page, chip, save = build(where, **kwargs)
+    chip.toggle()
+    return page, chip, save
 
 
 def chip_label(chip: WatchPlaceChip) -> str:
     return chip.chip.content.controls[1].value
 
 
-def place_buttons(chip: WatchPlaceChip) -> list:
-    return chip.panel.content.controls[0].controls
+def tiles(chip: WatchPlaceChip) -> dict:
+    """Every choice on screen by its key, in order."""
+    found = {}
+
+    def walk(control):
+        if isinstance(control, ft.Container) and isinstance(control.data, tuple):
+            found[control.data] = control
+        content = getattr(control, "content", None)
+        for child in [*(getattr(control, "controls", None) or []), content]:
+            if isinstance(child, ft.Control):
+                walk(child)
+
+    walk(chip.panel)
+    return found
 
 
-def service_buttons(chip: WatchPlaceChip) -> list:
-    return [c for c in chip.panel.content.controls[2].controls if isinstance(c, ft.Container)]
+def platforms(chip: WatchPlaceChip) -> list[str]:
+    return [t.tooltip for key, t in tiles(chip).items() if key[0] == "platform"]
 
 
-def labels(buttons) -> list[str]:
-    return [b.content.controls[1].value for b in buttons]
+def chosen(chip: WatchPlaceChip) -> list[tuple]:
+    return [key for key, t in tiles(chip).items() if t.bgcolor == ft.Colors.PRIMARY_CONTAINER]
+
+
+def tap(chip: WatchPlaceChip, *key) -> None:
+    tiles(chip)[key].on_click(None)
+
+
+def show_more(chip: WatchPlaceChip) -> list:
+    return [c for c in chip.platforms.results.controls if isinstance(c, ft.TextButton)]
 
 
 class TestChip:
     def test_empty_says_where(self):
-        _page, _api, chip, _save, _saved = build()
+        _page, chip, _save = build()
         assert chip_label(chip) == "Where?"
         assert chip.chip.tooltip == "Where you watched it"
         assert chip.panel.visible is False
 
-    def test_a_place_shows_its_icon_and_name(self):
-        _page, _api, chip, _save, _saved = build(WatchPlaceKey("disc"))
-        assert chip_label(chip) == "Disc"
-        assert chip.chip.content.controls[0].icon == ft.Icons.ALBUM
+    def test_a_screen_shows_its_icon_and_name(self):
+        _page, chip, _save = build(WatchPlaceKey("tablet"))
+        assert chip_label(chip) == "Tablet"
+        assert chip.chip.content.controls[0].icon == ft.Icons.TABLET_ANDROID
 
-    def test_a_service_shows_its_logo_once_the_list_is_known(self):
+    def test_a_platform_and_a_screen_show_together(self):
         api = make_api()
         session_providers(api)
-        _page, _api, chip, _save, _saved = build(WatchPlaceKey("streaming", 8), api=api)
+        _page, chip, _save = build(WatchPlaceKey("tv", 8), api=api)
+        assert chip_label(chip) == "Netflix"
+        assert chip.chip.content.controls[2].icon == ft.Icons.TV
+        assert chip.chip.tooltip == "Where you watched it: Netflix · TV"
+
+    def test_opening_names_a_platform_not_known_before(self):
+        _page, chip, _save = build(WatchPlaceKey(None, 8))
+        assert chip_label(chip) == "Streaming"
+        chip.toggle()
         assert chip_label(chip) == "Netflix"
 
     def test_in_the_user_s_language(self):
-        _page, _api, chip, _save, _saved = build(WatchPlaceKey("cinema"), lang="es")
+        _page, chip, _save = build(WatchPlaceKey("cinema"), lang="es")
         assert chip_label(chip) == "Cine"
 
-    def test_a_tap_opens_the_choices_in_the_page(self):
-        page, api, chip, _save, _saved = build()
-        chip.toggle()
+
+class TestChoices:
+    def test_a_tap_opens_them_in_the_page(self):
+        page, chip, _save = opened()
         assert chip.panel.visible is True
         assert page._dialogs == []  # no dialog
-        assert labels(place_buttons(chip)) == ["Cinema", "TV", "Disc", "File", "Other"]
-        assert labels(service_buttons(chip)) == ["Netflix", "Disney Plus", "Amazon Prime Video"]
+        assert [t.tooltip for key, t in tiles(chip).items() if key[0] == "screen"] == [
+            "TV",
+            "Computer",
+            "Tablet",
+            "Phone",
+            "Cinema",
+        ]
+        assert platforms(chip) == ["Netflix", "Disney Plus", "Amazon Prime Video", *OWN_NAMES]
         chip.toggle()
         assert chip.panel.visible is False
 
-    def test_services_used_before_on_this_device_come_first(self, memory_prefs):
+    def test_platforms_used_before_on_this_device_come_first(self, memory_prefs):
+        memory_prefs["renar.watch_places.7"] = "[1000005, 119]"
+        _page, chip, _save = opened()
+        assert platforms(chip)[:3] == ["Jellyfin", "Amazon Prime Video", "Netflix"]
+        assert platforms(chip).count("Jellyfin") == 1
+
+    def test_the_chosen_one_comes_before_those(self, memory_prefs):
         memory_prefs["renar.watch_places.7"] = "[119]"
-        _page, _api, chip, _save, _saved = build()
-        chip.toggle()
-        assert labels(service_buttons(chip))[0] == "Amazon Prime Video"
+        _page, chip, _save = opened(WatchPlaceKey(None, 337))
+        assert platforms(chip)[:2] == ["Disney Plus", "Amazon Prime Video"]
 
-    def test_an_unreadable_preference_still_lists_the_services(self, memory_prefs):
+    def test_an_unreadable_preference_still_lists_them(self, memory_prefs):
         memory_prefs["renar.watch_places.7"] = "{broken"
-        _page, _api, chip, _save, _saved = build()
-        chip.toggle()
-        assert labels(service_buttons(chip)) == ["Netflix", "Disney Plus", "Amazon Prime Video"]
+        _page, chip, _save = opened()
+        assert platforms(chip)[0] == "Netflix"
 
-    def test_search_narrows_the_services(self):
-        _page, _api, chip, _save, _saved = build()
-        chip.toggle()
-        chip.panel.content.controls[1].value = "disney"
-        chip.panel.content.controls[1].on_change(None)
-        assert labels(service_buttons(chip)) == ["Disney Plus"]
+    def test_search_narrows_them(self):
+        _page, chip, _save = opened()
+        for query, found in [("disney", ["Disney Plus"]), ("jelly", ["Jellyfin"]), ("zzz", [])]:
+            chip.platforms.search.value = query
+            chip.platforms.search.on_change(None)
+            assert platforms(chip) == found
+        assert chip.platforms.results.controls[0].value == "No matches found"
 
-    @pytest.mark.parametrize("index", range(5))
-    def test_each_place_is_saved(self, index):
-        _page, _api, chip, save, on_saved = build()
-        chip.toggle()
-        place_buttons(chip)[index].on_click(None)
-        expected = WatchPlaceKey(["cinema", "tv", "disc", "file", "other"][index])
-        save.assert_called_once_with(expected)
-        on_saved.assert_called_once()
+    def test_two_rows_at_first_and_the_rest_on_demand(self):
+        many = [{"id": n, "name": f"Service {n:02}", "logo_url": None, "own": None} for n in range(1, 41)]
+        _page, chip, _save = opened(api=make_api([*many, *OWN]))
+        assert platforms(chip) == [s["name"] for s in many[:8]] + OWN_NAMES
+        show_more(chip)[0].on_click(None)
+        assert len(platforms(chip)) == 32 + len(OWN)
+        show_more(chip)[0].on_click(None)
+        assert platforms(chip) == [s["name"] for s in many] + OWN_NAMES
+        assert show_more(chip) == []
 
-    def test_a_service_is_saved_and_remembered(self, memory_prefs):
-        _page, _api, chip, save, _saved = build()
-        chip.toggle()
-        service_buttons(chip)[2].on_click(None)
-        save.assert_called_once_with(WatchPlaceKey("streaming", 119))
-        assert memory_prefs["renar.watch_places.7"] == "[119]"
-
-    def test_the_chosen_one_tapped_again_clears_it(self):
-        _page, _api, chip, save, _saved = build(WatchPlaceKey("tv"))
-        chip.toggle()
-        chosen = place_buttons(chip)[1]
-        assert chosen.bgcolor == ft.Colors.PRIMARY_CONTAINER
-        chosen.on_click(None)
-        save.assert_called_once_with(WatchPlaceKey())
-
-    def test_a_failed_load_says_so_and_the_places_still_work(self, caplog):
-        page, api, chip, save, _saved = build(api=make_api(httpx.ConnectError("down")))
+    def test_a_failed_load_says_so_and_the_screens_still_work(self, caplog):
         with caplog.at_level(logging.WARNING):
-            chip.toggle()
-        row = chip.panel.content.controls[2].controls[0]
+            _page, chip, save = opened(api=make_api(httpx.ConnectError("down")))
+        row = chip.platforms.results.controls[0]
         assert row.controls[0].value == "Could not load the services"
         assert row.controls[1].content == "Try again"
-        place_buttons(chip)[0].on_click(None)
+        tap(chip, "screen", "cinema")
         save.assert_called_once_with(WatchPlaceKey("cinema"))
 
-    def test_try_again_loads_the_services(self):
+    def test_try_again_loads_them(self):
         api = make_api(httpx.ConnectError("down"))
-        _page, _api, chip, _save, _saved = build(api=api)
-        chip.toggle()
+        _page, chip, _save = opened(api=api)
         api.streaming_providers.side_effect = None
         api.streaming_providers.return_value = PROVIDERS
-        chip.panel.content.controls[2].controls[0].controls[1].on_click(None)
-        assert labels(service_buttons(chip)) == ["Netflix", "Disney Plus", "Amazon Prime Video"]
+        chip.platforms.results.controls[0].controls[1].on_click(None)
+        assert platforms(chip)[0] == "Netflix"
 
-    def test_an_older_server_without_the_list_still_offers_the_places(self):
-        _page, _api, chip, _save, _saved = build(api=make_api(ApiError(404, "Not Found")))
-        chip.toggle()
-        assert labels(place_buttons(chip)) == ["Cinema", "TV", "Disc", "File", "Other"]
 
-    def test_a_failed_save_keeps_the_old_place_and_says_so(self):
-        page, _api, chip, _save, on_saved = build(
+class TestSaving:
+    def test_a_platform_and_a_screen_are_set_one_after_the_other(self, memory_prefs):
+        """Regression: choosing TV undid Prime Video, and the choices closed after the first tap."""
+        _page, chip, save = opened()
+        tap(chip, "platform", 119)
+        tap(chip, "screen", "tv")
+        assert [call.args[0] for call in save.call_args_list] == [WatchPlaceKey(None, 119), WatchPlaceKey("tv", 119)]
+        assert chosen(chip) == [("screen", "tv"), ("platform", 119)]
+        assert chip.panel.visible is True
+        assert memory_prefs["renar.watch_places.7"] == "[119]"
+
+    def test_a_tap_moves_no_tile(self):
+        _page, chip, _save = opened()
+        before = list(tiles(chip))
+        tap(chip, "platform", 1_000_004)
+        assert list(tiles(chip)) == before
+
+    def test_a_chosen_one_tapped_again_clears_only_itself(self):
+        _page, chip, save = opened(WatchPlaceKey("tv", 8))
+        tap(chip, "screen", "tv")
+        save.assert_called_once_with(WatchPlaceKey(None, 8))
+        tap(chip, "platform", 8)
+        save.assert_called_with(WatchPlaceKey())
+        assert chip_label(chip) == "Where?"
+
+    def test_a_failed_save_puts_the_old_place_back_and_says_so(self):
+        page, chip, _save = opened(
             WatchPlaceKey("tv"), save=MagicMock(side_effect=ApiError(422, "Unknown streaming service"))
         )
-        chip.toggle()
-        place_buttons(chip)[0].on_click(None)
+        tap(chip, "screen", "cinema")
         assert page._dialogs[-1].content.value == "Could not save where you watched it — please try again."
         assert chip_label(chip) == "TV"
-        assert chip.panel.disabled is False and chip.panel.opacity == 1.0
-        on_saved.assert_not_called()
+        assert chosen(chip) == [("screen", "tv")]
 
     def test_no_connection_says_so(self):
-        page, _api, chip, _save, _saved = build(save=MagicMock(side_effect=httpx.ConnectError("down")))
-        chip.toggle()
-        place_buttons(chip)[0].on_click(None)
+        page, chip, _save = opened(save=MagicMock(side_effect=httpx.ConnectError("down")))
+        tap(chip, "screen", "cinema")
         assert page._dialogs[-1].content.value == "Cannot reach server"
 
-    def test_while_saving_the_choices_are_greyed_out_and_a_second_tap_sends_nothing(self):
-        page, _api, chip, save, _saved = build()
-        chip.toggle()
+    def test_a_failure_after_leaving_the_screen_shows_no_toast(self):
+        page, chip, save = opened()
+
+        def leave(_where):
+            page.route = "/explore"
+            raise httpx.ConnectError("down")
+
+        save.side_effect = leave
+        tap(chip, "screen", "cinema")
+        assert page._dialogs == []
+
+    def test_taps_during_a_save_show_at_once_and_only_the_last_is_sent_after_it(self):
+        page, chip, save = opened()
         pending = []
         page.run_thread = lambda fn, *a, **k: pending.append(fn)
-        place_buttons(chip)[0].on_click(None)
-        assert chip.panel.disabled is True
-        assert chip.panel.opacity == pytest.approx(0.4)
-        place_buttons(chip)[1].on_click(None)
-        chip.toggle()  # the chip doesn't close the choices meanwhile either
-        assert chip.panel.visible is True
+        tap(chip, "screen", "cinema")
+        tap(chip, "screen", "phone")
+        tap(chip, "platform", 8)
+        assert chosen(chip) == [("screen", "phone"), ("platform", 8)]
+        assert len(pending) == 1
         while pending:
             pending.pop(0)()
-        save.assert_called_once_with(WatchPlaceKey("cinema"))
+        assert [call.args[0] for call in save.call_args_list] == [WatchPlaceKey("cinema"), WatchPlaceKey("phone", 8)]
 
 
 class TestLayout:
-    def test_the_chip_sits_beside_the_date_and_the_choices_under_both(self):
-        _page, _api, chip, _save, _saved = build()
+    def test_the_chip_sits_beside_the_date_or_whole_under_it_and_the_choices_under_both(self):
+        _page, chip, _save = build()
         date_line = ft.Text("Watched …")
         (column,) = date_and_place(date_line, chip)
         row, panel = column.controls
-        assert row.controls[0].content is date_line
-        assert row.controls[0].expand and row.controls[0].expand_loose  # the date gives way at 360 px
-        assert row.controls[1] is chip.chip
+        assert row.controls == [date_line, chip.chip]
+        assert row.wrap is True
+        assert not any(c.expand for c in row.controls)  # an expanding child of a wrapping row draws a grey box
         assert panel is chip.panel
 
     def test_without_a_place_only_the_date(self):

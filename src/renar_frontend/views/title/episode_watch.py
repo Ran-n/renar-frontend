@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.756102
-Revised: 2026/12/14 01:22:57.653345
+Revised: 2026/12/20 17:57:08.016480
 
 The watch controls of one episode as they are drawn: the check that marks it watched, the rating and
 rewatch buttons beside it, and when and where it was watched under them. Shown only for a show in the user's library.
@@ -11,6 +11,7 @@ What the buttons do lives in episode_watch_handlers.py.
 
 import flet as ft
 
+from api_params import WatchPlaceKey
 from i18n import tr
 from media_labels import format_air_date, is_future_episode
 from views.load_failure import failure_with_retry
@@ -53,15 +54,14 @@ def _date_line(screen: ScreenPort, snap: EpisodeSnapshot) -> list:
         saved,
     )
     where = place_of(snap.watch)
+
+    def save_place(new: WatchPlaceKey) -> None:
+        screen.api.set_watch_place(item_id, new, here.season, here.episode)
+        refresh_watch(screen, here)
+
     chip = None
     if line is not None and where is not None:
-        chip = WatchPlaceChip(
-            screen.page,
-            screen.api,
-            where,
-            lambda new: screen.api.set_watch_place(item_id, new, here.season, here.episode),
-            saved,
-        )
+        chip = WatchPlaceChip(screen.page, screen.api, where, save=save_place)
     return date_and_place(line, chip)
 
 

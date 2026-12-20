@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/10 09:57:21.043351
-Revised: 2026/12/14 01:22:58.406800
+Revised: 2026/12/20 17:57:09.455865
 
 
 Tests for the Books tab of Explore (TODO 62): views/home/explore_books.py
@@ -159,8 +159,14 @@ def _cards(view) -> list:
     return [c for c in view.controls[5].controls if isinstance(c.content, ft.Column)]
 
 
+def _name(card) -> tuple[str, str]:
+    """The name and the line of facts under it."""
+    name, facts = card.content.controls[1].controls[1].content.controls
+    return name.value, facts.controls[0].value
+
+
 def _add_button(card) -> ft.IconButton:
-    return card.content.controls[-1].controls[1]
+    return card.content.controls[0].controls[-1].content
 
 
 @pytest.fixture
@@ -194,8 +200,7 @@ class TestBooksTab:
         api.catalog_trending.return_value = [_book()]
         view = explore_view(_screen(api), api)
         _pick(view, 3)
-        texts = [c.value for c in _cards(view)[0].content.controls if isinstance(c, ft.Text)]
-        assert "Ada Author" in texts
+        assert _name(_cards(view)[0])[1].startswith("Ada Author")
 
     def test_book_in_library_shows_as_added(self, commit_now):
         api = MagicMock(spec=ApiClient)
@@ -241,7 +246,7 @@ class TestAllTabWithBooks:
         view = explore_view(_screen(api), api)
         _pick(view, 0)
         api.catalog_trending.assert_called()
-        assert [c.content.controls[1].value for c in _cards(view)] == ["Heat (1995)", "Minotaur (2002)"]
+        assert [_name(c) for c in _cards(view)] == [("Heat", "1995"), ("Minotaur", "Ada Author · 2002")]
 
     def test_a_book_failure_keeps_films_and_reports_the_error(self, commit_now):
         api = MagicMock(spec=ApiClient)
@@ -250,7 +255,7 @@ class TestAllTabWithBooks:
             notify = make_notifier.return_value
             view = explore_view(_screen(api), api)
             _pick(view, 0)
-        assert [c.content.controls[1].value for c in _cards(view)] == ["Heat (1995)"]
+        assert [_name(c) for c in _cards(view)] == [("Heat", "1995")]
         assert notify.call_args.kwargs.get("error") is True
 
 

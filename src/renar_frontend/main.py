@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/14 18:21:15.541034
+Revised: 2026/12/20 17:57:07.547472
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -113,6 +113,7 @@ from branding.themes import (
     paint_before_first_state,
     splash_colors,
 )
+from device_region import device_countries
 from events_stream import EventsListener
 from exit_guard import ExitGuard
 from i18n import apply_lang, get_lang, load_saved_lang, set_title_names, title_names_of, tr
@@ -561,6 +562,11 @@ async def announce_desktop_update(page: ft.Page) -> None:
     await automatic_checks(updater)
 
 
+async def _note_countries(page: ft.Page, api: ApiClient) -> None:
+    """Beside the start, not in it: the answer is only used once a watch's platform is picked."""
+    api.countries = await device_countries(page)
+
+
 async def _show_desktop_banner(ui, updater) -> None:
     from views.update_desktop_banner import show_desktop_banner  # imports Flet controls; only on a desktop build
 
@@ -877,6 +883,7 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
 
     # the web app runs in a server process, whose clock isn't the visitor's: it sends none
     api = ApiClient(base_url=startup_base_url(os.environ.get("RENAR_API_URL")), sends_clock=not page.web)
+    page.run_task(_note_countries, page, api)
 
     await _apply_saved_server(api, page)
 

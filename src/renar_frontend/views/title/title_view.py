@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/12/16 00:10:15.450811
+Revised: 2026/12/20 17:57:08.195047
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 import flet as ft
 
 from api_client import ApiClient, ApiError, log_api_failure
-from api_params import BulkEpisodes, EpisodeKey, EpisodeWrite
+from api_params import BulkEpisodes, EpisodeKey, EpisodeWrite, WatchPlaceKey
 from book_labels import kind_label
 from branding.text_colors import text_accent, text_primary
 from branding.themes import accents, themed_view
@@ -44,6 +44,7 @@ from views.library.lists_view import open_add_to_list_dialog
 from views.load_failure import failure_with_retry
 from views.single_action import SingleAction
 from views.title.adaptations_row import NO_CATALOG_ENTRY, fill_based_on, link_slot
+from views.title.bar_title import bar_title, set_bar_title
 from views.title.book_page import book_page_view, is_book_context
 from views.title.comments_widget import build_comments
 from views.title.episode_grid import SOURCE_OWN, SOURCE_RENAR, SOURCE_TMDB, load_episode_grid
@@ -218,7 +219,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
     fav_button = ft.IconButton(ft.Icons.FAVORITE_BORDER, tooltip=_("Favorite"), visible=False)
     share_button = ft.IconButton(ft.Icons.SHARE_OUTLINED, tooltip=_("Share"))
     add_to_list_button = ft.IconButton(ft.Icons.PLAYLIST_ADD, tooltip=_("Add to list"))
-    title_text = ft.Text(_("Details"))
+    title_text = bar_title(_("Details"))
 
     notify = make_notifier(page)
 
@@ -341,9 +342,14 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         item_id = state["item"]["id"]
         line = watch_date_line(page, api, watch.date, lambda moment: api.set_watch_date(item_id, moment), saved)
         where = place_of(watch.newest)
+
+        def save_place(new: WatchPlaceKey) -> None:
+            api.set_watch_place(item_id, new)
+            refresh_film_date()
+
         chip = None
         if line is not None and where is not None:
-            chip = WatchPlaceChip(page, api, where, lambda new: api.set_watch_place(item_id, new), saved)
+            chip = WatchPlaceChip(page, api, where, save=save_place)
         return date_and_place(line, chip)
 
     def patch_item(payload: dict, needs_summary: bool = False, busy_control: ft.Control | None = None):
@@ -1529,7 +1535,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
     def build():  # noqa: C901, PLR0912, PLR0914, PLR0915 until BACKLOG B36 splits it
         item, cat, details = state["item"], state["catalog"], state["details"]
         source = item or cat
-        title_text.value = display_title()
+        set_bar_title(title_text, display_title())
 
         fav_button.visible = item is not None
         if item:
@@ -1641,7 +1647,10 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             display_title() + (f" ({year})" if year else ""),
             size=20,
             weight=ft.FontWeight.BOLD,
-            max_lines=3,
+            max_lines=4,
+            overflow=ft.TextOverflow.ELLIPSIS,
+            # takes the width left beside the poster: without it a long name ran off the banner on one line
+            expand=True,
             color=ft.Colors.WHITE if backdrop_url else None,
         )
 

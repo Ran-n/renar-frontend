@@ -24,7 +24,7 @@ import pytest
 from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
-from api_params import WatchPlaceKey
+from api_params import StreamingPlatforms, WatchPlaceKey
 from views.title.title_view import _run_fetches, load_activity_tab, save_activity_tab, title_view
 
 
@@ -3547,7 +3547,7 @@ class TestTitleViewFilmWatchPlace:
     def test_a_choice_is_saved_for_the_film(self):
         view, page, api = TestTitleViewFilmWatchDate()._build([self.EVENT])
         page.run_task = lambda fn, *a, **k: asyncio.run(fn(*a, **k))
-        api.streaming_providers.return_value = []
+        api.streaming_providers.return_value = StreamingPlatforms([])
         api.list_rewatch_events.return_value = [{**self.EVENT, "screen": "phone"}]
         self._chips(view)[0].on_click(None)
         phone = next(

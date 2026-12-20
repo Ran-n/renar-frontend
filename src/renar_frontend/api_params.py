@@ -161,3 +161,12 @@ class WatchPlaceKey:
 
     screen: str | None = None
     provider_id: int | None = None
+
+
+@dataclass(frozen=True)
+class StreamingPlatforms:
+    """GET /streaming/providers' answer: `services` as `[{id, name, logo_url, own}]`; `complete` is False when the
+    catalog was down and the server answered from its stored copy, so the list is not worth keeping."""
+
+    services: list[dict]
+    complete: bool = True

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/20 21:22:52.483989
++ Revised: 	2026/12/20 22:42:32.450658
 -->
 
 # Design decisions
@@ -3446,6 +3446,14 @@ Icons (CC0) in each product's color.
 
 **The services are fetched once per session** (`watch_place_marks.session_providers`,
 kept per `ApiClient`; a failure isn't kept, so "Try again" fetches again).
+Nor is an answer marked `X-Catalog-Partial: 1`: the catalog was down and the
+server listed only its stored copy, so the next opening asks again
+(`StreamingPlatforms.complete`). A tap is saved one at a time: `_saving` and
+the shown place sit behind one lock, because a save ends on a worker thread
+while taps arrive on the UI loop; taps made meanwhile go in one save after it,
+and a failed save drops them with the rest. When the catalog lists a name
+twice, the id tapped takes that name's tile where it stands, so it is marked
+and nothing moves.
 Without them the screens still work, and a watch with a platform shows a
 generic mark named "Streaming". The diary row shows the same mark with the
 name as its tooltip.

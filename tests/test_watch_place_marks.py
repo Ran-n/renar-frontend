@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:49:30.744728
-Revised: 2026/12/20 21:42:17.924458
+Revised: 2026/12/20 22:41:28.347705
 
 Unit tests for views/title/watch_place_marks.py (item 53): the place of a
 watch row, every place's name, the services' order and search, fetching them
@@ -17,11 +17,12 @@ import httpx
 import pytest
 
 from api_client import ApiClient
-from api_params import WatchPlaceKey
+from api_params import StreamingPlatforms, WatchPlaceKey
 from views.title.watch_place_marks import (
     OWN_PLATFORMS,
     diary_place_mark,
     known_providers,
+    matching_services,
     ordered_services,
     place_name,
     place_of,
@@ -45,8 +46,10 @@ def make_api(providers=PROVIDERS) -> MagicMock:
     api.poster_src.side_effect = lambda url, size=None: url
     if isinstance(providers, Exception):
         api.streaming_providers.side_effect = providers
-    else:
+    elif isinstance(providers, StreamingPlatforms):
         api.streaming_providers.return_value = providers
+    else:
+        api.streaming_providers.return_value = StreamingPlatforms(providers)
     return api
 
 
@@ -99,10 +102,10 @@ class TestMarks:
 
     @pytest.mark.parametrize(("query", "ids"), [("prime", [119]), ("  NET ", [8]), ("", [8, 337, 119]), ("zzz", [])])
     def test_search_finds_names_in_any_case(self, query, ids):
-        assert [p["id"] for p in ordered_services(PROVIDERS, [], str, query=query)] == ids
+        assert [p["id"] for p in matching_services(ordered_services(PROVIDERS, [], str), query, str)] == ids
 
     def test_search_finds_our_own_names_as_they_are_shown(self):
-        assert ordered_services([PIRATED], [], {"Pirated": "Pirata"}.get, query="pirata") == [PIRATED]
+        assert matching_services([PIRATED], "pirata", {"Pirated": "Pirata"}.get) == [PIRATED]
 
     @pytest.mark.parametrize(("first", "kept"), [([], 9), ([119], 119), ([9, 119], 9)])
     def test_a_service_the_catalog_lists_twice_shows_once_and_the_chosen_one_is_kept(self, first, kept):
@@ -111,6 +114,12 @@ class TestMarks:
         ids = [p["id"] for p in ordered_services(twice, first, str)]
         assert kept in ids and len({9, 119} & set(ids)) == 1
 
+    def test_a_service_listed_twice_and_tapped_takes_its_name_s_place_without_moving(self):
+        """Regression: the tapped id of a twice-listed name had no tile, so nothing showed as chosen."""
+        twice = [{"id": 9, "name": "Amazon Prime Video", "logo_url": None}, *PROVIDERS]
+        ids = [p["id"] for p in ordered_services(twice, [], str, chosen=119)]
+        assert ids == [119, 8, 337]
+
     def test_the_services_are_fetched_once_per_session(self):
         api = make_api()
         assert known_providers(api) is None
@@ -118,12 +127,12 @@ class TestMarks:
         assert session_providers(api) == PROVIDERS
         api.streaming_providers.assert_called_once()
 
-    def test_a_list_without_the_catalogs_services_is_not_kept(self):
-        """The catalog was down: the next opening asks again instead of showing a disc and Jellyfin all session."""
-        api = make_api([PIRATED, JELLYFIN])
-        assert session_providers(api) == [PIRATED, JELLYFIN]
+    def test_a_list_from_the_servers_stored_copy_is_not_kept(self):
+        """The catalog was down: the next opening asks again instead of showing only the stored ones all session."""
+        api = make_api(StreamingPlatforms([PROVIDERS[0], PIRATED, JELLYFIN], complete=False))
+        assert session_providers(api) == [PROVIDERS[0], PIRATED, JELLYFIN]
         assert known_providers(api) is None
-        api.streaming_providers.return_value = [*PROVIDERS, PIRATED]
+        api.streaming_providers.return_value = StreamingPlatforms([*PROVIDERS, PIRATED])
         assert session_providers(api) == [*PROVIDERS, PIRATED]
         assert known_providers(api) == [*PROVIDERS, PIRATED]
 
@@ -132,7 +141,7 @@ class TestMarks:
         with pytest.raises(httpx.ConnectError):
             session_providers(api)
         api.streaming_providers.side_effect = None
-        api.streaming_providers.return_value = PROVIDERS
+        api.streaming_providers.return_value = StreamingPlatforms(PROVIDERS)
         assert session_providers(api) == PROVIDERS
 
     def test_the_diary_shows_a_logo_with_its_name(self):

@@ -23,7 +23,7 @@ import pytest
 from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
-from api_params import WatchPlaceKey
+from api_params import StreamingPlatforms, WatchPlaceKey
 from views.title import watch_place_prefs as prefs_module
 from views.title.watch_place import WatchPlaceChip, date_and_place
 from views.title.watch_place_marks import session_providers
@@ -76,7 +76,7 @@ def make_api(providers=PROVIDERS) -> MagicMock:
     if isinstance(providers, Exception):
         api.streaming_providers.side_effect = providers
     else:
-        api.streaming_providers.return_value = providers
+        api.streaming_providers.return_value = StreamingPlatforms(providers)
     return api
 
 
@@ -223,7 +223,7 @@ class TestChoices:
         api = make_api(httpx.ConnectError("down"))
         _page, chip, _save = opened(api=api)
         api.streaming_providers.side_effect = None
-        api.streaming_providers.return_value = PROVIDERS
+        api.streaming_providers.return_value = StreamingPlatforms(PROVIDERS)
         chip.platforms.results.controls[0].controls[1].on_click(None)
         assert platforms(chip)[0] == "Netflix"
 
@@ -290,6 +290,30 @@ class TestSaving:
         while pending:
             pending.pop(0)()
         assert [call.args[0] for call in save.call_args_list] == [WatchPlaceKey("cinema"), WatchPlaceKey("phone", 8)]
+
+    def test_a_failed_save_drops_the_taps_made_during_it_and_sends_nothing_more(self):
+        page, chip, save = opened(WatchPlaceKey("tv"))
+        pending = []
+        page.run_thread = lambda fn, *a, **k: pending.append(fn)
+        save.side_effect = httpx.ConnectError("down")
+        tap(chip, "screen", "cinema")
+        tap(chip, "platform", 8)
+        pending.pop(0)()
+        assert pending == [] and save.call_count == 1
+        assert chosen(chip) == [("screen", "tv")]
+
+    def test_after_the_queued_save_ends_the_next_tap_is_sent_at_once(self):
+        page, chip, save = opened()
+        pending = []
+        page.run_thread = lambda fn, *a, **k: pending.append(fn)
+        tap(chip, "screen", "cinema")
+        tap(chip, "screen", "phone")
+        while pending:
+            pending.pop(0)()
+        tap(chip, "platform", 8)
+        assert len(pending) == 1  # nothing still marked in flight: the tap is not left waiting
+        pending.pop(0)()
+        assert save.call_args.args[0] == WatchPlaceKey("phone", 8)
 
 
 class TestLayout:

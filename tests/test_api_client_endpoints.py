@@ -1718,9 +1718,16 @@ class TestWatchPlaces:
     def test_lists_the_streaming_services(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, [{"id": 8, "name": "Netflix", "logo_url": None}])
-        assert api.streaming_providers() == [{"id": 8, "name": "Netflix", "logo_url": None}]
+        answer = api.streaming_providers()
+        assert answer.services == [{"id": 8, "name": "Netflix", "logo_url": None}] and answer.complete
         assert mock_req.call_args.args[:2] == ("GET", "/streaming/providers")
         assert mock_req.call_args.kwargs.get("params") is None
+
+    def test_a_list_from_the_stored_copy_is_marked_not_complete(self):
+        api = make_client(token="tok")
+        _mock_req, resp = stub(api, 200, [{"id": 8, "name": "Netflix", "logo_url": None}])
+        resp.headers = {"X-Catalog-Partial": "1"}
+        assert api.streaming_providers().complete is False
 
     def test_names_the_device_s_countries(self):
         api = make_client(token="tok")

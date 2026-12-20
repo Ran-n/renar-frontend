@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/20 21:22:51.884024
++ Revised: 	2026/12/20 22:42:32.528006
 -->
 
 # Changelog
@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - A service the catalog lists twice shows once in the platform list
+- Tapping a platform the catalog lists twice marks it chosen in the grid, and taps made while a save is on its way are never sent twice nor out of order
+- While the catalog is down the platform list is asked again at the next opening, instead of staying short for the whole session (needs the server update)
 - Long names are no longer cut on a title's banner and top bar
 - Explore shows TMDB's grade again for titles nobody on Renar has rated (needs the server update)
 - Android: Renar stays in the recent apps after another app is opened

@@ -14,6 +14,7 @@ on the TV" is one tap each; tapping a chosen one again clears it. A tap shows at
 once and is saved behind it, and the choices stay open for the next one.
 """
 
+import threading
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -49,7 +50,8 @@ class WatchPlaceChip:
         self._where = where  # as shown: the last tap, saved or on its way
         self._stored = where  # as the server has it
         self._save = save
-        self._saving = False
+        self._saving = False  # a save is in flight; with _where, guarded by _state: the saves end on a worker
+        self._state = threading.Lock()
         self._screens = ft.Container()
         self.platforms = PlatformChoices(page, api, self.pick)
         self.chip = ft.Container(
@@ -127,21 +129,25 @@ class WatchPlaceChip:
         """Choose a screen or a platform, or clear it when it is the one already chosen. The other one stays."""
         kind, value = key
         field = "screen" if kind == "screen" else "provider_id"
-        self._where = replace(self._where, **{field: None if getattr(self._where, field) == value else value})
+        with self._state:
+            self._where = replace(self._where, **{field: None if getattr(self._where, field) == value else value})
+            start = not self._saving
+            self._saving = True
+            sent = self._where
         self._redraw()
-        if not self._saving:
-            self._send()
+        if start:
+            self._send(sent)
 
-    def _send(self) -> None:
-        """Save what is shown. Taps made meanwhile are sent together when it ends, so the last one always wins."""
-        sent = self._where
-        self._saving = True
+    def _send(self, sent: WatchPlaceKey) -> None:
+        """Save `sent`; the caller has marked a save in flight. Taps made meanwhile are sent together when it ends,
+        so the last one always wins and only one save is ever on its way."""
         unreachable = tr(self._page)("Cannot reach server")
         route = self._page.route
 
         def failed(message: str) -> None:
-            self._saving = False
-            self._where = self._stored
+            with self._state:
+                self._saving = False
+                self._where = self._stored  # the taps made meanwhile were never sent: all of them go
             self._redraw()
             if self._page.route == route:  # once the reader has left the screen: no toast over another one
                 self._say_failed(message if message == unreachable else None)
@@ -156,12 +162,14 @@ class WatchPlaceChip:
         )
 
     def _saved(self, sent: WatchPlaceKey) -> None:
-        self._saving = False
         if sent.provider_id is not None and sent.provider_id != self._stored.provider_id:
             self._page.run_task(remember, self._api, sent.provider_id)
-        self._stored = sent
-        if self._where != sent:
-            self._send()
+        with self._state:
+            self._stored = sent
+            following = self._where if self._where != sent else None
+            self._saving = following is not None
+        if following is not None:
+            self._send(following)
 
     def _say_failed(self, message: str | None) -> None:
         text = message or tr(self._page)("Could not save where you watched it — please try again.")

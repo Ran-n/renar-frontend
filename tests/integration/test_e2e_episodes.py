@@ -375,7 +375,7 @@ def test_a_service_set_on_an_episode_carries_to_the_next_one_marked_and_clears( 
     client = ApiClient(base_url=live_backend_fake_catalog)
     try:
         username = register_and_login(client, live_backend_fake_catalog)
-        first_service = client.streaming_providers()[0]
+        first_service = client.streaming_providers().services[0]
         show = client.create_media({
             "media_type": "tv_show",
             "title": FAKE_SERIES_TITLE,

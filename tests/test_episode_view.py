@@ -23,7 +23,7 @@ import pytest
 from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
-from api_params import EpisodeKey, EpisodeWrite, WatchPlaceKey
+from api_params import EpisodeKey, EpisodeWrite, StreamingPlatforms, WatchPlaceKey
 from views.title.episode_view import episode_view
 
 
@@ -1688,7 +1688,7 @@ class TestEpisodeViewWatchPlace:
     def test_a_choice_is_saved_for_this_episode_and_read_back(self):
         view, page, api = TestEpisodeViewWatchDate()._build([self.WATCHED])
         page.run_task = lambda fn, *a, **k: asyncio.run(fn(*a, **k))
-        api.streaming_providers.return_value = []
+        api.streaming_providers.return_value = StreamingPlatforms([])
         api.list_episodes.return_value = {"watched": [{**self.WATCHED, "screen": "tv"}], "custom_stills": []}
         self._chips(view)[0].on_click(None)
         tv = next(c for c in _all(_body(view)) if isinstance(c, ft.Container) and c.data == ("screen", "tv"))

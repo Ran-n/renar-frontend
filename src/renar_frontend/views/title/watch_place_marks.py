@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:45:28.321602
-Revised: 2026/12/20 21:42:17.525403
+Revised: 2026/12/20 22:41:28.313191
 
 Where a watch happened, as data and as a mark (item 53): the screen and the
 platform of a watch row, this session's platforms (fetched once), their order
@@ -71,13 +71,13 @@ def session_providers(api: ApiClient) -> list[dict]:
     cached = known_providers(api)
     if cached is not None:
         return cached
-    providers = api.streaming_providers()
-    if any(p.get("own") is None for p in providers):
+    answer = api.streaming_providers()
+    if answer.complete:
         with _providers_lock:
-            _providers[api] = providers
+            _providers[api] = answer.services
     else:  # the catalog was down: the platforms it lists are missing, so they are asked again at the next opening
-        _log.info("only the platforms that need no catalog were listed: not kept")
-    return providers
+        _log.info("the catalog was down, only the stored platforms were listed: not kept")
+    return answer.services
 
 
 def service_name(service: dict, _) -> str:
@@ -86,18 +86,24 @@ def service_name(service: dict, _) -> str:
     return _(label) if label else service["name"]
 
 
-def ordered_services(providers: list[dict], first: list[int], _, *, query: str = "") -> list[dict]:
-    """The platforms in `first` (the chosen one, then those used before), then the server's order; only names
-    containing `query` (any case) when one is typed. One per name: the catalog lists some services twice, once per
-    group of countries, and the one kept is the one that comes first here, so a chosen one is never dropped."""
+def ordered_services(providers: list[dict], first: list[int], _, *, chosen: int | None = None) -> list[dict]:
+    """The platforms in `first` (the chosen one, then those used before), then the server's order. One per name: the
+    catalog lists some services twice, once per group of countries, and the one kept is the one that comes first
+    here, except that `chosen` (a tap made after the order was settled) takes its name's place where it stands, so a
+    chosen one is never dropped nor moved."""
     by_id = {p["id"]: p for p in providers}
-    needle = query.strip().casefold()
     kept: dict[str, dict] = {}
     for service in (*(by_id[i] for i in first if i in by_id), *providers):
         name = service_name(service, _).casefold()
-        if needle in name:
-            kept.setdefault(name, service)
+        if name not in kept or service["id"] == chosen:
+            kept[name] = service
     return list(kept.values())
+
+
+def matching_services(services: list[dict], query: str, _) -> list[dict]:
+    """Only the platforms whose shown name contains `query` (any case); all of them when nothing is typed."""
+    needle = query.strip().casefold()
+    return [s for s in services if needle in service_name(s, _).casefold()]
 
 
 def find_service(where: WatchPlaceKey, providers: list[dict] | None) -> dict | None:

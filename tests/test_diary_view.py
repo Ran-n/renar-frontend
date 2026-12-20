@@ -25,7 +25,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from api_client import ApiClient, ApiError
-from api_params import DiaryQuery
+from api_params import DiaryQuery, StreamingPlatforms
 from client_clock import local_utc_offset_minutes
 from media_labels import format_date
 from views.stats import diary_view as diary_module
@@ -550,7 +550,7 @@ class TestPlaces:
         if isinstance(providers, Exception):
             api.streaming_providers.side_effect = providers
         else:
-            api.streaming_providers.return_value = providers
+            api.streaming_providers.return_value = StreamingPlatforms(providers)
         return diary_view(fake_page(), api), api
 
     def test_a_service_shows_with_its_name(self):

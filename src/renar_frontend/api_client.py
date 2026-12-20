@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/12/20 17:57:07.328425
+Revised: 2026/12/20 22:40:27.647483
 
 HTTP client for the Renar backend API.
 """
@@ -41,6 +41,7 @@ from api_params import (
     PremiumStyle,
     ProfileUpdate,
     Registration,
+    StreamingPlatforms,
     ThreadRef,
     TurnstileMode,
     WatchPlaceKey,
@@ -429,6 +430,8 @@ def _all_pages(fetch: Callable[[int], list[dict]], page_size: int) -> list[dict]
 
 # What the server picks when GET /media is sent without a limit.
 _SERVER_DEFAULT_PAGE_SIZE = 60
+# sent by GET /streaming/providers when the catalog was down and its stored copy answered
+_PARTIAL_HEADER = "X-Catalog-Partial"
 
 _MEDIA_FLAGS = ("media_type", "status_filter", "search", "lang", "order_by")
 
@@ -1201,11 +1204,13 @@ class ApiClient(CatalogApiMixin):
         watch-through, the first one included. Answers the item's rating summary."""
         return self._request("PATCH", f"/media/{item_id}/rewatch-events/{event_id}/date", json=_moment_fields(moment))
 
-    def streaming_providers(self) -> list[dict]:
-        """GET /streaming/providers: the platforms a watch can name, `[{id, name, logo_url, own}]`, the ones offered
-        in this device's countries first (item 66). `own` marks what is no streaming service: a disc, Jellyfin…"""
+    def streaming_providers(self) -> StreamingPlatforms:
+        """GET /streaming/providers: the platforms a watch can name, the ones offered in this device's countries
+        first (item 66). `own` marks what is no streaming service: a disc, Jellyfin… Not `complete` when the server
+        sends `X-Catalog-Partial: 1`: the catalog was down and only its stored copy was listed."""
         params = {"country": list(self.countries)} if self.countries else None
-        return self._request("GET", "/streaming/providers", params=params)
+        resp = self._send("GET", "/streaming/providers", params=params)
+        return StreamingPlatforms(self._handle(resp), complete=resp.headers.get(_PARTIAL_HEADER) != "1")
 
     # Size reason: over the limits until BACKLOG B44 splits it.
     @_changes_home

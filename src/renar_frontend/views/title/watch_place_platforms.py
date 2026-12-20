@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/20 17:57:06.897153
-Revised: 2026/12/20 21:42:17.721467
+Revised: 2026/12/20 22:41:28.277839
 
 The platforms of the place picker (item 53): a search field over a grid that shows the ones used before on this
 device first, then the server's order (those offered in the device's country first), then the ones that are no
@@ -21,6 +21,7 @@ from views.load_failure import failure_with_retry
 from views.title.watch_place_marks import (
     OWN_PLATFORMS,
     known_providers,
+    matching_services,
     ordered_services,
     service_mark,
     service_name,
@@ -87,7 +88,7 @@ class PlatformChoices:
             return
         _ = tr(self._page)
         query = self.search.value or ""
-        services = ordered_services(known, self._first, _, query=query)
+        services = matching_services(ordered_services(known, self._first, _, chosen=chosen), query, _)
         if not services:
             self.results.controls = [ft.Text(_("No matches found"), size=13, color=ft.Colors.ON_SURFACE_VARIANT)]
             return

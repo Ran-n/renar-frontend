@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:45:28.321602
-Revised: 2026/12/20 17:57:08.700451
+Revised: 2026/12/20 21:42:17.525403
 
 Where a watch happened, as data and as a mark (item 53): the screen and the
 platform of a watch row, this session's platforms (fetched once), their order
@@ -66,13 +66,17 @@ def known_providers(api: ApiClient) -> list[dict] | None:
 
 def session_providers(api: ApiClient) -> list[dict]:
     """The platforms, fetched once per session. Blocking: call it off
-    the UI loop. A failure raises and is not kept, so the next call tries again."""
+    the UI loop. A failure raises and is not kept, so the next call tries again;
+    nor is a list without the catalog's services."""
     cached = known_providers(api)
     if cached is not None:
         return cached
     providers = api.streaming_providers()
-    with _providers_lock:
-        _providers[api] = providers
+    if any(p.get("own") is None for p in providers):
+        with _providers_lock:
+            _providers[api] = providers
+    else:  # the catalog was down: the platforms it lists are missing, so they are asked again at the next opening
+        _log.info("only the platforms that need no catalog were listed: not kept")
     return providers
 
 

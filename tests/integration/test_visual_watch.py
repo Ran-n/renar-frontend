@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/11 16:55:42.040323
-Revised: 2026/12/11 18:26:15.606097
+Revised: 2026/12/20 21:42:17.786172
 
 Visual baselines of the watch line (items 52 and 53): a finished film's and an episode's page with the date under the
 watch controls, and the place chip beside it (closed and open), in dark, light ("Gruvbox light", premium) and
@@ -119,7 +119,7 @@ def test_episode_watch_date_matches_baseline(page, live_web_fake_catalog, live_b
 @pytest.mark.parametrize("look", LOOKS)
 def test_film_watch_place_matches_baseline(page, live_web, live_backend, api_client, look, opened):
     """Item 53: the place chip beside a finished film's date ("Cinema"), closed and open. Offline there is no TMDB, so
-    the open choices show the five places and "Could not load the services" with "Try again": the state a server
+    the open choices show the five screens and "Could not load the services" with "Try again": the state a server
     without TMDB gives. The chip (250,407) is opened at 1280 px, before a 360 px look narrows the window."""
     username = _prepare(live_backend, api_client, look)
     film = api_client.create_media({"media_type": "film", "title": "Placed Film", "status": "completed"})

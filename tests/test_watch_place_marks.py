@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:49:30.744728
-Revised: 2026/12/20 17:57:09.806535
+Revised: 2026/12/20 21:42:17.924458
 
 Unit tests for views/title/watch_place_marks.py (item 53): the place of a
 watch row, every place's name, the services' order and search, fetching them
@@ -117,6 +117,15 @@ class TestMarks:
         assert session_providers(api) == PROVIDERS
         assert session_providers(api) == PROVIDERS
         api.streaming_providers.assert_called_once()
+
+    def test_a_list_without_the_catalogs_services_is_not_kept(self):
+        """The catalog was down: the next opening asks again instead of showing a disc and Jellyfin all session."""
+        api = make_api([PIRATED, JELLYFIN])
+        assert session_providers(api) == [PIRATED, JELLYFIN]
+        assert known_providers(api) is None
+        api.streaming_providers.return_value = [*PROVIDERS, PIRATED]
+        assert session_providers(api) == [*PROVIDERS, PIRATED]
+        assert known_providers(api) == [*PROVIDERS, PIRATED]
 
     def test_a_failed_fetch_is_not_kept(self):
         api = make_api(httpx.ConnectError("down"))

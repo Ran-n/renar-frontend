@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/20 17:57:07.151689
-Revised: 2026/12/20 17:57:07.151689
+Revised: 2026/12/20 21:42:17.886638
 
 Names that used to be cut: Explore's cards (one line, the year in it), a title page's top bar and its banner.
 """
@@ -31,7 +31,8 @@ def _card(result: dict, media_type: str = "film", rating: dict | None = None) ->
 
 
 def _caption(result: dict, media_type: str = "film") -> list:
-    return _card(result, media_type).content.controls[1].controls[1].content.controls
+    name, foot = _card(result, media_type).content.controls[1].content.controls
+    return name.controls[1].content, foot
 
 
 def test_a_card_s_name_takes_two_lines_and_the_year_has_its_own():
@@ -42,7 +43,7 @@ def test_a_card_s_name_takes_two_lines_and_the_year_has_its_own():
 
 
 def test_a_short_name_keeps_the_height_of_two_lines_so_posters_stay_level():
-    reserved = _card({"title": "M"}).content.controls[1].controls[0].controls[0]
+    reserved = _card({"title": "M"}).content.controls[1].content.controls[0].controls[0]
     assert reserved.value == "\n" and reserved.max_lines == 2
 
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/20 17:57:06.897153
-Revised: 2026/12/20 17:57:06.897153
+Revised: 2026/12/20 21:42:17.721467
 
 The platforms of the place picker (item 53): a search field over a grid that shows the ones used before on this
 device first, then the server's order (those offered in the device's country first), then the ones that are no
@@ -48,6 +48,7 @@ class PlatformChoices:
         self._chosen: int | None = None
         self._first: list[int] = []  # listed first, settled when the choices open so a tap moves no tile
         self._limit = FIRST_SERVICES
+        self.services: list[dict] | None = None  # this opening's platforms; None until they are had
         self.search = ft.TextField(
             hint_text=_("Search platforms"),
             dense=True,
@@ -66,10 +67,11 @@ class PlatformChoices:
         self._chosen = chosen
         remembered = await load_remembered(self._api)
         self._first = [i for i in dict.fromkeys((chosen, *remembered)) if i is not None]
-        if known_providers(self._api) is None:
+        self.services = known_providers(self._api)
+        if self.services is None:
             self._show_status(None)
             try:
-                await asyncio.to_thread(session_providers, self._api)
+                self.services = await asyncio.to_thread(session_providers, self._api)
             except Exception:
                 log_api_failure(_log, "could not load the streaming services")
                 self._show_status(tr(self._page)("Could not load the services"))
@@ -80,7 +82,7 @@ class PlatformChoices:
     def draw(self, chosen: int | None) -> None:
         """The grid with `chosen` marked; the caller updates the page. Nothing while the platforms aren't known."""
         self._chosen = chosen
-        known = known_providers(self._api)
+        known = self.services
         if known is None:
             return
         _ = tr(self._page)

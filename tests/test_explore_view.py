@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:03:33.561737
-Revised: 2026/12/20 17:57:09.548397
+Revised: 2026/12/20 21:42:17.853026
 
 Tests for views/home/explore_view.py.
 
@@ -198,14 +198,13 @@ class TestExploreViewStructure:
 
 
 def card_button(card: ft.Container) -> ft.IconButton:
-    """The add button on a card's poster."""
-    return card.content.controls[0].controls[-1].content
+    """The add button at the end of a card's foot."""
+    return card.content.controls[1].content.controls[1].controls[-1]
 
 
 def card_facts(card: ft.Container) -> list:
-    """The year and, when there is one, the rating chip under a card's name."""
-    _name, facts = card.content.controls[1].controls[1].content.controls
-    return facts.controls
+    """The card's foot: the year and, when there is one, the grade. The add button closes it."""
+    return card.content.controls[1].content.controls[1].controls[:-1]
 
 
 class TestExploreViewResultCard:
@@ -710,9 +709,22 @@ class TestResultCardBadgePaths:
         assert isinstance(badge, ft.Container)
         assert badge.content is not None
 
-    def test_no_badge_without_a_renar_rating(self):
-        card = _card_from_grid(make_result(title_id=949, media_type="film", vote_average=7.2, vote_count=3000), {})
-        assert card is not None, "the grid built no card"
+    @pytest.mark.parametrize(("votes", "tooltip"), [(3000, "3000 votes"), (1, "1 vote"), (0, None)])
+    def test_the_catalogs_grade_shows_without_a_renar_one(self, votes, tooltip):
+        """Regression: 0.28.0 lost it, and most cards had no grade."""
+        card = _card_from_grid(make_result(title_id=949, media_type="film", vote_average=72, vote_count=votes), {})
+        _year, grade = card_facts(card)
+        assert getattr(grade, "tooltip", None) == tooltip
+        chip = grade.content if tooltip else grade
+        assert chip.content.value == "72"
+
+    def test_renars_grade_wins_over_the_catalogs(self):
+        result = make_result(title_id=949, media_type="film", vote_average=72, vote_count=3000)
+        card = _card_from_grid(result, {"949": {"average": 85, "count": 2}})
+        assert card_facts(card)[-1].tooltip == "Renar · 2 ratings"
+
+    def test_a_title_nobody_graded_has_no_chip(self):
+        card = _card_from_grid(make_result(title_id=949, media_type="film", vote_average=None, vote_count=0), {})
         (facts,) = card_facts(card)
         assert isinstance(facts, ft.Text)
 

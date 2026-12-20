@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/20 13:18:44.716554
++ Revised: 	2026/12/20 21:22:52.483989
 -->
 
 # Design decisions
@@ -3012,24 +3012,22 @@ creates ambiguity about whose opinion you're reading. Separating them makes
 the distinction obvious at a glance: arc button = personal, badge row =
 community/external.
 
-### Explore cards show Renar's own rating, falling back to TMDB, in a compact chip
+### Explore draws a title as one card, with Renar's grade or else the catalog's
 
-`views/home/explore_view.py`'s grid cards use `compact_rating_chip()` — a
-small colour-coded number pill — instead of `mini_arc_badge()` (the
-arc-gauge + source-icon stack used on the title/episode pages). Per card the
-badge picks the Renar community average when one exists (fetched in bulk via
-`POST /media/ratings/batch`, one request per media_type per page load
-instead of one `/media/ratings` call per card) and falls back to TMDB's
-`vote_average` only when nobody on Renar has rated that title yet.
+`views/home/explore_card.py` draws each result as one rounded card: the 2:3
+poster, the name on up to two lines, and a foot with the year (a book's author
+above it), the grade as a `compact_rating_chip()` and the add button.
 
-**Why:** `mini_arc_badge` is sized for a single hero rating row on the title
-page; a poster grid renders 20-40 of these per screen, so the same badge next
-to an add-to-library button read as visually bulky. Renar's own rating takes
-priority because it's the community this app is actually building for —
-TMDB's aggregate stays as a fallback so unrated titles still show a number
-rather than nothing. A future "weighted overall" (like the title page's
-`overall` badge) could replace the Renar-only value here without touching
-the chip/layout — the same one-more-source pattern as the badges-row above.
+- **One surface.** The + used to float between two rows of posters and looked
+  like part of neither. On the poster it covered the art (tried 2026-12-20 and
+  refused by the owner).
+- **The year is not in the name.** It was the first thing the ellipsis took.
+- **Two lines are always reserved for the name**, by two invisible ones behind
+  it, so the posters and feet of a row stay level at any text size.
+- **The grade is Renar's community average, else the catalog's.** Renar's comes
+  in bulk (`POST /media/ratings/batch`, one request per kind); the catalog's
+  `vote_average` comes with the results. A title nobody graded has no chip.
+  The arc gauge of the title page is too big for a grid of 20 to 40 cards.
 
 ### Rewatch history is a per-event list, undoable one at a time — not a single counter
 
@@ -3414,26 +3412,41 @@ means the server can't change dates, so no pencil is offered.
 ### Where something was watched is a chip beside its date (`views/title/watch_place.py`)
 
 Beside the watch date (item 52) of an episode and of a finished film's newest
-watch, a chip shows the place: the streaming service's logo and name, or an
-icon and "Cinema", "TV", "Disc", "File", "Other"; "Where?" when not said
-(renar-backend item 66, `PUT /media/{id}/watch-place`). Marking the next
-episode copies the place server-side, so a show's episodes keep it without a
-tap; the page reads the new row back after marking (item 52's refetch).
+watch, a chip shows the place: the platform's logo and name and the screen's
+icon, either alone, or "Where?" (renar-backend item 66,
+`PUT /media/{id}/watch-place`). Where both don't fit beside the date, the chip
+goes whole to the next line. Marking the next episode copies the place
+server-side, so a show's episodes keep it without a tap.
+
+**The screen and the platform are two choices.** One says what it was seen on
+(TV, computer, tablet, phone, cinema), the other where it came from (a service,
+Jellyfin, Plex, Emby, Kodi, pirated, a TV channel, a disc, a file, other). They
+were one list at first, so "Prime Video, on the TV" could not be said.
 
 **The choices open in the page, under the line, never in a dialog** (inline
-editing): the five places, then the services, with a search field. Tapping
-the chosen one again clears it. While a place is saving the choices are
-greyed out and a second tap sends nothing; a refusal keeps the old place and
-says so in the app's own words.
+editing), and stay open so both can be set. A tap shows at once and is saved
+behind it (`WatchPlaceChip._send`); taps made during a save go together after
+it, so the last one wins. A refusal puts the stored place back and says so.
+Saving doesn't repaint the page: that would close the choices.
 
-**Services used before come first.** They are remembered per account on the
-device (`watch_place_prefs.py`, SharedPreferences `renar.watch_places.<user
-id>`, most recent first, 12 kept), then the server's order (TMDB's display
-priority). At most 30 are listed at once; the search finds the rest.
+**The platforms' order** (`watch_place_platforms.py`): the chosen one, the ones
+used before (`watch_place_prefs.py`, SharedPreferences `renar.watch_places.<user
+id>`, 12 kept), then the server's order, which puts first those offered in the
+countries of the device's languages (`device_region.py`; a language setting,
+never a location). Eight at first, "Show more" for the rest, then those that
+are no streaming service. The order is settled when the choices open, so a tap
+moves no tile.
+
+**One tile per name.** TMDB lists some services twice, under two ids for two
+groups of countries ("Amazon Prime Video"). The one kept is the one that comes
+first in the order above, so a chosen one is never the one left out.
+
+Jellyfin's, Emby's and Kodi's marks (`assets/platforms/`) are drawn from Simple
+Icons (CC0) in each product's color.
 
 **The services are fetched once per session** (`watch_place_marks.session_providers`,
 kept per `ApiClient`; a failure isn't kept, so "Try again" fetches again).
-Without them the five places still work, and a streaming watch shows a
+Without them the screens still work, and a watch with a platform shows a
 generic mark named "Streaming". The diary row shows the same mark with the
 name as its tooltip.
 

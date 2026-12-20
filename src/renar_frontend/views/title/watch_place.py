@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:45:13.678931
-Revised: 2026/12/20 17:57:08.404869
+Revised: 2026/12/20 21:42:17.494396
 
 Where something was watched (renar-backend item 66), chosen in the page.
 
@@ -85,7 +85,7 @@ class WatchPlaceChip:
 
     def _draw_chip(self) -> None:
         _ = tr(self._page)
-        known = known_providers(self._api)
+        known = known_providers(self._api) or self.platforms.services
         mark, *screen = place_marks(self._api, self._where, known)
         label = platform_name(self._where, known, _) or screen_name(self._where, _) or _("Where?")
         name = ft.Text(label, size=13, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, expand=True, expand_loose=True)

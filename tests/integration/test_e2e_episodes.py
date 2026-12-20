@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/03 00:00:00.000000
-Revised: 2026/12/20 17:57:09.092763
+Revised: 2026/12/20 21:42:17.757020
 
 E2E coverage for episode-level tracking and rewatch, driving the real Flet
 web renderer with Playwright the same way test_e2e_journey.py does
@@ -369,8 +369,9 @@ def test_a_service_set_on_an_episode_carries_to_the_next_one_marked_and_clears( 
     then shows its logo, the next episode marked gets the same service, and
     tapping it again clears it. Coordinates (1280x800, discovered by screenshot
     2026-12-01): Episode 1's row (400,245) after the same scroll as the tests
-    above; on its page the place chip (250,491) and, once open, the first
-    service (60,620), under the five places and the search field."""
+    above; on its page the place chip (250,491) and, once open, the first screen
+    (70,572) and the first platform (88,690), under the screens and the search field.
+    The choices stay open after each tap."""
     client = ApiClient(base_url=live_backend_fake_catalog)
     try:
         username = register_and_login(client, live_backend_fake_catalog)
@@ -389,21 +390,24 @@ def test_a_service_set_on_an_episode_carries_to_the_next_one_marked_and_clears( 
         page.wait_for_timeout(5000)
 
         page.mouse.click(250, 491)  # "Where?"
-        page.wait_for_timeout(5000)  # the services come from the catalog
-        page.mouse.click(60, 620)  # the first service
+        page.wait_for_timeout(9000)  # the platforms come from the catalog
+        page.mouse.click(88, 690)  # the first platform
+        page.wait_for_timeout(1500)
+        page.mouse.click(70, 572)  # and the TV: the choices stay open
         page.wait_for_timeout(4000)
         client.set_episode(EpisodeKey(show["id"], 1, 2))
         places = {w["episode"]: (w["screen"], w["provider_id"]) for w in client.list_episodes(show["id"])["watched"]}
-        service = (None, first_service["id"])
+        service = ("tv", first_service["id"])
         assert places == {1: service, 2: service}, f"the API has {places!r}"
         assert _logo_drawn(page), "the chip shows the fallback icon, not the service's logo"
 
-        page.mouse.click(250, 491)  # the chip, now the service
+        # marking episode 2 through the API repainted the page (the library changed): the choices are closed
+        page.mouse.click(250, 491)
         page.wait_for_timeout(4000)
-        page.mouse.click(60, 620)  # the chosen one again (remembered, so still first): cleared
+        page.mouse.click(88, 690)  # the chosen platform again: cleared, and the screen stays
         page.wait_for_timeout(4000)
         places = {w["episode"]: (w["screen"], w["provider_id"]) for w in client.list_episodes(show["id"])["watched"]}
-        assert places == {1: (None, None), 2: service}, f"the API has {places!r}"
+        assert places == {1: ("tv", None), 2: service}, f"the API has {places!r}"
     finally:
         client.logout()
         client.close()

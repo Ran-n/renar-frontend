@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/20 17:57:07.471745
+Revised: 2026/12/20 21:42:17.426652
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -1341,6 +1341,8 @@ GL = {
     "Pirated": "Pirata",
     "TV channel": "Canle de TV",
     "Search platforms": "Buscar plataformas",
+    "1 vote": "1 voto",
+    "{count} votes": "{count} votos",
     "Could not load the services": "Non se puideron cargar os servizos",
     "Could not save where you watched it — please try again.": "Non se puido gardar onde o viches — inténtao de novo.",
     # error details the server sends (i18n/server_details.py)
@@ -2881,6 +2883,8 @@ PT = {
     "Pirated": "Pirata",
     "TV channel": "Canal de TV",
     "Search platforms": "Procurar plataformas",
+    "1 vote": "1 voto",
+    "{count} votes": "{count} votos",
     "Could not load the services": "Não foi possível carregar os serviços",
     "Could not save where you watched it — please try again.": "Não foi possível guardar onde o viu — tente novamente.",
     # error details the server sends (i18n/server_details.py)
@@ -4434,6 +4438,8 @@ ES = {
     "Pirated": "Pirata",
     "TV channel": "Canal de TV",
     "Search platforms": "Buscar plataformas",
+    "1 vote": "1 voto",
+    "{count} votes": "{count} votos",
     "Could not load the services": "No se pudieron cargar los servicios",
     "Could not save where you watched it — please try again.": (
         "No se pudo guardar dónde lo viste — inténtalo de nuevo."
@@ -5968,6 +5974,8 @@ EO = {
     "Pirated": "Pirata",
     "TV channel": "Televida kanalo",
     "Search platforms": "Serĉi platformojn",
+    "1 vote": "1 voĉdono",
+    "{count} votes": "{count} voĉdonoj",
     "Could not load the services": "Ne eblis ŝargi la servojn",
     "Could not save where you watched it — please try again.": (
         "Ne eblis konservi, kie vi spektis ĝin — bonvolu provi denove."

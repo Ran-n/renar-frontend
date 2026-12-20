@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/20 17:57:07.252484
++ Revised: 	2026/12/20 21:22:51.884024
 -->
 
 # Changelog
@@ -14,13 +14,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - Where you watched something is two choices, the screen and the platform, set together (Prime Video on the TV), in a tidy grid that stays open; Jellyfin, Emby, Kodi, Pirated, a TV channel, a disc and a file are platforms too, and those of your country come first (needs the server update)
-- Explore's add button sits on the poster, and names take two lines with the year under them
+- Explore draws each title as one card: the poster, its name on up to two lines, and the year, the grade and the add button under it
 - The barcode camera has a proper screen in the app's own colors: the surroundings are dimmed around a clear window with a moving line, with a light button, a "Type the ISBN" way out, and a short vibration when a book is read
 - Explore's pictures are sharp on a phone, and its cards are taller, so posters and covers are no longer cut at the sides
 
 ### Fixed
 - A service the catalog lists twice shows once in the platform list
 - Long names are no longer cut on a title's banner and top bar
+- Explore shows TMDB's grade again for titles nobody on Renar has rated (needs the server update)
 - Android: Renar stays in the recent apps after another app is opened
 - Android: the bar at the bottom of the screen takes the theme's color instead of staying black, and the clock and battery are readable over the barcode camera in a light theme
 - Closing the barcode camera without scanning leaves Explore as it was; it used to leave the ISBN field open with "That's not a book barcode"

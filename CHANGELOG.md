@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/20 02:58:35.642350
++ Revised: 	2026/12/20 13:13:33.156732
 -->
 
 # Changelog
@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - Android: Renar stays in the recent apps after another app is opened
+- Android: the bar at the bottom of the screen takes the theme's color instead of staying black, and the clock and battery are readable over the barcode camera in a light theme
 - Closing the barcode camera without scanning leaves Explore as it was; it used to leave the ISBN field open with "That's not a book barcode"
 - Explore shows a book's cover whole, whatever its shape, and asks for the large one instead of a 40-pixel picture blown up
 - A camera that can't start goes back to the ISBN field with why, instead of leaving a black screen

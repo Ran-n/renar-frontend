@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/13 07:47:10.019469
-+ Revised: 	2026/12/13 09:31:15.667089
++ Revised: 	2026/12/20 13:18:44.688256
 */
 
 package com.breren.flet_splash_theme
@@ -9,7 +9,7 @@ package com.breren.flet_splash_theme
 import android.app.Activity
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
-import android.view.WindowInsetsController
+import androidx.core.view.WindowInsetsControllerCompat
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -99,12 +99,11 @@ class FletSplashThemePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Ac
             if (attrs.hasValue(1)) {
                 current.window.statusBarColor = attrs.getColor(1, 0)
             }
-            if (attrs.hasValue(2) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val light = if (attrs.getBoolean(2, false)) WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS else 0
-                current.window.insetsController?.setSystemBarsAppearance(
-                    light,
-                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                )
+            if (attrs.hasValue(2)) {
+                // The same helper Flutter uses: the platform's own setSystemBarsAppearance outranks it for good, so
+                // a screen with other icons (the barcode camera, dark under a light theme) could not change them.
+                WindowInsetsControllerCompat(current.window, current.window.decorView).isAppearanceLightStatusBars =
+                    attrs.getBoolean(2, false)
             }
             if (attrs.hasValue(3) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 current.window.isStatusBarContrastEnforced = attrs.getBoolean(3, true)

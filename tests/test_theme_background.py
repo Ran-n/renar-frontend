@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 22:29:47.972235
-Revised: 2026/12/13 10:54:06.185064
+Revised: 2026/12/20 13:13:33.127605
 
 Every screen paints the active theme's own background (item 60): the palette's `bgcolor`, or the splash fallback of
 the brightness actually shown for a theme without one, including ThemeMode.SYSTEM. Every view in the views package is
@@ -233,6 +233,39 @@ def test_show_custom_theme_sets_both_slots_and_the_light_fallback():
     assert page.theme is not None and page.dark_theme is page.theme
     assert page.theme.canvas_color == themes.SPLASH_BG_LIGHT
     assert page.bgcolor == themes.SPLASH_BG_LIGHT
+
+
+def _bars(page) -> tuple:
+    style = page.theme.system_overlay_style
+    return (
+        style.system_navigation_bar_color,
+        style.status_bar_icon_brightness,
+        style.system_navigation_bar_icon_brightness,
+    )
+
+
+@pytest.mark.parametrize("name", sorted(themes.THEMES))
+def test_every_theme_paints_androids_own_bars_to_match_its_page(name):
+    """Without this the navigation bar is black under a light theme, and the status icons are the app bar's guess."""
+    page = _shown_page(ft.ThemeMode.DARK)
+    with _no_side_effects():
+        themes.show_theme(page, name)
+    icons = ft.Brightness.DARK if themes.THEMES[name]["mode"] == ft.ThemeMode.LIGHT else ft.Brightness.LIGHT
+    assert _bars(page) == (page.bgcolor, icons, icons)
+
+
+@pytest.mark.parametrize(("mode", "icons"), [("light", ft.Brightness.DARK), ("dark", ft.Brightness.LIGHT)])
+def test_a_custom_theme_paints_androids_own_bars_too(mode, icons):
+    page = _shown_page(ft.ThemeMode.DARK)
+    with _no_side_effects():
+        themes.show_custom_theme(page, {"mode": mode, "seed_color": "#112233"})
+    assert _bars(page) == (page.bgcolor, icons, icons)
+
+
+def test_the_first_frames_paint_androids_own_bars_too():
+    page = _provisional_page(ft.ThemeMode.LIGHT)
+    themes.paint_provisional_theme(page, None)
+    assert _bars(page) == (page.bgcolor, ft.Brightness.DARK, ft.Brightness.DARK)
 
 
 def test_the_provisional_theme_never_replaces_a_theme_already_set():

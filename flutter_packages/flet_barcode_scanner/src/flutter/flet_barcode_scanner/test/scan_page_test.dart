@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flet_barcode_scanner/src/barcode_camera.dart';
 import 'package:flet_barcode_scanner/src/scan_frame.dart';
 import 'package:flet_barcode_scanner/src/scan_page.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -204,6 +205,17 @@ void main() {
     await settle(tester);
     expect(await answer, "");
     expect(find.text("app page"), findsOneWidget);
+  });
+
+  testWidgets("the clock stays readable: white status icons over the camera, whatever the theme", (tester) async {
+    await open(tester, FakeCamera());
+    final region = find.descendant(
+      of: find.byType(ScanPage),
+      matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+    );
+    final bars = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(region.first).value;
+    expect(bars.statusBarIconBrightness, Brightness.light);
+    expect(bars.statusBarColor, Colors.transparent);
   });
 
   testWidgets("with no screen to show it on, it says so", (tester) async {

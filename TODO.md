@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/20 02:43:16.998736
++ Revised: 	2026/12/20 13:29:27.880495
 -->
 
 # TODO
@@ -529,8 +529,9 @@ ISBN. The edition picker (item 66) also gets "Scan barcode" to set the edition o
       goes off right after. (Emulator 2026-12-13 ticked the rest: the camera permission prompt appears, a refusal shows
       "Allow the camera to read the ISBN barcode on a book" with the ISBN field, and allowing opens the camera view with
       its close button. Emulator 2026-12-20, on the redrawn camera screen: a barcode on its virtual wall opened the right
-      book; closing without scanning left Explore clean; "Type the ISBN" opened the field. A printed book, the light
-      button and the vibration still need the phone.)
+      book and Android logged its vibration; a pen's barcode was refused in words; a refused camera said why; closing
+      without scanning left Explore clean; "Type the ISBN" opened the field; both themes looked right. A printed book
+      and the light button still need the phone.)
 - [ ] Typing the ISBN works on desktop and web.
 - [ ] All four locales are complete; the full suite, the plugin test and the rendered tests pass.
 

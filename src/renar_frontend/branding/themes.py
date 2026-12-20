@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/12/13 23:13:45.225994
+Revised: 2026/12/20 13:13:33.065142
 
 App themes. Gruvbox dark is the default.
 """
@@ -16,6 +16,8 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from enum import Enum
 
 import flet as ft
+
+from .system_bars import system_bar_style
 
 _log = logging.getLogger(__name__)
 
@@ -675,7 +677,9 @@ for _spec in THEMES.values():
 def paint_theme_slots(page: ft.Page, theme: ft.Theme, bg: str) -> None:
     """Puts `theme` in every slot Flutter can paint from: the light theme and the dark theme (the same object, so the
     brightness the page is in never reads a different theme), and the page background. Every route that sets a theme
-    goes through here, so no slot can keep a stale or default value (item 60)."""
+    goes through here, so no slot can keep a stale or default value (item 60). The theme carries Android's own bars
+    too, so `page.theme_mode` is set before this is called."""
+    theme.system_overlay_style = system_bar_style(page.theme_mode, bg)
     page.theme = theme
     page.dark_theme = theme
     page.bgcolor = bg

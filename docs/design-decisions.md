@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/20 02:54:20.290405
++ Revised: 	2026/12/20 13:18:44.716554
 -->
 
 # Design decisions
@@ -4780,6 +4780,11 @@ confirmed; the fix does not depend on it) (Gruvbox light `#bab393` over `#f9efc4
 bar to the page colour in three places: the generated splash styles (`statusBarColor`, `windowLightStatusBar`,
 `enforceStatusBarContrast=false`, from THEMES in `branding/system_splash.py`), the plugin's `paintWindow` (the same
 attributes on the activity window), and the boot screen's own `AnnotatedRegion<SystemUiOverlayStyle>`.
+
+From the first page on, each theme carries its own bars (`branding/system_bars.py`, set in `paint_theme_slots`). Without
+it the navigation bar, which nobody named, stayed black. `paintWindow` sets the icon brightness through
+`WindowInsetsControllerCompat`, as Flutter does. The platform's own `setSystemBarsAppearance`, used before, outranks
+that helper for good, so in a light theme the barcode camera kept dark icons over a dark picture.
 
 ### The first page state carries the cached theme, so Flutter's default never paints
 

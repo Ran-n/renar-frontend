@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/13 07:47:06.724913
-Revised: 2026/12/13 10:50:18.856918
+Revised: 2026/12/20 13:20:08.978559
 
 Tests for the native side of the Android system splash (TODO 60): the generated resources (styles, icons and the
 shrinker's keep list) kept in step with THEMES, and the agreement between the Python, Dart and Kotlin sides of the
@@ -120,3 +120,11 @@ def test_the_plugin_paints_the_window_from_the_style_it_names():
     assert "paintWindow(current, styleId)" in text
     for attr in ("windowBackground", "statusBarColor", "windowLightStatusBar", "enforceStatusBarContrast"):
         assert f"android.R.attr.{attr}" in text, attr
+
+
+def test_the_plugin_sets_the_status_icons_the_way_flutter_does():
+    """The platform's own setSystemBarsAppearance outranks Flutter's helper for good: with it, the barcode camera kept
+    dark icons over a dark picture in a light theme."""
+    text = (KOTLIN / "FletSplashThemePlugin.kt").read_text(encoding="utf-8")
+    assert "WindowInsetsControllerCompat(current.window, current.window.decorView).isAppearanceLightStatusBars" in text
+    assert ".setSystemBarsAppearance(" not in text

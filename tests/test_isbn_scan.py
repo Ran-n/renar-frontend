@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/20 00:34:09.821384
-Revised: 2026/12/20 00:34:09.821384
+Revised: 2026/12/20 02:43:17.046825
 
 Scanning a book's barcode (barcode_scanner.py and the scan half of views/home/isbn_entry.py, TODO 67): the camera
 is released on every exit, only book barcodes count, closing the camera leaves the screen as it was, and every other
@@ -174,7 +174,7 @@ class TestBarcodeButton:
     def test_the_panel_has_one_way_to_close_and_no_second_scan_button(self):
         _button, entry, panel = self._button(camera=True)
         assert entry._scan.visible is False
-        assert entry._close.visible is True
+        assert entry.field.suffix_icon is entry._close, "in the row it wrapped alone onto a second line on a phone"
         self._scan(entry, side_effect=ScanFailed("no camera"))
         entry.field.error_text = "old"
         entry._close.on_click(None)
@@ -184,7 +184,7 @@ class TestBarcodeButton:
 
     def test_outside_a_panel_the_entry_keeps_its_own_scan_button(self):
         entry = IsbnEntry(isbn_page(), MagicMock(spec=ApiClient), on_found=lambda card: None)
-        assert entry._close.visible is False
+        assert entry.field.suffix_icon is None
 
     def test_without_a_camera_the_button_types_the_isbn_panel_open_and_shut(self):
         button, entry, panel = self._button(camera=False)

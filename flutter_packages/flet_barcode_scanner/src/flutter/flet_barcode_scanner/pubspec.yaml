@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/11 14:40:00.000000
-#+ Revised: 	2026/12/11 14:40:00.000000
+#+ Revised: 	2026/12/20 02:54:20.325271
 # ------------------------------------------------------------------------------
 
 name: flet_barcode_scanner
@@ -20,6 +20,9 @@ dependencies:
     sdk: flutter
   # Pinned by the generated app's own dependency_overrides to the Flet version the build uses.
   flet: any
+  # The widget library Flet draws the app with (Flet picks its version). Flutter's own material.dart is a second copy
+  # of the same classes: a screen built from that one can't see the app's theme.
+  material_ui: any
   # BSD-3-Clause (github.com/juliansteenbakker/mobile_scanner, LICENSE). Version 7.5.0 as published on its
   # repository's master branch; pub.dev was not reachable when this was pinned.
   mobile_scanner: ^7.5.0

@@ -1,9 +1,10 @@
 import 'dart:async';
 
+import 'package:flet_barcode_scanner/src/barcode_camera.dart';
 import 'package:flet_barcode_scanner/src/scan_frame.dart';
 import 'package:flet_barcode_scanner/src/scan_page.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 const _texts = {
@@ -180,6 +181,34 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await open(tester, FakeCamera(torch: TorchState.unavailable));
     expect(find.byTooltip("Light on or off"), findsNothing);
+  });
+
+  testWidgets("its frame is drawn in the accent of the app it opens over", (tester) async {
+    MobileScannerPlatform.instance = FakeCamera();
+    const amber = Color(0xFFFABD2F);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(colorScheme: const ColorScheme.dark(primary: amber)),
+        home: const Text("app page"),
+      ),
+    );
+    final answer = showScanPage(_texts);
+    await settle(tester);
+    final frame = find.descendant(of: find.byType(ScanFrame), matching: find.byType(CustomPaint)).first;
+    expect(
+        tester.renderObject(frame),
+        paints
+          ..path()
+          ..path(color: amber));
+    await tester.tap(find.byTooltip("Close"));
+    await settle(tester);
+    expect(await answer, "");
+    expect(find.text("app page"), findsOneWidget);
+  });
+
+  testWidgets("with no screen to show it on, it says so", (tester) async {
+    await tester.pumpWidget(const SizedBox());
+    expect(await showScanPage(_texts), startsWith("error:"));
   });
 }
 

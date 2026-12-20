@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/20 00:51:51.015805
++ Revised: 	2026/12/20 02:54:20.290405
 -->
 
 # Design decisions
@@ -4621,16 +4621,21 @@ camera is the local `flet_barcode_scanner` extension (`flutter_packages/flet_bar
 the first 978/979 code, `""` when closed, `"type"` when the reader chose to type it, `"denied"` or `"error:<code>"`. The words on the screen come from the app,
 so the native side has no translations. Only Android gets a camera (`is_android(page)`); desktop and web, and a build
 without the extension, get `NoScanner` and the ISBN field. The Dart side compiled and ran on the emulator; the scan
-on a real phone is still open (TODO 67).
+on a real phone is still open (TODO 67). A scan can be checked on the emulator too: start it with `-camera-back
+virtualscene -virtualscene-poster wall=<picture of an EAN-13>` and turn the virtual camera to the wall (position
+-2.057 0.32 3.151, rotation 0 -150 0, over the emulator's gRPC `setPhysicalModel`).
 
 ### The ISBN panel opens only when a scan has something to say (2026-12-20)
 
 On a phone, Explore's scan button opens the camera and nothing else. Closing the camera leaves the screen as it was. The
 panel under the button (`IsbnEntry.dock`) opens for a code being looked up, a refused or broken camera, or "Type the
-ISBN" on the camera screen, and has its own close button. The reason for the camera permission is shown on the camera
+ISBN" on the camera screen, and has its own close button at the end of the field (beside it, the button wrapped alone
+onto a second line on a phone). The reason for the camera permission is shown on the camera
 screen, behind the system's question. The screen is drawn by `scan_frame.dart` and tested with a fake camera in
 `test/scan_page_test.dart` (run `flutter test` in a copy of the package: it writes build folders). It is dark in both
-themes, since it lies over a dimmed picture; only its accent follows the theme.
+themes, since it lies over a dimmed picture; only its accent follows the theme. Flet draws the app with the `material_ui`
+package, not with Flutter's own `material.dart`: the two hold separate copies of `Theme`, so a Dart screen of ours must
+import `material_ui` to see the app's colors (with the other one the frame was Flutter's default lilac).
 
 ### Book covers in Explore are whole and large (2026-12-20)
 

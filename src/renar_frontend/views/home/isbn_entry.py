@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/10 10:34:14.829212
-Revised: 2026/12/20 00:34:11.580096
+Revised: 2026/12/20 02:43:03.669915
 
 
 Typing a book's ISBN (TODO 67): an inline field with its check digit verified
@@ -91,9 +91,7 @@ class IsbnEntry:
             visible=scanner_available(page),
             on_click=lambda e: self.scan(),
         )
-        self._close = ft.IconButton(
-            ft.Icons.CLOSE, tooltip=self._("Close"), visible=False, on_click=lambda e: self._show_panel(False)
-        )
+        self._close = ft.IconButton(ft.Icons.CLOSE, tooltip=self._("Close"), on_click=lambda e: self._show_panel(False))
         self._panel: ft.Container | None = None  # set by dock()
         self._lookup_button = ft.FilledTonalButton(
             self._("Look up"), icon=ft.Icons.SEARCH, on_click=lambda e: page.run_thread(self.lookup)
@@ -102,7 +100,7 @@ class IsbnEntry:
     def control(self) -> ft.Column:
         return ft.Column(
             [
-                ft.Row([self.field, self._lookup_button, self._scan, self._close], spacing=8, wrap=True),
+                ft.Row([self.field, self._lookup_button, self._scan], spacing=8, wrap=True),
                 self._status,
             ],
             spacing=8,
@@ -111,10 +109,11 @@ class IsbnEntry:
 
     def dock(self, panel: ft.Container) -> None:
         """Live in ``panel``, hidden until there is something to read or type. The scan button is then the one that
-        opens the camera from outside, so the panel has a close button in its place."""
+        opens the camera from outside, and the field carries the panel's close button: in the row, it wrapped alone
+        onto a second line on a phone."""
         self._panel = panel
         self._scan.visible = False
-        self._close.visible = True
+        self.field.suffix_icon = self._close
 
     def _show_panel(self, visible: bool) -> None:
         if not visible:

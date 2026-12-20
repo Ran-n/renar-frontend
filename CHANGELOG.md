@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/20 00:51:50.661961
++ Revised: 	2026/12/20 02:58:35.642350
 -->
 
 # Changelog
@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
-- The barcode camera has a proper screen: the surroundings are dimmed around a clear window with a moving line, with a light button, a "Type the ISBN" way out, and a short vibration when a book is read
+- The barcode camera has a proper screen in the app's own colors: the surroundings are dimmed around a clear window with a moving line, with a light button, a "Type the ISBN" way out, and a short vibration when a book is read
 - Explore's pictures are sharp on a phone, and its cards are taller, so posters and covers are no longer cut at the sides
 
 ### Fixed
@@ -21,7 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Closing the barcode camera without scanning leaves Explore as it was; it used to leave the ISBN field open with "That's not a book barcode"
 - Explore shows a book's cover whole, whatever its shape, and asks for the large one instead of a 40-pixel picture blown up
 - A camera that can't start goes back to the ISBN field with why, instead of leaving a black screen
-- The ISBN panel has one close button on a phone instead of a second scan button, and leaves with the Books tab
+- The ISBN panel has one close button on a phone, inside the field, instead of a second scan button, and leaves with the Books tab
 - The Stats browser test expects the UTC day, the one the web app shows, so it no longer fails between local and UTC midnight
 
 ## [0.28.0] - 2026-12-16

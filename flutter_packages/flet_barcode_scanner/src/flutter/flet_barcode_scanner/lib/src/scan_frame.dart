@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The words of the camera screen, translated by the app. A missing one is empty rather than a crash.
 class ScanTexts {

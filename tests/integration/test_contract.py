@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 17:14:21.401999
-Revised: 2026/12/20 17:57:09.017202
+Revised: 2026/12/21 01:35:58.994823
 
 Contract test: every request ApiClient can issue must be a route the live
 backend actually documents in its own OpenAPI schema, under the same HTTP
@@ -1056,7 +1056,10 @@ def test_watch_place_contract(live_backend):
     )
     assert r.status_code == 422
     r = httpx.get(f"{live_backend}/streaming/providers", headers=headers, timeout=20)
-    assert r.status_code == 502, f"services without TMDB: {r.status_code} {r.text}"
+    # without TMDB: the stored copy and the platforms that need no catalog, marked so the app asks again
+    assert r.status_code == 200, f"services without TMDB: {r.status_code} {r.text}"
+    assert r.headers.get("X-Catalog-Partial") == "1"
+    assert {p["own"] for p in r.json()} >= {"disc", "file", "jellyfin", "pirated"}
 
 
 def test_streaming_place_contract(live_backend_fake_catalog):

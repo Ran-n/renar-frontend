@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/15 09:49:46.657867
++ Revised: 	2026/12/21 01:39:21.212849
 -->
 
 # Renar Frontend
@@ -196,7 +196,7 @@ version with the file's size.
 
 Deploy the backend release first, then publish here: the in-app Update
 button installs the new app on phones at once, and an app that calls routes
-the server doesn't have yet (for 0.28.0: `/catalog/*` and the authenticator
+the server doesn't have yet (for 0.29.0: a watch's `screen` and platform, refused as an unknown field by an older server; for 0.28.0: `/catalog/*` and the authenticator
 routes) breaks for everyone who updated.
 
 The admin path is required, not defaulted to `/admin`: on a server that

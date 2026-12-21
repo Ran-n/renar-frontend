@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/20 23:11:36.971126
++ Revised: 	2026/12/21 01:39:07.706946
 -->
 
 # Changelog
@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.29.0] - 2026-12-21
 
 ### Changed
 - Where you watched something is two choices, the screen and the platform, set together (Prime Video on the TV), in a tidy grid that stays open; Jellyfin, Emby, Kodi, Pirated, a TV channel, a disc and a file are platforms too, and those of your country come first (needs the server update)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/20 17:57:07.547472
+Revised: 2026/12/21 08:15:40.267055
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -108,6 +108,7 @@ from branding import frame_sets_for, pulsing_logo
 from branding.themes import (
     Session,
     cached_splash_colors,
+    fit_splash_cache,
     load_saved_theme,
     match_signed_out_theme,
     paint_before_first_state,
@@ -831,7 +832,7 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
     # first-ever launch has no cache and falls back to the OS brightness.
     # Not on web: there the file sits on the server, so it holds whichever
     # visitor's theme was applied last, not this one's.
-    _cached_splash = None if page.web else cached_splash_colors()
+    _cached_splash = None if page.web else fit_splash_cache(page, cached_splash_colors())
     # Already painted by before_main (_paint_before_first_state); repeated for a run that reaches main() without it.
     paint_before_first_state(page, _cached_splash)
 
@@ -1137,7 +1138,7 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
 
 def _paint_before_first_state(page: ft.Page) -> None:
     """Flet's before_main hook: the provisional theme, from this run's cache, before the first page state (TODO 60)."""
-    paint_before_first_state(page, None if page.web else cached_splash_colors())
+    paint_before_first_state(page, None if page.web else fit_splash_cache(page, cached_splash_colors()))
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/12/20 13:13:33.065142
+Revised: 2026/12/21 08:15:40.432716
 
 App themes. Gruvbox dark is the default.
 """
@@ -775,7 +775,8 @@ def cache_splash_colors(page: ft.Page) -> Future | None:
         # A named accent (Midnight's, or a Material colour) has no hex for Dart: the boot screen and the splash both
         # paint the neutral grey for it. Caching without it made Midnight's next cold start paint the signed-out look.
         accent = _NEUTRAL_ACCENT_LIGHT if light else _NEUTRAL_ACCENT_DARK
-    payload = {"bg": bg, "accent": accent, "light": light}
+    # a look that follows the OS is only right while the OS keeps its brightness: see splash_cache_for
+    payload = {"bg": bg, "accent": accent, "light": light, "follows_os": getattr(page, "_renar_follows_os", False)}
     return _splash_writer.submit(_write_splash_cache, _splash_cache_path(), payload)
 
 
@@ -822,6 +823,17 @@ def cached_splash_colors() -> dict | None:
         _log.warning("cached splash colors are malformed — falling back to defaults")
         return None
     return data
+
+
+def fit_splash_cache(page: ft.Page, cached: dict | None) -> dict | None:
+    """`cached` (the previous run's splash colours) when it still fits `page`; None when it was the signed-out look
+    that follows the OS and the OS has changed brightness since. Painting that showed a light frame between the dark
+    boot screen and a dark sign-in screen."""
+    if cached is not None and cached.get("follows_os"):
+        light_os = page.platform_brightness == ft.Brightness.LIGHT
+        if bool(cached.get("light")) != light_os:
+            return None
+    return cached
 
 
 def _shift(hex_color: str, toward: str, amount: float) -> str:
@@ -992,6 +1004,9 @@ def match_signed_out_theme(page: ft.Page, session: Session) -> bool:
     Gruvbox while signed out or on the welcome tour, the default once signed
     in. Does nothing when a theme was chosen on this device. Returns True when
     the theme changed, so the caller knows the views on screen need rebuilding."""
+    follows_os = session in _FOLLOWS_OS and not theme_was_chosen(page)
+    follow_changed = getattr(page, "_renar_follows_os", False) != follows_os
+    page._renar_follows_os = follows_os  # read by cache_splash_colors: see fit_splash_cache
     if theme_was_chosen(page):
         return False
     from .boot_look import remember_boot_look
@@ -1000,6 +1015,8 @@ def match_signed_out_theme(page: ft.Page, session: Session) -> bool:
     light_os = page.platform_brightness == ft.Brightness.LIGHT
     wanted = SIGNED_OUT_LIGHT_THEME if light_os and session in _FOLLOWS_OS else DEFAULT_THEME
     if get_theme(page) == wanted:
+        if follow_changed:  # the same theme, but whether it follows the OS changed: the next start must know
+            cache_splash_colors(page)
         return False
     show_theme(page, wanted)
     return True

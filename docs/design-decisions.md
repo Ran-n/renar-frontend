@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/20 22:42:32.450658
++ Revised: 	2026/12/21 08:15:39.970445
 -->
 
 # Design decisions
@@ -2423,6 +2423,12 @@ the slots from the splash cache: a cached built-in background paints that theme,
 neutral theme with that colour, and with no cache it paints the signed-out look of the brightness (the default theme in
 dark, `SIGNED_OUT_LIGHT_THEME` in light). The real theme then replaces the slots with the same colours, so a cold start
 shows one background from the boot screen to Home, for every theme and in both OS looks.
+
+The cache also says whether its look follows the OS (`follows_os`: signed out or on the welcome tour, no theme chosen
+on the device). `fit_splash_cache` drops such a cache when the OS has changed brightness since: the 0.29.0 release
+check found a dark cold start painting one light frame, the previous run's light signed-out look, between the dark
+boot screen and the dark sign-in screen. `match_signed_out_theme` rewrites the cache when only that mark changes (signing
+in on the dark default keeps the theme but stops following the OS).
 
 
 Tests: `tests/integration/test_e2e_signed_out_themes.py` renders sign in,

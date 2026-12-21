@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/30 17:58:03.050976
-Revised: 2026/12/13 22:25:41.210372
+Revised: 2026/12/21 08:15:40.653420
 
 Tests for branding/themes.py's color helpers: _shift's hex blending and
 surface_colors' theme-driven (bgcolor, text_color) pair, used by the
@@ -39,6 +39,7 @@ from branding.themes import (
     cached_splash_colors,
     contrast_on,
     delete_custom_theme,
+    fit_splash_cache,
     format_episode_label,
     get_custom_theme,
     get_theme,
@@ -364,7 +365,7 @@ class TestSplashColorsCaching:
         with tempfile.TemporaryDirectory() as tmpdir, patch.dict(os.environ, {"FLET_APP_STORAGE_DATA": tmpdir}):
             cache_splash_colors(page).result()
             result = cached_splash_colors()
-        assert result == {"bg": "#141218", "accent": "#bdbdbd", "light": False}
+        assert result == {"bg": "#141218", "accent": "#bdbdbd", "light": False, "follows_os": False}
 
     def test_a_theme_it_cannot_paint_drops_the_previous_colors(self):
         # they stayed, and every start after painted the theme left behind
@@ -844,6 +845,46 @@ def _match(page: FakePage, signed_in: bool, session: Session | None = None) -> b
     logo, cache, isfile = _theme_patches()
     with logo, cache, isfile:
         return match_signed_out_theme(page, session or (Session.SIGNED_IN if signed_in else Session.SIGNED_OUT))
+
+
+class TestSplashCacheFollowsTheOs:
+    """Regression: the cached signed-out look of a light OS painted a light frame on a dark cold start."""
+
+    @pytest.mark.parametrize(
+        ("cached_light", "brightness", "kept"),
+        [(True, ft.Brightness.DARK, False), (False, ft.Brightness.LIGHT, False), (True, ft.Brightness.LIGHT, True)],
+    )
+    def test_a_look_that_follows_the_os_is_kept_only_while_the_os_agrees(self, cached_light, brightness, kept):
+        page = _os_page(brightness)
+        cached = {"bg": "#fbf1c7", "accent": "#b57614", "light": cached_light, "follows_os": True}
+        assert (fit_splash_cache(page, cached) is cached) is kept
+
+    def test_a_chosen_theme_is_kept_whatever_the_os(self):
+        page = _os_page(ft.Brightness.DARK)
+        cached = {"bg": "#eceff4", "accent": "#d08770", "light": True, "follows_os": False}
+        assert fit_splash_cache(page, cached) is cached
+
+    def test_a_cache_written_before_the_flag_is_kept(self):
+        cached = {"bg": "#fbf1c7", "accent": "#b57614", "light": True}
+        assert fit_splash_cache(_os_page(ft.Brightness.DARK), cached) is cached
+
+    def test_no_cache_stays_none(self):
+        assert fit_splash_cache(_os_page(ft.Brightness.DARK), None) is None
+
+    def test_signing_in_on_the_same_theme_rewrites_the_cache_without_the_os_mark(self):
+        page = _os_page(ft.Brightness.DARK)
+        page._renar_follows_os = True  # signed out on a dark OS: the default theme, following the OS
+        with patch("branding.themes.cache_splash_colors") as cache:
+            assert match_signed_out_theme(page, Session.SIGNED_IN) is False
+        cache.assert_called_once_with(page)
+        assert page._renar_follows_os is False
+
+    def test_the_same_session_again_writes_nothing(self):
+        page = _os_page(ft.Brightness.DARK)
+        page._renar_follows_os = True
+        with patch("branding.themes.cache_splash_colors") as cache:
+            match_signed_out_theme(page, Session.SIGNED_OUT)
+        cache.assert_not_called()
 
 
 class TestMatchSignedOutTheme:

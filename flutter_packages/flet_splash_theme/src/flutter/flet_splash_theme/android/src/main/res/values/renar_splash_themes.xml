@@ -205,4 +205,16 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:enforceStatusBarContrast">false</item>
     </style>
+    <style name="renar_splash_follow_os" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#fbf1c7</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_light</item>
+        <item name="android:windowBackground">#fbf1c7</item>
+        <item name="android:statusBarColor">#fbf1c7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
 </resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by branding-tools/gen_splash_theme_android.py from THEMES: change those, not this file. -->
+<resources>
+    <style name="renar_splash_follow_os" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowSplashScreenBackground">#282828</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/renar_splash_icon_dark</item>
+        <item name="android:windowBackground">#282828</item>
+        <item name="android:statusBarColor">#282828</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+</resources>

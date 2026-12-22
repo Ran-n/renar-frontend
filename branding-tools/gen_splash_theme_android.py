@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/13 07:47:06.778207
-Revised: 2026/12/13 09:16:10.254288
+Revised: 2026/12/22 15:14:04.622017
 
 Generates the Android system splash resources of the flet_splash_theme extension (TODO 60):
 
-- `res/values/renar_splash_themes.xml`: one splash style per built-in theme in THEMES (branding/themes.py), from
+- `res/values/renar_splash_themes.xml`: one splash style per built-in theme in THEMES (branding/themes.py), plus the
+  follow-OS style's light version, and `res/values-night/renar_splash_themes.xml` with its dark version, from
   branding/system_splash.py's android_styles_xml(). Generated, never edited, so it can't drift from THEMES; the
   unit test tests/test_system_splash_resources.py fails when the checked-in file is out of date.
 - `res/raw/keep.xml`: the resource shrinker's keep list for the splash styles and icons (android_keep_xml()). Release
@@ -26,7 +27,7 @@ from pathlib import Path
 from flet_platform_assets import render_splash
 from PIL import Image
 
-from renar_frontend.branding.system_splash import android_keep_xml, android_styles_xml
+from renar_frontend.branding.system_splash import android_keep_xml, android_night_styles_xml, android_styles_xml
 
 _log = logging.getLogger("gen_splash_theme_android")
 
@@ -52,10 +53,11 @@ def _artwork(name: str) -> Image.Image:
 
 
 def _write_styles() -> None:
-    styles = RES / "values" / "renar_splash_themes.xml"
-    styles.parent.mkdir(parents=True, exist_ok=True)
-    styles.write_text(android_styles_xml(), encoding="utf-8", newline="\n")
-    _log.info("wrote %s", styles)
+    for folder, text in (("values", android_styles_xml()), ("values-night", android_night_styles_xml())):
+        styles = RES / folder / "renar_splash_themes.xml"
+        styles.parent.mkdir(parents=True, exist_ok=True)
+        styles.write_text(text, encoding="utf-8", newline="\n")
+        _log.info("wrote %s", styles)
 
 
 def _write_keep() -> None:

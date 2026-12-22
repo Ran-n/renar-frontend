@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/22 14:35:58.834180
++ Revised: 	2026/12/22 15:14:48.393606
 -->
 
 # Changelog
@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 - An e-mail address with a space the keyboard added after a full stop ("ana. lopez@…") is accepted when signing in, registering or changing it, instead of refused
 - Android: the launcher icon follows a switch between light and dark made while Renar is in the background, instead of waiting for the next fresh start
+- Android: before you sign in, a cold start after the phone switched between light and dark opens straight in the new look, instead of showing the old one for a moment
 
 ## [0.29.0] - 2026-12-21
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/13 07:47:06.673230
-Revised: 2026/12/14 01:36:11.813983
+Revised: 2026/12/22 15:14:04.494297
 
 The Android system splash follows the chosen theme (TODO 60).
 
@@ -23,12 +23,30 @@ from collections.abc import Mapping
 
 import flet as ft
 
-from .themes import SPLASH_BG_DARK, SPLASH_BG_LIGHT, THEMES, built_in_background
+from .themes import (
+    DEFAULT_THEME,
+    SIGNED_OUT_LIGHT_THEME,
+    SPLASH_BG_DARK,
+    SPLASH_BG_LIGHT,
+    THEMES,
+    built_in_background,
+)
 
 _log = logging.getLogger(__name__)
 
 # The style names the generated resources use. Flat and stable: the OS keeps the name it was given.
 STYLE_PREFIX = "renar_splash_"
+# The splash of screens that follow the OS (signed out, the welcome tour, with no theme chosen): Gruvbox light in
+# `values/`, Gruvbox in `values-night/`, so Android itself picks the look of the OS at launch. A fixed style was the
+# last run's look, so after the OS switched between light and dark the first frames showed the other one.
+FOLLOW_OS_STYLE = f"{STYLE_PREFIX}follow_os"
+
+
+def splash_style_for(page: ft.Page, theme_key: str) -> str:
+    """The style for the screen now on show: the follow-OS one while it follows the OS, else the theme's own."""
+    return FOLLOW_OS_STYLE if getattr(page, "_renar_follows_os", False) else builtin_style_name(theme_key)
+
+
 # What the native side answers when the style is set, or when the OS is too old to use one: not a failure.
 _EXPECTED_ANSWERS = frozenset({"applied", "unsupported"})
 # The style last sent to the native side, kept on the page so an unchanged theme isn't sent again.
@@ -99,33 +117,49 @@ def custom_style_name(spec: Mapping) -> str:
     return builtin_style_name(nearest_builtin(background, light, builtin_palette()))
 
 
-def android_styles_xml(palette: Mapping[str, tuple[str, bool]] | None = None) -> str:
-    """The `values/renar_splash_themes.xml` resource file: one splash style per built-in theme."""
-    styles = []
-    for key, (background, light) in (palette or builtin_palette()).items():
-        parent = "@android:style/Theme.Light.NoTitleBar" if light else "@android:style/Theme.Black.NoTitleBar"
-        icon = "@drawable/renar_splash_icon_light" if light else "@drawable/renar_splash_icon_dark"
-        styles.append(
-            f'    <style name="{builtin_style_name(key)}" parent="{parent}">\n'
-            '        <item name="android:forceDarkAllowed">false</item>\n'
-            '        <item name="android:windowFullscreen">false</item>\n'
-            '        <item name="android:windowDrawsSystemBarBackgrounds">false</item>\n'
-            '        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>\n'
-            f'        <item name="android:windowSplashScreenBackground">{background}</item>\n'
-            f'        <item name="android:windowSplashScreenAnimatedIcon">{icon}</item>\n'
-            # The window and status bar take the page colour and the icon brightness of the theme, with no
-            # contrast check over the bar (unset, the bar was drawn 25% darker than the page; TODO 60 (b)).
-            f'        <item name="android:windowBackground">{background}</item>\n'
-            f'        <item name="android:statusBarColor">{background}</item>\n'
-            f'        <item name="android:windowLightStatusBar">{str(light).lower()}</item>\n'
-            '        <item name="android:enforceStatusBarContrast">false</item>\n'
-            "    </style>\n"
-        )
+def _style_xml(name: str, background: str, light: bool) -> str:
+    parent = "@android:style/Theme.Light.NoTitleBar" if light else "@android:style/Theme.Black.NoTitleBar"
+    icon = "@drawable/renar_splash_icon_light" if light else "@drawable/renar_splash_icon_dark"
+    return (
+        f'    <style name="{name}" parent="{parent}">\n'
+        '        <item name="android:forceDarkAllowed">false</item>\n'
+        '        <item name="android:windowFullscreen">false</item>\n'
+        '        <item name="android:windowDrawsSystemBarBackgrounds">false</item>\n'
+        '        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>\n'
+        f'        <item name="android:windowSplashScreenBackground">{background}</item>\n'
+        f'        <item name="android:windowSplashScreenAnimatedIcon">{icon}</item>\n'
+        # The window and status bar take the page colour and the icon brightness of the theme, with no
+        # contrast check over the bar (unset, the bar was drawn 25% darker than the page; TODO 60 (b)).
+        f'        <item name="android:windowBackground">{background}</item>\n'
+        f'        <item name="android:statusBarColor">{background}</item>\n'
+        f'        <item name="android:windowLightStatusBar">{str(light).lower()}</item>\n'
+        '        <item name="android:enforceStatusBarContrast">false</item>\n'
+        "    </style>\n"
+    )
+
+
+def _resources(styles: list[str]) -> str:
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         "<!-- Written by branding-tools/gen_splash_theme_android.py from THEMES: change those, not this file. -->\n"
         "<resources>\n" + "".join(styles) + "</resources>\n"
     )
+
+
+def android_styles_xml(palette: Mapping[str, tuple[str, bool]] | None = None) -> str:
+    """The `values/renar_splash_themes.xml` resource file: one splash style per built-in theme, and the follow-OS
+    style's light version (see FOLLOW_OS_STYLE)."""
+    palette = palette or builtin_palette()
+    styles = [_style_xml(builtin_style_name(key), bg, light) for key, (bg, light) in palette.items()]
+    styles.append(_style_xml(FOLLOW_OS_STYLE, *palette[SIGNED_OUT_LIGHT_THEME]))
+    return _resources(styles)
+
+
+def android_night_styles_xml(palette: Mapping[str, tuple[str, bool]] | None = None) -> str:
+    """The `values-night/renar_splash_themes.xml` resource file: the follow-OS style's dark version, which Android
+    takes instead of the light one while the OS is dark."""
+    palette = palette or builtin_palette()
+    return _resources([_style_xml(FOLLOW_OS_STYLE, *palette[DEFAULT_THEME])])
 
 
 def android_keep_xml() -> str:

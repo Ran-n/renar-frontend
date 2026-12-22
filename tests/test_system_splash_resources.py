@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/13 07:47:06.724913
-Revised: 2026/12/20 13:20:08.978559
+Revised: 2026/12/22 15:14:04.718911
 
 Tests for the native side of the Android system splash (TODO 60): the generated resources (styles, icons and the
 shrinker's keep list) kept in step with THEMES, and the agreement between the Python, Dart and Kotlin sides of the
@@ -17,7 +17,14 @@ from pathlib import Path
 
 import pytest
 
-from branding.system_splash import android_keep_xml, android_styles_xml, builtin_palette, builtin_style_name
+from branding.system_splash import (
+    FOLLOW_OS_STYLE,
+    android_keep_xml,
+    android_night_styles_xml,
+    android_styles_xml,
+    builtin_palette,
+    builtin_style_name,
+)
 from branding.themes import GRUVBOX, GRUVBOX_LIGHT
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,6 +32,7 @@ EXTENSION = ROOT / "flutter_packages" / "flet_splash_theme"
 EXTENSION_SRC = EXTENSION / "src" / "flutter" / "flet_splash_theme"
 RES = EXTENSION_SRC / "android" / "src" / "main" / "res"
 STYLES_XML = RES / "values" / "renar_splash_themes.xml"
+NIGHT_STYLES_XML = RES / "values-night" / "renar_splash_themes.xml"
 KOTLIN = EXTENSION_SRC / "android" / "src" / "main" / "kotlin" / "com" / "breren" / "flet_splash_theme"
 DART = EXTENSION_SRC / "lib" / "src"
 DENSITIES = ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")
@@ -41,10 +49,35 @@ class TestGeneratedResources:
             "renar_splash_themes.xml is out of date: run `uv run python branding-tools/gen_splash_theme_android.py`"
         )
 
+    def test_the_checked_in_night_styles_are_generated_from_themes(self):
+        assert NIGHT_STYLES_XML.read_text(encoding="utf-8") == android_night_styles_xml(), (
+            "values-night/renar_splash_themes.xml is out of date: run `uv run python branding-tools/"
+            "gen_splash_theme_android.py`"
+        )
+
+    @pytest.mark.parametrize(
+        ("path", "background", "icon"),
+        [
+            (STYLES_XML, "#fbf1c7", "renar_splash_icon_light"),
+            (NIGHT_STYLES_XML, "#282828", "renar_splash_icon_dark"),
+        ],
+    )
+    def test_the_follow_os_style_is_gruvbox_light_by_day_and_gruvbox_by_night(self, path, background, icon):
+        """Android picks values-night/ itself while the OS is dark, so the splash never shows the last run's look."""
+        styles = {s.get("name"): s for s in ET.parse(path).getroot().iter("style")}
+        items = {item.get("name"): item.text for item in styles[FOLLOW_OS_STYLE].iter("item")}
+        assert items["android:windowSplashScreenBackground"] == background
+        assert items["android:windowBackground"] == background
+        assert items["android:windowSplashScreenAnimatedIcon"] == f"@drawable/{icon}"
+
+    def test_the_night_file_holds_only_the_follow_os_style(self):
+        """A built-in theme's splash is by the theme's brightness, not the OS's: none may have a night version."""
+        assert [s.get("name") for s in ET.parse(NIGHT_STYLES_XML).getroot().iter("style")] == [FOLLOW_OS_STYLE]
+
     def test_each_builtin_style_paints_its_background_with_its_icon(self):
         styles = {s.get("name"): s for s in ET.parse(STYLES_XML).getroot().iter("style")}
         palette = builtin_palette()
-        assert set(styles) == {builtin_style_name(key) for key in palette}
+        assert set(styles) == {builtin_style_name(key) for key in palette} | {FOLLOW_OS_STYLE}
         for key, (background, light) in palette.items():
             style = styles[builtin_style_name(key)]
             items = {item.get("name"): item.text for item in style.iter("item")}

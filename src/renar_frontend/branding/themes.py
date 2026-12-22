@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.814564
-Revised: 2026/12/21 08:15:40.432716
+Revised: 2026/12/22 15:14:04.541604
 
 App themes. Gruvbox dark is the default.
 """
@@ -939,9 +939,9 @@ def show_theme(page: ft.Page, name: str) -> None:
     # never changes theme again would ever get.
     cache_splash_colors(page)
     # The Android system splash (TODO 60): Android 13+ paints this theme's own style from the next cold start.
-    from .system_splash import builtin_style_name, show_splash_style
+    from .system_splash import show_splash_style, splash_style_for
 
-    show_splash_style(page, builtin_style_name(resolved_name))
+    show_splash_style(page, splash_style_for(page, resolved_name))
 
 
 # Signed-out screens (sign in, register, confirm e-mail) on a device where
@@ -1017,6 +1017,9 @@ def match_signed_out_theme(page: ft.Page, session: Session) -> bool:
     if get_theme(page) == wanted:
         if follow_changed:  # the same theme, but whether it follows the OS changed: the next start must know
             cache_splash_colors(page)
+            from .system_splash import show_splash_style, splash_style_for
+
+            show_splash_style(page, splash_style_for(page, wanted))
         return False
     show_theme(page, wanted)
     return True

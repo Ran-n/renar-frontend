@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/22 12:54:03.568560
++ Revised: 	2026/12/22 15:14:48.427444
 -->
 
 # Design decisions
@@ -4869,6 +4869,21 @@ dark theme would keep its dark-theme colour after `themed_view` keeps the screen
 The glow is decoration; the contrast fix does not depend on it.
 
 ## Start-up colours on Android (TODO 60)
+
+### Screens that follow the OS name a splash style with a night version
+
+Android draws the system splash from the style named last (`setSplashScreenTheme`) before any app code runs. Signed
+out, with no theme chosen, the app follows the OS, and up to 0.29.0 it named the fixed style of the look on show:
+`renar_splash_gruvbox_light` on a light OS, `renar_splash_gruvbox` on a dark one. After the OS switched between light
+and dark, the next cold start therefore showed about 0.75 s of the other look before the app took over (seen on the
+API 34 AVD on 2026-12-22, in both directions).
+
+Those screens now name `renar_splash_follow_os` (`FOLLOW_OS_STYLE` in `branding/system_splash.py`). It is Gruvbox light
+in `res/values/` and Gruvbox in `res/values-night/`, both written by `branding-tools/gen_splash_theme_android.py`, so
+Android resolves it against the OS mode at launch. `show_theme` sends it whenever `page._renar_follows_os` is set,
+`match_signed_out_theme` sends it when only the following changed, and the boot screen's `kSignedOutLight` /
+`kSignedOutDark` name it too (`launcher.py` `_stamp_boot_screen`), so no part of the start pins the last run's look.
+A built-in theme's style has no night version: its splash is by the theme's brightness, not the OS's.
 
 ### The status bar takes the page's colour, with the icons by brightness, and no framework scrim
 

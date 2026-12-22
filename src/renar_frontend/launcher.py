@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/12/14 04:39:58.028941
+Revised: 2026/12/22 15:14:04.588167
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -512,13 +512,12 @@ def _boot_themes_dart() -> str:
     light_logo = base64.b64encode((assets_dir / "icon_small_light.png").read_bytes()).decode()
 
     from renar_frontend.branding.boot_look import BOOT_FOLLOWS_OS_KEY, signed_out_boot_looks
-    from renar_frontend.branding.system_splash import builtin_style_name
-    from renar_frontend.branding.themes import CUSTOM_THEME_KEY, DEFAULT_THEME, SIGNED_OUT_LIGHT_THEME, THEME_KEY
+    from renar_frontend.branding.system_splash import FOLLOW_OS_STYLE, builtin_style_name
+    from renar_frontend.branding.themes import CUSTOM_THEME_KEY, DEFAULT_THEME, THEME_KEY
 
+    # Both signed-out looks name the follow-OS splash style, so the boot screen never pins the last run's look.
     signed_out = {
-        is_light: _boot_look(
-            (is_light, bg, accent), builtin_style_name(SIGNED_OUT_LIGHT_THEME if is_light else DEFAULT_THEME)
-        )
+        is_light: _boot_look((is_light, bg, accent), FOLLOW_OS_STYLE)
         for is_light, (bg, accent) in signed_out_boot_looks().items()
     }
     entries = "\n".join(

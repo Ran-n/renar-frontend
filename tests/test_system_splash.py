@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/13 07:47:06.724913
-Revised: 2026/12/14 01:36:12.675091
+Revised: 2026/12/22 15:14:04.664180
 
 Tests for branding/system_splash.py (TODO 60): the Android system splash follows the chosen theme. The style each
 built-in and custom theme takes, the resources the styles are generated into (kept in step with THEMES), the call
@@ -20,6 +20,7 @@ import flet as ft
 import pytest
 
 from branding.system_splash import (
+    FOLLOW_OS_STYLE,
     builtin_palette,
     builtin_style_name,
     color_distance,
@@ -34,7 +35,9 @@ from branding.themes import (
     SPLASH_BG_DARK,
     SPLASH_BG_LIGHT,
     THEMES,
+    Session,
     load_saved_theme,
+    match_signed_out_theme,
     show_custom_theme,
     show_theme,
 )
@@ -150,6 +153,31 @@ class TestCallSites:
         ):
             show_theme(page, "nord")
         show.assert_called_once_with(page, "renar_splash_nord")
+
+    def test_a_screen_that_follows_the_os_names_the_follow_os_style(self):
+        """Signed out with no theme chosen: Android picks light or dark itself, never the last run's look."""
+        page = _page()
+        page._renar_follows_os = True
+        with (
+            patch("branding.system_splash.show_splash_style") as show,
+            patch("branding.sync_logo_theme"),
+            patch("branding.themes.cache_splash_colors"),
+        ):
+            show_theme(page, "gruvbox_light")
+        show.assert_called_once_with(page, FOLLOW_OS_STYLE)
+
+    def test_starting_to_follow_the_os_on_the_same_theme_switches_to_the_follow_os_style(self):
+        """Signing out on Gruvbox (dark OS) keeps the theme, but the splash must now follow the OS."""
+        page = _page()
+        page.platform_brightness = ft.Brightness.DARK
+        with (
+            patch("branding.themes.theme_was_chosen", return_value=False),
+            patch("branding.boot_look.remember_boot_look"),
+            patch("branding.system_splash.show_splash_style") as show,
+            patch("branding.themes.cache_splash_colors"),
+        ):
+            assert match_signed_out_theme(page, Session.SIGNED_OUT) is False
+        show.assert_called_once_with(page, FOLLOW_OS_STYLE)
 
     def test_show_custom_theme_names_the_nearest_style(self):
         page = _page()

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/22 17:15:07.397954
++ Revised: 	2026/12/22 17:36:50.280163
 -->
 
 # TODO
@@ -155,9 +155,13 @@ publicación". Still needed, in this order:
    "Subir" (a helper can type the path into the Windows dialog). Sent for
    review 2026-12-22 with the owner's OK (13 changes: the release, countries,
    store listing and app-content declarations; Google says up to 7 days),
-   without testers: a missing tester list is only a warning. Left: an
-   e-mail list of testers' Gmail addresses (Testers tab, list "Renar
-   testers"; the owner supplies them), then share the opt-in link. Play re-signs
+   without testers: a missing tester list is only a warning. The e-mail
+   list "Renar testers" (the owner's own Gmail so far) and the feedback
+   address `ran.hash@proton.me` are saved but not sent: sending during a
+   review restarts it, so the owner chose to send them once the first
+   review is approved (Resumen de publicación → "Enviar 2 cambios a
+   revisión"). Then add the other testers to that list and share the
+   opt-in link from the Testers tab. Play re-signs
    with its own key, so a Play install and a sideloaded GitHub/updater
    install can't update each other: a tester uninstalls the sideloaded copy
    first.

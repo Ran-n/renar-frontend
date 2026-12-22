@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/24 10:11:55.626512
-Revised: 2026/12/20 00:51:50.573824
+Revised: 2026/12/22 11:34:19.441095
 
 The launcher icons of flutter_packages/icon_theme_switcher: swapping them
 must never close the app, nor keep it out of the recent apps.
@@ -74,3 +74,17 @@ def test_the_app_is_not_opened_with_the_launch_steps_mark_to_stay_out_of_the_rec
 def test_only_the_launch_step_stays_out_of_the_recent_apps():
     hidden = [e.get(f"{_NS}name") for e in _application() if e.get(f"{_NS}excludeFromRecents") == "true"]
     assert hidden == [f"{_PACKAGE}IconLaunchActivity"]
+
+
+_PLUGIN = (_KOTLIN / "IconThemeSwitcherPlugin.kt").read_text(encoding="utf-8")
+
+
+def test_a_theme_switch_is_read_from_the_new_configuration():
+    """In the background the activity's resources still hold the old mode (seen on a real phone)."""
+    assert "syncIcon(activity, newConfig.uiMode)" in _PLUGIN
+
+
+def test_every_resume_checks_the_icon_again():
+    assert "registerActivityLifecycleCallbacks" in _PLUGIN
+    assert "override fun onActivityResumed" in _PLUGIN
+    assert "unregisterActivityLifecycleCallbacks" in _PLUGIN

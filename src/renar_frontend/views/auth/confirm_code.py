@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 10:52:54.426915
-Revised: 2026/12/14 18:34:27.148156
+Revised: 2026/12/22 11:31:53.700258
 
 When the last confirmation code went out, and to which address: what lets the
 code screen take up a code sent elsewhere (another screen, an earlier run).
@@ -32,9 +32,15 @@ _EMAIL_KEY = "renar.confirm_code_email"
 _OWNER_SEPARATOR = "\n"
 
 
+def typed_address(email: str) -> str:
+    """An e-mail address as typed, without any whitespace: no address has one, and keyboards such as SwiftKey add a
+    space after every full stop ("ana. lopez@…"), which the server would refuse."""
+    return "".join(email.split())
+
+
 def normalized(email: str) -> str:
     """As the server stores it."""
-    return email.strip().lower()
+    return typed_address(email).lower()
 
 
 def stamp_code_sent(page: ft.Page, *owners: str) -> float:

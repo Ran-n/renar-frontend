@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:54.420211
-Revised: 2026/12/08 21:08:47.936360
+Revised: 2026/12/22 11:35:39.739274
 
 Profile → About "App version" tile: shows the running version, and on a
 sideloaded Android build with a newer release published, "0.22.0 · 0.23.0
@@ -17,7 +17,14 @@ import app_update
 from api_client import build_channel, build_identifier, frontend_version
 from licenses import build_label
 from views.ui import loading_row
-from views.update_actions import downloading_text, is_downloading, notice_text, run_install, update_tap_handler
+from views.update_actions import (
+    downloading_text,
+    is_downloading,
+    notice_text,
+    ready_text,
+    run_install,
+    update_tap_handler,
+)
 
 __all__ = ["app_version_tile", "run_install"]
 
@@ -51,7 +58,9 @@ def app_version_tile(page: ft.Page, view_ref: dict, notify, _) -> ft.ListTile:  
             subtitle.value = downloading_text(snap, _)
             tile.trailing = ft.Container(loading_row(page), width=48)
         else:
-            subtitle.value = _("{current} · {latest} available").format(current=current, latest=latest)
+            subtitle.value = ready_text(snap, _) or _("{current} · {latest} available").format(
+                current=current, latest=latest
+            )
             tile.trailing = ft.FilledButton(_("Update"), on_click=on_update_click)
 
     def listener(snap: app_update.Snapshot) -> None:

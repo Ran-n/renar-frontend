@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/20 13:29:27.880495
++ Revised: 	2026/12/22 11:46:45.340471
 -->
 
 # TODO
@@ -25,9 +25,9 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **20** | **60** |
+| **21** | **60** |
 
-Next item number: 88
+Next item number: 91
 
 ## Index
 
@@ -48,9 +48,10 @@ Next item number: 88
 - [82. Run the elevated update helper from a folder only administrators can write](#82-run-the-elevated-update-helper-from-a-folder-only-administrators-can-write)
 - [83. Put ruff in the dev group and raise the local plugins' Flet floor, in one relock](#83-put-ruff-in-the-dev-group-and-raise-the-local-plugins-flet-floor-in-one-relock)
 - [84. Decide whether the theme follows the account to other devices](#84-decide-whether-the-theme-follows-the-account-to-other-devices)
-- [85. Check the Android launcher icon's background on a real phone](#85-check-the-android-launcher-icons-background-on-a-real-phone)
 - [86. Move a copy left at `<name>.old-<time>` back to its own folder](#86-move-a-copy-left-at-nameold-time-back-to-its-own-folder)
 - [87. Show genre names in the reader's language](#87-show-genre-names-in-the-readers-language)
+- [88. Get the APK update past Google Play Protect](#88-get-the-apk-update-past-google-play-protect)
+- [89. Switch the launcher icon when the theme changes while Renar is running](#89-switch-the-launcher-icon-when-the-theme-changes-while-renar-is-running)
 
 ## Adding an item
 
@@ -155,6 +156,8 @@ publicación". Still needed, in this order:
 
 ## 32. Verify in-app updates end to end on a real phone
 
+**Tried on 2026-12-22 (Redmi Note 8 Pro, Android 11, arm64):** 0.28.0 (adb) showed "Renar 0.29.0 is available", Update downloaded and checked the APK, and Android's "Install unknown apps" screen opened. Granting it restarted Renar (Android does that), so Update had to be pressed a second time; then Android's update dialog opened, and Play Protect blocked the install as "Harmful app" (item 88). After "Install anyway" (fingerprint) Android's installer put 0.29.0 on (`installerPackageName=com.google.android.packageinstaller`, 10:13) and MIUI's scan said "Passed security tests". Cold starts of 0.29.0 in OS dark and OS light: splash and sign-in in the right look, no other colour. Left: the three non-phone lines below, and the Play Protect block (item 88).
+
 **[Pending manual review]**
 
 **Why:** the in-app updater shipped with unit, view, startup and live-backend
@@ -203,8 +206,9 @@ the `aab` manifest check.
 ### Done when
 - [ ] Backend migration applied on dev.
 - [ ] Publish shows three rows on the admin App Releases page.
-- [ ] Phone goes N → N+1 from Profile; screenshots of available, downloading,
-      permission prompt and updated states, light and dark.
+- [x] Phone goes N → N+1 from Profile; screenshots of available, downloading,
+      permission prompt and updated states, light and dark. (2026-12-22, Redmi Note 8 Pro: 0.28.0 → 0.29.0;
+      screenshots looked at and not kept, they show the owner's phone.)
 - [ ] `aab` manifest has no `REQUEST_INSTALL_PACKAGES`.
 
 ## 42. Fail a build that carries the build machine's user name
@@ -315,6 +319,13 @@ older APK from a newer one.
 
 **[Pending manual review]**
 
+**Done on 2026-12-22 (Redmi Note 8 Pro, Android 11, 0.29.0, prod):** two accounts created on Wi-Fi, one in OS dark
+and one in OS light. Cloudflare's check showed its checkbox; one tap gave "Success! Verified — you're human" within
+6 s. The code e-mail arrived about 3 s after Register; entering it reached the welcome tour. Both test accounts were
+then removed with `user-delete` on prod. Found on the way: SwiftKey puts a space after a full stop in the e-mail
+field ("ana. lopez@…"); the backend's `EmailStr` refuses such an address, so the user would get an error (fixed after 0.29.0).
+Left: mobile data, not tried because the phone had no mobile signal.
+
 **Why:** no one could register on prod until 2026-11-24, because a setting gave the app the test key of the human
 check (Cloudflare Turnstile). The setting is fixed and the check now loads, but on the emulator it never finishes:
 Cloudflare doesn't pass an emulator as a person. So sign-up on 0.25.2 has not been seen working from start to end.
@@ -340,8 +351,8 @@ Cloudflare doesn't pass an emulator as a person. So sign-up on 0.25.2 has not be
 - None, unless the phone behaves differently from what `docs/design-decisions.md` says.
 
 ### Done when
-- [ ] An account was created on a real phone on 0.25.2 or later, code included.
-- [ ] The human check finished on Wi-Fi and on mobile data.
+- [x] An account was created on a real phone on 0.25.2 or later, code included.
+- [ ] The human check finished on Wi-Fi (done 2026-12-22) and on mobile data.
 
 ## 50. Decide what to do with the old releases that carry the Windows user name
 
@@ -906,38 +917,6 @@ For B: drop `theme=` from the picker's `update_profile` call and its tests.
 ### Done when
 - [ ] The option is chosen and implemented with its tests; ruff, the limits test and the full unit suite pass.
 
-## 85. Check the Android launcher icon's background on a real phone
-
-Area: Android release
-
-**Why:** the adaptive launcher icon's background colour was set in two places with two values: `pyproject.toml`
-`[tool.flet.flutter.pubspec...flutter_launcher_icons]` had `adaptive_icon_background = "#222222"` while `launcher.py`
-(~1213-1224) passes Gruvbox bg0 `#282828` to `flet build`. The 2026-12-14 sweep made both `#282828`
-(tests/test_icon_background.py checks they match), but which one Android actually shows was never looked at on a device.
-
-**Goal:** the icon on a phone's home screen and app drawer has the `#282828` background, in light and dark launcher looks.
-
-### Behaviour
-- Home screen, app drawer and the recent-apps card show the Renar mark on `#282828`, no white or `#222222` rim.
-
-### Out of scope
-- The icon artwork itself; iOS.
-
-### Implementation
-1. Build the release APK as `project_release_build.md` says (neutral folder) and install it on a real phone.
-2. Screenshot the home screen, the drawer and recents; sample the background pixel.
-3. If it is not `#282828`, find which value `flet build` used (the generated `build/flutter/pubspec.yaml` and
-   `android/app/src/main/res/values/colors.xml`) and make the source of truth the one that wins.
-
-### Tests
-- tests/test_icon_background.py stays green.
-
-### Docs
-- `docs/design-decisions.md`: one line naming the value that wins, if step 3 changed anything.
-
-### Done when
-- [ ] Screenshots from a real phone show `#282828` behind the mark in all three places.
-
 ## 86. Move a copy left at `<name>.old-<time>` back to its own folder
 
 Area: Desktop updater
@@ -1036,3 +1015,116 @@ EO. No answer: A.
 ### Done when
 - [ ] The chosen option is written down and built; ruff, the limits test and the full unit suite pass.
 - [ ] A Galician screenshot of a title page and of Stats > Genres shows translated genres in light and dark.
+
+## 88. Get the APK update past Google Play Protect
+
+**Done on 2026-12-22:** steps 1, 2 and 4: the cause as far as Google's pages go, the permission check and the advance warning (`ready_text` in `views/update_actions.py`, every locale, tests in `test_update_banner.py` and `test_app_update_tile.py`) are written up in `docs/design-decisions.md` § "Google Play Protect can block a verified update". Left: step 3 (**owner** sends the appeal, the text is in that section) and step 5.
+
+Area: Android release
+
+**Why:** on 2026-12-22, on a real Redmi Note 8 Pro (Android 11, MIUI, Play Protect on), the in-app update from
+0.28.0 to 0.29.0 was blocked. The download and the signature check worked, Android's own "install an update"
+dialog opened, and after **Install** Play Protect showed **"Harmful app blocked · Renar · This app may be
+harmful"** with **Got it** and **Install anyway** (which asks for the phone's fingerprint or screen lock). 0.28.0
+installed with `adb install` passed, because adb installs skip that scan. 0.28.0 and 0.29.0 ask for the same
+permissions (`aapt2 dump permissions`: INTERNET, ACCESS_NETWORK_STATE, CAMERA, REQUEST_INSTALL_PACKAGES), so the
+block isn't caused by something new in 0.29.0. Every user who updates or installs from a downloaded APK can hit
+it. The emulator never shows it, because it has no Play Protect.
+
+"Harmful app blocked" is the dialog for an app that Play Protect classed as a Potentially Harmful Application or
+mobile unwanted software. It is a different dialog from "App blocked to protect your device", which is the
+automatic block on sideloaded apps that ask for RECEIVE_SMS, READ_SMS, the notification listener or accessibility
+(none of which Renar asks for). Sources: https://developers.google.com/android/play-protect/warning-dev-guidance,
+https://developers.google.com/android/play-protect/client-protections.
+
+**Goal:** a downloaded Renar APK, and the in-app update, install without a Play Protect block. Where a warning
+can't be avoided, the app says ahead of time what the user will see.
+
+### Behaviour
+- After the appeal is accepted: the update goes from N to N+1 on a phone with Play Protect on, with only Android's
+  own "install an update" dialog.
+- While a warning can still appear: before Android's installer opens, the update line in Profile says, in every
+  locale, that Android may warn about apps not installed from the Play Store, and which button to press.
+
+### Out of scope
+- The Play Store build (`aab`, item 25): Play-installed apps aren't scanned this way.
+- Turning Play Protect off on any phone.
+
+### Implementation
+1. Find what Play Protect objects to: read https://developers.google.com/android/play-protect/potentially-harmful-applications
+   and https://developers.google.com/android/play-protect/mobile-unwanted-software, then check the APK against them:
+   the bundled Python interpreter loading native code from the app's zip (`flet build` packaging),
+   REQUEST_INSTALL_PACKAGES with self-update, CAMERA. Write down what is found in `docs/design-decisions.md`.
+2. Permissions, checked 2026-12-22: each one is used. CAMERA is the book barcode scanner (`barcode_scanner.py`,
+   Explore's ISBN entry), REQUEST_INSTALL_PACKAGES is the updater (stripped from the Play `aab`), INTERNET and
+   ACCESS_NETWORK_STATE are the API. Re-check with `aapt2 dump permissions` when a plugin is added.
+3. Prepare the appeal for the owner: the app's name, package `app.renar`, the signing certificate's SHA-256
+   (`apksigner verify --print-certs`; 0.29.0: `38e49582e033bfc8f78c18dd7681f249985997651540af8874fbe802a5cb5b15`),
+   the release URLs, what the app does and why it installs its own updates.
+   **Owner:** send it from https://support.google.com/googleplay/android-developer/contact/protectappeals (it
+   asks for the developer's contact details, which are the owner's to give).
+4. `src/renar_frontend/views/` update line (where `InstallOutcome.STARTED` is shown) plus every locale in
+   `i18n/translations.py`: the advance warning from Behaviour, until the appeal is accepted.
+5. Check whether Android's developer verification for apps outside Play applies (Google's 2025 announcement:
+   certified devices need registered developers, rolling out by country from 2026). Write down the dates and
+   what registration needs, for the owner to decide.
+
+### Tests
+- `tests/test_app_update*.py`: the warning text is shown on the update line before the installer opens, in
+  every locale (i18n completeness test).
+- Real phone with Play Protect on: N → N+1 from Profile with no "Harmful app blocked" (screenshots).
+
+### Docs
+- `docs/design-decisions.md`: the cause, the appeal and its answer. README: the install section mentions the
+  warning while it exists. Changelog: "Updates on Android explain the Play Protect warning before it appears."
+
+### Done when
+- [ ] The cause is written down, with the rule from Google's pages it matches.
+- [ ] The appeal text is ready and the owner has sent it (date written down).
+- [ ] On a real phone with Play Protect on, N → N+1 installs without the block, or the advance warning shows first.
+
+## 89. Switch the launcher icon when the theme changes while Renar is running
+
+**Done on 2026-12-22:** steps 1 to 3 (`IconThemeSwitcherPlugin.kt` reads the new `Configuration` and re-checks on every resume, tests in `test_icon_theme_switcher.py`, design decision updated). Left: the device check in Done when.
+
+Area: Android
+
+**Why:** on 2026-12-22, on a Redmi Note 8 Pro (Android 11, MIUI 12.5): Renar was cold-started in OS light (light
+icon enabled, correct), then the OS was switched to dark with `cmd uimode night yes` while Renar was open, and Renar
+was brought back with a warm start. `dumpsys package app.renar` still showed `IconAliasLight` enabled and the drawer
+showed the white light icon on a dark phone. Only a cold start (`am force-stop` + launch) switched to `IconAliasDark`.
+`IconThemeSwitcherPlugin.kt` says it handles a live switch through `ComponentCallbacks.onConfigurationChanged`, so that
+path doesn't fire, or fires with the old `uiMode`, on this device.
+
+**Goal:** the launcher icon matches the phone's light or dark mode within a few seconds of a switch, with Renar open
+or in the background.
+
+### Behaviour
+- Switch with Renar in front: the icon changes; Renar stays open (the `AppEntry` alias is never disabled).
+- Switch with Renar in the background: the icon changes when Renar next comes to the front, at the latest.
+- Switch with Renar not running: the next start sets it (works today).
+
+### Out of scope
+- The icon artwork.
+
+### Implementation
+1. `flutter_packages/icon_theme_switcher/android/src/main/kotlin/com/breren/icon_theme_switcher/IconThemeSwitcherPlugin.kt`:
+   log (`Log.i`) each sync with the `uiMode` it read, reproduce on the emulator (`generic_phone_api34`, same steps as
+   Why), and find which callback is missing.
+2. Sync also in `Application.ActivityLifecycleCallbacks.onActivityResumed` (registered once from `onAttachedToActivity`)
+   so a warm start always re-checks, and read `uiMode` from the new `Configuration` passed in, not from
+   `activity.resources`, which can still hold the old one.
+3. Keep the no-op guard (write only when the state differs).
+
+### Tests
+- `tests/test_icon_theme_switcher.py`: the plugin source registers the resume hook (static check, as the file does
+  for the manifest).
+- Emulator, by hand with adb: the Why steps end with `IconAliasDark` enabled without a force-stop; and back to light.
+
+### Docs
+- `docs/design-decisions.md` § "The Android launcher icons open the app through a separate entry": the resume hook
+  and why. Changelog (Fixed): "The launcher icon follows a light/dark switch without restarting Renar."
+
+### Done when
+- [ ] On the emulator, both directions switch the icon without a force-stop, and Renar stays open.
+- [ ] The test file passes; ruff and the full unit suite pass.

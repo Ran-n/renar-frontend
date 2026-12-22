@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/21 08:15:40.080499
++ Revised: 	2026/12/22 11:36:28.065474
 -->
 
 # Changelog
@@ -11,6 +11,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Changed
+- Android: once an update is downloaded and checked, the update banner and Profile say what to do if Google Play Protect blocks it (More details, then Install anyway)
+
+### Fixed
+- An e-mail address with a space the keyboard added after a full stop ("ana. lopez@…") is accepted when registering or changing it, instead of refused
+- Android: the launcher icon follows a switch between light and dark made while Renar is in the background, instead of waiting for the next fresh start
 
 ## [0.29.0] - 2026-12-21
 

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/20 13:20:00.000000
-Revised: 2026/12/15 18:53:21.094349
+Revised: 2026/12/22 11:31:53.790725
 
 Email confirmation code entry — reached from register_view (right after
 account creation), from login_view (when /auth/login 403s with
@@ -32,7 +32,7 @@ from i18n import tr
 from views.auth import login_challenge
 from views.auth.auth_views import back_to_login, complete_login
 from views.auth.authenticator_code import code_field, reveal_when_needed, typed_code
-from views.auth.confirm_code import CodeTarget, forget_code
+from views.auth.confirm_code import CodeTarget, forget_code, typed_address
 from views.auth.current_account import correct_address
 from views.ui import (
     api_error_message,
@@ -405,7 +405,8 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         saving = {"now": False}  # every save sends a code: a second tap must not
 
         async def save(ev):  # noqa: PLR0915 until BACKLOG B39 splits it
-            new_email = (email_field.value or "").strip()
+            new_email = typed_address(email_field.value or "")
+            email_field.value = new_email
             entered_code = typed_code(code_tf) if code_tf.visible else None
             if saving["now"]:
                 return

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27
-Revised: 2026/12/14 01:13:52.519091
+Revised: 2026/12/22 11:33:34.439518
 
 Tests for views/profile/edit_profile_view.py.
 """
@@ -188,6 +188,16 @@ class TestEditProfileSave:
         btn.on_click(SimpleNamespace(control=btn))
         # only what changed: the untouched email, sent along, is not a wish to keep it
         api.update_profile.assert_called_once_with(ProfileUpdate(username="renamed"))
+
+    def test_save_changes_drops_a_space_the_keyboard_put_in_the_email(self):
+        api = make_api()
+        view = edit_profile_view(fake_page(), api)
+        content = view.controls[0]
+        rows = [c for c in content.controls if isinstance(c, ft.Row)]
+        rows[1].controls[0].value = "new. one@example.com"
+        btn = self._find_save_button(content)
+        btn.on_click(SimpleNamespace(control=btn))
+        api.update_profile.assert_called_once_with(ProfileUpdate(email="new.one@example.com"))
 
     def test_saving_nothing_new_sends_nothing(self):
         api = make_api()
@@ -436,6 +446,15 @@ class TestPendingEmail:
         save_icon.on_click(None)
         assert email_tf.value == "test@example.com"
         assert self._notice(view) is not None
+
+    def test_a_space_the_keyboard_added_is_not_sent(self):
+        api = make_api()
+        api.update_profile.return_value = dict(self.PENDING)
+        view = edit_profile_view(fake_page(), api)
+        email_tf, save_icon = [c for c in view.controls[0].controls if isinstance(c, ft.Row)][1].controls
+        email_tf.value = "ana. lopez@example.com "
+        save_icon.on_click(None)
+        api.update_profile.assert_called_once_with(ProfileUpdate(email="ana.lopez@example.com"))
 
 
 class TestTheReminderFollowsEditProfile:

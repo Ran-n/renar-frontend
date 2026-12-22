@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 17:09:17.938281
-Revised: 2026/11/30 08:44:15.267467
+Revised: 2026/12/22 11:45:46.211102
 
 Tests for ui_responsiveness.py: continuous events (scroll, drag) skip Flet's
 automatic whole-page update, and the watchdog reports a held event loop with
@@ -123,9 +123,18 @@ class TestWatchdog:
         def hold_the_loop():
             time.sleep(0.6)
 
+        def reported() -> bool:
+            # the watchdog opens the file before it writes the line: wait for the whole line, not the file
+            return stall_log.exists() and stall_log.read_text(encoding="utf-8").endswith("\n")
+
         with caplog.at_level(logging.WARNING, logger="ui_responsiveness"):
-            loop_thread.call_soon_threadsafe(hold_the_loop)
-            assert _wait_for(stall_log.exists)
+            # A machine busy with other work can starve the watchdog's own thread; it then takes the hold for a
+            # suspended process and rightly stays quiet. Hold again, at most three times, until one is reported.
+            for _attempt in range(3):
+                loop_thread.call_soon_threadsafe(hold_the_loop)
+                if _wait_for(reported, timeout=2.0):
+                    break
+            assert reported()
         entries = [json.loads(line) for line in stall_log.read_text(encoding="utf-8").splitlines()]
         assert len(entries) == 1
         assert 400 <= entries[0]["ms"] <= 2000

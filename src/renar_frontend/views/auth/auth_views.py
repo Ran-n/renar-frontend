@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/12/14 19:13:13.062188
+Revised: 2026/12/22 11:31:53.742624
 
 Login and registration views.
 """
@@ -24,7 +24,7 @@ from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_title_names, t
 from release_channels import SOURCE_CHANNEL, server_address_allowed
 from session_keys import TOKEN_KEY
 from views.auth import login_challenge
-from views.auth.confirm_code import normalized, stamp_code_sent
+from views.auth.confirm_code import normalized, stamp_code_sent, typed_address
 from views.auth.consent_field import ConsentField
 from views.auth.current_account import outdate_answers, refresh_account
 from views.auth.turnstile_field import TurnstileField
@@ -551,6 +551,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
     # Size reason: over the limits until BACKLOG B39 splits it.
     async def do_register(e):  # noqa: PLR0915 until BACKLOG B39 splits it
         error_text.visible = False
+        email.value = typed_address(email.value or "")
         required = [username.value, email.value, password.value]
         if invite_code.visible:
             required.append(invite_code.value)
@@ -571,7 +572,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
                 api.register,
                 Registration(
                     username.value.strip(),
-                    email.value.strip(),
+                    email.value,
                     password.value,
                     invite_code.value.strip() if invite_code.visible else None,
                     turnstile.token,

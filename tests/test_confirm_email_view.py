@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/12/15 19:00:59.514772
+Revised: 2026/12/22 11:33:34.482275
 
 Tests for views/auth/confirm_email_view.py.
 
@@ -961,6 +961,28 @@ class TestDoEditEmail:
         asyncio.run(fn2(*a2, **k2))
         info_row = _get_email_line(view).controls[0]
         assert any("new@example.com" in getattr(c, "value", "") for c in info_row.controls)
+
+    def test_edit_email_drops_a_space_the_keyboard_added(self):  # noqa: PLR0914 until BACKLOG B63 splits it
+        view, page, api = _build()
+        dialogs: list = []
+        page.show_dialog = dialogs.append
+        tasks: list = []
+        page.run_task = lambda fn, *a, **k: tasks.append((fn, a, k))
+        _get_edit_email_button(view).on_click(None)
+        fn, a, k = tasks.pop()
+        asyncio.run(fn(*a, **k))
+        dialog = dialogs[-1]
+        dialog.content.controls[0].value = "new. one@example.com "
+        save_tasks: list = []
+        page.run_task = lambda fn, *a, **k: save_tasks.append((fn, a, k))
+        dialog.actions[1].on_click(None)
+        fn2, a2, k2 = save_tasks[0]
+        asyncio.run(fn2(*a2, **k2))
+        sent = [
+            str(c) for c in (api.change_unconfirmed_email.call_args, api.change_unconfirmed_email_session.call_args)
+        ]
+        assert any("'new.one@example.com'" in s for s in sent)
+        assert not any("new. one" in s for s in sent)
 
     def test_edit_email_empty_shows_dialog_error(self):  # noqa: PLR0914 until BACKLOG B63 splits it
         view, page, api = _build()

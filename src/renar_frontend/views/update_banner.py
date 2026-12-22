@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/16 12:00:00.000000
-Revised: 2026/12/08 12:58:01.065190
+Revised: 2026/12/22 11:35:39.712202
 
 Bottom update banner, shown at start when a newer APK is published. Unlike a
 SnackBar it stays until closed with its ✕: tapping Update downloads in place
@@ -18,7 +18,7 @@ import flet as ft
 import app_update
 from branding.themes import surface_colors
 from views.ui import loading_row
-from views.update_actions import downloading_text, is_downloading, update_tap_handler
+from views.update_actions import downloading_text, is_downloading, ready_text, update_tap_handler
 
 # page.overlay covers only the body, above a View's navigation bar (see
 # welcome_view.py), so the same gap as the sides keeps it just above the bar.
@@ -44,11 +44,12 @@ def show_update_banner(page: ft.Page, notify, _, on_dismiss: Callable[[str], Non
 
     def render(current: app_update.Snapshot) -> None:
         title.value = _("Renar {version} is available").format(version=current.release["version"])
-        status.visible = is_downloading(current)
-        status.value = downloading_text(current, _) if status.visible else ""
+        downloading = is_downloading(current)
+        status.value = downloading_text(current, _) if downloading else (ready_text(current, _) or "")
+        status.visible = bool(status.value)
         action.content = (
             ft.Container(loading_row(page), width=48)
-            if status.visible
+            if downloading
             else ft.FilledButton(_("Update"), on_click=on_update_click)
         )
 

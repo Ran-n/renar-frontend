@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.097455
-Revised: 2026/12/14 18:10:58.303693
+Revised: 2026/12/22 11:33:12.120475
 
 Edit profile page: avatar with camera badge, name and email fields.
 """
@@ -18,7 +18,7 @@ from branding import primary_button, tappable_avatar
 from branding.text_colors import text_error
 from branding.themes import themed_view
 from i18n import tr
-from views.auth.confirm_code import normalized, stamp_code_sent
+from views.auth.confirm_code import normalized, stamp_code_sent, typed_address
 from views.auth.current_account import (
     current_account,
     forget_stored_account,
@@ -120,6 +120,8 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
             page.update()
 
         def save_field(e):
+            if field_name == "email":
+                tf.value = typed_address(tf.value or "")
             value = filled_in(tf)
             if value is None:
                 return
@@ -276,6 +278,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
         navigate_safe(page, "/profile")
 
     def save(e):
+        email_tf.value = typed_address(email_tf.value or "")
         typed = {"username": filled_in(username_tf), "email": filled_in(email_tf)}
         if None in typed.values():
             return

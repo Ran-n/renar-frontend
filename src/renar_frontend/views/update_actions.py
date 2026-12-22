@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/16 12:00:00.000000
-Revised: 2026/12/08 21:13:56.000897
+Revised: 2026/12/22 11:35:39.684357
 
 What an "Update" tap does and what the status line says, shared by the
 Profile "App version" tile and the bottom update banner, so both drive the
@@ -100,3 +100,11 @@ def is_downloading(snap: app_update.Snapshot) -> bool:
 
 def downloading_text(snap: app_update.Snapshot, _) -> str:
     return _("Downloading… {percent}%").format(percent=snap.percent)
+
+
+def ready_text(snap: app_update.Snapshot, _) -> str | None:
+    """Once a verified APK waits for Android's installer: what Google Play Protect may do and which buttons let the
+    update through (it blocked a signed Renar update as "Harmful app" on a real phone, TODO 88). None otherwise."""
+    if snap.state is not app_update.State.READY:
+        return None
+    return _("Checked and ready. If Play Protect blocks it, tap More details, then Install anyway.")

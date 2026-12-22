@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/16 12:00:00.000000
-Revised: 2026/11/22 01:52:41.098577
+Revised: 2026/12/22 11:35:39.793537
 
 views/update_banner.py: the bottom update banner stays until its ✕ is
 tapped, downloads in place and shows the download progress.
@@ -92,9 +92,19 @@ def test_ready_shows_update_button_again_to_retry_the_installer():
     banner, _page = show(ctl)
     banner.update = MagicMock()
     listener_of(ctl)(Snapshot(State.READY, "0.24.0", REL, 100))
-    _title, status, action, _close = parts(banner)
-    assert not status.visible
+    _title, _status, action, _close = parts(banner)
     assert isinstance(action.content, ft.FilledButton)
+
+
+def test_ready_says_how_to_get_past_play_protect():
+    """A real phone's Play Protect blocked a verified update as "Harmful app" (TODO 88)."""
+    ctl = fake_ctl(Snapshot(State.AVAILABLE, "0.24.0", REL))
+    banner, _page = show(ctl)
+    banner.update = MagicMock()
+    listener_of(ctl)(Snapshot(State.READY, "0.24.0", REL, 100))
+    _title, status, _action, _close = parts(banner)
+    assert status.visible
+    assert status.value == "Checked and ready. If Play Protect blocks it, tap More details, then Install anyway."
 
 
 def test_close_removes_banner_and_remembers_the_version():

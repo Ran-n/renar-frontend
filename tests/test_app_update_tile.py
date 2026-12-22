@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/09 21:52:55.552051
-Revised: 2026/12/08 21:08:47.965631
+Revised: 2026/12/22 11:35:39.821013
 
 views/profile/app_update_tile.py: the Profile "App version" tile renders
 the update controller's state (none / available / downloading / ready).
@@ -97,6 +97,13 @@ def test_ready_update_button_installs_without_redownload(tmp_path):
     tile.trailing.on_click(None)
     ctl.start_download.assert_not_called()
     assert page.run_task.call_args.args[0] is tile_mod.run_install
+
+
+def test_ready_says_how_to_get_past_play_protect(tmp_path):
+    ctl = fake_ctl(Snapshot(State.READY, "0.22.0", REL, 100, tmp_path / "renar.apk"))
+    tile, _ = build(ctl)
+    assert tile.subtitle.value == "Checked and ready. If Play Protect blocks it, tap More details, then Install anyway."
+    assert isinstance(tile.trailing, ft.FilledButton)
 
 
 def test_listener_unsubscribes_once_profile_is_left():

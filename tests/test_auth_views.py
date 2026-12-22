@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/12/14 19:12:12.095604
+Revised: 2026/12/22 11:31:53.889469
 
 Tests for views/auth/auth_views.py.
 
@@ -1141,6 +1141,16 @@ class TestRegisterView:
         self._tick(view)
         asyncio.run(self._get_register_button(view).on_click(None))
         assert api.register.call_args.args[0].accepts_terms is True
+
+    def test_register_drops_a_space_the_keyboard_put_in_the_email(self):
+        view, _, api = self._build()
+        self._get_username(view).value = "alice"
+        self._get_email(view).value = " ana. lopez@example.com"
+        self._get_password(view).value = "password1"
+        self._tick(view)
+        asyncio.run(self._get_register_button(view).on_click(None))
+        assert api.register.call_args.args[0].email == "ana.lopez@example.com"
+        assert self._get_email(view).value == "ana.lopez@example.com"
 
     def test_consent_is_not_saved_in_the_draft(self):
         page = FakePage()

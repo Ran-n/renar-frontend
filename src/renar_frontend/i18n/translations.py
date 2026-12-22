@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/20 21:42:17.426652
+Revised: 2026/12/22 11:35:39.766169
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -699,6 +699,9 @@ GL = {
         "Permite que Renar instale actualizacións e despois toca Actualizar de novo."
     ),
     "Couldn't start the installer.": "Non se puido abrir o instalador.",
+    "Checked and ready. If Play Protect blocks it, tap More details, then Install anyway.": (
+        "Comprobada e lista. Se Play Protect a bloquea, toca Máis detalles e despois Instalar igualmente."
+    ),
     "Unavailable": "Non dispoñible",
     "Current password": "Contrasinal actual",
     "New password (min 8 chars)": "Novo contrasinal (mín. 8 caracteres)",
@@ -2240,6 +2243,9 @@ PT = {
         "Permita que o Renar instale atualizações e depois toque em Atualizar novamente."
     ),
     "Couldn't start the installer.": "Não foi possível abrir o instalador.",
+    "Checked and ready. If Play Protect blocks it, tap More details, then Install anyway.": (
+        "Verificada e pronta. Se o Play Protect a bloquear, toque em Mais detalhes e depois em Instalar mesmo assim."
+    ),
     "Unavailable": "Indisponível",
     "Current password": "Palavra-passe atual",
     "New password (min 8 chars)": "Nova palavra-passe (mín. 8 caracteres)",
@@ -3788,6 +3794,9 @@ ES = {
         "Permite que Renar instale actualizaciones y luego toca Actualizar de nuevo."
     ),
     "Couldn't start the installer.": "No se pudo abrir el instalador.",
+    "Checked and ready. If Play Protect blocks it, tap More details, then Install anyway.": (
+        "Comprobada y lista. Si Play Protect la bloquea, toca Más detalles y luego Instalar de todos modos."
+    ),
     "Unavailable": "No disponible",
     "Current password": "Contraseña actual",
     "New password (min 8 chars)": "Nueva contraseña (mín. 8 caracteres)",
@@ -5332,6 +5341,9 @@ EO = {
         "Permesu al Renar instali ĝisdatigojn, poste tuŝu Ĝisdatigi denove."
     ),
     "Couldn't start the installer.": "Ne eblis malfermi la instalilon.",
+    "Checked and ready. If Play Protect blocks it, tap More details, then Install anyway.": (
+        "Kontrolita kaj preta. Se Play Protect blokas ĝin, tuŝu Pliaj detaloj, poste Instali tamen."
+    ),
     "Unavailable": "Neatingebla",
     "Current password": "Nuna pasvorto",
     "New password (min 8 chars)": "Nova pasvorto (almenaŭ 8 signoj)",

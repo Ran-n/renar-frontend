@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/21 08:15:39.970445
++ Revised: 	2026/12/22 11:36:28.032041
 -->
 
 # Design decisions
@@ -1162,6 +1162,15 @@ start on a device in light mode and at every switch between light and dark.
 checks the manifest for it; the behaviour itself needs a device: install, start
 in light mode, switch modes with the app open, and it must stay open.
 
+The plugin syncs the icon at three moments: on a cold start, on a
+configuration change, and on every resume of the activity. For a configuration
+change it reads light or dark from the new `Configuration` that Android passes
+in. Until 0.29.0 it read the activity's own resources instead, and while the
+app is in the background those still hold the old mode. On a Redmi Note 8 Pro
+(2026-12-22), switching the phone to dark with Renar in the background left the
+light icon on until the next cold start. The resume check covers a switch that
+reached no callback at all.
+
 `IconLaunchActivity` is out of the recent apps (`excludeFromRecents`), and Android writes that on its intent as
 `FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS`. `AppEntry` is opened with a copy of the intent, so the copy must drop the flag.
 Up to 0.28.0 it didn't: the app was listed only while it was the last one used, and Android removed it soon after
@@ -1351,6 +1360,52 @@ download, like Profile does; a SnackBar disappears on its own and doesn't
 reliably take in-place updates once it has been on screen a while.
 `page.overlay` covers only the body above a View's navigation bar, so a 12 px
 bottom margin puts it just above the bar.
+
+### Google Play Protect can block a verified update, so the app says how to get past it
+
+On 2026-12-22, on a Redmi Note 8 Pro (Android 11, MIUI 12.5, Play Protect on),
+the in-app update from 0.28.0 to 0.29.0 downloaded, passed the size, SHA-256 and
+signature checks, and opened Android's own "install an update" dialog. After
+**Install**, Play Protect showed **"Harmful app blocked · This app may be
+harmful"** with **Got it**, and **Install anyway** under **More details**, which
+asks for the phone's fingerprint or screen lock. With that, the update
+installed and MIUI's own scan passed it ("Passed security tests").
+
+What was ruled out:
+
+- **A new permission.** 0.28.0 and 0.29.0 ask for the same ones
+  (`aapt2 dump permissions`), and each is used: CAMERA for the book barcode
+  scanner, REQUEST_INSTALL_PACKAGES for this updater (removed from the Play
+  `aab`), INTERNET and ACCESS_NETWORK_STATE for the API.
+- **The automatic block of sideloaded apps.** Google applies that one to apps
+  that ask for RECEIVE_SMS, READ_SMS, a notification listener or an
+  accessibility service, and that block shows a different dialog ("App blocked
+  to protect your device"). Renar asks for none of these.
+
+"Harmful app blocked" is the dialog for an app that Play Protect has classed
+as a Potentially Harmful Application or as mobile unwanted software. Google's
+pages don't say what this classification looks at. The likely signals are an
+app from an unknown developer that installs APKs itself, and native code loaded
+from the bundled Python. The `adb install` of 0.28.0 never showed the dialog,
+because installs over adb skip that scan.
+
+So:
+
+- **In the app:** once a verified APK is waiting, the update banner and the
+  Profile line say "Checked and ready. If Play Protect blocks it, tap More
+  details, then Install anyway." (`views/update_actions.py` `ready_text`, every
+  locale).
+- **With Google:** the owner files an appeal at
+  https://support.google.com/googleplay/android-developer/contact/protectappeals.
+  It needs the package `app.renar` and the signing certificate's SHA-256
+  (`apksigner verify --print-certs`;
+  `38e49582e033bfc8f78c18dd7681f249985997651540af8874fbe802a5cb5b15`). It also
+  needs the release page and the explanation that the app installs only its own
+  signed updates, after checking them. TODO 88 holds the text and the status.
+
+Sources:
+https://developers.google.com/android/play-protect/warning-dev-guidance,
+https://developers.google.com/android/play-protect/client-protections.
 
 ### On-device update verification: size, SHA-256 and the release signature
 

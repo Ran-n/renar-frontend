@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/22 17:08:37.739262
++ Revised: 	2026/12/22 17:15:07.397954
 -->
 
 # TODO
@@ -152,9 +152,12 @@ publicación". Still needed, in this order:
    all countries. Its signing certificate (SHA-256 `38E49582…5B15`) is now
    the Play upload key. The browser upload tool takes at most 10 MB and
    Chrome opens no file dialog for an automated click, so a person clicks
-   "Subir" (a helper can type the path into the Windows dialog). Left: the
-   owner's Google Group as the tester list (Testers tab), then "Send for
-   review" from "Resumen de publicación" with the owner's OK. Play re-signs
+   "Subir" (a helper can type the path into the Windows dialog). Sent for
+   review 2026-12-22 with the owner's OK (13 changes: the release, countries,
+   store listing and app-content declarations; Google says up to 7 days),
+   without testers: a missing tester list is only a warning. Left: an
+   e-mail list of testers' Gmail addresses (Testers tab, list "Renar
+   testers"; the owner supplies them), then share the opt-in link. Play re-signs
    with its own key, so a Play install and a sideloaded GitHub/updater
    install can't update each other: a tester uninstalls the sideloaded copy
    first.

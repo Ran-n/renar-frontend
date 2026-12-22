@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 10:52:54.426915
-Revised: 2026/12/22 11:31:53.700258
+Revised: 2026/12/22 12:31:34.535385
 
 When the last confirmation code went out, and to which address: what lets the
 code screen take up a code sent elsewhere (another screen, an earlier run).
@@ -34,13 +34,19 @@ _OWNER_SEPARATOR = "\n"
 
 def typed_address(email: str) -> str:
     """An e-mail address as typed, without any whitespace: no address has one, and keyboards such as SwiftKey add a
-    space after every full stop ("ana. lopez@…"), which the server would refuse."""
+    space after every full stop ("ana. lopez@…"), which the server would refuse. Only for addresses: a username may
+    hold a space ("ana lopez" and "analopez" are two accounts)."""
     return "".join(email.split())
 
 
+def sign_in_name(typed: str) -> str:
+    """What the "Username or email" field sends: an address loses every space, a username only its ends."""
+    return typed_address(typed) if "@" in typed else typed.strip()
+
+
 def normalized(email: str) -> str:
-    """As the server stores it."""
-    return typed_address(email).lower()
+    """As the server stores it. Also compares usernames, so inner spaces stay (see typed_address)."""
+    return email.strip().lower()
 
 
 def stamp_code_sent(page: ft.Page, *owners: str) -> float:

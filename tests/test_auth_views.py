@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/12/22 11:31:53.889469
+Revised: 2026/12/22 12:31:34.653078
 
 Tests for views/auth/auth_views.py.
 
@@ -627,6 +627,21 @@ class TestLoginView:
         asyncio.run(self._get_login_button(view).on_click(None))
         api.login.assert_called_once()
         assert "/home" in navigated
+
+    @pytest.mark.parametrize(
+        ("typed", "sent"), [(" ana. lopez@example.com", "ana.lopez@example.com"), (" ana lopez ", "ana lopez")]
+    )
+    def test_login_cleans_an_address_but_keeps_a_space_inside_a_username(self, monkeypatch, typed, sent):
+        monkeypatch.setattr(fss, "SecureStorage", _MockSecureStorage)
+        page = FakePage()
+        page.run_task = lambda fn, *a, **k: None
+        page.navigate = lambda route: None
+        api = make_api()
+        view = login_view(page, api)
+        self._get_username(view).value = typed
+        self._get_password(view).value = "password"
+        asyncio.run(self._get_login_button(view).on_click(None))
+        assert api.login.call_args.args[0] == sent
 
     def test_do_login_email_not_confirmed_navigates_to_confirm(self, monkeypatch):
         navigated = []

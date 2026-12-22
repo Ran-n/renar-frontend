@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/12/22 11:31:53.742624
+Revised: 2026/12/22 12:31:34.581553
 
 Login and registration views.
 """
@@ -24,7 +24,7 @@ from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_title_names, t
 from release_channels import SOURCE_CHANNEL, server_address_allowed
 from session_keys import TOKEN_KEY
 from views.auth import login_challenge
-from views.auth.confirm_code import normalized, stamp_code_sent, typed_address
+from views.auth.confirm_code import normalized, sign_in_name, stamp_code_sent, typed_address
 from views.auth.consent_field import ConsentField
 from views.auth.current_account import outdate_answers, refresh_account
 from views.auth.turnstile_field import TurnstileField
@@ -352,7 +352,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
         try:
             if not await apply_server():
                 return
-            await asyncio.to_thread(api.login, username.value.strip(), password.value)
+            await asyncio.to_thread(api.login, sign_in_name(username.value), password.value)
         except LoginChallenge as challenge:  # the account's authenticator comes next
             page.navigate(login_challenge.remember(page, challenge))
         except ApiError as err:
@@ -361,7 +361,7 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                 # at all until it confirms. Its address is only known if it
                 # is what was typed: one left over from the register form
                 # can be another account's.
-                typed = username.value.strip()
+                typed = sign_in_name(username.value)
                 _open_confirm_email(
                     page,
                     confirm_reason="login_blocked",

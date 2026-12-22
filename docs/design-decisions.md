@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/22 11:36:28.032041
++ Revised: 	2026/12/22 12:54:03.568560
 -->
 
 # Design decisions
@@ -3536,6 +3536,22 @@ the server can't store one. The chip and the line are composed by
 pushes off the screen.
 
 ## Dependencies
+
+### An unfixed advisory the app can't reach is accepted by its ID, until a fix exists
+
+On 2026-12-22 `pip-audit` flagged Pillow 13.0.0 with CVE-2026-137940
+(GHSA-rr9w-vmjp-9cg9). `ImageMath`'s integer divide and modulo crash when they
+divide `INT32_MIN` by −1, and there was no fixed Pillow to move to. Renar uses
+Pillow only in `image_meta.py` (rotating and resizing a chosen photo) and
+`share_canvas.py` (drawing the share card). Neither calls `ImageMath`, so the
+owner accepted it.
+
+`tests/test_security_scan.py` lists it in `_UNREACHABLE_UNFIXED`. An entry
+counts only while pip-audit lists no fixed version, so the scan fails again the
+day Pillow ships one, and the dependency gets raised. A second test,
+`test_imagemath_is_never_used`, fails as soon as any source file uses
+`ImageMath`. A new advisory is never added to that list without the same two
+things: a reason the app can't reach it, and a test that keeps that true.
 
 ### `flet-web` lives in `[dependency-groups]`, not `[project.dependencies]`
 

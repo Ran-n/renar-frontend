@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/22 12:00:24.295998
++ Revised: 	2026/12/22 17:08:37.739262
 -->
 
 # TODO
@@ -129,24 +129,35 @@ images from `branding-tools/logo_out/`, icon and feature graphic labelled as
 AI-made). None of it is under review yet: it waits in "Resumen de
 publicación". Still needed, in this order:
 
-1. Developer name changed to `Breren` on 2026-11-14; Google reviews the
-   change, and the old name shows until it's approved. Check it went through.
-2. Content rating: the blocking and chat-moderation questions were both
-   answered Yes. Blocking users is now built (profile, comment and review
-   menus, Profile → Blocked users), so "ability to block users or
-   user-generated content" stays Yes once that build is the one uploaded.
-   Renar has no chat, so re-answer the chat-moderation question No.
-   Reporting comments, reviews and profiles is built too, if a question
-   asks about reporting.
+1. Done 2026-12-22: the developer name `Breren` is approved (shown on the
+   account home).
+2. Done 2026-12-22: content rating re-answered (Social; blocking and
+   reporting Yes, chat moderation No, everything else No); the ratings
+   stayed the same (PEGI parental guidance, 12+/13+ elsewhere). The
+   Advertising ID declaration Play asked for was answered No: the AAB
+   requests no `AD_ID` permission and ships no ad SDK.
 3. Done 2026-11-23: the legal pages are live (<https://renar.app/privacy/>,
    `/terms/`, `/es/privacy/`, `/es/terms/`, dated that day) and prod runs the
    backend they describe (0.24.0). The home page `landing/index.html` was left
    out because it still says `[CONTACT EMAIL]`: `renar.app/` redirects to
    `/privacy/` until it has a real address. Once it does, deploy it with the
    rest (Cloudflare Pages project `renar-site`).
-4. Build with `uv run build aab`, upload it to a **closed test** track, add
-   at least 12 testers' Gmail addresses, and send the changes for review
-   from "Resumen de publicación".
+4. Ready since 2026-12-22: the 0.29.1 AAB from the release (b3 matches, signed
+   with `renar-upload.jks`); download it from the v0.29.1 release rather than
+   rebuilding. The owner picked a personal developer account and the plan
+   that Claude drives Play Console through Claude in Chrome (owner signs in,
+   Claude checks steps 1–2, uploads, and stops before "Send for review").
+   Done 2026-12-22: uploaded to the closed test track "Prueba cerrada -
+   Alpha" as draft release `2901 (0.29.1)` with en-US notes, available in
+   all countries. Its signing certificate (SHA-256 `38E49582…5B15`) is now
+   the Play upload key. The browser upload tool takes at most 10 MB and
+   Chrome opens no file dialog for an automated click, so a person clicks
+   "Subir" (a helper can type the path into the Windows dialog). Left: the
+   owner's Google Group as the tester list (Testers tab), then "Send for
+   review" from "Resumen de publicación" with the owner's OK. Play re-signs
+   with its own key, so a Play install and a sideloaded GitHub/updater
+   install can't update each other: a tester uninstalls the sideloaded copy
+   first.
 5. Keep 12 or more opted-in testers for 14 days in a row, then apply for
    production access.
 6. Back up `renar/secrets/renar-upload.jks` somewhere durable outside this
@@ -194,7 +205,10 @@ the `aab` manifest check.
    "Install unknown apps" screen once, tap Update again, install.
 7. `uv run build aab`, then
    `bundletool dump manifest --bundle build/aab/*.aab | findstr INSTALL_PACKAGES`
-   prints nothing.
+   prints nothing. Done 2026-12-22 on the 0.29.1 release AAB: its manifest
+   asks only for INTERNET, ACCESS_NETWORK_STATE, CAMERA, BIND_JOB_SERVICE
+   and DUMP (the last two belong to WorkManager's job service and
+   diagnostics receiver), so no `REQUEST_INSTALL_PACKAGES`.
 
 ### Tests
 - None new; this is the manual run of the shipped tests' real-world path.

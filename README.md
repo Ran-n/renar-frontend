@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/21 01:39:21.212849
++ Revised: 	2026/12/22 16:55:02.666678
 -->
 
 # Renar Frontend
@@ -70,7 +70,10 @@ Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000
 - **Localization** — English, Galego, Português, Español, Esperanto
 - **Updates** — the sideloaded Android app tells you when a new version is
   out; Profile → App version → **Update** downloads it, checks it and opens
-  Android's install screen (Play Store installs update through Play).
+  Android's install screen (Play Store installs update through Play). Play
+  signs its copy with Google's key, so a phone can't switch between the
+  Play copy and a downloaded APK without uninstalling first, which erases
+  Renar's data on that phone.
   Windows, Linux and macOS copies check GitHub and GitLab from Settings ›
   Updates and prove the new portable zip signed; a Windows copy then
   replaces its own folder (Linux and macOS installs: TODO 79; releases carry

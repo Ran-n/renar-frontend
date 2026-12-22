@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/22 15:14:48.427444
++ Revised: 	2026/12/22 16:55:02.702859
 -->
 
 # Design decisions
@@ -1343,6 +1343,14 @@ a local Python package (not a bare Flutter path dependency like
 `Extension()` for packages it finds as `site-packages/flutter/<name>/` inside
 an installed Python dependency; it is installed non-editable so that folder
 really lands in `site-packages` for `_stage_flutter_extensions()`.
+
+**Play and sideloaded copies can't replace each other.** The APKs and the AAB
+are both signed with the upload key `renar/secrets/renar-upload.jks` (cert
+SHA-256 `38e49582e033bfc8f78c18dd7681f249985997651540af8874fbe802a5cb5b15`),
+but Play App Signing re-signs what it delivers with Google's own key. Android
+refuses an update whose signature differs, so moving a phone from one channel
+to the other needs an uninstall, which loses the local data. The first AAB
+uploaded to Play fixes `renar-upload.jks` as the upload key.
 
 ### The startup update notice is a banner that stays, not a SnackBar
 

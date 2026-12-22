@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/22 12:31:49.889791
++ Revised: 	2026/12/22 14:35:58.834180
 -->
 
 # Changelog
@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.29.1] - 2026-12-22
 
 ### Changed
 - Android: once an update is downloaded and checked, the update banner and Profile say what to do if Google Play Protect blocks it (More details, then Install anyway)

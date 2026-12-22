@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/22 11:46:45.340471
++ Revised: 	2026/12/22 12:00:24.295998
 -->
 
 # TODO
@@ -25,7 +25,7 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **21** | **60** |
+| **20** | **60** |
 
 Next item number: 91
 
@@ -51,7 +51,6 @@ Next item number: 91
 - [86. Move a copy left at `<name>.old-<time>` back to its own folder](#86-move-a-copy-left-at-nameold-time-back-to-its-own-folder)
 - [87. Show genre names in the reader's language](#87-show-genre-names-in-the-readers-language)
 - [88. Get the APK update past Google Play Protect](#88-get-the-apk-update-past-google-play-protect)
-- [89. Switch the launcher icon when the theme changes while Renar is running](#89-switch-the-launcher-icon-when-the-theme-changes-while-renar-is-running)
 
 ## Adding an item
 
@@ -1079,52 +1078,6 @@ can't be avoided, the app says ahead of time what the user will see.
   warning while it exists. Changelog: "Updates on Android explain the Play Protect warning before it appears."
 
 ### Done when
-- [ ] The cause is written down, with the rule from Google's pages it matches.
+- [x] The cause is written down, with the rule from Google's pages it matches (design decisions, 2026-12-22).
 - [ ] The appeal text is ready and the owner has sent it (date written down).
 - [ ] On a real phone with Play Protect on, N → N+1 installs without the block, or the advance warning shows first.
-
-## 89. Switch the launcher icon when the theme changes while Renar is running
-
-**Done on 2026-12-22:** steps 1 to 3 (`IconThemeSwitcherPlugin.kt` reads the new `Configuration` and re-checks on every resume, tests in `test_icon_theme_switcher.py`, design decision updated). Left: the device check in Done when.
-
-Area: Android
-
-**Why:** on 2026-12-22, on a Redmi Note 8 Pro (Android 11, MIUI 12.5): Renar was cold-started in OS light (light
-icon enabled, correct), then the OS was switched to dark with `cmd uimode night yes` while Renar was open, and Renar
-was brought back with a warm start. `dumpsys package app.renar` still showed `IconAliasLight` enabled and the drawer
-showed the white light icon on a dark phone. Only a cold start (`am force-stop` + launch) switched to `IconAliasDark`.
-`IconThemeSwitcherPlugin.kt` says it handles a live switch through `ComponentCallbacks.onConfigurationChanged`, so that
-path doesn't fire, or fires with the old `uiMode`, on this device.
-
-**Goal:** the launcher icon matches the phone's light or dark mode within a few seconds of a switch, with Renar open
-or in the background.
-
-### Behaviour
-- Switch with Renar in front: the icon changes; Renar stays open (the `AppEntry` alias is never disabled).
-- Switch with Renar in the background: the icon changes when Renar next comes to the front, at the latest.
-- Switch with Renar not running: the next start sets it (works today).
-
-### Out of scope
-- The icon artwork.
-
-### Implementation
-1. `flutter_packages/icon_theme_switcher/android/src/main/kotlin/com/breren/icon_theme_switcher/IconThemeSwitcherPlugin.kt`:
-   log (`Log.i`) each sync with the `uiMode` it read, reproduce on the emulator (`generic_phone_api34`, same steps as
-   Why), and find which callback is missing.
-2. Sync also in `Application.ActivityLifecycleCallbacks.onActivityResumed` (registered once from `onAttachedToActivity`)
-   so a warm start always re-checks, and read `uiMode` from the new `Configuration` passed in, not from
-   `activity.resources`, which can still hold the old one.
-3. Keep the no-op guard (write only when the state differs).
-
-### Tests
-- `tests/test_icon_theme_switcher.py`: the plugin source registers the resume hook (static check, as the file does
-  for the manifest).
-- Emulator, by hand with adb: the Why steps end with `IconAliasDark` enabled without a force-stop; and back to light.
-
-### Docs
-- `docs/design-decisions.md` § "The Android launcher icons open the app through a separate entry": the resume hook
-  and why. Changelog (Fixed): "The launcher icon follows a light/dark switch without restarting Renar."
-
-### Done when
-- [ ] On the emulator, both directions switch the icon without a force-stop, and Renar stays open.
-- [ ] The test file passes; ruff and the full unit suite pass.

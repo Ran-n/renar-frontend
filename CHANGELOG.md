@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 20:59:40.092226
++ Revised: 	2026/12/23 21:54:53.286990
 -->
 
 # Changelog
@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The people who test Renar before its release get a sailboat next to their name, "First crew", and a line on their profile that says so (needs the server update). The privacy policy pages explain it
 - Badges for watching, with your daily streak, on your profile and on the profiles you can see: On air, Binge, Premiere night, Finale and Daily streak. Tap one for why and when you earned each tier (needs the server update)
 - A full-screen card when you earn a silver or gold badge or reach a streak milestone (the screen under it stays as you left it), and a notification for every badge (needs the server update)
+- `docs/user-guide.md` explains every screen, with troubleshooting, and `docs/development.md` holds the set-up, builds, release signing and tests
 
 ### Changed
 - The license is now PBL v2.1; earlier releases stay under v2.0
@@ -28,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Every list says how long a page it wants, and Upcoming is read in pages, as the server now expects (needs the server update)
 - When someone deletes their account, a comment of theirs that others replied to shows as "Deleted comment" and the replies stay, instead of the whole thread disappearing (needs the server update). The Terms and the privacy policy pages say so
 - Premium given for life reads "Yours for life" instead of "Active until 01 Jan 9999"
+- The README opens with what Renar is, screenshots that follow light and dark mode, the downloads and common questions; the technical detail moved to `docs/`
 
 ### Fixed
 - A comment or reply being typed is no longer lost when something changes on another device, or someone else comments, and the screen is built again

@@ -1,8 +1,12 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/23 13:05:24.780730
-#+ Revised: 	2026/12/23 13:05:24.780730
+#+ Revised: 	2026/12/23 18:36:59.551419
 # ------------------------------------------------------------------------------
 
 # The marks ship byte for byte (tests/test_breren_logo.py): no line-ending change in a Windows checkout.
 src/renar_frontend/assets/*.svg -text
+
+# The README's logo is the original too; its screenshots are generated, so they stay out of diffs.
+assets/breren-logo.svg -text
+assets/screenshots/*.svg -diff

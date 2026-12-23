@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.788958
-Revised: 2026/12/22 15:14:04.588167
+Revised: 2026/12/23 18:37:16.903676
 
 `uv run app` / `uv run web` / `uv run build` — wrap `flet run` / `flet build`.
 
@@ -988,8 +988,8 @@ def _send_apk_to_telegram(message: str | None) -> None:
 # caller. Both differ per backend, so they are kept in the OS credential
 # manager (never in .env or the repo), keyed by the API host the build
 # targets (RENAR_BUILD_API_URL), e.g. for api.renar.app the keys are
-# 'api.renar.app:api_token' and 'api.renar.app:admin_path'. The README's
-# "Mobile" section has the keyring.set_password commands.
+# 'api.renar.app:api_token' and 'api.renar.app:admin_path'. docs/development.md's
+# "Build" section has the keyring.set_password commands.
 #
 # A host whose admin path sits behind Cloudflare Access (prod) also needs an
 # Access service token, or Cloudflare stops the upload before the server
@@ -1031,7 +1031,7 @@ def _check_publish_url(url: str) -> None:
     """Refuse to send the admin token or the Access secret to `url` unless it is https, or http to a loopback host.
 
     Called before any credential is read or sent. `_publish_credentials` and `_publish_apks` both call it: the
-    README's one-liner calls those two directly and never goes through `_build`'s `_check_release_api_url`.
+    development guide's one-liner calls those two directly and never goes through `_build`'s `_check_release_api_url`.
     """
     parts = urlparse(url)
     if parts.scheme == "https" and parts.hostname:
@@ -1188,7 +1188,7 @@ def _publish_apks(notes: str | None, target: PublishTarget, client=None) -> None
                 host = urlparse(base_url).netloc
                 raise fail(
                     f"Cloudflare Access blocked the upload to {host} (HTTP {response.status_code}); "
-                    "store the service token in the keyring (see README, Mobile)"
+                    "store the service token in the keyring (see docs/development.md, Build)"
                 )
             else:
                 raise fail(f"{base_url} answered HTTP {response.status_code} for {platform_name}: {response.text}")

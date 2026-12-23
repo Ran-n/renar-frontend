@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/23 18:13:57.382838
++ Revised: 	2026/12/23 18:37:00.537518
 -->
 
 # Backlog
@@ -14,7 +14,7 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **24** | **59** |
+| **24** | **57** |
 
 Next backlog number: 69
 
@@ -61,8 +61,6 @@ Next backlog number: 69
 - [B44. Split `api_client.py` by resource](#b44-split-api_clientpy-by-resource)
 - [B45. Split `branding/` and record the translations table exception](#b45-split-branding-and-record-the-translations-table-exception)
 - [B47. Rename `master` to `main` on every forge](#b47-rename-master-to-main-on-every-forge)
-- [B49. Rewrite the README in the landing-page layout](#b49-rewrite-the-readme-in-the-landing-page-layout)
-- [B50. Add the user guide and the development guide](#b50-add-the-user-guide-and-the-development-guide)
 - [B52. Windows installer and signed release files](#b52-windows-installer-and-signed-release-files)
 - [B53. No pause on the first visit to a screen in the app's first seconds](#b53-no-pause-on-the-first-visit-to-a-screen-in-the-apps-first-seconds)
 - [B54. Crop and shrink images on the device before uploading](#b54-crop-and-shrink-images-on-the-device-before-uploading)
@@ -732,11 +730,11 @@ and attestations; the maintainer checks and publishes it.
 
 **Added:** 2026-11-21 · Area: Tests
 **Why:** `~/.claude/memory/feedback_tests.md` ("Coverage gate"): `fail_under` set to the current whole-number
-total, and `uv run pytest --cov` documented in the README. `pyproject.toml`'s `[tool.coverage.report]` has no
-`fail_under` (its comment says "no threshold enforced yet"), and the README's Tests section never mentions
+total, and `uv run pytest --cov` documented in `docs/development.md`. `pyproject.toml`'s `[tool.coverage.report]` has no
+`fail_under` (its comment says "no threshold enforced yet"), and that guide's Tests section never mentions
 `--cov`. On 2026-11-21 the unit run (`uv run pytest --cov`) gave 97 % with branch coverage (10958 statements, 259
 missed, 82 partial branches; 2942 passed, 32 xfailed, 62 deselected).
-**Goal:** `uv run pytest --cov` fails below 97 %, the README says so, and the uncovered lines are covered or
+**Goal:** `uv run pytest --cov` fails below 97 %, `docs/development.md` says so, and the uncovered lines are covered or
 deleted.
 
 ### Notes
@@ -955,7 +953,7 @@ signing patches, splash branding, stamping, Telegram delivery and publishing, an
 
 ### Notes
 - `build()` (90 lines, cc 25), `_kill_stale_dev_processes` (cc 16) and `_publish_apks` (cc 14) are over the limits and move with the tooling.
-- After B33. The `[project.scripts]` entry points move with it; update README's Build section and the memories that
+- After B33. The `[project.scripts]` entry points move with it; update `docs/development.md`'s Build section and the memories that
   name `launcher.py` functions (`project_apk_build.md`).
 
 ## B44. Split `api_client.py` by resource
@@ -1005,37 +1003,6 @@ locally and on GitHub, GitLab and Codeberg (`gh repo view` reports `defaultBranc
 - GitHub: rename in settings (keeps redirects); GitLab: create `main`, make it default, move the protection, delete
   `master`; Codeberg: `PATCH /repos/ran-n/renar-frontend` with `default_branch`.
 - Grep docs, memories and scripts (`/dbp`, release commands) for `master` first.
-
-## B49. Rewrite the README in the landing-page layout
-
-**Added:** 2026-11-21 · Area: Docs
-**Why:** `~/.claude/memory/reference_readme_layout.md` sets the README layout for every project: centred header
-with logo and tagline, a primary download CTA, a few badges, a hero screenshot, "Why Renar?", a closer look, a
-walk-through, a download table, privacy, FAQ, then run from source, contributing, technical details, license and
-the Breren footer. `README.md` is a developer page today (Features, Setup, Run, Mobile, Tests, Docs, License).
-**Goal:** the README reads as Renar's landing page first, with the developer material lower down, every statement
-true of the current version.
-
-### Notes
-- Screenshots from the reviewed visual baselines (B31), checked for private data.
-- The repos are private: the CTA points at the Play listing once it is public (item 25); until then a
-  `> [!NOTE]` says what's coming.
-- Footer logo: `sw\breren\public\icons\breren-logo.svg`, copied unchanged.
-- The layout is "on trial in Orin": re-read the rule when doing this.
-
-## B50. Add the user guide and the development guide
-
-**Added:** 2026-11-21 · Area: Docs
-**Why:** `~/.claude/memory/reference_readme_layout.md` ("The documents it links to"): the manual goes in
-`docs/user-guide.md` (ending with Troubleshooting and Help) and the developer docs in `docs/development.md` (clone
-URLs for every forge, repository layout, release steps), each opening with a links line. `docs/` has only
-`design-decisions.md` and `play-store-listing.md`; setup, build and test instructions live in the README.
-**Goal:** both guides exist, the README links them, and each doc in `docs/` starts with the links line.
-
-### Notes
-- Troubleshooting rows from real failure cases: images not loading (WebGL, CORS; project memory), Android
-  cleartext, stale `uv run app` processes.
-- With B49 or right after it.
 
 ## B52. Windows installer and signed release files
 

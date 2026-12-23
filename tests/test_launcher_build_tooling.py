@@ -1598,7 +1598,7 @@ class TestPublishApks:
         message = str(exc.value)
         assert (
             f"--publish: Cloudflare Access blocked the upload to api.renar.app (HTTP {status}); "
-            "store the service token in the keyring (see README, Mobile)"
+            "store the service token in the keyring (see docs/development.md, Build)"
         ) in message
         assert "<html>" not in message
         assert "Already published: android-arm64-v8a." in message

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:16:18.240307
-Revised: 2026/12/08 19:22:33.378045
+Revised: 2026/12/23 18:37:18.555944
 
 ``uv run renar-sign``: makes and checks the release signatures the in-app
 updater trusts (minisign's format, see update_signature.py).
@@ -49,7 +49,7 @@ SIGNING_KEY_FILE = Path.home() / ".release-keys" / "renar-frontend-release-signi
 def signing_key_problem(path: Path = SIGNING_KEY_FILE) -> str | None:
     """Why --publish can't sign, known before the build: no key file or no gpg."""
     if not path.is_file():
-        return f"the release signing key {path} is missing (see README 'Release signing')"
+        return f"the release signing key {path} is missing (see docs/development.md, 'Release signing')"
     if shutil.which("gpg") is None:
         return "gpg is not on PATH; it decrypts the release signing key"
     return None

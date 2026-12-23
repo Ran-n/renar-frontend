@@ -2,11 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/14 04:40:06.326688
-Revised: 2026/12/16 01:27:35.989687
+Revised: 2026/12/23 21:56:19.312461
 
 `--publish` sends the admin token and the Cloudflare Access secret only over https (plain http to this computer only).
-Both paths are covered: `_publish_credentials` (the build's own call, and the README one-liner's) and `_publish_apks`
-(which the one-liner calls directly with a hand-built target, so it cannot rely on `_build`'s check).
+Both paths are covered: `_publish_credentials` (the build's own call, and the development guide one-liner's) and
+`_publish_apks` (which the one-liner calls directly with a hand-built target, so it cannot rely on `_build`'s check).
 """
 
 import sys

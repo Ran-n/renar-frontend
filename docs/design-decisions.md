@@ -1,14 +1,16 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/23 18:36:06.390479
++ Revised: 	2026/12/23 21:54:53.546433
 -->
 
 # Design decisions
 
+[README](../README.md) · [User guide](user-guide.md) · [Development guide](development.md) · **Design decisions** · [The name and the mark](name-and-mark.md) · [Play Store listing](play-store-listing.md)
+
 Non-obvious architectural and tuning choices, grouped by area, with the
 reasoning behind each so future changes don't accidentally re-break the
-original problem. Setup/run/feature docs are in the [top-level README](../README.md).
+original problem. Using the app is in the [user guide](user-guide.md); setup, builds and tests in the [development guide](development.md).
 
 ## Rendering & data loading
 
@@ -757,7 +759,7 @@ Every HTTP client the app makes is built by one factory, `api_client.new_http_cl
 redirect hops included. That covers the API, the image and share-card downloads, the update check and download,
 the events stream and the anti-abuse calls. Only `launcher.py`, the build and publish tool, makes its own client. Its `--publish` upload sends the admin token and
 the Cloudflare Access secret. A `--publish` build refuses plain http before it starts (`_check_release_api_url`). The
-publish without a build (the README's one-liner calls `_publish_credentials` and `_publish_apks` directly) takes https,
+publish without a build (the development guide's one-liner calls `_publish_credentials` and `_publish_apks` directly) takes https,
 or plain http to 127.0.0.1, ::1 or localhost, by `_check_publish_url`, which runs before any credential is read or
 request is made, in both functions.
 

@@ -1,362 +1,330 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/23 17:56:56.331665
++ Revised: 	2026/12/23 21:54:53.353491
 -->
 
-# Renar Frontend
+<div align="center">
 
-Flet app (desktop, web and mobile) for Renar — your personal media tracker (films, TV shows and books).
+<img src="assets/renar-mark.svg" alt="The Renar mark: a line spiralling out from a point, inside two rings" width="160">
 
-Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000`).
+# Renar
 
-## Features
+### Everything you watch and read, in one place
 
-- **Library** — watch status, per-episode season tracking with checkboxes,
-  favorites, posters, search and type filters; see and change when you
-  watched an episode, a film or a rewatch, and where (a streaming service,
-  the cinema, TV, a disc, a file)
-- **Explore** — TMDB trending/popular feeds and search for films/shows, and Open Library books (Books tab), one-tap add
-- **Books** — track reading by page, pick your edition (or type or scan its ISBN), and see the films and series made from a book
-- **Social** — activity feed, find & follow users, view their profiles/libraries,
-  comments with likes on every title
-- **Blocking and reporting** — block another user from their profile, comment
-  or review (neither of you sees the other's content any more; undo it from
-  Profile → Blocked users), and report comments, reviews and profiles to the
-  moderators
-- **Ratings** — grade shows/films 1-100, rate individual episodes; shows get a
-  combined score (average of your overall grade and your episode average)
-- **Upcoming** — countdowns to next episodes and film premieres of tracked
-  titles, with an independent premium-customizable accent color for each of
-  the four countdown-pill tiers (today/tomorrow, this week, later, past)
-- **Home** — "continue watching" screen: a featured hero card for the most
-  recent in-progress title (backdrop art, two-ring progress badge for
-  season + series progress) and a compact list of everything else in progress;
-  progress-style setting (rings / capsule bar / percent chips) and its
-  season/series accent colors live on their own screen, with a live full-size
-  preview and a distinct radio-dot mark per style so browsing options never
-  writes anything by itself; Upcoming's per-tier countdown-pill colors and
-  Library's per-status colors live on a separate tabbed screen
-- **Stats** — TV Time-style watch time overview with drill-down detail pages:
-  recent activity + streaks + weekday breakdown, full genre breakdown, full
-  rating distribution, most-watched shows ranking, and a leaderboard (ranking
-  by watch time and other metrics; premium unlocks rank badge on the overview)
-- **Badges** — earned by watching (new episodes on the day, binges, premieres, finales, a daily streak), on your profile, with a card when you earn one
-- **Notifications** — bell with unread badge; alerts when tracked shows air new episodes
-- **Import** — bring your history over from a TV Time GDPR export zip
-- **Premium** — avatar ring color and username color pickers, verified-badge
-  request flow, custom posters/backdrops (TMDB alternate or upload) and
-  custom episode stills (TMDB alternate) on owned library entries; progress
-  ring accent colors for the Home screen; independent accent colors for each
-  Upcoming countdown-pill tier; per-status library card accent colors; every
-  color picker takes a palette swatch or a typed hex code; episode label
-  style picker (free `1×05`, premium `S01E05` /
-  localized / verbose); free accounts see every control dimmed and locked with
-  a link to the premium page, the backend is the actual enforcement
-- **Account** — persistent login across restarts (token stored in the OS
-  keystore on mobile, Windows Credential Manager on Windows), profile editing with avatar,
-  background image, theme selection, language selection, change password,
-  an optional authenticator code at login (Profile › Security; required for
-  admins, set up at their next login, with recovery codes shown once),
-  delete account; GDPR Art. 20 **personal data export** (request + poll +
-  download as a zip — available to every account, premium only affects queue
-  priority)
-- **Registration** — Cloudflare Turnstile captcha (in the app on web and
-  mobile; on desktop, which has no WebView, it opens in the system browser);
-  email confirmation code step after
-  account creation, with resend and email-correction support; while a
-  username is typed, a line under it says whether it is **Available** or
-  **Taken** (any case or look-alike spelling counts), or why the server
-  would refuse it
-- **Localization** — English, Galego, Português, Español, Esperanto
-- **Updates** — the sideloaded Android app tells you when a new version is
-  out; Profile → App version → **Update** downloads it, checks it and opens
-  Android's install screen (Play Store installs update through Play). Play
-  signs its copy with Google's key, so a phone can't switch between the
-  Play copy and a downloaded APK without uninstalling first, which erases
-  Renar's data on that phone.
-  Windows, Linux and macOS copies check GitHub and GitLab from Settings ›
-  Updates and prove the new portable zip signed; a Windows copy then
-  replaces its own folder (Linux and macOS installs: TODO 79; releases carry
-  the zips once TODO 75 ships, until then the check says there is no build
-  for this system yet)
-- **Onboarding** — a one-time welcome tour shown after first login/registration,
-  gated server-side (`has_seen_welcome`) so it doesn't reappear on other devices
-- **About Renar** — in-app page (Profile → About) covering the name's
-  etymology, the spiral-mark's meaning, and the brand palette; available in
-  every supported language
-- **About (Profile → About)** — the build you run, the author and contact,
-  Breren's mark, the license (PayBack License (PBL) v2.1) with its full text, and the
-  license notices of every bundled third-party package, offline
+Renar keeps track of your films, series and books: what you're on, what comes next and what you thought of it. For
+anyone who has ever asked "which episode was I on?".
 
-## Setup (uses [uv](https://docs.astral.sh/uv/))
+<a href="https://github.com/Ran-n/renar-frontend/releases/latest"><img src="assets/badges/download.svg" alt="Download Renar" height="40"></a>
 
-```powershell
-uv sync --extra desktop
-cp .env.example .env   # adjust RENAR_FRONTEND_PORT / RENAR_API_URL
+[![GitHub-releases](assets/badges/github-releases.svg)](https://github.com/Ran-n/renar-frontend/releases)
+[![GitLab-releases](assets/badges/gitlab-releases.svg)](https://gitlab.com/Ran-n/renar-frontend/-/releases)
+[![Codeberg-releases](assets/badges/codeberg-releases.svg)](https://codeberg.org/ran-n/renar-frontend/releases)
+
+[![Latest version](https://img.shields.io/github/v/release/Ran-n/renar-frontend?label=version)](https://github.com/Ran-n/renar-frontend/releases/latest)
+[![Runs on Android and Windows](assets/badges/platforms.svg)](#download-and-install)
+[![In English, Galego, Português, Español and Esperanto](assets/badges/languages.svg)](#questions)
+[![Status: pre-release](assets/badges/status.svg)](CHANGELOG.md)
+[![License: PBL v2.1](assets/badges/license.svg)](LICENSE)
+
+<img src="assets/screenshots/library.svg" alt="The Library in Renar: a grid of film, series and book posters, each with its status and progress" width="900">
+
+[Why](#why-renar) · [A closer look](#a-closer-look) · [An evening with Renar](#an-evening-with-renar) · [Download](#download-and-install) · [Getting started](#getting-started) · [Privacy](#privacy-and-your-data) · [Questions](#questions) · [Run from source](#run-from-source)
+
+</div>
+
+> [!NOTE]
+> Pre-release: Renar works and is in daily use, but things may still change before 1.0, and it isn't open to everyone on
+> Google Play yet. What's planned: [TODO.md](TODO.md). What changed: [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Why Renar?
+
+Films live in one app, series in another and books in a third, and none of them talk to each other. Renar puts them on
+one shelf, with one profile, one diary and one set of stats.
+
+### Keeps your place
+
+- **Down to the episode.** Mark an episode with one tap; Home always shows the next one.
+- **Books by the page.** Pick the edition you hold, or scan its barcode on Android, and the page count is right.
+- **Nothing airs without you.** **Upcoming** counts down to the next episodes and premieres of what you follow.
+
+### Remembers it for you
+
+- **A diary of everything.** When you watched it, on what screen and on which service, rewatches included.
+- **Your grade beside everyone's.** Rate from 1 to 100, a whole series, a season or a single episode.
+- **Stats worth reading.** Hours, genres, streaks and the shows you gave most of your time to.
+
+### Better with company, fine alone
+
+- **Follow people.** See what they watch, comment and like, and block or report anyone who spoils it.
+- **Yours to take away.** Bring your history from TV Time, and export everything whenever you want.
+
+---
+
+## A closer look
+
+Five tabs along the bottom, and Home behind the logo:
+
+| Where | What it's for |
+|---|---|
+| **Home** | What you're in the middle of, with the next episode one tap away |
+| **Library** | Everything you've saved, by kind and by status |
+| **Explore** | Search, trending and popular films, series and books |
+| **Upcoming** | Countdowns to the next episodes and premieres |
+| **Stats** | Your time, your genres, your diary |
+| **Profile** | Your badges, lists, friends, themes and settings |
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/home.svg" alt="Home: a large card for the series being watched, with its progress ring and a button to mark the next episode, and more titles in progress below" width="100%"><br><b>Home</b><br>Pick up where you left off.</td>
+    <td width="50%"><img src="assets/screenshots/title.svg" alt="A film's page: its picture, status, grade, and when and where it was watched" width="100%"><br><b>A title's page</b><br>Your status, your grade, and when and where you watched it.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/upcoming.svg" alt="Upcoming: series with a countdown to each next episode" width="100%"><br><b>Upcoming</b><br>How long until the next episode.</td>
+    <td width="50%"><img src="assets/screenshots/stats.svg" alt="Stats: total watch time, films and episodes watched, and books read" width="100%"><br><b>Stats</b><br>What all those evenings add up to.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/diary.svg" alt="The diary: each film and episode on the day it was watched, with its poster" width="100%"><br><b>Diary</b><br>Every film and episode, on its day.</td>
+    <td width="50%"><img src="assets/screenshots/badge.svg" alt="A badge just earned: Binge, silver, for ten episodes in 24 hours" width="100%"><br><b>Badges</b><br>Earned by watching: binges, premieres, finales and a daily streak.</td>
+  </tr>
+</table>
+
+Every screenshot follows your light or dark mode. Signed in, Renar is dark; the light look, the other themes, custom
+colours and your own posters are part of Renar Premium, which isn't on sale yet, and tracking is complete without it.
+Your theme and your progress follow your account from one device to another.
+
+---
+
+## An evening with Renar
+
+1. You open Renar and Home already shows the series you're on, with the next episode's name.
+2. You watch it and tap **Mark next episode watched**. The ring fills a little more.
+3. You give the episode a 90. The series' grade now counts it.
+4. You add where you saw it, the TV and the service, so the diary has the whole story.
+5. A friend finished the same season last week: you read their comment, now that it can't spoil anything.
+6. Before you sleep you open your book's page and type the page you reached. **Stats** counts the pages.
+
+---
+
+## Download and install
+
+Get Renar from the [latest release](https://github.com/Ran-n/renar-frontend/releases/latest), also on
+[GitLab](https://gitlab.com/Ran-n/renar-frontend/-/releases) and
+[Codeberg](https://codeberg.org/ran-n/renar-frontend/releases).
+
+| System | File | What it is |
+|---|---|---|
+| Android | `renar-<version>-arm64-v8a.apk` | **The app. Pick this one on Android**; it fits nearly every phone. |
+| Android | `renar-<version>-universal.apk` | Runs on any phone, and is much bigger |
+| Android | `renar-<version>-armeabi-v7a.apk`, `-x86_64.apk` | For old 32-bit phones, and for emulators |
+| Windows | `renar-<version>-windows-x64.zip` | **The app. Pick this one on Windows.** Portable: unpack it anywhere and open `renar-frontend.exe`. |
+
+On Android the app tells you when a new version is out and installs it when you say so. On Windows, download and
+unpack the new zip, then delete the old folder. Your library is on your account, so it survives updates, uninstalling and a new phone.
+
+> [!NOTE]
+> Android asks once to allow installs from your browser. Google Play Protect may also stop it: open **More details**,
+> then **Install anyway**.<br>
+> Windows: Renar is not code-signed for Windows, so SmartScreen may say it "protected your PC"; choose
+> **More info › Run anyway**.
+
+<details>
+<summary><b>Check that a download is genuine</b></summary>
+
+Every file comes with a `.b3` checksum and a `.minisig` signature. With
+[b3sum](https://github.com/BLAKE3-team/BLAKE3) and [minisign](https://jedisct1.github.io/minisign/):
+
+```sh
+b3sum --check renar-<version>-arm64-v8a.apk.b3
+minisign -Vm renar-<version>-arm64-v8a.apk -P <key>
 ```
 
-`RENAR_BUILD_API_URL` is a separate setting for packaged builds (APK, Windows,
-Linux, macOS, iOS, web): `uv run build` stamps it into the app since packaged
-builds have no runtime `.env`. It must be an `https://` address; `uv run build`
-refuses any other, so a copy can never be built against a plain-http backend.
-
-`FLET_MAX_UPLOAD_SIZE` (bytes) caps what a browser can upload to `uv run web`
-(profile pictures, imports); keep it set on any public server.
-
-`FLET_SERVER_IP` controls which interface `uv run web` binds to (default
-`0.0.0.0`; set to `127.0.0.1` when running behind a reverse proxy).
-
-`RENAR_TRUSTED_PROXIES` (IP addresses or CIDR ranges, comma-separated; default `127.0.0.1,::1`) names the
-proxies whose `CF-Connecting-IP` or `X-Forwarded-For` tells the web server's abuse guard which visitor a
-request came from. Such a header is believed only from one of them, so a client reaching the server directly
-cannot claim another address. Cloudflare Tunnel sends `CF-Connecting-IP` for each visitor, so it needs nothing
-more. Any other proxy, one on this machine included, must drop a visitor's `CF-Connecting-IP` and set
-`X-Forwarded-For` to the visitor's address itself; otherwise a visitor can claim an exempt address or another
-visitor's. A proxy on another machine must also be listed here.
-A blank value trusts no proxy; a bad entry is logged at ERROR and skipped. `uv run web` (uvicorn) also reads
-`X-Forwarded-For` from the addresses in `FORWARDED_ALLOW_IPS` (default `127.0.0.1,::1`); keep the two lists
-in step.
-
-`FLET_SECRET_KEY` signs `uv run web` upload URLs; unset or blank, each process picks a
-random key, which is all a single server needs.
-
-`RENAR_STALL_LOG` names a file the UI watchdog appends every event-loop stall
-to as a JSON line; unset, stalls only go to the log. The responsiveness
-integration tests use it to enforce their budget.
-
-## Run
-
-```powershell
-# Desktop window
-uv run app
-
-# Web browser (own guarded FastAPI/uvicorn server, not the flet CLI's — see
-# RENAR_ABUSE_GUARD_ENABLED and friends in .env.example)
-uv run web
-
-# Point at a different backend (or set RENAR_API_URL in .env)
-$env:RENAR_API_URL = "http://192.168.0.50:8000"; uv run app
-```
-
-Both entry points read the port from `RENAR_FRONTEND_PORT` (default `8550`,
-set via `.env` or the real environment); pass `--port`/`-p` to override.
-
-## Mobile
-
-Test on a phone with the [Flet](https://flet.dev/docs/getting-started/testing-on-android) app,
-or build installables with `uv run build` (wraps `flet build` — stamps the app
-version and packaged API URL, clears a stale `build/flutter` template on flet
-version bumps, patches Flet's boot/loading screen with Renar branding, stages
-Flutter extensions before the first pub solve, verifies third-party Python
-dependencies are bundled in the output APK, and on Windows re-execs with
-`PYTHONUTF8=1` so Unicode status glyphs don't crash the console):
-
-```powershell
-uv run build apk --split   # Android, one APK per ABI (arm64-v8a is the one to
-                            # ship — the unsplit "universal" APK is much bigger)
-uv run build apk --split --tg   # ...and push the arm64 APK to Telegram
-# ...and upload all three per-ABI APKs to the backend this build points at, for the in-app Update button;
-# the words after --publish are the release notes
-uv run build apk --split --publish fixed the crash
-uv run build ipa           # iOS (requires macOS)
-```
-
-`uv run build` needs the `desktop` extra (`flet[all]`). A plain `uv sync`
-removes that extra from the environment, so run `uv sync --extra desktop`
-(the Setup command above) again after every plain `uv sync` before building.
-
-Grab the built APK from `build/apk/renar-<version>-arm64-v8a.apk` (the app version is in the name; each APK has a `.sha1` beside it).
-
-`--publish [notes…]` uploads `build/apk/renar-<version>-<abi>.apk` for each ABI
-to `RENAR_BUILD_API_URL`'s `POST <ADMIN_PATH>/app-releases`, with the version from
-`pyproject.toml` and the words after the flag as release notes (re-running
-is safe: an identical file is reported as already published). It refuses to
-start the build unless the target is `apk`, `--split` is given, the four
-`RENAR_ANDROID_*` release-signing variables are set (a debug-signed APK can't
-update a release-signed install) and that backend's `ADMIN_API_TOKEN` and
-`ADMIN_PATH` are in the OS keyring, and the address is https. They differ per server, so they are keyed
-by the API host (`api.renar.app`, `api.dev.renar.app`, `127.0.0.1:8000`, …);
-set them once per backend with:
-
-```powershell
-uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:api_token', '<ADMIN_API_TOKEN>')"
-uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:admin_path', '<ADMIN_PATH>')"
-```
-
-For a release, publish the APKs that were already checked on a device rather
-than letting `--publish` build new ones: put the three signed split APKs in
-`build/apk/` as `renar-<version>-<abi>.apk` and, from that checkout, run
-
-```powershell
-uv run python -c "from dotenv import load_dotenv; load_dotenv('.env'); from renar_frontend import launcher; launcher._publish_apks('<notes>', launcher._publish_credentials('apk', ['--split-per-abi']))"
-```
-
-which runs the credential checks of `--publish` and its address check (https, or http to
-127.0.0.1, ::1 or localhost: a `--publish` build refuses plain http, this path does not build) and
-uploads without rebuilding,
-then confirm `GET /app-releases/latest?platform=android-arm64-v8a` names the
-version with the file's size.
-
-Deploy the backend release first, then publish here: the in-app Update
-button installs the new app on phones at once, and an app that calls routes
-the server doesn't have yet (for 0.29.0: a watch's `screen` and platform, refused as an unknown field by an older server; for 0.28.0: `/catalog/*` and the authenticator
-routes) breaks for everyone who updated.
-
-The admin path is required, not defaulted to `/admin`: on a server that
-renamed it, `/admin` is a honeypot that permanently bans the caller's IP.
-
-A server whose admin path is behind Cloudflare Access (prod, once it is
-set up) also needs an Access service token, or Cloudflare stops the upload
-before the server sees it. Store its two halves the same way; they are
-optional, and must be set both or neither:
-
-```powershell
-uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:cf_access_client_id', '<id>')"
-uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:cf_access_client_secret', '<secret>')"
-```
-
-When they are set, every upload sends them as the `CF-Access-Client-Id` and
-`CF-Access-Client-Secret` headers. If Access refuses the upload (token
-missing or expired; it lasts one year), the command stops with "Cloudflare
-Access blocked the upload".
-
-### Release signing
-
-The app installs an update only when it carries this project's release
-signature: a `.minisig` in [minisign](https://jedisct1.github.io/minisign/)'s
-format whose trusted comment names the version, the APK's file name and its
-BLAKE3 hash (`src/renar_frontend/update_signature.py`). `--publish` signs each
-APK with the signing key and sends the signature with it; it refuses to
-start without the key. The two release public keys, signing key first:
+`<key>` is the first of these two release keys. The second is kept offline and only signs a change of key:
 
 ```
 RWSIa71sHn8EtiXMgSVRaGSxfGtC4dkmPVisavQM8dYLSgWMn2oZ2QIQ
 RWTOaPFAcNjqH0p5utQGKexqnkoc9SlN3AmvkRCV/BjbDAcbFCNhXykG
 ```
 
-Check a downloaded APK by hand with
-`minisign -Vm renar-<version>-<abi>.apk -P <key>` (the `.minisig` next to
-it), or with `uv run renar-sign verify <apk>` from the release's checkout.
+The app checks every update the same way before it installs it.
 
-The Windows, Linux and macOS portable zips (`renar-<version>-<target>-portable.zip`,
-with its `.b3` and `.minisig`; published with releases once TODO 75 ships) are
-checked the same way with the same keys:
-`minisign -Vm renar-<version>-<target>-portable.zip -P <key>`. The in-app
-updater (Settings › Updates) fetches the newest release from GitHub or
-GitLab and checks the `.minisig` statement before it downloads. After the
-download it checks the zip's BLAKE3 hash against the `.b3` file and the
-signature, and only then installs. Desktop builds bundle BLAKE3 (`blake3`, listed per desktop
-target in `pyproject.toml`); a build without it refuses to download and says so.
+</details>
 
-The signing key lives encrypted to the owner's GPG key at
-`~/.release-keys/renar-frontend-release-signing.key.gpg` (a copy in the
-owner's KeePass); the backup key only in KeePass. To sign by hand:
+---
 
-```bash
-gpg --batch -q -d ~/.release-keys/renar-frontend-release-signing.key.gpg | uv run renar-sign sign - <apk>...
-keepassxc-cli show -s -a Password <db> "renar-frontend release signing" | uv run renar-sign sign - <apk>...
+## Getting started
+
+1. Install Renar and open it.
+2. Tap **No account? Register**, pick a username, and type the code that arrives by e-mail.
+3. Coming from TV Time? **Profile › Import** reads its export.
+4. Otherwise open **Explore**, search for what you're watching and tap **+**.
+5. Mark the episodes you've seen. From then on, Home knows what's next.
+
+Every screen in detail: the [user guide](docs/user-guide.md).
+
+---
+
+## Privacy and your data
+
+- **No ads, no trackers.** Renar has no advertising, no third-party analytics, and never sells your data.
+- **Your account lives on Renar's server.** That is what lets your library follow you between devices. The [privacy policy](https://renar.app/privacy) says what is kept and for how long.
+- **What others can see.** Other signed-in users see your profile, library, ratings, reviews and comments. Your lists, your notes and your e-mail are yours alone.
+- **The camera stays on your phone.** Scanning a book reads the barcode there; no picture is stored or sent.
+- **Leave whenever you like.** **Profile › Export your data** gives you a copy, and **Delete account** removes it all after a grace period.
+
+> [!WARNING]
+> Custom themes you build stay on the device you made them on: uninstalling Renar deletes them. Export the ones you want
+> to keep.
+
+---
+
+## Questions
+
+<details><summary><b>Is it free?</b></summary>
+
+Yes, for personal and non-commercial use, under the [PayBack License (PBL) v2.1](LICENSE). Tracking, stats, imports and
+exports are free; Renar Premium adds looks and extras.
+
+</details>
+
+<details><summary><b>Do I need an account?</b></summary>
+
+Yes, with a username and an e-mail address. You must be 14 or older. Your library is kept on your account, not on the
+device.
+
+</details>
+
+<details><summary><b>Which devices does it run on?</b></summary>
+
+Android phones and 64-bit Windows, from the downloads above. It also builds for Linux, macOS, iOS and the browser, but
+there are no ready-made downloads for those yet.
+
+</details>
+
+<details><summary><b>Which languages is it in?</b></summary>
+
+English, Galego, Português, Español and Esperanto. Change it in **Profile › Language**.
+
+</details>
+
+<details><summary><b>Does it replace TV Time, Letterboxd or Goodreads?</b></summary>
+
+It covers what they are for: series, films and books, with ratings, lists and friends. It imports TV Time's export; it
+can't read the other two yet.
+
+</details>
+
+<details><summary><b>Can I use my own server?</b></summary>
+
+Yes. The server is open too: [renar-backend](https://github.com/Ran-n/renar-backend) explains how to run it and point
+the app at it.
+
+</details>
+
+<details><summary><b>How do I update it?</b></summary>
+
+On Android, tap the notice when it appears, or **Profile › App version › Update**. A copy from Google Play updates
+through Play. On Windows, download the new zip.
+
+</details>
+
+<details><summary><b>Can I switch between the Play Store copy and a downloaded one?</b></summary>
+
+Only by uninstalling first, because Google signs its copy with its own key. Your library comes back when you sign in;
+custom themes on that phone don't.
+
+</details>
+
+<details><summary><b>Pictures or pages don't load</b></summary>
+
+Check your connection first, then tap **Try again**. More in the user guide's
+[Troubleshooting](docs/user-guide.md#troubleshooting).
+
+</details>
+
+<details><summary><b>What does the name mean?</b></summary>
+
+*Ren* is the journey, the course of a life; *-ar* is the vessel that keeps it. It is an invented word, made to sound
+Gallaecian. The whole story, spiral included: [the name and the mark](docs/name-and-mark.md).
+
+</details>
+
+<details><summary><b>How do I report a problem?</b></summary>
+
+See [Reporting Bugs](CONTRIBUTING.md#reporting-bugs) and open an issue on
+[GitHub](https://github.com/Ran-n/renar-frontend/issues), [GitLab](https://gitlab.com/Ran-n/renar-frontend/-/issues) or
+[Codeberg](https://codeberg.org/ran-n/renar-frontend/issues). **Profile › Report a problem** goes there too.
+
+</details>
+
+---
+
+## Run from source
+
+You need [uv](https://docs.astral.sh/uv/) and a running [Renar server](https://github.com/Ran-n/renar-backend#run-from-source).
+
+```sh
+git clone https://github.com/Ran-n/renar-frontend.git
+cd renar-frontend
+uv sync --extra desktop
+cp .env.example .env     # says which server to use: http://127.0.0.1:8000 unless you change it
+uv run app
 ```
 
-Always build through `uv run build`, never `flet build` directly. Flet's
-template ships its boot and startup screens disabled, and it is `uv run
-build` that turns them on and brands them — *after* `flet build` returns,
-rebuilding once more so the change lands. An APK built with a bare `flet
-build apk` shows a blank screen for the whole pre-Python phase, which is
-easy to misread as a broken splash. `--arch arm64` is also broken upstream
-for Android (it writes an ABI name the NDK rejects); `--split` is the
-supported way to get a per-ABI APK. See `docs/design-decisions.md`
-("Startup-screen changes are verified by measuring a real cold start") for
-the rest of the traps in this area and how to verify a change on-device.
+**In the browser:** `uv run web`
 
-When testing on a phone, set `RENAR_API_URL` to your PC's LAN IP and add that
-origin to the backend's `CORS_ORIGINS`.
+**Test it:** `uv run pytest`
 
-Android builds get `--build-number` (Android's versionCode) worked out from
-the version: major × 10000 + minor × 100 + patch, so 0.25.2 is 2502 and
-1.0.0 is 10000; `--split` adds Flutter's 1000/2000/4000 per ABI. A minor or
-patch of 100 or more stops the build, and a `--build-number` you pass wins.
+**Build it:** `uv run build apk --split` (or `windows`, `linux`, `macos`, `ipa`, `web`)
 
-Every build ends by searching its output, zips inside zips included, for
-this machine's user folder name (Python keeps each module's source path in
-its compiled code, Flutter the project's path). A hit stops the command
-before `--publish` and `--tg`, naming up to five files. To build clean, work
-from a copy of the project outside your user folder and set
-`RENAR_BUILD_TMP` in `.env` to a folder outside it too: the build runs with
-`TMP` and `TEMP` pointing there. Local path dependencies count too
-(`flutter_packages/flet_apk_installer` records its source path in
-`direct_url.json`), so they must sit in that copy, not under your user
-folder.
+The [development guide](docs/development.md) covers the settings, the builds, release signing and the tests.
 
-## Tests
+---
 
-```powershell
-uv run pytest
-```
+## Contributing
 
-Covers the pure modules: locale-table completeness, the status-label and
-verb mappings, `ApiClient`'s result-cache, URL-building and request/response
-wiring (cross-module with `httpx.MockTransport`), the web server's anti-abuse
-guard, home-view layout math, lazy-list grid padding, library-view filter
-helpers, rating-arc geometry and score banding, rewatch tally shapes, stats
-formatting, `ui.py` hex-color and email-confirm state helpers,
-welcome-view spotlight alignment, and navigation helpers. Screens are
-exercised by the rendered and visual groups below. That default run also includes
-the `property` (hypothesis-driven `is_future_episode` / `_tmdb_resize`
-invariants) and `snapshot` (locale table sizes and `ApiClient` method surface)
-marker suites; everything that spins up a real process (a sibling
-`renar-backend` checkout, a headless browser) or hits the network is gated
-behind its own marker:
+Contributions are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how. Contributors are recorded in
+[CONTRIBUTORS](CONTRIBUTORS), which is also the license's revenue-share record.
 
-```powershell
-uv run pytest -m integration        # ApiClient against a live renar-backend
-uv run pytest -m ui                 # Playwright driving the real Flet web canvas
-                                     # (includes the full register/search/add/rate/sign-out
-                                     # journey, tests/integration/test_e2e_journey.py, against
-                                     # the fake catalog: no TMDB key or network needed)
-uv run pytest -m smoke              # fastest post-boot sanity check
-uv run pytest -m regression         # curated critical-path subset
-uv run pytest -m contract           # ApiClient vs. the backend's OpenAPI schema
-uv run pytest -m visual             # screenshot diff against a checked-in baseline
-uv run pytest -m security           # bandit (SAST) + pip-audit (needs network)
-uv run pytest -m desktop tests/rendered  # Windows only: the updater screens in a hidden app window, against reviewed PNGs
-```
+---
 
-The visual tests (`-m visual`) compare every screen in a light and a dark look with its baseline in
-`tests/integration/visual_baselines/` (`<screen>_dark.png`, `<screen>_light.png`). To add a screen, describe it as a
-`Screen` in the module of its area (`tests/integration/test_visual_*.py`, see `visual_support.py`), then record it with
-`UPDATE_SNAPSHOTS=1 uv run pytest -m visual <module>` and look at every PNG it writes, in both looks, before committing.
+## Technical details
 
-The rendered desktop tests (`tests/rendered`, marker `desktop`, Windows only) start the real app
-in a Flet window against throwaway data, with the update server replaced by an in-process fake, and compare its updater
-screens (Settings › Updates for each state, the banner, the "not installed" notice) with reviewed PNGs in
-`tests/rendered/baselines/`, light and dark. The window is nearly transparent rather than hidden (see
-`docs/design-decisions.md`); `RENAR_SHOW_TEST_WINDOW=1` shows it as it runs. A missing baseline fails the test. To
-refresh them after an intended change, run `UPDATE_SNAPSHOTS=1 uv run pytest -m desktop tests/rendered`, then look at
-every PNG it writes before committing it.
+| Document | What's in it |
+|---|---|
+| [User guide](docs/user-guide.md) | Every screen in detail, troubleshooting, where to get help |
+| [Development guide](docs/development.md) | Layout, set-up, builds, release signing, tests |
+| [Design decisions](docs/design-decisions.md) | Why the app is built the way it is |
+| [The name and the mark](docs/name-and-mark.md) | What "Renar" and the spiral mean, and the colours |
+| [Play Store listing](docs/play-store-listing.md) | The store's texts, answers and closed test |
+| [TODO.md](TODO.md) and [BACKLOG.md](BACKLOG.md) | Planned work, and ideas not yet scheduled |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
+| [CONTRIBUTORS](CONTRIBUTORS) | Who contributed, and the revenue-share record |
 
-Every `ui` test also fails if the app's interface was held up for more than a
-second while it ran, and `tests/integration/test_e2e_responsiveness.py` holds
-the busiest paths of a 120-title library to 400 ms. A test whose page stops
-answering is ended and fails after 10 minutes; a test long by design asks
-for more with `@pytest.mark.page_deadline(seconds)` (the web-memory test takes
-1800). Run each group in its own command, as above: one run that mixes the
-unit tests with `ui` or `visual` (for example `-m "not security"`) breaks
-hundreds of unit tests with "asyncio.run() cannot be called from a running
-event loop", because Playwright's loop stays open across the run. To see what holds the
-interface up while running the app yourself, set `RENAR_STALL_LOG` to a file
-path: each hold of 250 ms or more is appended there (and always logged as a
-warning) with what the app was doing.
+**Built with** Python and [Flet](https://flet.dev) (Flutter).
 
-## Docs
+**Credits:** film and TV data, posters and pictures, those in the screenshots included, from
+[The Movie Database (TMDB)](https://www.themoviedb.org) (this product uses the TMDB API but is not endorsed or certified
+by TMDB); the posters belong to their owners. Books and covers from [Open Library](https://openlibrary.org), which films
+come from which books from [Wikidata](https://www.wikidata.org) (CC0). Badges made with [shields.io](https://shields.io),
+with forge logos from [Simple Icons](https://simpleicons.org) (CC0). Every bundled package's license is readable in the
+app, under **Profile › Third-party licenses**.
 
-See [docs/design-decisions.md](docs/design-decisions.md) for the reasoning
-behind lazy list loading, the poster caching strategy, app startup order,
-navigation, localization and premium/badge design,
-[docs/name-and-mark.md](docs/name-and-mark.md) for what the name and the spiral
-mark mean, and [TODO.md](TODO.md) for the work that blocks 1.0 and
-[BACKLOG.md](BACKLOG.md) for ideas not yet scheduled.
+---
 
 ## License
 
-[PayBack License (PBL) v2.1](LICENSE)
+[PayBack License (PBL) v2.1](LICENSE): free for personal and non-commercial use; commercial use needs a revenue-share agreement with the founder.
+
+---
+
+<div align="center">
+
+<a href="https://breren.com"><img src="assets/breren-logo.svg" alt="Breren logo" width="56"></a>
+
+Made by **[Breren](https://breren.com)**
+
+</div>

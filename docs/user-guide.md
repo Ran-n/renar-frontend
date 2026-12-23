@@ -1,0 +1,146 @@
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/23 17:53:39.865422
++ Revised: 	2026/12/23 21:55:04.686039
+-->
+
+# User guide
+
+[README](../README.md) · **User guide** · [Development guide](development.md) · [Design decisions](design-decisions.md) · [The name and the mark](name-and-mark.md) · [Play Store listing](play-store-listing.md)
+
+How to use Renar, screen by screen. New here? Start with [Your account](#your-account), then add something from
+[Explore](#explore).
+
+[Your account](#your-account) · [Home](#home) · [Library](#library) · [Explore](#explore) · [A title's page](#a-titles-page) · [Books](#books) · [Upcoming](#upcoming) · [Stats and badges](#stats-and-badges) · [People](#people) · [Notifications](#notifications) · [Looks and settings](#looks-and-settings) · [Premium](#premium) · [Import and export](#import-and-export) · [Updates](#updates) · [Troubleshooting](#troubleshooting) · [Help](#help)
+
+## Your account
+
+- **Register.** While you type a username, a line under it says whether it is **Available** or **Taken**; capitals and
+  look-alike letters count as the same name. A short check proves you're a person; on Windows it opens in your browser.
+- **Confirm your e-mail** with the code you receive. You can ask for another code or correct the address there.
+- **Stay signed in.** Renar keeps you signed in between starts. The key to your account is kept in your phone's secure
+  storage, or in Windows Credential Manager.
+- **Profile › Edit profile** changes your name, e-mail, photo and background; **Change password** is beside it.
+- **Profile › Security** turns on an authenticator: from then on, signing in also asks for the code your authenticator
+  app shows. Save the ten recovery codes; they are shown once and each works once.
+- **Delete account** closes the account after a grace period. Signing in again before it ends stops it.
+
+After your first sign-in a short tour shows what each tab is for. It doesn't come back on your other devices.
+
+## Home
+
+The large card is what you watched last, with its progress: the outer and inner rings are the season and the series.
+**Mark next episode watched** moves it on. Below it is everything else in progress.
+
+Renar opens here unless you turn off **Profile › Open on Home**. **Home progress style** changes the rings to a bar or a
+percentage, and **Continue-watching hero** hides the large card.
+
+## Library
+
+Everything you've saved. The tabs pick the kind (films, TV shows, books) and the chips the status: in progress,
+planned, paused, finished or dropped. The heart at the top shows only your favorites, and the search box looks through
+your own titles.
+
+## Explore
+
+Search every film, series and book, or browse **Trending** and **Popular**. **+** adds a title to your library without
+leaving the list; a tick marks the ones you already have. Films and series come from The Movie Database, books from
+Open Library.
+
+## A title's page
+
+- **Status:** where you are with it. A series still on air is never "finished", since more may come.
+- **Episodes:** tick them one at a time, or mark a season or the whole series. Long-press a ticked episode to log a
+  rewatch.
+- **When and where:** each watch has a date you can correct, and **Where?** records the screen (TV, computer, tablet,
+  phone or cinema) and the service or source.
+- **Rating:** from 1 to 100. Rate the title, each episode, and a season once you've finished it. A series shows a
+  combined grade: the average of your own overall grade and of your episodes.
+- **Comments and reviews:** everyone can comment, reply and like. Reviews are written by invited reviewers.
+- **Lists and sharing:** put the title in one of your lists, or share it as a picture.
+
+## Books
+
+Type the page you've reached, or use **+10** and **+25** on Home. Renar guesses your edition from the app's language;
+open the edition line to pick yours, type its ISBN, or scan its barcode on Android, so that the page total is right.
+**On screen** lists the films and series made from the book, and a finished book offers **Read again**.
+
+## Upcoming
+
+The next episode of each series you follow and the premieres of the films you're waiting for, with a countdown whose
+colour says how near it is. Scroll back to see what aired lately.
+
+## Stats and badges
+
+**Stats** starts with your total watch time, then opens into activity and streaks, genres, ratings, your most watched
+shows and the **Diary**, which lists everything by day. The ranking against other people is part of Premium.
+
+Badges are earned by watching: **On air** (an episode within a day of airing), **Binge**, **Premiere night**, **Finale**
+and the **Daily streak**. A card opens when you earn one, and your profile keeps them all.
+
+## People
+
+**Profile › Activity feed** has three parts: what the people you follow are watching, a search to find people, and who
+you follow. Open a profile to see their library and badges.
+
+You can block someone from their profile, a comment or a review: neither of you sees the other any more. Undo it in
+**Profile › Blocked users**. Comments, reviews and profiles can also be reported to the moderators; the person isn't
+told who reported them.
+
+## Notifications
+
+The bell shows how many are unread: new episodes of your series, and badges you've earned.
+
+## Looks and settings
+
+**Profile** holds them all: theme, language (English, Galego, Português, Español, Esperanto), original titles, and how
+episodes are written (`1×05`; Premium adds `S01E05` and longer forms). Your theme follows your account; themes you build yourself stay on the device, and can be saved
+as a file or a code to move them.
+
+**Profile › About Renar** tells the story of the name and the mark, and the section around it shows the version, the
+license and the licenses of everything Renar is built with.
+
+## Premium
+
+Tracking, stats, imports and exports are free. Premium adds looks and extras: more themes and your own, colours for the
+progress rings, the countdown, the statuses and your name, your own posters, backdrops and episode pictures, more ways to write
+an episode's number, and the rankings. It isn't on sale yet; whoever runs the server can turn it on for an account.
+
+## Import and export
+
+- **Profile › Import** reads the file TV Time gives you when you ask for your data, or a Renar export. It works in the
+  background, then says what it matched and what it couldn't.
+- **Profile › Export your data** prepares a file with everything you've saved, ready to download when it's done. Your badges
+  are in it to keep, but importing it doesn't bring them back.
+
+## Updates
+
+- **Android, downloaded from a forge:** a notice appears when a new version is out. It downloads the update, checks its
+  signature and opens Android's installer. **Profile › App version** does the same whenever you want.
+- **Android, from Google Play:** updates come through Play. Google signs that copy with its own key, so changing between
+  the two copies means uninstalling first.
+- **Windows:** **Profile › Updates** checks for new versions, but can't install them until releases carry the file it
+  needs, and says there is no build for your system yet. Until then, download the new zip, unpack it and delete the old
+  folder.
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| "Cannot reach server" | Check your connection and tap **Try again**. If other sites work, the server may be restarting: wait a minute |
+| No code arrives by e-mail | Look in spam, check the address on that screen, then ask for a new code |
+| "Wrong authenticator code" | Set your phone's clock to automatic; codes depend on the time. A recovery code works too |
+| Google Play Protect stops the install or an update | Open **More details**, then **Install anyway** |
+| "App not installed" on Android | You have the other copy (Play's or the downloaded one): uninstall it first, then sign in again |
+| Windows says it "protected your PC" | **More info › Run anyway**: Renar is not code-signed for Windows |
+| In the browser, pictures stay blank | Turn on hardware acceleration in the browser's settings and restart it. On your own server, also add the web address to its `CORS_ORIGINS` |
+| The camera won't scan a book | Allow the camera for Renar in Android's settings, or tap **Type the ISBN** |
+| An import couldn't match some titles | Add those from **Explore**; importing the same file again is safe |
+
+## Help
+
+Open an issue on [GitHub](https://github.com/Ran-n/renar-frontend/issues),
+[GitLab](https://gitlab.com/Ran-n/renar-frontend/-/issues) or
+[Codeberg](https://codeberg.org/ran-n/renar-frontend/issues), or use **Profile › Report a problem**. Say which version
+you have (**Profile › App version**), which device, and what you did just before;
+[CONTRIBUTING.md](../CONTRIBUTING.md#reporting-bugs) lists what helps.

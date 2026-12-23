@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/23 18:13:56.868552
++ Revised: 	2026/12/23 18:37:06.631423
 -->
 
 # TODO
@@ -25,7 +25,7 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **24** | **59** |
+| **24** | **57** |
 
 Next item number: 98
 
@@ -125,7 +125,7 @@ Next item number: 98
 **[Pending manual review]** · Area: Publishing (app stores, web, going public)
 
 All 11 setup tasks on the app dashboard are done (2026-11-14): privacy
-policy (<https://renar.app/privacy/>), reviewer login (`playreview`, premium
+policy (<https://renar.app/privacy/>), reviewer login (premium
 for life; credentials in the sealed project memory), ads, content rating,
 target audience, data safety, government/financial/health, category and
 contact, and the store listing (text from `docs/play-store-listing.md`,
@@ -201,7 +201,7 @@ the `aab` manifest check.
 ### Implementation
 1. Dev only (prod is done): `uv run alembic upgrade head` on the dev database,
    and store `api.dev.renar.app:api_token` / `:admin_path` in the keyring
-   (see README "Build") once the dev `.env` has an `ADMIN_API_TOKEN`.
+   (see `docs/development.md` "Build") once the dev `.env` has an `ADMIN_API_TOKEN`.
 2. Uninstall the old `com.breren.renar_frontend` Renar from the phone: from
    0.23.0 on the app is `app.renar`, a separate app to Android.
 3. `RENAR_BUILD_API_URL` in `.env` is `https://api.renar.app/`, so publishing
@@ -281,7 +281,7 @@ a neutral folder with `TMP` and `TEMP` pointing inside it. Nothing makes the nex
   environment; unset leaves it alone.
 
 ### Docs
-- `README.md` "Build": the variable and the check. Changelog: none (nothing a user sees).
+- `docs/development.md` "Build": the variable and the check. Changelog: none (nothing a user sees).
 
 ### Done when
 - [ ] A build from the user's own folder fails with the message; one from a neutral folder passes.
@@ -330,7 +330,7 @@ older APK from a newer one.
   of 100 refused; `apk` and `aab` get the argument, `windows` and `web` don't; a given `--build-number` is kept.
 
 ### Docs
-- `README.md` "Build": one line on the number. `docs/design-decisions.md`: why it comes from the version.
+- `docs/development.md` "Build": one line on the number. `docs/design-decisions.md`: why it comes from the version.
   Changelog (Fixed): "Android builds carry a build number that rises with every version".
 
 ### Done when
@@ -423,7 +423,7 @@ stops it from happening again but leaves the old files as they are.
 **Done on 2026-11-30 (frontend):** `ed25519.py`, `update_signature.py`, `release_sign.py`
 (`uv run renar-sign`), signing in `--publish`, the app's checks in `app_update.py`, tests
 (`test_ed25519.py`, `test_update_signature.py`, `test_app_update_signature.py`,
-`test_release_sign.py`), README "Release signing" with both public keys. The key pair is in
+`test_release_sign.py`), `docs/development.md` "Release signing" with both public keys. The key pair is in
 `~/.release-keys/` (signing key also as `renar-frontend-release-signing.key.gpg`, checked
 byte-identical). Left:
 1. Owner: save `~/.release-keys/renar-frontend-release-signing.key` and
@@ -556,7 +556,7 @@ ISBN. The edition picker (item 66) also gets "Scan barcode" to set the edition o
 - Locale completeness test passes.
 
 ### Docs
-- `README.md`: scanning books. Developer docs: the new plugin package and how it's built.
+- `docs/user-guide.md`: scanning books. Developer docs: the new plugin package and how it's built.
 - Changelog: "Added: scan a book's barcode (or type its ISBN) to add your exact edition."
 
 ### Done when
@@ -613,7 +613,7 @@ Today the app signs in on the password alone, which for an admin account opens e
 - Rendered tests (web and Android, light and dark): code screen, set-up screen, recovery codes, Profile › Security.
 
 ### Docs
-- `README.md` (sign-in), user docs. Changelog: "Login asks for your authenticator code when you have one; admins
+- `docs/user-guide.md` (sign-in). Changelog: "Login asks for your authenticator code when you have one; admins
   must set one up".
 
 ### Done when
@@ -659,7 +659,7 @@ shows no window.
 - `tests/test_desktop_update_helper.py` keeps its unit coverage. Add `tests/integration/test_update_helper.py`: it runs the helper on a fake zip against a temporary folder (no window) and checks exit 0 and the swapped folder.
 
 ### Docs
-- `docs/design-decisions.md` (the helper bullet, with the observed results); `README.md` (a note about the UAC prompt for all-users copies).
+- `docs/design-decisions.md` (the helper bullet, with the observed results); `docs/user-guide.md` (a note about the UAC prompt for all-users copies).
 
 ### Done when
 - [ ] A portable Windows copy updates from the banner and shows the new version in Settings › Updates.
@@ -711,7 +711,7 @@ files at its root, because the helper unpacks it beside the installed folder.
 - `tests/test_launcher_release_build.py`: the zip holds the folder's files at its root; the `.b3` matches the zip; the `.minisig` verifies with `release_sign.verify_asset`; a missing key stops before the build. `tests/test_desktop_update_check.py` gets one case that checks a zip written by this step.
 
 ### Docs
-- `README.md` "Release signing" (the portable zip check is already written; add the file list); `docs/design-decisions.md`; `CHANGELOG.md`.
+- `docs/development.md` "Release signing" (the portable zip check is already written; add the file list); `docs/design-decisions.md`; `CHANGELOG.md`.
 
 ### Done when
 - [ ] A dry run writes the three files per target, and `renar-sign verify` passes for each.
@@ -761,7 +761,7 @@ them.
 - `tests/test_desktop_update_failure_views.py`: a copy without an interpreter gets the releases link, not the button.
 
 ### Docs
-- `docs/design-decisions.md` (desktop updater: helper per platform, macOS layout); `README.md` Updates line.
+- `docs/design-decisions.md` (desktop updater: helper per platform, macOS layout); `docs/user-guide.md` Updates.
   Changelog: "Linux and macOS copies install their updates from inside the app."
 
 ### Done when
@@ -1212,7 +1212,7 @@ can't be avoided, the app says ahead of time what the user will see.
 - Android, by hand on the shared emulator with `ANDROID_SERIAL` pinned: swipe through all cards and share one image.
 
 ### Docs
-- `docs/design-decisions.md`, Stats section: the preview and full dates, and that share images carry no user names. README Features: one line. Changelog: "Added: Wrapped, your year in cards, from 1 December (preview) and 1 January (full year)."
+- `docs/design-decisions.md`, Stats section: the preview and full dates, and that share images carry no user names. `docs/user-guide.md`: one line. Changelog: "Added: Wrapped, your year in cards, from 1 December (preview) and 1 January (full year)."
 
 ### Done when
 - [ ] The entry shows and changes on the right dates; each card swipes and shares; no share image holds a user's name.

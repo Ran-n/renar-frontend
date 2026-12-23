@@ -1,10 +1,12 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/09/09
-+ Revised: 	2026/12/23 13:58:21.605008
++ Revised: 	2026/12/23 18:37:14.735220
 -->
 
 # Play Store listing draft
+
+[README](../README.md) · [User guide](user-guide.md) · [Development guide](development.md) · [Design decisions](design-decisions.md) · [The name and the mark](name-and-mark.md) · **Play Store listing**
 
 Copy and asset pointers for the Play Console store listing (`TODO.md`'s
 "No store listing assets exist" and "Play Console listing not built out yet"
@@ -173,7 +175,7 @@ What a tester does:
 4. Installs Renar from Play, signs up in the app **with that same address**,
    confirms the code it e-mails, and stays opted in for 14 days. The confirmed
    address is what gives them premium for life and the "First crew" sailboat,
-   once it is on the server's list (`uv run tester-add`, renar-backend README). Leaving early restarts that tester's count.
+   once it is on the server's list (`uv run tester-add`, renar-backend user guide). Leaving early restarts that tester's count.
 5. Uses the app and sends feedback: Google asks about tester engagement and
    feedback when production access is requested.
 

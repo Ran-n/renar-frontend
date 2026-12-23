@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/11 16:55:41.820165
-Revised: 2026/12/11 16:55:41.820165
+Revised: 2026/12/23 13:29:07.346134
 
 Shared helpers of the signed-in and signed-out visual tests: the bottom-navigation and Profile pixel positions at the
 fixed 1280x800 viewport, the sign-in, the light and Esperanto picks in the real dialogs, the premium account, and the
@@ -105,6 +105,11 @@ def scroll_profile_to_about(page) -> None:
 def premium_account(live_backend: str, username: str) -> None:
     """Make `username` premium (the test server's switch), so premium themes can be picked."""
     httpx.post(f"{live_backend}/_itest/set_premium/{username}", timeout=5).raise_for_status()
+
+
+def make_tester(live_backend: str, username: str) -> None:
+    """Make `username` a closed-test tester with premium for life."""
+    httpx.post(f"{live_backend}/_itest/make_tester/{username}", timeout=5).raise_for_status()
 
 
 def sign_in_for_look(page, live_web: str, username: str, *, look: str) -> None:

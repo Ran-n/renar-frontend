@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.642563
-Revised: 2026/12/14 19:32:19.274033
+Revised: 2026/12/23 13:12:12.694738
 
 Public profile of another user: info, follow button, their library, and
 an overflow menu to report or block them.
@@ -20,6 +20,7 @@ from media_labels import TYPE_ICONS, status_label
 from views.lazy_list import apply_on_ui, cancel_fill, fill_chunked
 from views.load_failure import failure_with_retry
 from views.offset_pages import OffsetPages
+from views.profile.crew_line import crew_line
 from views.social.block_action import block_menu_item, confirm_block
 from views.social.people_counts import profile_counts
 from views.social.report_action import ReportCalls, report_menu_item, toggle_report
@@ -209,6 +210,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
                     spacing=6,
                     alignment=ft.MainAxisAlignment.CENTER,
                 ),
+                *crew_line(user, _),
                 ft.Text(
                     profile_counts(user, _),
                     size=13,

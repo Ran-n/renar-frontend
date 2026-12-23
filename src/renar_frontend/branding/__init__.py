@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.396407
-Revised: 2026/12/13 12:59:30.323184
+Revised: 2026/12/23 13:12:12.060102
 
 App logo and badge artwork embedded as base64 so they render regardless of
 asset serving.
@@ -106,6 +106,7 @@ LOGO_B64: str | None = _asset_b64("icon.png")
 LOGO_LIGHT_B64: str | None = _asset_b64("icon_light.png")
 _PREMIUM_BADGE_B64 = _asset_b64("badge_premium.svg")
 _VERIFIED_BADGE_B64 = _asset_b64("badge_verified.svg")
+_TESTER_BADGE_B64 = _asset_b64("badge_tester.svg")
 
 # Self-drawing reveal (rings -> dot -> spiral traced out to the tip, then
 # hold) as individual PNG frames, not a single animated file — see
@@ -565,6 +566,7 @@ def _ring_halo():
 _PREMIUM_BADGE_COLOR = "#FFB224"
 _VERIFIED_BADGE_COLOR = "#0090FF"
 _REVIEWER_BADGE_COLOR = "#46A758"
+_TESTER_BADGE_COLOR = "#A855F7"
 
 
 # Size reason: over the limits until BACKLOG B45 splits it.
@@ -647,6 +649,18 @@ def reviewer_badge_icon(user: dict, size: int = 14, _=None) -> object | None:
     if not user.get("is_reviewer"):
         return None
     img = _badge_image(None, ft.Icons.STAR, _REVIEWER_BADGE_COLOR, size, _("Reviewer") if _ else None)
+    img.offset = ft.Offset(0, 0.08)
+    return img
+
+
+def tester_badge_icon(user: dict, size: int = 14, _=None) -> object | None:
+    """The closed-test testers' sailboat ("First crew"), beside the other
+    badges and never instead of them: it stays when premium lapses."""
+    import flet as ft
+
+    if not user.get("is_tester"):
+        return None
+    img = _badge_image(_TESTER_BADGE_B64, ft.Icons.SAILING, _TESTER_BADGE_COLOR, size, _("First crew") if _ else None)
     img.offset = ft.Offset(0, 0.08)
     return img
 
@@ -886,10 +900,6 @@ def username_controls(
     if name_color:
         follow_theme(page, name, readable, attr="color")
     controls: list = [name]
-    reviewer_badge = reviewer_badge_icon(user, size=badge_size, _=_)
-    if reviewer_badge is not None:
-        controls.append(reviewer_badge)
-    badge = badge_icon(user, size=badge_size, _=_)
-    if badge is not None:
-        controls.append(badge)
+    badges = (make(user, size=badge_size, _=_) for make in (tester_badge_icon, reviewer_badge_icon, badge_icon))
+    controls += [badge for badge in badges if badge is not None]
     return controls

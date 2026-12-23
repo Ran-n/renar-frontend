@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/23 13:04:37.910361
++ Revised: 	2026/12/23 13:31:25.656673
 -->
 
 # Design decisions
@@ -4670,6 +4670,16 @@ assets elsewhere. The backend renders this as `is_reviewer` in every
 payload that already carries `flair()` output (comments, reviews, profile,
 feed) plus on `UserOut` for the owner's own view — see renar-backend's
 design-decisions.md for the batching rationale.
+
+### Testers' sailboat: "First crew", beside the other badges
+
+The closed-test testers get a violet sailboat (`assets/badge_tester.svg`, `branding.tester_badge_icon`) first after
+their name, and a line under it on the profile (`views/profile/crew_line.py`). The server sends `is_tester`.
+
+**Why:** Renar means journey and vessel, so the first people aboard are its first crew; "beta tester" would say
+nothing once the beta is over. It is a thank-you nobody can earn later, so it is neither a tier of the achievement
+badges nor a value of `badge`, which shows one mark and goes when premium lapses. Violet because gold, blue and green
+are taken by premium, verified and reviewer, and red means bad news. Checked at 14, 18 and 20 px on light and dark.
 
 ### Both legal rows open hosted pages; `--publish` can carry a Cloudflare Access token
 

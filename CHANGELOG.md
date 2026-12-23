@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 13:25:46.998425
++ Revised: 	2026/12/23 13:31:25.584310
 -->
 
 # Changelog
@@ -16,10 +16,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `docs/play-store-listing.md` records the content rating answers as submitted and what a closed-test tester does
 - Your theme follows your account: one picked on a device shows on your others. A theme you built stays on the device you built it on
 - Importing a Renar export shows the lists, reviews and pictures it brings back, and how many it couldn't (needs the server update). The privacy policy pages say what an import reads
+- The people who test Renar before its release get a sailboat next to their name, "First crew", and a line on their profile that says so (needs the server update). The privacy policy pages explain it
 
 ### Changed
 - Every list says how long a page it wants, and Upcoming is read in pages, as the server now expects (needs the server update)
 - When someone deletes their account, a comment of theirs that others replied to shows as "Deleted comment" and the replies stay, instead of the whole thread disappearing (needs the server update). The Terms and the privacy policy pages say so
+- Premium given for life reads "Yours for life" instead of "Active until 01 Jan 9999"
 
 ### Fixed
 - A fresh checkout on Windows keeps the logo files byte for byte

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/22 15:14:48.393606
++ Revised: 	2026/12/23 21:41:09.625911
 -->
 
 # Changelog
@@ -11,6 +11,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+- `docs/user-guide.md` explains every screen, with troubleshooting, and `docs/development.md` holds the set-up, builds, release signing and tests
+
+### Changed
+- The README opens with what Renar is, screenshots that follow light and dark mode, the downloads and common questions; the technical detail moved to `docs/`
 
 ## [0.29.1] - 2026-12-22
 

@@ -1,10 +1,12 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/09/09
-+ Revised: 	2026/12/13 22:23:14.048022
++ Revised: 	2026/12/23 21:41:10.540254
 -->
 
 # Play Store listing draft
+
+[README](../README.md) · [User guide](user-guide.md) · [Development guide](development.md) · [Design decisions](design-decisions.md) · [The name and the mark](name-and-mark.md) · **Play Store listing**
 
 Copy and asset pointers for the Play Console store listing (`TODO.md`'s
 "No store listing assets exist" and "Play Console listing not built out yet"

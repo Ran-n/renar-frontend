@@ -1,5 +1,7 @@
 # The name and the mark
 
+[README](../README.md) · [User guide](user-guide.md) · [Development guide](development.md) · [Design decisions](design-decisions.md) · **The name and the mark** · [Play Store listing](play-store-listing.md)
+
 What "Renar" means, how it's said, what the spiral mark stands for and the colours it's drawn in.
 This file is the reference. The app shows the same story on **Profile → About**
 (`src/renar_frontend/views/profile/about_view.py`, translated in `src/renar_frontend/i18n/translations.py`):

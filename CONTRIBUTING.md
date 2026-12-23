@@ -1,3 +1,9 @@
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/23 17:53:43.604921
++ Revised: 	2026/12/23 21:41:09.723691
+-->
+
 # Contributing
 
 Thank you for your interest in contributing.
@@ -96,6 +102,6 @@ refactor: split into proxy.py / proxy_client.py
 
 ## License
 
-This project is licensed under the [PayBack License (PBL)](LICENSE). It is free for personal and non-commercial use; commercial use requires a revenue-share agreement with the Founder.
+This project is licensed under the [PayBack License (PBL) v2.0](LICENSE). It is free for personal and non-commercial use; commercial use requires a revenue-share agreement with the Founder.
 
 Contributing does not transfer copyright. Non-trivial contributions may entitle you to a revenue share, pending listing in the [CONTRIBUTORS](CONTRIBUTORS) file and a quorum vote of the project's ownership holders.

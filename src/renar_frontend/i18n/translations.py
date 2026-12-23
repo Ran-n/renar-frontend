@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/22 11:35:39.766169
+Revised: 2026/12/23 12:38:54.333448
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -170,6 +170,8 @@ GL = {
     "This sign-in has expired; sign in again": "Este inicio de sesión caducou; entra de novo",
     "Authenticator: off": "Autenticador: desactivado",
     "Authenticator: on": "Autenticador: activado",
+    "Enter your password to set up an authenticator.": "Introduce o teu contrasinal para configurar un autenticador.",
+    "Enter your current password": "Introduce o teu contrasinal actual",
     "Turn it on and signing in asks for a code from your authenticator app after the password.": (
         "Actívao e ao entrar pedirase un código da túa app de autenticación despois do contrasinal."
     ),
@@ -1720,6 +1722,8 @@ PT = {
     "This sign-in has expired; sign in again": "Este início de sessão expirou; entra de novo",
     "Authenticator: off": "Autenticador: desativado",
     "Authenticator: on": "Autenticador: ativado",
+    "Enter your password to set up an authenticator.": "Introduz a tua palavra-passe para configurar um autenticador.",
+    "Enter your current password": "Introduz a tua palavra-passe atual",
     "Turn it on and signing in asks for a code from your authenticator app after the password.": (
         "Ativa-o e ao entrar será pedido um código da tua app de autenticação depois da palavra-passe."
     ),
@@ -3266,6 +3270,8 @@ ES = {
     "This sign-in has expired; sign in again": "Este inicio de sesión ha caducado; vuelve a entrar",
     "Authenticator: off": "Autenticador: desactivado",
     "Authenticator: on": "Autenticador: activado",
+    "Enter your password to set up an authenticator.": "Introduce tu contraseña para configurar un autenticador.",
+    "Enter your current password": "Introduce tu contraseña actual",
     "Turn it on and signing in asks for a code from your authenticator app after the password.": (
         "Actívalo y al entrar se pedirá un código de tu app de autenticación después de la contraseña."
     ),
@@ -4823,6 +4829,8 @@ EO = {
     "This sign-in has expired; sign in again": "Ĉi tiu ensaluto eksvalidiĝis; ensalutu denove",
     "Authenticator: off": "Aŭtentigilo: malŝaltita",
     "Authenticator: on": "Aŭtentigilo: ŝaltita",
+    "Enter your password to set up an authenticator.": "Enigu vian pasvorton por agordi aŭtentigilon.",
+    "Enter your current password": "Enigu vian nunan pasvorton",
     "Turn it on and signing in asks for a code from your authenticator app after the password.": (
         "Ŝaltu ĝin, kaj ensaluto petos kodon el via aŭtentiga aplikaĵo post la pasvorto."
     ),

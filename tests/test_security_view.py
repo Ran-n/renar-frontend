@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/10 02:36:26.953606
-Revised: 2026/12/14 18:10:58.499049
+Revised: 2026/12/23 12:38:54.452899
 
 Profile › Security (views/profile/security_view.py): off shows "Turn on" and runs the
 set-up in place; on shows the recovery codes left, "New recovery codes" and "Turn off"
@@ -37,6 +37,13 @@ def _screen(status=ON):
     return page, api, view
 
 
+def _give_password(control) -> None:
+    """The set-up's first step for a signed-in user."""
+    field = of_type(control, ft.TextField)[0]
+    field.value = "pw-1"
+    asyncio.run(field.on_submit(None))
+
+
 def test_off_offers_turn_on():
     _, _, view = _screen(OFF)
     assert "Authenticator: off" in texts(view)
@@ -48,7 +55,8 @@ def test_turn_on_runs_the_set_up_in_place_then_reloads():
     api.authenticator_begin.return_value = SECRET
     api.authenticator_confirm.return_value = ["r1"]
     asyncio.run(button(view, "Turn on").on_click(None))
-    api.authenticator_begin.assert_called_once_with(None)
+    _give_password(view)
+    api.authenticator_begin.assert_called_once_with(None, "pw-1")
     field = of_type(view, ft.TextField)[0]
     field.value = "123456"
     asyncio.run(field.on_submit(None))
@@ -175,7 +183,9 @@ def test_a_second_turn_on_tap_while_the_set_up_runs_starts_no_second_one():
     turn_on = button(view, "Turn on")
     asyncio.run(turn_on.on_click(None))
     asyncio.run(turn_on.on_click(None))  # the tap that was already on its way when the first set-up opened
-    api.authenticator_begin.assert_called_once_with(None)
+    assert len(of_type(view, ft.TextField)) == 1
+    _give_password(view)
+    api.authenticator_begin.assert_called_once()
 
 
 def test_turn_on_works_again_once_the_codes_are_saved_and_the_account_is_off():
@@ -186,6 +196,7 @@ def test_turn_on_works_again_once_the_codes_are_saved_and_the_account_is_off():
     screen = security_view._Security(page, api)
     asyncio.run(screen.load())
     asyncio.run(button(screen.body, "Turn on").on_click(None))
+    _give_password(screen.body)
     field = of_type(screen.body, ft.TextField)[0]
     field.value = "123456"
     asyncio.run(field.on_submit(None))
@@ -194,4 +205,5 @@ def test_turn_on_works_again_once_the_codes_are_saved_and_the_account_is_off():
     api.authenticator_status.return_value = OFF
     asyncio.run(screen.load())
     asyncio.run(button(screen.body, "Turn on").on_click(None))
+    _give_password(screen.body)
     assert api.authenticator_begin.call_count == 2

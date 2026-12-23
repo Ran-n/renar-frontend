@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/10 02:41:52.681119
-Revised: 2026/12/13 22:25:39.178653
+Revised: 2026/12/23 12:38:54.369135
 
 Setting up an authenticator, shared by the sign-in of an admin who has none yet (with
-the sign-in's challenge) and Profile › Security (with the session): ask the server for
-a new secret, show it as a QR code and as a key to type, take the first code the app
-shows, then show the recovery codes once. The QR code is always black on white, in
-both looks, so every scanner reads it. Nothing is turned on until the code is right.
+the sign-in's challenge) and Profile › Security (with the session, which asks for the
+account's password first: the server wants it again there): ask the server for a new
+secret, show it as a QR code and as a key to type, take the first code the app shows,
+then show the recovery codes once. The QR code is always black on white, in both looks,
+so every scanner reads it. Nothing is turned on until the code is right.
 """
 
 import asyncio
@@ -52,7 +53,8 @@ class SetupFlow:
 
 
 class AuthenticatorSetup:
-    """``control`` is the column to place; ``start()`` loads the new secret."""
+    """``control`` is the column to place; ``start()`` opens the first step: the password
+    for a signed-in user, the new secret during a sign-in."""
 
     def __init__(self, page: ft.Page, api: ApiClient, flow: SetupFlow):
         _ = tr(page)
@@ -64,10 +66,58 @@ class AuthenticatorSetup:
         self.code = ft.TextField(
             label=_("Code"), width=320, autofill_hints=[ft.AutofillHint.ONE_TIME_CODE], on_submit=self.confirm
         )
+        self.password = ft.TextField(
+            label=_("Current password"),
+            width=320,
+            password=True,
+            can_reveal_password=True,
+            autofocus=True,
+            autofill_hints=[ft.AutofillHint.PASSWORD],
+            on_submit=self.send_password,
+        )
+        self.next_button = ft.FilledButton(_("Next"), on_click=self.send_password)
         self.error = ft.Text(color=text_error(), visible=False, width=320)
         self.confirm_button = ft.FilledButton(_("Turn on"), on_click=self.confirm)
 
     async def start(self, e=None) -> None:
+        if self._flow.challenge is not None:
+            await self._load_secret()
+            return
+        self.control.controls = [
+            ft.Text(self._("Enter your password to set up an authenticator."), text_align=ft.TextAlign.CENTER),
+            self.password,
+            self.error,
+            self.next_button,
+        ]
+        self._page.update()
+
+    async def send_password(self, e) -> None:
+        """Asks for the new secret with the password typed; a refusal keeps this step, with its reason."""
+        if self._busy:
+            return  # Enter and a tap together: one request goes out
+        if not self.password.value:
+            set_field_error(self._page, self.error, self._("Enter your current password"))
+            return
+        self._busy = True
+        self.next_button.disabled = True
+        self.error.visible = False
+        self._page.update()
+        try:
+            secret = await asyncio.to_thread(self._api.authenticator_begin, None, self.password.value)
+            steps = self._scan_step(secret)
+        except Exception as err:
+            set_field_error(self._page, self.error, api_error_message(err, self._))
+            await self.password.focus()  # Enter took it away: the next try goes straight in
+            return
+        finally:
+            self._busy = False
+            self.next_button.disabled = False
+            self._page.update()
+        self.password.value = ""  # used: not kept in the page
+        self.control.controls = steps
+        self._page.update()
+
+    async def _load_secret(self, e=None) -> None:
         """Loads a new secret; a failure (the server's, or an answer this build cannot
         read) shows its reason and a Try again that starts over."""
         self.control.controls = [loading_row(self._page)]
@@ -78,7 +128,7 @@ class AuthenticatorSetup:
         except Exception as err:
             self.control.controls = [
                 ft.Text(api_error_message(err, self._), color=text_error()),
-                ft.OutlinedButton(self._("Try again"), icon=ft.Icons.REFRESH, on_click=self.start),
+                ft.OutlinedButton(self._("Try again"), icon=ft.Icons.REFRESH, on_click=self._load_secret),
             ]
             self._page.update()
             return

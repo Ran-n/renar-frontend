@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 12:18:36.028479
++ Revised: 	2026/12/23 12:38:54.269984
 -->
 
 # Changelog
@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - `docs/play-store-listing.md` records the content rating answers as submitted and what a closed-test tester does
+
+### Security
+- Turning on an authenticator in Profile › Security asks for your password first, so someone holding your open session can't lock you out (needs the server update)
 
 ## [0.29.1] - 2026-12-22
 

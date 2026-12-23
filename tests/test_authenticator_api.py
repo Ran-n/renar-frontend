@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/10 02:34:22.978927
-Revised: 2026/12/10 02:42:42.469268
+Revised: 2026/12/23 12:38:54.396493
 
 The authenticator calls of ApiClient: a right password that needs the code next
 raises LoginChallenge (401 code_required, 403 authenticator_required) and gives no
@@ -106,12 +106,14 @@ def test_begin_during_sign_in_sends_the_challenge():
     assert api.authenticator_begin("ch-1")["secret"] == "ABCD"
     assert request.call_args.args[:2] == ("POST", "/auth/authenticator/begin")
     assert _auth_header(request) == "Bearer ch-1"
+    assert "json" not in request.call_args.kwargs  # the challenge already proved the password
 
 
-def test_begin_when_signed_in_sends_the_session_token():
+def test_begin_when_signed_in_sends_the_session_token_and_the_password():
     api = _client("tok-0")
     request = _stub(api, 200, {"secret": "ABCD", "otpauth_uri": "otpauth://totp/x"})
-    api.authenticator_begin()
+    api.authenticator_begin(password="pw-1")
+    assert request.call_args.kwargs["json"] == {"current_password": "pw-1"}
     assert _auth_header(request) == "Bearer tok-0"
 
 

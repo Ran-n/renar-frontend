@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/23 18:37:00.537518
++ Revised: 	2026/12/23 23:15:21.988308
 -->
 
 # Backlog
@@ -747,7 +747,7 @@ deleted.
 **Added:** 2026-11-21 · Area: Tests, tooling
 **Why:** `~/.claude/memory/feedback_clean_code.md` ("Enforcement") and `feedback_tests.md` want linters and tests
 to fail CI on a violation. There is no `.github/workflows/` and no `.gitlab-ci.yml`: lint and tests run only when
-someone remembers. (Codeberg stays without CI, `feedback_push_all_remotes.md`.)
+someone remembers.
 **Goal:** every push runs `ruff format --check`, `ruff check` and `uv run pytest --cov` on GitHub Actions and
 GitLab CI, and a failure shows on the commit.
 
@@ -994,14 +994,14 @@ file carries its reason, or is split one file per locale.
 
 **Added:** 2026-11-21 · Area: Repository
 **Why:** `~/.claude/memory/feedback_git_remotes.md`: the default branch is `main`. This repo's branch is `master`
-locally and on GitHub, GitLab and Codeberg (`gh repo view` reports `defaultBranchRef: master`), while
+locally and on GitHub and GitLab (`gh repo view` reports `defaultBranchRef: master`), while
 `CONTRIBUTING.md` already tells contributors to branch from `main`.
 **Goal:** `main` everywhere, `master` gone, and every doc and script that names the branch updated.
 
 ### Notes
 - Together with renar-backend (memory `feedback_renar_both_repos_always.md`).
 - GitHub: rename in settings (keeps redirects); GitLab: create `main`, make it default, move the protection, delete
-  `master`; Codeberg: `PATCH /repos/ran-n/renar-frontend` with `default_branch`.
+  `master`.
 - Grep docs, memories and scripts (`/dbp`, release commands) for `master` first.
 
 ## B52. Windows installer and signed release files

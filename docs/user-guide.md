@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/23 21:55:04.686039
++ Revised: 	2026/12/23 23:15:22.799927
 -->
 
 # User guide
@@ -139,8 +139,7 @@ an episode's number, and the rankings. It isn't on sale yet; whoever runs the se
 
 ## Help
 
-Open an issue on [GitHub](https://github.com/Ran-n/renar-frontend/issues),
-[GitLab](https://gitlab.com/Ran-n/renar-frontend/-/issues) or
-[Codeberg](https://codeberg.org/ran-n/renar-frontend/issues), or use **Profile › Report a problem**. Say which version
+Open an issue on [GitHub](https://github.com/Ran-n/renar-frontend/issues) or
+[GitLab](https://gitlab.com/Ran-n/renar-frontend/-/issues), or use **Profile › Report a problem**. Say which version
 you have (**Profile › App version**), which device, and what you did just before;
 [CONTRIBUTING.md](../CONTRIBUTING.md#reporting-bugs) lists what helps.

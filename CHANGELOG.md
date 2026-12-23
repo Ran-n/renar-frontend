@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 23:05:19.564261
++ Revised: 	2026/12/23 23:15:22.111265
 -->
 
 # Changelog
@@ -17,6 +17,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - Android's bar at the bottom takes the page's colour while the app loads, instead of a black strip
+
+### Removed
+- Renar is on GitHub and GitLab only: the links and badges to Codeberg are gone, and new versions no longer go there
 
 ## [0.30.0] - 2026-12-23
 

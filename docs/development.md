@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/23 23:05:19.609285
++ Revised: 	2026/12/23 23:15:22.671038
 -->
 
 # Development guide
@@ -19,7 +19,6 @@ How to set up, run, build, sign and test the app. New here? Read [Repository lay
 |---|---|---|
 | GitHub | `https://github.com/Ran-n/renar-frontend.git` | `git@github.com:Ran-n/renar-frontend.git` |
 | GitLab | `https://gitlab.com/Ran-n/renar-frontend.git` | `git@gitlab.com:Ran-n/renar-frontend.git` |
-| Codeberg | `https://codeberg.org/ran-n/renar-frontend.git` | `git@codeberg.org:ran-n/renar-frontend.git` |
 
 The app needs a [Renar server](https://github.com/Ran-n/renar-backend) to talk to, and the browser tests start one from
 a sibling folder named `renar-backend`, so clone both side by side.

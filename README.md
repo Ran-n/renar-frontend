@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/23 21:54:53.353491
++ Revised: 	2026/12/23 23:15:22.602292
 -->
 
 <div align="center">
@@ -19,7 +19,6 @@ anyone who has ever asked "which episode was I on?".
 
 [![GitHub-releases](assets/badges/github-releases.svg)](https://github.com/Ran-n/renar-frontend/releases)
 [![GitLab-releases](assets/badges/gitlab-releases.svg)](https://gitlab.com/Ran-n/renar-frontend/-/releases)
-[![Codeberg-releases](assets/badges/codeberg-releases.svg)](https://codeberg.org/ran-n/renar-frontend/releases)
 
 [![Latest version](https://img.shields.io/github/v/release/Ran-n/renar-frontend?label=version)](https://github.com/Ran-n/renar-frontend/releases/latest)
 [![Runs on Android and Windows](assets/badges/platforms.svg)](#download-and-install)
@@ -111,8 +110,7 @@ Your theme and your progress follow your account from one device to another.
 ## Download and install
 
 Get Renar from the [latest release](https://github.com/Ran-n/renar-frontend/releases/latest), also on
-[GitLab](https://gitlab.com/Ran-n/renar-frontend/-/releases) and
-[Codeberg](https://codeberg.org/ran-n/renar-frontend/releases).
+[GitLab](https://gitlab.com/Ran-n/renar-frontend/-/releases).
 
 | System | File | What it is |
 |---|---|---|
@@ -254,8 +252,8 @@ Gallaecian. The whole story, spiral included: [the name and the mark](docs/name-
 <details><summary><b>How do I report a problem?</b></summary>
 
 See [Reporting Bugs](CONTRIBUTING.md#reporting-bugs) and open an issue on
-[GitHub](https://github.com/Ran-n/renar-frontend/issues), [GitLab](https://gitlab.com/Ran-n/renar-frontend/-/issues) or
-[Codeberg](https://codeberg.org/ran-n/renar-frontend/issues). **Profile › Report a problem** goes there too.
+[GitHub](https://github.com/Ran-n/renar-frontend/issues) or
+[GitLab](https://gitlab.com/Ran-n/renar-frontend/-/issues). **Profile › Report a problem** goes there too.
 
 </details>
 

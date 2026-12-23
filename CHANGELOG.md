@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 20:23:25.857016
++ Revised: 	2026/12/23 20:59:13.319032
 -->
 
 # Changelog
@@ -31,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A comment or reply being typed is no longer lost when something changes on another device, or someone else comments, and the screen is built again
 - A theme picked while the app was asking the server for your settings is no longer undone for a moment by the older answer
 - The security scan passes again: the call that starts an authenticator no longer has an empty password as its default
+- A package built from a clean checkout ships the same Python it was built with: the Windows build refused itself once a part of the packaging library moved ahead
 - The build tooling's tests pass without a `.env`
 - The browser tests wait for a screen to settle before they tap on it, so a busy machine no longer fails them, and the light check of the testers' sailboat really runs in light. A new one closes a badge's card over a half-typed comment
 - A fresh checkout on Windows keeps the logo files byte for byte

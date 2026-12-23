@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:46:37.150493
-Revised: 2026/12/09 00:02:18.707319
+Revised: 2026/12/23 17:56:57.802998
 
 views/profile/about_rows.py: the Breren logo in the brightness of the active theme,
 the author's contact links and the license title.
@@ -78,7 +78,7 @@ class TestLinks:
 class TestLicenseTitle:
     def test_the_title_is_the_license_name_and_version(self):
         about_rows.app_license_name.cache_clear()
-        assert about_rows.license_title(lambda text: text) == "PayBack License (PBL) v2.0"
+        assert about_rows.license_title(lambda text: text) == "PayBack License (PBL) v2.1"
 
     def test_an_unreadable_license_falls_back_to_the_plain_word_and_is_logged(self, caplog):
         with (

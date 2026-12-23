@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:46:36.399330
-Revised: 2026/12/09 23:24:21.613349
+Revised: 2026/12/23 17:56:58.126068
 
 Tests for the build-side license collection (license_python.py, license_flutter.py,
 licenses.collect_licenses): the Python notices of installed distributions, the
@@ -162,7 +162,7 @@ class TestFlutterLicenses:
         lock = _lock_with(tmp_path, _local("icon_theme_switcher", "../icon_theme_switcher"))
         _write(tmp_path / "build" / "icon_theme_switcher" / "lib" / "x.dart", "")
         (notice,) = license_flutter.flutter_licenses(lock, tmp_path / "cache", None)
-        assert notice.license == "PayBack License (PBL) v2.0"
+        assert notice.license == "PayBack License (PBL) v2.1"
         assert "PayBack License (PBL)" in notice.text
 
     def test_an_absolute_path_source_is_read_where_it_points(self, tmp_path):
@@ -278,7 +278,7 @@ class TestCollectLicenses:
     def test_without_a_lock_the_flutter_list_is_empty(self, tmp_path):
         collected = licenses.collect_licenses(tmp_path)
         assert collected.flutter == []
-        assert collected.app.version == "2.0"
+        assert collected.app.version == "2.1"
         assert any(notice.name == "flet" for notice in collected.python)
 
     def test_with_a_lock_the_flutter_list_is_filled(self, pub_tree, monkeypatch):

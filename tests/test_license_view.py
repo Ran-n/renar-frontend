@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:57:27.338124
-Revised: 2026/11/30 08:44:07.531351
+Revised: 2026/12/23 17:57:04.587956
 
 views/profile/license_view.py: the /license page shows the full text of the
 project's LICENSE, scrollable, and says so when the text can't be read.
@@ -27,7 +27,7 @@ class TestLicenseView:
     def test_the_full_license_text_is_shown(self):
         view = license_mod.license_view(fake_license_page(), MagicMock(spec=ApiClient))
         body = shown_texts(view.controls[0])
-        assert any("PayBack License (PBL)" in text and "Version 2.0" in text for text in body)
+        assert any("PayBack License (PBL)" in text and "Version 2.1" in text for text in body)
 
     def test_the_text_is_scrollable(self):
         view = license_mod.license_view(fake_license_page(), MagicMock(spec=ApiClient))

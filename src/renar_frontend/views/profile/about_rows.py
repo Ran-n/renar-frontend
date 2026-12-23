@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:46:34.624363
-Revised: 2026/11/30 08:43:39.464731
+Revised: 2026/12/23 17:56:57.206664
 
 Profile → About rows that show Breren, the author and the license: the Breren logo
 in the brightness of the active theme, the author's contact, and the `mailto:`
@@ -65,7 +65,7 @@ def breren_logo(page: ft.Page) -> ft.Control:
 
 
 def license_title(_) -> str:
-    """The License row's title, "PayBack License (PBL) v2.0", read from the app's LICENSE."""
+    """The License row's title, "PayBack License (PBL) v2.1", read from the app's LICENSE."""
     try:
         return app_license_name()
     except (OSError, ValueError, KeyError, TypeError):

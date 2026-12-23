@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:04:13.866443
-Revised: 2026/12/14 18:55:19.198243
+Revised: 2026/12/23 17:57:02.087251
 
 Unit tests for views/profile/profile_view.py.
 Tests the _count_col pure helper directly, and the full view-construction
@@ -1147,7 +1147,7 @@ def test_a_refused_profile_load_is_logged(caplog):
 ABOUT_ROWS_AFTER_SERVER = [
     "Made by Breren",
     "Ran#",
-    "PayBack License (PBL) v2.0",
+    "PayBack License (PBL) v2.1",
     "Third-party licenses",
     "Report a problem",
 ]
@@ -1198,7 +1198,7 @@ class TestProfileAboutRows:
 
     def test_the_license_row_opens_the_license_page(self):
         navigated = []
-        _find_tile(_about_view(navigated), "PayBack License (PBL) v2.0").on_click(None)
+        _find_tile(_about_view(navigated), "PayBack License (PBL) v2.1").on_click(None)
         assert navigated == ["/license"]
 
     def test_the_third_party_row_opens_the_list(self):

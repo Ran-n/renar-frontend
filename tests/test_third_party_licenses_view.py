@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:57:27.742800
-Revised: 2026/11/30 08:44:14.105044
+Revised: 2026/12/23 17:57:03.853809
 
 views/profile/third_party_licenses_view.py: /licenses lists every bundled package
 in two groups, sorted by name, each row expanding to the package's full notice.
@@ -27,7 +27,7 @@ class TestThirdPartyRows:
     def test_python_then_flutter_each_under_a_header_in_the_stamps_order(self):
         # the stamp holds each group sorted by name already (license_python / license_flutter sort it)
         licenses = Licenses(
-            app=AppLicense("PayBack License (PBL)", "2.0", "x"),
+            app=AppLicense("PayBack License (PBL)", "2.1", "x"),
             python=[_notice("Alpha"), _notice("zeta")],
             flutter=[_notice("bee"), _notice("yak")],
         )

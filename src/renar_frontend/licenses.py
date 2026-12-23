@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:46:33.245716
-Revised: 2026/12/09 23:24:21.511685
+Revised: 2026/12/23 17:56:56.723020
 
 License data for Profile → About: what the app shows (`load_licenses`), what a build
 writes into its stamp (`collect_licenses`), and the Profile label of the build.
@@ -96,7 +96,7 @@ def load_licenses(stamp: Path = STAMP) -> Licenses:
 
 @cache
 def app_license_name() -> str:
-    """ "PayBack License (PBL) v2.0": the app's license name, read from its LICENSE."""
+    """ "PayBack License (PBL) v2.1": the app's license name, read from its LICENSE."""
     app = load_app_license()
     return f"{app.name} v{app.version}"
 

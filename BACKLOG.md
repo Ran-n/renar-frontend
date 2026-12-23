@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/23 16:26:55.269079
++ Revised: 	2026/12/23 17:57:54.329207
 -->
 
 # Backlog
@@ -61,7 +61,6 @@ Next backlog number: 69
 - [B44. Split `api_client.py` by resource](#b44-split-api_clientpy-by-resource)
 - [B45. Split `branding/` and record the translations table exception](#b45-split-branding-and-record-the-translations-table-exception)
 - [B47. Rename `master` to `main` on every forge](#b47-rename-master-to-main-on-every-forge)
-- [B48. Name the license version everywhere and give CONTRIBUTING.md its header](#b48-name-the-license-version-everywhere-and-give-contributingmd-its-header)
 - [B49. Rewrite the README in the landing-page layout](#b49-rewrite-the-readme-in-the-landing-page-layout)
 - [B50. Add the user guide and the development guide](#b50-add-the-user-guide-and-the-development-guide)
 - [B52. Windows installer and signed release files](#b52-windows-installer-and-signed-release-files)
@@ -1006,18 +1005,6 @@ locally and on GitHub, GitLab and Codeberg (`gh repo view` reports `defaultBranc
 - GitHub: rename in settings (keeps redirects); GitLab: create `main`, make it default, move the protection, delete
   `master`; Codeberg: `PATCH /repos/ran-n/renar-frontend` with `default_branch`.
 - Grep docs, memories and scripts (`/dbp`, release commands) for `master` first.
-
-## B48. Name the license version everywhere and give CONTRIBUTING.md its header
-
-**Added:** 2026-11-21 · Area: Docs
-**Why:** `~/.claude/memory/reference_license.md`: every license mention names its version, as
-`[PayBack License (PBL) v2.0](LICENSE)`. `README.md:223` and `CONTRIBUTING.md:99` say
-`[PayBack License (PBL)](LICENSE)`. `feedback_file_headers.md` and `reference_contributing_layout.md`:
-`CONTRIBUTING.md` is the only tracked `.md` without the metadata header.
-**Goal:** both mentions read "PayBack License (PBL) v2.0", and `CONTRIBUTING.md` has its header (`metadata -c`).
-
-### Notes
-- `landing/` and `docs/` had no license mention on 2026-11-21; grep again.
 
 ## B49. Rewrite the README in the landing-page layout
 

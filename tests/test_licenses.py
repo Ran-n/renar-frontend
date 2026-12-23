@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 17:46:36.080336
-Revised: 2026/11/30 08:44:07.943802
+Revised: 2026/12/23 17:56:58.739018
 
 Tests for licenses.py and license_data.py: the Profile labels of the build
 channels, the stamp the build writes and the app reads, the app's LICENSE, and
@@ -73,7 +73,7 @@ class TestBuildLabel:
 class TestStamp:
     def test_a_stamp_round_trips_every_part(self, tmp_path):
         original = Licenses(
-            app=AppLicense("PayBack License (PBL)", "2.0", "text of the license"),
+            app=AppLicense("PayBack License (PBL)", "2.1", "text of the license"),
             python=[Notice("httpx", "0.28.1", "BSD-3-Clause", "BSD text")],
             flutter=[Notice("alpha", "1.0.0", "MIT", MIT_TEXT)],
         )
@@ -96,7 +96,7 @@ class TestStamp:
     def test_from_source_the_app_and_python_parts_are_read_live(self, tmp_path, caplog):
         with caplog.at_level(logging.INFO, logger="licenses"):
             loaded = load_licenses(tmp_path / "missing.json")
-        assert loaded.app.version == "2.0"
+        assert loaded.app.version == "2.1"
         assert loaded.app.name == "PayBack License (PBL)"
         assert loaded.flutter == []
         names = {notice.name for notice in loaded.python}
@@ -124,7 +124,7 @@ class TestAppLicense:
 
     def test_the_app_license_name_is_read_from_the_license_file(self):
         licenses.app_license_name.cache_clear()
-        assert licenses.app_license_name() == "PayBack License (PBL) v2.0"
+        assert licenses.app_license_name() == "PayBack License (PBL) v2.1"
 
 
 class TestIdentifyLicense:

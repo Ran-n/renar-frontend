@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/23 16:26:55.657263
++ Revised: 	2026/12/23 17:56:56.331665
 -->
 
 # Renar Frontend
@@ -86,7 +86,7 @@ Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000
   etymology, the spiral-mark's meaning, and the brand palette; available in
   every supported language
 - **About (Profile → About)** — the build you run, the author and contact,
-  Breren's mark, the license (PayBack License (PBL) v2.0) with its full text, and the
+  Breren's mark, the license (PayBack License (PBL) v2.1) with its full text, and the
   license notices of every bundled third-party package, offline
 
 ## Setup (uses [uv](https://docs.astral.sh/uv/))
@@ -359,4 +359,4 @@ mark mean, and [TODO.md](TODO.md) for the work that blocks 1.0 and
 
 ## License
 
-[PayBack License (PBL)](LICENSE)
+[PayBack License (PBL) v2.1](LICENSE)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 16:12:02.017823
-Revised: 2026/12/23 16:26:57.727361
+Revised: 2026/12/23 18:36:06.871387
 
 One badge up close: its drawing, why it was earned, and the day of each tier.
 The shelf (badge_shelf.py) hands it over; nothing is loaded here.
@@ -12,11 +12,11 @@ import flet as ft
 
 import badges as words
 from api_client import ApiClient
+from badge_queue import CONTEXT_KEY, DETAIL_ROUTE
 from branding.badge_art import badge_art
 from branding.themes import themed_view
 from i18n import tr
 from media_labels import format_moment_day
-from views.profile.badge_shelf import CONTEXT_KEY, DETAIL_ROUTE
 from views.ui import back_button
 
 _ART_SIZE = 128

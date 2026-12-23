@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 16:19:57.786655
-Revised: 2026/12/23 16:26:57.898694
+Revised: 2026/12/23 18:36:07.199642
 
 The full-screen badge card: what it says, closing through the queue, and
 opening the badge in the card's place.
@@ -13,9 +13,8 @@ from types import SimpleNamespace
 import flet as ft
 from tests_support_social import fake_page, make_api
 
-from badge_queue import CARD_ROUTE, BadgeQueue
+from badge_queue import CARD_ROUTE, CONTEXT_KEY, BadgeQueue
 from views.profile.badge_card_view import badge_card_view
-from views.profile.badge_shelf import CONTEXT_KEY
 
 
 def _badge(number: int, code: str = "binge", tier: int = 2, *, title: str | None = "Dark") -> dict:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/12/23 13:04:38.043635
+Revised: 2026/12/23 18:36:07.123176
 
 Endpoint-level tests for ApiClient: HTTP method/URL/body, response parsing,
 and ApiError propagation. Complements test_api_client.py which covers the
@@ -633,6 +633,13 @@ class TestUpcoming:
         assert api.upcoming(status_filter="watching") == library
         assert [params.get("offset", 0) for params in asked] == [0, 500, 1000]
         assert all(params["status_filter"] == "watching" for params in asked)
+
+    def test_a_server_that_answers_everything_at_once_is_asked_once(self):
+        api = make_client(token="tok")
+        library = [{"item_id": n} for n in range(700)]
+        mock_req, _ = stub(api, 200, library)
+        assert api.upcoming() == library
+        mock_req.assert_called_once()
 
     def test_with_filters_sends_params(self):
         api = make_client(token="tok")

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/12/23 16:34:58.172141
+Revised: 2026/12/23 18:36:06.476614
 
 HTTP client for the Renar backend API.
 """
@@ -421,12 +421,12 @@ def _page_params(limit: int, offset: int) -> dict:
 
 def _all_pages(fetch: Callable[[int], list[dict]], page_size: int) -> list[dict]:
     """Every entry of an offset-paged list: pages are asked for, each from where the last ended, until one comes
-    back shorter than ``page_size``."""
+    back shorter than ``page_size``. A longer one is the whole list, from a server that doesn't page it."""
     entries: list[dict] = []
     while True:
         page_entries = fetch(len(entries))
         entries.extend(page_entries)
-        if len(page_entries) < page_size:
+        if len(page_entries) != page_size:
             return entries
 
 

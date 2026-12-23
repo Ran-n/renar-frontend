@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 13:04:37.664238
-Revised: 2026/12/23 13:04:37.664238
+Revised: 2026/12/23 18:36:07.038560
 
 The account's theme on this device (branding/account_theme.py): another device's pick is shown
 and kept, and what keeps this device's own theme instead.
@@ -57,6 +57,7 @@ def _account(theme: str | None, *, premium: bool = True) -> dict:
 def test_another_devices_pick_is_shown_and_kept(applied, device, theme):
     asyncio.run(account_theme.apply_account_theme(device, _account(theme)))
     applied.assert_awaited_once_with(device, theme)
+    assert device.updates > 0, "nothing else repaints the screen when only the theme changed"
 
 
 @pytest.mark.parametrize(

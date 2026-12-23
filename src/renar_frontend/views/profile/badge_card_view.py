@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 16:19:57.862402
-Revised: 2026/12/23 16:26:57.683823
+Revised: 2026/12/23 18:36:06.797866
 
 The full-screen card of a badge just earned. Closing it shows the next one, or
 goes back to where the user was. The queue is badge_queue.py.
@@ -14,11 +14,10 @@ import flet as ft
 
 import badges as words
 from api_client import ApiClient
-from badge_queue import CARD_ROUTE, BadgeQueue
+from badge_queue import CARD_ROUTE, CONTEXT_KEY, DETAIL_ROUTE, BadgeQueue
 from branding.badge_art import badge_art
 from branding.themes import themed_view
 from i18n import tr
-from views.profile.badge_shelf import CONTEXT_KEY, DETAIL_ROUTE
 from views.ui import go_back, navigate_safe
 
 _ART_SIZE = 168
@@ -85,6 +84,7 @@ class _Card:
 
     def _next(self, _badge: dict | None) -> None:
         if self._queue.current is None:
+            self._queue.leave()
             go_back(self._page, _FALLBACK_ROUTE)
             return
         self._paint()

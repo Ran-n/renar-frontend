@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/23 17:54:54.859491
+Revised: 2026/12/23 18:36:06.716356
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -104,7 +104,7 @@ from api_client import (
     stop_fetch_pool,
     warm_tls,
 )
-from badge_queue import CARD_ROUTE, BadgeQueue
+from badge_queue import CARD_ROUTE, CONTEXT_KEY, DETAIL_ROUTE, BadgeQueue
 from branding import frame_sets_for, pulsing_logo
 from branding.account_theme import apply_account_theme
 from branding.themes import (
@@ -926,6 +926,34 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
         return view
 
     exit_guard = ExitGuard(page)
+    seen = {"route": None}  # the last signed-in screen shown
+
+    def around_badge_card(route: str) -> tuple[str, ft.View | None]:
+        """The route to show, and its view when the full-screen badge card covered it: that screen is
+        kept as it was, with what was being typed in it. The card's own address without a badge to
+        celebrate (the browser's Back, or typed) shows a real screen instead."""
+        if route == CARD_ROUTE:
+            if page.badge_queue.current is not None:
+                return route, None
+            top = page.views[-1].route if page.views else None
+            return (top if top in routes and top != CARD_ROUTE else "/home"), None
+        if page.views and page.views[-1].route == CARD_ROUTE:
+            page.views.pop()  # the browser's Back leaves it there
+        elif seen["route"] != CARD_ROUTE:
+            return route, None
+        return route, page.views[-1] if page.views and page.views[-1].route == route else None
+
+    def show_signed_out(route: str) -> None:
+        page.views.clear()
+        signed_out = {
+            "/register": register_view,
+            "/confirm-email": confirm_email_view,
+            "/login/code": authenticator_code_view,
+            "/login/authenticator": authenticator_setup_view,
+        }
+        page.views.append(signed_out.get(route, login_view)(page, api))
+        exit_guard.protect()
+        page.update()
 
     def route_change(e: ft.RouteChangeEvent):
         route = page.route
@@ -937,19 +965,12 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
             # after register (no login call made yet) and when /auth/login
             # 403s past the grace period (see auth_views.py's do_login) — both
             # need the screen itself, not a bounce to login/register.
-            page.views.clear()
-            signed_out = {
-                "/register": register_view,
-                "/confirm-email": confirm_email_view,
-                "/login/code": authenticator_code_view,
-                "/login/authenticator": authenticator_setup_view,
-            }
-            page.views.append(signed_out.get(route, login_view)(page, api))
-            exit_guard.protect()
-            page.update()
+            show_signed_out(route)
             return
 
-        view = build_view(route)
+        route, covered = around_badge_card(route)
+        view = covered or build_view(route)
+        seen["route"] = route
         if page.views and page.views[-1].route == route:
             # replaying the same screen (e.g. after view_pop navigated here)
             page.views[-1] = view
@@ -1123,12 +1144,13 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
         page,
         api,
         open_card=lambda: navigate_safe(page, CARD_ROUTE),
-        may_show=lambda route: route not in _NOT_IN_HISTORY,
+        may_show=lambda route: route not in _NOT_IN_HISTORY and route != DETAIL_ROUTE,  # one badge at a time
     )
 
     def end_session():
         events.stop()
         page.badge_queue.reset()
+        page.session.store.set(CONTEXT_KEY, {})  # Back must not show the next account this one's badge
         # the next account's settings are nothing to compare with this one's
         _lang_check.update(last=0.0, seen=None)
         forget_account(page)

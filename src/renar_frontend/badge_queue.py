@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 16:19:57.826301
-Revised: 2026/12/23 16:26:57.549929
+Revised: 2026/12/23 18:36:06.551415
 
 The badges whose full-screen card is still to show in this session. Asks the
 server for them after sign-in and when it says one was earned, and opens the
@@ -20,6 +20,9 @@ from api_client import ApiClient
 _log = logging.getLogger(__name__)
 
 CARD_ROUTE = "/badge-earned"
+# one badge's own screen, and the session key of the badge it shows
+DETAIL_ROUTE = "/badge"
+CONTEXT_KEY = "badge_ctx"
 
 
 class BadgeQueue:
@@ -36,7 +39,8 @@ class BadgeQueue:
         self._queue: list[dict] = []
         self._offered: set[int] = set()  # a card is offered once per session, even if marking it seen failed
         self._asked = False
-        self._waiting = False  # cards to show, and no screen that takes them yet
+        self._opened = False  # the card screen was asked for, and nobody has left it yet
+        self._on_screen = False  # it is what the user sees
 
     @property
     def current(self) -> dict | None:
@@ -44,6 +48,15 @@ class BadgeQueue:
 
     def on_screen(self, route: str | None) -> None:
         """A signed-in session shows `route`: ask once, and show what waited for a screen like this."""
+        if route == CARD_ROUTE:
+            self._on_screen = True
+            return
+        if self._on_screen and self._opened:  # left with Back: the badge was seen all the same
+            badge = self._take()
+            self.leave()
+            if badge is not None:
+                self._page.run_thread(self._tell, badge)
+        self._on_screen = False
         if not self._asked:
             self._asked = True
             self.check()
@@ -64,24 +77,28 @@ class BadgeQueue:
             return
         self._offered.update(badge["id"] for badge in fresh)
         self._queue += fresh
-        self._waiting = True
         self._show(self._page.route)
 
     def _show(self, route: str | None) -> None:
-        if self._waiting and route != CARD_ROUTE and self._may_show(route):
-            self._waiting = False
+        if self._queue and not self._opened and route != CARD_ROUTE and self._may_show(route):
+            self._opened = True
             self._open_card()
 
     def finish(self) -> None:
         """The current card was closed: take it off and tell the server. Blocking: call it from a worker thread."""
-        if not self._queue:
-            return
-        badge = self._queue.pop(0)
+        badge = self._take()
+        if badge is not None:
+            self._tell(badge)
+
+    def _take(self) -> dict | None:
+        return self._queue.pop(0) if self._queue else None
+
+    def _tell(self, badge: dict) -> None:
         try:
             self._api.mark_badges_seen([badge["id"]])
         except Exception as err:
             _log.warning("could not mark badge %s seen, the next start shows it again: %s", badge["id"], err)
 
     def leave(self) -> None:
-        """The card screen was left for another one with cards still in the queue: they come on the next screen."""
-        self._waiting = bool(self._queue)
+        """The card screen is being left for another one: cards still in the queue come on the next screen."""
+        self._opened = False

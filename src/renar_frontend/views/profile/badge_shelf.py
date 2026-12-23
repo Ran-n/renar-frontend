@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 16:12:02.065470
-Revised: 2026/12/23 16:26:57.777878
+Revised: 2026/12/23 18:36:06.946045
 
 The badge shelf of a profile: the daily streak and one tile per badge, tapped
 for its details. Both profile screens use it. It loads by itself, so a shelf
@@ -16,6 +16,7 @@ import flet as ft
 
 import badges as words
 from api_client import ApiClient, ApiError
+from badge_queue import CONTEXT_KEY, DETAIL_ROUTE
 from branding.badge_art import badge_art
 from i18n import tr
 from views.load_failure import failure_with_retry
@@ -23,8 +24,6 @@ from views.ui import api_error_message, handle_401, loading_row
 
 _log = logging.getLogger(__name__)
 
-DETAIL_ROUTE = "/badge"
-CONTEXT_KEY = "badge_ctx"
 SHOWN_AT_FIRST = 8
 _TILE_WIDTH = 92
 _ART_SIZE = 56

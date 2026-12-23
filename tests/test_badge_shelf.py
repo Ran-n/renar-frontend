@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 16:12:02.116610
-Revised: 2026/12/23 16:26:58.038351
+Revised: 2026/12/23 18:36:07.359662
 
 The badge shelf and the badge screen: tiles, the empty shelf, a failed or
 refused load, the rest in place, and what a tap hands over.
@@ -13,9 +13,10 @@ import pytest
 from tests_support_social import fake_page, make_api
 
 from api_client import ApiError
+from badge_queue import CONTEXT_KEY
 from branding.badge_art import DRAWN, TIER_COLORS, _art, badge_art
 from views.profile.badge_detail_view import badge_detail_view
-from views.profile.badge_shelf import CONTEXT_KEY, SHOWN_AT_FIRST, BadgeShelf
+from views.profile.badge_shelf import SHOWN_AT_FIRST, BadgeShelf
 
 STREAK = {"current": 2, "longest": 9}
 

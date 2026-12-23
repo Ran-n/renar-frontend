@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/23 16:26:55.758220
++ Revised: 	2026/12/23 18:36:06.390479
 -->
 
 # Design decisions
@@ -3086,6 +3086,8 @@ The rules are renar-backend's; the words are in `badges.py`, the drawings in `br
   the app shows its code in words and a medal.
 - **A card opens on the next signed-in screen**, never over sign-in or the welcome tour, once per badge and session
   (`badge_queue.py`). If marking it seen fails, the next start shows it again.
+- **The screen under a card is kept, not rebuilt**, so nothing being typed is lost. Leaving a card with Back counts as
+  closing it. The card's address without a badge (the browser's Back) shows the screen before it.
 - **The drawings are filled medals**, so one file works on light and dark. The ring is the tier and is drawn by the app.
 
 ### Rating badges are source-keyed and extensible

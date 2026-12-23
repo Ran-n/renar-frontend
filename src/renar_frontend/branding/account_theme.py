@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 13:04:37.629898
-Revised: 2026/12/23 13:04:37.629898
+Revised: 2026/12/23 18:36:06.634787
 
 The account's theme on this device: a built-in theme picked on one device shows on the
 account's others. The picker saves each pick on the server (views/profile/profile_view.py);
@@ -35,3 +35,4 @@ async def apply_account_theme(page: ft.Page, user: dict) -> None:
         _log.info("the account's theme needs premium, which has ended — keeping this device's")
         return
     await apply_theme(page, name)
+    page.update()  # the settings check repaints only when the account's settings changed since the last one

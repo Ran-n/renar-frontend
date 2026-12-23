@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/12/23 17:55:30.145174
+Revised: 2026/12/23 18:36:07.432307
 
 Tests for main.py — the Flet app entry point.
 
@@ -39,10 +39,13 @@ import flet as ft
 import pytest
 
 import main as main_mod
+from badge_queue import CARD_ROUTE
 from branding import themes
 from branding.themes import Session
 from main import _view
 from views.auth.current_account import awaits_confirmation, open_confirm_email, remember_saved
+
+BADGE = {"id": 1, "code": "binge", "tier": 2, "count": 10, "title": None}
 
 
 class FakePage:
@@ -55,7 +58,7 @@ class FakePage:
         self.width = 480
         self.height = 850
         self.web = False
-        self.session = object()  # a web page's session: the key its tasks are tracked by
+        self.session = MagicMock()  # a web page's session: the key its tasks are tracked by
         self.platform = platform
         self.platform_brightness = ft.Brightness.DARK
         self.window = SimpleNamespace(width=0, height=0, destroy=AsyncMock(), parent=None)
@@ -676,6 +679,36 @@ class TestEventsStream:
         with patch.object(main_mod, "apply_account_theme", new=AsyncMock()) as apply:
             asyncio.run(handle("settings_changed"))
         assert apply.await_count == applied
+
+    def test_the_screen_under_a_badge_card_is_kept_as_it_was(self):
+        page = FakePage()
+        asyncio.run(_main_with_listener(page))
+        page.badge_queue._queue = [BADGE]
+        page.badge_queue.on_screen("/home")
+        covered = page.views[-1]
+        for route in (CARD_ROUTE, "/home"):  # the browser's Back: nothing popped the card
+            page.route = route
+            page.on_route_change(None)
+        assert page.views == [covered]
+        assert page.badge_queue.current is None
+
+    @pytest.mark.parametrize(("stack", "shown"), [([], "/home"), (["/library"], "/library"), (["/"], "/home")])
+    def test_the_card_address_without_a_badge_shows_a_real_screen(self, stack, shown):
+        page = FakePage()
+        asyncio.run(_main_with_listener(page))
+        page.views = [ft.View(route=route) for route in stack]
+        page.route = CARD_ROUTE
+        page.on_route_change(None)
+        assert [view.route for view in page.views] == [shown]
+
+    @pytest.mark.parametrize(("route", "opens"), [("/badge", 0), ("/stats", 1)])
+    def test_no_card_opens_over_a_badges_own_screen(self, route, opens):
+        page = FakePage()
+        asyncio.run(_main_with_listener(page))
+        page.badge_queue._queue = [BADGE]
+        with patch.object(main_mod, "navigate_safe") as navigate:
+            page.badge_queue.on_screen(route)
+        assert navigate.call_count == opens
 
     def test_the_next_account_is_not_compared_with_the_previous_one(self):
         # its settings "changed", so its first screen was rebuilt for nothing

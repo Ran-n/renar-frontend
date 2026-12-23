@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/23 12:39:48.566200
+Revised: 2026/12/23 13:25:47.286228
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -828,6 +828,16 @@ GL = {
     "1 follow already in place": "1 seguido xa estaba activo",
     "{n} comments couldn't be reattached": "{n} comentarios non puideron religarse",
     "1 comment couldn't be reattached": "1 comentario non puido religarse",
+    "Importing lists": "Importando as listas",
+    "Importing reviews": "Importando as recensións",
+    "Restoring pictures": "Restaurando as imaxes",
+    "Lists restored": "Listas restauradas",
+    "Reviews restored": "Recensións restauradas",
+    "Pictures restored": "Imaxes restauradas",
+    "{n} reviews couldn't be restored": "{n} recensións non se puideron restaurar",
+    "1 review couldn't be restored": "1 recensión non se puido restaurar",
+    "{n} pictures couldn't be restored": "{n} imaxes non se puideron restaurar",
+    "1 picture couldn't be restored": "1 imaxe non se puido restaurar",
     "Source": "Orixe",
     "Choose a source above first": "Escolle primeiro unha orixe arriba",
     "{n} failed due to a server error, try re-running the import": (
@@ -2375,6 +2385,16 @@ PT = {
     "1 follow already in place": "1 seguimento já estava em vigor",
     "{n} comments couldn't be reattached": "{n} comentários não puderam ser reanexados",
     "1 comment couldn't be reattached": "1 comentário não pôde ser reanexado",
+    "Importing lists": "A importar as listas",
+    "Importing reviews": "A importar as críticas",
+    "Restoring pictures": "A restaurar as imagens",
+    "Lists restored": "Listas restauradas",
+    "Reviews restored": "Críticas restauradas",
+    "Pictures restored": "Imagens restauradas",
+    "{n} reviews couldn't be restored": "{n} críticas não puderam ser restauradas",
+    "1 review couldn't be restored": "1 crítica não pôde ser restaurada",
+    "{n} pictures couldn't be restored": "{n} imagens não puderam ser restauradas",
+    "1 picture couldn't be restored": "1 imagem não pôde ser restaurada",
     "Source": "Origem",
     "Choose a source above first": "Escolha primeiro uma origem acima",
     "{n} failed due to a server error, try re-running the import": (
@@ -3929,6 +3949,16 @@ ES = {
     "1 follow already in place": "1 seguido ya estaba activo",
     "{n} comments couldn't be reattached": "{n} comentarios no se pudieron reenlazar",
     "1 comment couldn't be reattached": "1 comentario no se pudo reenlazar",
+    "Importing lists": "Importando las listas",
+    "Importing reviews": "Importando las reseñas",
+    "Restoring pictures": "Restaurando las imágenes",
+    "Lists restored": "Listas restauradas",
+    "Reviews restored": "Reseñas restauradas",
+    "Pictures restored": "Imágenes restauradas",
+    "{n} reviews couldn't be restored": "{n} reseñas no se pudieron restaurar",
+    "1 review couldn't be restored": "1 reseña no se pudo restaurar",
+    "{n} pictures couldn't be restored": "{n} imágenes no se pudieron restaurar",
+    "1 picture couldn't be restored": "1 imagen no se pudo restaurar",
     "Source": "Origen",
     "Choose a source above first": "Elige primero un origen arriba",
     "{n} failed due to a server error, try re-running the import": (
@@ -5479,6 +5509,16 @@ EO = {
     "1 follow already in place": "1 sekvato jam estis aktiva",
     "{n} comments couldn't be reattached": "{n} komentoj ne povis esti rekunligitaj",
     "1 comment couldn't be reattached": "1 komento ne povis esti rekunligita",
+    "Importing lists": "Importante la listojn",
+    "Importing reviews": "Importante la recenzojn",
+    "Restoring pictures": "Restarigante la bildojn",
+    "Lists restored": "Listoj restarigitaj",
+    "Reviews restored": "Recenzoj restarigitaj",
+    "Pictures restored": "Bildoj restarigitaj",
+    "{n} reviews couldn't be restored": "{n} recenzoj ne povis esti restarigitaj",
+    "1 review couldn't be restored": "1 recenzo ne povis esti restarigita",
+    "{n} pictures couldn't be restored": "{n} bildoj ne povis esti restarigitaj",
+    "1 picture couldn't be restored": "1 bildo ne povis esti restarigita",
     "Source": "Fonto",
     "Choose a source above first": "Unue elektu fonton supre",
     "{n} failed due to a server error, try re-running the import": (

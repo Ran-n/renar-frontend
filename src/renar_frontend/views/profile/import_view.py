@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/27 00:00:00.000000
-Revised: 2026/12/15 18:53:21.040596
+Revised: 2026/12/23 13:25:47.389568
 
 One upload button for every import origin Renar understands (a Renar
 export, a TV Time GDPR export, and whatever gets added later) — the backend
@@ -96,8 +96,11 @@ KIND_STAGES = {
     "renar": [
         "Restoring profile settings",
         "Importing library",
+        "Importing lists",
+        "Importing reviews",
         "Importing comments",
         "Restoring follows",
+        "Restoring pictures",
     ],
     "tvtime": [
         "Matching shows",
@@ -112,8 +115,11 @@ KIND_ICONS = {
     "renar": {
         "Restoring profile settings": ft.Icons.TUNE,
         "Importing library": ft.Icons.VIDEO_LIBRARY_OUTLINED,
+        "Importing lists": ft.Icons.FORMAT_LIST_BULLETED,
+        "Importing reviews": ft.Icons.RATE_REVIEW_OUTLINED,
         "Importing comments": ft.Icons.CHAT_BUBBLE_OUTLINE,
         "Restoring follows": ft.Icons.PEOPLE_OUTLINE,
+        "Restoring pictures": ft.Icons.IMAGE_OUTLINED,
     },
     "tvtime": {
         "Matching shows": ft.Icons.VIDEO_LIBRARY_OUTLINED,
@@ -130,9 +136,12 @@ KIND_RECAP = {
     "renar": [
         (ft.Icons.VIDEO_LIBRARY_OUTLINED, "Library entries added", "library_entries"),
         (ft.Icons.PLAY_CIRCLE_OUTLINE, "Episodes recorded", "episodes"),
+        (ft.Icons.FORMAT_LIST_BULLETED, "Lists restored", "lists"),
+        (ft.Icons.RATE_REVIEW_OUTLINED, "Reviews restored", "reviews"),
         (ft.Icons.CHAT_BUBBLE_OUTLINE, "Comments imported", "comments"),
         (ft.Icons.PEOPLE_OUTLINE, "Follows restored", "follows"),
         (ft.Icons.PERSON_OFF_OUTLINED, "Blocks restored", "blocks"),
+        (ft.Icons.IMAGE_OUTLINED, "Pictures restored", "pictures"),
     ],
     "tvtime": [
         (ft.Icons.VIDEO_LIBRARY_OUTLINED, "Shows matched", "shows"),
@@ -150,6 +159,8 @@ KIND_EXTRA_BITS = {
         ("{n} entries already in your library", "1 entry already in your library", "library_updated"),
         ("{n} follows already in place", "1 follow already in place", "follows_skipped"),
         ("{n} comments couldn't be reattached", "1 comment couldn't be reattached", "comments_skipped"),
+        ("{n} reviews couldn't be restored", "1 review couldn't be restored", "reviews_skipped"),
+        ("{n} pictures couldn't be restored", "1 picture couldn't be restored", "pictures_skipped"),
     ],
     "tvtime": [
         ("{n} updated with new data", "1 updated with new data", "updated"),

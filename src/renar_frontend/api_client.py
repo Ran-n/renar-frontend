@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/12/23 16:26:56.117332
+Revised: 2026/12/23 16:34:58.172141
 
 HTTP client for the Renar backend API.
 """
@@ -851,10 +851,10 @@ class ApiClient(CatalogApiMixin):
         data = self._request("POST", "/auth/login/code", json={"challenge": challenge, "code": code})
         self._take_token(data["access_token"])
 
-    def authenticator_begin(self, challenge: str | None = None, password: str = "") -> dict:
+    def authenticator_begin(self, challenge: str | None = None, password: str | None = None) -> dict:
         """{secret, otpauth_uri} of a new authenticator, not on until confirmed. A signed-in
         user gives the account's ``password``; a sign-in's challenge already proved it."""
-        body = {} if challenge else {"json": {"current_password": password}}
+        body = {} if challenge else {"json": {"current_password": password or ""}}
         return self._request("POST", "/auth/authenticator/begin", **body, **self._as(challenge))
 
     def authenticator_confirm(self, code: str, challenge: str | None = None) -> list[str]:

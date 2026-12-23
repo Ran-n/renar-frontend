@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 18:01:02.335300
++ Revised: 	2026/12/23 18:14:00.709746
 -->
 
 # Changelog
@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - The license is now PBL v2.1; earlier releases stay under v2.0
+- The README and CONTRIBUTING name the license version, which closes backlog item B48
 - Every list says how long a page it wants, and Upcoming is read in pages, as the server now expects (needs the server update)
 - When someone deletes their account, a comment of theirs that others replied to shows as "Deleted comment" and the replies stay, instead of the whole thread disappearing (needs the server update). The Terms and the privacy policy pages say so
 - Premium given for life reads "Yours for life" instead of "Active until 01 Jan 9999"

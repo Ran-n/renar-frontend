@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - `docs/play-store-listing.md` records the content rating answers as submitted and what a closed-test tester does
 
+### Added
+- Your theme follows your account: one picked on a device shows on your others. A theme you built stays on the device you built it on
+
 ### Changed
 - Every list says how long a page it wants, and Upcoming is read in pages, as the server now expects (needs the server update)
 - When someone deletes their account, a comment of theirs that others replied to shows as "Deleted comment" and the replies stay, instead of the whole thread disappearing (needs the server update). The Terms and the privacy policy pages say so

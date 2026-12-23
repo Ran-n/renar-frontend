@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/21 08:15:40.267055
+Revised: 2026/12/23 13:04:37.976592
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -105,6 +105,7 @@ from api_client import (
     warm_tls,
 )
 from branding import frame_sets_for, pulsing_logo
+from branding.account_theme import apply_account_theme
 from branding.themes import (
     Session,
     cached_splash_colors,
@@ -299,8 +300,9 @@ async def _refresh_settings(page: ft.Page, api: ApiClient) -> dict | None:
 
 
 async def _apply_account_settings(page: ft.Page, api: ApiClient, user: dict) -> None:
-    """The server is the source of truth for the title filter and the language: apply both."""
+    """The server is the source of truth for the title filter, the theme and the language: apply them."""
     set_title_names(page, title_names_of(user))
+    await apply_account_theme(page, user)
     if user["language"] and user["language"] != get_lang(page):
         await apply_lang(page, user["language"], api.user_id)
 
@@ -1039,7 +1041,7 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
 
     page.on_view_pop = view_pop
 
-    # Pick up account-level settings (language, show_original_titles) changed
+    # Pick up account-level settings (language, theme, show_original_titles) changed
     # on another device. The server is the source of truth for these, but
     # they're only read at startup/login by default — a session kept alive
     # elsewhere would otherwise show stale values indefinitely. Throttled

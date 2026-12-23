@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/23 12:18:36.005150
++ Revised: 	2026/12/23 13:04:37.882118
 -->
 
 # TODO
@@ -25,7 +25,7 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **27** | **60** |
+| **25** | **60** |
 
 Next item number: 98
 
@@ -44,10 +44,8 @@ Next item number: 98
 - [74. Prove the desktop replacement in a real Windows build](#74-prove-the-desktop-replacement-in-a-real-windows-build)
 - [75. Publish the desktop portable zips with their checksums and signatures](#75-publish-the-desktop-portable-zips-with-their-checksums-and-signatures)
 - [79. Run the desktop updater's helper on Linux and macOS](#79-run-the-desktop-updaters-helper-on-linux-and-macos)
-- [81. Decide whether the desktop app gets the hidden mode](#81-decide-whether-the-desktop-app-gets-the-hidden-mode)
 - [82. Run the elevated update helper from a folder only administrators can write](#82-run-the-elevated-update-helper-from-a-folder-only-administrators-can-write)
 - [83. Put ruff in the dev group and raise the local plugins' Flet floor, in one relock](#83-put-ruff-in-the-dev-group-and-raise-the-local-plugins-flet-floor-in-one-relock)
-- [84. Decide whether the theme follows the account to other devices](#84-decide-whether-the-theme-follows-the-account-to-other-devices)
 - [86. Move a copy left at `<name>.old-<time>` back to its own folder](#86-move-a-copy-left-at-nameold-time-back-to-its-own-folder)
 - [87. Show genre names in the reader's language](#87-show-genre-names-in-the-readers-language)
 - [88. Get the APK update past Google Play Protect](#88-get-the-apk-update-past-google-play-protect)
@@ -773,44 +771,6 @@ them.
 - [ ] A copy without the interpreter shows the releases link.
 - [ ] Ruff, the limits test and the full unit suite pass.
 
-## 81. Decide whether the desktop app gets the hidden mode
-
-**[Blocking for 1.0]** · Area: Desktop · **Owner decision (2026-12-23): no hidden mode;** record the exception.
-
-**Why:** the owner's app-wide standard (global memory `feedback_hidden_mode.md`) gives every desktop app that works in
-the background a tray icon, a hide button, close to tray, start at logon, `--minimized` and a single instance. Renar's
-Windows, Linux and macOS copies now do background work while open (the updater checks every 24 hours and downloads,
-`update/schedule.py`), but have none of it, and no document says the standard doesn't apply. The 2026-12-13 sweep could
-not decide this for the owner: a media tracker that only checks for updates may not need a tray.
-
-**Goal:** either the desktop app has the hidden mode as the standard describes, or `docs/design-decisions.md` records
-why Renar is an exception, approved by the owner.
-
-### Behaviour
-- If adopted: everything in `feedback_hidden_mode.md` (tray menu "Open Renar", "Check for updates", "Quit"; hide button
-  in the header; Settings › System switches for close-to-tray and start at logon; `--minimized`; one instance), in every
-  locale, light and dark.
-- If not: a design-decisions entry naming the standard, the reason, and the owner's approval date.
-
-### Out of scope
-- Android and web (no tray).
-
-### Implementation
-1. Ask the owner (AskUserQuestion): adopt the hidden mode, or record the exception.
-2. Adopt: follow the standard's spec and its test list; the tray and single-instance pieces go in `src/renar_frontend/
-   platform_*` modules per the source-tree rules. Exception: write the decision entry.
-
-### Tests
-- Adopt: the standard's own test list (tray menu items, hide, close-to-tray on and off, start-at-logon entry written and
-  removed, `--minimized`, a second start focusing the first).
-
-### Docs
-- `docs/design-decisions.md`; `README.md` features if adopted. Changelog if adopted: "Windows, Linux and macOS: Renar can
-  keep running in the tray and start at logon."
-
-### Done when
-- [ ] The owner's choice is recorded, and the code or the decision entry matches it.
-
 ## 82. Run the elevated update helper from a folder only administrators can write
 
 **[Blocking for 1.0]** · Area: Desktop updater
@@ -898,51 +858,6 @@ Area: Tooling
 ### Done when
 - [ ] `uv run ruff --version` shows the locked version in a fresh clone.
 - [ ] `uv lock --check`, ruff and the full unit suite pass.
-
-## 84. Decide whether the theme follows the account to other devices
-
-Area: Themes · **Owner decision (2026-12-23): option A,** the theme follows the account.
-
-**Why:** the server keeps each account's theme (`theme` in renar-backend's `models.py` ~306, answered by `/auth/me`),
-and the theme picker saves every pick there (`views/profile/profile_view.py` ~381, `update_profile(theme=...)`). But the
-app never applies the account's theme: each device starts with its own saved `renar.theme` (`branding/themes.py`,
-`THEME_KEY`), as `docs/design-decisions.md` ("The theme is not taken from the account", ~1588) records. A theme picked
-on the phone therefore never reaches the desktop, unlike the language, the title names and Home's styles, which do follow
-the account (`main.py` `_apply_account_settings`, `_RENDERING_FIELDS`).
-
-**Goal:** the owner decides, and the app then does one thing consistently.
-
-### Behaviour
-- Option A (follow the account): at sign-in and at each `/auth/me` answer whose `theme` differs from the device's, the
-  device applies the account's theme (falling back to the free theme when the account's is premium and premium has
-  lapsed, as the server already does), and saves it as `renar.theme` so the next cold start paints it at once.
-- Option B (stay per device): the picker stops sending `theme` to the server, and the design note stays as it is.
-
-### Out of scope
-- Custom themes, which live only on the device (`docs/design-decisions.md` ~2432).
-
-### Implementation
-Put the choice to the owner (AskUserQuestion). How to choose: A matches every other account setting and what a user
-expects after picking a theme on one device; B keeps a phone and a desktop free to differ. No answer: A.
-For A:
-1. `main.py` `_apply_account_settings`: when `user["theme"]` names a built-in theme other than the device's, call
-   `branding.themes.apply_theme(page, name)` (it already saves `renar.theme` and repaints).
-2. The same comparison in the online refresh path that uses `_RENDERING_FIELDS`, so a change made on another device
-   applies on the next answer.
-3. A custom theme chosen on this device is kept: only a built-in name from the server replaces a built-in choice.
-For B: drop `theme=` from the picker's `update_profile` call and its tests.
-
-### Tests
-- A: an `/auth/me` answer with another built-in theme repaints and saves it; the same theme does nothing; a custom
-  theme on the device is kept; an unknown name is ignored with a warning.
-- B: picking a theme sends no profile update.
-
-### Docs
-- `docs/design-decisions.md` (~1588): the decision and why.
-- Changelog: A "Your theme follows your account to your other devices"; B nothing user-visible.
-
-### Done when
-- [ ] The option is chosen and implemented with its tests; ruff, the limits test and the full unit suite pass.
 
 ## 86. Move a copy left at `<name>.old-<time>` back to its own folder
 

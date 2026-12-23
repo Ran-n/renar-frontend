@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/22 16:55:02.702859
++ Revised: 	2026/12/23 13:04:37.910361
 -->
 
 # Design decisions
@@ -1691,9 +1691,24 @@ token is kept, as before. An offline start with an answer keeps asking `/auth/me
 reloads the screen, as an online check does. A sign-out or another sign-in stops the retries, and closing the session
 cancels them. A 401 on that answer signs out as usual.
 
-The theme is not taken from the account. This frontend has no server-to-device theme sync: the theme picker saves the
-theme on the device, and `update_profile(theme=...)` only records the pick. Offline, the screens use the device's own
-theme, exactly as an online start does.
+The theme follows the account (decided by the owner on 2026-12-23; until then each device kept its own). The picker
+saves a pick on the account and on the device; `branding/account_theme.py` applies the account's at sign-in and at
+every answer about the account, and saves it here so the next cold start paints it at once. Offline, the screens use
+the device's own. Three things keep the device's theme: a theme the user built, which lives only on that device; a
+name this version doesn't know (a newer app's theme); and a premium theme once premium has ended, since the server
+keeps the pick for a renewal. A device where nobody picked a theme shows the default, which is not a pick of its own.
+
+**Why:** the language, the title names and Home's styles already followed the account, and a theme picked on the phone
+that never reached the desktop read as a bug.
+
+### No tray, hide button or start at logon on the desktop
+
+Decided by the owner on 2026-12-23: Renar's desktop app is an exception to the owner's app-wide hidden-mode standard
+(tray icon, hide button, close to tray, start at logon, `--minimized`, single instance).
+
+**Why:** the standard is for apps that work in the background. All Renar does while nobody looks is ask once a day
+whether there is an update (`update/schedule.py`), which the next start does as well. A tray icon and a start at logon
+would take the user's space for nothing. New background work (reminders of new episodes, say) reopens this.
 
 ### A bypassed account's email verification is offered, never enforced
 

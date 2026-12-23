@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/12/22 12:31:34.581553
+Revised: 2026/12/23 13:04:38.016325
 
 Login and registration views.
 """
@@ -18,6 +18,7 @@ import flet_secure_storage as fss
 from api_client import ApiClient, ApiError, LoginChallenge, build_channel, log_api_failure
 from api_params import ProfileUpdate, Registration
 from branding import animated_logo, drawing_logo, primary_button
+from branding.account_theme import apply_account_theme
 from branding.text_colors import text_error, text_primary
 from branding.themes import themed_view
 from i18n import LANGUAGES, apply_lang, flag_image, get_lang, set_title_names, title_names_of, tr
@@ -269,6 +270,7 @@ async def complete_login(page: ft.Page, api: ApiClient) -> None:
             log_api_failure(_log, "could not sync selected language to backend")
     await apply_lang(page, selected_lang, api.user_id)
     set_title_names(page, title_names_of(user))
+    await apply_account_theme(page, user)
     page._auth_draft = {}
     if user.get("has_seen_welcome", False):
         page.navigate("/home" if user.get("home_on_launch", True) else "/library")

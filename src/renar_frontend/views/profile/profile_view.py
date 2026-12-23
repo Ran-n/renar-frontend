@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/12/15 18:48:24.458883
+Revised: 2026/12/23 13:12:12.610094
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -38,7 +38,7 @@ from branding.themes import (
     themed_view,
 )
 from i18n import LANGUAGES, TitleNames, apply_lang, flag_image, get_lang, set_title_names, tr
-from media_labels import format_moment_day
+from media_labels import premium_end_label
 from session_keys import TOKEN_KEY
 from share_prefs import RatingChoice, load_share_rating_choice, save_share_rating_choice
 from views.auth.authenticator_code import code_field, typed_code
@@ -65,6 +65,7 @@ from views.profile.about_rows import (
 from views.profile.app_update_tile import app_version_tile
 from views.profile.blocked_users_view import BLOCKED_USERS_ICON
 from views.profile.blocked_users_view import ROUTE as BLOCKED_USERS_ROUTE
+from views.profile.crew_line import crew_line
 from views.single_action import SingleAction
 from views.stats.stats_shared import format_watch_time
 from views.ui import (
@@ -706,6 +707,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                     spacing=6,
                     alignment=ft.MainAxisAlignment.CENTER,
                 ),
+                *crew_line(user, _),
                 ft.Text(user["email"], size=13, color=ft.Colors.ON_SURFACE_VARIANT),
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -868,7 +870,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                         _("Premium"),
                         lambda e: page.navigate("/premium"),
                         subtitle=(
-                            _("Active until {date}").format(date=format_moment_day(user["premium_until"], _))
+                            premium_end_label(user["premium_until"], _)
                             if user.get("is_premium") and user.get("premium_until")
                             else _("Badge, colors and custom posters")
                         ),

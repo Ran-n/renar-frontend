@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/09/09
-+ Revised: 	2026/12/22 17:38:38.399320
++ Revised: 	2026/12/23 13:58:21.605008
 -->
 
 # Play Store listing draft
@@ -153,6 +153,13 @@ e-mail list "Renar testers", and tester feedback goes to `ran.hash@proton.me`.
 Adding addresses to that list later needs no new review; changing the
 track's tester setup does.
 
+Google's rules say "at least 12 testers" and never say whether the developer's
+own account counts (checked 2026-12-23,
+<https://support.google.com/googleplay/android-developer/answer/14151465>), so
+aim for 12 other people. When production access is requested it asks how easy
+testers were to find, how much they used the app, what they said and what
+changed, and it can ask for more testing if they barely used it.
+
 What a tester does:
 
 1. Uses an Android phone signed in to the Play Store with the Gmail address
@@ -163,8 +170,10 @@ What a tester does:
 3. Uninstalls any Renar from GitHub or the in-app updater first: Play signs
    its copy with Google's key, so the two can't update each other, and
    uninstalling erases that copy's local data.
-4. Installs Renar from Play, signs up in the app as usual, and stays opted
-   in for 14 days. Leaving early restarts that tester's count.
+4. Installs Renar from Play, signs up in the app **with that same address**,
+   confirms the code it e-mails, and stays opted in for 14 days. The confirmed
+   address is what gives them premium for life and the "First crew" sailboat,
+   once it is on the server's list (`uv run tester-add`, renar-backend README). Leaving early restarts that tester's count.
 5. Uses the app and sends feedback: Google asks about tester engagement and
    feedback when production access is requested.
 

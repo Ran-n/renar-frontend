@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/23 13:25:47.286228
+Revised: 2026/12/23 13:31:25.686527
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -855,6 +855,11 @@ GL = {
     "Premium": "Premium",
     "Verified": "Verificado",
     "Reviewer": "Revisor",
+    "First crew": "Primeira tripulación",
+    "First crew: helped test Renar before its release": (
+        "Primeira tripulación: axudou a probar Renar antes do lanzamento"
+    ),
+    "Yours for life": "Teu para sempre",
     "Active until {date}": "Activo ata {date}",
     "Not active": "Non activo",
     "Ask the server admin to activate premium on your account.": (
@@ -2413,6 +2418,11 @@ PT = {
     "Premium": "Premium",
     "Verified": "Verificado",
     "Reviewer": "Revisor",
+    "First crew": "Primeira tripulação",
+    "First crew: helped test Renar before its release": (
+        "Primeira tripulação: ajudou a testar o Renar antes do lançamento"
+    ),
+    "Yours for life": "Seu para sempre",
     "Active until {date}": "Ativo até {date}",
     "Not active": "Não ativo",
     "Ask the server admin to activate premium on your account.": (
@@ -3976,6 +3986,11 @@ ES = {
     "Premium": "Premium",
     "Verified": "Verificado",
     "Reviewer": "Revisor",
+    "First crew": "Primera tripulación",
+    "First crew: helped test Renar before its release": (
+        "Primera tripulación: ayudó a probar Renar antes del lanzamiento"
+    ),
+    "Yours for life": "Tuyo para siempre",
     "Active until {date}": "Activo hasta {date}",
     "Not active": "No activo",
     "Ask the server admin to activate premium on your account.": (
@@ -5536,6 +5551,9 @@ EO = {
     "Premium": "Altkvalita",
     "Verified": "Kontrolita",
     "Reviewer": "Recenzanto",
+    "First crew": "Unua ŝipanaro",
+    "First crew: helped test Renar before its release": ("Unua ŝipanaro: helpis testi Renar antaŭ la eldono"),
+    "Yours for life": "Via por ĉiam",
     "Active until {date}": "Aktiva ĝis {date}",
     "Not active": "Ne aktiva",
     "Ask the server admin to activate premium on your account.": (

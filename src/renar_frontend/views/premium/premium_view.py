@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/10 18:25:42.810938
-Revised: 2026/12/14 18:49:46.028588
+Revised: 2026/12/23 13:12:12.505618
 
 Premium settings: subscription status, live style preview, the ring/name
 color pickers (palette comes from the server) and the verified-badge
@@ -23,7 +23,7 @@ from branding import avatar, badge_icon, display_user, premium_icon, username_co
 from branding.text_colors import page_text_shade, text_primary
 from branding.themes import themed_view
 from i18n import tr
-from media_labels import format_moment_day
+from media_labels import premium_end_label
 from views.image_position_dialog import open_position_dialog
 from views.load_failure import failure_with_retry
 from views.single_action import SingleAction
@@ -149,7 +149,7 @@ def premium_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
         # ---- status ----
         if premium:
             until = user.get("premium_until")
-            status_text = _("Active until {date}").format(date=format_moment_day(until, _)) if until else _("Premium")
+            status_text = premium_end_label(until, _) if until else _("Premium")
             status_icon = badge_icon({"badge": "premium"}, size=22, _=_)
         else:
             status_text = _("Not active")

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29
-Revised: 2026/12/13 12:39:40.805988
+Revised: 2026/12/23 13:12:12.772975
 
 Tests for branding/__init__.py: logo variants, badges, avatar, username
 controls, animated logo inner classes, and interactive-mark gesture
@@ -673,6 +673,14 @@ class TestUsernameControls:
 
     def test_reviewer_only_adds_one_badge(self):
         controls = self._controls(self._user(is_reviewer=True))
+        assert len(controls) == 2
+
+    def test_tester_sailboat_stands_beside_the_other_badges(self):
+        controls = self._controls(self._user(badge="premium", is_reviewer=True, is_tester=True), _=str)
+        assert [c.tooltip for c in controls[1:]] == ["First crew", "Reviewer", "Premium"]
+
+    def test_tester_sailboat_stays_without_premium(self):
+        controls = self._controls(self._user(is_tester=True))
         assert len(controls) == 2
 
     def test_grey_name_color_triggers_halo_style(self):

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.671344
-Revised: 2026/12/14 19:12:09.781782
+Revised: 2026/12/23 13:12:12.325093
 
 Status wording. Labels are type-neutral ("Planned", "In progress") so the
 same word works for films and shows alike.
@@ -60,6 +60,17 @@ def _local_moment(iso_ts: str, utc_offset_minutes: int | None = None) -> datetim
 def format_moment_day(iso_ts: str, _, utc_offset_minutes: int | None = None) -> str:
     """ "05 Jan 2010" for a server timestamp, the day it was locally."""
     return format_date(_local_moment(iso_ts, utc_offset_minutes).date(), _)
+
+
+# Premium granted for life ends here (renar-backend's PREMIUM_FOREVER).
+_FOREVER_YEAR = 9999
+
+
+def premium_end_label(iso_ts: str, _) -> str:
+    """Until when premium lasts: a day, or that it never ends."""
+    if datetime.fromisoformat(iso_ts).year >= _FOREVER_YEAR:
+        return _("Yours for life")
+    return _("Active until {date}").format(date=format_moment_day(iso_ts, _))
 
 
 def format_moment(iso_ts: str, _, utc_offset_minutes: int | None = None) -> str:

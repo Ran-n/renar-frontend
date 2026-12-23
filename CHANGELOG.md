@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 22:29:54.796844
++ Revised: 	2026/12/23 23:05:19.564261
 -->
 
 # Changelog
@@ -11,6 +11,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+- The development guide says how the legal pages on renar.app are published
 
 ### Fixed
 - Android's bar at the bottom takes the page's colour while the app loads, instead of a black strip

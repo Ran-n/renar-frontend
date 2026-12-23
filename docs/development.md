@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/23 21:56:19.036103
++ Revised: 	2026/12/23 23:05:19.609285
 -->
 
 # Development guide
@@ -241,6 +241,24 @@ owner's KeePass); the backup key only in KeePass. To sign by hand:
 gpg --batch -q -d ~/.release-keys/renar-frontend-release-signing.key.gpg | uv run renar-sign sign - <apk>...
 keepassxc-cli show -s -a Password <db> "renar-frontend release signing" | uv run renar-sign sign - <apk>...
 ```
+
+## Publish the legal pages
+
+`renar.app` is the Cloudflare Pages project `renar-site`. It serves only the four legal pages, and `/` redirects to
+`/privacy/`; the marketing page in `landing/index.html` has not been published yet. A deploy replaces the whole site,
+so copy just those pages, from the release's tag, into an empty folder:
+
+```bash
+mkdir -p <folder>/assets
+cd landing
+cp -r --parents privacy terms es/privacy es/terms <folder>/
+cp assets/favicon.png <folder>/assets/
+printf '/ /privacy/ 302\n' > <folder>/_redirects
+npx wrangler pages deploy <folder> --project-name renar-site --branch main
+```
+
+Publish them once the server release they describe is live, then check the "Last updated" date on all four: a page can
+show its old text for a few seconds.
 
 ## Tests
 

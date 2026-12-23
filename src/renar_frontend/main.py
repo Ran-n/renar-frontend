@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/23 16:26:56.293560
+Revised: 2026/12/23 17:54:54.859491
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -1053,7 +1053,7 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
     # they're only read at startup/login by default — a session kept alive
     # elsewhere would otherwise show stale values indefinitely. Throttled
     # since it's triggered on every navigation (see below), not just resume.
-    _lang_check = {"last": 0.0, "in_flight": False, "seen": None}
+    _lang_check = {"last": 0.0, "in_flight": False, "seen": None, "own_saves": 0}
 
     async def check_remote_settings(trigger: CheckTrigger = CheckTrigger.SCHEDULED):
         if api.token is None or _lang_check["in_flight"]:
@@ -1066,12 +1066,15 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
         # usual interval, not on every navigation
         _lang_check["last"] = now
         reminded = awaits_confirmation(page)
+        own_saves = _lang_check["own_saves"]
         try:
             user = await _refresh_settings(page, api)
         finally:
             _lang_check["in_flight"] = False
         if user is None:
             return  # signed out, or the failure is logged
+        if _lang_check["own_saves"] != own_saves:
+            return  # asked before a pick made here was saved: applying it would undo the pick
         await _apply_account_settings(page, api, user)
         snapshot = tuple(user.get(f) for f in _RENDERING_FIELDS)
         # the address was confirmed, or its change started, on another device
@@ -1095,6 +1098,7 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
         user back should call this with it, so the snapshot this session
         already knows about is updated before that echo arrives."""
         _lang_check["seen"] = tuple(user.get(f) for f in _RENDERING_FIELDS)
+        _lang_check["own_saves"] += 1
 
     page.note_own_settings_change = note_own_settings_change
 

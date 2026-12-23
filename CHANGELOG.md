@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 16:34:58.095694
++ Revised: 	2026/12/23 17:55:45.741597
 -->
 
 # Changelog
@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Premium given for life reads "Yours for life" instead of "Active until 01 Jan 9999"
 
 ### Fixed
+- A theme picked while the app was asking the server for your settings is no longer undone for a moment by the older answer
 - The security scan passes again: the call that starts an authenticator no longer has an empty password as its default
 - The build tooling's tests pass without a `.env`
 - A fresh checkout on Windows keeps the logo files byte for byte

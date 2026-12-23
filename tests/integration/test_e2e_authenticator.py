@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/10 05:06:57.360162
-Revised: 2026/12/11 20:29:16.211763
+Revised: 2026/12/23 17:49:53.706534
 
 The authenticator at sign-in, in the real web app against a live backend, in both
 looks of the signed-out screens: an account with an authenticator gets the code
@@ -203,7 +203,10 @@ def test_security_turns_on_in_place_and_matches_its_baselines(scheme_page, live_
     compare_to_baseline(f"security_off_{scheme}", settled_png(page))
 
     page.mouse.click(*TURN_ON)
-    page.wait_for_timeout(2500)
+    page.wait_for_timeout(1500)
+    asked = _shot(page, f"{scheme}-security-password")
+    assert _black_modules(asked) < 100, f"{scheme}: the QR code shows before the password"
+    _type_and_send(page, TEST_PASSWORD)  # the password field has the focus
     setup = _shot(page, f"{scheme}-security-setup")
     assert _black_modules(setup) > 2000, f"{scheme}: no black-on-white QR code in Security"
 

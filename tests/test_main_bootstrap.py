@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:15:00.000000
-Revised: 2026/12/14 18:24:14.614126
+Revised: 2026/12/23 17:55:30.145174
 
 Tests for main.py — the Flet app entry point.
 
@@ -660,6 +660,22 @@ class TestEventsStream:
         api.me.side_effect = answered_late
         asyncio.run(handle("settings_changed"))
         assert awaits_confirmation(page) is True
+
+    @pytest.mark.parametrize(("picked_meanwhile", "applied"), [(True, 0), (False, 1)])
+    def test_an_answer_older_than_a_pick_made_here_does_not_undo_it(self, picked_meanwhile, applied):
+        page = FakePage()
+        api, _listener, handle, _storage = asyncio.run(_main_with_listener(page))
+        page.reload_views = MagicMock()
+
+        def answered_late():
+            if picked_meanwhile:
+                page.note_own_settings_change({"theme": "nord"})
+            return {"language": "", "theme": "dracula"}
+
+        api.me.side_effect = answered_late
+        with patch.object(main_mod, "apply_account_theme", new=AsyncMock()) as apply:
+            asyncio.run(handle("settings_changed"))
+        assert apply.await_count == applied
 
     def test_the_next_account_is_not_compared_with_the_previous_one(self):
         # its settings "changed", so its first screen was rebuilt for nothing

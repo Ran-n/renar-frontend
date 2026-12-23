@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/23 21:54:53.546433
++ Revised: 	2026/12/23 22:29:54.919714
 -->
 
 # Design decisions
@@ -4945,6 +4945,9 @@ confirmed; the fix does not depend on it) (Gruvbox light `#bab393` over `#f9efc4
 bar to the page colour in three places: the generated splash styles (`statusBarColor`, `windowLightStatusBar`,
 `enforceStatusBarContrast=false`, from THEMES in `branding/system_splash.py`), the plugin's `paintWindow` (the same
 attributes on the activity window), and the boot screen's own `AnnotatedRegion<SystemUiOverlayStyle>`.
+
+The boot screen names the navigation bar as well (the look's page colour), since 0.30.0 still showed a black strip
+under it while the app loaded.
 
 From the first page on, each theme carries its own bars (`branding/system_bars.py`, set in `paint_theme_slots`). Without
 it the navigation bar, which nobody named, stayed black. `paintWindow` sets the icon brightness through

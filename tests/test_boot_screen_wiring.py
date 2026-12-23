@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 23:59:00.000000
-Revised: 2026/12/13 22:00:56.652933
+Revised: 2026/12/23 22:29:54.992610
 
 Renar's boot screen is wired from the Python side to the Dart extension: the
 pyproject names the `renar` screen, the extension answers that name, and the
@@ -70,6 +70,14 @@ def test_the_boot_screen_status_bar_is_the_page_with_its_icons_by_brightness():
     assert "statusBarColor: Colors.transparent," in text
     assert "statusBarIconBrightness: look.isLight ? Brightness.dark : Brightness.light," in text
     assert "systemStatusBarContrastEnforced: false," in text
+
+
+def test_the_boot_screen_navigation_bar_is_the_page_with_its_buttons_by_brightness():
+    # A navigation bar nobody names is drawn black, a strip under the light and the dark boot screen alike.
+    text = _text(EXTENSION / "lib" / "src" / "boot_screen.dart")
+    assert "systemNavigationBarColor: look.bg," in text
+    assert "systemNavigationBarIconBrightness: look.isLight ? Brightness.dark : Brightness.light," in text
+    assert "systemNavigationBarContrastEnforced: false," in text
 
 
 def test_the_boot_screen_names_its_look_s_splash_style_to_the_native_side():

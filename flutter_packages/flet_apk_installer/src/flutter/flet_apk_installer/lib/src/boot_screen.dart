@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/02 18:59:01.804313
-+ Revised: 	2026/12/13 22:00:58.782671
++ Revised: 	2026/12/23 22:29:55.073786
 */
 
 import 'dart:math' as math;
@@ -114,12 +114,16 @@ class _RenarBootScreenState extends State<RenarBootScreen> with SingleTickerProv
     final logo = look.isLight ? kLogoLightBg : kLogoDarkBg;
     // The status bar is the page behind it (transparent over the Scaffold's own colour, which runs under the bar), with
     // the icons dark on a light theme and pale on a dark one. Left to Android's defaults the bar was drawn 25% darker
-    // than the page (TODO 60 (b)), so the contrast check is turned off here.
+    // than the page (TODO 60 (b)), so the contrast check is turned off here. The navigation bar is named too: left out,
+    // Android draws it black under every look.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: look.isLight ? Brightness.dark : Brightness.light,
         systemStatusBarContrastEnforced: false,
+        systemNavigationBarColor: look.bg,
+        systemNavigationBarIconBrightness: look.isLight ? Brightness.dark : Brightness.light,
+        systemNavigationBarContrastEnforced: false,
       ),
       child: Scaffold(
         backgroundColor: look.bg,

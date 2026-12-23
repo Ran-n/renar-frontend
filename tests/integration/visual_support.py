@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/11 16:55:41.820165
-Revised: 2026/12/23 16:26:57.227096
+Revised: 2026/12/23 17:59:31.683001
 
 Shared helpers of the signed-in and signed-out visual tests: the bottom-navigation and Profile pixel positions at the
 fixed 1280x800 viewport, the sign-in, the light and Esperanto picks in the real dialogs, the premium account, and the
@@ -36,9 +36,10 @@ _EMPTY_SHELF_HEIGHT = 117  # Profile's badge shelf without badges, and the gap u
 
 def scroll_past_badges(page) -> None:
     """On a freshly opened Profile, scroll by the height of its empty badge shelf, so the rows below it are at the
-    points the tests click."""
+    points the tests click. Waits for the screen to settle first: a shelf that comes in later, on a busy
+    machine, would move the rows again."""
     page.mouse.move(640, 400)  # the Flutter canvas only takes wheel events over a target
-    page.wait_for_timeout(200)
+    settled_png(page)
     page.mouse.wheel(0, _EMPTY_SHELF_HEIGHT)
     page.wait_for_timeout(800)
 
@@ -84,9 +85,10 @@ def use_light_theme(page) -> None:
     """Profile > Theme > "Gruvbox light", through the real dialog (the account must be premium)."""
     open_profile_theme_row(page)
     page.mouse.click(*PROFILE_THEME_ROW)
-    page.wait_for_timeout(1000)
+    settled_png(page)  # the dialog is in
     page.mouse.click(*THEME_GRUVBOX_LIGHT_ROW)
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(1000)
+    settled_png(page)  # saved on the server, then painted
 
 
 def switch_to_esperanto(page) -> None:

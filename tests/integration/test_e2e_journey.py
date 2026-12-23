@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 20:15:32.333588
-Revised: 2026/12/20 14:41:47.949967
+Revised: 2026/12/23 17:59:31.619747
 
 Full user-journey E2E test: register -> log in -> search Explore -> add a
 title -> rate it -> sign out -> log back in, driving the real Flet web
@@ -127,12 +127,14 @@ def _register_in_ui(page, live_backend):
     """Register through the sign-up form; returns the login the backend answers for the new account."""
     page.mouse.click(639, 614)  # "add person" icon below the login button
     page.wait_for_timeout(1000)
+    _wait_until_still(page)
     _fill(page, 639, 371, USERNAME)
     _fill(page, 639, 428, f"{USERNAME}@example.com")
     _fill(page, 639, 486, PASSWORD)
     page.mouse.click(500, 541)  # "I'm 14 or older and I accept the Terms…" box
     page.wait_for_timeout(500)
     page.mouse.click(639, 614)  # Register
+    _wait_until_still(page)  # the answer opens the confirmation screen, later than usual on a busy machine
     page.wait_for_timeout(2000)
 
     login_r = httpx.post(f"{live_backend}/auth/login", data={"username": USERNAME, "password": PASSWORD}, timeout=10)

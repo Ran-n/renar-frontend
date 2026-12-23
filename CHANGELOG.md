@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 17:57:05.631006
++ Revised: 	2026/12/23 18:01:02.335300
 -->
 
 # Changelog
@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A theme picked while the app was asking the server for your settings is no longer undone for a moment by the older answer
 - The security scan passes again: the call that starts an authenticator no longer has an empty password as its default
 - The build tooling's tests pass without a `.env`
+- The browser tests wait for a screen to settle before they tap on it, so a busy machine no longer fails them
 - A fresh checkout on Windows keeps the logo files byte for byte
 
 ### Security

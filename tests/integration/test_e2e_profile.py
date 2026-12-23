@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/02 22:18:00.000000
-Revised: 2026/12/07 16:22:45.163021
+Revised: 2026/12/23 16:26:57.125272
 
 E2E coverage for the profile editing flow, driving the real Flet web renderer
 with Playwright the same way test_e2e_journey.py does (pixel-coordinate clicks
@@ -45,6 +45,7 @@ no premium state, no TMDB dependency, no extra library entries needed.
 import pytest
 
 from .conftest import TEST_PASSWORD, register_and_login
+from .visual_support import scroll_past_badges
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
@@ -76,6 +77,7 @@ def _navigate_to_edit_profile(page, live_web, username):
 
     page.mouse.click(1152, 745)  # bottom nav: Profile
     page.wait_for_timeout(1500)
+    scroll_past_badges(page)
 
     # "Edit profile" is the first tile in the Account section, visible without
     # scrolling. Coordinate discovered 2026-09-02: y=380 is the vertical centre

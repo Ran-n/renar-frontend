@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/23 13:04:37.976592
+Revised: 2026/12/23 16:26:56.293560
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -104,6 +104,7 @@ from api_client import (
     stop_fetch_pool,
     warm_tls,
 )
+from badge_queue import CARD_ROUTE, BadgeQueue
 from branding import frame_sets_for, pulsing_logo
 from branding.account_theme import apply_account_theme
 from branding.themes import (
@@ -138,7 +139,7 @@ from views.auth.current_account import (
 )
 from views.auth.saved_account import read_saved_account
 from views.nav import ROUTES as TAB_ROUTES
-from views.ui import confirm_email_notice, handle_401, make_notifier, sync_own_settings
+from views.ui import confirm_email_notice, handle_401, make_notifier, navigate_safe, sync_own_settings
 
 # Windows: data a 0.27.x build left under "Your Company" moves to Breren before
 # the first paint reads the splash cache from there (see platform_data.py).
@@ -187,6 +188,7 @@ _EVENT_ROUTES = {
     ),
     "notification_changed": ("/notifications",),
     "comment_changed": ("/title", "/episode"),
+    "badge_earned": ("/profile",),
 }
 
 
@@ -508,6 +510,8 @@ custom_theme_builder_view = _view("profile.custom_theme_builder_view", "custom_t
 import_view = _view("profile.import_view", "import_view")
 export_data_view = _view("profile.export_data_view", "export_data_view")
 about_view = _view("profile.about_view", "about_view")
+badge_card_view = _view("profile.badge_card_view", "badge_card_view")
+badge_detail_view = _view("profile.badge_detail_view", "badge_detail_view")
 blocked_users_view = _view("profile.blocked_users_view", "blocked_users_view")
 legal_view = _view("profile.legal_view", "legal_view")
 license_view = _view("profile.license_view", "license_view")
@@ -758,6 +762,8 @@ def _settings_routes() -> dict:
         "/license": license_view,
         "/licenses": third_party_licenses_view,
         "/profile/blocked": blocked_users_view,
+        "/badge": badge_detail_view,
+        CARD_ROUTE: badge_card_view,
     }
 
 
@@ -975,6 +981,7 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
             # post-login navigation and every session-restore, without
             # needing a separate hook into the login view.
             events.start(page.run_task)
+            page.badge_queue.on_screen(route)
             # Fire-and-forget, throttled: a fallback in case the events
             # stream above is down (proxy/firewall blocking SSE, backend
             # restart) — catches account-setting changes made on another
@@ -1101,13 +1108,23 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
     async def handle_event(event_type: str):
         if event_type == "settings_changed":
             await check_remote_settings(CheckTrigger.FORCED)
-        elif _event_reloads_view(event_type, page.route, WriteEcho.OWN if api.wrote_recently() else WriteEcho.OTHER):
+            return
+        if event_type == "badge_earned":
+            page.badge_queue.check()
+        if _event_reloads_view(event_type, page.route, WriteEcho.OWN if api.wrote_recently() else WriteEcho.OTHER):
             page.reload_views()
 
     events = EventsListener(api, handle_event)
+    page.badge_queue = BadgeQueue(
+        page,
+        api,
+        open_card=lambda: navigate_safe(page, CARD_ROUTE),
+        may_show=lambda route: route not in _NOT_IN_HISTORY,
+    )
 
     def end_session():
         events.stop()
+        page.badge_queue.reset()
         # the next account's settings are nothing to compare with this one's
         _lang_check.update(last=0.0, seen=None)
         forget_account(page)

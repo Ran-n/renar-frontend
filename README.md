@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/22 16:55:02.666678
++ Revised: 	2026/12/23 16:26:55.657263
 -->
 
 # Renar Frontend
@@ -41,6 +41,7 @@ Requires the [backend](../renar-backend) running (default `http://127.0.0.1:8000
   recent activity + streaks + weekday breakdown, full genre breakdown, full
   rating distribution, most-watched shows ranking, and a leaderboard (ranking
   by watch time and other metrics; premium unlocks rank badge on the overview)
+- **Badges** — earned by watching (new episodes on the day, binges, premieres, finales, a daily streak), on your profile, with a card when you earn one
 - **Notifications** — bell with unread badge; alerts when tracked shows air new episodes
 - **Import** — bring your history over from a TV Time GDPR export zip
 - **Premium** — avatar ring color and username color pickers, verified-badge

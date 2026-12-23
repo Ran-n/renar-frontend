@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/15 02:41:09.226800
-Revised: 2026/12/16 00:10:16.333366
+Revised: 2026/12/23 16:26:56.603381
 
 E2E coverage for blocking a user from their comment and unblocking them
 from Profile → Blocked users, driving the real Flet web renderer with
@@ -38,6 +38,7 @@ import pytest
 from api_params import ThreadRef
 
 from .conftest import TEST_PASSWORD, register_and_login
+from .visual_support import scroll_past_badges
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
@@ -79,6 +80,7 @@ def _open_blocked_users(page):
     page.wait_for_timeout(1500)
     page.mouse.click(1152, 745)  # bottom nav: Profile
     page.wait_for_timeout(2000)
+    scroll_past_badges(page)
     # hover first: the Flutter canvas only takes wheel events over a target
     page.mouse.move(640, 400)
     page.wait_for_timeout(200)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:34:24.469461
-Revised: 2026/12/16 00:10:16.364956
+Revised: 2026/12/23 16:26:56.756702
 
 E2E coverage for the "Export your data" flow, driving the real Flet web
 renderer with Playwright the same way test_e2e_journey.py does
@@ -42,6 +42,7 @@ import httpx
 import pytest
 
 from .conftest import TEST_PASSWORD, register_and_login
+from .visual_support import scroll_past_badges
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
@@ -87,6 +88,7 @@ def _request_export_in_ui(page, live_web, username):
 
     page.mouse.click(1152, 745)  # bottom nav: Profile
     page.wait_for_timeout(1500)
+    scroll_past_badges(page)
 
     page.mouse.click(640, 620)  # Export your data tile
     page.wait_for_timeout(2000)

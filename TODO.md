@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/23 13:04:37.882118
++ Revised: 	2026/12/23 16:26:55.714626
 -->
 
 # TODO
@@ -25,7 +25,7 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **25** | **60** |
+| **24** | **60** |
 
 Next item number: 98
 
@@ -49,13 +49,12 @@ Next item number: 98
 - [86. Move a copy left at `<name>.old-<time>` back to its own folder](#86-move-a-copy-left-at-nameold-time-back-to-its-own-folder)
 - [87. Show genre names in the reader's language](#87-show-genre-names-in-the-readers-language)
 - [88. Get the APK update past Google Play Protect](#88-get-the-apk-update-past-google-play-protect)
-- [91. Show a badge shelf on profiles, with a badge detail view](#91-show-a-badge-shelf-on-profiles-with-a-badge-detail-view)
-- [92. Celebrate earned badges with a full-screen card, or a notification for bronze](#92-celebrate-earned-badges-with-a-full-screen-card-or-a-notification-for-bronze)
 - [93. Add the premium badge showcase and tier progress, with a premium prompt](#93-add-the-premium-badge-showcase-and-tier-progress-with-a-premium-prompt)
 - [94. Save another user's list, with a saved-lists section](#94-save-another-users-list-with-a-saved-lists-section)
 - [95. Record where a title was added from, a list or a review](#95-record-where-a-title-was-added-from-a-list-or-a-review)
 - [96. Show Wrapped as swipeable story cards, each shareable as an image](#96-show-wrapped-as-swipeable-story-cards-each-shareable-as-an-image)
 - [97. Add premium Wrapped extras: card themes and past years](#97-add-premium-wrapped-extras-card-themes-and-past-years)
+- [98. Draw and name the history badges, the book-against-film ones among them](#98-draw-and-name-the-history-badges-the-book-against-film-ones-among-them)
 
 ## Adding an item
 
@@ -1025,119 +1024,6 @@ can't be avoided, the app says ahead of time what the user will see.
 - [ ] The appeal text is ready and the owner has sent it (date written down).
 - [ ] On a real phone with Play Protect on, N → N+1 installs without the block, or the advance warning shows first.
 
-## 91. Show a badge shelf on profiles, with a badge detail view
-
-**[Blocking for 1.0]** · Area: Badges (frontend half of renar-backend TODO 95, 96, 97, 100)
-
-**Why:** Renar has no badges. `views/profile/profile_view.py` (`profile_view()`) and `views/profile/user_profile_view.py` (`user_profile_view()`) show a header, stats and rows, nothing earned. `branding/__init__.py` has only the verified and premium marks (`badge_icon()`, `premium_icon()`), which are status marks, not achievements. The backend computes the badges and the daily streak; this item shows them. Backlog B9 asked for this shelf.
-
-**Goal:** the signed-in user's own profile and every profile the viewer may see show a badge shelf, the daily streak, and a detail view per earned badge that says when and why it was earned.
-
-### Behaviour
-- Shelf: a section "Badges" below the profile header. One tile per earned badge: artwork, name, and a tier ring (bronze, silver, gold); badges without tiers have no ring. Per-title badges (On air, Binge, Faithful, Finale, Premiere night) show the title's name under the tile. Tiles wrap with `ft.Row(wrap=True)` and no `expand` child (memory: Flet wrap + expand grey box).
-- Book-and-adaptation badges, three of them, each a count of such pairs: **The Book Was Better** (the book finished before its adaptation was watched, and graded higher), its twin **Actually, the Movie Was Better** (the same order, adaptation graded higher), and **Why Not Both?** (same order, equal grades). A pair with a missing grade earns none of the three; the server decides, the shelf shows what it returns.
-- Artwork of the three is an original drawing that refers to the meme, never a copied meme image. The Book Was Better: a smug open book wearing a small crown, side-eyeing a film clapperboard. Actually, the Movie Was Better: the same drawing flipped, the clapperboard wears the crown and the book side-eyes. Why Not Both?: the book and the clapperboard share one crown. Each is drawn as an SVG and checked at the 20 px tile size and at the 64 px detail size before it is embedded.
-- Names are translated in every locale and keep the joke, not a literal rendering: GL, PT, ES and EO each get their own wording (the Galician name is written by a Galician speaker, the meme's pun is kept, and the English text is the key). The reason sentence for each names the book, the adaptation and the two grades.
-- Empty shelf: the section stays and reads "No badges yet".
-- Daily streak line above the tiles: "Daily streak: {current} days · longest {longest}". Current 0 reads "Daily streak: 0 days · longest {longest}". Plurals use the keys "{n} day" and "{n} days" in every locale.
-- The streak is a forever count. Milestones at 7, 30, 100, 365 days, then every full year (730, 1095, …) each show as their own tile, "Daily streak: {days} days". The shelf lists every earned milestone; there is no cap, because a new milestone comes at most once a year.
-- One missed day resets the current count to 0; the longest count stays. An earned milestone stays on the shelf after the streak breaks.
-- Tapping a tile opens `/badge` (new view `views/profile/badge_detail_view.py`) with `page.session.store.set("badge_ctx", {"badge": key, "user_id": uid, "back": <the profile route>})`, the same pattern as `title_ctx` (`views/home/home_view.py` line 643).
-- Detail view: artwork large, name, tier name, "Earned {date}" (`format_moment_day` in `media_labels.py`, as `premium_view.py` uses it), and the reason sentence. The app builds the sentence from structured facts the server sends (`kind`, `count`, `title`), in the reader's language: "17 episodes within a day of airing", "{count} days in a row", "Finished a {count}-episode show: {title}", "Finished {book} before {adaptation}, and graded the book {book_grade} to {film_grade}". Server English text is never shown as the reason.
-- Visibility is the server's. Each profile's shelf is what the server returns to this viewer. A blocked or suspended profile shows no shelf (`_suspended_notice` in `user_profile_view.py` covers the suspended case). The app does not decide who sees what (design decisions: "Premium flair renders from server-derived fields, never client logic").
-- The shelf loads off the UI thread (`page.run_thread`, with `loading_row(page)` while it loads). A failed load shows `failure_with_retry` (`views/load_failure.py`) inside the shelf only; the rest of the profile still paints.
-- Badge artwork is the same on light and dark (design decisions: "Badges are custom SVG artwork… same on every theme").
-
-### Out of scope
-- Earning cards and notifications (item 92); the showcase order, the progress view and the premium prompt (item 93).
-- Computing badges and streaks (renar-backend).
-
-### Implementation
-1. `src/renar_frontend/api_client.py`: `my_badges()` (GET `/badges/mine`, the viewer's own badges and streak) and `user_badges(user_id)` (GET `/users/{user_id}/badges`, the public shelf of another user). Add both to `tests/snapshots/api_client_public_methods.json`.
-2. `src/renar_frontend/badges.py` (new): `BADGE_KINDS` (kind → artwork key and name translation key), `reason_text(badge, translate)` building the sentence from facts, `tier_label(tier, translate)`, `streak_line(current, longest, translate)`. Every function under 40 lines.
-3. `src/renar_frontend/branding/badge_art.py` (new): embeds one SVG per badge kind as base64 at import, the way `premium_icon()` in `branding/__init__.py` embeds the premium crown. Three of the SVGs are the book-and-adaptation drawings from the Behaviour section (The Book Was Better, Actually the Movie Was Better, Why Not Both?); the mirrored twin is one drawing flipped in the SVG, not a second file drawn by hand. A missing file falls back to a Material icon and logs a warning, as the premium badge does.
-4. `src/renar_frontend/views/profile/badge_shelf.py` (new): `badge_shelf(page, api, badges, streak)` returns the section; both profile screens use it.
-5. `src/renar_frontend/views/profile/profile_view.py` `profile_view()` (its `fill()` and `load()`): place the shelf under the header, filled from the same `load()` call.
-6. `src/renar_frontend/views/profile/user_profile_view.py` `user_profile_view()`: the same shelf in its `load()`, after the suspended check.
-7. `src/renar_frontend/views/profile/badge_detail_view.py` (new): `badge_detail_view(page, api)`, reads `badge_ctx`.
-8. `src/renar_frontend/main.py` `_settings_routes()`: add `/badge` as a lazy import, beside `/profile/blocked`.
-9. `src/renar_frontend/i18n/translations.py`: the keys "Badges", "No badges yet", "Earned {date}", "Daily streak: {current} days · longest {longest}", "Daily streak: 0 days · longest {longest}", "{n} day", "{n} days", each badge name and each reason sentence, and the tier names. Write the Galician (GL) row first, then PT, ES and EO; EN is the key itself.
-10. Regenerate the locale size snapshot: `UPDATE_SNAPSHOTS=1 uv run --extra desktop pytest -q -p no:cacheprovider tests/test_snapshot.py -k locale_table_sizes`.
-11. `ruff format` and `ruff check` by hand on every edited Python file; `metadata -c` on the new files, `metadata -m` on the edited ones.
-
-### Tests
-- `tests/test_badges.py` (new): the reason sentence for every kind in GL and EN; an unknown kind shows the server's name, never a blank; the streak line for 0, 1, 7 and 730 days; a streak of 0 with a longest of 730 keeps the longest.
-- `tests/test_badge_shelf.py` (new): no badges shows "No badges yet"; a hidden profile shows no shelf; a failed load shows the retry inside the shelf and the header still paints; a tile tap sets `badge_ctx` with the right back route; the load runs through `run_thread`, not on the UI thread (mock `run_thread`).
-- `tests/test_profile_view.py` and `tests/test_user_profile_view.py` (existing): the shelf appears on the own and on another profile; existing rows keep their positions (the UI tests click by pixel).
-- `tests/test_api_client_endpoints.py` (existing): the two new calls use the expected paths.
-- `tests/test_i18n.py` (existing locale-completeness test) and `tests/test_snapshot.py -k locale_table_sizes`: every new key in GL, PT, ES and EO.
-- `tests/integration/test_visual_account.py` (web, Playwright): own profile with one badge per tier and one milestone, light and dark; baselines `profile_badges_light` and `profile_badges_dark` through `visual_baseline.compare_to_baseline`, reviewed for private data.
-- `tests/integration/test_e2e_profile.py` (live backend): a seeded account's badge appears on its own profile; another user's profile shows that user's shelf.
-- `tests/test_code_limits.py` (existing): every new file and function is within the limits.
-
-### Docs
-- `docs/design-decisions.md`, Rendering section next to "Badges are custom SVG artwork": the shelf is server-filtered, and reason sentences are built from facts, not server text. Changelog: "Added: a badge shelf on your profile and on the profiles you can see, with each badge's date, reason and your daily streak."
-- `README.md` Features: one line on badges and the daily streak.
-
-### Done when
-- [ ] Own and another user's profile show the shelf in light and dark; the baselines are reviewed for private data.
-- [ ] Streak line is right for 0, 1, 7 and 730 days, and an earned milestone stays after a reset.
-- [ ] Every badge kind has a reason sentence in GL, PT, ES, EO and EN; the locale tests pass.
-- [ ] The three book-and-adaptation badges draw as original artwork (no copied meme image), readable at 20 px and 64 px, and the twin is the flipped drawing; names keep the joke in every locale.
-- [ ] Ruff, the limits test and the full suite pass.
-
-## 92. Celebrate earned badges with a full-screen card, or a notification for bronze
-
-**[Blocking for 1.0]** · Area: Badges (frontend half of renar-backend TODO 95)
-
-**Why:** a badge earned on the server only appears on the profile (item 91), and the user may never notice it. The owner wants one moment for each earned badge that matters: silver and gold tiers, every once-only badge, and every daily-streak milestone (7, 30, 100, 365, then each full year: 730, 1095, …). Bronze tiers only get a line in the notifications list. Server notification text is English in a fixed shape, and the app translates it by shape (`views/social/notification_text.py`: `NEW_EPISODE`, `notification_title()`, `notification_body()`).
-
-**Goal:** a short full-screen card opens for each qualifying badge, on the next signed-in screen the user sees. Bronze shows as a notification line.
-
-### Behaviour
-- Qualifying for a card: a silver or gold tier, a badge with no tiers (once-only), and a daily-streak milestone at any tier. Bronze tiers never open a card.
-- Card: a full-screen view at `/badge-earned` (new `views/profile/badge_card_view.py`). Artwork large, name, tier, the reason sentence from item 91. Two full-width buttons at the bottom: "View badge" (opens `/badge`) and "Close" (the primary action; returns to where the user was). Both are greyed out while the mark request runs.
-- Queue: cards show in the order earned, one after another; closing one shows the next. No cap, so a backlog of earned badges is shown one by one.
-- Delivery: the app listens for the SSE event `badge_earned` (`events_stream.py`). On that event, and once at sign-in and at each cold start, it reads `GET /badges/unseen`, queues the qualifying ones, and shows them when the user is on a signed-in screen. A badge earned while the app was closed still shows on the next start.
-- Backfill: badges the backend awards at launch (design: "Backfill at launch") arrive already marked seen. The first start after this update shows no cards for them; they appear on the shelf only.
-- Once: each card is marked seen by `POST /badges/seen` with its badge id when it closes. A failed mark is logged, and the card is not shown again in this session; it is offered again on the next start until the mark succeeds.
-- Cards never open over the sign-in or confirmation screens: the queue waits until the route is a signed-in screen.
-- Notification: the server sends kind `badge_earned` for bronze tiers, with an English title "Badge earned: {name}". `notification_text.py` gets `BADGE_EARNED = "badge_earned"` and a `_BADGE` pattern that translates that shape; an unknown shape is shown as it came. Tapping the notification opens `/badge` (item 91).
-- Light and dark: the card uses the theme background of the current look (`branding/themes.py`); the badge artwork is the same on both.
-
-### Out of scope
-- Computing badges (renar-backend TODO 95); the shelf (item 91); the premium showcase (item 93).
-
-### Implementation
-1. `src/renar_frontend/events_stream.py`: handle the SSE event `badge_earned` and hand it to the UI loop through `flet_thread_safety` (the existing routing for session writes).
-2. `src/renar_frontend/main.py` `_EVENT_ROUTES` (the map at lines 169–188): add `badge_earned` with the profile route, so an open profile reloads its shelf.
-3. `src/renar_frontend/badge_queue.py` (new): `BadgeQueue` with `offer(badges)` (keeps only the qualifying ones), `next()` and `mark_seen(ids)`. No Flet import, so it is unit-tested alone. Every function under 40 lines.
-4. `src/renar_frontend/api_client.py`: `unseen_badges()` (GET `/badges/unseen`) and `mark_badges_seen(badge_ids)` (POST `/badges/seen`); add both to the public-methods snapshot.
-5. `src/renar_frontend/views/profile/badge_card_view.py` (new): `badge_card_view(page, api)` for `/badge-earned`, using `badges.py` from item 91.
-6. `src/renar_frontend/main.py` `_settings_routes()`: `/badge-earned`, lazy import.
-7. `src/renar_frontend/views/social/notification_text.py`: `BADGE_EARNED`, `_BADGE`, translated in `notification_title()` and `notification_body()`.
-8. `src/renar_frontend/views/social/notifications_view.py` `notifications_view()`: a tap on a `badge_earned` line opens `/badge` with `badge_ctx`.
-9. `src/renar_frontend/i18n/translations.py`: "You earned a badge", "View badge", "Close", "Badge earned: {name}", "Bronze", "Silver", "Gold" (only those not already present; check first), in GL, PT, ES and EO.
-10. `ruff format`, `ruff check`, `metadata -c` on new files, `metadata -m` on edits.
-
-### Tests
-- `tests/test_badge_queue.py` (new): silver, gold, once-only and milestone badges are queued in the order earned; bronze is never queued; badges already marked seen (backfill) are never queued; a failed mark is logged and the badge is offered again on the next start.
-- `tests/test_badge_card_view.py` (new): name, tier and reason on the card; "View badge" opens `/badge`; "Close" marks the badge seen and shows the next card; both buttons are disabled while the mark runs; no card is shown on a sign-in route.
-- `tests/test_notification_text.py` (existing): the bronze shape translates in every locale; an unknown shape passes through unchanged.
-- `tests/test_events_stream.py` (existing): a `badge_earned` event causes exactly one `unseen_badges()` call.
-- `tests/integration/test_e2e_notifications.py` (live backend): a bronze badge appears as a translated notification line.
-- `tests/integration/test_visual_account.py` (web): the card in light and dark, baselines `badge_card_light` and `badge_card_dark`.
-- Android, by hand on the shared emulator with `ANDROID_SERIAL` pinned: a silver badge earned on the dev backend opens the card at the next foreground; Close, then a restart, shows no repeat.
-
-### Docs
-- `docs/design-decisions.md`: which tiers open a card, why backfill arrives seen, and the queue order. Changelog: "Added: a full-screen card when you earn a silver or gold badge, and a notification for bronze."
-
-### Done when
-- [ ] Silver, gold, once-only and streak milestones each open one card; bronze opens none and shows a notification. Checked on the dev backend.
-- [ ] No card on the first start after the update for badges already earned.
-- [ ] The card and notification text is complete in GL, PT, ES, EO and EN; both looks are checked.
-- [ ] Ruff, the limits test and the full suite pass.
-
 ## 93. Add the premium badge showcase and tier progress, with a premium prompt
 
 **[Blocking for 1.0]** · Area: Badges (frontend half of renar-backend TODO 96)
@@ -1383,4 +1269,33 @@ can't be avoided, the app says ahead of time what the user will see.
 - [ ] A premium account's chosen style shows on the next share image; a free account sees Night and the locked themes.
 - [ ] Every theme passes the 4.5:1 check; the past-years rules hold for free and premium.
 - [ ] Locale completeness and the suite pass; both looks are checked.
+- [ ] Ruff, the limits test and the full suite pass.
+
+## 98. Draw and name the history badges, the book-against-film ones among them
+
+**[Blocking for 1.0]** · Area: Badges (frontend half of renar-backend TODO 96)
+
+**Why:** the shelf, the badge screen and the card exist (`badges.py`, `branding/badge_art.py`, `views/profile/badge_shelf.py`), but the badges renar-backend item 96 adds (Long haul, Faithful, The Book Was Better, Actually the Movie Was Better, Why Not Both?, Big screen, Opening week, World tour) have no name, reason or drawing in the app: they would show their code in words and a plain medal.
+**Goal:** each of them reads and looks as finished as the live badges.
+
+### Behaviour
+- The Book Was Better, Actually the Movie Was Better and Why Not Both? are original drawings that refer to the meme, never a copied meme image. The Book Was Better: a smug open book wearing a small crown, side-eyeing a film clapperboard. Actually the Movie Was Better: the same drawing flipped, the clapperboard wears the crown. Why Not Both?: they share one crown.
+- Their names keep the joke in every language, not a literal rendering. The reason names the book, the adaptation and the two grades, from the server's facts.
+- The other five get a drawing in the same style as the live ones: a filled medal that works on light and dark.
+
+### Implementation
+1. `src/renar_frontend/assets/award_<code>.svg`, one per badge (64 x 64, a filled circle of radius 30, no text), and the code in `DRAWN` (`branding/badge_art.py`).
+2. `src/renar_frontend/badges.py`: `NAMES` and `_REASONS`; the grades of the book badges need the fields item 96 adds to the answer.
+3. `src/renar_frontend/i18n/translations.py`: every new name and sentence in GL, PT, ES and EO, then the locale size snapshot.
+
+### Tests
+- `tests/test_badges.py`: each name and reason, translated in every table. `tests/test_badge_shelf.py` already checks that every drawing exists.
+- The drawings looked at by eye at 20, 48 and 128 px, on a light and a dark background.
+
+### Docs
+- Changelog: one line naming the new badges.
+
+### Done when
+- [ ] No badge of the backend's catalog falls back to the medal or to its code.
+- [ ] The flipped twin is the same drawing, and the names keep the joke in every language.
 - [ ] Ruff, the limits test and the full suite pass.

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg-binge" x1="32" y1="2" x2="32" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FB923C"/>
+      <stop offset="1" stop-color="#C2410C"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#bg-binge)"/>
+  <path fill="#FFF7ED" d="M18 28 C13.5 27 13 20.5 18 19.5 C18.5 14.5 25 13.5 27 17 C29 11.5 36.5 11.5 38 17 C41 13.5 46.5 15.5 46 20 C51 21 50.5 27 46 28 Z"/>
+  <path fill="#FFF7ED" d="M17 30 L47 30 L42.5 53 L21.5 53 Z"/>
+  <path fill="#DC2626" d="M22.6 30 L28.2 30 L29.2 53 L25.4 53 Z M35.8 30 L41.4 30 L38.6 53 L34.8 53 Z"/>
+</svg>

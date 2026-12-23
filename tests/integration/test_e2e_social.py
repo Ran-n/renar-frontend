@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/03 00:00:00.000000
-Revised: 2026/12/16 00:10:16.298357
+Revised: 2026/12/23 16:26:57.174602
 
 E2E coverage for the social follow/unfollow journey and activity feed,
 driving the real Flet web renderer with Playwright the same way
@@ -57,6 +57,7 @@ import time
 import pytest
 
 from .conftest import TEST_PASSWORD, register_and_login
+from .visual_support import scroll_past_badges
 
 
 # Size reason: over the limits until BACKLOG B63 splits it.
@@ -107,6 +108,7 @@ def _navigate_to_social(page, live_web, username):
 
     page.mouse.click(1152, 745)  # bottom nav: Profile
     page.wait_for_timeout(2000)
+    scroll_past_badges(page)
 
     # Hover over the scrollable content area first — Flutter canvas requires
     # this before mouse.wheel events register.

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.642563
-Revised: 2026/12/23 13:12:12.694738
+Revised: 2026/12/23 16:26:56.437699
 
 Public profile of another user: info, follow button, their library, and
 an overflow menu to report or block them.
@@ -20,6 +20,7 @@ from media_labels import TYPE_ICONS, status_label
 from views.lazy_list import apply_on_ui, cancel_fill, fill_chunked
 from views.load_failure import failure_with_retry
 from views.offset_pages import OffsetPages
+from views.profile.badge_shelf import BadgeShelf
 from views.profile.crew_line import crew_line
 from views.social.block_action import block_menu_item, confirm_block
 from views.social.people_counts import profile_counts
@@ -226,6 +227,7 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=8,
         )
+        shelf = BadgeShelf(page, api, lambda: api.user_badges(user_id))
         pages = OffsetPages(
             lambda offset: api.user_media(user_id, offset=offset),
             USER_MEDIA_PAGE_SIZE,
@@ -240,10 +242,12 @@ def user_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
             load_more=pages.load_more,
             prefix=[
                 profile_header_stack(user, api, header_col, padding=10),
+                shelf,
                 ft.Text(_("Library"), size=16, weight=ft.FontWeight.W_600),
             ],
             empty_state=ft.Text(_("Nothing saved yet"), color=ft.Colors.ON_SURFACE_VARIANT),
         )
+        shelf.load()
 
     view = themed_view(
         page,

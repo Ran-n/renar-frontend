@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.787609
-Revised: 2026/12/14 19:24:06.676201
+Revised: 2026/12/23 16:26:56.489046
 
 Notification center: new-episode alerts for tracked shows.
 """
@@ -37,6 +37,9 @@ _log = logging.getLogger(__name__)
 _URL = re.compile(r"https://\S+")
 # the backend's kind for "the legal texts changed" (legal_notices.py there)
 LEGAL_UPDATE = "legal_update"
+# and for an earned badge, written in the user's language too (badges/store.py there)
+BADGE_EARNED = "badge_earned"
+_ICONS = {LEGAL_UPDATE: ft.Icons.GAVEL, BADGE_EARNED: ft.Icons.MILITARY_TECH_OUTLINED}
 
 
 def first_link(body: str) -> str | None:
@@ -68,6 +71,8 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
             if n.get("media_item_id"):
                 page.session.store.set("title_ctx", {"item_id": n["media_item_id"], "back": "/notifications"})
                 navigate_safe(page, "/title")
+            elif n.get("kind") == BADGE_EARNED:
+                navigate_safe(page, "/profile")  # its shelf has the badge
             elif link := first_link(n.get("body", "")):
                 open_url(page, link)
                 page.run_thread(load)  # the fetch is a blocking API call: never on the UI thread
@@ -136,7 +141,7 @@ def notifications_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
             bgcolor=None if n["read"] else ft.Colors.PRIMARY_CONTAINER,
             content=ft.ListTile(
                 leading=ft.Icon(
-                    ft.Icons.GAVEL if n.get("kind") == LEGAL_UPDATE else ft.Icons.TV,
+                    _ICONS.get(n.get("kind"), ft.Icons.TV),
                     color=ft.Colors.ON_SURFACE_VARIANT if n["read"] else ink,
                 ),
                 title=ft.Text(

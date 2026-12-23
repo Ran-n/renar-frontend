@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/23 13:31:25.656673
++ Revised: 	2026/12/23 16:26:55.758220
 -->
 
 # Design decisions
@@ -3072,6 +3072,21 @@ the field being absent) — this was purely a missing frontend affordance.
 **Why:** rating something is a judgment call a user can change their mind
 about entirely, not just adjust; before this there was no way to undo a
 rating short of overwriting it with a different number.
+
+### Earned badges: one tile per badge, and a card that waits for its moment
+
+The rules are renar-backend's; the words are in `badges.py`, the drawings in `branding/badge_art.py`.
+
+- **The shelf shows the best tier once**, and the badge screen lists the day of every tier. A tile per tier would show
+  the same drawing three times. Streak milestones are a tile each: they are different feats, not levels of one.
+- **The shelf loads by itself** (`BadgeShelf`), so a failure leaves a retry inside it and the profile stays.
+- **The app never decides who sees a shelf or which badge has a card.** A 404 or 410 hides the shelf, and
+  `GET /badges/unseen` lists the cards.
+- **Reasons are built from the server's facts** (`code`, `count`, `title`) in the reader's language. A badge newer than
+  the app shows its code in words and a medal.
+- **A card opens on the next signed-in screen**, never over sign-in or the welcome tour, once per badge and session
+  (`badge_queue.py`). If marking it seen fails, the next start shows it again.
+- **The drawings are filled medals**, so one file works on light and dark. The ring is the tier and is drawn by the app.
 
 ### Rating badges are source-keyed and extensible
 

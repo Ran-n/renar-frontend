@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/12/23 13:04:37.939949
+Revised: 2026/12/23 16:26:56.117332
 
 HTTP client for the Renar backend API.
 """
@@ -1281,6 +1281,21 @@ class ApiClient(CatalogApiMixin):
 
     def get_user(self, user_id: int) -> dict:
         return self._request("GET", f"/users/{user_id}")
+
+    def my_badges(self) -> dict:
+        """The viewer's own badges and daily streak."""
+        return self._request("GET", "/badges/mine")
+
+    def unseen_badges(self) -> list[dict]:
+        """The badges whose card is still to show, in the order earned."""
+        return self._request("GET", "/badges/unseen")
+
+    def mark_badges_seen(self, badge_ids: list[int]) -> None:
+        self._request("POST", "/badges/seen", json={"ids": badge_ids})
+
+    def user_badges(self, user_id: int) -> dict:
+        """Another profile's badges and daily streak."""
+        return self._request("GET", f"/users/{user_id}/badges")
 
     def follow(self, user_id: int) -> None:
         self._request("POST", f"/users/{user_id}/follow")

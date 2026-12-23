@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/12/23 13:12:12.610094
+Revised: 2026/12/23 16:26:56.361998
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -63,6 +63,7 @@ from views.profile.about_rows import (
     problem_mailto,
 )
 from views.profile.app_update_tile import app_version_tile
+from views.profile.badge_shelf import BadgeShelf
 from views.profile.blocked_users_view import BLOCKED_USERS_ICON
 from views.profile.blocked_users_view import ROUTE as BLOCKED_USERS_ROUTE
 from views.profile.crew_line import crew_line
@@ -155,6 +156,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
 
     notify = make_notifier(page)
     state = {"premium": False}
+    shelf = BadgeShelf(page, api, api.my_badges)  # one for the screen, so a repaint keeps what it shows
     view_ref: dict = {}  # filled once the View exists; see app_version_tile
     # one theme save at a time for the whole screen: reopening the picker must not start a second one
     theme_save = SingleAction(page, api, on_error=lambda msg: notify(msg, error=True))
@@ -780,6 +782,8 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                 )
             )
 
+        content.controls.append(shelf)
+
         # Language tile carries its own flag indicator instead of a chevron
         lang_code = get_lang(page)
         language_tile = ft.ListTile(
@@ -1090,6 +1094,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
     view_ref["view"] = view
     content.controls = [loading_row(page)]
     page.run_thread(load)
+    shelf.load()
     if (ctl := app_update.controller()) is not None:
         page.run_thread(ctl.check)  # cached 10 min; the tile re-renders via its listener
     return view

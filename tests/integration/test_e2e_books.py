@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/11 15:23:07.125962
-Revised: 2026/12/20 00:34:12.198312
+Revised: 2026/12/23 16:26:56.700056
 
 
 Books in the real web app, in both looks (light: Gruvbox light through the premium theme dialog, dark: the default),
@@ -32,7 +32,7 @@ from api_client import ApiClient
 
 from .conftest import register_and_login
 from .visual_baseline import compare_to_baseline, settled_png
-from .visual_support import login_and_skip_tour
+from .visual_support import login_and_skip_tour, scroll_past_badges
 
 pytestmark = [pytest.mark.ui, pytest.mark.visual]
 
@@ -79,6 +79,7 @@ def _show_in_look(page, live_web: str, reader: tuple[str, str]) -> None:
         return
     page.mouse.click(*_NAV_PROFILE)
     page.wait_for_timeout(1500)
+    scroll_past_badges(page)
     page.mouse.move(640, 400)
     for _ in range(3):
         page.mouse.wheel(0, 150)

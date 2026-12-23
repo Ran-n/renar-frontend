@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:45:15.694432
-Revised: 2026/12/16 00:10:16.264682
+Revised: 2026/12/23 16:26:56.901487
 
 E2E coverage for the language switcher (Profile > Language dialog), driving
 the real Flet web renderer with Playwright the same way test_e2e_journey.py
@@ -43,6 +43,7 @@ Chromium + Flet session (2026-09-05). Coordinate map:
 import pytest
 
 from .conftest import TEST_PASSWORD, register_and_login
+from .visual_support import scroll_past_badges
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
@@ -81,6 +82,7 @@ def test_picking_a_language_persists_to_backend(page, live_web, live_backend, ap
 
     page.mouse.click(1152, 745)  # bottom nav: Profile
     page.wait_for_timeout(1500)
+    scroll_past_badges(page)
 
     page.mouse.move(640, 400)
     # 7 wheels and y=576 (was 6 and 678): the Social section above gained the

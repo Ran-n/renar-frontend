@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/11 16:55:41.820165
-Revised: 2026/12/23 13:29:07.346134
+Revised: 2026/12/23 16:26:57.227096
 
 Shared helpers of the signed-in and signed-out visual tests: the bottom-navigation and Profile pixel positions at the
 fixed 1280x800 viewport, the sign-in, the light and Esperanto picks in the real dialogs, the premium account, and the
@@ -31,6 +31,16 @@ NAV_PROFILE = (1152, 745)
 # of the Theme dialog. A premium account only.
 PROFILE_THEME_ROW = (640, 656)
 THEME_GRUVBOX_LIGHT_ROW = (526, 287)
+_EMPTY_SHELF_HEIGHT = 117  # Profile's badge shelf without badges, and the gap under it
+
+
+def scroll_past_badges(page) -> None:
+    """On a freshly opened Profile, scroll by the height of its empty badge shelf, so the rows below it are at the
+    points the tests click."""
+    page.mouse.move(640, 400)  # the Flutter canvas only takes wheel events over a target
+    page.wait_for_timeout(200)
+    page.mouse.wheel(0, _EMPTY_SHELF_HEIGHT)
+    page.wait_for_timeout(800)
 
 
 def fill(page, point: tuple, text: str) -> None:
@@ -62,6 +72,7 @@ def open_profile_theme_row(page) -> None:
     """Profile, scrolled to its Appearance section (the Theme row is at PROFILE_THEME_ROW)."""
     page.mouse.click(*NAV_PROFILE)
     page.wait_for_timeout(1500)
+    scroll_past_badges(page)
     page.mouse.move(640, 400)
     for _ in range(3):
         page.mouse.wheel(0, 150)
@@ -82,6 +93,7 @@ def switch_to_esperanto(page) -> None:
     """Profile > Language > "Esperanto", through the real dialog (coordinates as in test_e2e_language.py)."""
     page.mouse.click(*NAV_PROFILE)
     page.wait_for_timeout(1500)
+    scroll_past_badges(page)
     page.mouse.move(640, 400)
     for _ in range(7):
         page.mouse.wheel(0, 150)

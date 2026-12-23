@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 14:25:16.016854
++ Revised: 	2026/12/23 16:26:55.502294
 -->
 
 # Changelog
@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Your theme follows your account: one picked on a device shows on your others. A theme you built stays on the device you built it on
 - Importing a Renar export shows the lists, reviews and pictures it brings back, and how many it couldn't (needs the server update). The privacy policy pages say what an import reads
 - The people who test Renar before its release get a sailboat next to their name, "First crew", and a line on their profile that says so (needs the server update). The privacy policy pages explain it
+- Badges for watching, with your daily streak, on your profile and on the profiles you can see: On air, Binge, Premiere night, Finale and Daily streak. Tap one for why and when you earned each tier (needs the server update)
+- A full-screen card when you earn a silver or gold badge or reach a streak milestone, and a notification for every badge (needs the server update)
 
 ### Changed
 - Every list says how long a page it wants, and Upcoming is read in pages, as the server now expects (needs the server update)

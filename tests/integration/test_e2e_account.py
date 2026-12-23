@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/02 00:00:00.000000
-Revised: 2026/12/07 16:22:44.229349
+Revised: 2026/12/23 16:26:56.536763
 
 E2E coverage for account-management flows — password change and account
 deletion — driving the real Flet web renderer with Playwright the same way
@@ -48,6 +48,7 @@ import httpx
 import pytest
 
 from .conftest import TEST_PASSWORD, register_and_login
+from .visual_support import scroll_past_badges
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
@@ -84,6 +85,7 @@ def _navigate_to_profile(page, live_web, username):
 
     page.mouse.click(1152, 745)  # bottom nav: Profile
     page.wait_for_timeout(2000)
+    scroll_past_badges(page)
 
 
 def test_password_change_takes_effect(page, live_web, live_backend, api_client):

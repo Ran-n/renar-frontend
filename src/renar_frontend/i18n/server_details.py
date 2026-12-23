@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 18:39:28.077891
-Revised: 2026/12/15 18:48:25.811122
+Revised: 2026/12/23 16:26:56.173727
 
 The error details the backend (renar-backend) can send to the app, in its own
 English words. api_error_message (views/ui.py) shows them through
@@ -77,6 +77,7 @@ SERVER_DETAILS = (
     "Profile style is currently disabled",
     "Provide title_id, or media_type and title",
     "Ranking is currently disabled",
+    "This premium feature is currently disabled",
     "Reply nesting limit reached",
     "Request body too large",
     "Rewatch event not found",

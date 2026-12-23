@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:29:25.040562
-Revised: 2026/12/16 00:10:16.524613
+Revised: 2026/12/23 16:26:56.946952
 
 E2E coverage for the Premium page's edit actions (ring/username color
 pickers, verification request), driving the real Flet web renderer with
@@ -45,6 +45,7 @@ import httpx
 import pytest
 
 from .conftest import TEST_PASSWORD, register_and_login
+from .visual_support import scroll_past_badges
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
@@ -78,6 +79,7 @@ def _login_and_open_premium(page, live_web, live_backend, username):
 
     page.mouse.click(1152, 745)  # bottom nav: Profile
     page.wait_for_timeout(1500)
+    scroll_past_badges(page)
 
     page.mouse.move(640, 400)
     for _ in range(3):

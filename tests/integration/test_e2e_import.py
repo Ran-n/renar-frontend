@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/09/05 16:42:00.247802
-Revised: 2026/12/16 00:10:56.905328
+Revised: 2026/12/23 16:26:56.829366
 
 E2E coverage for the Import flow (Renar-export source), driving the real
 Flet web renderer with Playwright the same way test_e2e_journey.py does
@@ -56,6 +56,7 @@ import pytest
 from PIL import Image
 
 from .conftest import TEST_PASSWORD, register_and_login
+from .visual_support import scroll_past_badges
 
 pytestmark = [pytest.mark.ui, pytest.mark.regression]
 
@@ -133,6 +134,7 @@ def _import_export_in_ui(page, live_web, username, export_path):
 
     page.mouse.click(1152, 745)  # bottom nav: Profile
     page.wait_for_timeout(1500)
+    scroll_past_badges(page)
 
     page.mouse.click(640, 682)  # Import tile
     page.wait_for_timeout(2000)

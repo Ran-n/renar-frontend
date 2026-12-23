@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 13:14:41.699750
-Revised: 2026/12/23 13:29:07.372073
+Revised: 2026/12/23 20:03:22.108240
 
 The closed-test tester's sailboat in the real app: drawn beside the name on Profile in dark and light, and absent for
 everyone else. Looks for the badge's own violet instead of comparing with a baseline: the test usernames are random, so
@@ -42,9 +42,12 @@ def _violet_pixels(png: bytes) -> int:
 def test_only_a_tester_has_the_sailboat(page, live_web, live_backend, api_client, *, look, is_tester):
     username = register_and_login(api_client, live_backend)
     premium_account(live_backend, username)
-    if is_tester:
-        make_tester(live_backend, username)
     sign_in_for_look(page, live_web, username, look=look)
+    if is_tester:  # after the theme pick: the tester's line moves the Theme row
+        make_tester(live_backend, username)
+    open_route(page, live_web, "/library")  # a reload keeps the session: Profile is only read again when entered
     open_route(page, live_web, "/profile")
+    page.mouse.move(640, 400)
+    page.mouse.wheel(0, -9999)  # Profile opens where it was left: picking the light theme scrolled it down
     png = settled_png(page)
     assert (_violet_pixels(png) >= _MIN_PIXELS) is is_tester

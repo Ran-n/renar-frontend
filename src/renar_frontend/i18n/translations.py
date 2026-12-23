@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/23 12:38:54.333448
+Revised: 2026/12/23 12:39:48.566200
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -580,6 +580,7 @@ GL = {
     "Load more comments": "Cargar máis comentarios",
     "No comments yet — be the first!": "Aínda non hai comentarios — sé o primeiro!",
     "Reply": "Responder",
+    "Deleted comment": "Comentario eliminado",
     "Write a reply…": "Escribe unha resposta…",
     "1 reply": "1 resposta",
     "{n} replies": "{n} respostas",
@@ -2126,6 +2127,7 @@ PT = {
     "Load more comments": "Carregar mais comentários",
     "No comments yet — be the first!": "Ainda não há comentários — seja o primeiro!",
     "Reply": "Responder",
+    "Deleted comment": "Comentário eliminado",
     "Write a reply…": "Escreva uma resposta…",
     "1 reply": "1 resposta",
     "{n} replies": "{n} respostas",
@@ -3678,6 +3680,7 @@ ES = {
     "Load more comments": "Cargar más comentarios",
     "No comments yet — be the first!": "Aún no hay comentarios — ¡sé el primero!",
     "Reply": "Responder",
+    "Deleted comment": "Comentario eliminado",
     "Write a reply…": "Escribe una respuesta…",
     "1 reply": "1 respuesta",
     "{n} replies": "{n} respuestas",
@@ -5228,6 +5231,7 @@ EO = {
     "Load more comments": "Ŝargi pliajn komentojn",
     "No comments yet — be the first!": "Ankoraŭ neniu komento — estu la unua!",
     "Reply": "Respondi",
+    "Deleted comment": "Forigita komento",
     "Write a reply…": "Skribu respondon…",
     "1 reply": "1 respondo",
     "{n} replies": "{n} respondoj",

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 12:38:54.269984
++ Revised: 	2026/12/23 12:39:48.362310
 -->
 
 # Changelog
@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - `docs/play-store-listing.md` records the content rating answers as submitted and what a closed-test tester does
+
+### Changed
+- When someone deletes their account, a comment of theirs that others replied to shows as "Deleted comment" and the replies stay, instead of the whole thread disappearing (needs the server update). The Terms and the privacy policy pages say so
 
 ### Security
 - Turning on an authenticator in Profile › Security asks for your password first, so someone holding your open session can't lock you out (needs the server update)

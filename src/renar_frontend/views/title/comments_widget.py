@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.941965
-Revised: 2026/12/14 19:19:18.016305
+Revised: 2026/12/23 12:39:48.602362
 
 Shared comment thread, used by both the title page and the episode page.
 
@@ -10,7 +10,9 @@ A thread is scoped by (media_type, title_id-or-title) and optionally by
 (season, episode) for per-episode comments. Comments nest: any comment can
 be replied to (the server returns replies nested under their parent), and
 any other user's comment can be reported for moderation (the flag is a
-toggle: tapping it again retracts the report) or its author blocked.
+toggle: tapping it again retracts the report) or its author blocked. A comment
+whose author deleted their account comes without one: it shows as "Deleted
+comment", with nothing to tap but the replies it still holds.
 """
 
 import asyncio
@@ -63,6 +65,19 @@ async def load_comments_sort(api: ApiClient) -> str:
         _log.warning("could not read the saved comments sort order — using newest first", exc_info=True)
         return SORT_NEWEST
     return saved if saved in (SORT_NEWEST, SORT_OLDEST) else SORT_NEWEST
+
+
+def _deleted_comment(_) -> ft.Text:
+    """What stands in for a comment whose author deleted their account."""
+    return ft.Text(_("Deleted comment"), size=14, italic=True, color=ft.Colors.ON_SURFACE_VARIANT)
+
+
+def _deleted_author() -> ft.CircleAvatar:
+    return ft.CircleAvatar(
+        content=ft.Icon(ft.Icons.PERSON_OFF_OUTLINED, size=16, color=ft.Colors.ON_SURFACE_VARIANT),
+        radius=16,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+    )
 
 
 # Size reason: over the limits until BACKLOG B36 splits it.
@@ -244,6 +259,9 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
             actions,
             reply_holder,
         ]
+        picture = ft.Container(content=avatar(cm, 16, api), on_click=open_author)
+        if cm["user_id"] is None:
+            body, picture = [_deleted_comment(_)], _deleted_author()
         replies = cm.get("replies", [])
         if replies:
             replies_key = ft.ScrollKey(f"replies-{cm['id']}")
@@ -282,7 +300,7 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
             body.append(replies_col)
         row = ft.Row(
             [
-                ft.Container(content=avatar(cm, 16, api), on_click=open_author),
+                picture,
                 ft.Column(body, spacing=4, expand=True),
             ],
             spacing=10,

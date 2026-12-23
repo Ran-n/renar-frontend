@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/12/22 15:14:04.765469
+Revised: 2026/12/23 13:40:56.278725
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
@@ -49,6 +49,12 @@ from renar_frontend.launcher import (
     _verify_android_dependencies_bundled,
 )
 from renar_frontend.local_port import DEFAULT_PORT
+
+
+@pytest.fixture(autouse=True)
+def _build_address(monkeypatch):
+    """A build address of the tests' own: without it they'd pass only where the developer's .env sets one."""
+    monkeypatch.setenv("RENAR_BUILD_API_URL", "https://api.example.com")
 
 
 def _completed(stdout="", returncode=0) -> CompletedProcess:

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 13:25:46.998425
++ Revised: 	2026/12/23 13:40:56.388283
 -->
 
 # Changelog
@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - When someone deletes their account, a comment of theirs that others replied to shows as "Deleted comment" and the replies stay, instead of the whole thread disappearing (needs the server update). The Terms and the privacy policy pages say so
 
 ### Fixed
+- The build tooling's tests pass without a `.env`
 - A fresh checkout on Windows keeps the logo files byte for byte
 
 ### Security

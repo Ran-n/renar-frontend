@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/22 15:14:48.393606
++ Revised: 	2026/12/23 12:18:36.028479
 -->
 
 # Changelog
@@ -11,6 +11,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+- `docs/play-store-listing.md` records the content rating answers as submitted and what a closed-test tester does
 
 ## [0.29.1] - 2026-12-22
 

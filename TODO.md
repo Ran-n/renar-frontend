@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/22 17:36:50.280163
++ Revised: 	2026/12/23 12:18:36.005150
 -->
 
 # TODO
@@ -25,9 +25,9 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **20** | **60** |
+| **27** | **60** |
 
-Next item number: 91
+Next item number: 98
 
 ## Index
 
@@ -51,6 +51,13 @@ Next item number: 91
 - [86. Move a copy left at `<name>.old-<time>` back to its own folder](#86-move-a-copy-left-at-nameold-time-back-to-its-own-folder)
 - [87. Show genre names in the reader's language](#87-show-genre-names-in-the-readers-language)
 - [88. Get the APK update past Google Play Protect](#88-get-the-apk-update-past-google-play-protect)
+- [91. Show a badge shelf on profiles, with a badge detail view](#91-show-a-badge-shelf-on-profiles-with-a-badge-detail-view)
+- [92. Celebrate earned badges with a full-screen card, or a notification for bronze](#92-celebrate-earned-badges-with-a-full-screen-card-or-a-notification-for-bronze)
+- [93. Add the premium badge showcase and tier progress, with a premium prompt](#93-add-the-premium-badge-showcase-and-tier-progress-with-a-premium-prompt)
+- [94. Save another user's list, with a saved-lists section](#94-save-another-users-list-with-a-saved-lists-section)
+- [95. Record where a title was added from, a list or a review](#95-record-where-a-title-was-added-from-a-list-or-a-review)
+- [96. Show Wrapped as swipeable story cards, each shareable as an image](#96-show-wrapped-as-swipeable-story-cards-each-shareable-as-an-image)
+- [97. Add premium Wrapped extras: card themes and past years](#97-add-premium-wrapped-extras-card-themes-and-past-years)
 
 ## Adding an item
 
@@ -768,7 +775,7 @@ them.
 
 ## 81. Decide whether the desktop app gets the hidden mode
 
-**[Blocking for 1.0]** · Area: Desktop
+**[Blocking for 1.0]** · Area: Desktop · **Owner decision (2026-12-23): no hidden mode;** record the exception.
 
 **Why:** the owner's app-wide standard (global memory `feedback_hidden_mode.md`) gives every desktop app that works in
 the background a tray icon, a hide button, close to tray, start at logon, `--minimized` and a single instance. Renar's
@@ -894,7 +901,7 @@ Area: Tooling
 
 ## 84. Decide whether the theme follows the account to other devices
 
-Area: Themes
+Area: Themes · **Owner decision (2026-12-23): option A,** the theme follows the account.
 
 **Why:** the server keeps each account's theme (`theme` in renar-backend's `models.py` ~306, answered by `/auth/me`),
 and the theme picker saves every pick there (`views/profile/profile_view.py` ~381, `update_profile(theme=...)`). But the
@@ -1102,3 +1109,363 @@ can't be avoided, the app says ahead of time what the user will see.
 - [x] The cause is written down, with the rule from Google's pages it matches (design decisions, 2026-12-22).
 - [ ] The appeal text is ready and the owner has sent it (date written down).
 - [ ] On a real phone with Play Protect on, N → N+1 installs without the block, or the advance warning shows first.
+
+## 91. Show a badge shelf on profiles, with a badge detail view
+
+**[Blocking for 1.0]** · Area: Badges (frontend half of renar-backend TODO 95, 96, 97, 100)
+
+**Why:** Renar has no badges. `views/profile/profile_view.py` (`profile_view()`) and `views/profile/user_profile_view.py` (`user_profile_view()`) show a header, stats and rows, nothing earned. `branding/__init__.py` has only the verified and premium marks (`badge_icon()`, `premium_icon()`), which are status marks, not achievements. The backend computes the badges and the daily streak; this item shows them. Backlog B9 asked for this shelf.
+
+**Goal:** the signed-in user's own profile and every profile the viewer may see show a badge shelf, the daily streak, and a detail view per earned badge that says when and why it was earned.
+
+### Behaviour
+- Shelf: a section "Badges" below the profile header. One tile per earned badge: artwork, name, and a tier ring (bronze, silver, gold); badges without tiers have no ring. Per-title badges (On air, Binge, Faithful, Finale, Premiere night) show the title's name under the tile. Tiles wrap with `ft.Row(wrap=True)` and no `expand` child (memory: Flet wrap + expand grey box).
+- Book-and-adaptation badges, three of them, each a count of such pairs: **The Book Was Better** (the book finished before its adaptation was watched, and graded higher), its twin **Actually, the Movie Was Better** (the same order, adaptation graded higher), and **Why Not Both?** (same order, equal grades). A pair with a missing grade earns none of the three; the server decides, the shelf shows what it returns.
+- Artwork of the three is an original drawing that refers to the meme, never a copied meme image. The Book Was Better: a smug open book wearing a small crown, side-eyeing a film clapperboard. Actually, the Movie Was Better: the same drawing flipped, the clapperboard wears the crown and the book side-eyes. Why Not Both?: the book and the clapperboard share one crown. Each is drawn as an SVG and checked at the 20 px tile size and at the 64 px detail size before it is embedded.
+- Names are translated in every locale and keep the joke, not a literal rendering: GL, PT, ES and EO each get their own wording (the Galician name is written by a Galician speaker, the meme's pun is kept, and the English text is the key). The reason sentence for each names the book, the adaptation and the two grades.
+- Empty shelf: the section stays and reads "No badges yet".
+- Daily streak line above the tiles: "Daily streak: {current} days · longest {longest}". Current 0 reads "Daily streak: 0 days · longest {longest}". Plurals use the keys "{n} day" and "{n} days" in every locale.
+- The streak is a forever count. Milestones at 7, 30, 100, 365 days, then every full year (730, 1095, …) each show as their own tile, "Daily streak: {days} days". The shelf lists every earned milestone; there is no cap, because a new milestone comes at most once a year.
+- One missed day resets the current count to 0; the longest count stays. An earned milestone stays on the shelf after the streak breaks.
+- Tapping a tile opens `/badge` (new view `views/profile/badge_detail_view.py`) with `page.session.store.set("badge_ctx", {"badge": key, "user_id": uid, "back": <the profile route>})`, the same pattern as `title_ctx` (`views/home/home_view.py` line 643).
+- Detail view: artwork large, name, tier name, "Earned {date}" (`format_moment_day` in `media_labels.py`, as `premium_view.py` uses it), and the reason sentence. The app builds the sentence from structured facts the server sends (`kind`, `count`, `title`), in the reader's language: "17 episodes within a day of airing", "{count} days in a row", "Finished a {count}-episode show: {title}", "Finished {book} before {adaptation}, and graded the book {book_grade} to {film_grade}". Server English text is never shown as the reason.
+- Visibility is the server's. Each profile's shelf is what the server returns to this viewer. A blocked or suspended profile shows no shelf (`_suspended_notice` in `user_profile_view.py` covers the suspended case). The app does not decide who sees what (design decisions: "Premium flair renders from server-derived fields, never client logic").
+- The shelf loads off the UI thread (`page.run_thread`, with `loading_row(page)` while it loads). A failed load shows `failure_with_retry` (`views/load_failure.py`) inside the shelf only; the rest of the profile still paints.
+- Badge artwork is the same on light and dark (design decisions: "Badges are custom SVG artwork… same on every theme").
+
+### Out of scope
+- Earning cards and notifications (item 92); the showcase order, the progress view and the premium prompt (item 93).
+- Computing badges and streaks (renar-backend).
+
+### Implementation
+1. `src/renar_frontend/api_client.py`: `my_badges()` (GET `/badges/mine`, the viewer's own badges and streak) and `user_badges(user_id)` (GET `/users/{user_id}/badges`, the public shelf of another user). Add both to `tests/snapshots/api_client_public_methods.json`.
+2. `src/renar_frontend/badges.py` (new): `BADGE_KINDS` (kind → artwork key and name translation key), `reason_text(badge, translate)` building the sentence from facts, `tier_label(tier, translate)`, `streak_line(current, longest, translate)`. Every function under 40 lines.
+3. `src/renar_frontend/branding/badge_art.py` (new): embeds one SVG per badge kind as base64 at import, the way `premium_icon()` in `branding/__init__.py` embeds the premium crown. Three of the SVGs are the book-and-adaptation drawings from the Behaviour section (The Book Was Better, Actually the Movie Was Better, Why Not Both?); the mirrored twin is one drawing flipped in the SVG, not a second file drawn by hand. A missing file falls back to a Material icon and logs a warning, as the premium badge does.
+4. `src/renar_frontend/views/profile/badge_shelf.py` (new): `badge_shelf(page, api, badges, streak)` returns the section; both profile screens use it.
+5. `src/renar_frontend/views/profile/profile_view.py` `profile_view()` (its `fill()` and `load()`): place the shelf under the header, filled from the same `load()` call.
+6. `src/renar_frontend/views/profile/user_profile_view.py` `user_profile_view()`: the same shelf in its `load()`, after the suspended check.
+7. `src/renar_frontend/views/profile/badge_detail_view.py` (new): `badge_detail_view(page, api)`, reads `badge_ctx`.
+8. `src/renar_frontend/main.py` `_settings_routes()`: add `/badge` as a lazy import, beside `/profile/blocked`.
+9. `src/renar_frontend/i18n/translations.py`: the keys "Badges", "No badges yet", "Earned {date}", "Daily streak: {current} days · longest {longest}", "Daily streak: 0 days · longest {longest}", "{n} day", "{n} days", each badge name and each reason sentence, and the tier names. Write the Galician (GL) row first, then PT, ES and EO; EN is the key itself.
+10. Regenerate the locale size snapshot: `UPDATE_SNAPSHOTS=1 uv run --extra desktop pytest -q -p no:cacheprovider tests/test_snapshot.py -k locale_table_sizes`.
+11. `ruff format` and `ruff check` by hand on every edited Python file; `metadata -c` on the new files, `metadata -m` on the edited ones.
+
+### Tests
+- `tests/test_badges.py` (new): the reason sentence for every kind in GL and EN; an unknown kind shows the server's name, never a blank; the streak line for 0, 1, 7 and 730 days; a streak of 0 with a longest of 730 keeps the longest.
+- `tests/test_badge_shelf.py` (new): no badges shows "No badges yet"; a hidden profile shows no shelf; a failed load shows the retry inside the shelf and the header still paints; a tile tap sets `badge_ctx` with the right back route; the load runs through `run_thread`, not on the UI thread (mock `run_thread`).
+- `tests/test_profile_view.py` and `tests/test_user_profile_view.py` (existing): the shelf appears on the own and on another profile; existing rows keep their positions (the UI tests click by pixel).
+- `tests/test_api_client_endpoints.py` (existing): the two new calls use the expected paths.
+- `tests/test_i18n.py` (existing locale-completeness test) and `tests/test_snapshot.py -k locale_table_sizes`: every new key in GL, PT, ES and EO.
+- `tests/integration/test_visual_account.py` (web, Playwright): own profile with one badge per tier and one milestone, light and dark; baselines `profile_badges_light` and `profile_badges_dark` through `visual_baseline.compare_to_baseline`, reviewed for private data.
+- `tests/integration/test_e2e_profile.py` (live backend): a seeded account's badge appears on its own profile; another user's profile shows that user's shelf.
+- `tests/test_code_limits.py` (existing): every new file and function is within the limits.
+
+### Docs
+- `docs/design-decisions.md`, Rendering section next to "Badges are custom SVG artwork": the shelf is server-filtered, and reason sentences are built from facts, not server text. Changelog: "Added: a badge shelf on your profile and on the profiles you can see, with each badge's date, reason and your daily streak."
+- `README.md` Features: one line on badges and the daily streak.
+
+### Done when
+- [ ] Own and another user's profile show the shelf in light and dark; the baselines are reviewed for private data.
+- [ ] Streak line is right for 0, 1, 7 and 730 days, and an earned milestone stays after a reset.
+- [ ] Every badge kind has a reason sentence in GL, PT, ES, EO and EN; the locale tests pass.
+- [ ] The three book-and-adaptation badges draw as original artwork (no copied meme image), readable at 20 px and 64 px, and the twin is the flipped drawing; names keep the joke in every locale.
+- [ ] Ruff, the limits test and the full suite pass.
+
+## 92. Celebrate earned badges with a full-screen card, or a notification for bronze
+
+**[Blocking for 1.0]** · Area: Badges (frontend half of renar-backend TODO 95)
+
+**Why:** a badge earned on the server only appears on the profile (item 91), and the user may never notice it. The owner wants one moment for each earned badge that matters: silver and gold tiers, every once-only badge, and every daily-streak milestone (7, 30, 100, 365, then each full year: 730, 1095, …). Bronze tiers only get a line in the notifications list. Server notification text is English in a fixed shape, and the app translates it by shape (`views/social/notification_text.py`: `NEW_EPISODE`, `notification_title()`, `notification_body()`).
+
+**Goal:** a short full-screen card opens for each qualifying badge, on the next signed-in screen the user sees. Bronze shows as a notification line.
+
+### Behaviour
+- Qualifying for a card: a silver or gold tier, a badge with no tiers (once-only), and a daily-streak milestone at any tier. Bronze tiers never open a card.
+- Card: a full-screen view at `/badge-earned` (new `views/profile/badge_card_view.py`). Artwork large, name, tier, the reason sentence from item 91. Two full-width buttons at the bottom: "View badge" (opens `/badge`) and "Close" (the primary action; returns to where the user was). Both are greyed out while the mark request runs.
+- Queue: cards show in the order earned, one after another; closing one shows the next. No cap, so a backlog of earned badges is shown one by one.
+- Delivery: the app listens for the SSE event `badge_earned` (`events_stream.py`). On that event, and once at sign-in and at each cold start, it reads `GET /badges/unseen`, queues the qualifying ones, and shows them when the user is on a signed-in screen. A badge earned while the app was closed still shows on the next start.
+- Backfill: badges the backend awards at launch (design: "Backfill at launch") arrive already marked seen. The first start after this update shows no cards for them; they appear on the shelf only.
+- Once: each card is marked seen by `POST /badges/seen` with its badge id when it closes. A failed mark is logged, and the card is not shown again in this session; it is offered again on the next start until the mark succeeds.
+- Cards never open over the sign-in or confirmation screens: the queue waits until the route is a signed-in screen.
+- Notification: the server sends kind `badge_earned` for bronze tiers, with an English title "Badge earned: {name}". `notification_text.py` gets `BADGE_EARNED = "badge_earned"` and a `_BADGE` pattern that translates that shape; an unknown shape is shown as it came. Tapping the notification opens `/badge` (item 91).
+- Light and dark: the card uses the theme background of the current look (`branding/themes.py`); the badge artwork is the same on both.
+
+### Out of scope
+- Computing badges (renar-backend TODO 95); the shelf (item 91); the premium showcase (item 93).
+
+### Implementation
+1. `src/renar_frontend/events_stream.py`: handle the SSE event `badge_earned` and hand it to the UI loop through `flet_thread_safety` (the existing routing for session writes).
+2. `src/renar_frontend/main.py` `_EVENT_ROUTES` (the map at lines 169–188): add `badge_earned` with the profile route, so an open profile reloads its shelf.
+3. `src/renar_frontend/badge_queue.py` (new): `BadgeQueue` with `offer(badges)` (keeps only the qualifying ones), `next()` and `mark_seen(ids)`. No Flet import, so it is unit-tested alone. Every function under 40 lines.
+4. `src/renar_frontend/api_client.py`: `unseen_badges()` (GET `/badges/unseen`) and `mark_badges_seen(badge_ids)` (POST `/badges/seen`); add both to the public-methods snapshot.
+5. `src/renar_frontend/views/profile/badge_card_view.py` (new): `badge_card_view(page, api)` for `/badge-earned`, using `badges.py` from item 91.
+6. `src/renar_frontend/main.py` `_settings_routes()`: `/badge-earned`, lazy import.
+7. `src/renar_frontend/views/social/notification_text.py`: `BADGE_EARNED`, `_BADGE`, translated in `notification_title()` and `notification_body()`.
+8. `src/renar_frontend/views/social/notifications_view.py` `notifications_view()`: a tap on a `badge_earned` line opens `/badge` with `badge_ctx`.
+9. `src/renar_frontend/i18n/translations.py`: "You earned a badge", "View badge", "Close", "Badge earned: {name}", "Bronze", "Silver", "Gold" (only those not already present; check first), in GL, PT, ES and EO.
+10. `ruff format`, `ruff check`, `metadata -c` on new files, `metadata -m` on edits.
+
+### Tests
+- `tests/test_badge_queue.py` (new): silver, gold, once-only and milestone badges are queued in the order earned; bronze is never queued; badges already marked seen (backfill) are never queued; a failed mark is logged and the badge is offered again on the next start.
+- `tests/test_badge_card_view.py` (new): name, tier and reason on the card; "View badge" opens `/badge`; "Close" marks the badge seen and shows the next card; both buttons are disabled while the mark runs; no card is shown on a sign-in route.
+- `tests/test_notification_text.py` (existing): the bronze shape translates in every locale; an unknown shape passes through unchanged.
+- `tests/test_events_stream.py` (existing): a `badge_earned` event causes exactly one `unseen_badges()` call.
+- `tests/integration/test_e2e_notifications.py` (live backend): a bronze badge appears as a translated notification line.
+- `tests/integration/test_visual_account.py` (web): the card in light and dark, baselines `badge_card_light` and `badge_card_dark`.
+- Android, by hand on the shared emulator with `ANDROID_SERIAL` pinned: a silver badge earned on the dev backend opens the card at the next foreground; Close, then a restart, shows no repeat.
+
+### Docs
+- `docs/design-decisions.md`: which tiers open a card, why backfill arrives seen, and the queue order. Changelog: "Added: a full-screen card when you earn a silver or gold badge, and a notification for bronze."
+
+### Done when
+- [ ] Silver, gold, once-only and streak milestones each open one card; bronze opens none and shows a notification. Checked on the dev backend.
+- [ ] No card on the first start after the update for badges already earned.
+- [ ] The card and notification text is complete in GL, PT, ES, EO and EN; both looks are checked.
+- [ ] Ruff, the limits test and the full suite pass.
+
+## 93. Add the premium badge showcase and tier progress, with a premium prompt
+
+**[Blocking for 1.0]** · Area: Badges (frontend half of renar-backend TODO 96)
+
+**Why:** the owner's premium extras for badges: choose which badges come first on the profile, and see how close every next tier is. Free users see the badges (item 91) but not how to get the next one.
+
+**Goal:** premium users reorder their badges and see progress toward every next tier, including the next daily-streak milestone. Free users see the same screens dimmed, with a clear premium line.
+
+### Behaviour
+- Showcase at `/profile/showcase` (new `views/profile/badge_showcase_view.py`), reached from the Badges row of Profile. It lists every earned badge in its saved order. "Move up" and "Move down" (existing keys, as the list screen uses them in `views/library/lists_view.py`) reorder; each move saves at once, with no Save button. The first row's "Move up" and the last row's "Move down" are greyed out.
+- A failed save puts the order back and shows the error through `make_notifier` (`views/ui.py`). A second move while a save runs is ignored (latest click wins).
+- The profile shelf (item 91) shows badges in the saved order. The server returns the order it wants shown, including the default order once premium has lapsed; the app renders what it gets.
+- Progress at `/badges` (new `views/profile/badges_view.py`), opened from the Badges row. Every badge kind is listed, earned or not. Each row: name, current tier, a `ft.ProgressBar` fraction, and the text "{n} more to {tier}" (for example "13 more to silver"). Streak milestones read "{n} days to the {days}-day badge", and after a reset the count returns from 0 toward the next milestone.
+- Free users: the showcase and the progress numbers are shown dimmed (opacity 0.4) and do not respond to taps. A line, "Premium shows your badge order and how close you are to the next one.", with `locked_premium_icon()` (`branding/__init__.py`), opens `/premium` when tapped. No dialog (inline-first rule). The server answers 403 on the write and on the progress call; the app mirrors that.
+- A premium account whose premium lapses sees the locked state; its saved order stays stored.
+- Both screens load off the UI thread with `loading_row(page)`. A failed load shows `failure_with_retry`.
+- Light and dark: dimmed controls keep their contrast rule (design: "Text colours reach 4.5:1 in every theme").
+
+### Out of scope
+- The card and notification (item 92); the Wrapped extras (item 97).
+
+### Implementation
+1. `src/renar_frontend/api_params.py`: a `BadgeShowcase` dataclass with `badge_ids: tuple[str, ...]` and `to_payload()`, beside `PremiumStyle`.
+2. `src/renar_frontend/api_client.py`: `badge_catalog()` (GET `/badges/catalog`, every kind with its tiers), `badge_progress()` (GET `/badges/progress`, premium only: how close every next tier is; 403 for a free account) and `set_badge_showcase(showcase: BadgeShowcase)` (PUT `/badges/showcase`, premium only). Add all three to the snapshot.
+3. `src/renar_frontend/views/profile/badge_progress.py` (new): `progress_fraction(badge)` (0 to 1, 1 at the top tier) and `progress_text(badge, translate)`.
+4. `src/renar_frontend/views/profile/badges_view.py` (new): `badges_view(page, api)`, route `/badges`.
+5. `src/renar_frontend/views/profile/badge_showcase_view.py` (new): `badge_showcase_view(page, api)`, route `/profile/showcase`; each move makes one request through `views/single_action.py` (`SingleAction`).
+6. `src/renar_frontend/views/profile/profile_view.py`: a "Badges" row in the Profile list, icon `ft.Icons.MILITARY_TECH_OUTLINED` (not used by another Profile row, checked).
+7. `src/renar_frontend/main.py` `_settings_routes()`: `/badges` and `/profile/showcase`, lazy imports.
+8. `src/renar_frontend/i18n/translations.py`: "Badges", "All badges", "Your badge showcase", "{n} more to {tier}", "{n} days to the {days}-day badge", "Premium shows your badge order and how close you are to the next one.", in GL, PT, ES and EO.
+9. Regenerate the locale size snapshot as in item 91; `ruff format`, `ruff check`, `metadata` as in item 91.
+
+### Tests
+- `tests/test_badge_progress.py` (new): fraction 0 at the start and 1 at the top tier; "13 more to silver"; "1 more to the 7-day badge" at 6 days; the reset case returns to 0.
+- `tests/test_badge_showcase_view.py` (new): first row's "Move up" is disabled and last row's "Move down" is disabled; one move sends one `set_badge_showcase`; a failed save restores the order and shows the error; a free user's taps send no request; a 403 is handled, not raised.
+- `tests/test_badges_view.py` (new): earned and unearned rows; a free account sees the lock line and no progress numbers.
+- `tests/test_api_client_endpoints.py` (existing): the two new calls use the expected methods and paths.
+- `tests/integration/test_e2e_premium.py` (live): a premium account reorders and the profile shelf follows; a free account gets the lock line and the server's 403 is shown as the premium line, not an error.
+- `tests/integration/test_visual_account.py` (web): `/badges` and `/profile/showcase` for a premium and a free account, light and dark; baselines reviewed.
+
+### Docs
+- `docs/design-decisions.md`, "Premium gates in the UI are visible but locked": the badge screens follow it. Changelog: "Added (Premium): choose the order of your badges, and see how close you are to each next badge."
+
+### Done when
+- [ ] A premium account's new order shows on its profile after one move; a free account sees the dimmed screens and the premium line.
+- [ ] Progress is right for a tier, a milestone and after a streak reset.
+- [ ] Locale completeness and the suite pass; both looks are checked.
+- [ ] Ruff, the limits test and the full suite pass.
+
+## 94. Save another user's list, with a saved-lists section
+
+**[Blocking for 1.0]** · Area: Social lists (frontend half of renar-backend TODO 98)
+
+**Why:** `views/library/lists_view.py` shows only the signed-in user's lists (`api.all_lists()`, `api.get_list(list_id)`). A user cannot see another user's list or keep one, which the list badge in the owner's social set depends on.
+
+**Goal:** a user opens another user's public list from that user's profile, saves it with one button, and finds the saved lists under "Saved lists" on their own Lists screen.
+
+**Decision made here:** "save" and "follow" are one action. One button "Save list" follows the list: the saved copy stays in step with the owner's list. A second follow button would duplicate the user follow button (`make_follow_button` in `views/ui.py`).
+
+### Behaviour
+- The other user's profile (`views/profile/user_profile_view.py`) gets a "Lists" section after the library entry, listing their public lists (name, number of titles). Tapping a list opens `list_detail_view` read-only.
+- Read-only: no remove, no reorder, no rename. Title rows open the title page as they do today.
+- "Save list" is in the list screen's AppBar actions. When saved, the button reads "Saved" and shows the filled bookmark icon. Each tap makes one request (`views/single_action.py`); the button is greyed out while the request runs.
+- Own lists have no "Save list" button.
+- "Saved lists" section on `lists_view()`, below the own lists: each row shows the list name, the owner's name and the number of titles. Tapping opens the read-only detail. An "Unsave" icon removes it at once, with no dialog.
+- If the owner made the list private or deleted it, its row reads "No longer available" (greyed) and its "Unsave" still works. The detail shows the existing notice.
+- Blocked users' lists do not appear; the server decides (the profile is hidden for blocked users).
+- The saved list loads in the same `load()` as the own lists, on `page.run_thread`; a failure shows `failure_with_retry`, and the own lists still show.
+
+### Out of scope
+- Following users (already exists) and the list badge (renar-backend).
+
+### Implementation
+1. `src/renar_frontend/api_client.py`: `public_lists(user_id)` (GET `/users/{user_id}/lists`), `save_list(list_id)` and `unsave_list(list_id)` (PUT and DELETE `/lists/{list_id}/save`), `saved_lists()` (GET `/lists/saved`). Add them to the snapshot.
+2. `src/renar_frontend/views/library/saved_lists.py` (new): `saved_rows(page, api, saved, on_change)` builds the section rows, so `lists_view.py` stays under 500 lines.
+3. `src/renar_frontend/views/library/lists_view.py` `lists_view()` and `list_detail_view()`: the saved section; read-only mode when the payload's `is_mine` is false; the "Save list" button.
+4. `src/renar_frontend/views/profile/user_lists_section.py` (new): the "Lists" section for `user_profile_view()`.
+5. `src/renar_frontend/views/profile/user_profile_view.py` `user_profile_view()`: place the section in its `load()`.
+6. `src/renar_frontend/i18n/translations.py`: "Lists", "Saved lists", "Save list", "Saved", "Unsave", "No longer available", "{n} titles", in GL, PT, ES and EO.
+7. Locale size snapshot, `ruff`, `metadata` as in item 91.
+
+### Tests
+- `tests/test_lists_view.py` (existing, extended): the saved section shows saved lists; "Unsave" removes the row at once; an unavailable list is greyed and can be unsaved.
+- `tests/test_saved_lists.py` (new): one tap sends one save; the button is disabled in flight; a failed save restores the button and logs the error; an own list has no "Save list" button; a read-only detail has no remove, rename or reorder control.
+- `tests/test_user_profile_view.py` (existing): the Lists section shows only public lists and is absent for a blocked user.
+- `tests/test_api_client_endpoints.py` (existing): the four calls.
+- `tests/integration/test_e2e_social.py` (live): user A saves user B's list, it shows under A's Saved lists; B deletes it and A sees "No longer available".
+- `tests/integration/test_visual_account.py` (web): the Saved lists section and a read-only list, light and dark.
+
+### Docs
+- `docs/design-decisions.md`: save equals follow for lists, and why. Changelog: "Added: save another user's public list and find it under Saved lists."
+
+### Done when
+- [ ] A saved list stays in step with its owner's changes; a deleted one reads "No longer available" and can be removed.
+- [ ] The button is greyed out in flight; no tap sends a second request.
+- [ ] Locale completeness and the suite pass; both looks are checked.
+- [ ] Ruff, the limits test and the full suite pass.
+
+## 95. Record where a title was added from, a list or a review
+
+**[Blocking for 1.0]** · Area: Social (frontend half of renar-backend TODO 99)
+
+**Why:** Renar doesn't know whether a title was added because of a list or a review. The Tastemaker social badge (in the owner's badge set) needs that: people who add titles after seeing them in someone's review or list. Every add path calls `api.create_media(payload)` with no source: `views/home/explore_view.py` (`add_item`), `views/title/title_view.py` (the add handler that builds `payload`), `views/title/book_section.py` (`book_add_payload`) and `views/home/isbn_entry.py`. A title page learns its context from `page.session.store` `title_ctx` (set in `views/home/explore_view.py` line 270, for example), which says nothing about where the user came from.
+
+**Goal:** an add made on a title page that was opened from a list row, or from a review, sends where it came from. Every other add sends no source.
+
+### Behaviour
+- Opened from a list: a tap on a title row in `list_detail_view` (`views/library/lists_view.py`) stores `title_ctx` with `"source": {"kind": "list", "id": <list id>}`.
+- Opened from a review: a review shown outside its own title page sets `title_ctx` with `"source": {"kind": "review", "id": <review id>}`. The review surfaces outside a title page are the activity feed (`views/social/social_view.py`). Step 1 of Implementation checks whether the feed shows reviews of other titles; if it does not, no review source exists yet and only the list source ships, and the design-decisions entry says so.
+- The title page reads the source once when it is built, and sends it with the add. Another visit to the same title page with a fresh context has no source unless that context carries one.
+- Adds from Explore, Books search, ISBN entry, Home and the library send no source (the field is absent; the server stores none).
+- The source is recorded at the add. Once a title is in the library, the source is not changed, and a second add of the same title keeps the first one (server rule).
+- The app works against a backend without item 99: the server ignores the field.
+
+### Out of scope
+- The Tastemaker badge itself (renar-backend); a source for adds from the library's own lists.
+
+### Implementation
+1. `src/renar_frontend/views/social/social_view.py`: check the feed's review tiles; record the answer in `docs/design-decisions.md`.
+2. `src/renar_frontend/views/library/lists_view.py` `list_detail_view()`: the title row tap stores `title_ctx` with the list source.
+3. `src/renar_frontend/api_params.py`: `AddSource` dataclass (`kind: str`, `id: int`) with `to_payload()` returning `{"kind", "id"}`.
+4. `src/renar_frontend/views/title/title_view.py` (the `add` handler's `payload` dict, near line 1880): read `source` from `title_ctx` when the page is built; add it to the payload as `"added_from"` (the field `POST /media` takes, renar-backend TODO 99) when present.
+5. `src/renar_frontend/views/title/title_route.py` only if the context read needs a helper; keep it under 500 lines.
+6. `src/renar_frontend/views/social/social_view.py` feed row, only if step 1 finds reviews: the review tile stores `title_ctx` with the review source.
+7. No change to `explore_view.py`, `book_section.py` or `isbn_entry.py`: they send no source, and the test below proves it.
+
+### Tests
+- `tests/test_title_view.py` (existing): an add from a list-opened title sends `added_from` = `{"kind": "list", "id": <id>}`; the same title opened from Explore sends no `added_from` key; a later visit with no context sends none.
+- `tests/test_lists_view.py` (existing): a title row tap stores `title_ctx` with the list source.
+- `tests/test_add_source.py` (new): `AddSource.to_payload()`; the field is absent when there is no source; a source with an unknown kind is refused before the request.
+- `tests/integration/test_api_live.py` (live backend): `create_media` with a source stores it; a second add keeps the first source.
+
+### Docs
+- `docs/design-decisions.md`: the source rules and the feed answer. Changelog: "Added: titles you add from a list remember that list."
+
+### Done when
+- [ ] An add from a list-opened title sends its source; adds from other places send none; checked against the dev backend.
+- [ ] The feed answer is written down, and the review source ships or is recorded as not yet possible.
+- [ ] Ruff, the limits test and the full suite pass.
+
+## 96. Show Wrapped as swipeable story cards, each shareable as an image
+
+**[Blocking for 1.0]** · Area: Wrapped (frontend half of renar-backend TODO 101)
+
+**Why:** Renar has no yearly recap. The owner wants TV Time's Wrapped: the year in numbers, shown as cards. The backend builds a stored result per user per year; the app shows it and lets each card be shared as an image.
+
+**Goal:** a Wrapped entry on Stats, with the December preview (January to November) and the full year from 1 January. The cards swipe full-screen, and each card can be shared as an image that carries no other user's name.
+
+**Dates (decided):** the first Wrapped is for 2027. Its preview opens on 1 December 2027 and covers January to November 2027; the full year opens on 1 January 2028. The entry on Stats shows from 1 December until the next preview.
+
+### Behaviour
+- Stats overview (`views/stats/stats_view.py`, `stats_view()`): a card above the first `nav_link_row` titled "Your {year} Wrapped". Its subtitle is "Preview: January to November" in December and "Full year" from 1 January. Hidden before the first Wrapped exists.
+- The year is the viewer's local year (the device clock, `api.client_utc_offset()`). On web the clock is the server's until backlog B68 (browser offset) is done, so a web visitor may see the year on the server's clock; this is stated in the release notes.
+- Data: `GET /wrapped/{year}` (renar-backend TODO 101), on `page.run_thread`, with `loading_row(page)` while it loads and `failure_with_retry` on failure.
+- Cards, in order: (1) year and total minutes watched; (2) episodes, films and books; (3) busiest month; (4) busiest weekday and hour; (5) top five shows and films by minutes; (6) top genres (names as the server sends them; translation is TODO 87); (7) top actors by minutes of their titles; (8) longest binge and longest streak of days; (9) first and last watch of the year; (10) platforms as percentages and screens (phone, TV, cinema); (11) ratings: the average, the highest-rated new show, and against the community's; (12) new, finished and dropped shows; (13) badges earned in the year; (14) rank as "Top {p}%" only, no names.
+- A year with nothing watched shows one card: "Nothing watched in {year} yet".
+- Swipe: a horizontal drag (`ft.GestureDetector` `on_horizontal_drag_end`) moves forward or back, using the same velocity threshold as `on_swipe_end` in `views/title/episode_nav.py`. A tap in the right or left third moves forward or back (mouse and web). The first card has no back, the last no forward. A dot row shows position, "{n} of {total}".
+- Full screen: route `/wrapped`, a back button (`back_button` in `views/ui.py`), and the safe area kept clear of the system bars.
+- Share: each card has a "Share" button. It renders a PNG (`share_wrapped.py`, new, with the PIL helpers in `share_canvas.py`) and hands it to the share sheet through a new `share_wrapped_card(page, card)` in `share.py`, beside `share_title_card`. The file is written with `share_files._new_card_path("wrapped")`.
+- No other user's name on any image: the builder takes only the card's data, which the server sends without user fields for other people, and it never receives a username. Rank is the number only.
+- Light and dark: the full-screen view follows the app's look; the share image uses its own colours (item 97 adds the choice; this item ships the default).
+
+### Out of scope
+- Card themes and past years (item 97); translated genre names (TODO 87).
+
+### Implementation
+1. `src/renar_frontend/api_client.py`: `wrapped(year)` (GET `/wrapped/{year}`). Add it to the snapshot.
+2. `src/renar_frontend/views/stats/wrapped_entry.py` (new): `wrapped_entry(page, api, today)` returns the Stats card, hidden before 1 December of the first Wrapped year.
+3. `src/renar_frontend/views/stats/stats_view.py` `stats_view()`: insert the card above the first `nav_link_row`.
+4. `src/renar_frontend/views/stats/wrapped_cards.py` (new): one function per card that returns its title and rows from the payload; each under 40 lines.
+5. `src/renar_frontend/views/stats/wrapped_swipe.py` (new): the swipe and tap handling, with the velocity threshold from `episode_nav.py`.
+6. `src/renar_frontend/views/stats/wrapped_view.py` (new): `wrapped_view(page, api)`, route `/wrapped`, reads `wrapped_ctx` for the year.
+7. `src/renar_frontend/main.py` `_account_routes()`: `/wrapped`, lazy import, beside the Stats routes.
+8. `src/renar_frontend/share_wrapped.py` (new): `build_wrapped_card(card) -> Path` with the PIL helpers from `share_canvas.py`, text from `share_text.py`, colours from `share_palette.py`.
+9. `src/renar_frontend/share.py`: `share_wrapped_card(page, card)` through `_do_share`.
+10. `src/renar_frontend/i18n/translations.py`: "Your {year} Wrapped", "Preview: January to November", "Full year", "Share", "Top {p}%", "Nothing watched in {year} yet", "{n} of {total}", the card titles, in GL, PT, ES and EO.
+11. Locale size snapshot, `ruff`, `metadata` as in item 91.
+
+### Tests
+- `tests/test_wrapped_entry.py` (new): hidden on 30 November; "Preview: January to November" on 1 December; "Full year" on 1 January; the year comes from the local clock.
+- `tests/test_wrapped_swipe.py` (new): a fast left drag moves forward, a fast right drag moves back; a slow drag does nothing; the first card has no back and the last no forward; a tap in the right third moves forward.
+- `tests/test_wrapped_cards.py` (new): each card's text from a fixture payload; the empty-year card; the rank card shows a number and no name.
+- `tests/test_share_wrapped.py` (new): the image size; the builder's list of drawn strings never contains the seeded invented username; the pixel check follows `tests/test_share_card_pixels.py`.
+- `tests/integration/test_e2e_stats.py` (live backend): a seeded year, Stats shows the card, a swipe reaches card 5, and Share writes a PNG.
+- `tests/integration/test_visual_stats.py` (web): the first card and one share image, light and dark; baselines reviewed for private data.
+- Android, by hand on the shared emulator with `ANDROID_SERIAL` pinned: swipe through all cards and share one image.
+
+### Docs
+- `docs/design-decisions.md`, Stats section: the preview and full dates, and that share images carry no user names. README Features: one line. Changelog: "Added: Wrapped, your year in cards, from 1 December (preview) and 1 January (full year)."
+
+### Done when
+- [ ] The entry shows and changes on the right dates; each card swipes and shares; no share image holds a user's name.
+- [ ] The web and Android checks pass in both looks.
+- [ ] Locale completeness and the suite pass.
+- [ ] Ruff, the limits test and the full suite pass.
+
+## 97. Add premium Wrapped extras: card themes and past years
+
+**[Blocking for 1.0]** · Area: Wrapped (frontend half of renar-backend TODO 101)
+
+**Why:** the owner's premium extras for Wrapped: card themes for the share images, and past years' Wrapped. Free users see the latest year only, with the default theme.
+
+**Goal:** premium users pick a card theme for their share images and open any past year's Wrapped. Free users keep the default theme and the latest year; the rest are visible and locked.
+
+### Behaviour
+- Four themes, defined in `share_wrapped.py` as `WRAPPED_THEMES` (a `WrappedTheme` dataclass with `key`, `background`, `text`, `accent`):
+  - Night (free, the default): background `#15171c`, text `#f2efe6`, accent `#d8b25c`.
+  - Paper: background `#f4efe3`, text `#1d1b16`, accent `#8a3b12`.
+  - Tyrian: background from `_TYRIAN_PURPLE` in `share_palette.py`, text `#f2efe6`, accent `#e7c9ff`.
+  - Amber: background `#1a1206`, text `#fff4dc`, accent `#ffb000`.
+- Every theme's text reaches 4.5:1 against its background (design decisions: "Text colours reach 4.5:1 in every theme"); a test computes the ratio.
+- Theme picker: the last card of the Wrapped swipe, "Card style", shows four swatch buttons in a row. The selected swatch has a check. Free users see Night selected and the other three dimmed (opacity 0.4) with a lock; a line, "Premium unlocks the other card styles and past Wrapped years.", with `locked_premium_icon()` opens `/premium` when tapped.
+- Premium: a tap on a swatch applies it at once and saves it to the account (`set_wrapped_theme`). A failed save puts the old swatch back and shows the error through `make_notifier`. Taps while a save runs are ignored.
+- A premium account whose premium lapses gets Night back from the server; the stored choice stays.
+- The theme changes the share images only. The in-app cards follow the app's light or dark look, as in item 96.
+- Past years: the Stats overview gets a "Past Wrapped" card (below "Your {year} Wrapped") that lists every year with a Wrapped, from `GET /wrapped/years` (renar-backend TODO 101). Free: the latest year opens; older years show dimmed with the lock and the premium line. Premium: every year opens `/wrapped` with `wrapped_ctx` `{"year": Y}`.
+- Light and dark for every in-app part of this.
+
+### Out of scope
+- The base Wrapped (item 96); a theme chooser outside Wrapped.
+
+### Implementation
+1. `src/renar_frontend/share_wrapped.py`: `WRAPPED_THEMES` and `WrappedTheme`; `build_wrapped_card(card, theme)` takes the theme from item 96's builder.
+2. `src/renar_frontend/api_client.py`: `wrapped_years()` (GET `/wrapped/years`) and `set_wrapped_theme(theme_key)` (PUT `/wrapped/theme`, premium only). Add them to the snapshot.
+3. `src/renar_frontend/views/stats/wrapped_themes.py` (new): `theme_row(page, api, current, on_pick)`, the four swatches and the locked state.
+4. `src/renar_frontend/views/stats/wrapped_view.py`: the theme row as the last card; reads the year from `wrapped_ctx`.
+5. `src/renar_frontend/views/stats/wrapped_entry.py`: the "Past Wrapped" card with the year rows; locked rows for free users.
+6. `src/renar_frontend/views/stats/stats_view.py` `stats_view()`: insert the "Past Wrapped" card.
+7. `src/renar_frontend/i18n/translations.py`: "Night", "Paper", "Tyrian", "Amber", "Card style", "Past Wrapped", "Premium unlocks the other card styles and past Wrapped years.", in GL, PT, ES and EO.
+8. Locale size snapshot, `ruff`, `metadata` as in item 91.
+
+### Tests
+- `tests/test_wrapped_themes.py` (new): every theme's text contrast is at least 4.5:1; a free account can select only Night; a premium tap saves once; a failed save restores the old swatch and shows the error.
+- `tests/test_wrapped_past_years.py` (new): a free account opens the latest year and the others are locked; a premium account opens every year; `wrapped_ctx` carries the chosen year.
+- `tests/test_share_wrapped.py` (extended): each theme gives a different image and no image holds a username.
+- `tests/integration/test_e2e_premium.py` (live backend): a premium account picks Paper and the next share image uses it; a free account gets the locked line.
+- `tests/integration/test_visual_stats.py` (web): the theme row and the Past Wrapped card, light and dark; one share image per theme, baselines reviewed.
+
+### Docs
+- `docs/design-decisions.md`: the four themes, their contrast values, and which parts are premium. Changelog: "Added (Premium): Wrapped card styles and past years."
+
+### Done when
+- [ ] A premium account's chosen style shows on the next share image; a free account sees Night and the locked themes.
+- [ ] Every theme passes the 4.5:1 check; the past-years rules hold for free and premium.
+- [ ] Locale completeness and the suite pass; both looks are checked.
+- [ ] Ruff, the limits test and the full suite pass.

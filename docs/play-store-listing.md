@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/09/09
-+ Revised: 	2026/12/13 22:23:14.048022
++ Revised: 	2026/12/22 17:38:38.399320
 -->
 
 # Play Store listing draft
@@ -123,6 +123,16 @@ Given the unmoderated user-generated text, expect this to land around a
 **Teen** rating in most regions rather than "Everyone" — that's a Play/IARC
 outcome of the UGC answer, not something to work around by mis-declaring.
 
+**As submitted (2026-12-22):** category "Social o comunicación" → Social.
+Blocking users and reporting users or their content: Yes. Chat moderation:
+No (Renar has no chat). Dating, public nudity, public graphic violence,
+location sharing, digital purchases, friends-only interactions: No.
+Result: ClassInd 12, ESRB Teen, PEGI parental guidance, USK 12, IARC 12+.
+A new questionnaire starts blank in Play Console: copy the answers from the
+previous one (Cuestionarios anteriores → arrow) before changing any.
+The Advertising ID declaration is No: the app asks for no `AD_ID`
+permission and ships no ad SDK; change it if ads ever land.
+
 ## Permissions
 
 The `aab` upload never requests `REQUEST_INSTALL_PACKAGES`: the in-app
@@ -133,3 +143,30 @@ through Play only, so there is nothing to declare for it in Play Console.
 `CAMERA` comes from the barcode extension (`flutter_packages/flet_barcode_scanner/`): it is asked only when the user
 taps "Scan barcode", to read a book's ISBN on the phone. No picture is stored or sent; only the ISBN goes to Renar's
 server. Declare it in the Data safety form as used on the device only.
+
+## Closed test and testers
+
+A personal developer account reaches production only after a closed test
+with at least 12 testers opted in for 14 days in a row. Renar's closed test
+is the track "Prueba cerrada - Alpha" (all countries), testers come from the
+e-mail list "Renar testers", and tester feedback goes to `ran.hash@proton.me`.
+Adding addresses to that list later needs no new review; changing the
+track's tester setup does.
+
+What a tester does:
+
+1. Uses an Android phone signed in to the Play Store with the Gmail address
+   that is on the list.
+2. Opens the opt-in link (Testers tab → "Copiar enlace", shown once the
+   test is approved) while signed in to that account and taps "Become a
+   tester".
+3. Uninstalls any Renar from GitHub or the in-app updater first: Play signs
+   its copy with Google's key, so the two can't update each other, and
+   uninstalling erases that copy's local data.
+4. Installs Renar from Play, signs up in the app as usual, and stays opted
+   in for 14 days. Leaving early restarts that tester's count.
+5. Uses the app and sends feedback: Google asks about tester engagement and
+   feedback when production access is requested.
+
+Sending new changes from "Resumen de publicación" while a review is running
+cancels and restarts that review, so small changes wait until it ends.

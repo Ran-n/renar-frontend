@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 13:31:25.584310
++ Revised: 	2026/12/23 14:07:40.392162
 -->
 
 # Changelog
@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- `docs/play-store-listing.md` records the content rating answers as submitted and what a closed-test tester does
+- `docs/play-store-listing.md` records the content rating answers as submitted, what a closed-test tester does and what Google asks about them
 - Your theme follows your account: one picked on a device shows on your others. A theme you built stays on the device you built it on
 - Importing a Renar export shows the lists, reviews and pictures it brings back, and how many it couldn't (needs the server update). The privacy policy pages say what an import reads
 - The people who test Renar before its release get a sailboat next to their name, "First crew", and a line on their profile that says so (needs the server update). The privacy policy pages explain it

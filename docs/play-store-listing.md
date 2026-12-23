@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/09/09
-+ Revised: 	2026/12/23 13:14:50.728674
++ Revised: 	2026/12/23 13:58:21.605008
 -->
 
 # Play Store listing draft
@@ -152,6 +152,13 @@ is the track "Prueba cerrada - Alpha" (all countries), testers come from the
 e-mail list "Renar testers", and tester feedback goes to `ran.hash@proton.me`.
 Adding addresses to that list later needs no new review; changing the
 track's tester setup does.
+
+Google's rules say "at least 12 testers" and never say whether the developer's
+own account counts (checked 2026-12-23,
+<https://support.google.com/googleplay/android-developer/answer/14151465>), so
+aim for 12 other people. When production access is requested it asks how easy
+testers were to find, how much they used the app, what they said and what
+changed, and it can ask for more testing if they barely used it.
 
 What a tester does:
 

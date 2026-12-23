@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/12/20 17:57:09.195406
+Revised: 2026/12/23 13:04:38.043635
 
 Endpoint-level tests for ApiClient: HTTP method/URL/body, response parsing,
 and ApiError propagation. Complements test_api_client.py which covers the
@@ -612,19 +612,34 @@ class TestStatsRankingMetrics:
 
 
 class TestUpcoming:
-    def test_no_filters_sends_empty_params(self):
+    def test_no_filters_sends_only_the_page(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, [])
         api.upcoming()
         _, kwargs = mock_req.call_args
-        assert kwargs.get("params", {}) == {}
+        assert kwargs["params"] == {"limit": 500}
+
+    def test_a_library_longer_than_a_page_is_read_whole(self, monkeypatch):
+        api = make_client(token="tok")
+        library = [{"item_id": n} for n in range(1100)]
+        asked = []
+
+        def answer(_method, _path, params):
+            asked.append(params)
+            start = params.get("offset", 0)
+            return library[start : start + params["limit"]]
+
+        monkeypatch.setattr(api, "_request", answer)
+        assert api.upcoming(status_filter="watching") == library
+        assert [params.get("offset", 0) for params in asked] == [0, 500, 1000]
+        assert all(params["status_filter"] == "watching" for params in asked)
 
     def test_with_filters_sends_params(self):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, [])
         api.upcoming(status_filter="watching", media_type="tv")
         _, kwargs = mock_req.call_args
-        assert kwargs["params"] == {"status_filter": "watching", "media_type": "tv"}
+        assert kwargs["params"] == {"status_filter": "watching", "media_type": "tv", "limit": 500}
 
 
 class TestUpcomingHistory:
@@ -1158,27 +1173,28 @@ class TestCustomEpisodeStill:
 
 
 class TestPagedListsSendTheOffset:
-    """Comments, notifications, the feed and another user's library are
-    paged by `offset`; the first page leaves it out."""
+    """Comments, notifications, the feed and another user's library name their
+    page size, and their `offset`, which the first page leaves out."""
 
     @pytest.mark.parametrize(
-        ("call", "path"),
+        ("call", "path", "size"),
         [
-            (lambda api, off: api.comments(ThreadRef("movie", 42, "Heat"), offset=off), "/comments"),
-            (lambda api, off: api.notifications(offset=off), "/notifications"),
-            (lambda api, off: api.feed(offset=off), "/feed"),
-            (lambda api, off: api.user_media(3, offset=off), "/users/3/media"),
+            (lambda api, off: api.comments(ThreadRef("movie", 42, "Heat"), offset=off), "/comments", 100),
+            (lambda api, off: api.notifications(offset=off), "/notifications", 50),
+            (lambda api, off: api.feed(offset=off), "/feed", 50),
+            (lambda api, off: api.user_media(3, offset=off), "/users/3/media", 100),
         ],
         ids=["comments", "notifications", "feed", "user_media"],
     )
-    def test_offset_is_sent_and_left_out_for_the_first_page(self, call, path):
+    def test_offset_is_sent_and_left_out_for_the_first_page(self, call, path, size):
         api = make_client(token="tok")
         mock_req, _ = stub(api, 200, [])
         call(api, 100)
         assert mock_req.call_args.args[1] == path
         assert mock_req.call_args.kwargs["params"]["offset"] == 100
         call(api, 0)
-        assert "offset" not in (mock_req.call_args.kwargs.get("params") or {})
+        params = mock_req.call_args.kwargs["params"]
+        assert "offset" not in params and params["limit"] == size
 
 
 class TestComments:

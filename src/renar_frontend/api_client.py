@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.117216
-Revised: 2026/12/23 12:38:54.301532
+Revised: 2026/12/23 13:04:37.939949
 
 HTTP client for the Renar backend API.
 """
@@ -389,19 +389,16 @@ def log_api_failure(log: logging.Logger, msg: str, *args: object) -> None:
 _OWN_ECHO_WINDOW_S = 3.0
 
 
-# Entries per page of the server's other paged lists (renar-backend:
-# THREAD_PAGE_SIZE, NOTIFICATION_PAGE_SIZE, FEED_PAGE_SIZE and
-# USER_MEDIA_PAGE_SIZE in its routers). A page this long may have more after it.
+# Entries per page of the server's paged lists, each sent as `limit` (renar-backend:
+# routers/_paging.py, at most 500), so a page this long may have more after it.
 COMMENT_PAGE_SIZE = 100
 NOTIFICATION_PAGE_SIZE = 50
 FEED_PAGE_SIZE = 50
 USER_MEDIA_PAGE_SIZE = 100
-
-# Entries per page of GET /lists and GET /users/blocked (renar-backend: their `limit`
-# defaults to DEFAULT_LIST_LIMIT in routers/_paging.py, 60). Sent explicitly, so a
-# page this long may have more after it.
 LIST_PAGE_SIZE = 60
 BLOCKED_PAGE_SIZE = 60
+# Upcoming is drawn whole, so it is read in the largest pages: one is enough for nearly every library.
+UPCOMING_PAGE_SIZE = 500
 
 
 def _moment_fields(moment: datetime) -> dict:
@@ -415,6 +412,11 @@ def _moment_fields(moment: datetime) -> dict:
 def _offset_param(offset: int) -> dict:
     """``offset`` for a paged GET, left out for the first page."""
     return {"offset": offset} if offset else {}
+
+
+def _page_params(limit: int, offset: int) -> dict:
+    """What asks for one page of a list."""
+    return {"limit": limit, **_offset_param(offset)}
 
 
 def _all_pages(fetch: Callable[[int], list[dict]], page_size: int) -> list[dict]:
@@ -1051,12 +1053,16 @@ class ApiClient(CatalogApiMixin):
         return self._request("GET", "/diary", params=params)
 
     def upcoming(self, status_filter: str | None = None, media_type: str | None = None) -> list[dict]:
+        """Everything still to air or open in the library, soonest first."""
         params: dict = {}
         if status_filter:
             params["status_filter"] = status_filter
         if media_type:
             params["media_type"] = media_type
-        return self._request("GET", "/upcoming", params=params)
+        return _all_pages(
+            lambda offset: self._request("GET", "/upcoming", params=params | _page_params(UPCOMING_PAGE_SIZE, offset)),
+            UPCOMING_PAGE_SIZE,
+        )
 
     # Size reason: over the limits until BACKLOG B44 splits it.
     def upcoming_history(
@@ -1292,7 +1298,7 @@ class ApiClient(CatalogApiMixin):
 
     def blocked_users(self, limit: int = BLOCKED_PAGE_SIZE, offset: int = 0) -> list[dict]:
         """One page (BLOCKED_PAGE_SIZE) of the users this account blocked, newest block first, from `offset`."""
-        return self._request("GET", "/users/blocked", params={"limit": limit, **_offset_param(offset)})
+        return self._request("GET", "/users/blocked", params=_page_params(limit, offset))
 
     def report_user(self, user_id: int) -> None:
         self._request("POST", f"/users/{user_id}/report")
@@ -1318,11 +1324,11 @@ class ApiClient(CatalogApiMixin):
 
     def user_media(self, user_id: int, offset: int = 0) -> list[dict]:
         """One page (USER_MEDIA_PAGE_SIZE) of another user's library from `offset`."""
-        return self._request("GET", f"/users/{user_id}/media", params=_offset_param(offset))
+        return self._request("GET", f"/users/{user_id}/media", params=_page_params(USER_MEDIA_PAGE_SIZE, offset))
 
     def feed(self, offset: int = 0) -> list[dict]:
         """One page (FEED_PAGE_SIZE) of the activity feed from `offset`, newest first."""
-        return self._request("GET", "/feed", params=_offset_param(offset))
+        return self._request("GET", "/feed", params=_page_params(FEED_PAGE_SIZE, offset))
 
     # ---------- premium ----------
 
@@ -1371,7 +1377,7 @@ class ApiClient(CatalogApiMixin):
         """One page of a thread's comments: COMMENT_PAGE_SIZE top-level ones
         from `offset`, with their replies. `sort` orders the top-level comments
         by posting time: "desc" newest first, "asc" oldest first."""
-        params = {"media_type": thread.media_type, "sort": sort, **_offset_param(offset)}
+        params = {"media_type": thread.media_type, "sort": sort, **_page_params(COMMENT_PAGE_SIZE, offset)}
         if thread.season is not None:
             params["season"] = thread.season
         if thread.episode is not None:
@@ -1421,7 +1427,7 @@ class ApiClient(CatalogApiMixin):
 
     def lists(self, limit: int = LIST_PAGE_SIZE, offset: int = 0) -> list[dict]:
         """One page (LIST_PAGE_SIZE) of the caller's lists, newest first, from `offset`."""
-        return self._request("GET", "/lists", params={"limit": limit, **_offset_param(offset)})
+        return self._request("GET", "/lists", params=_page_params(limit, offset))
 
     def all_lists(self) -> list[dict]:
         """Every list the caller has, for a caller that needs the complete set (the add-to-list picker)."""
@@ -1498,7 +1504,8 @@ class ApiClient(CatalogApiMixin):
 
     def notifications(self, offset: int = 0) -> list[dict]:
         """One page (NOTIFICATION_PAGE_SIZE) of notifications from `offset`, newest first."""
-        return self._request("GET", "/notifications", params={"unread_only": False, **_offset_param(offset)})
+        params = {"unread_only": False, **_page_params(NOTIFICATION_PAGE_SIZE, offset)}
+        return self._request("GET", "/notifications", params=params)
 
     def unread_count(self) -> int:
         return self._request("GET", "/notifications/unread_count")["count"]

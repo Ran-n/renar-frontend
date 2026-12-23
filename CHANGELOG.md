@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 12:39:48.362310
++ Revised: 	2026/12/23 13:04:37.842395
 -->
 
 # Changelog
@@ -16,7 +16,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `docs/play-store-listing.md` records the content rating answers as submitted and what a closed-test tester does
 
 ### Changed
+- Every list says how long a page it wants, and Upcoming is read in pages, as the server now expects (needs the server update)
 - When someone deletes their account, a comment of theirs that others replied to shows as "Deleted comment" and the replies stay, instead of the whole thread disappearing (needs the server update). The Terms and the privacy policy pages say so
+
+### Fixed
+- A fresh checkout on Windows keeps the logo files byte for byte
 
 ### Security
 - Turning on an authenticator in Profile › Security asks for your password first, so someone holding your open session can't lock you out (needs the server update)

@@ -1,0 +1,8 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/23 13:05:24.780730
+#+ Revised: 	2026/12/23 13:05:24.780730
+# ------------------------------------------------------------------------------
+
+# The marks ship byte for byte (tests/test_breren_logo.py): no line-ending change in a Windows checkout.
+src/renar_frontend/assets/*.svg -text

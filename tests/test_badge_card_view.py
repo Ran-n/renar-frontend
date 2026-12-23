@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 16:19:57.786655
-Revised: 2026/12/23 18:36:07.199642
+Revised: 2026/12/23 18:53:45.809641
 
 The full-screen badge card: what it says, closing through the queue, and
 opening the badge in the card's place.
@@ -29,6 +29,7 @@ def _open(*unseen: dict):
     api.unseen_badges.return_value = list(unseen)
     page.badge_queue = BadgeQueue(page, api, open_card=lambda: None, may_show=lambda route: True)
     page.badge_queue.on_screen("/library")
+    page.badge_queue.on_screen(CARD_ROUTE)
     view = badge_card_view(page, api)
     body, buttons = view.controls[0].content.controls
     return page, api, body, buttons.controls
@@ -64,6 +65,13 @@ def test_the_buttons_are_grey_while_the_badge_is_marked():
     page.run_thread = lambda work: None  # still running
     buttons[1].on_click(None)
     assert all(button.disabled for button in buttons)
+
+
+def test_back_while_the_badge_is_marked_goes_nowhere_else():
+    page, api, _body, (_view, close) = _open(_badge(1))
+    api.mark_badges_seen.side_effect = lambda ids: page.badge_queue.on_screen("/library")
+    close.on_click(None)
+    assert page.navigated == []
 
 
 def test_view_badge_takes_the_cards_place():

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 16:19:57.826301
-Revised: 2026/12/23 18:36:06.551415
+Revised: 2026/12/23 18:53:42.981717
 
 The badges whose full-screen card is still to show in this session. Asks the
 server for them after sign-in and when it says one was earned, and opens the
@@ -41,6 +41,7 @@ class BadgeQueue:
         self._asked = False
         self._opened = False  # the card screen was asked for, and nobody has left it yet
         self._on_screen = False  # it is what the user sees
+        self._closing = False  # its badge is being marked seen: leaving meanwhile closes nothing more
 
     @property
     def current(self) -> dict | None:
@@ -52,7 +53,7 @@ class BadgeQueue:
             self._on_screen = True
             return
         if self._on_screen and self._opened:  # left with Back: the badge was seen all the same
-            badge = self._take()
+            badge = None if self._closing else self._take()
             self.leave()
             if badge is not None:
                 self._page.run_thread(self._tell, badge)
@@ -86,9 +87,16 @@ class BadgeQueue:
 
     def finish(self) -> None:
         """The current card was closed: take it off and tell the server. Blocking: call it from a worker thread."""
+        self._closing = True
         badge = self._take()
         if badge is not None:
             self._tell(badge)
+        self._closing = False
+
+    @property
+    def on_card(self) -> bool:
+        """The card screen is what the user sees."""
+        return self._on_screen
 
     def _take(self) -> dict | None:
         return self._queue.pop(0) if self._queue else None

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/12/23 13:40:56.278725
+Revised: 2026/12/23 18:53:47.985610
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
@@ -1796,7 +1796,7 @@ class TestStampLicenses:
         assert launcher_mod._stamp_licenses(stamp_env["build"]) is True
         data = json.loads(stamp_env["stamp"].read_text(encoding="utf-8"))
         assert set(data) == {"app", "python", "flutter"}
-        assert data["app"]["version"] == "2.0"
+        assert data["app"]["version"] == "2.1"
         assert any(notice["name"] == "httpx" and notice["text"] for notice in data["python"])
         assert [notice["name"] for notice in data["flutter"]] == ["alpha"]
 

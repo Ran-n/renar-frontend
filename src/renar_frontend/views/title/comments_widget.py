@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.941965
-Revised: 2026/12/23 12:39:48.602362
+Revised: 2026/12/23 18:53:45.076294
 
 Shared comment thread, used by both the title page and the episode page.
 
@@ -34,6 +34,7 @@ from views.offset_pages import OffsetPages
 from views.single_action import SingleAction
 from views.social.block_action import block_menu_item, confirm_block
 from views.social.report_action import ReportCalls, report_menu_item, toggle_report
+from views.title.comment_drafts import clear_sent, take_up
 from views.title.reactions import ReactionCalls, action_button, build_reaction_pills
 from views.ui import api_error_message, handle_401, loading_row, open_user_profile
 
@@ -103,12 +104,13 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
     # repaint from it directly (see rerender_comments) instead of re-issuing
     # `GET /comments` and rebuilding the whole tree just to flip one flag
     latest_cms: list = []
+    thread = ThreadRef(media_type, title_id, title, season, episode)
+    writing = take_up(page, thread, comment_input)
     # what the reader opened, by comment id: repainting the thread rebuilds
     # every tile, and must not fold a thread or lose a half-typed reply
-    opened: dict = {"drafts": {}, "threads": set()}
+    opened = writing.opened
     single = SingleAction(page, api, lambda msg: notify(msg, error=True))
     sort_state = {"sort": SORT_NEWEST}
-    thread = ThreadRef(media_type, title_id, title, season, episode)
     # the pages after the first, and the order they were loaded in: a reload
     # keeps the later ones only while the first page is unchanged (see keep_first_page)
     paging: dict = {"pages": None, "sort": None}
@@ -432,8 +434,7 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
         sent = comment_input.value or ""
 
         def on_sent():
-            if (comment_input.value or "") == sent:  # text typed while it was sent stays in the box
-                comment_input.value = ""
+            clear_sent(page, writing, sent)
             load_comments()
 
         single.run(lambda: api.post_comment(thread, text), on_sent)

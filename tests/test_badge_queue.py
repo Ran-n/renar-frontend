@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 16:19:57.752131
-Revised: 2026/12/23 18:36:07.275476
+Revised: 2026/12/23 18:53:46.408460
 
 When the card of an earned badge opens: once per badge and session, on a screen
 that takes it, and again on the next start only when marking it seen failed.
@@ -92,6 +92,17 @@ def test_a_closed_card_left_with_back_before_the_screen_changed_takes_nothing_mo
     queue.finish()
     queue.on_screen("/library")
     api.mark_badges_seen.assert_called_once_with([1])
+
+
+def test_back_while_a_closed_card_is_being_marked_keeps_the_next_badge():
+    queue, api, opened = _queue(1, 2)
+    queue.on_screen("/library")
+    queue.on_screen(CARD_ROUTE)
+    api.mark_badges_seen.side_effect = lambda ids: queue.on_screen("/library")
+    queue.finish()
+    assert not queue.on_card
+    api.mark_badges_seen.assert_called_once_with([1])
+    assert (queue.current, opened.call_count) == ({"id": 2}, 2)
 
 
 def test_a_closed_card_is_marked_seen_and_a_failed_mark_is_not_offered_again_now(caplog):

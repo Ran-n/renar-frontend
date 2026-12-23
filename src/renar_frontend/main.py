@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/23 18:36:06.716356
+Revised: 2026/12/23 18:53:43.417939
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -139,6 +139,7 @@ from views.auth.current_account import (
 )
 from views.auth.saved_account import read_saved_account
 from views.nav import ROUTES as TAB_ROUTES
+from views.title.comment_drafts import forget as forget_comment_drafts
 from views.ui import confirm_email_notice, handle_401, make_notifier, navigate_safe, sync_own_settings
 
 # Windows: data a 0.27.x build left under "Your Company" moves to Breren before
@@ -1150,6 +1151,7 @@ async def main(page: ft.Page):  # noqa: C901, PLR0914, PLR0915 until BACKLOG B41
     def end_session():
         events.stop()
         page.badge_queue.reset()
+        forget_comment_drafts(page)
         page.session.store.set(CONTEXT_KEY, {})  # Back must not show the next account this one's badge
         # the next account's settings are nothing to compare with this one's
         _lang_check.update(last=0.0, seen=None)

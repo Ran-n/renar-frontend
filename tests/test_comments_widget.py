@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 20:30:00.000000
-Revised: 2026/12/14 18:41:26.439593
+Revised: 2026/12/23 18:53:47.224790
 
 Unit tests for the own-comment "more" menu in views/title/comments_widget.py
 — covers the rework from a single-item PopupMenuButton into a direct delete
@@ -29,7 +29,7 @@ from tests_support_dialogs import add_dialogs
 
 from api_client import ApiClient, ApiError
 from api_params import ThreadRef
-from views.title import comments_widget
+from views.title import comment_drafts, comments_widget
 from views.title.comments_widget import build_comments, load_comments_sort, save_comments_sort
 
 
@@ -734,6 +734,44 @@ class TestSortToggle:
             asyncio.run(save_comments_sort(api, "asc"))
         assert "could not read the saved comments sort order" in caplog.text
         assert "could not save the comments sort order" in caplog.text
+
+
+class TestABuiltAgainScreenKeepsWhatIsBeingWritten:
+    """Regression: someone else's comment, or a change made on another device, builds the whole screen again."""
+
+    @staticmethod
+    def _build(page, title="Heat", *, api=None):
+        api = api or MagicMock(spec=ApiClient, **{"image_src.return_value": None, "comments.return_value": []})
+        return build_comments(page, api, MagicMock(), "film", None, title), api
+
+    @staticmethod
+    def _box(section):
+        return section.controls[0].controls[0]
+
+    def test_the_half_typed_comment_is_taken_up(self):
+        page = fake_page()
+        self._box(self._build(page)[0]).value = "half a"
+        assert self._box(self._build(page)[0]).value == "half a"
+
+    def test_another_discussion_starts_empty(self):
+        page = fake_page()
+        self._box(self._build(page)[0]).value = "half a"
+        assert not self._box(self._build(page, "Dark")[0]).value
+
+    def test_a_comment_sent_from_the_screen_before_leaves_the_new_box_too(self):
+        page = fake_page()
+        first, api = self._build(page)
+        self._box(first).value = "done"
+        built = []
+        api.post_comment.side_effect = lambda *_a, **_k: built.append(self._build(page, api=api)[0])
+        self._box(first).on_submit(None)
+        assert self._box(built[0]).value == ""
+
+    def test_signing_out_forgets_it(self):
+        page = fake_page()
+        self._box(self._build(page)[0]).value = "half a"
+        comment_drafts.forget(page)
+        assert not self._box(self._build(page)[0]).value
 
 
 class TestARepaintKeepsWhatTheReaderOpened:

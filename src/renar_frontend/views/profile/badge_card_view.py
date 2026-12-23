@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 16:19:57.862402
-Revised: 2026/12/23 18:36:06.797866
+Revised: 2026/12/23 18:53:44.370917
 
 The full-screen card of a badge just earned. Closing it shows the next one, or
 goes back to where the user was. The queue is badge_queue.py.
@@ -78,7 +78,8 @@ class _Card:
 
         def work() -> None:
             self._queue.finish()
-            then(badge)
+            if self._queue.on_card:  # else Back left it meanwhile: there is no screen to go on from
+                then(badge)
 
         self._page.run_thread(work)
 

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/23 18:36:06.285891
++ Revised: 	2026/12/23 18:53:42.279858
 -->
 
 # Changelog
@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Premium given for life reads "Yours for life" instead of "Active until 01 Jan 9999"
 
 ### Fixed
+- A comment or reply being typed is no longer lost when something changes on another device, or someone else comments, and the screen is built again
 - A theme picked while the app was asking the server for your settings is no longer undone for a moment by the older answer
 - The security scan passes again: the call that starts an authenticator no longer has an empty password as its default
 - The build tooling's tests pass without a `.env`

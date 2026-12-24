@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/24 21:11:52.510313
++ Revised: 	2026/12/24 21:29:08.150496
 -->
 
 # Backlog
@@ -1248,18 +1248,20 @@ it on the previous day; the native apps send `X-UTC-Offset` and are right. Found
 Python, and the freezes measured so far came from that layer (`docs/design-decisions.md`, "The UI loop is kept
 responsive, and watched"). A cold start of 0.30.0 takes 3.7 s on the emulator (below).
 **Goal:** a decision backed by numbers: rewrite, or stay on Flet.
-**State:** the test version was timed on 2026-12-24 and passes the rule by a wide margin (below). The rewrite itself
-waits for the owner's decision.
+**State:** the test version was timed on 2026-12-24 and passes the rule by a wide margin (below). The owner approved
+the full rewrite the same day, the app first and then the backend.
 
 ### Notes
-- Not decided. If it is rewritten, the owner wants Rust with Dioxus, not Flutter/Dart.
+- Decided: Rust with Dioxus, not Flutter/Dart. The web version and new features (TODO 93 to 98) come after the switch;
+  until then this app gets fixes only.
 - The owner approved the test version on 2026-12-24: sign-in, Library and one title page, on the local branch
-  `rust-slice` (folder `rust/`), timed against 0.30.0 signed in on the same data. Nothing past that is approved.
+  `rust-slice` (folder `rust/`), timed against 0.30.0 signed in on the same data. The rest is ported on the same branch.
   renar-admin stays in Kotlin: it is already native around the server's page, so Rust would not speed it up.
 - **The rule, written before any Rust number existed.** Rust passes if, over five starts of each app taken in turns on
   the same quiet emulator, its median cold start to the settled Library is at least 30 % shorter and its slowest start
   beats Flet's fastest, and its median tap to the settled title page is no more than 10 % longer than Flet's. Otherwise
-  stop there. If it passes, port the rest and replace Flet in one release before 1.0. The FastAPI backend stays.
+  stop there. If it passes, port the rest and replace Flet in one release before 1.0. The backend is
+  ported after the app, answering exactly as today's does.
 - **Result, 2026-12-24, on a Redmi Note 8 Pro (Android 11), signed in, five starts of each in turns, none repeated:**
 
   | Median (range) | Flet 0.30.0 | Rust | Rust is |

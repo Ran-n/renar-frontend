@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/23 23:15:21.988308
++ Revised: 	2026/12/24 20:29:06.362027
 -->
 
 # Backlog
@@ -14,9 +14,9 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **22** | **57** |
+| **22** | **58** |
 
-Next backlog number: 69
+Next backlog number: 70
 
 ## Index
 
@@ -77,6 +77,7 @@ Next backlog number: 69
 - [B65. Wait for the screen, not the clock, in the pixel UI tests](#b65-wait-for-the-screen-not-the-clock-in-the-pixel-ui-tests)
 - [B67. Bring the updater, signing, tooling and shared view helpers within the clean-code limits](#b67-bring-the-updater-signing-tooling-and-shared-view-helpers-within-the-clean-code-limits)
 - [B68. Send the browser's UTC offset from the web app](#b68-send-the-browsers-utc-offset-from-the-web-app)
+- [B69. Decide whether to rewrite the app in Rust with Dioxus](#b69-decide-whether-to-rewrite-the-app-in-rust-with-dioxus)
 
 ## Using the backlog
 
@@ -1239,3 +1240,55 @@ it on the previous day; the native apps send `X-UTC-Offset` and are right. Found
 - The browser knows its offset (`new Date().getTimezoneOffset()`); Flet's page may expose it, or a small client
   hook can send it once per session. The backend already takes `X-UTC-Offset` and `utc_offset` (stats).
 - Once done, revert the UTC expectation in `test_activity_drilldown_renders_streak_bar` to the local day.
+
+## B69. Decide whether to rewrite the app in Rust with Dioxus
+
+**Added:** 2026-12-24 · Area: Speed
+**Why:** the app must feel instant, and the owner is considering a rewrite for speed. Flet drives the screen from
+Python, and the freezes measured so far came from that layer (`docs/design-decisions.md`, "The UI loop is kept
+responsive, and watched"). A cold start of 0.30.0 takes 3.7 s on the emulator (below).
+**Goal:** a decision backed by numbers: rewrite, or stay on Flet.
+**State:** the test version was timed on 2026-12-24 and passes the rule by a wide margin (below). The rewrite itself
+waits for the owner's decision.
+
+### Notes
+- Not decided. If it is rewritten, the owner wants Rust with Dioxus, not Flutter/Dart.
+- The owner approved the test version on 2026-12-24: sign-in, Library and one title page, on the local branch
+  `rust-slice` (folder `rust/`), timed against 0.30.0 signed in on the same data. Nothing past that is approved.
+  renar-admin stays in Kotlin: it is already native around the server's page, so Rust would not speed it up.
+- **The rule, written before any Rust number existed.** Rust passes if, over five starts of each app taken in turns on
+  the same quiet emulator, its median cold start to the settled Library is at least 30 % shorter and its slowest start
+  beats Flet's fastest, and its median tap to the settled title page is no more than 10 % longer than Flet's. Otherwise
+  stop there. If it passes, port the rest and replace Flet in one release before 1.0. The FastAPI backend stays.
+- **Result, 2026-12-24, on a Redmi Note 8 Pro (Android 11), signed in, five starts of each in turns, none repeated:**
+
+  | Median (range) | Flet 0.30.0 | Rust | Rust is |
+  |---|---|---|---|
+  | Cold start, window opening to the settled Library | 3.07 s (3.03 to 3.27) | 0.70 s (0.67 to 0.78) | 77 % shorter |
+  | Tap to the settled title page | 0.62 s (0.55 to 0.63) | 0.22 s (0.22 to 0.23) | 65 % shorter |
+
+  It ran on the phone and not on the emulator the rule names, because the PC was never quiet. Both apps asked a test
+  server on the PC over USB, and every answer came within 150 ms. Flet was a build of 0.30.0 with its own id, allowed to
+  use http. `rust/bench/time_apps.py` on the branch does the timing.
+- An emulator run earlier that day is void: its clock started at the app's first reaction and not at the tap. It had
+  Rust at 3.96 s against 5.58 s for the start, and slower on the title page (0.73 s against 0.51 s). The emulator draws
+  without a graphics chip, so it is no guide to a real phone.
+- **What flatters Rust:** the test version leaves out every write action, the reviews tab, the adaptations row, the other
+  tabs, Galician and other languages, the other themes, Android's back gesture, authenticator sign-in, the unseen badges,
+  the update check and the live event stream, and keeps its session in a private file, not in Android's keystore.
+- **What Flet could win without a rewrite:** its Library spinner always lasts at least 0.4 s (`_MIN_SPINNER_MS`), it
+  makes its start-up requests one after another, and its title page fetches the episodes twice. That does not close a
+  gap of 2.4 s.
+- Baseline of 0.30.0, measured 2026-12-24 on the emulator `generic_phone_api34` (x86_64 release APK, headless,
+  offline, signed out), from the app's window opening to the settled sign-in screen:
+
+  | Start | Time |
+  |---|---|
+  | Cold, median of five | 3.71 s (3.28 to 3.90) |
+  | First launch after install, one run | 5.95 s |
+
+- Time a rewrite the same way, with no build running: beside a `cargo test` the cold median read 4.46 s. The recipe is in
+  `docs/design-decisions.md`, "Startup-screen changes are verified by measuring a real cold start".
+- Not timed yet: scrolling the Library, the real server over a mobile network, web and Windows.
+- For scale, timtapper's same move (Flet to Dioxus) took its Android cold start from 2.95 s to 1.64 s. It is a
+  different app, so this is only a guide. Its updater and Android code may be reusable.

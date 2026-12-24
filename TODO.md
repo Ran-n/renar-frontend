@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/23 18:37:06.631423
++ Revised: 	2026/12/24 08:27:48.506388
 -->
 
 # TODO
@@ -141,8 +141,9 @@ publicación". Still needed, in this order:
    Advertising ID declaration Play asked for was answered No: the AAB
    requests no `AD_ID` permission and ships no ad SDK.
 3. Done 2026-11-23: the legal pages are live (<https://renar.app/privacy/>,
-   `/terms/`, `/es/privacy/`, `/es/terms/`, dated that day) and prod runs the
-   backend they describe (0.24.0). The home page `landing/index.html` was left
+   `/terms/`, `/es/privacy/`, `/es/terms/`) and prod runs the backend they
+   describe. Published again on 2026-12-23 with backend 0.32.0 (badges, the
+   tester mark, imports, deleted accounts' replies), all four dated that day. The home page `landing/index.html` was left
    out because it still says `[CONTACT EMAIL]`: `renar.app/` redirects to
    `/privacy/` until it has a real address. Once it does, deploy it with the
    rest (Cloudflare Pages project `renar-site`).
@@ -169,6 +170,9 @@ publicación". Still needed, in this order:
    with its own key, so a Play install and a sideloaded GitHub/updater
    install can't update each other: a tester uninstalls the sideloaded copy
    first.
+   The track still holds 0.29.1. Upload the 0.30.0 AAB from the v0.30.0
+   release once this review is over, not during it: a new upload restarts it.
+   0.30.0 is the first version that shows testers their sailboat.
 5. Keep 12 or more opted-in testers for 14 days in a row, then apply for
    production access.
 6. Back up `renar/secrets/renar-upload.jks` somewhere durable outside this
@@ -383,7 +387,8 @@ Cloudflare doesn't pass an emulator as a person. So sign-up on 0.25.2 has not be
 **[Pending manual review]**
 
 **Why:** the APKs and other files of 0.22.0, 0.23.0, 0.23.1, 0.24.0 and 0.24.1 hold the build machine's user folder
-in their compiled code. They are public on GitHub and GitLab, and some are still on Codeberg. 0.25.2 has none. Item 42
+in their compiled code. They are public on GitHub and GitLab, and some are still on Codeberg, which the
+project left on 2026-12-23 with nothing deleted there: the choice has to say whether those files go too. 0.25.2 has none. Item 42
 stops it from happening again but leaves the old files as they are.
 **Goal:** the owner has chosen, and the forges match the choice.
 

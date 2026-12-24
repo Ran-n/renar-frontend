@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/24 01:00:39.855077
++ Revised: 	2026/12/24 08:57:18.092788
 -->
 
 # Changelog
@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - The development guide says how the legal pages on renar.app are published
+- The design decisions say why a half-typed comment outlives a rebuilt title screen
 - `tests/integration/test_visual_readme.py` and `branding-tools/readme_screenshots.py` take the README's screenshots; the posters they need stay out of the repository
 
 ### Changed

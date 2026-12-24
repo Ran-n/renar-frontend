@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/23 22:29:54.919714
++ Revised: 	2026/12/24 00:47:30.231381
 -->
 
 # Design decisions
@@ -3168,6 +3168,14 @@ tap-for-fast-path/long-press-for-history as this page's convention for a
 toolbar icon with both a common single action and a rarer "manage the full
 history" one — reusing it for ratings keeps the two symmetric instead of
 inventing a second gesture for the same shape of problem.
+
+### A half-typed comment outlives a rebuilt screen
+
+A change made on another device, or another reader's comment, builds the whole title screen again, and that used to
+empty the comment box and close the open replies. `views/title/comment_drafts.py` keeps what was being written (the
+box, the replies and the open threads) on the page object, and the new screen takes it up. Only the last discussion is
+kept, in memory, and it is forgotten at sign-out: a draft is for surviving a rebuild, not a store of unsent comments.
+After a comment is posted, only the text that was sent is cleared, so words typed meanwhile stay.
 
 ### Comment replies render recursively inside the parent tile
 

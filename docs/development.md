@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/24 01:00:39.910709
++ Revised: 	2026/12/24 08:57:18.060329
 -->
 
 # Development guide
@@ -244,8 +244,9 @@ keepassxc-cli show -s -a Password <db> "renar-frontend release signing" | uv run
 ## Publish the legal pages
 
 `renar.app` is the Cloudflare Pages project `renar-site`. It serves only the four legal pages, and `/` redirects to
-`/privacy/`; the marketing page in `landing/index.html` has not been published yet. A deploy replaces the whole site,
-so copy just those pages, from the release's tag, into an empty folder:
+`/privacy/`; the marketing page in `landing/index.html` isn't published, because its footer still says
+`[CONTACT EMAIL]`. A deploy replaces the whole site, so copy just those pages, from the release's tag, into an
+empty folder:
 
 ```bash
 mkdir -p <folder>/assets

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:16:18.329104
-Revised: 2026/11/30 22:16:18.329104
+Revised: 2026/12/24 16:29:33.542484
 
 The pure-Python Ed25519 the app checks update signatures with: RFC 8032's
 test vectors, agreement with an independent implementation (``cryptography``)
@@ -46,7 +46,7 @@ def _public_bytes(key: Ed25519PublicKey) -> bytes:
     return key.public_bytes(Encoding.Raw, PublicFormat.Raw)
 
 
-@settings(max_examples=15, deadline=None)
+@settings(max_examples=15)
 @given(secret=st.binary(min_size=32, max_size=32), message=st.binary(max_size=200))
 def test_agrees_with_an_independent_implementation(secret, message):
     other = Ed25519PrivateKey.from_private_bytes(secret)

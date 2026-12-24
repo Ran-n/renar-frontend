@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/24 11:36:33.623552
++ Revised: 	2026/12/24 16:29:33.472258
 -->
 
 # Changelog
@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `tests/integration/test_visual_readme.py` and `branding-tools/readme_screenshots.py` take the README's screenshots; the posters they need stay out of the repository
 
 ### Changed
+- The tests no longer fail for being slow on a busy computer: Hypothesis's speed checks are off for all of them
 - `ruff` is locked at 0.12.3 with the dev tools, so every machine formats and lints with the same version
 - The three local plugins ask for the Flet the app uses (1.1.2 or later) instead of 0.85
 - The README's screenshots show Renar on a phone, with both the season and the series in Home's progress rings

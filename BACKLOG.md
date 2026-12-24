@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/24 20:29:06.362027
++ Revised: 	2026/12/24 21:11:52.510313
 -->
 
 # Backlog
@@ -1270,6 +1270,8 @@ waits for the owner's decision.
   It ran on the phone and not on the emulator the rule names, because the PC was never quiet. Both apps asked a test
   server on the PC over USB, and every answer came within 150 ms. Flet was a build of 0.30.0 with its own id, allowed to
   use http. `rust/bench/time_apps.py` on the branch does the timing.
+  The start leaves out the moment between tapping the icon and the window opening, for both apps, so neither number is
+  tap to Library.
 - An emulator run earlier that day is void: its clock started at the app's first reaction and not at the tap. It had
   Rust at 3.96 s against 5.58 s for the start, and slower on the title page (0.73 s against 0.51 s). The emulator draws
   without a graphics chip, so it is no guide to a real phone.

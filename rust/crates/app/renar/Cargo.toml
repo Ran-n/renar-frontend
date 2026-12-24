@@ -1,0 +1,28 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/24 09:41:10.857861
+#+ Revised: 	2026/12/24 09:41:10.857861
+# ------------------------------------------------------------------------------
+
+[package]
+name = "renar-rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+renar-ui-shared.workspace = true
+renar-ui-workspace.workspace = true
+dioxus = { workspace = true, features = ["launch", "logger"] }
+tracing.workspace = true
+
+[features]
+default = []
+desktop = ["dioxus/desktop"]
+mobile = ["dioxus/mobile"]
+
+[lints]
+workspace = true

@@ -1,0 +1,17 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/24 09:41:10.923313
+#+ Revised: 	2026/12/24 09:41:10.923313
+# ------------------------------------------------------------------------------
+
+# Its own Android id, so it installs beside the Flet app (`app.renar`) and the two can be timed on one phone.
+[application]
+name = "renar-rust"
+
+[bundle]
+identifier = "app.renar.rust"
+publisher = "Breren"
+short_description = "Renar, the Rust test version"
+
+[android]
+identifier = "app.renar.rust"

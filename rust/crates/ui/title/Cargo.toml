@@ -1,0 +1,25 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/24 09:41:13.929889
+#+ Revised: 	2026/12/24 09:41:13.929889
+# ------------------------------------------------------------------------------
+
+[package]
+name = "renar-ui-title"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+renar-model-library.workspace = true
+renar-platform-api.workspace = true
+renar-ui-shared.workspace = true
+dioxus.workspace = true
+futures-util.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

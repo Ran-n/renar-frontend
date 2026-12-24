@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/24 08:27:48.506388
++ Revised: 	2026/12/24 09:05:17.232544
 -->
 
 # TODO
@@ -25,9 +25,9 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **24** | **57** |
+| **25** | **57** |
 
-Next item number: 98
+Next item number: 100
 
 ## Index
 
@@ -55,6 +55,7 @@ Next item number: 98
 - [96. Show Wrapped as swipeable story cards, each shareable as an image](#96-show-wrapped-as-swipeable-story-cards-each-shareable-as-an-image)
 - [97. Add premium Wrapped extras: card themes and past years](#97-add-premium-wrapped-extras-card-themes-and-past-years)
 - [98. Draw and name the history badges, the book-against-film ones among them](#98-draw-and-name-the-history-badges-the-book-against-film-ones-among-them)
+- [99. Check every push to master on the PC with one script](#99-check-every-push-to-master-on-the-pc-with-one-script)
 
 ## Adding an item
 
@@ -1304,3 +1305,44 @@ can't be avoided, the app says ahead of time what the user will see.
 - [ ] No badge of the backend's catalog falls back to the medal or to its code.
 - [ ] The flipped twin is the same drawing, and the names keep the joke in every language.
 - [ ] Ruff, the limits test and the full suite pass.
+
+## 99. Check every push to master on the PC with one script
+
+[Blocking for 1.0]
+
+**Why:** the maintainer's git pre-push hook tests a pushed commit only when the repository has a check script, and
+this one has none, so a push to `master` goes out with only the leak scan. The browser tests alone took 27 to 60 minutes, too long for every push.
+**Goal:** one script holds the checks, and a push to `master` that breaks one is refused on the PC.
+
+### Behaviour
+- `scripts/ci.sh` with no argument runs the quick checks; the hook runs exactly that, on a clean clone of the pushed
+  commit, so the script may not rely on `.env` or any other ignored file.
+- `scripts/ci.sh full` adds the slow groups, run by hand before a release.
+- Each check's name and result are printed, and any failure makes the script exit non-zero.
+
+### Out of scope
+- GitHub or GitLab pipelines.
+- Making the slow groups faster.
+
+### Implementation
+1. `scripts/ci.sh`, executable in git (`git update-index --chmod=+x`):
+   - quick: `uv sync --locked`, `uv run ruff format --check`, `uv run ruff check`, `uv run pytest`;
+   - full: the same, then `-m integration`, `-m ui`, `-m visual`, `-m contract`, `-m security` and
+     `-m desktop tests/rendered`, each in its own `uv run pytest` command (one run that mixes them breaks the unit tests).
+   `ruff` isn't in the lock yet (item 83): do that item first, or a clean clone uses whatever ruff is on the PATH.
+   The groups that start the backend look for a sibling `renar-backend` checkout, which the hook's clone lacks: they
+   belong to `full`, run from the normal checkout.
+2. Time the quick run on a clean clone and write the figure in `docs/development.md`. If it takes over 15 minutes, move
+   its slowest group to `full` and say so there.
+
+### Tests
+- Run the quick mode on a clean clone with no `.env` and no sibling `renar-backend`.
+- Commit a failing test on a throwaway branch, run the hook's check on it and see it refused; delete the branch.
+
+### Docs
+- `docs/development.md`, Tests: name the script as the way to run the checks, with what each mode covers.
+- Changelog: "`scripts/ci.sh` holds the checks that run before every push to `master`".
+
+### Done when
+- [ ] A push to `master` that breaks a test or the lint is refused on the PC.
+- [ ] `scripts/ci.sh full` passes.

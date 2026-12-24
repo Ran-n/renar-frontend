@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/24 01:00:39.809785
++ Revised: 	2026/12/24 11:36:33.653168
 -->
 
 <div align="center">
@@ -26,7 +26,7 @@ anyone who has ever asked "which episode was I on?".
 [![Status: pre-release](assets/badges/status.svg)](CHANGELOG.md)
 [![License: PBL v2.1](assets/badges/license.svg)](LICENSE)
 
-<img src="assets/screenshots/home.svg" alt="Home on a phone: a large card for the series being watched, with its progress ring and a button to mark the next episode, and more titles in progress below" width="31%">
+<img src="assets/screenshots/home.svg" alt="Home on a phone: a large card for the series being watched, with one ring for the season's progress and one for the series', and a button to mark the next episode, and more titles in progress below" width="31%">
 <img src="assets/screenshots/library.svg" alt="The Library on a phone: a grid of film, series and book posters, each with its status and progress" width="31%">
 <img src="assets/screenshots/title.svg" alt="A film's page on a phone: its picture, status, grade, when and where it was watched, and a friend's comment" width="31%">
 

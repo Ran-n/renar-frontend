@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/23 18:20:32.693647
-Revised: 2026/12/24 01:00:40.051486
+Revised: 2026/12/24 11:36:01.437994
 
 Takes the README's screenshots at the size of a phone, in dark and light: one account with a real-looking library, then
 a badge just earned, the Library, a film's page, Home, Upcoming, Stats and the Diary.
@@ -22,7 +22,7 @@ import httpx
 import pytest
 
 from api_client import ApiClient, ApiError
-from api_params import BulkEpisodes, EpisodeKey, ProfileUpdate, ThreadRef, WatchPlaceKey
+from api_params import BulkEpisodes, EpisodeKey, MediaQuery, ProfileUpdate, ThreadRef, WatchPlaceKey
 
 from .conftest import TEST_PASSWORD, register_and_login
 from .fake_catalog import keep_browser_offline
@@ -50,26 +50,27 @@ _FRIEND = "nora"
 
 @dataclass(frozen=True)
 class _Show:
-    """A series in progress: the episodes watched of each season, how many it has in all, and the days until the next
-    one airs, when that is known (the TMDB id is what makes Upcoming list it)."""
+    """A series in progress: the size of each season, how many episodes are watched, and the days until its last season
+    starts, when that is known (the TMDB id is what makes Upcoming list it). Each stops partway through a season, so
+    both of Home's rings, the season's and the series', are partly full."""
 
     title: str
     slug: str
     seasons: tuple[int, ...]
-    total: int
+    watched: int
     tmdb_id: int = 0
     airs_in_days: int | None = None
 
 
 # The first one was watched last, so it is Home's large card.
 _SHOWS = (
-    _Show("Severance", "severance", (9, 10), 29, 95396, 1),
-    _Show("The Bear", "the-bear", (8, 10, 10, 10), 48, 136315, 3),
-    _Show("Slow Horses", "slow-horses", (6, 6, 6, 6, 6), 36, 95480, 5),
-    _Show("The Last of Us", "the-last-of-us", (9, 7), 23, 100088, 9),
-    _Show("Shōgun", "shogun", (10,), 20, 126308, 24),
-    _Show("Dark", "dark", (10, 3), 26),
-    _Show("Breaking Bad", "breaking-bad", (7, 13, 4), 62),
+    _Show("Severance", "severance", (9, 10, 10), 15, 95396, 1),
+    _Show("The Bear", "the-bear", (8, 10, 10, 10, 10), 31, 136315, 3),
+    _Show("Slow Horses", "slow-horses", (6, 6, 6, 6, 6, 6), 28, 95480, 5),
+    _Show("The Last of Us", "the-last-of-us", (9, 7, 7), 11, 100088, 9),
+    _Show("Shōgun", "shogun", (10, 10), 7, 126308, 24),
+    _Show("Dark", "dark", (10, 8, 8), 13),
+    _Show("Breaking Bad", "breaking-bad", (7, 13, 13, 13, 16), 24),
 )
 # title, poster, minutes, grade, the day of March 2015 it was watched
 _FILMS = (
@@ -142,29 +143,48 @@ def _watch(client, item_id: int, show: _Show) -> None:
     """Mark the show's episodes watched on days that end near the last film's, a little apart from the other shows'."""
     place = _SHOWS.index(show)
     episodes = [(season, n) for season, count in enumerate(show.seasons, 1) for n in range(1, count + 1)]
-    for season, count in enumerate(show.seasons, 1):
-        client.bulk_episodes(BulkEpisodes(item_id, season, list(range(1, count + 1))))
+    episodes = episodes[: show.watched]
+    for season in sorted({season for season, _ in episodes}):
+        client.bulk_episodes(BulkEpisodes(item_id, season, [n for s, n in episodes if s == season]))
     for back, (season, episode) in enumerate(reversed(episodes)):
         if place == 0 and back == 0:
             continue  # watched just now: Home opens with it, ahead of the book being read
         client.set_watch_date(item_id, _LAST_EVENING - timedelta(hours=34 * back + 9 * place), season, episode)
 
 
+def _seed(backend: str, shortcut: str, **request) -> None:
+    """Call one of the test server's shortcuts for what only TMDB would give."""
+    answer = httpx.post(f"{backend}/_itest/{shortcut}", timeout=5, **request).raise_for_status()
+    assert answer.json() == {"ok": True}, shortcut
+
+
+def _check_both_rings(client) -> None:
+    """Every series in progress has a season and a series ring, each partly full."""
+    items = client.list_media(MediaQuery(status_filter="watching", limit=50))
+    shows = [item for item in items if item["media_type"] == "tv_show"]
+    assert len(shows) == len(_SHOWS)
+    for show in shows:
+        assert 1 < show["next_episode"] <= show["next_season_total_episodes"], show["title"]
+        assert 0 < show["episodes_watched"] < show["total_episodes"], show["title"]
+
+
 def _add_shows(client, backend: str) -> dict[str, int]:
     """The series, watched and with their next episodes; their entry ids by title."""
     ids = {}
     for show in _SHOWS:
-        series = {"media_type": "tv_show", "title": show.title, "runtime_minutes": 50, "total_episodes": show.total}
+        series = {"media_type": "tv_show", "title": show.title, "runtime_minutes": 50}
         known = {"title_id": _TITLE_IDS[show.title]} if show.title in _TITLE_IDS else {}
         entry = client.create_media({**series, **known, "status": "watching"})
         item_id = ids[show.title] = entry["id"]
         client.set_custom_poster(item_id, _picture(show.slug))
+        if not known:  # the looks' accounts share the title, and so its episodes
+            _seed(backend, f"set_episodes/{item_id}", json=list(show.seasons))
         _watch(client, item_id, show)
         if show.airs_in_days is not None:
-            when = {"days_until": show.airs_in_days, "season": len(show.seasons) + 1, "episode": 1}
+            when = {"days_until": show.airs_in_days, "season": len(show.seasons), "episode": 1}
             if not known:
                 when["tmdb_id"] = show.tmdb_id
-            httpx.post(f"{backend}/_itest/set_next_episode/{item_id}", params=when, timeout=5).raise_for_status()
+            _seed(backend, f"set_next_episode/{item_id}", params=when)
         _TITLE_IDS[show.title] = entry["title_id"]
     client.set_custom_backdrop(ids["Severance"], _picture("severance-backdrop"))
     return ids
@@ -219,6 +239,7 @@ def test_take_the_readme_screenshots(phone_page, live_web, live_backend, api_cli
         api_client.update_media(ids[title], {"is_favorite": True})
     _talk(live_backend, api_client.get_media(ids[_FILM]))
     _quiet(api_client)
+    _check_both_rings(api_client)
 
     for route in ("/home", "/upcoming", "/stats", "/stats/diary", "/library"):
         open_route(page, live_web, route, wait_ms=5000)

@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/11/30 22:16:35.450179
-#+ Revised: 	2026/12/23 20:59:13.366895
+#+ Revised: 	2026/12/24 11:35:35.321397
 # ------------------------------------------------------------------------------
 
 [project]
@@ -88,6 +88,7 @@ dev = [
     "psutil>=7.2.2",
     # tests/test_theme_contrast.py rebuilds Flutter's seed-colour scheme to measure each theme's text contrast.
     "materialyoucolor>=3.1.0",
+    "ruff==0.12.3",
 ]
 
 [tool.flet]

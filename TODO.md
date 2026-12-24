@@ -25,7 +25,7 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **24** | **57** |
+| **22** | **57** |
 
 Next item number: 100
 
@@ -44,7 +44,6 @@ Next item number: 100
 - [75. Publish the desktop portable zips with their checksums and signatures](#75-publish-the-desktop-portable-zips-with-their-checksums-and-signatures)
 - [79. Run the desktop updater's helper on Linux and macOS](#79-run-the-desktop-updaters-helper-on-linux-and-macos)
 - [82. Run the elevated update helper from a folder only administrators can write](#82-run-the-elevated-update-helper-from-a-folder-only-administrators-can-write)
-- [83. Put ruff in the dev group and raise the local plugins' Flet floor, in one relock](#83-put-ruff-in-the-dev-group-and-raise-the-local-plugins-flet-floor-in-one-relock)
 - [86. Move a copy left at `<name>.old-<time>` back to its own folder](#86-move-a-copy-left-at-nameold-time-back-to-its-own-folder)
 - [87. Show genre names in the reader's language](#87-show-genre-names-in-the-readers-language)
 - [88. Get the APK update past Google Play Protect](#88-get-the-apk-update-past-google-play-protect)
@@ -54,7 +53,6 @@ Next item number: 100
 - [96. Show Wrapped as swipeable story cards, each shareable as an image](#96-show-wrapped-as-swipeable-story-cards-each-shareable-as-an-image)
 - [97. Add premium Wrapped extras: card themes and past years](#97-add-premium-wrapped-extras-card-themes-and-past-years)
 - [98. Draw and name the history badges, the book-against-film ones among them](#98-draw-and-name-the-history-badges-the-book-against-film-ones-among-them)
-- [99. Check every push to master on the PC with one script](#99-check-every-push-to-master-on-the-pc-with-one-script)
 
 ## Adding an item
 
@@ -785,47 +783,6 @@ cost of an admin-only folder under ProgramData and its cleanup. No answer: optio
 - [ ] The elevated step runs only code from the admin-only place, shown by the tests above on Windows.
 - [ ] Ruff, the limits test and the full unit suite pass.
 
-## 83. Put ruff in the dev group and raise the local plugins' Flet floor, in one relock
-
-Area: Tooling
-
-**Why:** two dependency facts are out of step with the code, and both need `uv lock`, which fetches from the network.
-- `ruff` is not in `[dependency-groups] dev` of `pyproject.toml` (lines 63-69) nor in `uv.lock`. `uv run ruff check`
-  only works because a ruff is on the developer's PATH (here `Python311\Scripts\ruff.exe`), so each machine may run a
-  different ruff version, and a fresh clone has none. `docs/design-decisions.md` (~3804) says so today.
-- The three local plugins declare `dependencies = ["flet>=0.85"]`
-  (`flutter_packages/flet_apk_installer/pyproject.toml:16`, `flet_barcode_scanner/pyproject.toml:15`,
-  `flet_splash_theme/pyproject.toml:16`), while the app pins `flet==1.1.2`; `uv.lock` records the `>=0.85` floors
-  (lines ~614, ~625, ~694). The floor claims support for Flet versions nobody tests.
-
-**Goal:** `uv run ruff` runs the version the lock names on every machine, and each plugin asks for the Flet the app uses.
-
-### Behaviour
-- A fresh clone, `uv sync`, then `uv run ruff --version` prints the locked version.
-- `uv lock --check` passes after the change.
-
-### Out of scope
-- Upgrading Flet itself; other dependency bumps.
-
-### Implementation
-1. `pyproject.toml`, `[dependency-groups] dev`: add `"ruff==<the version on PATH today, from ruff --version>"`, so the
-   formatting of the tree does not change.
-2. The three plugin `pyproject.toml` files: `dependencies = ["flet>=1.1.2"]`.
-3. `uv lock` (network: dev tooling, allowed directly), then `uv sync`.
-4. `uv run ruff format --check .` and `uv run ruff check .`: no change in output.
-5. `docs/design-decisions.md` (~3804): say ruff comes from the dev group.
-
-### Tests
-- `uv lock --check` passes; the full unit suite passes; `uv run ruff format --check .` reports no change.
-
-### Docs
-- `docs/design-decisions.md` as in step 5; CONTRIBUTING if it lists dev tools.
-- Changelog: "Changed: ruff is part of the dev tools, so every machine formats with the same version."
-
-### Done when
-- [ ] `uv run ruff --version` shows the locked version in a fresh clone.
-- [ ] `uv lock --check`, ruff and the full unit suite pass.
-
 ## 86. Move a copy left at `<name>.old-<time>` back to its own folder
 
 Area: Desktop updater
@@ -1267,44 +1224,3 @@ can't be avoided, the app says ahead of time what the user will see.
 - [ ] No badge of the backend's catalog falls back to the medal or to its code.
 - [ ] The flipped twin is the same drawing, and the names keep the joke in every language.
 - [ ] Ruff, the limits test and the full suite pass.
-
-## 99. Check every push to master on the PC with one script
-
-[Blocking for 1.0]
-
-**Why:** the maintainer's git pre-push hook tests a pushed commit only when the repository has a check script, and
-this one has none, so a push to `master` goes out with only the leak scan. The browser tests alone took 27 to 60 minutes, too long for every push.
-**Goal:** one script holds the checks, and a push to `master` that breaks one is refused on the PC.
-
-### Behaviour
-- `scripts/ci.sh` with no argument runs the quick checks; the hook runs exactly that, on a clean clone of the pushed
-  commit, so the script may not rely on `.env` or any other ignored file.
-- `scripts/ci.sh full` adds the slow groups, run by hand before a release.
-- Each check's name and result are printed, and any failure makes the script exit non-zero.
-
-### Out of scope
-- GitHub or GitLab pipelines.
-- Making the slow groups faster.
-
-### Implementation
-1. `scripts/ci.sh`, executable in git (`git update-index --chmod=+x`):
-   - quick: `uv sync --locked`, `uv run ruff format --check`, `uv run ruff check`, `uv run pytest`;
-   - full: the same, then `-m integration`, `-m ui`, `-m visual`, `-m contract`, `-m security` and
-     `-m desktop tests/rendered`, each in its own `uv run pytest` command (one run that mixes them breaks the unit tests).
-   `ruff` isn't in the lock yet (item 83): do that item first, or a clean clone uses whatever ruff is on the PATH.
-   The groups that start the backend look for a sibling `renar-backend` checkout, which the hook's clone lacks: they
-   belong to `full`, run from the normal checkout.
-2. Time the quick run on a clean clone and write the figure in `docs/development.md`. If it takes over 15 minutes, move
-   its slowest group to `full` and say so there.
-
-### Tests
-- Run the quick mode on a clean clone with no `.env` and no sibling `renar-backend`.
-- Commit a failing test on a throwaway branch, run the hook's check on it and see it refused; delete the branch.
-
-### Docs
-- `docs/development.md`, Tests: name the script as the way to run the checks, with what each mode covers.
-- Changelog: "`scripts/ci.sh` holds the checks that run before every push to `master`".
-
-### Done when
-- [ ] A push to `master` that breaks a test or the lint is refused on the PC.
-- [ ] `scripts/ci.sh full` passes.

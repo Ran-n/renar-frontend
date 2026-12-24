@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/24 11:21:30.748707
++ Revised: 	2026/12/24 11:35:35.279691
 -->
 
 # Changelog
@@ -13,11 +13,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `scripts/ci.sh` holds the checks that run before every push to `master`, and `scripts/ci.sh full` the ones before a release
 - The development guide says how the legal pages on renar.app are published
 - The design decisions say why a half-typed comment outlives a rebuilt title screen
 - `tests/integration/test_visual_readme.py` and `branding-tools/readme_screenshots.py` take the README's screenshots; the posters they need stay out of the repository
 
 ### Changed
+- `ruff` is locked at 0.12.3 with the dev tools, so every machine formats and lints with the same version
+- The three local plugins ask for the Flet the app uses (1.1.2 or later) instead of 0.85
 - The README's screenshots show Renar on a phone
 
 ### Fixed

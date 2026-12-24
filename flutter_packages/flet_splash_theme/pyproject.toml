@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/13 07:47:06.937159
-#+ Revised: 	2026/12/13 07:47:06.937159
+#+ Revised: 	2026/12/24 11:35:35.460797
 # ------------------------------------------------------------------------------
 
 # Local Flet service extension: sets the Android system splash's style (Android 13+ `setSplashScreenTheme`), so the
@@ -13,7 +13,7 @@ name = "flet-splash-theme"
 version = "0.1.0"
 description = "Flet service that sets the Android system splash's style to the chosen theme."
 requires-python = ">=3.10"
-dependencies = ["flet>=0.85"]
+dependencies = ["flet>=1.1.2"]
 
 [build-system]
 requires = ["hatchling"]

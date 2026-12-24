@@ -1,3 +1,9 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/24 11:35:42.826330
+#+ Revised: 	2026/12/24 11:35:42.826330
+# ------------------------------------------------------------------------------
+
 # Local Flet service extension: opens Android's own package installer for a
 # downloaded APK (Renar's in-app update, see renar_frontend/app_update.py).
 #
@@ -13,7 +19,7 @@ name = "flet-apk-installer"
 version = "0.1.0"
 description = "Flet service that hands a downloaded APK to Android's package installer."
 requires-python = ">=3.10"
-dependencies = ["flet>=0.85"]
+dependencies = ["flet>=1.1.2"]
 
 [build-system]
 requires = ["hatchling"]

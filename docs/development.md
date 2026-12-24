@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/24 08:57:18.060329
++ Revised: 	2026/12/24 11:35:35.193854
 -->
 
 # Development guide
@@ -261,6 +261,17 @@ Publish them once the server release they describe is live, then check the "Last
 show its old text for a few seconds.
 
 ## Tests
+
+`scripts/ci.sh` must pass before a push to `master`. On the maintainer's PC a git
+pre-push hook runs it on the pushed commit, in a clean clone, and refuses the push
+if it fails. No forge runs it.
+
+```bash
+bash scripts/ci.sh         # format, lint and the default test run
+bash scripts/ci.sh full    # before a release: every group below too (needs a sibling renar-backend and the network)
+```
+
+The default test run alone:
 
 ```powershell
 uv run pytest

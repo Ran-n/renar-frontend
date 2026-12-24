@@ -14,7 +14,7 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **25** | **57** |
+| **24** | **57** |
 
 Next backlog number: 69
 

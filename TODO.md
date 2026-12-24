@@ -25,7 +25,7 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **25** | **57** |
+| **24** | **57** |
 
 Next item number: 100
 
@@ -36,7 +36,6 @@ Next item number: 100
 - [42. Fail a build that carries the build machine's user name](#42-fail-a-build-that-carries-the-build-machines-user-name)
 - [43. Raise the Android build number with every release](#43-raise-the-android-build-number-with-every-release)
 - [44. Confirm sign-up on a real phone](#44-confirm-sign-up-on-a-real-phone)
-- [50. Decide what to do with the old releases that carry the Windows user name](#50-decide-what-to-do-with-the-old-releases-that-carry-the-windows-user-name)
 - [54. Check a release signature before installing an APK update](#54-check-a-release-signature-before-installing-an-apk-update)
 - [60. Paint signed-in screens with their theme's background, as the boot screen does](#60-paint-signed-in-screens-with-their-themes-background-as-the-boot-screen-does)
 - [67. Scan a book's barcode to add the exact edition](#67-scan-a-books-barcode-to-add-the-exact-edition)
@@ -382,43 +381,6 @@ Cloudflare doesn't pass an emulator as a person. So sign-up on 0.25.2 has not be
 ### Done when
 - [x] An account was created on a real phone on 0.25.2 or later, code included.
 - [ ] The human check finished on Wi-Fi (done 2026-12-22) and on mobile data.
-
-## 50. Decide what to do with the old releases that carry the Windows user name
-
-**[Pending manual review]**
-
-**Why:** the APKs and other files of 0.22.0, 0.23.0, 0.23.1, 0.24.0 and 0.24.1 hold the build machine's user folder
-in their compiled code. They are public on GitHub and GitLab, and some are still on Codeberg, which the
-project left on 2026-12-23 with nothing deleted there: the choice has to say whether those files go too. 0.25.2 has none. Item 42
-stops it from happening again but leaves the old files as they are.
-**Goal:** the owner has chosen, and the forges match the choice.
-
-### Behaviour
-- Recommended: delete the files of those releases on all three forges, and keep the releases, their tags, notes and
-  dates, with one line pointing to the latest version. Rebuilding them would publish new files under old versions.
-- The other choice is to leave them, and to write that down.
-
-### Out of scope
-- Rewriting git history: the name is in the built files, not in the commits.
-- The in-app updater, which has only 0.25.2.
-
-### Implementation
-1. Ask the owner which of the two.
-2. To delete: list each release's files on each forge first and show the list, then delete them (`gh release
-   delete-asset`, the GitLab package and its links, Forgejo's assets API). Never delete the releases.
-3. Add to the notes of each: "The files of this version were removed; get the latest version instead." Keep dates as
-   they are.
-4. Open each download address without signing in: it must be gone.
-
-### Tests
-- None: no code.
-
-### Docs
-- `docs/design-decisions.md`: the choice and its date. Links to old files in `README.md`, if any, go to the latest.
-
-### Done when
-- [ ] The choice is written down.
-- [ ] If deleted: no file of those versions can be downloaded from any forge, and the releases keep their dates.
 
 ## 54. Check a release signature before installing an APK update
 

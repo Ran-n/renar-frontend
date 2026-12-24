@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/24 08:57:18.092788
++ Revised: 	2026/12/24 11:21:30.748707
 -->
 
 # Changelog
@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 - Renar is on GitHub and GitLab only: the links and badges to Codeberg are gone, and new versions no longer go there
+- The files of 0.22.0, 0.23.0, 0.23.1, 0.24.0 and 0.24.1 are gone from GitHub and GitLab, because they carried the build machine's user folder name; the releases and their notes stay
 
 ## [0.30.0] - 2026-12-23
 

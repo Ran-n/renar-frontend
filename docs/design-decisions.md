@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/24 00:47:30.231381
++ Revised: 	2026/12/24 11:21:30.721198
 -->
 
 # Design decisions
@@ -1324,6 +1324,11 @@ and `TEMP` at a folder outside the user's own.
 folder: compiled Python keeps each module's source path (about 700 files
 per APK) and Flutter the project's path. Building from a neutral folder
 fixes it, but only a check makes the next build do the same.
+
+The files of 0.22.0, 0.23.0, 0.23.1, 0.24.0 and 0.24.1 were deleted from
+GitHub and GitLab on 2026-12-24 for the same reason; Codeberg had none left.
+Their releases, tags, notes and dates stay. They were not rebuilt, because
+that would publish new files under old versions.
 
 ### Sideloaded APKs update in-app; Play builds never do
 

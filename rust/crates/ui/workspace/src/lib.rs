@@ -1,16 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:14.611892
-+ Revised: 	2026/12/24 09:41:14.611892
++ Revised: 	2026/12/24 23:00:19.921791
 */
 
 //! The app's frame: it checks the saved session, draws the open screen, and keeps the tab bar.
 
+mod back;
+
+use back::BackGesture;
 use dioxus::prelude::*;
 use renar_platform_api::{Api, ApiError};
 use renar_ui_auth::SignInScreen;
 use renar_ui_library::{Library, LibraryScreen};
-use renar_ui_shared::{Icon, MARK, Nav, Screen, Symbol};
+use renar_ui_shared::{Icon, MARK, Nav, Screen, Symbol, Trail};
 use renar_ui_title::TitleScreen;
 
 const TABS: [(Symbol, &str); 5] = [
@@ -31,21 +34,33 @@ pub fn App() -> Element {
     } else {
         Screen::SignIn
     };
-    let screen = use_signal(|| first);
-    let nav = use_context_provider(|| Nav::new(screen));
+    let trail = use_signal(|| Trail::new(first));
+    let nav = use_context_provider(|| Nav::new(trail));
     use_hook(|| check_session(api, nav));
-    match nav.current() {
+    rsx! {
+        for layer in nav.layers() {
+            div { key: "{layer.key}", class: if layer.open { "layer" } else { "layer under" },
+                OneScreen { screen: layer.screen }
+            }
+        }
+        BackGesture {}
+    }
+}
+
+#[component]
+fn OneScreen(screen: Screen) -> Element {
+    match screen {
         Screen::Starting => {
             rsx! { div { class: "screen", div { class: "loading", dangerous_inner_html: MARK } } }
         }
         Screen::SignIn => rsx! { SignInScreen {} },
-        Screen::Title(entry) => rsx! { TitleScreen { key: "{entry.id}", entry: *entry } },
+        Screen::Title(entry) => rsx! { TitleScreen { entry: *entry } },
         Screen::Library => rsx! {
             div { class: "screen", LibraryScreen {} TabBar { open: "Library" } }
         },
         Screen::Missing(name) => rsx! {
             div { class: "screen",
-                div { class: "message", strong { {name} } "Not in this test version" }
+                div { class: "message", strong { {name} } "Not ported yet" }
                 TabBar { open: name }
             }
         },

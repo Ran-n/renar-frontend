@@ -1,0 +1,25 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/24 21:55:24.626685
+#+ Revised: 	2026/12/24 23:00:20.699665
+# ------------------------------------------------------------------------------
+
+[package]
+name = "renar-platform-files"
+description = "Files between Renar and other apps: picking one and sharing one"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+renar-platform-android.workspace = true
+jni.workspace = true
+
+[lints]
+workspace = true

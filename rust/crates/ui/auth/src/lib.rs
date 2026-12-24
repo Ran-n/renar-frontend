@@ -1,12 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.218026
-+ Revised: 	2026/12/24 09:41:13.218026
++ Revised: 	2026/12/24 23:00:18.439242
 */
 
-//! Signing in with a username and password.
+//! Signing in with a username and password, and the check signing up needs.
+
+mod human;
 
 use dioxus::prelude::*;
+pub use human::HumanField;
 use renar_platform_api::Api;
 use renar_ui_shared::{Icon, IconButton, MARK, Nav, Screen, Symbol};
 

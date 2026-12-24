@@ -2,22 +2,25 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 09:41:10.566949
-Revised: 2026/12/24 09:57:27.850391
+Revised: 2026/12/24 23:00:17.399771
 
 Fills the running bench server (`serve.py`) with one account and its library, through the same API the app uses.
 
     uv run --project <renar-backend> python seed.py <base url> --password <any> [--ca <ca.pem>]
 
+`RENAR_BENCH_FILMS`, set for the server too, makes the library longer (thousands, to try its scrolling).
 Warms every picture and title page the timings open, so no timed run pays for a first fetch on the server.
 """
 
 import argparse
 import ssl
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 from catalog import FILMS, SHOWS, name_of
 
 USER = "bench_reader"  # an account of the throwaway schema only
+ADDERS = 1 if FILMS <= 50 else 6  # the timings' library is always added in the same order
 _FILM_STATUSES = ("completed", "want_to_watch", "completed", "dropped")
 _SHOW_STATUSES = ("watching", "completed", "want_to_watch", "paused")
 
@@ -31,6 +34,7 @@ def sign_in(client: httpx.Client, password: str) -> None:
             "password": password,
             "language": "en",
             "accepts_terms": True,
+            "turnstile_token": "XXXX.DUMMY.TOKEN.XXXX",  # what Cloudflare's test keys hand out; ignored without --check
         },
     )
     made.raise_for_status()
@@ -95,7 +99,8 @@ def main() -> None:
     verify = ssl.create_default_context(cafile=args.ca) if args.ca else True
     with httpx.Client(base_url=args.base, verify=verify, timeout=60) as client:
         sign_in(client, args.password)
-        rows = [add(client, i) for i in range(FILMS + SHOWS)]
+        with ThreadPoolExecutor(ADDERS) as pool:
+            rows = list(pool.map(lambda i: add(client, i), range(FILMS + SHOWS)))
         show = next(r for r in reversed(rows) if r["media_type"] == "tv_show" and r["status"] == "watching")
         track(client, show)
         page = client.get("/media", params={"limit": 60}).raise_for_status()

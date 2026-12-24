@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 09:41:10.328988
-Revised: 2026/12/24 09:41:10.328988
+Revised: 2026/12/24 23:00:17.177133
 
 An invented library for the start and screen timings, answered in TMDB's place by the backend's test server.
 
@@ -12,6 +12,7 @@ nothing is fetched from anywhere.
 """
 
 import io
+import os
 import random
 from functools import cache
 
@@ -20,7 +21,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from renar_backend import _test_tmdb as fake
 from renar_backend import _test_tmdb_series as series
 
-FILMS = 50
+FILMS = int(os.environ.get("RENAR_BENCH_FILMS", "50"))  # the timings use 50; thousands try a long Library
 SHOWS = 24
 FIRST_FILM = 910000
 FIRST_SHOW = 920000
@@ -32,7 +33,8 @@ _CAST_SIZE = 12
 
 def name_of(index: int) -> str:
     """The invented title of entry `index`."""
-    return f"{_WORDS_A[index % 10]} {_WORDS_B[(index * 3 + index // 10) % 10]}"
+    name = f"{_WORDS_A[index % 10]} {_WORDS_B[(index * 3 + index // 10) % 10]}"
+    return name if index < len(_WORDS_A) * len(_WORDS_B) else f"{name} {index}"
 
 
 def _cast() -> list[dict]:
@@ -54,7 +56,7 @@ def _film(index: int) -> dict:
         **fake.MOVIES[900101],
         "title": title,
         "original_title": title,
-        "release_date": f"{1970 + index}-05-12",
+        "release_date": f"{1970 + index % 50}-05-12",
         "overview": f"{title} is an invented film. " * 6,
         "poster_path": f"/bench-poster-{index}.jpg",
         "backdrop_path": f"/bench-backdrop-{index}.jpg",

@@ -1,0 +1,27 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/24 21:55:24.926316
+#+ Revised: 	2026/12/24 23:00:21.068540
+# ------------------------------------------------------------------------------
+
+[package]
+name = "renar-platform-scanner"
+description = "The camera that reads a book's barcode"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+renar-platform-android.workspace = true
+jni.workspace = true
+
+[lints]
+workspace = true

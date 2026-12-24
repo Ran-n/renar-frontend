@@ -1,0 +1,301 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/24 21:54:42.368332
++ Revised: 	2026/12/24 23:00:22.631617
+*/
+
+// Renar's activity, copied over the one dx writes (activity.py) before Gradle runs.
+//
+// Back is the page's to answer (crates/ui/workspace/src/back.rs). Leaving moves the app to the background: the activity
+// is never finished, since tao can't survive its activity being destroyed. For the same reason it takes every
+// configuration change in place, and an activity Android puts into a used process runs no app: it hands over to
+// ReopenActivity.kt.
+//
+// What the page can't do itself is asked from Rust: the document picker and the share sheet (crates/platform/files), the
+// barcode camera (crates/platform/scanner, ScanActivity.kt) and the secrets (crates/platform/vault, SecretVault.kt).
+// Whatever waits for the person answers later through `answer` (crates/platform/android/src/request.rs).
+package dev.dioxus.main
+
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.provider.OpenableColumns
+import android.util.Log
+import android.view.View
+import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.Keep
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import app.renar.rust.R
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.Executors
+
+typealias BuildConfig = app.renar.rust.BuildConfig
+
+class MainActivity : WryActivity() {
+    private var page: WebView? = null
+
+    /** Whether this activity runs the app: only the first one of a process can (activity.py makes WryActivity ask). */
+    override val runsApp: Boolean = !processUsed
+
+    /** WryActivity's own back handling asks the WebView, which an activity that runs no app doesn't have. */
+    override val handleBackNavigation: Boolean get() = runsApp
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        processUsed = true
+        super.onCreate(savedInstanceState)
+        if (runsApp) {
+            appShown = true
+        } else {
+            ending.removeCallbacksAndMessages(null) // ReopenActivity ends this process, once it is up itself
+            handingOver = handOver
+            ending.postDelayed(handOver, if (appShown) HAND_OVER_TIMEOUT_MS else 0)
+        }
+    }
+
+    /**
+     * Opens the app in a new process. While the activity that ran it isn't destroyed yet, this waits for that (up to
+     * HAND_OVER_TIMEOUT_MS): a process ended with a removed activity still in it makes Android end, a second after the
+     * removal, whatever then runs under the app's name.
+     */
+    private val handOver = Runnable {
+        handingOver = null
+        startActivity(ReopenActivity.insteadOfThisProcess(this))
+    }
+
+    override fun onWebViewCreate(webView: WebView) {
+        page = webView
+        webView.setBackgroundColor(Color.TRANSPARENT) // the window's colour shows until the first frame, not white
+        keepClearOfSystemBars()
+        onBackPressedDispatcher.addCallback(this, back)
+    }
+
+    /**
+     * Targeting API 35 and up draws the app edge to edge (sdk_level.py): the page is padded clear of the system bars, a
+     * display cutout and the keyboard, which no longer resizes the window.
+     */
+    private fun keepClearOfSystemBars() {
+        val content = findViewById<View>(android.R.id.content)
+        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+            val kinds = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
+                WindowInsetsCompat.Type.ime()
+            val clear = insets.getInsets(kinds)
+            view.setPadding(clear.left, clear.top, clear.right, clear.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        paintBars(isDark(resources.configuration))
+    }
+
+    /**
+     * The window and its bars in the phone's mode (build.py's colours), with icons that read on it. Before Android 15
+     * the bars have a colour of their own; before Android 8 the navigation buttons are always white, so it stays black.
+     */
+    @Suppress("DEPRECATION")
+    private fun paintBars(dark: Boolean) {
+        val colour = ContextCompat.getColor(this, R.color.renar_window)
+        window.setBackgroundDrawable(ColorDrawable(colour))
+        if (Build.VERSION.SDK_INT in Build.VERSION_CODES.O until Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window.statusBarColor = colour
+            window.navigationBarColor = colour
+        }
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.isAppearanceLightStatusBars = !dark
+        bars.isAppearanceLightNavigationBars = !dark
+    }
+
+    /** Asks the page, which answers at once: "exit" leaves the app, anything else stays. */
+    private val back = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            val view = page
+            if (view == null) {
+                moveTaskToBack(true)
+                return
+            }
+            view.evaluateJavascript("window.renarBack ? window.renarBack() : 'exit'") { answer ->
+                if (answer == "\"exit\"") moveTaskToBack(true)
+            }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        paintBars(isDark(newConfig))
+    }
+
+    private fun isDark(config: Configuration): Boolean =
+        (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    override fun onDestroy() {
+        super.onDestroy() // without tao's teardown, which aborts the app's threads (activity.py takes it out)
+        reads.shutdownNow()
+        if (!runsApp) return
+        appShown = false
+        // Later, not here: Android would never hear that the activity is destroyed, and a second later it ends the app
+        // by name, which by then can be the app opened again.
+        val next = handingOver
+        if (next == null) {
+            ending.postDelayed({ Process.killProcess(Process.myPid()) }, END_DELAY_MS)
+        } else {
+            ending.removeCallbacks(next)
+            ending.post(next)
+        }
+    }
+
+    /**
+     * The answer to the request `id`: what came (a file's name, a barcode) and its bytes, or why it failed. All null
+     * when the person closed it.
+     */
+    private external fun answer(id: Long, text: String?, bytes: ByteArray?, error: String?)
+
+    /** The request waiting for the picker, and the most bytes it takes. */
+    private var picking: Pair<Long, Int>? = null
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> picked(uri) }
+
+    /** Reads the picked file off the UI thread. */
+    private val reads = Executors.newSingleThreadExecutor()
+
+    /** Opens the document picker for the comma-separated MIME types `mimes`, for a file of at most `limit` bytes. */
+    @Keep
+    fun pickFile(id: Long, mimes: String, limit: Int) = runOnUiThread {
+        picking?.let { (earlier, _) -> answer(earlier, null, null, null) }
+        picking = id to limit
+        try {
+            picker.launch(mimes.split(',').toTypedArray())
+        } catch (e: ActivityNotFoundException) {
+            picking = null
+            answer(id, null, null, "no app picks files: ${e.message}")
+        }
+    }
+
+    private fun picked(uri: Uri?) {
+        val (id, limit) = picking ?: return
+        picking = null
+        if (uri == null) {
+            answer(id, null, null, null)
+            return
+        }
+        reads.execute { read(id, uri, limit) }
+    }
+
+    private fun read(id: Long, uri: Uri, limit: Int) {
+        val bytes = try {
+            contentResolver.openInputStream(uri)?.use { readAtMost(it, limit) }
+                ?: throw IOException("the file couldn't be opened")
+        } catch (e: Exception) { // a provider is another app: it can throw anything
+            Log.e(TAG, "the picked file couldn't be read", e)
+            answer(id, null, null, e.toString())
+            return
+        }
+        answer(id, displayName(uri), bytes, null)
+    }
+
+    /** `input`'s bytes, stopping soon after `limit`, so Rust sees a file over it without all of it being read. */
+    private fun readAtMost(input: InputStream, limit: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (out.size() <= limit) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
+    }
+
+    private fun displayName(uri: Uri): String =
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        } ?: uri.lastPathSegment ?: "file"
+
+    /**
+     * Opens the share sheet on `bytes` as the file `name`. It lives in the cache folder and is handed on through the
+     * app's FileProvider, so it never lands in the gallery. Throws when it can't be written.
+     */
+    @Keep
+    fun shareFile(name: String, mime: String, bytes: ByteArray) {
+        val folder = File(cacheDir, SHARED_FOLDER)
+        folder.listFiles()?.forEach { it.delete() } // only the latest share is kept
+        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("couldn't make $folder")
+        val file = File(folder, name)
+        try {
+            file.writeBytes(bytes)
+        } catch (e: IOException) {
+            file.delete()
+            throw e
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(send, null))
+    }
+
+    private var scanning: Long? = null
+    private val scanner = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val id = scanning
+        scanning = null
+        val error = result.data?.getStringExtra(ScanActivity.ERROR)
+        if (id != null) answer(id, result.data?.getStringExtra(ScanActivity.CODE), null, error)
+    }
+
+    /** Opens the barcode camera (ScanActivity.kt) with its words and colours, `look` as JSON. */
+    @Keep
+    fun scanBarcode(id: Long, look: String) = runOnUiThread {
+        scanning?.let { answer(it, null, null, null) }
+        scanning = id
+        scanner.launch(Intent(this, ScanActivity::class.java).putExtra(ScanActivity.LOOK, look))
+    }
+
+    @Keep
+    fun secretSave(name: String, value: String) = SecretVault(this).save(name, value)
+
+    @Keep
+    fun secretLoad(name: String): String? = SecretVault(this).load(name)
+
+    @Keep
+    fun secretForget(name: String) = SecretVault(this).forget(name)
+
+    private companion object {
+        const val TAG = "renar"
+        const val SHARED_FOLDER = "shared"
+
+        /** From the activity's end to the process's: longer than Android takes to note the destroyed activity. */
+        const val END_DELAY_MS = 3_000L
+
+        /** The longest an activity that runs no app waits for the one that did to be destroyed. */
+        const val HAND_OVER_TIMEOUT_MS = 1_500L
+
+        /** Whether the activity that ran the app in this process is still there. */
+        @Volatile
+        var appShown = false
+
+        /** What opens the app in a new process, while it waits for that. */
+        @Volatile
+        var handingOver: Runnable? = null
+
+        /** Whether an activity has already run the app in this process. */
+        var processUsed = false
+
+        /** Holds the process's end while it waits. */
+        val ending = Handler(Looper.getMainLooper())
+    }
+}

@@ -1,0 +1,28 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/24 21:32:07.890950
+#+ Revised: 	2026/12/24 23:00:21.367073
+# ------------------------------------------------------------------------------
+
+[package]
+name = "renar-platform-vault"
+description = "Where Renar keeps the session: Android's keystore or Windows Credential Manager"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+renar-platform-android.workspace = true
+jni.workspace = true
+
+[lints]
+workspace = true

@@ -2,14 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 09:41:14.697858
-Revised: 2026/12/24 19:21:13.051481
+Revised: 2026/12/24 23:00:20.076676
 
 Builds the Android test APK: dx's release build, the window coloured like the app, signed with a debug key.
 
-    python packaging/android/build.py [--target x86_64-linux-android] [--out <apk>]
+    python packaging/android/build.py [--target x86_64-linux-android] [--out <apk>] [--as-update <build number>]
 
 `RENAR_API_URL` and `RENAR_EXTRA_CA` are baked in (crates/platform/api). Never a release: it is signed with the
-Android debug key and carries the test version's own id, `app.renar.rust`.
+Android debug key and carries the test version's own id, `app.renar.rust`. `--as-update` gives it the released app's id
+and that build number, to try on an emulator how it takes the place of a released app signed again with the debug key.
 """
 
 import argparse
@@ -19,11 +20,14 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from activity import clear_activity, install_activity
 from ndk_link import newest_ndk
+from sdk_level import APP_BUILD
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "crates" / "app" / "renar"
 SDK = Path(os.environ.get("ANDROID_HOME") or Path.home() / "Android" / "sdk")
+RELEASED_ID = "app.renar"
 LIGHT, DARK = "#fbf1c7", "#282828"  # ui/shared/src/styles.css, --bg
 
 
@@ -53,18 +57,6 @@ def theme_window(project: Path) -> None:
         )
 
 
-def clear_webview(project: Path) -> None:
-    """The WebView see-through until its first frame, so the window's colour shows and not white."""
-    activity = next(project.rglob("MainActivity.kt"))
-    activity.write_text(
-        "package dev.dioxus.main\n\nimport android.graphics.Color\nimport android.webkit.WebView\n\n"
-        "typealias BuildConfig = app.renar.rust.BuildConfig\n\n"
-        "class MainActivity : WryActivity() {\n"
-        "    override fun onWebViewCreate(webView: WebView) = webView.setBackgroundColor(Color.TRANSPARENT)\n}\n",
-        encoding="utf-8",
-    )
-
-
 def allow_plain_http(project: Path) -> None:
     """Lets the WebView load pictures over http: only for a timing build whose server is this PC over USB."""
     manifest = project / "app" / "src" / "main" / "AndroidManifest.xml"
@@ -72,6 +64,17 @@ def allow_plain_http(project: Path) -> None:
     if "usesCleartextTraffic" not in text:
         text = text.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
         manifest.write_text(text, encoding="utf-8")
+
+
+def take_the_place_of_the_release(project: Path, number: int) -> None:
+    """The released app's id and the build number `number`; dx writes both again on its next build."""
+    build = project / APP_BUILD
+    text = build.read_text(encoding="utf-8")
+    text, ids = re.subn(r'applicationId = "[^"]+"', f'applicationId = "{RELEASED_ID}"', text)
+    text, numbers = re.subn(r"versionCode = \d+", f"versionCode = {number}", text)
+    if (ids, numbers) != (1, 1):
+        raise SystemExit(f"{build}: no single id and build number, dx changed its Gradle project")
+    build.write_text(text, encoding="utf-8")
 
 
 def sign(unsigned: Path, out: Path) -> None:
@@ -88,34 +91,50 @@ def sign(unsigned: Path, out: Path) -> None:
     aligned.unlink()
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", default="x86_64-linux-android")
-    parser.add_argument("--out", type=Path, default=ROOT / "target" / "renar-rust.apk")
-    args = parser.parse_args()
-    target_dir = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
-    project = target_dir / "dx" / "renar-rust" / "release" / "android" / "app"
-    env = {
+def environment(target_dir: Path) -> dict[str, str]:
+    """What dx and Gradle run with. The daemon registry is this project's own: `gradlew --stop` ends every daemon it
+    finds in the shared one, other builds' too."""
+    daemons = (target_dir / "gradle-daemons").as_posix()
+    return {
         **os.environ,
         "ANDROID_HOME": str(SDK),
         "ANDROID_NDK_HOME": str(newest_ndk()),
-        "GRADLE_OPTS": "-Dorg.gradle.jvmargs=-Xmx2g",
+        "GRADLE_OPTS": f"-Dorg.gradle.jvmargs=-Xmx2g -Dorg.gradle.daemon.registry.base={daemons}",
     }
-    shutil.rmtree(project / "app" / "src" / "main" / "assets", ignore_errors=True)
-    subprocess.run(
-        ["dx", "build", "--platform", "android", "--release", "--target", args.target], cwd=APP, check=True, env=env
-    )
-    theme_window(project)
-    clear_webview(project)
-    if env.get("RENAR_API_URL", "").startswith("http://127.0.0.1:"):
-        allow_plain_http(project)
+
+
+def assemble(project: Path, env: dict[str, str]) -> Path:
+    """The unsigned release APK of the Gradle `project`."""
     gradle = str(project / ("gradlew.bat" if os.name == "nt" else "gradlew"))
     try:
         subprocess.run([gradle, "assembleRelease", "--quiet"], cwd=project, check=True, env=env)
     finally:
         subprocess.run([gradle, "--stop", "--quiet"], cwd=project, check=False, env=env)
-    built = next((project / "app" / "build" / "outputs" / "apk" / "release").glob("*.apk"))
-    sign(built, args.out)
+    return next((project / "app" / "build" / "outputs" / "apk" / "release").glob("*.apk"))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target", default="x86_64-linux-android")
+    parser.add_argument("--out", type=Path, default=ROOT / "target" / "renar-rust.apk")
+    parser.add_argument("--as-update", type=int, metavar="NUMBER")
+    args = parser.parse_args()
+    target_dir = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
+    project = target_dir / "dx" / "renar-rust" / "release" / "android" / "app"
+    env = environment(target_dir)
+    shutil.rmtree(project / "app" / "src" / "main" / "assets", ignore_errors=True)
+    clear_activity(project)
+    args.out.unlink(missing_ok=True)  # a failed build leaves no older one to be taken for it
+    subprocess.run(
+        ["dx", "build", "--platform", "android", "--release", "--target", args.target], cwd=APP, check=True, env=env
+    )
+    theme_window(project)
+    install_activity(project)
+    if args.as_update:
+        take_the_place_of_the_release(project, args.as_update)
+    if env.get("RENAR_API_URL", "").startswith("http://127.0.0.1:"):
+        allow_plain_http(project)
+    sign(assemble(project, env), args.out)
     print(args.out, f"{args.out.stat().st_size / 1e6:.1f} MB")
 
 

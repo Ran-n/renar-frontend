@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:14.364268
-+ Revised: 	2026/12/24 09:41:14.364268
++ Revised: 	2026/12/24 23:00:19.583321
 */
 
 //! A title's page: its banner and facts, its cast, its episodes and what readers say.
@@ -15,7 +15,7 @@ mod header;
 use dioxus::prelude::*;
 use renar_model_library::Entry;
 use renar_platform_api::Api;
-use renar_ui_shared::{IconButton, Nav, Picture, Screen, Symbol};
+use renar_ui_shared::{IconButton, Nav, Picture, Symbol};
 
 use activity::Comments;
 use episodes::Episodes;
@@ -35,7 +35,7 @@ pub fn TitleScreen(entry: Entry) -> Element {
     rsx! {
         div { class: "screen",
             header { class: "bar",
-                IconButton { symbol: Symbol::Back, label: "Back", onclick: move |_| nav.go(Screen::Library) }
+                IconButton { symbol: Symbol::Back, label: "Back", onclick: move |_| nav.back() }
                 h1 { {entry.display_title.clone()} }
                 IconButton { symbol: Symbol::Add, label: "Add to list" }
                 IconButton { symbol: Symbol::Share, label: "Share" }

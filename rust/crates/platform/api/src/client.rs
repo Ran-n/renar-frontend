@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.000616
-+ Revised: 	2026/12/24 09:41:13.000616
++ Revised: 	2026/12/24 23:00:17.986117
 */
 
 //! The requests the screens make.
@@ -18,7 +18,7 @@ use serde::de::DeserializeOwned;
 
 use crate::{ApiError, token};
 
-const BASE: &str = match option_env!("RENAR_API_URL") {
+pub(crate) const BASE: &str = match option_env!("RENAR_API_URL") {
     Some(url) => url,
     None => "https://localhost:8443",
 };
@@ -109,11 +109,14 @@ impl Api {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = token;
     }
 
-    fn http(&self) -> &Client {
+    pub(crate) fn http(&self) -> &Client {
         self.http.get_or_init(new_client)
     }
 
-    async fn send<T: DeserializeOwned>(&self, request: RequestBuilder) -> Result<T, ApiError> {
+    pub(crate) async fn send<T: DeserializeOwned>(
+        &self,
+        request: RequestBuilder,
+    ) -> Result<T, ApiError> {
         let request = match self.current_token() {
             Some(token) => request.bearer_auth(token),
             None => request,
@@ -129,7 +132,7 @@ impl Api {
         }
     }
 
-    async fn get<T: DeserializeOwned>(
+    pub(crate) async fn get<T: DeserializeOwned>(
         &self,
         path: &str,
         query: &[(&str, String)],
@@ -163,9 +166,7 @@ impl Api {
             });
         }
         let token: Token = serde_json::from_str(&body).map_err(|_| ApiError::Server)?;
-        if let Err(error) = token::save(&token.access_token) {
-            tracing::warn!(%error, "the session won't survive a restart");
-        }
+        token::save(&token.access_token);
         self.set_token(Some(token.access_token));
         Ok(())
     }

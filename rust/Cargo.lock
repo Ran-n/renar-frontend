@@ -3831,15 +3831,56 @@ dependencies = [
 ]
 
 [[package]]
+name = "renar-platform-android"
+version = "0.1.0"
+dependencies = [
+ "futures-channel",
+ "jni 0.21.1",
+ "ndk-context",
+ "tracing",
+]
+
+[[package]]
 name = "renar-platform-api"
 version = "0.1.0"
 dependencies = [
  "renar-model-library",
+ "renar-platform-vault",
  "reqwest",
  "serde",
  "serde_json",
  "thiserror 2.0.24",
  "tracing",
+]
+
+[[package]]
+name = "renar-platform-files"
+version = "0.1.0"
+dependencies = [
+ "jni 0.21.1",
+ "renar-platform-android",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "renar-platform-scanner"
+version = "0.1.0"
+dependencies = [
+ "jni 0.21.1",
+ "renar-platform-android",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "renar-platform-vault"
+version = "0.1.0"
+dependencies = [
+ "jni 0.21.1",
+ "renar-platform-android",
+ "thiserror 2.0.24",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3859,6 +3900,7 @@ dependencies = [
  "dioxus",
  "renar-platform-api",
  "renar-ui-shared",
+ "tokio",
  "tracing",
 ]
 
@@ -3881,6 +3923,7 @@ dependencies = [
  "dioxus",
  "renar-model-library",
  "renar-platform-api",
+ "serde_json",
  "tracing",
 ]
 

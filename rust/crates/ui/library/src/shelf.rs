@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.439677
-+ Revised: 	2026/12/24 09:41:13.439677
++ Revised: 	2026/12/24 23:00:18.589383
 */
 
 //! The posters.
@@ -18,23 +18,13 @@ const PRELOAD: f64 = 900.0;
 /// The scrolling grid of posters.
 #[component]
 pub fn Shelf() -> Element {
-    let mut library = use_context::<Library>();
+    let library = use_context::<Library>();
     let rows = library.rows.read();
     rsx! {
         div {
             class: "shelf",
-            onmounted: move |event| async move {
-                let top = *library.scrolled.peek();
-                if top > 0.0 {
-                    let to = dioxus::html::geometry::PixelsVector2D::new(0.0, top);
-                    if let Err(error) = event.scroll(to, ScrollBehavior::Instant).await {
-                        tracing::debug!(%error, "the shelf opens at its top");
-                    }
-                }
-            },
             onscroll: move |event| {
                 let top = event.scroll_top();
-                library.scrolled.set(top);
                 if top + f64::from(event.client_height()) + PRELOAD > f64::from(event.scroll_height()) {
                     library.load_more();
                 }

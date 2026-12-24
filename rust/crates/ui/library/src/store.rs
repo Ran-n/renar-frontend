@@ -1,10 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.486150
-+ Revised: 	2026/12/24 09:41:13.486150
++ Revised: 	2026/12/24 23:00:18.728128
 */
 
-//! What the library screen has loaded. It lives above the screen, so coming back to it shows the shelf at once.
+//! What the library screen has loaded. It lives above the screen.
 
 use dioxus::prelude::*;
 use futures_util::future::join;
@@ -27,8 +27,6 @@ pub struct Library {
     fetching: Signal<bool>,
     /// Counts loads: an older one that answers late is dropped.
     load: Signal<u64>,
-    /// How far the shelf was scrolled, to come back to.
-    pub scrolled: Signal<f64>,
 }
 
 impl Library {
@@ -43,7 +41,6 @@ impl Library {
             more: Signal::new(false),
             fetching: Signal::new(false),
             load: Signal::new(0),
-            scrolled: Signal::new(0.0),
         }
     }
 
@@ -56,7 +53,6 @@ impl Library {
     pub fn change(mut self, edit: impl FnOnce(&mut LibraryFilter)) {
         edit(&mut self.filter.write());
         self.rows.set(None);
-        self.scrolled.set(0.0);
         self.refresh();
     }
 
@@ -87,9 +83,12 @@ impl Library {
         });
     }
 
+    /// Shows a fresh first page. The pages after it stay while it brought nothing new, so nobody loses their place.
     fn show(mut self, rows: Vec<Entry>) {
-        self.more.set(rows.len() == PAGE);
-        if self.rows.peek().as_ref() != Some(&rows) {
+        let same =
+            matches!(&*self.rows.peek(), Some(old) if !rows.is_empty() && old.starts_with(&rows));
+        if !same {
+            self.more.set(rows.len() == PAGE);
             self.rows.set(Some(rows));
         }
     }

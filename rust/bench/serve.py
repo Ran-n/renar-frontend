@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 09:41:10.615724
-Revised: 2026/12/24 09:41:10.615724
+Revised: 2026/12/24 23:00:17.567205
 
 The server both apps are timed against: renar-backend's own throwaway test server over https, with timings.
 
@@ -12,7 +12,8 @@ the end; no external request is made (`catalog.py`).
 
     uv run --project <renar-backend> --with cryptography python serve.py --port 8443 --certs <dir> [--log <file>]
 
-`--plain` serves http, for a debug build on the PC.
+`--plain` serves http, for a debug build on the PC or a phone over `adb reverse`. `--check` turns the sign-up check on,
+with the keys Cloudflare publishes for tests (https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
 """
 
 import argparse
@@ -25,6 +26,11 @@ import time
 from pathlib import Path
 
 HOST = "api.renar.app"
+# Cloudflare's own test keys: a check anyone passes. Not secrets.
+CHECK_KEYS = {
+    "PROD_TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+    "PROD_TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA",
+}
 
 
 def _new_cert(subject: str, issuer, issuer_key, *, authority: bool):
@@ -118,12 +124,17 @@ def main() -> None:
     parser.add_argument("--certs", type=Path, required=True)
     parser.add_argument("--log", type=Path, default=Path("requests.jsonl"))
     parser.add_argument("--plain", action="store_true")
+    parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     make_certs(args.certs)
     os.environ["ITEST_FAKE_TMDB"] = "1"
 
     import uvicorn
     from renar_backend import _test_server
+
+    if args.check:
+        _test_server._SWITCHED_OFF = tuple(name for name in _test_server._SWITCHED_OFF if name not in CHECK_KEYS)
+        os.environ.update(CHECK_KEYS)
 
     really_run = uvicorn.run
     tls = (

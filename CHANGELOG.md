@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/24 21:07:00.825209
++ Revised: 	2026/12/24 21:12:13.481701
 -->
 
 # Changelog
@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- `rust/` holds a Rust test version of the app (sign-in, Library, one title page) to time against this one; it is not shipped, and `rust/bench/` has the timing tools, for the emulator and a plugged-in phone
+- `rust/` holds a Rust test version of the app (sign-in, Library, one title page) to time against this one; it is not shipped, and `rust/bench/` has the timing tools, for a plugged-in phone (its emulator mode is untested since the last change)
 - The development guide says how the legal pages on renar.app are published
 - The design decisions say why a half-typed comment outlives a rebuilt title screen
 - `tests/integration/test_visual_readme.py` and `branding-tools/readme_screenshots.py` take the README's screenshots; the posters they need stay out of the repository

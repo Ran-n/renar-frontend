@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/23 23:15:22.602292
++ Revised: 	2026/12/24 01:00:39.809785
 -->
 
 <div align="center">
@@ -26,7 +26,9 @@ anyone who has ever asked "which episode was I on?".
 [![Status: pre-release](assets/badges/status.svg)](CHANGELOG.md)
 [![License: PBL v2.1](assets/badges/license.svg)](LICENSE)
 
-<img src="assets/screenshots/library.svg" alt="The Library in Renar: a grid of film, series and book posters, each with its status and progress" width="900">
+<img src="assets/screenshots/home.svg" alt="Home on a phone: a large card for the series being watched, with its progress ring and a button to mark the next episode, and more titles in progress below" width="31%">
+<img src="assets/screenshots/library.svg" alt="The Library on a phone: a grid of film, series and book posters, each with its status and progress" width="31%">
+<img src="assets/screenshots/title.svg" alt="A film's page on a phone: its picture, status, grade, when and where it was watched, and a friend's comment" width="31%">
 
 [Why](#why-renar) · [A closer look](#a-closer-look) · [An evening with Renar](#an-evening-with-renar) · [Download](#download-and-install) · [Getting started](#getting-started) · [Privacy](#privacy-and-your-data) · [Questions](#questions) · [Run from source](#run-from-source)
 
@@ -77,16 +79,10 @@ Five tabs along the bottom, and Home behind the logo:
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/screenshots/home.svg" alt="Home: a large card for the series being watched, with its progress ring and a button to mark the next episode, and more titles in progress below" width="100%"><br><b>Home</b><br>Pick up where you left off.</td>
-    <td width="50%"><img src="assets/screenshots/title.svg" alt="A film's page: its picture, status, grade, and when and where it was watched" width="100%"><br><b>A title's page</b><br>Your status, your grade, and when and where you watched it.</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="assets/screenshots/upcoming.svg" alt="Upcoming: series with a countdown to each next episode" width="100%"><br><b>Upcoming</b><br>How long until the next episode.</td>
-    <td width="50%"><img src="assets/screenshots/stats.svg" alt="Stats: total watch time, films and episodes watched, and books read" width="100%"><br><b>Stats</b><br>What all those evenings add up to.</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="assets/screenshots/diary.svg" alt="The diary: each film and episode on the day it was watched, with its poster" width="100%"><br><b>Diary</b><br>Every film and episode, on its day.</td>
-    <td width="50%"><img src="assets/screenshots/badge.svg" alt="A badge just earned: Binge, silver, for ten episodes in 24 hours" width="100%"><br><b>Badges</b><br>Earned by watching: binges, premieres, finales and a daily streak.</td>
+    <td width="25%" valign="top"><img src="assets/screenshots/upcoming.svg" alt="Upcoming: series with a countdown to each next episode" width="100%"><br><b>Upcoming</b><br>How long until the next episode.</td>
+    <td width="25%" valign="top"><img src="assets/screenshots/stats.svg" alt="Stats: total watch time, films and episodes watched, and books read" width="100%"><br><b>Stats</b><br>What all those evenings add up to.</td>
+    <td width="25%" valign="top"><img src="assets/screenshots/diary.svg" alt="The diary: each film, episode and book on its day, with its poster" width="100%"><br><b>Diary</b><br>Every film and episode, on its day.</td>
+    <td width="25%" valign="top"><img src="assets/screenshots/badge.svg" alt="A badge just earned: Binge, silver, for ten episodes in 24 hours" width="100%"><br><b>Badges</b><br>Earned by watching: binges, premieres, finales and a daily streak.</td>
   </tr>
 </table>
 

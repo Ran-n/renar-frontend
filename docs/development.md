@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/23 23:15:22.671038
++ Revised: 	2026/12/24 01:00:39.910709
 -->
 
 # Development guide
@@ -37,7 +37,7 @@ a sibling folder named `renar-backend`, so clone both side by side.
 | `tests/` | Unit tests; `integration/` drives the real app in a browser, `rendered/` in a desktop window |
 | `docs/` | These documents |
 | `assets/renar-mark.svg` | The Renar mark in the README, light and dark in one file |
-| `assets/screenshots/` | The README's screenshots |
+| `assets/screenshots/` | The README's screenshots, written by `branding-tools/readme_screenshots.py` |
 | `assets/breren-logo.svg` | Breren's original logo (README footer) |
 | `assets/badges/` | The README's badges (shields.io, see the README's credits) |
 
@@ -297,6 +297,17 @@ The visual tests (`-m visual`) compare every screen in a light and a dark look w
 `tests/integration/visual_baselines/` (`<screen>_dark.png`, `<screen>_light.png`). To add a screen, describe it as a
 `Screen` in the module of its area (`tests/integration/test_visual_*.py`, see `visual_support.py`), then record it with
 `UPDATE_SNAPSHOTS=1 uv run pytest -m visual <module>` and look at every PNG it writes, in both looks, before committing.
+
+The README's screenshots are taken from a made-up account at the size of a phone. Its posters are film artwork, so they
+are kept out of the repository: `RENAR_README_POSTERS` names the folder that has them (the names are in the test), and
+without it the test is skipped. Take them and write `assets/screenshots/` with:
+
+```sh
+# one look at a time: Stats ranks an account among the others of its run
+uv run pytest -m visual tests/integration/test_visual_readme.py -k dark    # writes <poster folder>/captures/
+uv run pytest -m visual tests/integration/test_visual_readme.py -k light
+uv run python branding-tools/readme_screenshots.py
+```
 
 The rendered desktop tests (`tests/rendered`, marker `desktop`, Windows only) start the real app
 in a Flet window against throwaway data, with the update server replaced by an in-process fake, and compare its updater

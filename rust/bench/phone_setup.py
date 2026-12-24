@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 09:41:10.509394
-Revised: 2026/12/24 09:41:10.509394
+Revised: 2026/12/24 19:47:29.100152
 
 A throwaway emulator to time both apps on: own AVD and port, no internet, the bench server as api.renar.app.
 
@@ -118,7 +118,7 @@ def up(ca: Path, port: int, log: Path) -> None:
     point_here(port)
     trust(ca)
     shell(
-        "settings put global hide_error_dialogs 1; svc power stayon true; settings put system show_touches 1;"
+        "settings put global hide_error_dialogs 1; svc power stayon true; settings put system pointer_location 1;"
         " settings put secure show_ime_with_hard_keyboard 0; wm dismiss-keyguard; cmd uimode night yes"
     )
     print(SERIAL, "ready;", shell("ping -c1 -W2 api.renar.app | head -1").strip())

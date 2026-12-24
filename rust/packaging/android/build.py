@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 09:41:14.697858
-Revised: 2026/12/24 09:41:14.697858
+Revised: 2026/12/24 19:21:13.051481
 
 Builds the Android test APK: dx's release build, the window coloured like the app, signed with a debug key.
 
@@ -65,6 +65,15 @@ def clear_webview(project: Path) -> None:
     )
 
 
+def allow_plain_http(project: Path) -> None:
+    """Lets the WebView load pictures over http: only for a timing build whose server is this PC over USB."""
+    manifest = project / "app" / "src" / "main" / "AndroidManifest.xml"
+    text = manifest.read_text(encoding="utf-8")
+    if "usesCleartextTraffic" not in text:
+        text = text.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
+        manifest.write_text(text, encoding="utf-8")
+
+
 def sign(unsigned: Path, out: Path) -> None:
     tools = max((SDK / "build-tools").iterdir(), key=lambda p: [int(n) for n in re.findall(r"\d+", p.name)])
     aligned = out.with_suffix(".aligned")
@@ -98,6 +107,8 @@ def main() -> None:
     )
     theme_window(project)
     clear_webview(project)
+    if env.get("RENAR_API_URL", "").startswith("http://127.0.0.1:"):
+        allow_plain_http(project)
     gradle = str(project / ("gradlew.bat" if os.name == "nt" else "gradlew"))
     try:
         subprocess.run([gradle, "assembleRelease", "--quiet"], cwd=project, check=True, env=env)

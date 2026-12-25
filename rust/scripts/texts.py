@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 23:08:47.234097
-Revised: 2026/12/25 15:43:17.588537
+Revised: 2026/12/26 00:30:50.127065
 
 Writes the Rust app's language tables (crates/model/i18n) from the Flet app's (src/renar_frontend/i18n), which stay the
-source while both apps exist, and from own_texts.json, which holds the texts only the Rust app has.
+source while both apps exist, and from own_texts.json, which holds the texts only the Rust app has. Brazilian
+Portuguese, which the Flet app doesn't speak, has a table of its own in brazilian.json; `pt` is European Portuguese.
 
     python scripts/texts.py [--source <renar_frontend/i18n>]
 
@@ -23,9 +24,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "crates" / "model" / "i18n" / "src"
-NAMES = {"gl": "Galician", "pt": "Portuguese", "es": "Spanish", "eo": "Esperanto"}
+NAMES = {
+    "gl": "Galician",
+    "pt": "European Portuguese",
+    "pt-BR": "Brazilian Portuguese",
+    "es": "Spanish",
+    "eo": "Esperanto",
+}
+BRAZILIAN = ROOT / "scripts" / "brazilian.json"
+PLACEHOLDER = re.compile(r"\{\w+\}")
 OWN = json.loads((ROOT / "scripts" / "own_texts.json").read_text(encoding="utf-8"))
 WRITTEN = "Written by `scripts/texts.py`: change the Flet app's table and run it again."
+WRITTEN_BRAZILIAN = "Written by `scripts/texts.py`: change `scripts/brazilian.json` and run it again."
 
 
 def load(path: Path):
@@ -40,15 +50,35 @@ def literal(text: str) -> str:
     return f'"{text}"'
 
 
+def module(code: str) -> str:
+    """The name of a language's Rust module."""
+    return code.replace("-", "_").lower()
+
+
 def pairs(name: str, doc: str, rows: list[tuple[str, str]]) -> str:
     lines = "".join(f"    ({literal(a)}, {literal(b)}),\n" for a, b in rows)
     return f"/// {doc}\npub static {name}: &[(&str, &str)] = &[\n{lines}];\n"
 
 
+def brazilian(flet: dict[str, str]) -> dict[str, str]:
+    """The Brazilian table; stops when a text of the Flet app's is missing from it, left over or without its values."""
+    table = json.loads(BRAZILIAN.read_text(encoding="utf-8"))
+    wrong = flet.keys() ^ table.keys()
+    wrong |= {
+        english
+        for english, text in table.items()
+        if not text or set(PLACEHOLDER.findall(english)) != set(PLACEHOLDER.findall(text))
+    }
+    if wrong:
+        sys.exit(f"{BRAZILIAN.name} doesn't match the Flet app's texts: {sorted(wrong)}")
+    return table
+
+
 def locale(code: str, table: dict[str, str]) -> str:
+    written = WRITTEN_BRAZILIAN if code == "pt-BR" else WRITTEN
     table = table | {english: texts[code] for english, texts in OWN.items()}
     rows = sorted(table.items(), key=lambda row: row[0].encode())  # as Rust compares them
-    return f"//! {NAMES[code]}. {WRITTEN}\n\n" + pairs(code.upper(), "Sorted by the English wording.", rows)
+    return f"//! {NAMES[code]}. {written}\n\n" + pairs(module(code).upper(), "Sorted by the English wording.", rows)
 
 
 def server_details(details) -> str:
@@ -84,7 +114,8 @@ def main() -> None:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     tables = load(args.source / "translations.py").TRANSLATIONS
-    files = {OUT / "locales" / f"{code}.rs": locale(code, tables[code]) for code in NAMES}
+    tables = tables | {"pt-BR": brazilian(tables["pt"])}
+    files = {OUT / "locales" / f"{module(code)}.rs": locale(code, tables[code]) for code in NAMES}
     files[OUT / "server_details.rs"] = server_details(load(args.source / "server_details.py"))
     late = []
     for path, source in files.items():

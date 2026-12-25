@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.192671
-+ Revised: 	2026/12/25 02:50:49.634964
++ Revised: 	2026/12/26 00:30:49.278052
 */
 
 //! Every call asks for a route the server has, with a query and a body it takes, and every route the app needs has a
@@ -164,8 +164,7 @@ async fn account_calls(api: &Api) {
     drop(api.server().await);
 }
 
-async fn catalog_calls(api: &Api) {
-    let lang = Lang::Galician;
+async fn catalog_calls(api: &Api, lang: Lang) {
     drop(api.search("winter", Kind::TvShow, lang).await);
     drop(api.trending(Kind::Film, lang).await);
     drop(api.popular(Kind::Book, lang).await);
@@ -359,6 +358,26 @@ fn compare_all<'a>(requests: &[Request], routes: &'a [Route]) -> (BTreeSet<&'a s
 }
 
 #[tokio::test]
+async fn a_brazilian_reader_s_calls_ask_for_the_portuguese_the_server_knows() {
+    let server = MockServer::start().await;
+    let api = Api::at(&server.uri(), Some("token"));
+    let lang = Lang::Brazilian;
+    catalog_calls(&api, lang).await;
+    let whole = Span { from: 0, size: 60 };
+    drop(api.library(&LibraryFilter::default(), lang, whole).await);
+    drop(api.diary(&DiaryFilter::default(), lang, 1).await);
+
+    let requests = server.received_requests().await.expect("they are recorded");
+    let asked: Vec<_> = requests
+        .iter()
+        .flat_map(|request| request.url.query_pairs())
+        .filter(|(name, _)| name == "language" || name == "lang")
+        .map(|(_, code)| code.into_owned())
+        .collect();
+    assert_eq!(asked, ["pt"; 9]);
+}
+
+#[tokio::test]
 async fn every_call_fits_a_route_and_every_route_has_a_call() {
     let server = MockServer::start().await;
     let nothing = ResponseTemplate::new(200).set_body_string("null");
@@ -369,7 +388,7 @@ async fn every_call_fits_a_route_and_every_route_has_a_call() {
     let api = Api::at(&server.uri(), Some("token"));
     sign_in_calls(&api).await;
     account_calls(&api).await;
-    catalog_calls(&api).await;
+    catalog_calls(&api, Lang::Galician).await;
     library_calls(&api).await;
     watching_calls(&api).await;
     other_calls(&api).await;

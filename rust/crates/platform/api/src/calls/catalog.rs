@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.243938
-+ Revised: 	2026/12/25 00:06:39.243938
++ Revised: 	2026/12/26 00:30:49.167125
 */
 
 //! The catalog: every film, series and book there is, by its Renar id.
@@ -42,13 +42,13 @@ impl Api {
     fn titles(&self, path: &str, kind: Kind, lang: Lang) -> crate::call::Call<'_> {
         self.get(path)
             .with("type", CatalogKind::from(kind).wire())
-            .with("language", lang.code())
+            .with("language", lang.server_code())
     }
 
     /// What the catalog knows of a title.
     pub async fn details(&self, title: i64, lang: Lang) -> Result<Details, ApiError> {
         let call = self.get(&format!("/catalog/{title}"));
-        call.with("language", lang.code()).answer().await
+        call.with("language", lang.server_code()).answer().await
     }
 
     /// A title's cast and crew.
@@ -65,7 +65,7 @@ impl Api {
         lang: Lang,
     ) -> Result<Vec<Episode>, ApiError> {
         let call = self.get(&format!("/catalog/{title}/seasons/{season}"));
-        call.with("language", lang.code()).answer().await
+        call.with("language", lang.server_code()).answer().await
     }
 
     /// The other pictures a title has.
@@ -97,7 +97,9 @@ impl Api {
         from: usize,
     ) -> Result<Vec<Edition>, ApiError> {
         let call = self.get(&format!("/catalog/{title}/editions"));
-        let call = call.with("language", lang.code()).with("offset", from);
+        let call = call
+            .with("language", lang.server_code())
+            .with("offset", from);
         call.answer().await
     }
 
@@ -105,7 +107,7 @@ impl Api {
     pub async fn isbn(&self, isbn: &str, lang: Lang) -> Result<IsbnLookup, ApiError> {
         let digits: String = isbn.chars().filter(char::is_ascii_alphanumeric).collect();
         let call = self.get(&format!("/catalog/isbn/{digits}"));
-        call.with("language", lang.code()).answer().await
+        call.with("language", lang.server_code()).answer().await
     }
 
     /// The screen versions of a book, or the books a film or series comes from.

@@ -1,7 +1,7 @@
 ; ------------------------------------------------------------------------------
 ;+ Authors: 	Ran# <ran.hash@proton.me>
 ;+ Created: 	2026/12/25 13:45:14.654310
-;+ Revised: 	2026/12/25 14:06:15.393825
+;+ Revised: 	2026/12/26 00:30:50.086259
 ; ------------------------------------------------------------------------------
 
 ; Renar's Windows installer (Inno Setup 6), built by packaging/windows/build_installer.py, which passes every define
@@ -59,6 +59,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "galician"; MessagesFile: "Galician.isl"
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"
+Name: "brazilian"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -91,10 +92,12 @@ english.StillRunning=Renar is running, here or in another person's session. Clos
 galician.StillRunning=Renar está aberto, aquí ou na sesión doutra persoa. Péchao e preme Aceptar para continuar, ou Cancelar para parar.
 spanish.StillRunning=Renar está abierto, aquí o en la sesión de otra persona. Ciérralo y pulsa Aceptar para seguir, o Cancelar para parar.
 portuguese.StillRunning=O Renar está aberto, aqui ou na sessão de outra pessoa. Feche-o e clique em OK para continuar, ou em Cancelar para parar.
+brazilian.StillRunning=O Renar está aberto, aqui ou na sessão de outra pessoa. Feche-o e clique em OK para continuar ou em Cancelar para parar.
 english.Elsewhere=Renar is open in another person's session on this computer. Close it there, then try again.
 galician.Elsewhere=Renar está aberto na sesión doutra persoa neste computador. Péchao alí e téntao de novo.
 spanish.Elsewhere=Renar está abierto en la sesión de otra persona en este ordenador. Ciérralo allí y vuelve a intentarlo.
 portuguese.Elsewhere=O Renar está aberto na sessão de outra pessoa neste computador. Feche-o lá e tente novamente.
+brazilian.Elsewhere=O Renar está aberto na sessão de outra pessoa neste computador. Feche-o nela e tente novamente.
 
 ; its [Code] section
 #include "update.iss"

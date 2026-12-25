@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.445860
-+ Revised: 	2026/12/25 02:50:28.445860
++ Revised: 	2026/12/26 00:30:49.596843
 */
 
 //! Adding a title of the catalog to the library.
@@ -37,7 +37,7 @@ fn book(found: &Found, lang: Lang) -> NewEntry {
     NewEntry {
         page_count: found.page_count,
         authors: Some(authors.collect()),
-        language: Some(lang.code().to_owned()),
+        language: Some(lang.server_code().to_owned()),
         ..planned(found)
     }
 }
@@ -84,7 +84,14 @@ mod tests {
             "id": 7, "type": "book", "title": "Winter Meridian", "year": 2001, "page_count": 310,
             "authors": [{"name": "A. Reader"}]
         });
-        let new = book(&from_value(found).expect("a catalog title"), Lang::Galician);
+        let found = from_value(found).expect("a catalog title");
+        let brazilian = book(&found, Lang::Brazilian);
+        assert_eq!(
+            brazilian.language.as_deref(),
+            Some("pt"),
+            "all the server knows"
+        );
+        let new = book(&found, Lang::Galician);
         let sent = json!({
             "media_type": "book", "title_id": 7, "title": "Winter Meridian", "year": 2001, "page_count": 310,
             "authors": [{"name": "A. Reader"}], "language": "gl", "status": "want_to_watch"

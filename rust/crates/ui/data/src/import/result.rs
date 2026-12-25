@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.125134
-+ Revised: 	2026/12/25 10:20:09.437496
++ Revised: 	2026/12/26 00:30:49.563366
 */
 
 //! What an import brought in.
@@ -26,7 +26,7 @@ fn count(summary: &Summary, field: &str) -> i64 {
 fn grouped(number: i64, lang: Lang) -> String {
     let mark = match lang {
         Lang::English => ',',
-        Lang::Galician | Lang::Portuguese | Lang::Spanish => '.',
+        Lang::Galician | Lang::Portuguese | Lang::Brazilian | Lang::Spanish => '.',
         Lang::Esperanto => '\u{a0}', // so the number never wraps
     };
     let digits = number.unsigned_abs().to_string();
@@ -151,6 +151,7 @@ mod tests {
         assert_eq!(grouped(999, Lang::English), "999");
         assert_eq!(grouped(1_234_567, Lang::English), "1,234,567");
         assert_eq!(grouped(12_345, Lang::Galician), "12.345");
+        assert_eq!(grouped(12_345, Lang::Brazilian), "12.345");
         assert_eq!(grouped(1_000, Lang::Esperanto), "1\u{a0}000");
     }
 

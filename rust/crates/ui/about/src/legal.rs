@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:26.583522
-+ Revised: 	2026/12/25 02:50:26.583522
++ Revised: 	2026/12/26 00:30:49.348973
 */
 
 //! Where the data comes from, and the legal pages.
@@ -80,6 +80,7 @@ mod tests {
             Lang::English,
             Lang::Galician,
             Lang::Portuguese,
+            Lang::Brazilian,
             Lang::Esperanto,
         ] {
             assert_eq!(address("terms", lang), "https://renar.app/terms/");

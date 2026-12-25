@@ -1,18 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.779197
-+ Revised: 	2026/12/25 02:50:32.779197
++ Revised: 	2026/12/26 00:30:49.742180
 */
 
 //! The app's language, which is also the account's.
 
 use dioxus::prelude::*;
-use renar_model_api::ProfileUpdate;
 use renar_model_i18n::Lang;
-use renar_platform_settings::Settings;
-use renar_ui_auth::ended;
+use renar_ui_auth::{ended, language_change};
 use renar_ui_shared::{
-    Change, Changes, Flag, LANGUAGE, PickLanguage, Symbol, Toasts, Words, use_words,
+    Change, Changes, Flag, PickLanguage, Symbol, Toasts, Words, pick_language, use_words,
 };
 
 use crate::account::save;
@@ -20,15 +18,12 @@ use crate::tiles::Tile;
 
 /// Speaks `lang` from now on, and tells the account: the next start takes the account's.
 fn speak(lang: Lang, words: Words) {
-    if lang == words.lang() {
+    let before = words.lang();
+    pick_language(lang);
+    if lang == before {
         return;
     }
-    consume_context::<Settings>().set(LANGUAGE, &lang.code());
-    words.speak(lang);
-    let change = ProfileUpdate {
-        language: Some(lang.code().to_owned()),
-        ..ProfileUpdate::default()
-    };
+    let change = language_change(lang);
     spawn(async move {
         match save(&change).await {
             Ok(_) => {}

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:45:50.217789
-Revised: 2026/12/25 14:06:16.399986
+Revised: 2026/12/26 00:30:50.042600
 
 The Windows installer's rules that need no build: one name for the target everywhere, and what renar.iss is given.
 """
@@ -113,7 +113,7 @@ def test_an_update_keeps_the_mode_and_folder_a_copy_has() -> None:
 
 def test_every_message_is_in_every_language_of_the_installer() -> None:
     languages = re.findall(r'^Name: "(\w+)"; MessagesFile', SCRIPT, re.MULTILINE)
-    assert languages == ["english", "galician", "spanish", "portuguese"]
+    assert languages == ["english", "galician", "spanish", "portuguese", "brazilian"]
     for message in re.findall(r"CustomMessage\('(\w+)'\)", CODE):
         for language in languages:
             assert f"\n{language}.{message}=" in SCRIPT, f"{language}.{message}"

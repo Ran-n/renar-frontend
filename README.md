@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/25 14:19:32.555916
++ Revised: 	2026/12/26 00:30:48.822676
 -->
 
 <div align="center">
@@ -22,7 +22,7 @@ anyone who has ever asked "which episode was I on?".
 
 [![Latest version](https://img.shields.io/github/v/release/Ran-n/renar-frontend?label=version)](https://github.com/Ran-n/renar-frontend/releases/latest)
 [![Runs on Android and Windows](assets/badges/platforms.svg)](#download-and-install)
-[![In English, Galego, Português, Español and Esperanto](assets/badges/languages.svg)](#questions)
+[![In English, Galego, Português (Portugal and Brazil), Español and Esperanto](assets/badges/languages.svg)](#questions)
 [![Status: pre-release](assets/badges/status.svg)](CHANGELOG.md)
 [![License: PBL v2.1](assets/badges/license.svg)](LICENSE)
 
@@ -199,7 +199,7 @@ Android phones and 64-bit Windows, from the downloads above.
 
 <details><summary><b>Which languages is it in?</b></summary>
 
-English, Galego, Português, Español and Esperanto. Change it in **Profile › Language**.
+English, Galego, Português (Portugal), Português (Brasil), Español and Esperanto. Change it in **Profile › Language**.
 
 </details>
 

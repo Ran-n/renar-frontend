@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/24 00:47:30.231381
++ Revised: 	2026/12/26 00:30:48.904240
 -->
 
 # Design decisions
@@ -2699,6 +2699,20 @@ names itself.
 the UI is in Spanish) is harder to scan than one where every entry is in
 its own script/spelling, which is also the universal convention other apps
 follow (a Spanish speaker looks for "Español", not a translation of it).
+
+### The Rust app has two Portugueses, and the server knows one
+
+The Rust app speaks "Português (Portugal)" (`pt`) and "Português (Brasil)" (`pt-BR`); the Flet app keeps only `pt`,
+which is European. `Lang::tag` is what the device saves and a page is marked with; `Lang::server_code` is what goes to
+the server, and Brazilian goes as `pt`. An account that comes back with `pt` changes nothing for a reader of either
+(`ui/shared/src/spoken.rs`), and one that changes to `pt` elsewhere takes the Portuguese last picked on this device
+(`renar.portuguese`). While nobody picked one here, `pt` becomes Brazilian on a device whose region is Brazil: the
+region of the first Portuguese among its languages, else its first region. A new reader's app still starts in English.
+The Brazilian texts are whole in `rust/scripts/brazilian.json`, not a list of differences.
+
+**Why:** the texts mixed both, and read wrong to everybody. The live server accepts only `en`, `gl`, `pt`, `es` and
+`eo`, so `pt` had to keep its meaning. European Portuguese addresses the reader in the third person without "você";
+Brazilian says "você".
 
 ### The legal pages open in the app language when they're translated
 

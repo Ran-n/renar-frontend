@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.671147
-+ Revised: 	2026/12/25 00:06:39.671147
++ Revised: 	2026/12/26 00:30:49.241872
 */
 
 //! What the reader's watching adds up to, and what comes next.
@@ -75,7 +75,7 @@ impl Api {
             .maybe("type", filter.kind.map(DiaryKind::wire))
             .maybe("from", filter.since)
             .maybe("to", filter.until)
-            .with("lang", lang.code())
+            .with("lang", lang.server_code())
             .maybe("utc_offset", filter.offset)
             .maybe("utc_offset_to", filter.offset_until)
             .answer()

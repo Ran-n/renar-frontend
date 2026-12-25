@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/26 00:25:19.448630
++ Revised: 	2026/12/26 00:30:50.195327
 -->
 
 # Changelog
@@ -17,7 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Rust test version keeps the session in Android's keystore or Windows Credential Manager, answers Android's back gesture ("Press back again to exit" on a tab), and returns to a long Library at once and at the same place
 - The Rust test version can read a book's barcode with the camera, pick a file, open the share sheet and show the sign-up check, which needs the server update
 - The Rust test version's styles run on Chrome 83, the WebView of an Android 11 phone that never updated it, and a test keeps them so
-- The Rust test version speaks the app's five languages and has its 17 themes and the ones people built, with the same colours; Android's bars take the theme's colour, and Android's dark mode no longer repaints a light theme
+- The Rust test version speaks the app's five languages, with Portuguese in two (below), and has its 17 themes and the ones people built, with the same colours; Android's bars take the theme's colour, and Android's dark mode no longer repaints a light theme
 - The Rust test version can make every request the app makes, and `rust/scripts/wire.py` writes their types from the server's own description, so a difference stops the build or a test
 - The Rust test version hears of changes made on another device at once, keeps the open place in a long Library through them, and catches up when it comes back from a lost connection or from sleep
 - The Rust test version keeps pictures on the device (up to 200 MB) and loads eight at a time
@@ -25,7 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Rust test version has every other screen: Home, Library with its lists, Explore with the barcode scanner, Upcoming, the pages of films, series, episodes and books with ratings, comments and reviews, Stats with the diary and badges, the feed and people's profiles, notifications, and the profile with its settings, themes, import and export; sharing a picture isn't in yet, and the list of third-party licenses is written when the app is packaged (`rust/scripts/licenses.py`)
 - The Rust test version shares pictures of a title, a season, an episode, a series' episode grades, and a comment or review, drawn as the app draws them today
 - The Rust test version updates itself: it finds a new version, checks who signed it before and after the download, and installs it when asked; on Windows it closes, runs the installer and opens again, and says so when the new version was not installed
-- Windows gets an installer in Galician, English, Spanish and Portuguese (`rust/packaging/windows/`), beside the portable zip
+- The Rust test version speaks "Português (Portugal)" and "Português (Brasil)", each with every text of its own; someone who already had Portuguese gets the Brazilian one if their device's region is Brazil, until they pick, and the server still sees one Portuguese
+- Windows gets an installer in Galician, English, Spanish and both Portugueses (`rust/packaging/windows/`), beside the portable zip
 - The Rust test version takes over the settings, the home-made themes and the session of the installed app once, on Android and Windows, so an update doesn't ask people to sign in again
 - The Rust test version picks and saves files, opens the share sheet, pastes a copied theme, remembers its window's size and place and shows the theme's icon on Windows
 - `renar-sign` is written in Rust too (`rust/crates/tools/sign`), with the same commands, keys and file format

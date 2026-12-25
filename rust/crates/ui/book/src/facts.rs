@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.174101
-+ Revised: 	2026/12/25 02:50:27.174101
++ Revised: 	2026/12/26 00:30:49.530569
 */
 
 //! What a book's page says of the book itself, from the reader's library and from the catalog.
@@ -98,7 +98,7 @@ pub fn new_entry(opening: &Opening, details: Option<&Details>, lang: Lang) -> Ne
         edition_pages: None,
         edition_id: None,
         isbn: opening.isbn.clone(),
-        language: Some(lang.code().to_owned()),
+        language: Some(lang.server_code().to_owned()),
         is_favorite: None,
     }
 }
@@ -162,5 +162,7 @@ mod tests {
         assert_eq!(new.isbn.as_deref(), Some("9780306406157"));
         assert_eq!(new.edition_id, None, "the server refuses both at once");
         assert_eq!(new.language.as_deref(), Some("gl"));
+        let new = new_entry(&opening(), None, Lang::Brazilian);
+        assert_eq!(new.language.as_deref(), Some("pt"), "all the server knows");
     }
 }

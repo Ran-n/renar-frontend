@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.403666
-+ Revised: 	2026/12/25 14:56:13.662140
++ Revised: 	2026/12/26 00:30:49.312752
 */
 
 //! What the Flet app left on the device: Android updates it in place, so its files are still there. On Windows it
@@ -179,6 +179,7 @@ mod tests {
     const OLD: &str = r#"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
     <string name="flutter.renar.theme.7">nord</string>
+    <string name="flutter.renar.lang">pt</string>
     <string name="flutter.renar.custom_themes_list">[{&quot;name&quot;:&quot;Mar &amp; c&#233;u&quot;}]</string>
     <boolean name="flutter.renar.library.filter_favorites" value="true" />
     <long name="flutter.renar.social.tab" value="2" />
@@ -196,6 +197,7 @@ mod tests {
 
         let settings = Settings::at(&files);
         assert_eq!(settings.get("renar.theme.7"), Some("nord".to_owned()));
+        assert_eq!(settings.get("renar.lang"), Some("pt".to_owned()));
         assert_eq!(settings.get("renar.library.filter_favorites"), Some(true));
         assert_eq!(settings.get("renar.social.tab"), Some(2));
         assert_eq!(settings.get::<String>("somebody.else"), None);

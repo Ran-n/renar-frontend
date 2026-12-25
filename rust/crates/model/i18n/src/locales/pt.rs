@@ -1,10 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.600053
-+ Revised: 	2026/12/26 00:25:11.664536
++ Revised: 	2026/12/26 00:30:49.093259
 */
 
-//! Portuguese. Written by `scripts/texts.py`: change the Flet app's table and run it again.
+//! European Portuguese. Written by `scripts/texts.py`: change the Flet app's table and run it again.
 
 /// Sorted by the English wording.
 pub static PT: &[(&str, &str)] = &[

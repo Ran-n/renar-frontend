@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.445057
-+ Revised: 	2026/12/25 14:19:33.678903
++ Revised: 	2026/12/26 00:30:49.205998
 */
 
 //! The reader's library: its entries, their own pictures, and what everyone gives a title.
@@ -114,7 +114,7 @@ impl Api {
             .maybe("media_type", filter.kind.map(Kind::wire))
             .maybe("status_filter", filter.status.map(Status::wire))
             .maybe("search", (!search.is_empty()).then_some(search))
-            .with("lang", lang.code())
+            .with("lang", lang.server_code())
             .maybe("favorites_only", filter.favorites.then_some("true"))
             .maybe(
                 "order_by",

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:08:47.193783
-+ Revised: 	2026/12/24 23:08:47.193783
++ Revised: 	2026/12/26 00:30:49.128541
 */
 
 //! The tables hold the same texts with the same placeholders, and lookups and server details come out as in the Flet app.
@@ -50,11 +50,101 @@ fn a_text_is_found_in_each_language() {
 }
 
 #[test]
-fn a_code_names_its_language() {
+fn a_tag_names_its_language() {
     for lang in Lang::ALL {
-        assert_eq!(Lang::from_code(lang.code()), Some(lang));
+        assert_eq!(Lang::from_tag(lang.tag()), Some(lang));
     }
-    assert_eq!(Lang::from_code("fr"), None);
+    assert_eq!(Lang::from_tag("fr"), None);
+}
+
+#[test]
+fn the_server_gets_only_codes_it_knows() {
+    let codes = Lang::ALL.map(Lang::server_code);
+    assert_eq!(codes, ["en", "gl", "pt", "pt", "es", "eo"]);
+}
+
+#[test]
+fn a_device_in_brazil_has_the_brazilian_portuguese() {
+    for device in [
+        &["pt-BR"][..],
+        &["en-US", "pt_BR"],
+        &["en-BR"],
+        &["pt", "pt-br"],
+    ] {
+        assert_eq!(Lang::portuguese_of(device), Lang::Brazilian, "{device:?}");
+    }
+    for device in [
+        &["pt-PT"][..],
+        &["pt-PT", "pt-BR"],
+        &["en-BR", "pt-PT"],
+        &["pt-AO"],
+        &["es-ES", "en-BR"],
+        &["pt"],
+        &[],
+    ] {
+        assert_eq!(Lang::portuguese_of(device), Lang::Portuguese, "{device:?}");
+    }
+}
+
+/// The words `text` is made of, in small letters.
+fn words(text: &str) -> impl Iterator<Item = String> {
+    let words = text.split(|letter: char| !letter.is_alphanumeric());
+    words.filter(|word| !word.is_empty()).map(str::to_lowercase)
+}
+
+/// Words only European Portuguese has.
+const EUROPEAN: [&str; 16] = [
+    "ecrã",
+    "ficheiro",
+    "telemóvel",
+    "utilizador",
+    "separador",
+    "partilhar",
+    "guardar",
+    "registo",
+    "equipa",
+    "câmara",
+    "definições",
+    "eliminar",
+    "género",
+    "géneros",
+    "predefinido",
+    "transferir",
+];
+/// Words only Brazilian Portuguese has, in an app.
+const BRAZILIAN: [&str; 18] = [
+    "tela",
+    "arquivo",
+    "celular",
+    "usuário",
+    "senha",
+    "aba",
+    "compartilhar",
+    "salvar",
+    "registro",
+    "equipe",
+    "câmera",
+    "configurações",
+    "excluir",
+    "gênero",
+    "gêneros",
+    "padrão",
+    "baixar",
+    "você",
+];
+
+#[test]
+fn neither_portuguese_has_the_other_s_words() {
+    for (lang, foreign) in [
+        (Lang::Brazilian, &EUROPEAN[..]),
+        (Lang::Portuguese, &BRAZILIAN[..]),
+    ] {
+        for (key, text) in lang.table() {
+            let found = words(text).find(|word| foreign.contains(&word.as_str()));
+            assert_eq!(found, None, "{lang:?}: {key}");
+            assert!(!text.contains('—'), "{lang:?}: {key}");
+        }
+    }
 }
 
 #[test]

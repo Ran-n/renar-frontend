@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.262662
-+ Revised: 	2026/12/25 02:50:29.262662
++ Revised: 	2026/12/26 00:30:49.631881
 */
 
 //! How a season and an episode are written next to a title: the reader's choice, with premium.
@@ -87,7 +87,7 @@ impl EpisodeStyle {
 const fn season_letter(lang: Lang) -> char {
     match lang {
         Lang::English | Lang::Esperanto => 'S',
-        Lang::Galician | Lang::Portuguese | Lang::Spanish => 'T',
+        Lang::Galician | Lang::Portuguese | Lang::Brazilian | Lang::Spanish => 'T',
     }
 }
 
@@ -112,6 +112,7 @@ mod tests {
         assert_eq!(write(EpisodeStyle::Cross, Lang::Galician), "1×05");
         assert_eq!(write(EpisodeStyle::Standard, Lang::English), "S01E05");
         assert_eq!(write(EpisodeStyle::Standard, Lang::Galician), "T01E05");
+        assert_eq!(write(EpisodeStyle::Standard, Lang::Brazilian), "T01E05");
         assert_eq!(write(EpisodeStyle::Literal, Lang::Galician), "S01E05");
         assert_eq!(
             write(EpisodeStyle::Verbose, Lang::English),

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.059909
-+ Revised: 	2026/12/25 02:50:48.059909
++ Revised: 	2026/12/26 00:30:49.936767
 */
 
 //! The platforms, asked for once while the app runs, and the ones this reader has used on this device.
@@ -13,7 +13,7 @@ use dioxus::prelude::*;
 use renar_model_api::StreamingProvider;
 use renar_platform_api::{Api, ApiError};
 use renar_platform_settings::Settings;
-use renar_ui_shared::Account;
+use renar_ui_shared::{Account, device_languages};
 
 use super::services::countries;
 
@@ -42,26 +42,13 @@ impl Known {
             return Ok(services);
         }
         let api = consume_context::<Api>();
-        let platforms = api.platforms(&device_countries().await).await?;
+        // without any country the platforms keep their general order
+        let platforms = api.platforms(&countries(&device_languages().await)).await?;
         let services = Rc::new(platforms.services);
         if platforms.complete {
             *self.0.borrow_mut() = Some(services.clone());
         }
         Ok(services)
-    }
-}
-
-/// None when the device can't tell: the platforms then keep their general order.
-async fn device_countries() -> Vec<String> {
-    let languages = document::eval("return Array.from(navigator.languages || []);")
-        .join::<Vec<String>>()
-        .await;
-    match languages {
-        Ok(languages) => countries(&languages),
-        Err(error) => {
-            tracing::warn!(%error, "the device's languages couldn't be read");
-            Vec::new()
-        }
     }
 }
 

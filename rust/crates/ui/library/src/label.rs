@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.730995
-+ Revised: 	2026/12/25 02:50:30.730995
++ Revised: 	2026/12/26 00:30:49.703848
 */
 
 //! What a title on the shelf says about itself: where the reader is in it, and its status.
@@ -41,7 +41,7 @@ impl EpisodeStyle {
             Self::Standard => {
                 let letter = match lang {
                     Lang::English | Lang::Esperanto => 'S',
-                    Lang::Galician | Lang::Portuguese | Lang::Spanish => 'T',
+                    Lang::Galician | Lang::Portuguese | Lang::Brazilian | Lang::Spanish => 'T',
                 };
                 format!("{letter}{season:02}E{episode:02}")
             }

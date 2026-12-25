@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.440158
-+ Revised: 	2026/12/25 02:17:11.440158
++ Revised: 	2026/12/26 00:30:49.812646
 */
 
 //! Picking the app's language.
@@ -31,7 +31,7 @@ pub fn PickLanguage(onpick: EventHandler<Lang>, onclose: EventHandler) -> Elemen
             div { class: "options",
                 for lang in Lang::ALL {
                     button {
-                        key: "{lang.code()}", r#type: "button", lang: lang.code(), aria_pressed: lang == words.lang(),
+                        key: "{lang.tag()}", r#type: "button", lang: lang.tag(), aria_pressed: lang == words.lang(),
                         onclick: move |_| onpick.call(lang),
                         Flag { lang }
                         span { {lang.native_name()} }

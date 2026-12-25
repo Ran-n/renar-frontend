@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.588161
-+ Revised: 	2026/12/25 14:19:35.111442
++ Revised: 	2026/12/26 00:30:49.386744
 */
 
 //! What happens when an account comes, changes or goes, wherever that starts.
@@ -11,7 +11,7 @@ use renar_model_api::{ProfileUpdate, User};
 use renar_model_i18n::Lang;
 use renar_platform_api::{Api, ApiError};
 use renar_platform_settings::Settings;
-use renar_ui_shared::{Account, LANGUAGE, Nav, Screen, Theme, Words};
+use renar_ui_shared::{Account, Nav, Screen, Theme, Words, speak_like_the_account};
 
 use crate::confirm::{Target, stamp};
 use crate::draft::draft;
@@ -62,14 +62,20 @@ pub async fn refresh(api: &Api) -> Result<(User, bool), ApiError> {
     Ok((user, other_language))
 }
 
+/// What tells the account that its reader picked `lang`.
+#[must_use]
+pub fn language_change(lang: Lang) -> ProfileUpdate {
+    ProfileUpdate {
+        language: Some(lang.server_code().to_owned()),
+        ..ProfileUpdate::default()
+    }
+}
+
 async fn with_language(api: &Api, user: User, picked: Lang) -> User {
-    if user.language == picked.code() {
+    if user.language == picked.server_code() {
         return user;
     }
-    let change = ProfileUpdate {
-        language: Some(picked.code().to_owned()),
-        ..ProfileUpdate::default()
-    };
+    let change = language_change(picked);
     match api.update_profile(&change).await {
         // a save doesn't answer the days left to confirm the address
         Ok(saved) => User {
@@ -79,7 +85,7 @@ async fn with_language(api: &Api, user: User, picked: Lang) -> User {
         Err(error) => {
             tracing::warn!(%error, "the account couldn't be told its language");
             User {
-                language: picked.code().to_owned(),
+                language: picked.server_code().to_owned(),
                 ..user
             }
         }
@@ -105,24 +111,12 @@ pub fn remember(user: &User) -> bool {
         new.save(&settings);
         theme.set(new);
     }
-    speak_like(user, &settings)
+    speak_like_the_account(&user.language)
 }
 
 fn had_a_change(before: Option<&User>, user: &User, settings: &Settings) -> bool {
     let known = before.is_some_and(|before| before.pending_email.is_some());
     known || Target::of(user).is_at_second_step(stamp::last(settings).as_ref())
-}
-
-fn speak_like(user: &User, settings: &Settings) -> bool {
-    let words = consume_context::<Words>();
-    match Lang::from_code(&user.language) {
-        Some(lang) if lang != words.lang() => {
-            settings.set(LANGUAGE, &lang.code());
-            words.speak(lang);
-            true
-        }
-        _ => false,
-    }
 }
 
 /// Ends the session on this device and returns to signing in: nothing of this account may reach the next one.
@@ -145,4 +139,19 @@ pub fn ended(error: &ApiError) -> bool {
         return true;
     }
     *error == ApiError::SessionOver
+}
+
+#[cfg(test)]
+mod tests {
+    use renar_model_i18n::Lang;
+
+    use super::language_change;
+
+    #[test]
+    fn the_account_hears_a_language_the_server_knows() {
+        let sent = |lang| language_change(lang).language;
+        assert_eq!(sent(Lang::Brazilian).as_deref(), Some("pt"));
+        assert_eq!(sent(Lang::Portuguese).as_deref(), Some("pt"));
+        assert_eq!(sent(Lang::Galician).as_deref(), Some("gl"));
+    }
 }

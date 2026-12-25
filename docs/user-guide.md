@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/25 14:19:32.739054
++ Revised: 	2026/12/26 00:30:48.943729
 -->
 
 # User guide
@@ -93,9 +93,12 @@ The bell shows how many are unread: new episodes of your series, and badges you'
 
 ## Looks and settings
 
-**Profile** holds them all: theme, language (English, Galego, Português, Español, Esperanto), original titles, and how
-episodes are written (`1×05`; Premium adds `S01E05` and longer forms). Your theme follows your account; themes you build yourself stay on the device, and can be saved
-as a file or a code to move them.
+**Profile** holds them all: theme, language (English, Galego, Português (Portugal), Português (Brasil), Español,
+Esperanto), original titles, and how episodes are written (`1×05`; Premium adds `S01E05` and longer forms). Your theme
+follows your account; themes you build yourself stay on the device, and can be saved as a file or a code to move them.
+
+The two Portugueses are one to your account, so each device remembers which you picked. One where you never picked takes
+the Brazilian one if its region is Brazil and the European one anywhere else.
 
 **Profile › About Renar** tells the story of the name and the mark, and the section around it shows the version, the
 license and the licenses of everything Renar is built with.

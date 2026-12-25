@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.528088
-+ Revised: 	2026/12/25 03:01:19.471417
++ Revised: 	2026/12/26 00:30:49.462068
 */
 
 //! What the screens before the first one share: the frame, the language's button and the way to another server.
@@ -12,7 +12,9 @@ use dioxus::prelude::*;
 use renar_model_i18n::fill;
 use renar_platform_api::Api;
 use renar_platform_settings::Settings;
-use renar_ui_shared::{Field, Flag, Holds, LANGUAGE, MARK, PickLanguage, Toasts, Words, use_words};
+use renar_ui_shared::{
+    Field, Flag, Holds, MARK, PickLanguage, Toasts, Words, pick_language, use_words,
+};
 
 /// Where the address of another server is kept.
 pub const SERVER: &str = "renar.server";
@@ -154,8 +156,7 @@ fn Language() -> Element {
                 onclose: move |()| open.set(false),
                 onpick: move |lang: renar_model_i18n::Lang| {
                     open.set(false);
-                    consume_context::<Settings>().set(LANGUAGE, &lang.code());
-                    words.speak(lang);
+                    pick_language(lang);
                 },
             }
         }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.492586
-+ Revised: 	2026/12/25 02:50:30.492586
++ Revised: 	2026/12/26 00:30:49.668332
 */
 
 //! The words for a book's editions.
@@ -17,7 +17,7 @@ pub const fn marc_code(lang: Lang) -> &'static str {
     match lang {
         Lang::English => "eng",
         Lang::Galician => "glg",
-        Lang::Portuguese => "por",
+        Lang::Portuguese | Lang::Brazilian => "por",
         Lang::Spanish => "spa",
         Lang::Esperanto => "epo",
     }
@@ -132,7 +132,9 @@ mod tests {
     #[test]
     fn a_language_goes_by_its_own_name() {
         for lang in Lang::ALL {
-            assert_eq!(language_name(marc_code(lang)), lang.native_name());
+            // an edition doesn't say which Portuguese it is in
+            let own = lang.native_name().split(" (").next();
+            assert_eq!(Some(language_name(marc_code(lang))), own);
         }
         assert_eq!(language_name("jpn"), "jpn");
     }

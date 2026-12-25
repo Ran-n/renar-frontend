@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.261273
-+ Revised: 	2026/12/25 02:50:47.261273
++ Revised: 	2026/12/26 00:30:49.883317
 */
 
 //! How an episode is numbered, in the way the reader chose.
@@ -47,7 +47,7 @@ pub fn episode_label(style: Style, (season, episode): (i32, i32), lang: Lang) ->
         Style::Standard => {
             let letter = match lang {
                 Lang::English | Lang::Esperanto => 'S',
-                Lang::Galician | Lang::Portuguese | Lang::Spanish => 'T',
+                Lang::Galician | Lang::Portuguese | Lang::Brazilian | Lang::Spanish => 'T',
             };
             format!("{letter}{season:02}E{episode:02}")
         }

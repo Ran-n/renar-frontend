@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.635966
-+ Revised: 	2026/12/25 14:19:36.832630
++ Revised: 	2026/12/26 00:30:49.846723
 */
 
 //! What every screen shares: the look, the icons, pictures, and where the reader is.
@@ -21,6 +21,7 @@ mod nav;
 mod page;
 mod picture;
 mod refill;
+mod spoken;
 mod tabs;
 mod theme;
 mod toast;
@@ -40,13 +41,15 @@ pub use nav::{Layer, Nav, Opening, Screen, Trail};
 pub use page::{copy, system_is_light};
 pub use picture::{PICTURES, Picture, symbol_of};
 pub use refill::refill;
+pub use spoken::{
+    device_languages, pick_language, saved_language, speak_like_the_account,
+    use_the_region_s_portuguese,
+};
 pub use tabs::{TABS, TabBar};
 pub use theme::{Theme, painted, painted_as_the_system};
 pub use toast::{ToastLayer, Toasts};
 pub use words::{Words, use_words};
 
-/// Where this device keeps its language, under the Flet app's key.
-pub const LANGUAGE: &str = "renar.lang";
 /// The one stylesheet, put into the page before its first frame.
 pub const STYLES: &str = include_str!("styles.css");
 /// Renar's mark.

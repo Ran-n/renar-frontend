@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.369113
-+ Revised: 	2026/12/25 02:17:08.369113
++ Revised: 	2026/12/26 00:30:49.424391
 */
 
 //! The box every new account ticks: old enough, and the terms and the privacy policy accepted. It starts unticked each
@@ -16,7 +16,7 @@ const SITE: &str = "https://renar.app/";
 /// The page `name` of the site, in the language when it is translated into it.
 fn page(name: &str, lang: Lang) -> String {
     match lang {
-        Lang::Spanish => format!("{SITE}{}/{name}/", lang.code()),
+        Lang::Spanish => format!("{SITE}{}/{name}/", lang.tag()),
         _ => format!("{SITE}{name}/"),
     }
 }
@@ -86,5 +86,6 @@ mod tests {
             page("privacy", Lang::Galician),
             "https://renar.app/privacy/"
         );
+        assert_eq!(page("terms", Lang::Brazilian), "https://renar.app/terms/");
     }
 }

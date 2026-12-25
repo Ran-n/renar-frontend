@@ -2,18 +2,21 @@
   "Show password": {
     "gl": "Amosar o contrasinal",
     "pt": "Mostrar a palavra-passe",
+    "pt-BR": "Mostrar a senha",
     "es": "Mostrar la contraseña",
     "eo": "Montri la pasvorton"
   },
   "Human check": {
     "gl": "Comprobación de que es humano",
     "pt": "Verificação de que é humano",
+    "pt-BR": "Verificação de que você é humano",
     "es": "Comprobación de que eres humano",
     "eo": "Kontrolo, ke vi estas homo"
   },
   "Change photo": {
     "gl": "Cambiar a foto",
     "pt": "Mudar a foto",
+    "pt-BR": "Mudar a foto",
     "es": "Cambiar la foto",
     "eo": "Ŝanĝi la foton"
   }

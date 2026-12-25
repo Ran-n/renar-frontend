@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:21:54.012259
-+ Revised: 	2026/12/25 14:19:39.295038
++ Revised: 	2026/12/26 00:30:49.990710
 */
 
 //! The app's frame: it draws the open screen and the ones kept under it, keeps the tab bar, and runs the session.
@@ -13,15 +13,14 @@ mod screens;
 mod session;
 
 use dioxus::prelude::*;
-use renar_model_i18n::Lang;
 use renar_platform_api::Api;
 use renar_platform_settings::Settings;
 use renar_ui_auth::opening_screen;
 use renar_ui_explore::Handed;
 use renar_ui_library::Library;
 use renar_ui_shared::{
-    Account, Changes, Dialogs, LANGUAGE, Nav, STYLES, Screen, Theme, ToastLayer, Toasts, Trail,
-    Words, painted, painted_as_the_system,
+    Account, Changes, Dialogs, Nav, STYLES, Screen, Theme, ToastLayer, Toasts, Trail, Words,
+    painted, painted_as_the_system, saved_language, use_the_region_s_portuguese,
 };
 use renar_ui_social::Social;
 use renar_ui_stats::{BadgeQueue, Numbers};
@@ -68,6 +67,7 @@ pub fn App(children: Element) -> Element {
     use_context_provider(|| theme);
     let lang = use_signal(|| saved_language(&settings));
     use_context_provider(|| Words::new(lang));
+    use_the_region_s_portuguese();
     use_context_provider(Account::new);
     use_context_provider(Changes::new);
     use_context_provider(Dialogs::new);
@@ -112,10 +112,4 @@ pub fn App(children: Element) -> Element {
         BackGesture {}
         {children}
     }
-}
-
-fn saved_language(settings: &Settings) -> Lang {
-    let code: Option<String> = settings.get(LANGUAGE);
-    code.and_then(|code| Lang::from_code(&code))
-        .unwrap_or(Lang::English)
 }

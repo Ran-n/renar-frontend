@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.507616
-+ Revised: 	2026/12/25 02:50:46.507616
++ Revised: 	2026/12/25 10:20:10.793148
 */
 
 //! What the reader has watched of a title, and what they gave its episodes and seasons.
@@ -70,7 +70,7 @@ pub fn summary_line(summary: Summary, words: Words) -> Option<String> {
 }
 
 /// The part of an undone rewatch that every other write answers too.
-pub fn summary_of(undone: UndoRewatch) -> RatingsSummary {
+pub fn summary_of(undone: &UndoRewatch) -> RatingsSummary {
     RatingsSummary {
         overall_rating: undone.overall_rating,
         episode_avg: undone.episode_avg,

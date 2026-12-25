@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.635291
-+ Revised: 	2026/12/25 02:50:44.635291
++ Revised: 	2026/12/25 10:20:10.523193
 */
 
 //! Reporting to the moderators. It is undone the same way it is done, so nothing is asked first.
@@ -29,27 +29,46 @@ const fn block_text(post: Post) -> &'static str {
     }
 }
 
+/// Whether the reader reported something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reported {
+    /// They did.
+    Yes,
+    /// They didn't, or took it back.
+    No,
+}
+
+impl From<bool> for Reported {
+    fn from(reported: bool) -> Self {
+        if reported { Self::Yes } else { Self::No }
+    }
+}
+
+impl From<Reported> for bool {
+    fn from(reported: Reported) -> Self {
+        reported == Reported::Yes
+    }
+}
+
 /// Reports `post`, or takes the report back, and says so. The new state; `None` when it stays as it was.
-async fn switch(post: Post, reported: bool) -> Option<bool> {
+async fn switch(post: Post, reported: Reported) -> Option<Reported> {
     let (api, words) = (consume_context::<Api>(), consume_context::<Words>());
     let call = async move {
-        if reported {
-            api.unmark(post, Mark::Report).await
-        } else {
-            api.mark(post, Mark::Report).await
+        match reported {
+            Reported::Yes => api.unmark(post, Mark::Report).await,
+            Reported::No => api.mark(post, Mark::Report).await,
         }
     };
     if let Err(error) = see_through(call).await? {
         complain_of_post(&error);
         return None;
     }
-    let done = if reported {
-        "Report removed"
-    } else {
-        reported_text(post)
+    let (done, now) = match reported {
+        Reported::Yes => ("Report removed", Reported::No),
+        Reported::No => (reported_text(post), Reported::Yes),
     };
     consume_context::<Toasts>().say(words.tr(done));
-    Some(!reported)
+    Some(now)
 }
 
 /// The menu of something somebody else wrote, or of their profile. "Report" (or "Unreport", when it is `reported`) is
@@ -60,7 +79,7 @@ async fn switch(post: Post, reported: bool) -> Option<bool> {
 pub fn ReportDialog(
     post: Post,
     reported: bool,
-    onreported: EventHandler<bool>,
+    onreported: EventHandler<Reported>,
     onclose: EventHandler,
     onblock: Option<EventHandler>,
 ) -> Element {
@@ -69,7 +88,7 @@ pub fn ReportDialog(
     let send = move |()| {
         sending.set(true); // the menu goes, and with it the way to send it twice
         spawn(async move {
-            if let Some(now) = switch(post, reported).await {
+            if let Some(now) = switch(post, reported.into()).await {
                 onreported.call(now);
             }
             onclose.call(());

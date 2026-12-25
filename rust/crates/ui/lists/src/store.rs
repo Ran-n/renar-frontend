@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.179724
-+ Revised: 	2026/12/25 02:50:32.179724
++ Revised: 	2026/12/25 10:20:09.823181
 */
 
 //! The reader's lists as the screen has loaded them.
@@ -92,7 +92,7 @@ impl Lists {
             match page {
                 Ok(page) => {
                     self.failed.set(false);
-                    self.tail.set(Tail::after(page.more));
+                    self.tail.set(Tail::after(&page));
                     self.rows.set(Some(page.rows));
                 }
                 Err(error) if is_over(&error) => {}
@@ -127,7 +127,7 @@ impl Lists {
             }
             match page {
                 Ok(page) => {
-                    self.tail.set(Tail::after(page.more));
+                    self.tail.set(Tail::after(&page));
                     add(self.rows.write().get_or_insert_default(), page.rows);
                 }
                 Err(error) if is_over(&error) => {}

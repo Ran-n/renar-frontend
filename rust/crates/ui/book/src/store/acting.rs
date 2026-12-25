@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.621938
-+ Revised: 	2026/12/25 02:50:27.621938
++ Revised: 	2026/12/25 10:20:09.290617
 */
 
 //! What the buttons of a book's page do.
@@ -87,10 +87,7 @@ impl Book {
             let sending = send(api);
             async move {
                 let saved = sending.await;
-                if let Ok(entry) = &saved {
-                    changes.note(Change::Entry(Box::new(entry.clone())));
-                }
-                saved
+                saved.inspect(|entry| changes.note(Change::Entry(Box::new(entry.clone()))))
             }
         };
         self.home.once(telling, move |entry| self.take(entry));

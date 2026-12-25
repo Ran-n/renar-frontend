@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.089869
-+ Revised: 	2026/12/25 02:50:44.089869
++ Revised: 	2026/12/25 10:20:10.346230
 */
 
 //! Work that belongs to a whole section and not to the button that started it.
@@ -32,6 +32,7 @@ pub struct Home {
 }
 
 /// The component that calls it is the section.
+#[must_use]
 pub fn use_home() -> Home {
     let busy = use_signal(|| false);
     use_hook(|| Home {

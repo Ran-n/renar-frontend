@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.626831
-+ Revised: 	2026/12/25 02:50:42.626831
++ Revised: 	2026/12/25 10:20:10.230458
 */
 
 //! One watch in the diary.
@@ -83,7 +83,6 @@ pub fn Row(entry: DiaryEntry) -> Element {
 #[cfg(test)]
 mod tests {
     use renar_model_api::DiaryEntry;
-    use renar_ui_home::episode_label::EpisodeStyle;
     use renar_ui_shared::Screen;
 
     use super::target;

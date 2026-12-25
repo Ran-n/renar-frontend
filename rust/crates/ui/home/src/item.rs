@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.378341
-+ Revised: 	2026/12/25 02:50:29.378341
++ Revised: 	2026/12/25 10:20:09.560292
 */
 
 //! One entry of Home's list: which card it gets, what it says and where it leads.
@@ -86,20 +86,20 @@ fn face_of(entry: &Entry, user: Option<&User>, lang: Lang) -> Face {
     }
 }
 
-fn opening(entry: &Entry, user: Option<&User>) -> Box<Opening> {
-    Box::new(Opening {
+fn opening(entry: &Entry, user: Option<&User>) -> Opening {
+    Opening {
         kind: entry.media_type,
         title_id: entry.title_id,
         name: shown_title(entry, user).to_owned(),
         poster: entry.poster_url.clone(),
         entry: Some(Box::new(entry.clone())),
         isbn: None,
-    })
+    }
 }
 
 /// The page of `entry`'s title.
 pub fn title_screen(entry: &Entry, user: Option<&User>) -> Screen {
-    Screen::Title(opening(entry, user))
+    Screen::Title(Box::new(opening(entry, user)))
 }
 
 /// Where a card leads: a series' next episode when it is known, else the title.
@@ -107,7 +107,7 @@ fn next_screen(entry: &Entry, user: Option<&User>) -> Screen {
     let known = entry.media_type == Kind::TvShow && entry.title_id.is_some();
     match (entry.next_season, entry.next_episode) {
         (Some(season), Some(episode)) if known => Screen::Episode {
-            title: opening(entry, user),
+            title: Box::new(opening(entry, user)),
             season,
             episode,
         },

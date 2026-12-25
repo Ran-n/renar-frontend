@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.362952
-+ Revised: 	2026/12/25 02:50:34.362952
++ Revised: 	2026/12/25 10:20:09.943046
 */
 
 //! What the app is, who makes it, and which version runs.
@@ -14,19 +14,22 @@ use crate::license::license;
 use crate::links::{
     AUTHOR, AUTHOR_EMAIL, BREREN, BREREN_SITE, VERSION, about_a_problem, to_author,
 };
+use crate::numbers::ServerVersion;
 use crate::person::mode_of;
 use crate::tiles::{Lead, Section, Tile};
 
 const BREREN_LIGHT: &str = include_str!("../art/breren-light.svg");
 const BREREN_DARK: &str = include_str!("../art/breren-dark.svg");
 
-/// The rows about the app. `server` is its version: `None` until it answered, `Some(None)` when it can't.
+/// The rows about the app. `server` is its version: `None` until it answered.
 #[component]
-pub fn AboutTiles(server: ReadSignal<Option<Option<String>>>) -> Element {
+pub fn AboutTiles(server: ReadSignal<Option<ServerVersion>>) -> Element {
     let words = use_words();
     let nav = use_context::<Nav>();
-    let server =
-        server().map(|version| version.unwrap_or_else(|| words.tr("Unavailable").to_owned()));
+    let server = server().map(|version| match version {
+        ServerVersion::Is(version) => version,
+        ServerVersion::Unavailable => words.tr("Unavailable").to_owned(),
+    });
     rsx! {
         Section { label: "About",
             Tile { lead: Symbol::Info, title: words.tr("About Renar"),

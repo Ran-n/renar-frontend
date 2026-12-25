@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.746736
-+ Revised: 	2026/12/25 02:50:35.746736
++ Revised: 	2026/12/25 10:20:10.202015
 */
 
 //! What the screens about people say.
@@ -12,7 +12,7 @@ use renar_model_i18n::{Lang, fill};
 const SEPARATOR: &str = " · ";
 
 /// What someone did: "wants to watch", "finished". A status the app doesn't know is said as it came.
-pub fn verb<'a>(entry: &'a FeedEntry, lang: Lang) -> &'a str {
+pub fn verb(entry: &FeedEntry, lang: Lang) -> &str {
     let is_book = entry.media_type == Kind::Book.wire();
     match (entry.status.as_str(), is_book) {
         ("want_to_watch", false) => lang.tr("wants to watch"),

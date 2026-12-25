@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.322251
-+ Revised: 	2026/12/25 02:50:46.322251
++ Revised: 	2026/12/25 10:20:10.764444
 */
 
 //! One episode's page: its picture, what the reader did with it, what it tells, its guests, and what others say.
@@ -78,7 +78,7 @@ fn Bar(spot: Spot) -> Element {
 }
 
 /// The episode at `spot`, among those of its season.
-fn found(page: Page, (season, episode): Spot) -> Answer<Rc<Episode>> {
+fn found(page: &Page, (season, episode): Spot) -> Answer<Rc<Episode>> {
     let seasons = page.seasons.read();
     match seasons.get(&season) {
         None | Some(Answer::Waiting) => Answer::Waiting,
@@ -94,7 +94,7 @@ fn found(page: Page, (season, episode): Spot) -> Answer<Rc<Episode>> {
 fn Body(spot: Spot) -> Element {
     let words = use_words();
     let page = use_this_page();
-    let answer = use_memo(move || found(page, spot));
+    let answer = use_memo(move || found(&page, spot));
     match answer() {
         Answer::Waiting => rsx! { Loading {} },
         Answer::Failed => rsx! {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.622323
-+ Revised: 	2026/12/25 02:50:46.622323
++ Revised: 	2026/12/25 10:20:10.851118
 */
 
 //! Marking episodes as watched, and everything that hangs on it: rewatches, grades, and catching up with what was skipped.
@@ -153,7 +153,7 @@ impl Page {
             };
             history.watched.insert(here, before);
         });
-        self.take(&summary_of(undone));
+        self.take(&summary_of(&undone));
         if was_rated {
             self.say(words().tr("Rating removed"));
         }
@@ -256,7 +256,7 @@ impl Page {
         for (season, episodes) in self.all_of(seasons).await {
             match episodes {
                 Some(episodes) => {
-                    lots.push((season, markable(episodes.iter().map(Rc::as_ref), mark)))
+                    lots.push((season, markable(episodes.iter().map(Rc::as_ref), mark)));
                 }
                 None => failed.push(season),
             }

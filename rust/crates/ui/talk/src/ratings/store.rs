@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.557386
-+ Revised: 	2026/12/25 02:50:44.557386
++ Revised: 	2026/12/25 10:20:10.463582
 */
 
 //! What a title or an episode is rated: by the reader, by Renar's readers and by TMDB's.
 
 use dioxus::prelude::*;
 use renar_model_api::{EntryChange, EpisodeSet, Ratings};
-use renar_platform_api::{EpisodeRef, Part, Thread};
+use renar_platform_api::{Api, ApiError, EpisodeRef, Part, Thread};
 use renar_ui_shared::{Change, Words, use_words};
 use renar_ui_watch::{change, complain};
 
@@ -127,16 +127,7 @@ impl Rated {
                         season,
                         episode,
                     };
-                    let watched = Some(true);
-                    let write = EpisodeSet {
-                        watched,
-                        rating,
-                        ..EpisodeSet::default()
-                    };
-                    change(entry, move |api| async move {
-                        api.set_episode(of, &write).await.map(drop)
-                    })
-                    .await
+                    rate_episode(of, rating).await
                 }
             };
             match saved {
@@ -145,4 +136,15 @@ impl Rated {
             }
         });
     }
+}
+
+/// Writes the reader's `rating` of the episode `of`, which marks it as watched too.
+async fn rate_episode(of: EpisodeRef, rating: Option<i32>) -> Result<(), ApiError> {
+    let write = EpisodeSet {
+        watched: Some(true),
+        rating,
+        ..EpisodeSet::default()
+    };
+    let set = move |api: Api| async move { api.set_episode(of, &write).await.map(drop) };
+    change(of.of, set).await
 }

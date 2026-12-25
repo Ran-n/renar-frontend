@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.775684
-+ Revised: 	2026/12/25 02:50:30.775684
++ Revised: 	2026/12/25 10:20:09.646149
 */
 
 //! How this reader's shelf is drawn: which of a title's names it shows, how it writes episodes, and the colour of each
@@ -131,15 +131,22 @@ mod tests {
         Theme::BuiltIn(BuiltIn::default_one())
     }
 
-    fn user(is_premium: bool) -> User {
+    /// A reader who chose premium ways without being premium.
+    fn user() -> User {
         User {
-            is_premium,
             episode_label_style: "verbose".into(),
             status_colors: Some(BTreeMap::from([
                 ("watching".into(), "#123456".into()),
                 ("paused".into(), "not a colour".into()),
             ])),
             ..User::default()
+        }
+    }
+
+    fn premium() -> User {
+        User {
+            is_premium: true,
+            ..user()
         }
     }
 
@@ -151,8 +158,8 @@ mod tests {
     #[test]
     fn premium_ways_count_only_while_premium_lasts() {
         let (free, premium) = (
-            Manner::new(Some(&user(false)), &theme()),
-            Manner::new(Some(&user(true)), &theme()),
+            Manner::new(Some(&user()), &theme()),
+            Manner::new(Some(&premium()), &theme()),
         );
         assert_eq!(colour(&premium, Status::Watching), "#123456");
         assert_eq!(premium.style, EpisodeStyle::Verbose);

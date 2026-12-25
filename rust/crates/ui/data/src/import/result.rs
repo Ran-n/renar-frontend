@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.125134
-+ Revised: 	2026/12/25 02:50:28.125134
++ Revised: 	2026/12/25 10:20:09.437496
 */
 
 //! What an import brought in.
@@ -32,7 +32,7 @@ fn grouped(number: i64, lang: Lang) -> String {
     let digits = number.unsigned_abs().to_string();
     let mut out = String::from(if number < 0 { "-" } else { "" });
     for (at, digit) in digits.chars().enumerate() {
-        if at > 0 && (digits.len() - at) % 3 == 0 {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
             out.push(mark);
         }
         out.push(digit);

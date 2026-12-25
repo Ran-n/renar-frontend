@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.525037
-+ Revised: 	2026/12/25 02:50:35.525037
++ Revised: 	2026/12/25 10:20:10.143697
 */
 
 //! Another reader's profile: who they are, their badges and what they saved.
@@ -13,11 +13,11 @@ use renar_platform_api::Post;
 use renar_ui_profile::{Avatar, CrewLine, Header, Username};
 use renar_ui_shared::{Change, Changes, Icon, IconButton, Loading, Nav, Screen, Symbol, use_words};
 use renar_ui_stats::{BadgeShelf, Failure, Page, Scroll, use_fresh, watch_time};
-use renar_ui_talk::{BlockDialog, ReportDialog};
+use renar_ui_talk::{BlockDialog, ReportDialog, Reported};
 use renar_ui_watch::use_here;
 
 use crate::face::face_of;
-use crate::follow::FollowButton;
+use crate::follow::{FollowButton, Follows};
 use crate::library::Library;
 use crate::person::Person;
 use crate::wording::profile_counts;
@@ -95,9 +95,9 @@ fn About(person: Person, user: PublicUser) -> Element {
     let on_picture = face.background.is_some();
     let time = watch_time(user.total_watch_minutes, lang);
     let mut known = person.user;
-    let ondone = move |follows: bool| {
+    let ondone = move |follows: Follows| {
         if let Some(user) = known.write().as_mut() {
-            user.is_following = follows;
+            user.is_following = follows.into();
         }
         person.load();
     };
@@ -129,9 +129,9 @@ fn Question(person: Person, user: PublicUser, asking: Signal<Asking>) -> Element
         Asking::Menu => rsx! {
             ReportDialog {
                 post: Post::Profile(user.id), reported: user.reported_by_me, onclose,
-                onreported: move |reported: bool| {
+                onreported: move |reported: Reported| {
                     if let Some(user) = known.write().as_mut() {
-                        user.reported_by_me = reported;
+                        user.reported_by_me = reported.into();
                     }
                 },
                 onblock: move |()| asking.set(Asking::Block),

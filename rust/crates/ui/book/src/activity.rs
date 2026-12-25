@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.017979
-+ Revised: 	2026/12/25 02:50:27.017979
++ Revised: 	2026/12/25 10:20:09.018575
 */
 
 //! What others say of the book: its comments and its reviews, one at a time.
@@ -38,6 +38,7 @@ pub fn Activity(title: TitleRef) -> Element {
         open.set(tab);
         settings.set(&key, &tab);
     });
+    let is_closed = move |tab: usize| open() != tab;
     rsx! {
         div { class: "tabs book-tabs", role: "tablist",
             for (at , (symbol , name)) in TABS.into_iter().enumerate() {
@@ -48,10 +49,10 @@ pub fn Activity(title: TitleRef) -> Element {
                 }
             }
         }
-        div { class: if open() != 0 { "book-hidden" }, role: "tabpanel",
+        div { class: if is_closed(0) { "book-hidden" }, role: "tabpanel",
             Comments { title: title.clone() }
         }
-        div { class: if open() != 1 { "book-hidden" }, role: "tabpanel",
+        div { class: if is_closed(1) { "book-hidden" }, role: "tabpanel",
             Reviews { title }
         }
     }

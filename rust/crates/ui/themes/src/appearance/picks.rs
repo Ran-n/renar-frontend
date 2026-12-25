@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.052039
-+ Revised: 	2026/12/25 02:50:45.052039
++ Revised: 	2026/12/25 10:20:10.581322
 */
 
 //! Picking a colour of the account: it shows at once, and goes back when the server refuses it.
@@ -34,14 +34,15 @@ impl For {
     }
 
     fn change(self, colour: Option<String>) -> PremiumStyle {
-        let one = |name: &str| Some(Some(BTreeMap::from([(name.to_owned(), colour.clone())])));
+        let (Self::Status(name) | Self::Countdown(name)) = self;
+        let one = Some(Some(BTreeMap::from([(name.to_owned(), colour)])));
         match self {
-            Self::Status(name) => PremiumStyle {
-                status_colors: one(name),
+            Self::Status(_) => PremiumStyle {
+                status_colors: one,
                 ..PremiumStyle::default()
             },
-            Self::Countdown(name) => PremiumStyle {
-                countdown_colors: one(name),
+            Self::Countdown(_) => PremiumStyle {
+                countdown_colors: one,
                 ..PremiumStyle::default()
             },
         }

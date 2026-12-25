@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.193634
-+ Revised: 	2026/12/25 02:50:44.193634
++ Revised: 	2026/12/25 10:20:10.374959
 */
 
 //! What readers say and think of a title: comments, reviews and ratings, and reporting or blocking somebody.
@@ -26,7 +26,7 @@ pub use comments::Comments;
 pub use failure::{Failure, is_over};
 pub use home::{Home, save_entry, see_through, use_home};
 pub use ratings::{RatingArc, RatingDialog, RatingHistory, Ratings};
-pub use report::ReportDialog;
+pub use report::{ReportDialog, Reported};
 pub use reviews::Reviews;
 pub use share::{Said, ShareCard, Sharer};
 

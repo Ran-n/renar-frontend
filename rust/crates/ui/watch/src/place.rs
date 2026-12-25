@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.019306
-+ Revised: 	2026/12/25 02:50:48.019306
++ Revised: 	2026/12/25 10:20:10.906992
 */
 
 //! Where something was watched, chosen in the page: what it was seen on and the platform it came from are two choices, and
@@ -61,13 +61,18 @@ impl Choosing {
         }
         self.saving.set(true);
         spawn(async move {
-            while *self.shown.peek() != *self.stored.peek() {
-                if !self.save().await {
-                    break;
-                }
-            }
+            self.save_shown().await;
             self.saving.set(false);
         });
+    }
+
+    /// Saves until the server has what is shown, or a save fails.
+    async fn save_shown(self) {
+        while *self.shown.peek() != *self.stored.peek() {
+            if !self.save().await {
+                return;
+            }
+        }
     }
 
     async fn save(mut self) -> bool {
@@ -136,7 +141,7 @@ pub fn WatchPlace(
     };
     let mut open = use_signal(|| false);
     use_effect(use_reactive((&place,), move |(place,)| {
-        choosing.follow(place)
+        choosing.follow(place);
     }));
     use_future(move || choosing.name_platform(known.clone()));
     rsx! {

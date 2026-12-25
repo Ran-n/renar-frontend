@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.977719
-+ Revised: 	2026/12/25 02:50:27.977719
++ Revised: 	2026/12/25 10:20:09.379360
 */
 
 //! What the server's answers mean.
@@ -40,10 +40,11 @@ mod tests {
 
     use super::{is_wrapping_up, refusal};
 
-    fn at(stage: &str, finished: bool) -> ImportStatus {
+    /// An import the server hasn't called finished.
+    fn at(stage: &str) -> ImportStatus {
         ImportStatus {
             stage: stage.into(),
-            finished,
+            finished: false,
             error: None,
             summary: None,
             done: 0,
@@ -54,10 +55,14 @@ mod tests {
 
     #[test]
     fn an_import_that_ended_waits_for_the_server_to_let_go() {
-        assert!(is_wrapping_up(&at("Done", false)));
-        assert!(is_wrapping_up(&at("Failed", false)));
-        assert!(!is_wrapping_up(&at("Done", true)));
-        assert!(!is_wrapping_up(&at("Importing library", false)));
+        assert!(is_wrapping_up(&at("Done")));
+        assert!(is_wrapping_up(&at("Failed")));
+        let finished = ImportStatus {
+            finished: true,
+            ..at("Done")
+        };
+        assert!(!is_wrapping_up(&finished));
+        assert!(!is_wrapping_up(&at("Importing library")));
     }
 
     #[test]

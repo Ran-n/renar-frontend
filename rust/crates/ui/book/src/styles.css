@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.663713
-+ Revised: 	2026/12/25 02:50:27.663713
++ Revised: 	2026/12/25 10:20:09.320408
 */
 
 /* a book's page */
@@ -62,7 +62,7 @@
 .book-number .wrong { border-color: var(--error); }
 .book-wrong { margin: 4px 2px 0; font-size: 12px; color: var(--text-error); }
 .book-progress .line { max-width: 220px; margin: 6px 0 0; }
-.book-page .book-notes { height: auto; }
+.book-page .book-notes { height: auto; margin-top: 18px; }
 .book-notes textarea { display: block; flex: 1; min-width: 0; padding: 12px 14px; border: 0; background: none; color: inherit;
   font: inherit; resize: none; outline: none; user-select: text; -webkit-user-select: text; }
 

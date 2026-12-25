@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.601304
-+ Revised: 	2026/12/25 02:50:35.601304
++ Revised: 	2026/12/25 10:20:10.173107
 */
 
 //! The feed, finding people, and the ones the reader follows.
@@ -15,6 +15,7 @@ use renar_ui_watch::use_here;
 use crate::Social;
 use crate::feed::FeedList;
 use crate::find::{Find, FindPeople};
+use crate::follow::Follows;
 use crate::person_row::PersonRow;
 use crate::sources::Following;
 
@@ -93,10 +94,10 @@ impl People {
         self.load();
     }
 
-    fn followed(self, id: i64, follows: bool) {
+    fn followed(self, id: i64, follows: Follows) {
         self.following.edit(|users| {
             let of_them = users.iter_mut().filter(|user| user.id == id);
-            of_them.for_each(|user| user.is_following = follows);
+            of_them.for_each(|user| user.is_following = follows.into());
         });
         self.following.refresh();
     }
@@ -151,7 +152,7 @@ fn FollowingList(people: People) -> Element {
                 div {
                     for user in rows {
                         PersonRow { key: "{user.id}", user: user.clone(),
-                            ondone: move |follows: bool| people.followed(user.id, follows),
+                            ondone: move |follows: Follows| people.followed(user.id, follows),
                         }
                     }
                 }

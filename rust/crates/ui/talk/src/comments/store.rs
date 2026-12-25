@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.908498
-+ Revised: 	2026/12/25 02:50:43.908498
++ Revised: 	2026/12/25 10:20:10.317133
 */
 
 //! One discussion on screen: what is loaded of it, and what the reader does to it.
@@ -15,6 +15,7 @@ use super::rows::{change, rate_mine};
 use super::writing::{Writing, use_writing};
 use crate::home::{Home, use_home};
 use crate::reactions::Tally;
+use crate::report::Reported;
 
 /// A dialog over the discussion, about one of its comments.
 #[derive(Debug, Clone, PartialEq)]
@@ -113,14 +114,14 @@ impl Talk {
             return;
         }
         let (thread, posting) = (self.thread(), self.writing.posting());
-        let send = move |api: Api| async move {
+        let work = move |api: Api| async move {
             let posted = api.post_comment(&thread, &text, to).await;
             if posted.is_ok() {
                 posting.done(&sent, to);
             }
             posted
         };
-        self.home.once(send, move |_| self.reload());
+        self.home.once(work, move |_| self.reload());
     }
 
     /// Deletes the reader's comment `id`, with the replies under it.
@@ -143,8 +144,8 @@ impl Talk {
     }
 
     /// The server knows whether the reader reported the comment `id`.
-    pub fn report(self, id: i64, reported: bool) {
-        self.edit(id, |row| row.reported_by_me = reported);
+    pub fn report(self, id: i64, reported: Reported) {
+        self.edit(id, |row| row.reported_by_me = reported.into());
     }
 
     fn edit(mut self, id: i64, mut edit: impl FnMut(&mut Comment)) {

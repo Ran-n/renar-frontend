@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.045666
-+ Revised: 	2026/12/25 02:50:32.045666
++ Revised: 	2026/12/25 10:20:09.762141
 */
 
 //! Pieces the lists and the Library are both drawn with: the end of a list that loads by page, a failed load, and the
 //! rows of a menu.
 
 use dioxus::prelude::*;
+use renar_platform_api::Page;
 use renar_ui_shared::{Icon, MARK, Symbol, use_words};
 
 /// Distance from the end, in pixels, at which the next page is asked for.
@@ -35,10 +36,10 @@ pub enum Tail {
 }
 
 impl Tail {
-    /// What follows a page, by whether the server has more.
+    /// What follows `page`, by whether the server has more.
     #[must_use]
-    pub const fn after(more: bool) -> Self {
-        if more { Self::More } else { Self::End }
+    pub const fn after<T>(page: &Page<T>) -> Self {
+        if page.more { Self::More } else { Self::End }
     }
 
     /// Whether scrolling on asks for a page.
@@ -99,13 +100,31 @@ pub fn MenuItem(symbol: Symbol, text: String, onpick: EventHandler) -> Element {
 
 #[cfg(test)]
 mod tests {
+    use renar_platform_api::Page;
+
     use super::Tail;
+
+    /// An empty page with more after it.
+    fn more() -> Page<()> {
+        Page {
+            rows: Vec::new(),
+            more: true,
+        }
+    }
+
+    /// The last page.
+    fn last() -> Page<()> {
+        Page {
+            more: false,
+            ..more()
+        }
+    }
 
     #[test]
     fn a_page_is_asked_for_once_and_again_after_it_failed() {
-        assert!(Tail::after(true).can_load());
+        assert!(Tail::after(&more()).can_load());
         assert!(Tail::Failed.can_load());
         assert!(!Tail::Loading.can_load());
-        assert!(!Tail::after(false).can_load());
+        assert!(!Tail::after(&last()).can_load());
     }
 }

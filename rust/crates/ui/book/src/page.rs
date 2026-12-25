@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.443392
-+ Revised: 	2026/12/25 02:50:27.443392
++ Revised: 	2026/12/25 10:20:09.202686
 */
 
 //! The page itself, from the cover down to the discussions.
@@ -30,18 +30,20 @@ pub fn BookPage(opening: Opening) -> Element {
     let book = use_book(&opening);
     let title = book.title();
     rsx! {
-        header { class: "bar",
-            IconButton { symbol: Symbol::Back, label: "Back", onclick: move |_| nav.back() }
-            h1 { {words.tr("Book")} }
-        }
-        div { class: "page book-page",
-            Cover { book }
-            About { book }
-            if let Some(id) = title.id {
-                OnScreen { title: id }
+        div { class: "screen",
+            header { class: "bar",
+                IconButton { symbol: Symbol::Back, label: "Back", onclick: move |_| nav.back() }
+                h1 { {words.tr("Book")} }
             }
-            Mine { book }
-            Activity { title }
+            div { class: "page book-page",
+                Cover { book }
+                About { book }
+                if let Some(id) = title.id {
+                    OnScreen { title: id }
+                }
+                Mine { book }
+                Activity { title }
+            }
         }
     }
 }

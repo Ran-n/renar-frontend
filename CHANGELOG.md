@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/25 03:01:19.803654
++ Revised: 	2026/12/25 11:02:56.562666
 -->
 
 # Changelog
@@ -22,7 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Rust test version hears of changes made on another device at once, keeps the open place in a long Library through them, and catches up when it comes back from a lost connection or from sleep
 - The Rust test version keeps pictures on the device (up to 200 MB) and loads eight at a time
 - The Rust test version has the account screens: sign-in with a code from an authenticator or a recovery code, sign-up with the sign-up check, the confirmation email, the welcome tour, setting up an authenticator, changing the password, and deleting the account
-- The Rust test version has every other screen: Home, Library with its lists, Explore with the barcode scanner, Upcoming, the pages of films, series, episodes and books with ratings, comments and reviews, Stats with the diary and badges, the feed and people's profiles, notifications, and the profile with its settings, themes, import and export; sharing a picture isn't in yet
+- The Rust test version has every other screen: Home, Library with its lists, Explore with the barcode scanner, Upcoming, the pages of films, series, episodes and books with ratings, comments and reviews, Stats with the diary and badges, the feed and people's profiles, notifications, and the profile with its settings, themes, import and export; sharing a picture isn't in yet, and the list of third-party licenses is written when the app is packaged (`rust/scripts/licenses.py`)
 - The Rust test version takes over the settings and home-made themes of the installed Android app once
 - The development guide says how the legal pages on renar.app are published
 - The design decisions say why a half-typed comment outlives a rebuilt title screen

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.906290
-+ Revised: 	2026/12/25 03:01:19.713216
++ Revised: 	2026/12/25 10:20:09.466153
 */
 
 //! How Explore gets its titles: what was answered last time shows at once, and the new answer takes its place.
@@ -51,15 +51,14 @@ impl Explore {
             let api = consume_context::<Api>();
             // the titles come with the marks of those already in the library
             let (answer, ()) = join(fetch(&api, &ask), self.owned.learn(&api)).await;
-            if *self.load.peek() != load {
-                if let Err(error) = answer {
+            let is_newest = *self.load.peek() == load;
+            match (is_newest, answer) {
+                (true, Ok(answer)) => self.answered(ask, answer, &api).await,
+                (true, Err(error)) => self.failed(error),
+                (false, Ok(_)) => {}
+                (false, Err(error)) => {
                     is_over(&error);
                 }
-                return;
-            }
-            match answer {
-                Ok(answer) => self.answered(ask, answer, &api).await,
-                Err(error) => self.failed(error),
             }
         });
     }

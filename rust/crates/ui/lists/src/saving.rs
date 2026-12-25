@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.148203
-+ Revised: 	2026/12/25 02:50:32.148203
++ Revised: 	2026/12/25 10:20:09.792864
 */
 
 //! Sending what the reader changed, one thing at a time.
@@ -77,6 +77,7 @@ pub fn told<T: 'static>(
 }
 
 /// Whether `error` ended the session, or belongs to one that had ended: there is nothing to show then.
+#[must_use]
 pub fn is_over(error: &ApiError) -> bool {
     matches!(error, ApiError::SessionOver) || renar_ui_auth::ended(error)
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.507821
-+ Revised: 	2026/12/25 02:50:29.507821
++ Revised: 	2026/12/25 10:20:09.589143
 */
 
 //! The newest choice of one setting wins.
@@ -134,7 +134,7 @@ mod tests {
     fn a_failed_newest_choice_goes_back_to_what_the_server_holds() {
         let mut saves = Newest::new('a');
         let first = saves.choose('b').expect("sent at once");
-        saves.choose('c');
+        let _ = saves.choose('c');
         let last = saves.answered(&first, &FINE).next.expect("the newest");
         assert!(saves.answered(&last, &FAILED).newest);
         assert_eq!(*saves.value(), 'b');
@@ -144,7 +144,7 @@ mod tests {
     fn a_failure_overtaken_by_a_newer_choice_changes_nothing_on_screen() {
         let mut saves = Newest::new('a');
         let first = saves.choose('b').expect("sent at once");
-        saves.choose('c');
+        let _ = saves.choose('c');
         let heard = saves.answered(&first, &FAILED);
         assert!(!heard.newest);
         assert_eq!((*saves.value(), *saves.confirmed()), ('c', 'a'));

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.754639
-+ Revised: 	2026/12/25 02:50:44.754639
++ Revised: 	2026/12/25 10:20:10.552516
 */
 
 //! The reviews on screen, and what the reader does to them.
@@ -14,6 +14,7 @@ use renar_ui_shared::{Toasts, Words, use_words};
 use crate::failure::is_over;
 use crate::home::{Home, use_home};
 use crate::reactions::Tally;
+use crate::report::Reported;
 
 /// A dialog over the reviews.
 #[derive(Debug, Clone, PartialEq)]
@@ -134,8 +135,8 @@ impl Shelf {
     }
 
     /// The server knows whether the reader reported the review `id`.
-    pub fn report(self, id: i64, reported: bool) {
-        self.edit(id, |row| row.reported_by_me = reported);
+    pub fn report(self, id: i64, reported: Reported) {
+        self.edit(id, |row| row.reported_by_me = reported.into());
     }
 
     fn edit(mut self, id: i64, edit: impl FnOnce(&mut Review)) {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.288050
-+ Revised: 	2026/12/25 02:50:27.288050
++ Revised: 	2026/12/25 10:20:09.108297
 */
 
 //! The two numbers a reader types about a book: the page they are at, and how many pages their edition has.
@@ -14,11 +14,11 @@ use renar_platform_api::ApiError;
 use renar_ui_shared::{Words, use_words};
 use renar_ui_talk::is_over;
 
-use crate::saves::{Saves, use_saves};
+use crate::saves::{After, Saves, use_saves};
 use crate::store::Book;
 use crate::typed::{Typed, use_typed};
 pub use kind::Number;
-use kind::written;
+use kind::{Reading, written};
 
 /// A field for one of the numbers.
 #[derive(Clone, Copy)]
@@ -53,19 +53,19 @@ fn use_number(book: Book, number: Number) -> NumberState {
 impl NumberState {
     /// Saves what is typed, or says why it can't be. The same number again sends nothing.
     fn save(mut self) {
-        let Some(number) = self.number.read(&self.typed.now()) else {
+        let Reading::Number(number) = self.number.read(&self.typed.now()) else {
             let problem = self.words.tr("Enter a page number");
             self.problem.set(Some(problem.to_owned()));
             return;
         };
         self.problem.set(None);
         let field = self.number;
-        self.saves.choose(
-            number,
-            move |number| field.change(number),
-            move || self.saved(number),
-            move |error| self.failed(error),
-        );
+        let after = After {
+            saved: move || self.saved(number),
+            failed: move |error: &ApiError| self.failed(error),
+        };
+        self.saves
+            .choose(number, move |number| field.change(number), after);
     }
 
     fn failed(mut self, error: &ApiError) {
@@ -81,7 +81,7 @@ impl NumberState {
             return;
         };
         let typed = self.number.read(&self.typed.now());
-        if typed == Some(sent) || typed == Some(stored) {
+        if typed == Reading::Number(sent) || typed == Reading::Number(stored) {
             self.typed.write(&written(stored));
         } else {
             self.save(); // what was typed while this one was on its way

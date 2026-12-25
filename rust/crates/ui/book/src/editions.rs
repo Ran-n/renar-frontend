@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.062388
-+ Revised: 	2026/12/25 02:50:27.062388
++ Revised: 	2026/12/25 10:20:09.048783
 */
 
 //! The edition the reader has, and choosing it: from the book's editions, or by its ISBN.
@@ -11,19 +11,21 @@ mod picker;
 
 use dioxus::prelude::*;
 use renar_model_api::Entry;
+use renar_platform_api::ApiError;
 use renar_ui_explore::{FoundBook, Isbn, IsbnEntry, use_isbn};
 use renar_ui_home::wording::editions::{edition_line, edition_tag};
 use renar_ui_shared::{Icon, Symbol, use_words};
 use renar_ui_watch::complain;
 
-use crate::saves::{Saves, use_saves};
+use crate::saves::{After, Saves, use_saves};
 use crate::store::Book;
 use list::Editions;
 use picker::{Choice, Picker, change, use_picker};
 
 /// The entry whose edition is shown: it waits while a choice is on its way, so an edition the reader has moved off never
 /// shows.
-fn use_settled(book: Book, saves: Saves<Option<Choice>>) -> Signal<Option<Entry>> {
+fn use_settled(book: Book, saves: &Saves<Option<Choice>>) -> Signal<Option<Entry>> {
+    let saves = *saves;
     let mut settled = use_signal(|| book.entry.peek().clone());
     use_effect(move || {
         let entry = book.entry.read().clone();
@@ -36,14 +38,19 @@ fn use_settled(book: Book, saves: Saves<Option<Choice>>) -> Signal<Option<Entry>
 
 /// Choosing an edition from the list or by its ISBN: what to call with the choice, and the ISBN's panel. Both ways close
 /// once the choice is saved.
-fn use_choosing(mut picker: Picker, saves: Saves<Option<Choice>>) -> (Callback<Choice>, Isbn) {
+fn use_choosing(mut picker: Picker, saves: &Saves<Option<Choice>>) -> (Callback<Choice>, Isbn) {
+    let saves = *saves;
     let mut chosen = use_signal(|| 0_u32);
     let pick = use_callback(move |choice: Choice| {
         let done = move || {
             let mut chosen = chosen;
             chosen += 1;
         };
-        saves.choose(Some(choice), change, done, |error| complain(error, None));
+        let after = After {
+            saved: done,
+            failed: |error: &ApiError| complain(error, None),
+        };
+        saves.choose(Some(choice), change, after);
     });
     let isbn = use_isbn(move |found: FoundBook| pick.call(Choice::Isbn(found.isbn)));
     use_effect(move || {
@@ -63,8 +70,8 @@ pub fn EditionPicker(book: Book) -> Element {
     let picker = use_picker(book);
     // what is chosen isn't what is shown, and choosing it again later is a new choice
     let saves = use_saves(book, None, |_| None);
-    let settled = use_settled(book, saves);
-    let (pick, isbn) = use_choosing(picker, saves);
+    let settled = use_settled(book, &saves);
+    let (pick, isbn) = use_choosing(picker, &saves);
     let settled = settled.read();
     let Some(entry) = settled.as_ref() else {
         return rsx! {};

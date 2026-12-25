@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.784749
-+ Revised: 	2026/12/25 02:50:45.784749
++ Revised: 	2026/12/25 10:20:10.643165
 */
 
 //! Picking a colour: from the ones offered, or by its six digits.
@@ -41,13 +41,39 @@ fn is_same(one: &str, other: &str) -> bool {
     one.eq_ignore_ascii_case(other)
 }
 
-/// What `digits` say: `Some(None)` when there are none, `None` when they are no colour.
-fn read(digits: &str) -> Option<Option<String>> {
+/// What the digits typed say.
+#[derive(Debug, PartialEq, Eq)]
+enum Typed {
+    /// There are none.
+    Nothing,
+    /// A whole colour.
+    Colour(String),
+    /// They are no colour.
+    Wrong,
+}
+
+impl Typed {
+    /// Tells `onedit` of a whole colour, or that there is none. Digits that are no colour are not told.
+    fn tell(self, onedit: EventHandler<Option<String>>) {
+        match self {
+            Self::Nothing => onedit.call(None),
+            Self::Colour(colour) => onedit.call(Some(colour)),
+            Self::Wrong => {}
+        }
+    }
+}
+
+/// What `digits` say.
+fn read(digits: &str) -> Typed {
     if digits.is_empty() {
-        return Some(None);
+        return Typed::Nothing;
     }
     let colour = format!("#{digits}");
-    Hex::whole(&colour).is_some().then_some(Some(colour))
+    if Hex::whole(&colour).is_some() {
+        Typed::Colour(colour)
+    } else {
+        Typed::Wrong
+    }
 }
 
 /// The six digits of a colour, starting with those of `start`. `onedit` gets each whole colour typed, and `None` when
@@ -62,7 +88,7 @@ pub fn HexField(
     let mut digits = use_signal(|| start.unwrap_or_default().trim_start_matches('#').to_owned());
     let mut round = use_signal(|| 0_u32); // the field keeps its own text: a new one in its place is empty
     let name = label.unwrap_or_else(|| words.tr("Or enter a custom hex color").to_owned());
-    let wrong = use_memo(move || read(&digits.read()).is_none());
+    let wrong = use_memo(move || read(&digits.read()) == Typed::Wrong);
     rsx! {
         span { class: "themes-hex",
             span { class: if wrong() { "themes-digits themes-wrong" } else { "themes-digits" },
@@ -72,9 +98,7 @@ pub fn HexField(
                         autocapitalize: "none", autocomplete: "off", spellcheck: "false", initial_value: digits.peek().clone(),
                         oninput: move |event| {
                             digits.set(event.value());
-                            if let Some(colour) = read(&event.value()) {
-                                onedit.call(colour);
-                            }
+                            read(&event.value()).tell(onedit);
                         },
                     }
                 }
@@ -115,14 +139,14 @@ pub fn Swatches(
 
 #[cfg(test)]
 mod tests {
-    use super::read;
+    use super::{Typed, read};
 
     #[test]
     fn only_six_digits_are_a_colour_and_none_clears_it() {
-        assert_eq!(read(""), Some(None));
-        assert_eq!(read("33669F"), Some(Some("#33669F".to_owned())));
+        assert_eq!(read(""), Typed::Nothing);
+        assert_eq!(read("33669F"), Typed::Colour("#33669F".to_owned()));
         for wrong in ["369", "33669", "33669g", "#33669"] {
-            assert_eq!(read(wrong), None, "{wrong}");
+            assert_eq!(read(wrong), Typed::Wrong, "{wrong}");
         }
     }
 }

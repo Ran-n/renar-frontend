@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.857652
-+ Revised: 	2026/12/25 02:50:42.857652
++ Revised: 	2026/12/25 10:20:10.258529
 */
 
 //! Lists that come by the page: the first at once, the next ones as the reader scrolls to them.
@@ -31,11 +31,15 @@ pub trait Source: Copy + PartialEq + 'static {
     fn id(row: &Self::Row) -> Option<i64>;
 }
 
+/// The rows of a list. Under a name of its own, the derives of [`List`] ask the source to be `Copy`, not its rows.
+type Rows<S> = Signal<Option<Vec<<S as Source>::Row>>>;
+
 /// What is loaded of a list.
+#[derive(Clone, Copy)]
 pub struct List<S: Source> {
     source: S,
     /// The rows; `None` while the first page is on its way.
-    pub rows: Signal<Option<Vec<S::Row>>>,
+    pub rows: Rows<S>,
     /// Why the first page didn't come.
     pub problem: Signal<Option<ApiError>>,
     /// Why the next page didn't.
@@ -49,14 +53,6 @@ pub struct List<S: Source> {
     /// Counts loads and changes: an answer from before the last one is dropped.
     turn: Signal<u64>,
 }
-
-impl<S: Source> Clone for List<S> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<S: Source> Copy for List<S> {}
 
 impl<S: Source> PartialEq for List<S> {
     fn eq(&self, other: &Self) -> bool {

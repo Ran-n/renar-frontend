@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.083397
-+ Revised: 	2026/12/25 02:50:35.083397
++ Revised: 	2026/12/25 10:20:10.056645
 */
 
 //! Finding people by name.
@@ -12,6 +12,7 @@ use renar_platform_api::Api;
 use renar_ui_shared::{Icon, IconButton, Loading, Symbol, use_words};
 use renar_ui_watch::complain;
 
+use crate::follow::Follows;
 use crate::person_row::PersonRow;
 
 /// A search: what is typed, and what the last one found. It outlives the tab it is on.
@@ -75,10 +76,10 @@ impl Find {
     }
 
     /// Shows that the reader follows the person with this id now, or doesn't any more, and asks again.
-    fn followed(mut self, id: i64, follows: bool) {
+    fn followed(mut self, id: i64, follows: Follows) {
         if let Some(found) = self.found.write().as_mut() {
             let of_them = found.iter_mut().filter(|user| user.id == id);
-            of_them.for_each(|user| user.is_following = follows);
+            of_them.for_each(|user| user.is_following = follows.into());
         }
         self.again();
     }
@@ -124,7 +125,7 @@ fn Found(find: Find) -> Element {
             div {
                 for user in found {
                     PersonRow { key: "{user.id}", user: user.clone(),
-                        ondone: move |follows: bool| find.followed(user.id, follows),
+                        ondone: move |follows: Follows| find.followed(user.id, follows),
                     }
                 }
             }

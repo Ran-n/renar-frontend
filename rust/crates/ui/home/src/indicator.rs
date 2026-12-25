@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.342578
-+ Revised: 	2026/12/25 02:50:29.342578
++ Revised: 	2026/12/25 10:20:09.531213
 */
 
 //! How far the season and the whole series are, in the style the reader picked.
@@ -41,8 +41,8 @@ type Figure = Option<(f64, Tint)>;
 
 /// The edge of a shape, when one of its colours needs it.
 fn edge(figures: [&Figure; 2]) -> String {
-    let rims = figures.into_iter().flatten();
-    let rim = rims.filter_map(|(_, tint)| tint.rim.as_deref()).next();
+    let mut rims = figures.into_iter().flatten();
+    let rim = rims.find_map(|(_, tint)| tint.rim.as_deref());
     rim.map_or_else(String::new, |rim| format!("box-shadow: 0 0 0 1px {rim}"))
 }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.597978
-+ Revised: 	2026/12/25 02:50:44.597978
++ Revised: 	2026/12/25 10:20:10.493590
 */
 
 //! Likes and dislikes, of a comment or a review.
@@ -22,7 +22,8 @@ pub struct Tally {
     mine: Option<Mark>,
 }
 
-fn mine(liked: bool, disliked: bool) -> Option<Mark> {
+/// The reader's mark, of whether they `(liked, disliked)` it.
+fn mine((liked, disliked): (bool, bool)) -> Option<Mark> {
     liked
         .then_some(Mark::Like)
         .or_else(|| disliked.then_some(Mark::Dislike))
@@ -33,7 +34,7 @@ impl From<&Comment> for Tally {
         Self {
             likes: comment.likes,
             dislikes: comment.dislikes,
-            mine: mine(comment.liked_by_me, comment.disliked_by_me),
+            mine: mine((comment.liked_by_me, comment.disliked_by_me)),
         }
     }
 }
@@ -43,7 +44,7 @@ impl From<&Review> for Tally {
         Self {
             likes: review.likes,
             dislikes: review.dislikes,
-            mine: mine(review.liked_by_me, review.disliked_by_me),
+            mine: mine((review.liked_by_me, review.disliked_by_me)),
         }
     }
 }

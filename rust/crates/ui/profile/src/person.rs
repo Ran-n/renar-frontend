@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:33.141781
-+ Revised: 	2026/12/25 02:50:33.141781
++ Revised: 	2026/12/25 10:20:09.913356
 */
 
 //! How a person is shown: the picture with its ring, the name in its colour, the badges, and the header over a picture
@@ -192,10 +192,10 @@ mod tests {
 
     use super::Face;
 
-    fn user(is_premium: bool) -> User {
+    fn user() -> User {
         User {
             username: "reader".into(),
-            is_premium,
+            is_premium: true,
             is_tester: true,
             ring_color: Some("#336699".into()),
             name_color: Some("#993366".into()),
@@ -206,10 +206,13 @@ mod tests {
 
     #[test]
     fn the_colours_go_when_premium_ends_and_the_crew_s_badge_stays() {
-        let with = Face::from(&user(true));
+        let with = Face::from(&user());
         assert_eq!(with.ring.as_deref(), Some("#336699"));
         assert_eq!(with.background.as_deref(), Some("/images/a"));
-        let without = Face::from(&user(false));
+        let without = Face::from(&User {
+            is_premium: false,
+            ..user()
+        });
         assert_eq!(
             (without.ring, without.colour, without.background),
             (None, None, None)

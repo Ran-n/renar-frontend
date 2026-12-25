@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.583410
-+ Revised: 	2026/12/25 02:50:45.583410
++ Revised: 	2026/12/25 10:20:10.612691
 */
 
 //! One theme of the list.
@@ -34,7 +34,7 @@ pub fn Item(theme: Custom, active: bool, onchange: EventHandler) -> Element {
     rsx! {
         div { class: if active { "themes-item themes-on" } else { "themes-item" },
             button { class: "themes-apply", r#type: "button", aria_pressed: active, disabled: active,
-                title: if !active { words.tr("Apply") }, onclick: move |_| apply(Theme::Custom(Box::new(pressed.clone()))),
+                title: (!active).then(|| words.tr("Apply")), onclick: move |_| apply(Theme::Custom(Box::new(pressed.clone()))),
                 Fingerprint { theme: theme.clone() }
                 strong { {theme.name.clone()} }
                 Icon { symbol: if active { Symbol::Check } else { Symbol::Circle }, size: 20 }

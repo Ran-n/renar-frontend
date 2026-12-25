@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.833827
-+ Revised: 	2026/12/25 02:50:48.833827
++ Revised: 	2026/12/25 10:20:10.736555
 */
 
 //! What others say of the title: its comments and its reviews, one at a time.
@@ -53,12 +53,12 @@ pub fn Activity() -> Element {
                 }
             }
         }
-        div { class: if open() != 0 { "title-hidden" }, role: "tabpanel",
+        div { class: (open() != 0).then_some("title-hidden"), role: "tabpanel",
             if seen()[0] {
                 Comments { title: title.clone(), episode: None }
             }
         }
-        div { class: if open() != 1 { "title-hidden" }, role: "tabpanel",
+        div { class: (open() != 1).then_some("title-hidden"), role: "tabpanel",
             if seen()[1] {
                 Reviews { title }
             }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.731716
-+ Revised: 	2026/12/25 02:50:47.731716
++ Revised: 	2026/12/25 10:20:10.878939
 */
 
 //! Writing to an entry of the library so that nothing is lost and every screen learns of it.
@@ -51,7 +51,7 @@ async fn tell(api: &Api, changes: Changes, entry: i64) {
     match api.entry(entry).await {
         Ok(entry) => changes.note(Change::Entry(Box::new(entry))),
         Err(error) => {
-            tracing::warn!(%error, "the changed entry couldn't be read for the other screens")
+            tracing::warn!(%error, "the changed entry couldn't be read for the other screens");
         }
     }
 }

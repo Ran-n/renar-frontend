@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.779786
-+ Revised: 	2026/12/25 02:50:29.779786
++ Revised: 	2026/12/25 10:20:09.618273
 */
 
 //! Home itself: its bar, and the list, the empty state or what went wrong.
@@ -36,7 +36,7 @@ pub fn HomeScreen() -> Element {
     let words = use_words();
     let home = use_home();
     use_context_provider(|| home);
-    use_future(move || follow_height(home));
+    use_future(move || follow_height(home.height));
     rsx! {
         div { class: "screen",
             header { class: "bar",
@@ -50,8 +50,7 @@ pub fn HomeScreen() -> Element {
     }
 }
 
-async fn follow_height(home: Home) {
-    let mut height = home.height;
+async fn follow_height(mut height: Signal<i32>) {
     let mut page = document::eval(HEIGHT);
     while let Ok(now) = page.recv::<i32>().await {
         if *height.peek() != now {
@@ -117,10 +116,10 @@ struct Shape {
     shown: usize,
 }
 
-fn use_shape(home: Home) -> Memo<Shape> {
+fn use_shape(height: Signal<i32>) -> Memo<Shape> {
     let account = use_context::<Account>();
     use_memo(move || {
-        let height = *home.height.read();
+        let height = *height.read();
         if account.user().is_none_or(|user| user.home_hero_enabled) {
             Shape {
                 first: Place::Hero,
@@ -141,7 +140,7 @@ fn List() -> Element {
     let words = use_words();
     let nav = use_context::<Nav>();
     let home = use_context::<Home>();
-    let Shape { first, shown } = *use_shape(home).read();
+    let Shape { first, shown } = *use_shape(home.height).read();
     let rows = home.rows.read();
     let rows = rows.iter().flatten().take(shown).enumerate();
     rsx! {

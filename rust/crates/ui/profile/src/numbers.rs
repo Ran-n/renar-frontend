@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:33.004383
-+ Revised: 	2026/12/25 02:50:33.004383
++ Revised: 	2026/12/25 10:20:09.883350
 */
 
 //! What the profile asks the server for: the account again, the numbers under the name, and the server's version.
@@ -16,13 +16,22 @@ use renar_ui_shared::{Account, use_words};
 use crate::account::refresh;
 use crate::wording::watch_time;
 
+/// What the server said of its version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ServerVersion {
+    /// This one.
+    Is(String),
+    /// It couldn't be asked.
+    Unavailable,
+}
+
 /// What has been answered so far.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Numbers {
     stats: Signal<Option<Stats>>,
     social: Signal<Option<PublicUser>>,
-    /// The server's version; `None` inside when it couldn't be asked.
-    pub server: Signal<Option<Option<String>>>,
+    /// The server's version; `None` until it answered.
+    pub server: Signal<Option<ServerVersion>>,
     /// The account couldn't be loaded, and nothing is known of it.
     pub failed: Signal<bool>,
     /// Counts the loads: an older one that answers late is dropped.
@@ -74,8 +83,10 @@ impl Numbers {
                 or_none(stats, "stats"),
                 social.or(self.first_social(&api, known).await),
             );
-            self.server
-                .set(Some(or_none(server, "server").map(|server| server.version)));
+            let version = or_none(server, "server").map(|server| server.version);
+            self.server.set(Some(
+                version.map_or(ServerVersion::Unavailable, ServerVersion::Is),
+            ));
         });
     }
 

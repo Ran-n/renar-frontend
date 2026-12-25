@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.918022
-+ Revised: 	2026/12/25 02:50:45.918022
++ Revised: 	2026/12/25 10:20:10.675918
 */
 
 //! Whether the account has premium, and what it gives.
@@ -61,7 +61,7 @@ pub fn Status(user: User) -> Element {
     rsx! {
         Part { label: "Premium",
             div { class: "themes-row",
-                span { class: if !has { "themes-dimmed" }, Badge { art: PREMIUM, size: 22, label: words.tr("Premium") } }
+                span { class: (!has).then_some("themes-dimmed"), Badge { art: PREMIUM, size: 22, label: words.tr("Premium") } }
                 strong { {line} }
                 if has {
                     IconButton { symbol: Symbol::Info, label: "What premium includes", onclick: move |_| open.toggle() }

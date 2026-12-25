@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132975
-+ Revised: 	2026/12/25 02:50:31.132975
++ Revised: 	2026/12/25 10:20:09.703748
 */
 
 //! The rows of the shelf, and what one change does to them. No server and no screen here.
@@ -122,10 +122,19 @@ mod tests {
     use super::samples::entry;
     use super::{Put, Row, add, belongs, joined, put};
 
-    fn page(ids: impl IntoIterator<Item = i64>, more: bool) -> Page<Entry> {
+    /// The last page.
+    fn page(ids: impl IntoIterator<Item = i64>) -> Page<Entry> {
         Page {
             rows: ids.into_iter().map(entry).collect(),
-            more,
+            more: false,
+        }
+    }
+
+    /// A page with more after it.
+    fn page_of_more(ids: impl IntoIterator<Item = i64>) -> Page<Entry> {
+        Page {
+            more: true,
+            ..page(ids)
         }
     }
 
@@ -142,26 +151,26 @@ mod tests {
 
     #[test]
     fn an_entry_that_moved_between_two_pages_is_shown_once() {
-        let all = joined(vec![page([5, 4, 3], true), page([3, 2, 1], false)], 3);
+        let all = joined(vec![page_of_more([5, 4, 3]), page([3, 2, 1])], 3);
         assert_eq!((ids(&all.rows), all.more), (vec![5, 4, 3, 2, 1], false));
     }
 
     #[test]
     fn a_page_cut_short_ends_the_shelf_there_instead_of_leaving_a_hole() {
-        let all = joined(vec![page([9, 8], true), page([5, 4], false)], 4);
+        let all = joined(vec![page_of_more([9, 8]), page([5, 4])], 4);
         assert_eq!((ids(&all.rows), all.more), (vec![9, 8], true));
     }
 
     #[test]
     fn the_next_page_never_repeats_a_row() {
-        let mut rows = joined(vec![page([3, 2], true)], 2).rows;
-        add(&mut rows, page([2, 1], false).rows);
+        let mut rows = joined(vec![page_of_more([3, 2])], 2).rows;
+        add(&mut rows, page([2, 1]).rows);
         assert_eq!(ids(&rows), [3, 2, 1]);
     }
 
     #[test]
     fn a_changed_entry_keeps_its_place_and_leaves_when_it_no_longer_belongs() {
-        let mut rows = joined(vec![page([3, 2, 1], false)], 60).rows;
+        let mut rows = joined(vec![page([3, 2, 1])], 60).rows;
         let liked = Row::from(Entry {
             is_favorite: true,
             ..entry(2)

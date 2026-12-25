@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:42:17.551586
-+ Revised: 	2026/12/25 03:01:19.356242
++ Revised: 	2026/12/25 11:02:27.496271
 */
 
 //! Every text a screen shows is one of the app's, so it has its words in every language.
@@ -13,13 +13,17 @@ use renar_model_i18n::Lang;
 
 /// What a text of one word to translate follows in the screens' code.
 const BEFORE: [&str; 4] = [".tr(\"", "label: \"", "Failed(\"", "Symbol, \""];
-/// The made-up titles of the previews, and the catalog's own words, which the app reads and never shows.
-const NOT_OURS: [&str; 5] = [
+/// The made-up titles of the previews, and the server's and the catalog's own words, which the app reads and never
+/// shows.
+const NOT_OURS: [&str; 8] = [
     "Breaking Bad",
     "Say My Name",
     "Better Call Saul",
     "Returning Series",
     "In Production",
+    "Created by",
+    "New episode: ",
+    "Episode ",
 ];
 
 fn sources(folder: &Path, found: &mut Vec<PathBuf>) {
@@ -45,16 +49,45 @@ fn shown(code: &str) -> &str {
     code.split("#[cfg(test)]").next().unwrap_or_default()
 }
 
+/// `text` as the program reads it: what its escapes stand for.
 fn plain(text: &str) -> String {
-    text.replace("\\u{2026}", "…").replace("\\u{b7}", "·")
+    let mut read = String::new();
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once('\\') {
+        read.push_str(before);
+        let (letter, after) = after.split_at(after.chars().next().map_or(0, char::len_utf8));
+        rest = match (
+            letter,
+            after
+                .strip_prefix('{')
+                .and_then(|code| code.split_once('}')),
+        ) {
+            ("u", Some((code, after))) => {
+                let named = u32::from_str_radix(code, 16).ok().and_then(char::from_u32);
+                read.push(named.expect("a letter's number"));
+                after
+            }
+            ("n", _) => {
+                read.push('\n');
+                after
+            }
+            _ => {
+                read.push_str(letter);
+                after
+            }
+        };
+    }
+    read + rest
 }
 
 /// The texts in `code` that follow one of [`BEFORE`].
 fn texts(code: &str) -> Vec<String> {
     let after = BEFORE.iter().flat_map(|before| code.split(before).skip(1));
     after
-        .filter_map(|rest| rest.split_once('"'))
-        .map(|(text, _)| plain(text))
+        .map(|rest| {
+            let quoted = format!("\"{rest}");
+            plain(&quoted[1..closing(&quoted)])
+        })
         .filter(|text| !text.starts_with('{'))
         .collect()
 }
@@ -73,7 +106,7 @@ fn literals(code: &str) -> Vec<String> {
             end + 2
         } else if here.starts_with('"') && !before.ends_with('\'') {
             let end = closing(here);
-            found.push(plain(&here[1..end]).replace("\\\"", "\""));
+            found.push(plain(&here[1..end]));
             end + 1
         } else {
             1
@@ -99,15 +132,15 @@ fn closing(code: &str) -> usize {
 fn reads(text: &str) -> bool {
     let mut letters = text.chars();
     let capital = letters.next().is_some_and(char::is_uppercase);
-    let drawn = letters
+    let worded = letters
         .next()
-        .is_some_and(|c| c.is_ascii_digit() || ".- ".contains(c));
+        .is_some_and(|second| second.is_alphabetic() || " '’".contains(second));
     let outside: String = text
         .split('{')
         .map(|part| part.split('}').next_back().unwrap_or_default())
         .collect();
     let is_a_name = text.contains('{') && outside.split_whitespace().count() < 2;
-    capital && text.contains(' ') && !drawn && !is_a_name && !NOT_OURS.contains(&text)
+    capital && text.contains(' ') && worded && !is_a_name && !NOT_OURS.contains(&text)
 }
 
 /// Literals that read as a sentence, wherever they are: one kept in a constant or an enum is translated later, and

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.586021
-+ Revised: 	2026/12/25 02:50:46.586021
++ Revised: 	2026/12/25 10:20:10.822137
 */
 
 //! Asking for everything on a page at once.
@@ -28,13 +28,13 @@ impl Page {
         self.load += 1;
         let load = *self.load.peek();
         self.run(async move {
-            join5(
+            Box::pin(join5(
                 self.load_entry(load),
                 self.load_details(load),
                 self.load_credits(load),
                 self.load_links(load),
                 self.load_season(self.guess()),
-            )
+            ))
             .await;
         });
     }
@@ -46,7 +46,7 @@ impl Page {
         let load = *self.load.peek();
         let season = self.guess();
         self.run(async move {
-            join(self.load_entry(load), self.load_season(season)).await;
+            Box::pin(join(self.load_entry(load), self.load_season(season))).await;
         });
     }
 

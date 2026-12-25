@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.015386
-+ Revised: 	2026/12/25 02:50:28.015386
++ Revised: 	2026/12/25 10:20:09.409196
 */
 
 //! Where an import is: picking the file, sending it, and the server's work on it.
@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use dioxus::prelude::*;
 use futures_util::future::join;
-use renar_model_api::ImportStatus;
+use renar_model_api::{ImportSource, ImportStatus};
 use renar_platform_api::{Api, ApiError};
 use renar_platform_files::File;
 use renar_ui_auth::ended;
@@ -67,16 +67,19 @@ impl Job {
             let api = consume_context::<Api>();
             let (sources, status) = join(api.import_sources(), api.import_status()).await;
             match sources.and_then(|sources| status.map(|status| (sources, status))) {
-                Ok((sources, status)) => {
-                    self.offered.set(Offered::Ready(sources));
-                    if status.kind.is_some() && !status.finished {
-                        self.follow(status).await;
-                    }
-                }
+                Ok((sources, status)) => self.offer(sources, status).await,
                 Err(error) if ended(&error) => {}
                 Err(error) => self.offered.set(Offered::Failed(self.words.error(&error))),
             }
         });
+    }
+
+    /// Shows the `sources`, and follows the import of `status` when one is under way.
+    async fn offer(mut self, sources: Vec<ImportSource>, status: ImportStatus) {
+        self.offered.set(Offered::Ready(sources));
+        if status.kind.is_some() && !status.finished {
+            self.follow(status).await;
+        }
     }
 
     /// The file comes from the app of this `kind`.
@@ -138,15 +141,13 @@ impl Job {
         let mut patience = Patience::default();
         loop {
             match api.import_status().await {
+                Ok(status) if status.finished => {
+                    self.line.set(Line::Nothing);
+                    return self.finish(status).await;
+                }
                 Ok(status) => {
                     patience = Patience::default();
-                    self.line.set(Line::Nothing);
-                    if status.finished {
-                        return self.finish(status).await;
-                    }
-                    if !is_wrapping_up(&status) {
-                        self.phase.set(Phase::Running(status));
-                    }
+                    self.show(status);
                     tokio::time::sleep(EVERY).await;
                 }
                 Err(error) if patience.allows(&error) => {
@@ -156,6 +157,14 @@ impl Job {
                 }
                 Err(error) => return self.stop(&error, &self.words.error(&error)),
             }
+        }
+    }
+
+    /// Shows `status`, of an import the server is still working on. Its last one stays while the server lets go.
+    fn show(mut self, status: ImportStatus) {
+        self.line.set(Line::Nothing);
+        if !is_wrapping_up(&status) {
+            self.phase.set(Phase::Running(status));
         }
     }
 

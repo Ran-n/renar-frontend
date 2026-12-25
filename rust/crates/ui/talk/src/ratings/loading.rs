@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.440783
-+ Revised: 	2026/12/25 02:50:44.440783
++ Revised: 	2026/12/25 10:20:10.434115
 */
 
 //! Loading what something is rated. A part that doesn't come leaves its place as it was.
 
 use dioxus::prelude::*;
-use renar_model_api::{Kind, Watched};
+use renar_model_api::{Episode, Kind, Watched};
 use renar_platform_api::{Api, ApiError, EpisodeRef, Thread};
 
 use super::store::Rated;
@@ -58,20 +58,27 @@ impl Rated {
                     .details(id, lang)
                     .await
                     .map(|details| (details.vote_average, details.vote_count)),
-                Some((season, number)) => api.season(id, season, lang).await.map(|episodes| {
-                    let found = episodes
-                        .into_iter()
-                        .find(|episode| episode.episode == number);
-                    let Some(found) = found else { return (None, 0) };
-                    self.episode.set(Some(found.name));
-                    (found.vote_average, found.vote_count)
-                }),
+                Some((season, number)) => {
+                    let episodes = api.season(id, season, lang).await;
+                    episodes.map(|episodes| self.take_episode(episodes, number))
+                }
             };
             match answer {
                 Ok((average, votes)) => self.tmdb.set(average.map(|average| (average, votes))),
                 Err(error) => note_failure(&error),
             }
         });
+    }
+
+    /// Takes the name of the episode `number` among its season's, and answers what TMDB's readers give it and how many
+    /// of them: nothing when the season hasn't got it.
+    fn take_episode(mut self, episodes: Vec<Episode>, number: i32) -> (Option<i32>, i32) {
+        let found = episodes
+            .into_iter()
+            .find(|episode| episode.episode == number);
+        let Some(found) = found else { return (None, 0) };
+        self.episode.set(Some(found.name));
+        (found.vote_average, found.vote_count)
     }
 
     /// Reads again what the reader watched and gave.

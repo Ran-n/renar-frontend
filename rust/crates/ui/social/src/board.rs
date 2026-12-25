@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.944030
-+ Revised: 	2026/12/25 02:50:34.944030
++ Revised: 	2026/12/25 10:20:10.028700
 */
 
 //! What can be done with the notifications.
@@ -121,16 +121,20 @@ impl Board {
         self.opening.set(true);
         let api = consume_context::<Api>();
         spawn(async move {
-            let id = notice.id;
             if !notice.read {
-                match see_through(async move { api.read_notification(id).await }).await {
-                    Ok(()) => self.mark(|other| other.id == id),
-                    Err(error) => tracing::warn!(%error, "a notification stays unread"),
-                }
+                self.read_quietly(api, notice.id).await;
             }
             self.go_to(&notice).await;
             self.opening.set(false);
         });
+    }
+
+    /// Tells the server that the notification `id` was read. When that fails it stays unread, and only the log hears.
+    async fn read_quietly(self, api: Api, id: i64) {
+        match see_through(async move { api.read_notification(id).await }).await {
+            Ok(()) => self.mark(|other| other.id == id),
+            Err(error) => tracing::warn!(%error, "a notification stays unread"),
+        }
     }
 
     async fn go_to(self, notice: &Notification) {

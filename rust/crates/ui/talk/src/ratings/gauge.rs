@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.364248
-+ Revised: 	2026/12/25 02:50:44.364248
++ Revised: 	2026/12/25 10:20:10.405247
 */
 
 //! Giving a rating: a half circle to drag along, and its number, which can be typed.
@@ -45,12 +45,11 @@ impl Grade {
     /// The rating the field shows, put into 1 to 100. Without a number there it says so and answers `None`.
     pub fn to_save(self) -> Option<i32> {
         let rating = typed(&self.text.peek());
-        match rating {
-            Some(rating) => self.write(rating),
-            None => {
-                let words = consume_context::<Words>();
-                consume_context::<Toasts>().complain(words.tr("Enter a rating from 1 to 100"));
-            }
+        if let Some(rating) = rating {
+            self.write(rating);
+        } else {
+            let words = consume_context::<Words>();
+            consume_context::<Toasts>().complain(words.tr("Enter a rating from 1 to 100"));
         }
         rating
     }

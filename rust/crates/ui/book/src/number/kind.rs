@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.329762
-+ Revised: 	2026/12/25 02:50:27.329762
++ Revised: 	2026/12/25 10:20:09.139474
 */
 
 //! What each of the numbers a reader types is.
@@ -18,6 +18,15 @@ pub enum Number {
     Page,
     /// How many pages the reader's own edition has.
     EditionPages,
+}
+
+/// What a number's field holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reading {
+    /// A number, or none where there may be none.
+    Number(Option<i32>),
+    /// Something that isn't one.
+    Wrong,
 }
 
 impl Number {
@@ -37,13 +46,14 @@ impl Number {
         }
     }
 
-    /// The number typed, `Some(None)` for none; `None` for what isn't one. Only the page always is a number.
-    pub fn read(self, text: &str) -> Option<Option<i32>> {
-        match self {
-            Self::Page => typed_page(text).map(Some),
-            Self::EditionPages if text.trim().is_empty() => Some(None),
-            Self::EditionPages => typed_page(text).filter(|&pages| pages > 0).map(Some),
-        }
+    /// What is typed in `text`. Only the page always is a number: an edition may have none.
+    pub fn read(self, text: &str) -> Reading {
+        let number = match self {
+            Self::Page => typed_page(text),
+            Self::EditionPages if text.trim().is_empty() => return Reading::Number(None),
+            Self::EditionPages => typed_page(text).filter(|&pages| pages > 0),
+        };
+        number.map_or(Reading::Wrong, |number| Reading::Number(Some(number)))
     }
 
     /// The change of an entry that saves `number`.
@@ -79,17 +89,20 @@ mod tests {
     use renar_model_api::EntryChange;
     use serde_json::json;
 
-    use super::{Number, written};
+    use super::{Number, Reading, written};
     use crate::testing::entry;
 
     #[test]
     fn the_page_is_always_a_number_and_an_edition_may_have_none() {
-        assert_eq!(Number::Page.read("0"), Some(Some(0)));
-        assert_eq!(Number::Page.read(""), None);
-        assert_eq!(Number::EditionPages.read(" "), Some(None));
-        assert_eq!(Number::EditionPages.read("0"), None);
-        assert_eq!(Number::EditionPages.read(" 320 "), Some(Some(320)));
-        assert_eq!(Number::EditionPages.read("many"), None);
+        assert_eq!(Number::Page.read("0"), Reading::Number(Some(0)));
+        assert_eq!(Number::Page.read(""), Reading::Wrong);
+        assert_eq!(Number::EditionPages.read(" "), Reading::Number(None));
+        assert_eq!(Number::EditionPages.read("0"), Reading::Wrong);
+        assert_eq!(
+            Number::EditionPages.read(" 320 "),
+            Reading::Number(Some(320))
+        );
+        assert_eq!(Number::EditionPages.read("many"), Reading::Wrong);
     }
 
     #[test]

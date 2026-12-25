@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.223132
-+ Revised: 	2026/12/25 02:50:29.223132
++ Revised: 	2026/12/25 10:20:09.495755
 */
 
 //! The colours of a series' progress: the reader's own with premium, else the theme's.
@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn every_accent_reads_as_text_in_every_theme() {
-        for theme in &BUILT_IN {
+        for theme in BUILT_IN {
             let look = Look::from(theme);
             let backdrop = if look.light { BACKDROPS.1 } else { BACKDROPS.0 };
             for name in ["accent_yellow", "accent_blue"] {

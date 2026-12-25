@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.857916
-+ Revised: 	2026/12/25 02:50:27.857916
++ Revised: 	2026/12/25 10:20:09.350033
 */
 
 //! Where the copy is, and what can be done about it.
@@ -92,13 +92,11 @@ impl Job {
         let mut patience = Patience::default();
         loop {
             match api.export_status().await {
-                Ok(status) => {
+                Ok(status) if self.show(&status) => {
                     patience = Patience::default();
-                    if !self.show(&status) {
-                        return;
-                    }
                     tokio::time::sleep(EVERY).await;
                 }
+                Ok(_) => return,
                 Err(error) if patience.allows(&error) => {
                     let line = self.words.tr("Connection lost, retrying…").to_owned();
                     self.shown.set(Shown::At(Stage::Processing, line));

@@ -1,17 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.245327
-+ Revised: 	2026/12/25 02:50:27.245327
++ Revised: 	2026/12/25 10:20:09.078406
 */
 
 //! The reader's own notes on the book, kept when the cursor leaves them.
 
 use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange};
+use renar_platform_api::ApiError;
 use renar_ui_shared::use_words;
 use renar_ui_watch::complain;
 
-use crate::saves::use_saves;
+use crate::saves::{After, use_saves};
 use crate::store::Book;
 use crate::typed::use_typed;
 
@@ -51,6 +52,13 @@ pub fn Notes(book: Book) -> Element {
             typed.follow(&stored(entry));
         }
     });
+    let save = move |_: FocusEvent| {
+        let after = After {
+            saved: || {},
+            failed: |error: &ApiError| complain(error, None),
+        };
+        saves.choose(typed.now(), change, after);
+    };
     let start = typed.start();
     rsx! {
         label { class: "field book-notes",
@@ -59,7 +67,7 @@ pub fn Notes(book: Book) -> Element {
                 textarea {
                     key: "{start.round}", rows: "{lines(&typed.text())}", maxlength: "{LONGEST}",
                     initial_value: start.text.clone(), oninput: move |event| typed.edited(event.value()),
-                    onblur: move |_| saves.choose(typed.now(), change, || {}, |error| complain(error, None)),
+                    onblur: save,
                 }
             }
         }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.367358
-+ Revised: 	2026/12/25 02:50:27.367358
++ Revised: 	2026/12/25 10:20:09.172121
 */
 
 //! The films and series made from the book.
@@ -18,7 +18,7 @@ const POSTER: PictureSize = PictureSize("w342");
 #[derive(Clone, Copy)]
 struct Links {
     title: i64,
-    links: Signal<Vec<Adaptation>>,
+    found: Signal<Vec<Adaptation>>,
     home: Home,
 }
 
@@ -48,9 +48,9 @@ impl Links {
     fn load(mut self) {
         self.home.run(async move {
             match consume_context::<Api>().adaptations(self.title).await {
-                Ok(links) => self.links.set(in_order(links)),
+                Ok(links) => self.found.set(in_order(links)),
                 // a book typed by hand isn't in the catalog, and has none
-                Err(error) if error.is_missing() => self.links.set(Vec::new()),
+                Err(error) if error.is_missing() => self.found.set(Vec::new()),
                 Err(error) => note_failure(&error),
             }
         });
@@ -62,9 +62,9 @@ impl Links {
             return;
         };
         let is_it = |link: &Adaptation| Some(link.id) == entry.title_id && !link.in_library;
-        let found = self.links.peek().iter().position(is_it);
+        let found = self.found.peek().iter().position(is_it);
         if let Some(at) = found {
-            self.links.write()[at].in_library = true;
+            self.found.write()[at].in_library = true;
         }
     }
 }
@@ -75,12 +75,12 @@ pub fn OnScreen(title: i64) -> Element {
     let words = use_words();
     let links = Links {
         title,
-        links: use_signal(Vec::new),
+        found: use_signal(Vec::new),
         home: use_home(),
     };
     use_hook(|| links.load());
     use_changes(move |change| links.hear(&change));
-    let links = links.links.read();
+    let links = links.found.read();
     if links.is_empty() {
         return rsx! {};
     }

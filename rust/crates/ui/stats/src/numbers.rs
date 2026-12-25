@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.909523
-+ Revised: 	2026/12/25 02:50:42.909523
++ Revised: 	2026/12/25 10:20:10.287959
 */
 
 //! The statistics and the place in the ranking, kept above the screens: each of them shows the last ones known at once
@@ -85,10 +85,9 @@ impl Numbers {
             let standing = match consume_context::<Api>().ranking(None).await {
                 Ok(ranking) => Standing::At(ranking),
                 Err(ApiError::Refused { status: 403, .. }) => Standing::Locked,
+                Err(error) if ended(&error) => return,
                 Err(error) => {
-                    if !ended(&error) {
-                        tracing::warn!(%error, "could not load the ranking");
-                    }
+                    tracing::warn!(%error, "could not load the ranking");
                     return;
                 }
             };

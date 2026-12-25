@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.518373
-+ Revised: 	2026/12/25 02:50:32.518373
++ Revised: 	2026/12/25 10:20:09.853709
 */
 
 //! The name and the address, saved one at a time or together.
@@ -104,7 +104,7 @@ impl Fields {
         };
         self.once(async move {
             save(&change([(Which::Email, user.email)])).await?;
-            self.say(self.words.tr("Email change cancelled"));
+            say(self.words.tr("Email change cancelled"));
             Ok(())
         });
     }
@@ -121,19 +121,24 @@ impl Fields {
                 self.leave();
                 return Ok(());
             }
-            for (row, sent) in [self.name, self.email].into_iter().zip(sent) {
-                // a new address isn't the address yet; a field typed over meanwhile keeps its text
-                if *row.typed.peek() == sent && row.which.changed_by(&change) {
-                    row.show(row.which.of(&user));
-                }
-            }
-            self.say(if has_code {
+            self.show_saved(sent, &change, &user);
+            say(if has_code {
                 self.words.tr("A new code has been sent")
             } else {
                 self.words.tr("Saved")
             });
             Ok(())
         });
+    }
+
+    /// Shows what `user` has now in the fields that `change` wrote, when they still hold what was `sent`.
+    fn show_saved(self, sent: [String; 2], change: &ProfileUpdate, user: &User) {
+        for (row, sent) in [self.name, self.email].into_iter().zip(sent) {
+            // a new address isn't the address yet; a field typed over meanwhile keeps its text
+            if *row.typed.peek() == sent && row.which.changed_by(change) {
+                row.show(row.which.of(user));
+            }
+        }
     }
 
     /// Runs `work` unless something is already being saved.
@@ -154,14 +159,14 @@ impl Fields {
         });
     }
 
-    fn say(self, line: &'static str) {
-        consume_context::<Toasts>().say(line);
-    }
-
     fn leave(self) {
-        self.say(self.words.tr("Profile saved"));
+        say(self.words.tr("Profile saved"));
         consume_context::<Nav>().go(Screen::Profile);
     }
+}
+
+fn say(line: &'static str) {
+    consume_context::<Toasts>().say(line);
 }
 
 /// One field, with its own button to save it.

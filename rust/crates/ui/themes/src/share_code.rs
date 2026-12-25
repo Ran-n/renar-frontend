@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.035997
-+ Revised: 	2026/12/25 02:50:46.035997
++ Revised: 	2026/12/25 10:20:10.705835
 */
 
 //! A theme as a code or a file to hand to somebody else, and reading one back. Whatever comes in is checked first: it
@@ -140,8 +140,8 @@ mod tests {
     fn anything_the_builder_can_t_show_is_refused() {
         for wrong in [
             r##"{"seed_color": "#fff"}"##,
-            r##"{"seed_color": "red"}"##,
-            r##"{"label": "x"}"##,
+            r#"{"seed_color": "red"}"#,
+            r#"{"label": "x"}"#,
             r##"{"seed_color": "#336699", "mode": "purple"}"##,
             r##"{"seed_color": "#336699", "label": 3}"##,
             r##"{"seed_color": "#336699", "accents": {"pink": "#336699"}}"##,

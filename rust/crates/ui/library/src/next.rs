@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.849944
-+ Revised: 	2026/12/25 02:50:30.849944
++ Revised: 	2026/12/25 10:20:09.674866
 */
 
 //! Marking the next episode of a series watched without opening it.
@@ -16,6 +16,10 @@ use renar_platform_api::{Api, ApiError, EpisodeRef};
 use crate::rules::is_over;
 
 /// Marks the next episode of `entry` and answers the entry as it is then.
+///
+/// # Errors
+///
+/// What the server answers when it doesn't take the mark, or doesn't give the entry back.
 pub async fn mark_next_episode(api: &Api, entry: &Entry) -> Result<Entry, ApiError> {
     let Some((season, episode)) = entry.next_season.zip(entry.next_episode) else {
         return api.change_entry(entry.id, &counted_by_hand(entry)).await;
@@ -40,6 +44,7 @@ pub async fn mark_next_episode(api: &Api, entry: &Entry) -> Result<Entry, ApiErr
 
 /// Whether a series counted by hand is at its last known episode without being finished: more may come, and marking
 /// another one changes nothing.
+#[must_use]
 pub fn is_caught_up(entry: &Entry) -> bool {
     let unknown_next = entry.next_season.is_none() || entry.next_episode.is_none();
     let at_the_end = total(entry).is_some_and(|total| entry.episodes_watched >= total);

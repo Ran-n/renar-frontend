@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.786035
-+ Revised: 	2026/12/25 02:50:48.786035
++ Revised: 	2026/12/25 10:20:09.732585
 */
 
 //! What the library screen has loaded. It lives above the screen.
@@ -224,7 +224,7 @@ impl Library {
     }
 
     fn show(mut self, page: Page<Row>, ask: Ask) {
-        self.tail.set(Tail::after(page.more));
+        self.tail.set(Tail::after(&page));
         let first = page.rows.iter().take(ask.size).cloned().collect();
         let mut seen = self.seen.write();
         seen.retain(|(known, _)| *known != ask.filter);
@@ -283,7 +283,7 @@ impl Library {
             }
             match page {
                 Ok(page) => {
-                    self.tail.set(Tail::after(page.more));
+                    self.tail.set(Tail::after(&page));
                     add(self.rows.write().get_or_insert_default(), page.rows);
                 }
                 Err(error) if is_over(&error) => {}

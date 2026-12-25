@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:26.733420
-+ Revised: 	2026/12/25 02:50:26.733420
++ Revised: 	2026/12/25 15:42:57.028967
 */
 
 //! What the mark means, and its colours.
@@ -83,7 +83,7 @@ fn Colour(ink: Ink, name: &'static str, about: &'static str) -> Element {
     };
     rsx! {
         div { class: "about-colour",
-            i { style: "background: {colour};" }
+            i { style: "background-color: {colour};" }
             span {
                 strong { {name} }
                 small { {about} }

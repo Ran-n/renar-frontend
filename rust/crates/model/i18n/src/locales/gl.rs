@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.580311
-+ Revised: 	2026/12/25 02:50:48.580311
++ Revised: 	2026/12/25 15:43:18.126404
 */
 
 //! Galician. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -341,7 +341,7 @@ pub static GL: &[(&str, &str)] = &[
     ),
     (
         "Choose an accent color for each status. It shows up as the badge bar on Library cards.",
-        "Escolle un color de acento para cada estado. Aparece como a barra de insignia nas tarxetas da Biblioteca.",
+        "Escolle unha cor de acento para cada estado. Aparece como a barra de insignia nas tarxetas da Biblioteca.",
     ),
     ("Choose export file", "Escolle o ficheiro de exportación"),
     (
@@ -564,7 +564,7 @@ pub static GL: &[(&str, &str)] = &[
         "Couldn't start the old copy's uninstaller, so nothing changed.",
         "Non se puido iniciar o desinstalador da copia antiga, así que non cambiou nada.",
     ),
-    ("Countdown pill", "Píldora da conta atrás"),
+    ("Countdown pill", "Pílula da conta atrás"),
     ("Create account", "Crear conta"),
     ("Creator", "Creador"),
     ("Current password", "Contrasinal actual"),
@@ -576,7 +576,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Custom backdrops", "Fondos personalizados"),
     (
         "Custom colors are a Premium feature.",
-        "Os colores personalizados son unha función premium.",
+        "As cores personalizadas son unha función premium.",
     ),
     ("Custom episode stills", "Imaxes de episodio personalizadas"),
     (
@@ -594,7 +594,7 @@ pub static GL: &[(&str, &str)] = &[
     ),
     (
         "Custom status colors are a Premium feature.",
-        "Os colores de estado personalizados son unha función premium.",
+        "As cores de estado personalizadas son unha función premium.",
     ),
     ("Custom themes", "Temas personalizados"),
     (
@@ -1165,10 +1165,10 @@ pub static GL: &[(&str, &str)] = &[
     ),
     (
         "Pick where your export is from below, then upload the file. Renar checks it matches before importing anything, so a wrong guess never overwrites your library.",
-        "Indica a orixe da exportación abaixo e sobe o ficheiro. Renar compróbao antes de importar nada, así que unha escolma incorrecta nunca sobreescribe a túa biblioteca.",
+        "Indica a orixe da exportación abaixo e sobe o ficheiro. Renar compróbao antes de importar nada, así que unha elección incorrecta nunca sobreescribe a túa biblioteca.",
     ),
     ("Pictures restored", "Imaxes restauradas"),
-    ("Pill colors", "Cores da píldora"),
+    ("Pill colors", "Cores da pílula"),
     ("Pirated", "Pirata"),
     ("Planned", "Pendente"),
     ("Platform", "Plataforma"),

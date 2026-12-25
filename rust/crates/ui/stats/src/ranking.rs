@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.214016
-+ Revised: 	2026/12/25 02:50:43.214016
++ Revised: 	2026/12/25 15:42:57.353912
 */
 
 //! Where the reader stands among everyone, by each thing there is a ranking of.
@@ -143,7 +143,7 @@ pub fn RankingScreen() -> Element {
 #[component]
 fn Metrics(metrics: Vec<RankingMetric>, open: String, onpick: EventHandler<String>) -> Element {
     rsx! {
-        div { class: "tabs stats-metrics", role: "tablist",
+        div { class: "tabs stats-metrics sideways", role: "tablist",
             for metric in metrics {
                 Metric { key: "{metric.key}", is_open: metric.key == open, metric, onpick }
             }

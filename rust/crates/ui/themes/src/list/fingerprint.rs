@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.506807
-+ Revised: 	2026/12/25 02:50:45.506807
++ Revised: 	2026/12/25 15:42:57.555725
 */
 
 //! A theme at a glance.
@@ -33,10 +33,10 @@ pub fn Fingerprint(theme: Custom) -> Element {
         Mode::Dark => "profile-moon",
     };
     rsx! {
-        span { class: "themes-print", style: "background: {theme.seed_color};",
+        span { class: "themes-print", style: "background-color: {theme.seed_color};",
             span { class: "themes-dots",
                 for (name , colour) in accents {
-                    i { key: "{name}", style: "background: {colour};" }
+                    i { key: "{name}", style: "background-color: {colour};" }
                 }
             }
             span { class: "themes-mode {class}", Icon { symbol: symbol(theme.mode), size: 11 } }

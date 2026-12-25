@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.014823
-+ Revised: 	2026/12/25 02:50:30.014823
++ Revised: 	2026/12/25 15:42:57.141755
 */
 
 //! Picking a colour: the palette's circles, the theme's own, and a field for any other by its code.
@@ -47,7 +47,7 @@ pub fn ColourPicker(
                     class: if current.is_none() { "home-swatch faint picked" } else { "home-swatch faint" },
                     r#type: "button", aria_label: default_name, title: default_name, aria_pressed: current.is_none(),
                     onclick: move |_| onpick.call(None),
-                    i { style: "background: {fallback}" }
+                    i { style: "background-color: {fallback}" }
                     Icon { symbol: Symbol::Rewatch, size: 16 }
                 }
                 for colour in palette {
@@ -67,7 +67,7 @@ fn Swatch(colour: String, is_picked: bool, onpick: EventHandler<Option<String>>)
             class: if is_picked { "home-swatch picked" } else { "home-swatch" }, r#type: "button",
             aria_label: colour.clone(), title: colour.clone(), aria_pressed: is_picked,
             onclick: move |_| onpick.call(Some(code.clone())),
-            i { style: "background: {colour}" }
+            i { style: "background-color: {colour}" }
         }
     }
 }
@@ -108,7 +108,7 @@ fn HexField(
             button {
                 class: if is_picked { "home-swatch typed picked" } else { "home-swatch typed" }, r#type: "button",
                 aria_label: apply, title: apply, aria_pressed: is_picked, onclick: move |_| onpick.call(waiting.peek().clone()),
-                i { class: if colour.is_none() { "faint" }, style: "background: {shown}" }
+                i { class: if colour.is_none() { "faint" }, style: "background-color: {shown}" }
                 if colour.is_none() {
                     Icon { symbol: Symbol::Rewatch, size: 16 }
                 }

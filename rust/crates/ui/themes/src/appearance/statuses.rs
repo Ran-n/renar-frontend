@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.130132
-+ Revised: 	2026/12/25 02:50:45.130132
++ Revised: 	2026/12/25 15:42:57.466753
 */
 
 //! A colour for each status.
@@ -83,7 +83,7 @@ fn LockedRow(status: Status) -> Element {
 fn Miniature(colour: Option<String>, theme: &'static str) -> Element {
     rsx! {
         span { class: "themes-miniature",
-            i { class: edge(colour.as_ref()), style: "background: {css(colour.as_ref(), theme)};" }
+            i { class: edge(colour.as_ref()), style: "background-color: {css(colour.as_ref(), theme)};" }
         }
     }
 }

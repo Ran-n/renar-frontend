@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:45:56.956314
-+ Revised: 	2026/12/25 13:45:56.956314
++ Revised: 	2026/12/25 15:51:55.325627
 */
 
 //! Reads that are asked for at the same moment go out once, and never bring an answer from before a change.
@@ -46,8 +46,16 @@ async fn server(first: ResponseTemplate) -> MockServer {
     server
 }
 
-fn signed_in(server: &MockServer) -> Api {
-    Api::at(&server.uri(), Some("token"))
+/// It has asked for something else already: making the client and its connection can take longer than [`SOON`] when every
+/// test does so at once.
+async fn signed_in(server: &MockServer) -> Api {
+    let api = Api::at(&server.uri(), Some("token"));
+    let missing = api.details(1, Lang::English).await;
+    assert!(matches!(
+        missing,
+        Err(ApiError::Refused { status: 404, .. })
+    ));
+    api
 }
 
 /// How many times `server` was asked for `route`.
@@ -68,7 +76,7 @@ async fn soon(api: &Api) -> Result<i32, ApiError> {
 #[tokio::test]
 async fn the_same_read_asked_for_at_once_goes_out_once() {
     let server = server(slow(1)).await;
-    let api = signed_in(&server);
+    let api = signed_in(&server).await;
     let other = api.clone();
     let answers = join3(api.unread(), other.unread(), soon(&api)).await;
     assert_eq!(answers, (Ok(1), Ok(1), Ok(1)));
@@ -78,7 +86,7 @@ async fn the_same_read_asked_for_at_once_goes_out_once() {
 #[tokio::test]
 async fn an_answer_is_not_kept() {
     let server = server(slow(1)).await;
-    let api = signed_in(&server);
+    let api = signed_in(&server).await;
     assert_eq!(api.unread().await, Ok(1));
     assert_eq!(api.unread().await, Ok(2));
     assert_eq!(asked(&server, UNREAD).await, 2);
@@ -87,7 +95,7 @@ async fn an_answer_is_not_kept() {
 #[tokio::test]
 async fn reads_that_differ_in_their_query_are_two() {
     let server = MockServer::start().await;
-    let api = signed_in(&server);
+    let api = signed_in(&server).await;
     let _ = join(
         api.details(7, Lang::English),
         api.details(7, Lang::Galician),
@@ -99,7 +107,7 @@ async fn reads_that_differ_in_their_query_are_two() {
 #[tokio::test]
 async fn everyone_who_waits_hears_of_a_failure() {
     let server = server(ResponseTemplate::new(500).set_delay(SLOW)).await;
-    let api = signed_in(&server);
+    let api = signed_in(&server).await;
     let (one, other) = join(api.unread(), soon(&api)).await;
     assert!(matches!(one, Err(ApiError::Refused { status: 500, .. })));
     assert_eq!(one, other);
@@ -109,7 +117,7 @@ async fn everyone_who_waits_hears_of_a_failure() {
 #[tokio::test]
 async fn who_leaves_does_not_take_the_answer_from_the_others() {
     let server = server(slow(1)).await;
-    let api = signed_in(&server);
+    let api = signed_in(&server).await;
     let leaving = tokio::time::timeout(SOON * 2, api.unread());
     let (left, stayed) = join(leaving, soon(&api)).await;
     assert!(left.is_err(), "it was to leave before the answer");
@@ -120,7 +128,7 @@ async fn who_leaves_does_not_take_the_answer_from_the_others() {
 #[tokio::test]
 async fn a_read_everyone_left_is_not_waited_for_again() {
     let server = server(slow(1)).await;
-    let api = signed_in(&server);
+    let api = signed_in(&server).await;
     let left = tokio::time::timeout(SOON, api.unread()).await;
     assert!(left.is_err(), "it was to leave before the answer");
     assert_eq!(api.unread().await, Ok(2));
@@ -130,7 +138,7 @@ async fn a_read_everyone_left_is_not_waited_for_again() {
 #[tokio::test]
 async fn a_read_after_a_write_does_not_join_one_from_before_it() {
     let server = server(slow(1)).await;
-    let api = signed_in(&server);
+    let api = signed_in(&server).await;
     let writing = async {
         tokio::time::sleep(SOON).await;
         api.read_all_notifications().await.expect("written");
@@ -151,7 +159,7 @@ async fn a_read_after_the_server_s_news_does_not_join_one_from_before_it() {
         .respond_with(news)
         .mount(&server)
         .await;
-    let api = signed_in(&server);
+    let api = signed_in(&server).await;
     let (told, mut hears) = tokio::sync::mpsc::unbounded_channel();
     let after = async {
         hears.recv().await.expect("the news");
@@ -169,7 +177,7 @@ async fn a_read_after_the_server_s_news_does_not_join_one_from_before_it() {
 #[tokio::test]
 async fn another_session_s_read_is_not_joined() {
     let server = server(slow(1)).await;
-    let api = signed_in(&server);
+    let api = signed_in(&server).await;
     let leaving = async {
         tokio::time::sleep(SOON).await;
         api.sign_out();

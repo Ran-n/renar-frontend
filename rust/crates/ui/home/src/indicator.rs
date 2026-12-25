@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.342578
-+ Revised: 	2026/12/25 10:20:09.531213
++ Revised: 	2026/12/25 15:42:57.113005
 */
 
 //! How far the season and the whole series are, in the style the reader picked.
@@ -125,7 +125,7 @@ fn Capsule(season: Figure, series: Figure, place: Place) -> Element {
     rsx! {
         div { class: if place == Place::Hero { "home-capsule over" } else { "home-capsule" }, style: "{edge}",
             for (share , tint) in [season, series].into_iter().flatten() {
-                div { i { style: "width: {share * 100.0}%; background: {tint.fill}" } }
+                div { i { style: "width: {share * 100.0}%; background-color: {tint.fill}" } }
             }
         }
     }
@@ -137,7 +137,7 @@ fn Chips(season: Figure, series: Figure) -> Element {
         div { class: "home-percents",
             for (share , tint) in [season, series].into_iter().flatten() {
                 span { style: chip_style(&tint),
-                    i { style: "background: {tint.fill}; {rim_of(&tint)}" }
+                    i { style: "background-color: {tint.fill}; {rim_of(&tint)}" }
                     {percent(share)}
                 }
             }
@@ -158,7 +158,7 @@ fn chip_style(tint: &Tint) -> String {
         format!("text-shadow: {around};")
     });
     format!(
-        "background: {}; color: {}; {} {glow}",
+        "background-color: {}; color: {}; {} {glow}",
         tint.soft,
         tint.text,
         rim_of(tint)

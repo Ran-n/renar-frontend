@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.582971
-+ Revised: 	2026/12/25 02:50:42.582971
++ Revised: 	2026/12/25 15:42:57.322365
 */
 
 //! The controls over the diary: what kind, and between which days.
@@ -25,7 +25,7 @@ pub fn Kinds(filter: Filter, onchange: EventHandler<Filter>) -> Element {
         (Some(DiaryKind::Book), words.tr("Books")),
     ];
     rsx! {
-        div { class: "chips",
+        div { class: "chips sideways",
             for (kind , name) in kinds {
                 button { key: "{name}", r#type: "button", aria_pressed: filter.kind == kind,
                     class: if filter.kind == kind { "on" },

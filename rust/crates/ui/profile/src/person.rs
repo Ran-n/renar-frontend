@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:33.141781
-+ Revised: 	2026/12/25 10:20:09.913356
++ Revised: 	2026/12/25 15:42:57.228787
 */
 
 //! How a person is shown: the picture with its ring, the name in its colour, the badges, and the header over a picture
@@ -85,7 +85,9 @@ pub fn Avatar(face: Face, radius: u32) -> Element {
     let ring = colour(face.ring.as_ref());
     let around = ring.map(|ring| {
         let (gap, width) = ((radius / 12).max(1), (radius / 10).max(2));
-        format!("padding: {gap}px; border: {width}px solid {ring};")
+        format!(
+            "padding: {gap}px; border-width: {width}px; border-style: solid; border-color: {ring};"
+        )
     });
     let (side, letter) = (radius * 2, (radius * 3 / 4).max(12));
     let first = face.name.chars().next().unwrap_or('?').to_uppercase();

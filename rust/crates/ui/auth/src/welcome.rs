@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:09.645196
-+ Revised: 	2026/12/25 02:17:09.645196
++ Revised: 	2026/12/25 15:42:57.058018
 */
 
 //! The tour a new account sees once: seven steps, and after the first the page goes dark except for a round light over
@@ -101,7 +101,7 @@ pub fn WelcomeScreen() -> Element {
             if let Some(dark) = shows.dark() {
                 TopCopy { tour, title: shows.bar_title(words) }
                 TabsCopy { tour, open: if let Shows::Tab(tab) = shows { Some(tab) } else { None } }
-                div { class: "auth-tour-dark", style: "background: {dark}" }
+                div { class: "auth-tour-dark", style: "background-image: {dark}" }
             }
             div { class: "auth-tour-words",
                 div { class: "auth-tour-text", aria_live: "polite",

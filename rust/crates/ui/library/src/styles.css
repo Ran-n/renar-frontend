@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132958
-+ Revised: 	2026/12/25 02:50:31.132958
++ Revised: 	2026/12/25 15:42:57.198933
 */
 
 /* Runs on Chrome 83 and takes its colours from the theme, as the shared sheet does. */
@@ -25,8 +25,7 @@
   padding: 8px 0; color: var(--on-surface-variant); border-bottom: 2px solid transparent; }
 .library-tabs span { margin-top: 4px; }
 .library-tabs .library-on { color: var(--text-primary); border-color: var(--primary); }
-.library-chips { display: flex; flex: none; padding: 8px 14px 10px; overflow-x: auto; scrollbar-width: none; }
-.library-chips::-webkit-scrollbar { display: none; }
+.library-chips { display: flex; flex: none; padding: 8px 14px 10px; overflow-x: auto; }
 .library-chips button { flex: none; padding: 7px 14px; border-radius: 18px; font-size: 12px; white-space: nowrap;
   background: var(--surface-container-highest); }
 .library-chips button + button { margin-left: 6px; }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.301614
-+ Revised: 	2026/12/25 02:50:29.301614
++ Revised: 	2026/12/25 15:42:57.085515
 */
 
 //! The large card: what was watched last, over its backdrop. The setting's preview draws this same card without
@@ -142,7 +142,7 @@ fn Labels(is_favorite: bool, colours: ProgressColours) -> Element {
             if is_favorite {
                 Icon { symbol: Symbol::Heart, size: 16 }
             }
-            span { style: "background: {status}; color: {on_status}", {words.tr("CONTINUE")} }
+            span { style: "background-color: {status}; color: {on_status}", {words.tr("CONTINUE")} }
         }
     }
 }
@@ -161,7 +161,7 @@ fn WatchButton(kind: Kind, colours: ProgressColours, actions: Option<Actions>) -
     let is_busy = actions.is_some_and(|actions| actions.is_busy);
     rsx! {
         button {
-            class: "home-watch", r#type: "button", style: "background: {status}; color: {on_status}",
+            class: "home-watch", r#type: "button", style: "background-color: {status}; color: {on_status}",
             aria_busy: is_busy, disabled: is_busy || actions.is_none(),
             onclick: move |_| if let Some(actions) = actions { actions.onwatch.call(()) },
             Icon { symbol: Symbol::Tick, size: 14 }

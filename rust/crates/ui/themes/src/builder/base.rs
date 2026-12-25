@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.216656
-+ Revised: 	2026/12/25 02:50:45.216656
++ Revised: 	2026/12/25 15:42:57.496022
 */
 
 //! The colour everything comes from, and whether the theme is dark or light.
@@ -74,7 +74,7 @@ fn Seed(draft: Draft) -> Element {
     });
     rsx! {
         div { class: "themes-row themes-seed",
-            i { style: "background: {seed};" }
+            i { style: "background-color: {seed};" }
             for round in [round()] {
                 HexField { key: "{round}", start: typed.peek().clone(), label: words.tr("Or enter a custom hex color"),
                     onedit: move |colour: Option<String>| {

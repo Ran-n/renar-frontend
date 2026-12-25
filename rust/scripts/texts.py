@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 23:08:47.234097
-Revised: 2026/12/24 23:08:47.234097
+Revised: 2026/12/25 15:43:17.588537
 
 Writes the Rust app's language tables (crates/model/i18n) from the Flet app's (src/renar_frontend/i18n), which stay the
 source while both apps exist, and from own_texts.json, which holds the texts only the Rust app has.
@@ -71,6 +71,13 @@ def formatted(source: str) -> str:
     return done.stdout
 
 
+def split_header(text: str) -> tuple[str, str]:
+    """A written file's header, which `metadata` keeps and this script doesn't know, and the rest."""
+    header = re.match(r"/\*\n\+ Authors:.*?\*/\n\n", text, re.DOTALL)
+    end = header.end() if header else 0
+    return text[:end], text[end:]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=ROOT.parent / "src" / "renar_frontend" / "i18n")
@@ -82,11 +89,12 @@ def main() -> None:
     late = []
     for path, source in files.items():
         text = formatted(source)
-        if path.exists() and path.read_text(encoding="utf-8") == text:
+        header, kept = split_header(path.read_text(encoding="utf-8") if path.exists() else "")
+        if kept == text:
             continue
         late.append(path.name)
         if not args.check:
-            path.write_text(text, encoding="utf-8", newline="\n")
+            path.write_text(header + text, encoding="utf-8", newline="\n")
     print("out of date:" if args.check else "written:", ", ".join(late) or "none")
     if args.check and late:
         sys.exit(1)

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.335297
-+ Revised: 	2026/12/25 02:50:45.335297
++ Revised: 	2026/12/25 15:42:57.526156
 */
 
 //! How the app would look in the theme being built.
@@ -40,7 +40,7 @@ pub fn Preview(draft: Draft) -> Element {
                     span { key: "{accent}",
                         span { class: "themes-miniature themes-smaller",
                             i { class: if look.read().get(&format!("accent_{accent}")).needs_halo() { "themes-edged" },
-                                style: "background: var(--accent-{accent});",
+                                style: "background-color: var(--accent-{accent});",
                             }
                         }
                         small { {words.tr(label)} }

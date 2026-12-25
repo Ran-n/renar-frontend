@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.093478
-+ Revised: 	2026/12/25 02:50:45.093478
++ Revised: 	2026/12/25 15:42:57.437949
 */
 
 //! A colour for each countdown.
@@ -104,7 +104,7 @@ fn Pill(text: String, colour: Option<String>, theme: &'static str) -> Element {
     let shade = shade.map_or_else(|| theme.to_owned(), |shade| shade.to_string());
     rsx! {
         b { class: "themes-pill", style: "color: {shade};",
-            i { style: "background: {fill};" }
+            i { style: "background-color: {fill};" }
             {text}
         }
     }

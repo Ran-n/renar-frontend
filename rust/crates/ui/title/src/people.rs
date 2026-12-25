@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.693160
-+ Revised: 	2026/12/25 02:50:46.693160
++ Revised: 	2026/12/25 15:42:57.641451
 */
 
 //! Rows of people and of linked titles.
@@ -50,7 +50,7 @@ pub fn People(people: Vec<Someone>) -> Element {
         .into_iter()
         .filter(|someone| !someone.name.is_empty());
     rsx! {
-        div { class: "people",
+        div { class: "people sideways",
             // a finger here moves the row, not the page
             onpointerdown: move |event| event.stop_propagation(),
             for (at , someone) in people.enumerate() {
@@ -120,7 +120,7 @@ pub fn BasedOn() -> Element {
 #[component]
 pub fn LinkedTitles(links: Vec<Adaptation>) -> Element {
     rsx! {
-        div { class: "title-links",
+        div { class: "title-links sideways",
             for link in links {
                 Linked { key: "{link.id}", link }
             }

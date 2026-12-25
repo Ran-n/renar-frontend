@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:56:32.643287
-+ Revised: 	2026/12/25 03:01:19.395029
++ Revised: 	2026/12/25 15:42:57.289985
 */
 
 //! The stylesheet runs on Chrome 83, the stock `WebView` of an Android 11 phone that never updated it. It drops a rule it
@@ -66,5 +66,42 @@ fn a_flex_container_spaces_its_children_with_margins() {
             !(rule.contains("display: flex") && rule.contains("gap:")),
             "gap in a flex container (Chrome 84): {rule}"
         );
+    }
+}
+
+/// Every Rust file under `folder`, as text.
+fn sources(folder: &Path) -> Vec<String> {
+    let files = fs::read_dir(folder).expect("a folder");
+    files
+        .map(|file| file.expect("read").path())
+        .flat_map(|path| {
+            if path.is_dir() {
+                sources(&path)
+            } else if path.extension().is_some_and(|kind| kind == "rs") {
+                vec![fs::read_to_string(path).expect("text")]
+            } else {
+                Vec::new()
+            }
+        })
+        .collect()
+}
+
+/// Dioxus changes a `style` text by writing it whole and then putting back what the new one lacks. The browser can't
+/// say what a `background` holding a theme's colour (`var(--…)`) was made of, so Dioxus puts back nothing, and every
+/// second change leaves the element without its background. `background-color` and the like have no such parts.
+#[test]
+fn a_style_that_changes_names_each_property_whole() {
+    let screens = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("the ui folder");
+    let screens = fs::read_dir(screens).expect("the ui folder");
+    let texts: Vec<_> = screens
+        .flat_map(|screen| sources(&screen.expect("read").path().join("src")))
+        .collect();
+    assert!(texts.len() > 100, "only {} files were found", texts.len());
+    for line in texts.iter().flat_map(|text| text.lines()) {
+        for short in ["background: {", "border: {", "background: var("] {
+            assert!(!line.contains(short), "{short} in {line}");
+        }
     }
 }

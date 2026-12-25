@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.243856
-+ Revised: 	2026/12/25 14:19:37.726422
++ Revised: 	2026/12/25 15:42:57.381778
 */
 
 //! Ratings from 1 to 100: the reader's own on a button, given in a dialog, and the scores others give.
@@ -65,7 +65,7 @@ fn Section(of: Thread, entry: Option<Entry>) -> Element {
     let has_own = rated.entry.read().is_some() && (is_title || rated.again.read().is_some());
     let name = entry.map_or(of.title.name, |entry| entry.display_title);
     rsx! {
-        div { class: "talk-ratings",
+        div { class: "talk-ratings sideways",
             if has_own {
                 Own { rated, name }
             }

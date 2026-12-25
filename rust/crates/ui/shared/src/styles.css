@@ -1,15 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.855943
-+ Revised: 	2026/12/25 14:19:37.029890
++ Revised: 	2026/12/25 15:42:57.260132
 */
 
 /* The colours are the theme's (theme.rs), under Material's names for them.
    Everything here runs on Chrome 83, the WebView of an Android 11 phone that never updated it (tests/styles.rs): no
-   `inset`, no `aspect-ratio`, and margins instead of a flex container's `gap`. */
+   `inset`, no `aspect-ratio`, and margins instead of a flex container's `gap`.
+   The font is the system's: Segoe UI comes first because a PC may have only some of Roboto's weights. */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #main { height: 100%; margin: 0; }
-body { background: var(--page); color: var(--on-surface); font: 14px/1.4 Roboto, system-ui, sans-serif; overflow: hidden;
+body { background: var(--page); color: var(--on-surface); font: 14px/1.4 "Segoe UI", Roboto, system-ui, sans-serif; overflow: hidden;
   -webkit-user-select: none; user-select: none; }
 button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -123,9 +124,18 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
   color: var(--on-surface-variant); border-bottom: 2px solid transparent; }
 .tabs button > * + *, .nav button > * + * { margin-top: 4px; }
 .tabs .on { color: var(--text-primary); border-color: var(--primary); }
-.chips { display: flex; padding: 10px 14px; overflow-x: auto; flex: none; scrollbar-width: none; }
+.chips { display: flex; padding: 10px 14px; overflow-x: auto; flex: none; }
 .chips > * + *, .genres > * + * { margin-left: 6px; }
-.chips::-webkit-scrollbar, .people::-webkit-scrollbar { display: none; }
+/* a finger drags a row that goes on sideways; a mouse needs something to take hold of */
+@media (pointer: coarse) {
+  .sideways { scrollbar-width: none; }
+  .sideways::-webkit-scrollbar { display: none; }
+}
+@media (pointer: fine) {
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--outline); border-radius: 4px; }
+  .people.sideways { height: 142px; }
+}
 .chips button { background: var(--surface-container-highest); border-radius: 18px; padding: 7px 14px; font-size: 12px;
   white-space: nowrap; }
 .chips .on { background: var(--primary); color: var(--on-primary); font-weight: 600; }

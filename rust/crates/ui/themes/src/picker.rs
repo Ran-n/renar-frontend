@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.784749
-+ Revised: 	2026/12/25 10:20:10.643165
++ Revised: 	2026/12/25 15:42:57.584541
 */
 
 //! Picking a colour: from the ones offered, or by its six digits.
@@ -29,7 +29,7 @@ pub fn Swatch(
             class: if selected { "themes-swatch themes-on" } else { "themes-swatch" },
             style: "width: {size}px; height: {size}px;",
             onclick: move |_| onpick.call(picked.clone()),
-            i { style: "background: {fill};" }
+            i { style: "background-color: {fill};" }
             if colour.is_none() {
                 Icon { symbol: Symbol::Block, size: size / 2 }
             }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.124156
-+ Revised: 	2026/12/25 02:50:47.124156
++ Revised: 	2026/12/25 15:42:57.669392
 */
 
 //! The filters over the list: the kind of title, and where the reader is with it.
@@ -46,7 +46,7 @@ pub fn Chips() -> Element {
     let filter = *upcoming.filter.read();
     let chips = std::iter::once(None).chain(Status::FILTERS.map(Some));
     rsx! {
-        div { class: "chips",
+        div { class: "chips sideways",
             for status in chips {
                 button {
                     key: "{status.map_or(\"all\", Status::wire)}", aria_pressed: filter.status == status,

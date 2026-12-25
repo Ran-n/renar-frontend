@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.649340
-+ Revised: 	2026/12/25 02:50:48.649340
++ Revised: 	2026/12/25 15:42:57.169277
 */
 
 //! The controls over the shelf.
@@ -97,7 +97,7 @@ pub fn Chips() -> Element {
     let status = library.filter.read().status;
     let chips = std::iter::once(None).chain(Status::FILTERS.map(Some));
     rsx! {
-        div { class: "library-chips",
+        div { class: "library-chips sideways",
             for value in chips {
                 button {
                     key: "{value.map_or(\"all\", Status::wire)}", r#type: "button", aria_pressed: status == value,

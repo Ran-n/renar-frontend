@@ -45,6 +45,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Rust test version's Home shows the notice to confirm the email address, and its tabs all show Renar's mark as the way to Home
 - The Rust test version lets the reader choose where a download of their data or a theme goes on Android, instead of opening the share sheet
 - Android's bar at the bottom takes the page's colour while the app loads, instead of a black strip
+- The Rust test version's welcome tour lights the tab it speaks of on every step, and colours that follow the theme no longer vanish when they change
+- The Rust test version shows a scrollbar under rows that go on sideways when there is a mouse, and uses one font on Windows
+- Some Galician texts about colours, the countdown and importing were not real Galician
 - An update from this app to the Rust one keeps Renar's shortcut on the home screen, its name and its light and dark icons, and clears the old app's pictures, downloaded updates and log from the phone
 - The Rust test version's list of open-source licences names the packages of the system it was built for, and a build stops when `rust/Cargo.lock` is out of date
 

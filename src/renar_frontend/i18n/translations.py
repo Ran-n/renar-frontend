@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/23 16:26:56.232570
+Revised: 2026/12/25 15:42:57.698151
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -878,7 +878,7 @@ GL = {
         "your library."
     ): (
         "Indica a orixe da exportación abaixo e sobe o ficheiro. Renar compróbao antes de importar "
-        "nada, así que unha escolma incorrecta nunca sobreescribe a túa biblioteca."
+        "nada, así que unha elección incorrecta nunca sobreescribe a túa biblioteca."
     ),
     # premium
     "Premium": "Premium",
@@ -1025,7 +1025,7 @@ GL = {
     "Colors": "Cores",
     "Season progress color": "Cor do progreso de tempada",
     "Series progress color": "Cor do progreso de serie",
-    "Custom colors are a Premium feature.": "Os colores personalizados son unha función premium.",
+    "Custom colors are a Premium feature.": "As cores personalizadas son unha función premium.",
     "Unlock with Premium": "Desbloquear con Premium",
     "More Home progress styles & colors": "Máis estilos e cores de progreso en Inicio",
     "Unlock more styles with Premium": "Desbloquea máis estilos con Premium",
@@ -1046,12 +1046,12 @@ GL = {
     # library status colors
     "Status colors": "Cores de estado",
     "Choose an accent color for each status. It shows up as the badge bar on Library cards.": (
-        "Escolle un color de acento para cada estado. Aparece como a barra de insignia nas tarxetas da Biblioteca."
+        "Escolle unha cor de acento para cada estado. Aparece como a barra de insignia nas tarxetas da Biblioteca."
     ),
-    "Custom status colors are a Premium feature.": "Os colores de estado personalizados son unha función premium.",
+    "Custom status colors are a Premium feature.": "As cores de estado personalizadas son unha función premium.",
     # appearance colors (pill colors tab)
-    "Pill colors": "Cores da píldora",
-    "Countdown pill": "Píldora da conta atrás",
+    "Pill colors": "Cores da pílula",
+    "Countdown pill": "Pílula da conta atrás",
     "Choose a color for each countdown tier on Upcoming — today/tomorrow, this week, later, and past.": (
         "Escolle unha cor para cada nivel da conta atrás en Próximos — hoxe/mañá, esta semana, máis adiante e pasado."
     ),

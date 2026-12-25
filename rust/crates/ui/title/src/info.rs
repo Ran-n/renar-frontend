@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.548186
-+ Revised: 	2026/12/25 02:50:46.548186
++ Revised: 	2026/12/25 15:42:57.613313
 */
 
 //! What a title is: when it comes out, its genres and facts, and what it tells.
@@ -38,7 +38,7 @@ pub fn Facts() -> Element {
             p { class: "title-upcoming", {upcoming} }
         }
         if !genres.is_empty() {
-            div { class: "genres", onpointerdown: move |event| event.stop_propagation(),
+            div { class: "genres sideways", onpointerdown: move |event| event.stop_propagation(),
                 for genre in genres {
                     span { key: "{genre}", {genre.clone()} }
                 }

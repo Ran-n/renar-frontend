@@ -1,18 +1,24 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.342009
-+ Revised: 	2026/12/25 02:17:11.988216
++ Revised: 	2026/12/25 14:19:33.587192
 */
 
 //! What comes in and out as a file: imports, the reader's data, and the app's own updates.
 
+use std::time::Duration;
+
 use percent_encoding::percent_decode_str;
 use renar_model_api::{AppRelease, ExportStatus, ImportSource, ImportStatus};
 use reqwest::Method;
+use reqwest::header::RANGE;
 use reqwest::multipart::{Form, Part};
 
 use crate::call::found;
 use crate::{Api, ApiError};
+
+/// The longest a release's file may take to arrive, in place of the few seconds every other answer gets.
+const RELEASE_FILE: Duration = Duration::from_mins(30);
 
 /// What an export without a readable name is saved as.
 const EXPORT: &str = "renar-export.7z";
@@ -83,7 +89,36 @@ impl Api {
     /// Where a release's file is.
     #[must_use]
     pub fn release_address(&self, release: &AppRelease) -> String {
-        format!("{}{}", self.address(), release.download_url)
+        self.file_address(&release.download_url)
+    }
+
+    /// The whole address of `address`: a path of the server's own gets the server's address before it, any other
+    /// address stays as it is.
+    #[must_use]
+    pub fn file_address(&self, address: &str) -> String {
+        if address.starts_with('/') {
+            format!("{}{address}", self.address())
+        } else {
+            address.to_owned()
+        }
+    }
+
+    /// Asks for the release file at `address` from byte `from` on, and answers as soon as the first of it is there:
+    /// the caller reads the rest piece by piece. It goes through the app's one client, so to the same server and
+    /// with the same certificates as every other request, and without the session: the file is public.
+    ///
+    /// # Errors
+    /// The request couldn't be sent, or went to a plain-http address.
+    pub async fn release_file(
+        &self,
+        address: &str,
+        from: u64,
+    ) -> reqwest::Result<reqwest::Response> {
+        let mut request = self.http().get(address).timeout(RELEASE_FILE);
+        if from > 0 {
+            request = request.header(RANGE, format!("bytes={from}-"));
+        }
+        request.send().await
     }
 }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.397034
-+ Revised: 	2026/12/25 02:50:47.397034
++ Revised: 	2026/12/25 14:19:39.107806
 */
 
 //! Upcoming: the next episodes and premieres of what is in the library, how long until each, and what came out lately
@@ -20,7 +20,7 @@ mod row;
 mod store;
 
 use dioxus::prelude::*;
-use renar_ui_shared::{IconButton, Nav, Screen, Symbol, use_words};
+use renar_ui_shared::{HomeButton, use_words};
 
 use controls::{Chips, Tabs};
 pub use countdown::{Pill, Pills, use_pills};
@@ -36,11 +36,10 @@ pub const STYLES: &str = include_str!("styles.css");
 #[component]
 pub fn UpcomingScreen() -> Element {
     let words = use_words();
-    let nav = use_context::<Nav>();
     use_upcoming();
     rsx! {
         header { class: "bar",
-            IconButton { symbol: Symbol::Home, label: "Home", onclick: move |_| nav.go(Screen::Home) }
+            HomeButton {}
             h1 { {words.tr("Upcoming")} }
         }
         Tabs {}

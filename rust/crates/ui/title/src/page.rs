@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.656749
-+ Revised: 	2026/12/25 02:50:46.656749
++ Revised: 	2026/12/25 14:19:38.919825
 */
 
 //! What a title's page and an episode's page know, and how they keep up with the other screens. What the opener knew is
@@ -22,6 +22,7 @@ use renar_ui_shared::{Change, Opening, Toasts, Words, use_changes};
 use renar_ui_watch::{Here, change, complain, use_here};
 
 use crate::asks::Ask;
+use crate::given::use_given;
 use crate::history::{History, Spot, Summary};
 
 /// A part of the page that has to be asked for.
@@ -169,6 +170,7 @@ pub fn use_page(opening: &Opening, only: Option<Spot>) -> Page {
     };
     use_root_context(Recent::default);
     use_changes(move |change| page.hear(change));
+    use_given(&page);
     use_context_provider(|| page)
 }
 

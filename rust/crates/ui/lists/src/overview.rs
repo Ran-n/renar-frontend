@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.001144
-+ Revised: 	2026/12/25 02:50:32.001144
++ Revised: 	2026/12/25 14:19:36.063689
 */
 
 //! All the reader's lists: open, make, rename and delete them.
@@ -11,7 +11,8 @@ use renar_model_api::TitleList;
 use renar_model_i18n::fill;
 use renar_platform_api::Api;
 use renar_ui_shared::{
-    Dialog, Icon, IconButton, Loading, Nav, Screen, Symbol, Words, use_return, use_words,
+    Change, Dialog, Icon, IconButton, Loading, Nav, Screen, Symbol, Words, use_changes,
+    use_is_open, use_return, use_words,
 };
 
 use crate::naming::NameDialog;
@@ -26,6 +27,12 @@ pub fn ListsScreen() -> Element {
     let lists = use_lists();
     // a list opened from here may have lost titles
     use_return(Screen::Lists, move || lists.load());
+    let is_open = use_is_open(Screen::Lists);
+    use_changes(move |change| {
+        if change == Change::Everything && *is_open.peek() {
+            lists.load();
+        }
+    });
     rsx! {
         div { class: "screen",
             header { class: "bar",

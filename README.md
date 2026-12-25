@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/24 01:00:39.809785
++ Revised: 	2026/12/25 14:19:32.555916
 -->
 
 <div align="center">
@@ -111,18 +111,19 @@ Get Renar from the [latest release](https://github.com/Ran-n/renar-frontend/rele
 | System | File | What it is |
 |---|---|---|
 | Android | `renar-<version>-arm64-v8a.apk` | **The app. Pick this one on Android**; it fits nearly every phone. |
-| Android | `renar-<version>-universal.apk` | Runs on any phone, and is much bigger |
+| Android | `renar-<version>-universal.apk` | Runs on any phone, and is bigger. For a first install: it doesn't install over one of the others. |
 | Android | `renar-<version>-armeabi-v7a.apk`, `-x86_64.apk` | For old 32-bit phones, and for emulators |
-| Windows | `renar-<version>-windows-x64.zip` | **The app. Pick this one on Windows.** Portable: unpack it anywhere and open `renar-frontend.exe`. |
+| Windows | `renar-<version>-windows-x86_64-setup.exe` | **The app. Pick this one on Windows.** An installer; the app then updates itself when you say so. |
+| Windows | `renar-<version>-windows-x86_64-portable.zip` | Installs nothing: unpack it anywhere and open `renar-frontend.exe`. You update it by hand. |
 
-On Android the app tells you when a new version is out and installs it when you say so. On Windows, download and
-unpack the new zip, then delete the old folder. Your library is on your account, so it survives updates, uninstalling and a new phone.
+The app tells you when a new version is out and installs it when you say so, over the Renar you have, keeping your
+session, settings and themes. If you had the zip of an older Renar on Windows, install the new one and delete the old
+folder; the new program picks up your session and settings the first time it opens. Your library is on your account, so
+it survives updates, uninstalling and a new phone.
 
 > [!NOTE]
-> Android asks once to allow installs from your browser. Google Play Protect may also stop it: open **More details**,
-> then **Install anyway**.<br>
-> Windows: Renar is not code-signed for Windows, so SmartScreen may say it "protected your PC"; choose
-> **More info › Run anyway**.
+> Pre-release: Renar works and is in daily use, but things may still change before 1.0, and it isn't open to everyone on
+> Google Play yet. What's planned: [TODO.md](TODO.md). What changed: [CHANGELOG.md](CHANGELOG.md).
 
 <details>
 <summary><b>Check that a download is genuine</b></summary>
@@ -192,8 +193,7 @@ device.
 
 <details><summary><b>Which devices does it run on?</b></summary>
 
-Android phones and 64-bit Windows, from the downloads above. It also builds for Linux, macOS, iOS and the browser, but
-there are no ready-made downloads for those yet.
+Android phones and 64-bit Windows, from the downloads above.
 
 </details>
 
@@ -219,8 +219,8 @@ the app at it.
 
 <details><summary><b>How do I update it?</b></summary>
 
-On Android, tap the notice when it appears, or **Profile › App version › Update**. A copy from Google Play updates
-through Play. On Windows, download the new zip.
+Use the notice when it appears, or **Profile**, where the app's version is. A copy from Google Play updates through Play.
+The portable zip on Windows is replaced by hand with the new one.
 
 </details>
 
@@ -257,23 +257,22 @@ See [Reporting Bugs](CONTRIBUTING.md#reporting-bugs) and open an issue on
 
 ## Run from source
 
-You need [uv](https://docs.astral.sh/uv/) and a running [Renar server](https://github.com/Ran-n/renar-backend#run-from-source).
+You need [Rust](https://rustup.rs) and a running [Renar server](https://github.com/Ran-n/renar-backend#run-from-source).
 
 ```sh
 git clone https://github.com/Ran-n/renar-frontend.git
-cd renar-frontend
-uv sync --extra desktop
-cp .env.example .env     # says which server to use: http://127.0.0.1:8000 unless you change it
-uv run app
+cd renar-frontend/rust
+RENAR_API_URL=http://127.0.0.1:8000 cargo run -p renar-rust --features desktop
 ```
 
-**In the browser:** `uv run web`
+The server's address is read when the app is compiled.
 
-**Test it:** `uv run pytest`
+**Test it:** `cargo test --workspace --features renar-rust/desktop`
 
-**Build it:** `uv run build apk --split` (or `windows`, `linux`, `macos`, `ipa`, `web`)
+**Build it:** `uv run python rust/packaging/android/release.py` and `uv run python rust/packaging/windows/portable.py`,
+from the repository's root
 
-The [development guide](docs/development.md) covers the settings, the builds, release signing and the tests.
+The [development guide](docs/development.md) covers the builds, release signing, releasing and the tests.
 
 ---
 
@@ -298,7 +297,7 @@ Contributions are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how. Cont
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 | [CONTRIBUTORS](CONTRIBUTORS) | Who contributed, and the revenue-share record |
 
-**Built with** Python and [Flet](https://flet.dev) (Flutter).
+**Built with** Rust and [Dioxus](https://dioxuslabs.com).
 
 **Credits:** film and TV data, posters and pictures, those in the screenshots included, from
 [The Movie Database (TMDB)](https://www.themoviedb.org) (this product uses the TMDB API but is not endorsed or certified

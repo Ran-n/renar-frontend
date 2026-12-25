@@ -1,12 +1,12 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 21:55:24.626685
-#+ Revised: 	2026/12/24 23:00:20.699665
+#+ Revised: 	2026/12/25 14:19:34.367622
 # ------------------------------------------------------------------------------
 
 [package]
 name = "renar-platform-files"
-description = "Files between Renar and other apps: picking one and sharing one"
+description = "Files between Renar and other apps: picking one, saving one and sharing one"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,6 +20,30 @@ thiserror.workspace = true
 [target.'cfg(target_os = "android")'.dependencies]
 renar-platform-android.workspace = true
 jni.workspace = true
+
+# rfd and windows are the ones dioxus-desktop and its window library already bring
+[target.'cfg(windows)'.dependencies]
+renar-platform-settings.workspace = true
+futures-channel.workspace = true
+tracing.workspace = true
+rfd = { version = "0.17.2", default-features = false }
+windows-collections = "0.2.0"
+windows = { version = "0.61.3", features = [
+    "ApplicationModel_DataTransfer",
+    "Foundation",
+    "Storage",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.dev-dependencies]
+tempfile = "3.27.0"
 
 [lints]
 workspace = true

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.362952
-+ Revised: 	2026/12/25 10:20:09.943046
++ Revised: 	2026/12/25 14:19:36.627990
 */
 
 //! What the app is, who makes it, and which version runs.
@@ -9,11 +9,10 @@
 use dioxus::prelude::*;
 use renar_model_theme::Mode;
 use renar_ui_shared::{Nav, Screen, Symbol, Theme, use_words};
+use renar_ui_update::{AutomaticChecks, Updates, VersionRow, version_line};
 
 use crate::license::license;
-use crate::links::{
-    AUTHOR, AUTHOR_EMAIL, BREREN, BREREN_SITE, VERSION, about_a_problem, to_author,
-};
+use crate::links::{AUTHOR, AUTHOR_EMAIL, BREREN, BREREN_SITE, about_a_problem, to_author};
 use crate::numbers::ServerVersion;
 use crate::person::mode_of;
 use crate::tiles::{Lead, Section, Tile};
@@ -50,10 +49,18 @@ pub fn AboutTiles(server: ReadSignal<Option<ServerVersion>>) -> Element {
     }
 }
 
-/// Which version runs. The updater's row takes this one's place.
+/// Which version runs, its build and where it came from. On a copy that updates itself the row also checks for a
+/// newer version and installs it.
 #[component]
 fn AppVersion() -> Element {
-    rsx! { Tile { lead: Symbol::Mobile, title: "Renar", about: VERSION } }
+    let updates = use_context::<Updates>();
+    let about = version_line(updates, use_words().lang());
+    rsx! {
+        div { class: "update-row",
+            Tile { lead: Symbol::Mobile, title: "Renar", about, VersionRow {} }
+            AutomaticChecks {}
+        }
+    }
 }
 
 /// The group, the author and the license.

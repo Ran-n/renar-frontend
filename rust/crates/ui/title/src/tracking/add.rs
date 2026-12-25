@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.007575
-+ Revised: 	2026/12/25 02:50:47.007575
++ Revised: 	2026/12/25 14:19:39.015101
 */
 
 //! Putting a title in the library.
@@ -36,6 +36,8 @@ pub fn Add() -> Element {
 }
 
 impl Page {
+    /// What is known of the title so far. The server completes the rest from the catalog itself, so nobody waits for the
+    /// details.
     fn new_entry(self, status: Status) -> NewEntry {
         let (opening, details) = (self.opening.peek(), self.details.peek());
         let details = details.came();

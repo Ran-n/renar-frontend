@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.757412
-+ Revised: 	2026/12/25 02:50:50.251705
++ Revised: 	2026/12/25 14:19:39.483450
 */
 
 //! Which component draws each screen.
 
 use dioxus::prelude::*;
+use renar_platform_api::Api;
 use renar_ui_about::{AboutScreen, LegalScreen, LicenseScreen, LicensesScreen};
 use renar_ui_auth::{
     AuthenticatorScreen, ConfirmEmailScreen, ConfirmReminder, SignInScreen, SignUpScreen,
@@ -19,7 +20,7 @@ use renar_ui_library::{LibraryScreen, Wanted};
 use renar_ui_lists::{ListScreen, ListsScreen};
 use renar_ui_profile::{EditProfileScreen, ProfileScreen};
 use renar_ui_security::SecurityScreen;
-use renar_ui_shared::{Loading, Nav, Screen, TabBar};
+use renar_ui_shared::{Loading, Nav, Screen, TabBar, use_return};
 use renar_ui_social::{BlockedScreen, NotificationsScreen, SocialScreen, UserScreen};
 use renar_ui_stats::{
     BadgeCardScreen, BadgeScreen, DiaryScreen, RankingScreen, StatsActivityScreen,
@@ -30,6 +31,8 @@ use renar_ui_themes::{
 };
 use renar_ui_title::{EpisodeScreen, TitleScreen};
 use renar_ui_upcoming::UpcomingScreen;
+
+use crate::session::catch_up;
 
 /// The screen `screen`; a tab has the bar under it and the reminder to confirm the address above it.
 #[component]
@@ -93,6 +96,7 @@ fn Shelves() -> Element {
     let handed = use_context::<Handed>();
     rsx! {
         LibraryScreen {
+            onshare: move |entry: renar_model_api::Entry| renar_ui_share::share_entry(&entry),
             onexplore: move |wanted: Wanted| {
                 handed.search(wanted.search, wanted.kind);
                 nav.go(Screen::Explore);
@@ -101,9 +105,16 @@ fn Shelves() -> Element {
     }
 }
 
+/// One of the bar's tabs. It stays built, so after a while without the server's news a return to it asks for them.
 #[component]
 fn Tab(open: &'static str, children: Element) -> Element {
     let nav = use_context::<Nav>();
+    use_return(Screen::of_tab(open), || {
+        let api = consume_context::<Api>();
+        if api.has_missed_news() {
+            spawn(async move { catch_up(&api).await });
+        }
+    });
     rsx! {
         div { class: "screen",
             {children}

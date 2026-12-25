@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.584433
-+ Revised: 	2026/12/24 23:38:05.584433
++ Revised: 	2026/12/25 14:19:34.998020
 */
 
 //! The store: a small JSON file, read once and written whole.
@@ -16,7 +16,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::{data_folder, flet};
+use crate::data_folder;
+use crate::flet::Old;
 
 const FILE: &str = "settings.json";
 
@@ -43,23 +44,37 @@ impl Settings {
     /// The settings of this device. Without a folder to keep them in, they last until the app closes.
     #[must_use]
     pub fn open() -> Self {
-        data_folder().map_or_else(Self::default, |folder| Self::at(&folder))
+        data_folder().map_or_else(Self::default, |folder| {
+            Self::taking_over(&folder, &Old::on_this_device(&folder))
+        })
     }
 
     /// The settings kept in `folder`.
     #[must_use]
     pub fn at(folder: &Path) -> Self {
+        Self::taking_over(folder, &Old::beside(folder))
+    }
+
+    /// The settings kept in `folder`; without any, what the Flet app left as `old`, once: the file written here is
+    /// what says it was done. Its session goes first, so a start cut short takes both again and never only one.
+    pub(crate) fn taking_over(folder: &Path, old: &Old) -> Self {
         let file = folder.join(FILE);
         let (values, taken_over) = match read(&file) {
             Some(values) => (values, false),
-            None => flet::settings(folder).map_or_else(Default::default, |old| (old, true)),
+            None => old.settings().map_or_else(
+                || (Values::default(), old.has_session()),
+                |values| (values, true),
+            ),
         };
         let settings = Self(Arc::new(Inner {
             values: Mutex::new(values),
             file: Mutex::new(Some(file)),
         }));
-        if taken_over && settings.write().is_ok() {
-            flet::remove_leftovers(folder);
+        if taken_over {
+            old.hand_over_session();
+            if settings.write().is_ok() {
+                old.remove_leftovers();
+            }
         }
         settings
     }

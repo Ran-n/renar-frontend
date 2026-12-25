@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.119482
-+ Revised: 	2026/12/25 02:50:46.119482
++ Revised: 	2026/12/25 14:19:38.386458
 */
 
 /* the frame and the cards these screens are made of */
@@ -104,7 +104,6 @@
 .themes-new { position: absolute; right: 16px; bottom: 16px; width: 56px; height: 56px; margin: 0 !important; display: grid;
   place-items: center; border-radius: 16px; background: var(--primary-container); color: var(--on-primary-container);
   box-shadow: 0 3px 8px rgb(0 0 0 / .35); }
-.themes-menu .icon { margin-right: 14px; }
 .themes-code { display: block; width: 100%; margin-top: 12px; padding: 10px; font: 12px/1.4 monospace; resize: none;
   color: var(--on-surface); background: var(--surface-container-highest); border: 1px solid var(--outline-variant);
   border-radius: 10px; overflow-wrap: anywhere; word-break: break-all; -webkit-user-select: text; user-select: text; }

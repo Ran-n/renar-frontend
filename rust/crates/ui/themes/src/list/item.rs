@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.583410
-+ Revised: 	2026/12/25 10:20:10.612691
++ Revised: 	2026/12/25 14:19:38.197486
 */
 
 //! One theme of the list.
@@ -61,7 +61,7 @@ fn Menu(theme: Custom, onpick: EventHandler<Over>) -> Element {
     };
     rsx! {
         Dialog { title: theme.name, onclose: move |()| onpick.call(Over::Nothing), actions: rsx! {},
-            div { class: "options themes-menu",
+            div { class: "options",
                 button { r#type: "button", onclick: edit,
                     Icon { symbol: Symbol::Edit }
                     span { {words.tr("Edit")} }

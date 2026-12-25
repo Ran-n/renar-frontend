@@ -1,15 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.754639
-+ Revised: 	2026/12/25 10:20:10.552516
++ Revised: 	2026/12/25 14:19:37.997014
 */
 
 //! The reviews on screen, and what the reader does to them.
 
 use dioxus::prelude::*;
 use renar_model_api::Review;
-use renar_platform_api::{Api, Mark, TitleRef};
-use renar_ui_shared::{Toasts, Words, use_words};
+use renar_platform_api::{Api, ApiError, Mark, TitleRef};
+use renar_ui_shared::{Change, Words, refill, use_changes};
+use renar_ui_watch::complain;
 
 use crate::failure::is_over;
 use crate::home::{Home, use_home};
@@ -47,7 +48,6 @@ pub struct Shelf {
     pub home: Home,
     /// Counts the loads: an older answer is dropped.
     load: CopyValue<u32>,
-    words: Words,
 }
 
 /// The reviews of `title`, already loading.
@@ -59,9 +59,14 @@ pub fn use_shelf(title: &TitleRef) -> Shelf {
         asking: use_signal(Vec::new),
         home: use_home(),
         load: use_hook(|| CopyValue::new(0)),
-        words: use_words(),
     };
     use_hook(|| shelf.reload());
+    // another device wrote, or somebody was blocked on their profile
+    use_changes(move |change| {
+        if change == Change::Everything {
+            shelf.reload();
+        }
+    });
     shelf
 }
 
@@ -84,26 +89,26 @@ impl Shelf {
             match answer {
                 Ok(rows) => {
                     self.failed.set(false);
-                    self.rows.set(Some(rows));
+                    refill(self.rows, rows);
                 }
                 Err(error) if is_over(&error) => {}
                 Err(error) => {
                     tracing::warn!(%error, "the reviews couldn't be loaded");
-                    self.not_loaded();
+                    self.not_loaded(&error);
                 }
             }
         });
     }
 
-    fn not_loaded(mut self) {
+    fn not_loaded(mut self, error: &ApiError) {
         let has_some = self
             .rows
             .peek()
             .as_ref()
             .is_some_and(|rows| !rows.is_empty());
         if has_some {
-            let toasts = consume_context::<Toasts>();
-            toasts.complain(self.words.tr("Could not load reviews"));
+            let words = consume_context::<Words>();
+            complain(error, Some(words.tr("Could not load reviews")));
         } else {
             self.failed.set(true);
         }

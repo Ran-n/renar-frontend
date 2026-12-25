@@ -1,21 +1,27 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:55:24.782283
-+ Revised: 	2026/12/24 23:00:20.853937
++ Revised: 	2026/12/25 14:19:34.531385
 */
 
-//! Files between Renar and other apps: the system's picker, and its share sheet. What a file must hold belongs to the
-//! callers.
+//! Files between Renar and other apps: the system's picker, its "save as", its share sheet, and the text on its
+//! clipboard. What a file must hold belongs to the callers.
+
+use std::path::Path;
 
 #[cfg(target_os = "android")]
 mod android;
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", windows)))]
 mod unsupported;
+#[cfg(windows)]
+mod win32;
 
 #[cfg(target_os = "android")]
 use android as system;
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", windows)))]
 use unsupported as system;
+#[cfg(windows)]
+use win32 as system;
 
 /// Why no file came or went.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -40,6 +46,15 @@ pub struct File {
     pub bytes: Vec<u8>,
 }
 
+/// How asking where to save a file ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Saved {
+    /// It is where the person chose.
+    Done,
+    /// The person closed the dialog: nothing was saved, and nothing went wrong.
+    Cancelled,
+}
+
 /// Lets the person pick one file of the MIME types `kinds`, of at most `limit` bytes. `None` when they close it.
 ///
 /// # Errors
@@ -51,7 +66,28 @@ pub async fn pick(kinds: &[&str], limit: usize) -> Result<Option<File>, FileErro
     }
 }
 
-/// Opens the share sheet on `file`, of the MIME type `kind`.
+/// Whether [`copied_text`] can answer on this platform.
+pub const READS_CLIPBOARD: bool = cfg!(any(windows, target_os = "android"));
+
+/// The text on the system's clipboard, or `None` when it holds none.
+///
+/// # Errors
+/// [`FileError`] when the system refuses, or where [`READS_CLIPBOARD`] is `false`.
+pub async fn copied_text() -> Result<Option<String>, FileError> {
+    system::copied_text().await
+}
+
+/// Lets the person choose where a copy of the file at `file` goes, with `name` suggested; it is of the MIME type `kind`.
+/// The caller's own `file` stays where it is.
+///
+/// # Errors
+/// [`FileError`] when the dialog can't open, or the copy can't be written.
+pub async fn save(file: &Path, name: &str, kind: &str) -> Result<Saved, FileError> {
+    system::save(file, name, kind).await
+}
+
+/// Opens the share sheet on `file`, of the MIME type `kind`. Windows opens it only from the thread its window belongs
+/// to, the one the screens are drawn on.
 ///
 /// # Errors
 /// [`FileError`] when it can't be written or handed on.

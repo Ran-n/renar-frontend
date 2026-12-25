@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.908498
-+ Revised: 	2026/12/25 10:20:10.317133
++ Revised: 	2026/12/25 14:19:37.535034
 */
 
 //! One discussion on screen: what is loaded of it, and what the reader does to it.
@@ -9,6 +9,7 @@
 use dioxus::prelude::*;
 use renar_model_api::Comment;
 use renar_platform_api::{Api, ApiError, Mark, Order, Thread};
+use renar_ui_shared::{Change, use_changes};
 
 use super::order;
 use super::rows::{change, rate_mine};
@@ -55,8 +56,8 @@ pub struct Talk {
     pub(super) counted: CopyValue<usize>,
     /// Counts the loads: an older answer is dropped.
     pub(super) load: CopyValue<u32>,
-    /// A comment went since the last page that was shown, so every later one moved.
-    pub(super) removed: CopyValue<bool>,
+    /// Every page is out of date, not only the first: comments went, or anything may have changed.
+    pub(super) outdated: CopyValue<bool>,
     pub(super) paging: Signal<bool>,
 }
 
@@ -75,10 +76,16 @@ pub fn use_talk(thread: &Thread) -> Talk {
         shown_order: use_hook(|| CopyValue::new(start)),
         counted: use_hook(|| CopyValue::new(0)),
         load: use_hook(|| CopyValue::new(0)),
-        removed: use_hook(|| CopyValue::new(false)),
+        outdated: use_hook(|| CopyValue::new(false)),
         paging: use_signal(|| false),
     };
     use_hook(|| talk.reload());
+    // another device wrote, or somebody was blocked on their profile
+    use_changes(move |change| {
+        if change == Change::Everything {
+            talk.refresh();
+        }
+    });
     talk
 }
 
@@ -128,14 +135,8 @@ impl Talk {
     pub fn delete(self, id: i64) {
         self.home.once(
             move |api| async move { api.delete_comment(id).await },
-            move |()| self.reload_without(),
+            move |()| self.refresh(),
         );
-    }
-
-    /// Loads again after comments went: the later pages moved too.
-    pub fn reload_without(mut self) {
-        self.removed.set(true);
-        self.reload();
     }
 
     /// The server has the reader's `mark` on the comment `id`.

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/23 23:15:22.799927
++ Revised: 	2026/12/25 14:19:32.739054
 -->
 
 # User guide
@@ -16,7 +16,7 @@ How to use Renar, screen by screen. New here? Start with [Your account](#your-ac
 ## Your account
 
 - **Register.** While you type a username, a line under it says whether it is **Available** or **Taken**; capitals and
-  look-alike letters count as the same name. A short check proves you're a person; on Windows it opens in your browser.
+  look-alike letters count as the same name. A short check proves you're a person.
 - **Confirm your e-mail** with the code you receive. You can ask for another code or correct the address there.
 - **Stay signed in.** Renar keeps you signed in between starts. The key to your account is kept in your phone's secure
   storage, or in Windows Credential Manager.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.855943
-+ Revised: 	2026/12/25 03:01:19.435184
++ Revised: 	2026/12/25 14:19:37.029890
 */
 
 /* The colours are the theme's (theme.rs), under Material's names for them.
@@ -18,6 +18,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
   position: relative; }
 .icon-button:active { background: var(--primary-container); }
 .icon-button:disabled { opacity: .5; }
+.to-home .mark { width: 40px; height: 40px; }
 /* every screen that is built; the ones under the open one are hidden, not taken out, so they keep their place */
 #main { position: relative; }
 .layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--page); }
@@ -105,6 +106,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
   text-align: left; font-size: 15px; }
 .options button:active { background: var(--primary-container); }
 .options button > span { flex: 1; }
+.options button > .icon:first-child { margin-right: 14px; }
 .options [aria-pressed="true"] { color: var(--text-primary); font-weight: 600; }
 
 .human { width: 320px; margin-top: 14px; padding: 8px 8px 6px; border: 1px solid var(--outline); border-radius: 4px;

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.120155
-+ Revised: 	2026/12/25 00:06:40.120155
++ Revised: 	2026/12/25 14:19:33.769218
 */
 
 //! What the reader watched, when, where, and how much they liked it.
@@ -263,7 +263,7 @@ impl Api {
         let call = countries
             .iter()
             .fold(call, |call, country| call.with("country", country));
-        let answer = call.raw().await?;
+        let answer = call.shared().await?;
         Ok(Platforms {
             services: answer.read()?,
             complete: answer.header("x-catalog-partial") != Some("1"),

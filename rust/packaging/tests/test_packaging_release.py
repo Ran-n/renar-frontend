@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""
+Authors: Ran# <ran.hash@proton.me>
+Created: 2026/12/25 13:52:33.075582
+Revised: 2026/12/25 13:52:33.075582
+
+The release's rules that need no build: numbers, names, stamps, the notes and what may be uploaded where.
+"""
+
+import zipfile
+from pathlib import Path
+
+import play
+import portable
+import publish_backend
+import publish_forges
+import pytest
+import release_files
+import release_notes
+import stamps
+
+
+def test_build_numbers_go_on_from_the_flet_releases() -> None:
+    assert stamps.base_number("0.30.0") == 3000
+    assert stamps.build_number("0.30.0", "armeabi-v7a") == 4000
+    assert stamps.build_number("0.30.0", "arm64-v8a") == 5000
+    assert stamps.build_number("0.30.0", "x86_64") == 7000
+    assert stamps.build_number("1.0.0", None) == 10000
+
+
+@pytest.mark.parametrize("version", ["0.100.0", "0.1.100", "1.2", "1.2.3-rc1"])
+def test_a_version_the_number_cannot_hold_stops_the_build(version: str) -> None:
+    with pytest.raises(SystemExit):
+        stamps.base_number(version)
+
+
+def test_a_version_android_would_not_take_as_an_update_is_refused() -> None:
+    with pytest.raises(SystemExit, match="refuse it as an update"):
+        stamps.refuse_no_update("0.30.0")
+    stamps.refuse_no_update("0.30.1")
+
+
+@pytest.mark.parametrize("url", ["", "http://api.example.com", "ftp://x", "127.0.0.1:8000"])
+def test_a_release_is_only_built_against_an_https_server(url: str) -> None:
+    with pytest.raises(SystemExit, match="https://"):
+        stamps.api_url({stamps.API_URL_ENV: url})
+
+
+def test_the_server_address_is_stamped_without_its_last_slash() -> None:
+    assert stamps.api_url({stamps.API_URL_ENV: "https://api.example.com/"}) == "https://api.example.com"
+    with pytest.raises(SystemExit, match="RENAR_EXTRA_CA"):
+        stamps.api_url({stamps.API_URL_ENV: "https://api.example.com", "RENAR_EXTRA_CA": "ca.pem"})
+
+
+def test_the_bundle_s_manifest_loses_only_the_permission_to_install() -> None:
+    manifest = (
+        '<manifest>\n    <uses-permission android:name="android.permission.CAMERA" />\n'
+        f'    <uses-permission android:name="{play.INSTALLS}" />\n    <application />\n</manifest>\n'
+    )
+    cleaned = play.without_installs(manifest)
+    assert play.INSTALLS not in cleaned
+    assert "android.permission.CAMERA" in cleaned
+    assert play.without_installs(cleaned) == cleaned
+
+
+def test_a_built_file_that_asks_to_install_is_noticed_in_either_encoding(tmp_path: Path) -> None:
+    for number, text in enumerate((play.INSTALLS.encode(), play.INSTALLS.encode("utf-16-le"), b"nothing")):
+        built = tmp_path / f"{number}.apk"
+        with zipfile.ZipFile(built, "w") as archive:
+            archive.writestr("AndroidManifest.xml", b"\x03\x00" + text)
+        assert play.asks_to_install(built) is (text != b"nothing")
+
+
+def test_the_zip_holds_the_program_at_its_root_and_is_the_same_each_time(tmp_path: Path) -> None:
+    exe = tmp_path / "app" / "renar-rust.exe"
+    exe.parent.mkdir()
+    exe.write_bytes(b"MZ made-up program")
+    zips = []
+    for name in ("one.zip", "two.zip"):
+        stage = tmp_path / f"stage-{name}"
+        zips.append(portable.write_zip(portable.staged(exe, stage), stage, tmp_path / name))
+    with zipfile.ZipFile(zips[0]) as archive:
+        assert sorted(archive.namelist()) == ["LICENSE.txt", portable.PROGRAM]
+    assert zips[0].read_bytes() == zips[1].read_bytes()
+
+
+def test_only_the_flet_copies_file_keeps_the_old_target_name() -> None:
+    assert portable.zip_name("0.31.0") == "renar-0.31.0-windows-x86_64-portable.zip"
+    assert portable.old_updater_name("0.31.0") == "renar-0.31.0-windows-x64-portable.zip"
+    assert portable.PROGRAM == "renar-frontend.exe"
+
+
+def test_a_checksum_is_what_b3sum_reads(tmp_path: Path) -> None:
+    file = tmp_path / "renar-0.31.0-arm64-v8a.apk"
+    file.write_bytes(b"made-up")
+    line = release_files.write_checksum(file).read_text(encoding="utf-8")
+    digest, name = line.split()
+    assert (len(digest), name) == (64, file.name)
+    assert publish_forges.checksum_holds(file)
+    file.write_bytes(b"changed")
+    assert not publish_forges.checksum_holds(file)
+
+
+def test_the_signing_key_is_never_looked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(release_files.KEY_ENV, raising=False)
+    with pytest.raises(SystemExit, match="--key"):
+        release_files.release_key()
+
+
+def test_the_notes_are_the_version_s_section() -> None:
+    changelog = "# Changelog\n\n## [Unreleased]\n\n## [0.31.0] - 2027-01-02\n\n### Added\n- One\n\n## [0.30.0]\n- Old\n"
+    assert release_notes.section(changelog, "0.31.0") == "### Added\n- One\n"
+    with pytest.raises(release_notes.ReleaseError):
+        release_notes.section(changelog, "0.32.0")
+    with pytest.raises(release_notes.ReleaseError):
+        release_notes.version_of("v0.31", "0.31.0")
+
+
+def test_a_release_is_complete_only_with_every_file_and_proof(tmp_path: Path) -> None:
+    names = [*publish_forges.android_names("0.31.0"), *publish_forges.windows_names("0.31.0", tmp_path)]
+    assert len(names) == 6
+    assert not any(name.endswith(".aab") for name in names)
+    for name in names:
+        (tmp_path / name).write_bytes(name.encode())
+        release_files.write_checksum(tmp_path / name)
+        (tmp_path / f"{name}.minisig").write_text("made-up", encoding="utf-8")
+    assert len(publish_forges.complete("0.31.0", tmp_path)) == 18
+    (tmp_path / "renar-0.31.0-x86_64.apk.minisig").unlink()
+    with pytest.raises(SystemExit, match=r"x86_64\.apk\.minisig"):
+        publish_forges.complete("0.31.0", tmp_path)
+
+
+@pytest.mark.parametrize("url", ["http://api.example.com", "api.example.com", ""])
+def test_the_admin_token_only_travels_over_https(url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(stamps.API_URL_ENV, url)
+    with pytest.raises(SystemExit, match="https://"):
+        publish_backend.server()
+
+
+def test_a_server_on_this_computer_may_be_plain_http(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(stamps.API_URL_ENV, "http://127.0.0.1:8000/")
+    assert publish_backend.server() == "http://127.0.0.1:8000"
+
+
+def test_the_server_s_answers_are_told_apart() -> None:
+    assert publish_backend.refusal(201, "") is None
+    assert publish_backend.refusal(200, "") is None
+    assert "raise the version" in publish_backend.refusal(409, "")
+    assert "Cloudflare Access" in publish_backend.refusal(302, "")
+    assert "HTTP 500" in publish_backend.refusal(500, "boom")

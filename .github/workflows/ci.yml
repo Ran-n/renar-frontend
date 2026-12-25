@@ -1,0 +1,43 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/25 14:19:26.824384
+#+ Revised: 	2026/12/25 14:19:26.824384
+# ------------------------------------------------------------------------------
+
+name: ci
+
+# A push to main or of a version tag runs scripts/ci.sh on the maintainer's PC first, and nothing here. GitHub checks
+# pull requests, and any branch started by hand (gh workflow run ci.yml --ref <branch>).
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read  # checks only read the code
+
+# The checks live in scripts/ci.sh, which runs the same way on the PC before a push (docs/development.md, "Tests");
+# this file only installs the tools and calls the script.
+jobs:
+  # The Rust app: format, lint for the desktop and for Android (its C is compiled with the runner's NDK clang), tests,
+  # audit. Windows, as the app's desktop target.
+  rust:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      - name: the Rust toolchain, with the Android target the lint builds for
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+          rustup target add x86_64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2
+        with:
+          workspaces: rust
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02  # v2
+        with:
+          tool: cargo-audit@0.22.2
+      - run: bash scripts/ci.sh rust

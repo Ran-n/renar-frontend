@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 01:41:24.468932
-+ Revised: 	2026/12/25 02:50:50.030860
++ Revised: 	2026/12/25 14:19:36.918736
 */
 
 //! Which screen is open and the ones kept under it. Screens ask to go somewhere; the workspace draws them.
@@ -12,8 +12,9 @@
 use dioxus::prelude::*;
 use renar_model_api::{Entry, Kind};
 use renar_platform_api::Challenge;
+use renar_platform_settings::Settings;
 
-use crate::Confirming;
+use crate::{Confirming, Theme};
 
 /// A title to open: what the screen that opens it already knows, shown while the rest loads.
 #[derive(Debug, Clone, PartialEq)]
@@ -285,11 +286,12 @@ impl Nav {
         *trail.open() == Screen::SignIn
     }
 
-    /// Whether the open screen has the system's look: nobody is signed in, or the account is new and picked no theme.
+    /// Whether the open screen has the system's look: nobody picked a theme on this device yet, and nobody is signed in or
+    /// the account is new. The caller is redrawn when another screen opens, but has to watch the theme itself.
     #[must_use]
     pub fn follows_the_system(self) -> bool {
-        let trail = self.0.read();
-        matches!(trail.open(), Screen::SignIn | Screen::Welcome)
+        let before_a_theme = matches!(self.0.read().open(), Screen::SignIn | Screen::Welcome);
+        before_a_theme && !Theme::is_picked(&consume_context::<Settings>())
     }
 
     /// Every screen that is built, the lowest first; the caller is redrawn when they change.

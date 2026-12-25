@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.445057
-+ Revised: 	2026/12/25 00:06:39.445057
++ Revised: 	2026/12/25 14:19:33.678903
 */
 
 //! The reader's library: its entries, their own pictures, and what everyone gives a title.
@@ -120,7 +120,7 @@ impl Api {
                 "order_by",
                 filter.last_watched_first.then_some("last_watched"),
             );
-        let answer = call.page(span.size, span.from).raw().await?;
+        let answer = call.page(span.size, span.from).shared().await?;
         let rows: Vec<Entry> = answer.read()?;
         let allowed = answer.header("x-page-size").and_then(|n| n.parse().ok());
         let more = !rows.is_empty() && rows.len() >= allowed.unwrap_or(span.size);

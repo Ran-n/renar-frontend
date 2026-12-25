@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 01:33:53.301181
-+ Revised: 	2026/12/25 01:33:53.301181
++ Revised: 	2026/12/25 14:19:39.386712
 */
 
 //! Notices the reader coming back to the app: a phone unlocked, a window in front again.
@@ -9,16 +9,18 @@
 use dioxus::prelude::*;
 use renar_platform_api::Api;
 
-/// Both signs often come together, and count once.
+/// Only who left can come back: the first press on a window that just opened is no return. Both signs often come
+/// together, and count once.
 const SIGNS: &str = r"
-let last = 0;
+let away = document.hidden;
+const leave = () => { away = true; };
 const back = () => {
-    const now = Date.now();
-    if (document.hidden || now - last < 1000) return;
-    last = now;
+    if (document.hidden || !away) return;
+    away = false;
     dioxus.send(null);
 };
-document.addEventListener('visibilitychange', back);
+document.addEventListener('visibilitychange', () => document.hidden ? leave() : back());
+window.addEventListener('blur', leave);
 window.addEventListener('focus', back);
 await new Promise(() => {});
 ";

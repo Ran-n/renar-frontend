@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/25 02:50:32.276234
-#+ Revised: 	2026/12/25 02:50:32.276234
+#+ Revised: 	2026/12/25 14:19:36.252063
 # ------------------------------------------------------------------------------
 
 [package]
@@ -25,6 +25,7 @@ renar-ui-home.workspace = true
 renar-ui-library.workspace = true
 renar-ui-security.workspace = true
 renar-ui-shared.workspace = true
+renar-ui-update.workspace = true
 renar-ui-stats.workspace = true
 base64.workspace = true
 dioxus.workspace = true

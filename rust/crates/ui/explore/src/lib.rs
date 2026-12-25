@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.869131
-+ Revised: 	2026/12/25 02:50:28.869131
++ Revised: 	2026/12/25 14:19:35.778755
 */
 
 //! Explore: a search over every film, series and book, what is trending and popular, and adding any of it to the
@@ -24,7 +24,7 @@ mod typed;
 use dioxus::prelude::*;
 use renar_model_api::Kind;
 use renar_platform_scanner::available;
-use renar_ui_shared::{IconButton, Nav, Opening, Screen, Symbol, use_words};
+use renar_ui_shared::{HomeButton, IconButton, Nav, Opening, Screen, Symbol, use_words};
 
 use controls::{Feeds, SearchBox, Tabs};
 pub use handed::Handed;
@@ -50,7 +50,7 @@ pub fn ExploreScreen() -> Element {
     });
     rsx! {
         header { class: "bar",
-            IconButton { symbol: Symbol::Home, label: "Home", onclick: move |_| nav.go(Screen::Home) }
+            HomeButton {}
             h1 { {words.tr("Explore")} }
         }
         SearchBox {}

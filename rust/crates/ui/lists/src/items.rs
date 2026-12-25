@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132926
-+ Revised: 	2026/12/25 02:50:31.132926
++ Revised: 	2026/12/25 14:19:35.965930
 */
 
 //! The titles on one list, and the order the reader puts them in.
@@ -12,6 +12,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use renar_model_api::ListItem;
 use renar_platform_api::{Api, ApiError};
+use renar_ui_shared::{Change, Toasts, Words, refill, use_changes};
 
 use crate::saving::{Saving, is_over, told, use_saving};
 
@@ -60,6 +61,10 @@ pub struct Items {
     saving: Saving,
     /// Counts loads: an older one that answers late is dropped.
     load: CopyValue<u64>,
+    /// The newest load hasn't answered.
+    loading: CopyValue<bool>,
+    /// A load was put off until the order is sent: the server's would undo what the reader just moved.
+    put_off: CopyValue<bool>,
     sending: CopyValue<bool>,
     waiting: CopyValue<Waiting>,
 }
@@ -72,16 +77,28 @@ pub fn use_items(list: i64) -> Items {
         failed: use_signal(|| false),
         saving: use_saving(),
         load: use_hook(|| CopyValue::new(0)),
+        loading: use_hook(|| CopyValue::new(false)),
+        put_off: use_hook(|| CopyValue::new(false)),
         sending: use_hook(|| CopyValue::new(false)),
         waiting: use_hook(|| CopyValue::new(Waiting::default())),
     };
     use_hook(|| items.load());
+    use_changes(move |change| {
+        if change == Change::Everything {
+            items.load();
+        }
+    });
     items
 }
 
 impl Items {
     /// Loads the list. What is on screen stays until it is there.
     pub fn load(mut self) {
+        if self.sending.cloned() {
+            self.put_off.set(true);
+            return;
+        }
+        self.loading.set(true);
         let load = self.load.cloned() + 1;
         self.load.set(load);
         let api = consume_context::<Api>();
@@ -90,18 +107,37 @@ impl Items {
             if self.load.cloned() != load {
                 return;
             }
+            self.loading.set(false);
             match list {
                 Ok(list) => {
                     self.failed.set(false);
-                    self.rows.set(Some(list.items));
+                    refill(self.rows, list.items);
                 }
                 Err(error) if is_over(&error) => {}
                 Err(error) => {
                     tracing::warn!(%error, list = self.list, "could not load a list");
-                    self.failed.set(true);
+                    self.not_loaded(&error);
                 }
             }
         });
+    }
+
+    /// The titles on screen stay, and a line says that they may be old, unless the list itself is gone.
+    fn not_loaded(mut self, error: &ApiError) {
+        if self.rows.peek().is_none() || error.is_missing() {
+            self.failed.set(true);
+            return;
+        }
+        let words = consume_context::<Words>();
+        consume_context::<Toasts>().complain(words.tr("Could not load list"));
+    }
+
+    /// Drops the answer of a load on its way, from before what the reader does now, and asks for it later.
+    fn put_off_load(mut self) {
+        if self.loading.replace(false) {
+            self.load.set(self.load.cloned() + 1);
+            self.put_off.set(true);
+        }
     }
 
     /// Starts again after a load failed.
@@ -125,6 +161,7 @@ impl Items {
             return;
         }
         let order = rows.iter().map(|item| item.id).collect();
+        self.put_off_load();
         self.rows.set(Some(rows));
         self.waiting.peek().replace(Some(order));
         self.send_order();
@@ -143,9 +180,12 @@ impl Items {
             self.sending.set(false);
             if sent.is_none() {
                 self.waiting.peek().take();
+                self.put_off.set(false);
                 self.load(); // back to the order the server has
             } else if self.waiting.peek().borrow().is_some() {
                 self.send_order();
+            } else if self.put_off.replace(false) {
+                self.load();
             }
         });
     }

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 21:54:42.397607
-Revised: 2026/12/24 23:00:22.994599
+Revised: 2026/12/25 14:19:39.748906
 
 Renar's own Android parts, put into the Gradle project dx writes on every build, before Gradle runs (build.py):
 
@@ -38,9 +38,11 @@ LIBRARIES = (
     "com.google.zxing:core:3.6.0",
 )
 
-# not required: a tablet without a camera types the ISBN
-CAMERA_USE = """    <uses-permission android:name="android.permission.CAMERA" />
+# the camera is not required: a tablet without one types the ISBN. Installing is the in-app updater's, and the Play
+# bundle goes without it (play.py)
+USES = """    <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 """
 
 IN_APPLICATION = """
@@ -150,7 +152,7 @@ def extend_manifest(manifest: Path) -> None:
         return
     if text.count("<application") != 1 or text.count("</application>") != 1:
         raise SystemExit(f"{manifest}: expected one <application>, dx changed its manifest")
-    text = text.replace("<application", f"{CAMERA_USE.strip()}\n    <application")
+    text = text.replace("<application", f"{USES.strip()}\n    <application")
     text = text.replace("</application>", f"{IN_APPLICATION.lstrip(chr(10))}</application>")
     manifest.write_text(text, encoding="utf-8")
 

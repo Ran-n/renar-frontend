@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:21:53.979056
-+ Revised: 	2026/12/25 02:50:49.772877
++ Revised: 	2026/12/25 14:19:35.498985
 */
 
 //! Signing up, signing in and what comes with it: confirming the address, the authenticator, and the welcome tour.
@@ -29,7 +29,6 @@ pub use account::{ended, first_screen, go_in, refresh, remember, sign_out};
 pub use authenticator::AuthenticatorScreen;
 pub use confirm::ConfirmEmailScreen;
 pub use frame::SERVER;
-pub use human::HumanField;
 pub use kept::{load as kept_account, opening_screen};
 pub use recovery::RecoveryCodes;
 pub use reminder::{ConfirmReminder, confirming};

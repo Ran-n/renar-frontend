@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.779786
-+ Revised: 	2026/12/25 10:20:09.618273
++ Revised: 	2026/12/25 14:19:35.874340
 */
 
 //! Home itself: its bar, and the list, the empty state or what went wrong.
 
 use dioxus::prelude::*;
+use renar_ui_auth::ConfirmReminder;
 use renar_ui_shared::{
     Account, Icon, IconButton, Loading, MARK, Nav, Screen, Symbol, TabBar, use_words,
 };
@@ -45,6 +46,7 @@ pub fn HomeScreen() -> Element {
                 IconButton { symbol: Symbol::Bell, label: "Notifications", onclick: move |_| nav.go(Screen::Notifications) }
             }
             Body {}
+            ConfirmReminder {}
             TabBar { open: "", onpick: move |name| nav.go(Screen::of_tab(name)) }
         }
     }

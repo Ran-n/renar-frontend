@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:33.315515
-+ Revised: 	2026/12/25 02:50:33.315515
++ Revised: 	2026/12/25 14:19:36.527272
 */
 
 //! The profile's tab.
@@ -9,9 +9,7 @@
 use dioxus::prelude::*;
 use renar_model_api::User;
 use renar_ui_security::DeletionPending;
-use renar_ui_shared::{
-    Account, Change, IconButton, Loading, Nav, Screen, Symbol, use_changes, use_words,
-};
+use renar_ui_shared::{Account, Change, HomeButton, Loading, Nav, Screen, use_changes, use_words};
 use renar_ui_stats::BadgeShelf;
 
 use crate::numbers::{Numbers, NumbersRow, use_numbers};
@@ -24,7 +22,6 @@ use crate::sections::{AboutTiles, AccountTiles, AppearanceTiles, OtherTiles, Ses
 #[component]
 pub fn ProfileScreen() -> Element {
     let words = use_words();
-    let nav = use_context::<Nav>();
     let account = use_context::<Account>();
     let numbers = use_numbers();
     use_opened(Screen::Profile, move || numbers.load());
@@ -35,7 +32,7 @@ pub fn ProfileScreen() -> Element {
     });
     rsx! {
         header { class: "bar",
-            IconButton { symbol: Symbol::Home, label: "Home", onclick: move |_| nav.go(Screen::Home) }
+            HomeButton {}
             h1 { {words.tr("Profile")} }
         }
         main { class: "page profile",

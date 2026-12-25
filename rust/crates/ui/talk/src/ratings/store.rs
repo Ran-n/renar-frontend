@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.557386
-+ Revised: 	2026/12/25 10:20:10.463582
++ Revised: 	2026/12/25 14:19:37.901682
 */
 
 //! What a title or an episode is rated: by the reader, by Renar's readers and by TMDB's.
@@ -12,6 +12,7 @@ use renar_platform_api::{Api, ApiError, EpisodeRef, Part, Thread};
 use renar_ui_shared::{Change, Words, use_words};
 use renar_ui_watch::{change, complain};
 
+use super::given::Given;
 use super::newest::tell;
 use super::scale::Scores;
 use crate::home::{Home, save_entry, use_home};
@@ -30,6 +31,8 @@ pub struct Rated {
     pub episode: Signal<Option<String>>,
     pub(super) renar: Signal<Ratings>,
     pub(super) tmdb: Signal<Option<(i32, i32)>>,
+    /// What the page knows, when it says so.
+    pub(super) given: Option<Given>,
     pub(super) home: Home,
     pub(super) words: Words,
 }
@@ -44,6 +47,7 @@ pub fn use_rated(of: &Thread, own: Option<i32>) -> Rated {
         episode: use_signal(|| None),
         renar: use_signal(Ratings::default),
         tmdb: use_signal(|| None),
+        given: try_use_context::<Given>(),
         home: use_home(),
         words: use_words(),
     };
@@ -71,20 +75,34 @@ impl Rated {
         })
     }
 
-    /// The reader's entry is `entry` now.
-    pub fn take_entry(mut self, entry: Option<i64>) {
-        if *self.entry.peek() != entry {
+    /// The reader's entry is `entry` now, and `own` their rating of the title.
+    pub fn take_entry(mut self, entry: Option<i64>, own: Option<i32>) {
+        let before = *self.entry.peek();
+        if self.at().is_none() {
+            match before {
+                None => self.show_own(own), // nothing changed: it wasn't known, and Renar's average has it already
+                Some(_) => self.take_own(own),
+            }
+        }
+        if before != entry {
             self.entry.set(entry);
-            self.load_mine();
+            self.first_mine();
         }
     }
 
-    /// The reader's rating is `rating` now: their comments show it, and it moved Renar's average.
-    pub fn take_own(mut self, rating: Option<i32>) {
+    /// The reader's rating is `rating` now, which moved Renar's average.
+    pub fn take_own(self, rating: Option<i32>) {
+        if *self.own.peek() != rating {
+            self.show_own(rating);
+            self.load_renar();
+        }
+    }
+
+    /// Shows `rating` as the reader's, also on their comments.
+    fn show_own(mut self, rating: Option<i32>) {
         if *self.own.peek() != rating {
             self.own.set(rating);
             tell(&self.of.read(), rating);
-            self.load_renar();
         }
     }
 

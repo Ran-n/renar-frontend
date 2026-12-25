@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:21:54.012259
-+ Revised: 	2026/12/25 02:50:50.208791
++ Revised: 	2026/12/25 14:19:39.295038
 */
 
 //! The app's frame: it draws the open screen and the ones kept under it, keeps the tab bar, and runs the session.
@@ -53,13 +53,15 @@ pub fn styles() -> String {
         renar_ui_about::STYLES,
         renar_ui_data::STYLES,
         renar_ui_social::STYLES,
+        renar_ui_update::STYLES,
     ]
     .concat()
 }
 
-/// The whole app. It finds the server ([`Api`]) and this device's [`Settings`] in the context.
+/// The whole app. It finds the server ([`Api`]) and this device's [`Settings`] in the context. `children` show nothing:
+/// they are the platform's own parts, which follow the theme and the open screen from in here.
 #[component]
-pub fn App() -> Element {
+pub fn App(children: Element) -> Element {
     let api = use_context::<Api>();
     let settings = use_context::<Settings>();
     let theme = use_signal(|| Theme::saved(&settings));
@@ -75,6 +77,9 @@ pub fn App() -> Element {
     use_context_provider(Numbers::new);
     use_context_provider(BadgeQueue::new);
     use_context_provider(Social::new);
+    renar_ui_share::use_sharer();
+    renar_ui_update::use_updates();
+    session::use_saved_server();
     let first = if api.has_session() {
         opening_screen(&settings)
     } else {
@@ -82,15 +87,17 @@ pub fn App() -> Element {
     };
     let trail = use_signal(|| Trail::new(first));
     let nav = use_context_provider(|| Nav::new(trail));
-    let own_colours = use_memo(move || painted(&theme.read()));
-    let colours = if nav.follows_the_system() {
-        painted_as_the_system()
-    } else {
-        own_colours()
-    };
+    let colours = use_memo(move || {
+        let theme = theme.read(); // watched even while it isn't shown: picking one ends following the system
+        if nav.follows_the_system() {
+            painted_as_the_system()
+        } else {
+            painted(&theme)
+        }
+    });
     use_effect(move || bars::paint(nav, &theme.read()));
     rsx! {
-        style { {colours} }
+        style { {colours()} }
         if !nav.is_signed_out() {
             Session {}
             Returns {}
@@ -100,8 +107,10 @@ pub fn App() -> Element {
                 OneScreen { screen: layer.screen }
             }
         }
+        renar_ui_update::UpdateBanner {}
         ToastLayer {}
         BackGesture {}
+        {children}
     }
 }
 

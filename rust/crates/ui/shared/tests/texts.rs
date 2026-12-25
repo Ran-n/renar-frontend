@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:42:17.551586
-+ Revised: 	2026/12/25 11:02:27.496271
++ Revised: 	2026/12/25 14:19:37.241372
 */
 
 //! Every text a screen shows is one of the app's, so it has its words in every language.
@@ -34,6 +34,7 @@ fn sources(folder: &Path, found: &mut Vec<PathBuf>) {
         } else if path.extension().is_some_and(|end| end == "rs")
             && !path.starts_with(tests())
             && !path.ends_with("testing.rs")
+            && !path.ends_with("tests.rs")
         {
             found.push(path);
         }

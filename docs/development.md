@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/24 08:57:18.060329
++ Revised: 	2026/12/25 14:19:32.640368
 -->
 
 # Development guide
@@ -11,7 +11,7 @@
 How to set up, run, build, sign and test the app. New here? Read [Repository layout](#repository-layout), then
 [Set up](#set-up).
 
-[Clone](#clone) · [Layout](#repository-layout) · [Set up](#set-up) · [Run](#run) · [Build](#build) · [Release signing](#release-signing) · [Tests](#tests)
+[Clone](#clone) · [Layout](#repository-layout) · [Set up](#set-up) · [Run](#run) · [Build](#build) · [Release signing](#release-signing) · [Releasing](#releasing) · [Tests](#tests)
 
 ## Clone
 
@@ -31,6 +31,14 @@ a sibling folder named `renar-backend`, so clone both side by side.
 | `src/renar_frontend/views/` | The screens, one folder per area |
 | `src/renar_frontend/branding/`, `i18n/`, `update/` | Themes and the animated mark; the five languages; the desktop updater |
 | `src/renar_frontend/assets/` | Icons, fonts and pictures shipped with the app |
+| `rust/` | The app in Rust (Dioxus): a Cargo workspace. `crates/app/renar` is the program, `crates/ui/*` the screens, `crates/platform/*` what touches the system, `crates/model/*` the data |
+| `rust/Cargo.toml` | The one place the app's version is written (`[workspace.package] version`) |
+| `rust/packaging/android/` | The Android side: the Kotlin files, `build.py` (a test APK) and `release.py` (the release files) |
+| `rust/packaging/windows/` | The Windows release files: `portable.py` (the zip) and `build_installer.py` with `renar.iss` (the installer) |
+| `rust/packaging/` | What both share: `stamps.py` (version, build numbers, what is compiled in), `release_env.py` (no build-machine paths), `release_files.py` (checksums, signatures), `release_notes.py`, `publish_forges.py`, `publish_backend.py` |
+| `rust/dist/` | Where release files are written (not in git) |
+| `scripts/ci.sh` | Every check, for the pre-push hook and for GitHub |
+| `.github/workflows/` | `ci.yml` (pull requests) and `release.yml` (a tag drafts the release with the Windows files) |
 | `flutter_packages/` | The app's own Flutter extensions: APK installer, barcode scanner, splash theme, launcher icon |
 | `landing/` | The website at renar.app, legal pages included |
 | `branding-tools/` | The scripts that draw the mark, the icons and the README's screenshots |
@@ -96,121 +104,148 @@ set via `.env` or the real environment); pass `--port`/`-p` to override.
 
 ## Build
 
-Test on a phone with the [Flet](https://flet.dev/docs/getting-started/testing-on-android) app,
-or build installables with `uv run build` (wraps `flet build` — stamps the app
-version and packaged API URL, clears a stale `build/flutter` template on flet
-version bumps, patches Flet's boot/loading screen with Renar branding, stages
-Flutter extensions before the first pub solve, verifies third-party Python
-dependencies are bundled in the output APK, and on Windows re-execs with
-`PYTHONUTF8=1` so Unicode status glyphs don't crash the console):
+The app needs [Rust](https://rustup.rs) (the workspace's `rust-version` or newer), the Dioxus CLI at the `dioxus`
+crate's version, and for Android the SDK (build-tools, an NDK) and a JDK:
 
-```powershell
-uv run build apk --split   # Android, one APK per ABI (arm64-v8a is the one to
-                            # ship — the unsplit "universal" APK is much bigger)
-uv run build apk --split --tg   # ...and push the arm64 APK to Telegram
-# ...and upload all three per-ABI APKs to the backend this build points at, for the in-app Update button;
-# the words after --publish are the release notes
-uv run build apk --split --publish fixed the crash
-uv run build ipa           # iOS (requires macOS)
+```sh
+cargo install dioxus-cli --version 0.7.10 --locked
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 ```
 
-`uv run build` needs the `desktop` extra (`flet[all]`). A plain `uv sync`
-removes that extra from the environment, so run `uv sync --extra desktop`
-(the [Set up](#set-up) command above) again after every plain `uv sync` before building.
+The packaging scripts are Python and use the repository's own environment (`uv sync`); run them from the repository's
+root with `uv run python rust/packaging/...`.
 
-Grab the built APK from `build/apk/renar-<version>-arm64-v8a.apk` (the app version is in the name; each APK has a `.sha1` beside it).
+**Run it from source** (a window on this computer):
 
-`--publish [notes…]` uploads `build/apk/renar-<version>-<abi>.apk` for each ABI
-to `RENAR_BUILD_API_URL`'s `POST <ADMIN_PATH>/app-releases`, with the version from
-`pyproject.toml` and the words after the flag as release notes (re-running
-is safe: an identical file is reported as already published). It refuses to
-start the build unless the target is `apk`, `--split` is given, the four
-`RENAR_ANDROID_*` release-signing variables are set (a debug-signed APK can't
-update a release-signed install) and that backend's `ADMIN_API_TOKEN` and
-`ADMIN_PATH` are in the OS keyring, and the address is https. They differ per server, so they are keyed
-by the API host (`api.renar.app`, `api.dev.renar.app`, `127.0.0.1:8000`, …);
-set them once per backend with:
-
-```powershell
-uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:api_token', '<ADMIN_API_TOKEN>')"
-uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:admin_path', '<ADMIN_PATH>')"
+```sh
+cd rust
+RENAR_API_URL=http://127.0.0.1:8000 cargo run -p renar-rust --features desktop
 ```
 
-For a release, publish the APKs that were already checked on a device rather
-than letting `--publish` build new ones: put the three signed split APKs in
-`build/apk/` as `renar-<version>-<abi>.apk` and, from that checkout, run
+`RENAR_API_URL` is read when the app is compiled, not when it starts. A release build refuses any address that isn't
+`https://`.
 
-```powershell
-uv run python -c "from dotenv import load_dotenv; load_dotenv('.env'); from renar_frontend import launcher; launcher._publish_apks('<notes>', launcher._publish_credentials('apk', ['--split-per-abi']))"
+**A test APK** for one CPU, signed with Android's debug key, under its own id (`app.renar.rust`) so it installs
+beside the released app:
+
+```sh
+uv run python rust/packaging/android/build.py --target aarch64-linux-android
 ```
 
-which runs the credential checks of `--publish` and its address check (https, or http to
-127.0.0.1, ::1 or localhost: a `--publish` build refuses plain http, this path does not build) and
-uploads without rebuilding,
-then confirm `GET /app-releases/latest?platform=android-arm64-v8a` names the
-version with the file's size.
+### What a release build has compiled in
 
-Deploy the backend release first, then publish here: the in-app Update
-button installs the new app on phones at once, and an app that calls routes
-the server doesn't have yet (for 0.29.0: a watch's `screen` and platform, refused as an unknown field by an older server; for 0.28.0: `/catalog/*` and the authenticator
-routes) breaks for everyone who updated.
+Every release file is built by a script that sets these, and the app reads them with `option_env!`
+(`rust/packaging/stamps.py`):
 
-The admin path is required, not defaulted to `/admin`: on a server that
-renamed it, `/admin` is a honeypot that permanently bans the caller's IP.
+| Variable at build time | From | What it is |
+|---|---|---|
+| `RENAR_API_URL` | `RENAR_BUILD_API_URL` in the environment | The server. `https://` only, or the build stops |
+| `RENAR_BUILD_CHANNEL` | the script | `apk`, `aab` or `windows`; a build without it was built from source |
+| `RENAR_RELEASE_TARGET` | the script | Which release file is this copy's own: `android-<abi>`, `android-aab`, `windows-x86_64` |
+| `RENAR_BUILD_ID` | `git rev-parse --short HEAD` | The commit, shown beside the version in Profile |
 
-A server whose admin path is behind Cloudflare Access (prod, once it is
-set up) also needs an Access service token, or Cloudflare stops the upload
-before the server sees it. Store its two halves the same way; they are
-optional, and must be set both or neither:
+The version is the workspace's, in `rust/Cargo.toml`; nothing else holds it. `uv run python rust/packaging/stamps.py
+version` prints it.
 
-```powershell
-uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:cf_access_client_id', '<id>')"
-uv run python -c "import keyring; keyring.set_password('renar-backend-admin', 'api.renar.app:cf_access_client_secret', '<secret>')"
+### Android
+
+```sh
+export RENAR_BUILD_API_URL=https://<the server>
+export RENAR_ANDROID_KEYSTORE_PATH=<the upload keystore>   RENAR_ANDROID_KEY_ALIAS=<its alias>
+export RENAR_ANDROID_KEYSTORE_PASSWORD=...                 RENAR_ANDROID_KEY_PASSWORD=...
+export RENAR_RELEASE_KEY=<the release signing key, .gpg>
+uv run python rust/packaging/android/release.py
 ```
 
-When they are set, every upload sends them as the `CF-Access-Client-Id` and
-`CF-Access-Client-Secret` headers. If Access refuses the upload (token
-missing or expired; it lasts one year), the command stops with "Cloudflare
-Access blocked the upload".
+writes into `rust/dist/`, each with its `.b3`, and each APK with its `.minisig` (the bundle is Google Play's: it
+goes to no release page and no installed app fetches it, so it carries no release signature):
 
-Always build through `uv run build`, never `flet build` directly. Flet's
-template ships its boot and startup screens disabled, and it is `uv run
-build` that turns them on and brands them — *after* `flet build` returns,
-rebuilding once more so the change lands. An APK built with a bare `flet
-build apk` shows a blank screen for the whole pre-Python phase, which is
-easy to misread as a broken splash. `--arch arm64` is also broken upstream
-for Android (it writes an ABI name the NDK rejects); `--split` is the
-supported way to get a per-ABI APK. See [design-decisions.md](design-decisions.md)
-("Startup-screen changes are verified by measuring a real cold start") for
-the rest of the traps in this area and how to verify a change on-device.
+| File | CPUs | Build number for 0.31.0 |
+|---|---|---|
+| `renar-<version>-armeabi-v7a.apk` | 32-bit ARM | 4100 |
+| `renar-<version>-arm64-v8a.apk` | 64-bit ARM, nearly every phone | 5100 |
+| `renar-<version>-x86_64.apk` | emulators | 7100 |
+| `renar-<version>-universal.apk` | all three | 3100 |
+| `renar-<version>.aab` | all three, for Google Play | 3100 |
 
-When testing on a phone, set `RENAR_API_URL` to your PC's LAN IP and add that
-origin to the backend's `CORS_ORIGINS`.
+They install over the released app because three things are the released app's own:
 
-Android builds get `--build-number` (Android's versionCode) worked out from
-the version: major × 10000 + minor × 100 + patch, so 0.25.2 is 2502 and
-1.0.0 is 10000; `--split` adds Flutter's 1000/2000/4000 per ABI. A minor or
-patch of 100 or more stops the build, and a `--build-number` you pass wins.
+- **the id**, `app.renar`. `Dioxus.toml` still says `app.renar.rust`, for test builds; the release script writes the
+  id into dx's Gradle project.
+- **the upload key**, under the same four `RENAR_ANDROID_*` variables the Flet build read (`--keystore` and
+  `--key-alias` work too; the passwords only come from the environment). `--expect-certificate <sha256>` (or
+  `RENAR_ANDROID_CERT_SHA256`) stops the build when an APK comes out signed with another certificate; take the value
+  from a released APK with `apksigner verify --print-certs`.
+- **the build number**, which goes on from the Flet releases': major × 10000 + minor × 100 + patch (0.30.0 is 3000),
+  plus 1000 for armeabi-v7a, 2000 for arm64-v8a and 4000 for x86_64, as Flutter's split builds added them. A minor or
+  patch of 100 or more stops the build, and so does a version whose number isn't above 3000. The universal APK and the
+  bundle take no offset, as before, so the universal APK doesn't install over a per-CPU one of a nearby version: the
+  app's own updater always fetches its CPU's file.
 
-Every build ends by searching its output, zips inside zips included, for
-this machine's user folder name (Python keeps each module's source path in
-its compiled code, Flutter the project's path). A hit stops the command
-before `--publish` and `--tg`, naming up to five files. To build clean, work
-from a copy of the project outside your user folder and set
-`RENAR_BUILD_TMP` in `.env` to a folder outside it too: the build runs with
-`TMP` and `TEMP` pointing there. Local path dependencies count too
-(`flutter_packages/flet_apk_installer` records its source path in
-`direct_url.json`), so they must sit in that copy, not under your user
-folder.
+dx builds one CPU at a time, so the script runs it six times (each CPU for the `apk` channel and for the `aab`
+one) and Gradle five. The bundle is a build of its own because Google Play forbids an app to update itself: its
+libraries are stamped `aab`, and its manifest loses `REQUEST_INSTALL_PACKAGES` if it has it; the script reads the built
+bundle and stops if the permission is still there. Before a file is signed it is searched, nested zips included, for
+this machine's home folder and user name, and a hit stops the build (`rust/packaging/release_env.py`; the compiler
+is told to write neutral paths, and what Dioxus still leaves in the library is overwritten).
+
+`--trial` is for trying the build: no release signature, and any version. A keystore made for the trial stands in for
+the upload key:
+
+```sh
+keytool -genkeypair -keystore trial.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 2048 -validity 2 \
+  -storepass trial-pass -keypass trial-pass -dname "CN=Renar trial"
+```
+
+Never run it beside another Gradle build of the same project: the build ends by stopping its own Gradle daemon.
+
+### Windows
+
+```sh
+export RENAR_BUILD_API_URL=https://<the server>
+uv run python rust/packaging/windows/portable.py            # --trial: no release signature
+uv run python rust/packaging/windows/build_installer.py --exe rust/target/dx/renar-rust/release/windows/app/renar-rust.exe
+```
+
+write into `rust/dist/`, each with its `.b3` and `.minisig` and both around the same program:
+
+- **The installer**, `renar-<version>-windows-x86_64-setup.exe` (Inno Setup 6: `winget install JRSoftware.InnoSetup`).
+  It installs for all users, or for the current one when asked, with a Start menu entry and an uninstaller. Never change
+  its `AppId` (`renar.iss`): Windows matches every later upgrade on it.
+- **The portable zip**, `renar-<version>-windows-x86_64-portable.zip`: `renar-frontend.exe` and `LICENSE.txt` at its root;
+  unpack it anywhere and open the program, which keeps the file name the Flet releases gave it, so shortcuts still work.
+  The same input always gives the same zip.
+
+Both draw with Windows' own WebView2, which Windows 11 has and Windows 10 gets through Windows Update.
+
+An installed copy updates itself: it downloads the next installer, checks its signature, and "Update and restart" runs
+it without a window and opens the new version. A copy for all users asks Windows for administrator rights first and
+checks the file again with them. A note left before the installer starts lets the old version say, at its next start,
+that the new one was not installed. A portable copy only says that there is a new version and where to get it.
+
+`portable.py --old-updater-copy` also writes `renar-<version>-windows-x64-portable.zip`, the same bytes under the name the
+Flet copies' own updater (0.28.0 to 0.30.0) asks a release for. No release has carried it yet, so those copies say there
+is no build for their system. See "Releasing" before turning it on.
+
+### What an update from the Flet app keeps
+
+The first start takes over what the Flet program left, once, and only when the new app has no settings of its own
+(`rust/crates/platform/settings/src/flet*`):
+
+- **Android:** the settings (`FlutterSharedPreferences.xml`) and the saved session, which the old app's plugin kept
+  encrypted with a key in Android's keystore. The old files and the key are deleted once the session is in the new
+  vault. If it can't be read, the app opens at sign-in.
+- **Windows:** the settings (`%APPDATA%\Breren\Renar\shared_preferences.json`, the keys starting `renar.`) and the
+  session (`flutter_secure_storage.dat` beside it, which Windows decrypts for the same user), which goes into Windows
+  Credential Manager. Both old files stay, because the old program is still on the disk and can be opened. The new
+  program's own settings are `%LOCALAPPDATA%\Renar\settings.json`.
 
 ## Release signing
 
 The app installs an update only when it carries this project's release
 signature: a `.minisig` in [minisign](https://jedisct1.github.io/minisign/)'s
 format whose trusted comment names the version, the APK's file name and its
-BLAKE3 hash (`src/renar_frontend/update_signature.py`). `--publish` signs each
-APK with the signing key and sends the signature with it; it refuses to
-start without the key. The two release public keys (also in the README,
+BLAKE3 hash (`rust/crates/platform/update/src/signature`). The two release public keys (also in the README,
 "Check that a download is genuine"), signing key first:
 
 ```
@@ -220,26 +255,89 @@ RWTOaPFAcNjqH0p5utQGKexqnkoc9SlN3AmvkRCV/BjbDAcbFCNhXykG
 
 Check a downloaded APK by hand with
 `minisign -Vm renar-<version>-<abi>.apk -P <key>` (the `.minisig` next to
-it), or with `uv run renar-sign verify <apk>` from the release's checkout.
+it), or with `cargo run -q -p renar-sign -- verify <apk>` in `rust/`, from the release's checkout.
 
-The Windows, Linux and macOS portable zips (`renar-<version>-<target>-portable.zip`,
-with its `.b3` and `.minisig`; published with releases once TODO 75 ships) are
-checked the same way with the same keys:
-`minisign -Vm renar-<version>-<target>-portable.zip -P <key>`. The in-app
-updater (Settings › Updates) fetches the newest release from GitHub or
-GitLab and checks the `.minisig` statement before it downloads. After the
-download it checks the zip's BLAKE3 hash against the `.b3` file and the
-signature, and only then installs. Desktop builds bundle BLAKE3 (`blake3`, listed per desktop
-target in `pyproject.toml`); a build without it refuses to download and says so.
+The Windows files (`renar-<version>-windows-x86_64-setup.exe` and `-portable.zip`) are checked the same way with the same
+keys. On Windows the app looks for the newest release on GitHub or GitLab and checks the `.minisig` statement before it
+downloads; after the download it checks the file against the statement and the signature, and only then runs it.
 
-The signing key lives encrypted to the owner's GPG key at
-`~/.release-keys/renar-frontend-release-signing.key.gpg` (a copy in the
-owner's KeePass); the backup key only in KeePass. To sign by hand:
+The signing key lives encrypted to the owner's GPG key (a copy in the owner's KeePass); the backup key only in KeePass.
+`rust/packaging/release_files.py` writes the `.b3` and, with the signing key, the `.minisig` of each file, then checks
+each against the keys built into the app. It never looks for the key: `--key`, `--release-key` on the build scripts, or
+`RENAR_RELEASE_KEY` names the GPG-encrypted file, which is decrypted straight into the signing tool and never written
+anywhere. The tool is the workspace's `renar-sign`; `RENAR_SIGN_TOOL` names another command line.
 
 ```bash
-gpg --batch -q -d ~/.release-keys/renar-frontend-release-signing.key.gpg | uv run renar-sign sign - <apk>...
-keepassxc-cli show -s -a Password <db> "renar-frontend release signing" | uv run renar-sign sign - <apk>...
+uv run python rust/packaging/release_files.py --key <signing key .gpg> rust/dist/renar-<version>-arm64-v8a.apk
+gpg --batch -q -d <signing key .gpg> | cargo run -q --release -p renar-sign -- sign - <file>...
+keepassxc-cli show -s -a Password <db> "renar-frontend release signing" | cargo run -q --release -p renar-sign -- sign - <file>...
+cargo run -q -p renar-sign -- verify <file>...
 ```
+
+Neither the signing key nor the upload key ever goes to GitHub, GitLab or any other machine.
+
+## Releasing
+
+1. Run every test group (`bash scripts/ci.sh full`), raise the version in `rust/Cargo.toml`
+   (`cargo set-version --workspace --bump <level>`, in `rust/`), promote `[Unreleased]` in `CHANGELOG.md`, commit that
+   alone as `[R] bump version`.
+2. Install each file as a user would, on a phone that has the last release and on Windows, and look at it: the icon
+   everywhere, the start from cold in light and dark, the update keeping the session and the settings.
+3. Tag `vX.Y.Z` and push the branch and the tag to `github` and `gitlab`. The pre-push hook runs `scripts/ci.sh` on
+   the commit first.
+4. GitHub's `release.yml` refuses a tag that isn't the workspace version or has no CHANGELOG section, builds the
+   Windows installer and zip against the repository variable `RENAR_BUILD_API_URL`, checks their `.b3` with a pinned `b3sum`, attests
+   the build and drafts the release "Renar X.Y.Z". GitLab runs nothing.
+5. On the maintainer's PC, from the tag's checkout:
+
+```sh
+uv run python rust/packaging/publish_forges.py fetch     # the draft's Windows files, checked against their .b3 and attestation
+uv run python rust/packaging/publish_forges.py sign      # their .minisig
+uv run python rust/packaging/android/release.py          # the four APKs, signed twice, and the bundle
+uv run python rust/packaging/publish_forges.py check     # 6 files, each with .b3 and .minisig
+uv run python rust/packaging/publish_forges.py github    # uploads what the draft lacks, publishes it
+uv run python rust/packaging/publish_forges.py gitlab    # the same release and files on GitLab
+```
+
+6. Deploy the server's own release if this app needs it, and only then publish to the server, which is where every
+   installed phone looks for its update (see below).
+7. Upload `renar-<version>.aab` to Google Play, once the app is there.
+
+`github` and `gitlab` take `--dry-run`, which prints the forge commands and runs nothing.
+
+| Runs on | File | Made by |
+|---|---|---|
+| GitHub, `windows-latest` | `renar-<v>-windows-x86_64-setup.exe`, `renar-<v>-windows-x86_64-portable.zip` | `rust/packaging/windows/build_installer.py`, `portable.py` |
+| The maintainer's PC | `renar-<v>-<abi>.apk` ×3, `renar-<v>-universal.apk` (and `renar-<v>.aab`, for Google Play only) | `rust/packaging/android/release.py` |
+
+**The Flet copies on Windows.** Turning on `--old-updater-copy` (in `release.yml`, with `FILES: "6"`) makes every
+0.28.0 to 0.30.0 Windows copy offer the update. Their updater unpacks the zip beside their folder, swaps the folders and
+starts `renar-frontend.exe`. That path was only ever tried by hand on two builds, never from a real release, and not
+at all for a copy under `C:\Program Files`; try it on a copy of 0.30.0 with a draft's files before publishing a
+release that carries the copy. Without it those copies are updated by hand, as until now, best with the installer: a portable copy doesn't update itself.
+
+### Publish to the server
+
+Installed phones ask the server, not the forges: `GET /app-releases/latest?platform=android-<abi>`. So a release
+reaches them only when its three per-CPU APKs are uploaded there, each with the text of its `.minisig`:
+
+```sh
+export RENAR_BUILD_API_URL=https://<the server>
+uv run python rust/packaging/publish_backend.py --notes "what changed, as the app shows it"
+```
+
+It takes `rust/dist/renar-<version>-<abi>.apk` as they were built and checked on a device, and builds nothing. Running
+it again is safe: the same file is reported as already published. Then confirm
+`GET /app-releases/latest?platform=android-arm64-v8a` names the version with the file's size.
+
+The server's `ADMIN_API_TOKEN` and `ADMIN_PATH` come from the system's credential store, keyed by the server's host,
+and are stored once per server with `uv run python -c "import keyring; keyring.set_password('renar-backend-admin',
+'<host>:api_token', '<ADMIN_API_TOKEN>')"` and the same for `<host>:admin_path`. A server behind Cloudflare Access also
+needs `<host>:cf_access_client_id` and `<host>:cf_access_client_secret`, both or neither. The admin path has no default: on a server that renamed it,
+`/admin` permanently bans the caller. The address must be `https://` (plain http only to this computer).
+
+Deploy the server first: the app's Update button installs the new app on phones at once, and an app that calls routes
+the server doesn't have yet breaks for everyone who updated.
 
 ## Publish the legal pages
 
@@ -262,11 +360,23 @@ show its old text for a few seconds.
 
 ## Tests
 
-```powershell
-uv run pytest
+`scripts/ci.sh` must pass before a push to `main` or of a version tag. On the maintainer's PC a git pre-push hook runs
+it on the pushed commit, in a clean clone, and refuses the push if it fails. GitHub runs its Rust job for pull requests
+and when started by hand (`gh workflow run ci.yml --ref <branch>`); GitLab runs nothing.
+
+```bash
+bash scripts/ci.sh          # the Flet app's format, lint and default tests; on Windows, the Rust app too
+bash scripts/ci.sh rust     # the Rust app alone: format, clippy (desktop and Android), tests, cargo audit
+bash scripts/ci.sh python   # the Python side alone, the packaging scripts' tests included
+bash scripts/ci.sh full     # before a release: every group below too (needs a sibling renar-backend and the network)
 ```
 
-Covers the pure modules: locale-table completeness, the status-label and
+The packaging scripts' own tests are `rust/packaging/tests/` (numbers, names, the notes, what may be uploaded where);
+the default `uv run pytest` finds them. The Rust tests run with `cargo test --workspace --features renar-rust/desktop`
+in `rust/`; the test of the Windows take-over encrypts a made-up session with Windows itself and writes nothing to
+Credential Manager.
+
+`uv run pytest` alone covers the pure modules: locale-table completeness, the status-label and
 verb mappings, `ApiClient`'s result-cache, URL-building and request/response
 wiring (cross-module with `httpx.MockTransport`), the web server's anti-abuse
 guard, home-view layout math, lazy-list grid padding, library-view filter

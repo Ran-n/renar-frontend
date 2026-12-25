@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 09:41:14.697858
-Revised: 2026/12/25 03:04:37.517800
+Revised: 2026/12/25 14:19:39.840206
 
 Builds the Android test APK: dx's release build, the window coloured like the app, signed with a debug key.
 
@@ -24,6 +24,7 @@ from pathlib import Path
 from activity import clear_activity, install_activity
 from ndk_link import newest_ndk
 from sdk_level import APP_BUILD
+from splash import ICON, add_splash
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "crates" / "app" / "renar"
@@ -33,13 +34,16 @@ LIGHT, DARK = "#fbf1c7", "#282828"  # the page's colour before signing in (ui/sh
 
 
 def theme_window(project: Path) -> None:
-    """dx's always-light theme made to follow the phone, with the window and system bars in the app's colours."""
+    """dx's always-light theme made to follow the phone, with the window and system bars in the app's colours, and the
+    launch splash of every theme (splash.py)."""
     res = project / "app" / "src" / "main" / "res"
     items = {
         "android:windowBackground": "@color/renar_window",
         "android:statusBarColor": "@color/renar_window",
         "android:navigationBarColor": "@color/renar_window",
         "android:windowLightStatusBar": "@bool/renar_light",
+        "android:windowSplashScreenBackground": "@color/renar_window",
+        "android:windowSplashScreenAnimatedIcon": f"@drawable/{ICON}",
     }
     lines = "".join(f'        <item name="{name}">{value}</item>\n' for name, value in items.items())
     (res / "values" / "styles.xml").write_text(
@@ -56,6 +60,7 @@ def theme_window(project: Path) -> None:
             "</resources>\n",
             encoding="utf-8",
         )
+    add_splash(res)
 
 
 def allow_plain_http(project: Path) -> None:

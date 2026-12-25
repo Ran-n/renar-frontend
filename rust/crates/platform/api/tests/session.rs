@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.265955
-+ Revised: 	2026/12/25 00:06:40.265955
++ Revised: 	2026/12/25 14:19:34.263900
 */
 
 //! Whose answer it is: retries, sessions that end or change under a request, and the server's news.
@@ -21,6 +21,14 @@ const WHO: Credentials<'_> = Credentials {
 
 fn unread(count: i32) -> ResponseTemplate {
     ResponseTemplate::new(200).set_body_json(json!({ "count": count }))
+}
+
+#[test]
+fn a_build_for_an_https_server_talks_to_no_plain_one() {
+    let secure = option_env!("RENAR_API_URL").is_none_or(|base| base.starts_with("https://"));
+    assert!(Api::may_use(" HTTPS://api.example.org/ "));
+    assert_eq!(Api::may_use("http://192.168.0.50:8000"), !secure);
+    assert_eq!(Api::may_use("192.168.0.50"), !secure);
 }
 
 #[tokio::test]
@@ -156,13 +164,13 @@ async fn the_news_is_heard_until_the_server_refuses_the_session() {
     assert_eq!(all, [&once[..], &again].concat());
 }
 
-#[tokio::test]
-async fn a_reader_who_comes_back_does_not_wait_for_the_next_try() {
+/// What is heard when the line answers with each of `statuses` in turn, and the reader comes back twice.
+async fn heard_on_coming_back(statuses: [u16; 3]) -> Vec<Event> {
     let server = MockServer::start().await;
-    for (status, times) in [(503, 1), (200, 1), (401, 1)] {
+    for status in statuses {
         Mock::given(path("/events"))
             .respond_with(ResponseTemplate::new(status))
-            .up_to_n_times(times)
+            .up_to_n_times(1)
             .mount(&server)
             .await;
     }
@@ -177,5 +185,17 @@ async fn a_reader_who_comes_back_does_not_wait_for_the_next_try() {
     let both = futures_util::future::join(api.listen(|event| heard.push(event)), coming_back);
     let ended = tokio::time::timeout(Duration::from_millis(1500), both).await;
     assert!(ended.is_ok(), "it waited its two seconds");
+    heard
+}
+
+#[tokio::test]
+async fn a_reader_who_comes_back_does_not_wait_for_the_next_try() {
+    let heard = heard_on_coming_back([503, 200, 401]).await;
     assert_eq!(heard, [Event::Reconnected]);
+}
+
+#[tokio::test]
+async fn a_reader_who_comes_back_is_answered_when_no_line_opens() {
+    let heard = heard_on_coming_back([503, 503, 401]).await;
+    assert_eq!(heard, [Event::Unheard]);
 }

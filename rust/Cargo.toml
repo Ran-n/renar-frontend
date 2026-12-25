@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:10.234474
-#+ Revised: 	2026/12/25 02:50:49.225988
+#+ Revised: 	2026/12/25 14:19:33.021461
 # ------------------------------------------------------------------------------
 
 # Renar's app in Rust, being ported from the Flet one in src/ (BACKLOG B69).
@@ -27,7 +27,9 @@ renar-platform-files = { path = "crates/platform/files" }
 renar-platform-pictures = { path = "crates/platform/pictures" }
 renar-platform-settings = { path = "crates/platform/settings" }
 renar-platform-scanner = { path = "crates/platform/scanner" }
+renar-platform-update = { path = "crates/platform/update" }
 renar-platform-vault = { path = "crates/platform/vault" }
+renar-share = { path = "crates/platform/share" }
 renar-ui-shared = { path = "crates/ui/shared" }
 renar-ui-auth = { path = "crates/ui/auth" }
 renar-ui-library = { path = "crates/ui/library" }
@@ -41,10 +43,12 @@ renar-ui-about = { path = "crates/ui/about" }
 renar-ui-book = { path = "crates/ui/book" }
 renar-ui-data = { path = "crates/ui/data" }
 renar-ui-profile = { path = "crates/ui/profile" }
+renar-ui-share = { path = "crates/ui/share" }
 renar-ui-social = { path = "crates/ui/social" }
 renar-ui-stats = { path = "crates/ui/stats" }
 renar-ui-talk = { path = "crates/ui/talk" }
 renar-ui-themes = { path = "crates/ui/themes" }
+renar-ui-update = { path = "crates/ui/update" }
 renar-ui-watch = { path = "crates/ui/watch" }
 renar-ui-workspace = { path = "crates/ui/workspace" }
 base64 = "0.22"

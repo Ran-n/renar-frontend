@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.696725
-+ Revised: 	2026/12/24 23:38:05.696725
++ Revised: 	2026/12/25 14:19:33.485779
 */
 
 //! One request being put together, and its answer.
 
 use std::fmt::Display;
+use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::header::HeaderMap;
@@ -34,6 +35,7 @@ pub(crate) struct Call<'a> {
     api: &'a Api,
     request: RequestBuilder,
     bearer: Bearer<'a>,
+    reads: bool,
     moves_home: bool,
 }
 
@@ -43,6 +45,7 @@ impl<'a> Call<'a> {
             api,
             request,
             bearer: Bearer::Session,
+            reads: false,
             moves_home: false,
         }
     }
@@ -87,6 +90,14 @@ impl<'a> Call<'a> {
         Self { bearer, ..self }
     }
 
+    /// It changes nothing on the server.
+    pub(crate) fn reads(self) -> Self {
+        Self {
+            reads: true,
+            ..self
+        }
+    }
+
     /// The write moves what Home and the stats show.
     pub(crate) fn moves_home(self) -> Self {
         Self {
@@ -95,7 +106,7 @@ impl<'a> Call<'a> {
         }
     }
 
-    /// Sends it; the answer is a success.
+    /// Sends it by itself; the answer is a success.
     pub(crate) async fn raw(self) -> Result<Answer, ApiError> {
         let answer = self
             .api
@@ -108,9 +119,17 @@ impl<'a> Call<'a> {
         Ok(answer)
     }
 
+    /// Sends it; the answer is a success. A read of the session is shared with whoever asks for the same meanwhile.
+    pub(crate) async fn shared(self) -> Result<Arc<Answer>, ApiError> {
+        if self.reads && matches!(self.bearer, Bearer::Session) {
+            return self.api.read_together(self.request.build()?).await;
+        }
+        self.raw().await.map(Arc::new)
+    }
+
     /// Sends it and reads what came back.
     pub(crate) async fn answer<T: DeserializeOwned>(self) -> Result<T, ApiError> {
-        self.raw().await?.read()
+        self.shared().await?.read()
     }
 
     /// Sends it; nothing comes back.
@@ -136,7 +155,7 @@ pub(crate) struct Answer {
 }
 
 impl Answer {
-    fn checked(self) -> Result<Self, ApiError> {
+    pub(crate) fn checked(self) -> Result<Self, ApiError> {
         if self.status.is_success() {
             return Ok(self);
         }

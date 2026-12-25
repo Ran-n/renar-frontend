@@ -1,19 +1,44 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.774305
-+ Revised: 	2026/12/25 02:50:43.774305
++ Revised: 	2026/12/25 14:19:37.437342
 */
 
 //! Loading a discussion, page by page.
 
 use dioxus::prelude::*;
 use renar_model_api::Comment;
-use renar_platform_api::{Api, ApiError, Order, Page};
+use renar_platform_api::{Api, ApiError, Order, Page, Thread};
 use renar_ui_watch::complain;
 
 use super::rows::{is_same_page, joined};
 use super::store::Talk;
 use crate::failure::is_over;
+
+/// The first pages of a discussion, one after another, and how many comments the server gave in them.
+struct Pages {
+    page: Page<Comment>,
+    counted: usize,
+}
+
+/// As many pages of `thread` as hold `open` comments, at least one.
+async fn pages(
+    api: &Api,
+    (thread, order): (&Thread, Order),
+    open: usize,
+) -> Result<Pages, ApiError> {
+    let mut page = api.comments_by(thread, order, 0).await?;
+    let mut counted = page.rows.len();
+    while page.more && counted < open {
+        let next = api.comments_by(thread, order, counted).await?;
+        counted += next.rows.len();
+        page = Page {
+            more: next.more && !next.rows.is_empty(),
+            rows: joined(page.rows, next.rows),
+        };
+    }
+    Ok(Pages { page, counted })
+}
 
 impl Talk {
     /// Loads the first page again. What is on screen stays until it is there.
@@ -34,9 +59,40 @@ impl Talk {
         });
     }
 
+    /// Loads again every page that is open. What is on screen stays until all of it is there, so nobody loses their
+    /// place; what the reader is writing isn't part of it.
+    pub fn refresh(mut self) {
+        self.outdated.set(true); // for a reload that takes its place
+        let load = self.load.cloned() + 1;
+        self.load.set(load);
+        self.home.run(async move {
+            let (api, thread, order) =
+                (consume_context::<Api>(), self.thread(), self.order.cloned());
+            let answer = pages(&api, (&thread, order), self.counted.cloned()).await;
+            if self.load.cloned() != load {
+                return;
+            }
+            match answer {
+                Ok(pages) => self.show_all(pages, order),
+                Err(error) => self.failed(error),
+            }
+        });
+    }
+
+    fn show_all(mut self, Pages { page, counted }: Pages, order: Order) {
+        self.counted.set(counted);
+        self.more.set(page.more);
+        self.outdated.set(false);
+        self.shown_order.set(order);
+        self.problem.set(None);
+        if self.rows.peek().as_ref() != Some(&page.rows) {
+            self.rows.set(Some(page.rows));
+        }
+    }
+
     fn show(mut self, page: Page<Comment>, order: Order) {
         let shown = self.rows.write().take().unwrap_or_default();
-        let is_same = !self.removed.cloned()
+        let is_same = !self.outdated.cloned()
             && self.shown_order.cloned() == order
             && is_same_page(&page.rows, &shown);
         let mut rows = page.rows;
@@ -46,7 +102,7 @@ impl Talk {
             self.counted.set(rows.len());
             self.more.set(page.more);
         }
-        self.removed.set(false);
+        self.outdated.set(false);
         self.shown_order.set(order);
         self.problem.set(None);
         self.rows.set(Some(rows));

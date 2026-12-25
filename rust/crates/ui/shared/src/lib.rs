@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.635966
-+ Revised: 	2026/12/25 02:50:49.992206
++ Revised: 	2026/12/25 14:19:36.832630
 */
 
 //! What every screen shares: the look, the icons, pictures, and where the reader is.
@@ -13,12 +13,14 @@ mod confirming;
 mod dialog;
 mod flags;
 mod form;
+mod home_button;
 mod icon;
 mod languages;
 mod lasting;
 mod nav;
 mod page;
 mod picture;
+mod refill;
 mod tabs;
 mod theme;
 mod toast;
@@ -30,12 +32,14 @@ pub use changes::{Change, Changes, use_changes};
 pub use confirming::{Confirming, Password, Why};
 pub use dialog::{Dialog, Dialogs};
 pub use form::{Field, Holds, Loading, Problem, Submit};
+pub use home_button::HomeButton;
 pub use icon::{Icon, IconButton, Symbol};
 pub use languages::{Flag, PickLanguage};
-pub use lasting::{outlive, use_return};
+pub use lasting::{outlive, use_is_open, use_return};
 pub use nav::{Layer, Nav, Opening, Screen, Trail};
 pub use page::{copy, system_is_light};
 pub use picture::{PICTURES, Picture, symbol_of};
+pub use refill::refill;
 pub use tabs::{TABS, TabBar};
 pub use theme::{Theme, painted, painted_as_the_system};
 pub use toast::{ToastLayer, Toasts};

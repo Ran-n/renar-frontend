@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:42:17.608059
-+ Revised: 	2026/12/25 01:56:08.241991
++ Revised: 	2026/12/25 14:19:33.392766
 */
 
 //! What the whole app stands on besides its server and settings: the pictures.
@@ -12,6 +12,8 @@ use renar_platform_api::Api;
 use renar_platform_pictures::{Picture, Pictures};
 
 #[cfg(all(feature = "desktop", not(feature = "mobile")))]
+use crate::icon::WindowIcon;
+#[cfg(all(feature = "desktop", not(feature = "mobile")))]
 use dioxus::desktop::{use_asset_handler, wry::http::Response};
 #[cfg(feature = "mobile")]
 use dioxus::mobile::{use_asset_handler, wry::http::Response};
@@ -20,7 +22,18 @@ use dioxus::mobile::{use_asset_handler, wry::http::Response};
 #[component]
 pub fn Root() -> Element {
     serve_pictures(use_context::<Api>());
-    rsx! { renar_ui_workspace::App {} }
+    #[cfg(all(feature = "desktop", not(feature = "mobile")))]
+    crate::window::use_remembered();
+    rsx! {
+        renar_ui_workspace::App { WindowIcon {} }
+    }
+}
+
+/// Only a computer's window has an icon.
+#[cfg(not(all(feature = "desktop", not(feature = "mobile"))))]
+#[component]
+fn WindowIcon() -> Element {
+    rsx! {}
 }
 
 /// Shows again the pictures at `paths`, which the page asked for before they were there.

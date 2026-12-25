@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.631345
-+ Revised: 	2026/12/24 23:38:05.631345
++ Revised: 	2026/12/25 14:19:34.165884
 */
 
 //! Who the app is signed in as, and which answers still belong to them.
@@ -37,12 +37,23 @@ pub(crate) struct Session {
     pub(crate) token: Option<String>,
 }
 
+/// What a read's answer can be no older than: a read of another session, or from before a change, had another one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Moment {
+    session: u64,
+    changes: u64,
+}
+
 #[derive(Default)]
 struct State {
     session: Session,
     writing: u32,
     last_write: Option<Instant>,
     home: u64,
+    /// Grows when a write starts, when it ends, and when the server tells of a change.
+    changes: u64,
+    /// Since when there is no line to the server's news, or since the screens caught up without one.
+    no_line: Option<Instant>,
 }
 
 /// What the client remembers between requests.
@@ -78,8 +89,24 @@ impl Memory {
 
     /// Notes a write until the guard goes, also when its request is dropped half way.
     pub(crate) fn writing(&self) -> Writing<'_> {
-        self.state().writing += 1;
+        let mut state = self.state();
+        state.writing += 1;
+        state.changes += 1;
+        drop(state);
         Writing(self)
+    }
+
+    /// The server told of a change: a read that is on its way may not know of it.
+    pub(crate) fn note_change(&self) {
+        self.state().changes += 1;
+    }
+
+    pub(crate) fn moment(&self) -> Moment {
+        let state = self.state();
+        Moment {
+            session: state.session.number,
+            changes: state.changes,
+        }
     }
 
     pub(crate) fn writes(&self) -> u32 {
@@ -89,6 +116,27 @@ impl Memory {
     pub(crate) fn wrote_recently(&self) -> bool {
         let state = self.state();
         state.writing > 0 || state.last_write.is_some_and(|done| done.elapsed() < ECHO)
+    }
+
+    /// The server's news are heard from now on.
+    pub(crate) fn opened_line(&self) {
+        self.state().no_line = None;
+    }
+
+    /// They aren't any more.
+    pub(crate) fn lost_line(&self) {
+        self.state().no_line = Some(Instant::now());
+    }
+
+    /// The screens are read again: without a line, the time counts from now.
+    pub(crate) fn caught_up(&self) {
+        let mut state = self.state();
+        state.no_line = state.no_line.map(|_| Instant::now());
+    }
+
+    /// How long the server's news haven't been heard; `None` while they are.
+    pub(crate) fn without_line(&self) -> Option<Duration> {
+        self.state().no_line.map(|since| since.elapsed())
     }
 
     pub(crate) fn home_moved(&self) {
@@ -107,6 +155,7 @@ impl Drop for Writing<'_> {
     fn drop(&mut self) {
         let mut state = self.0.state();
         state.writing -= 1;
+        state.changes += 1;
         state.last_write = Some(Instant::now());
     }
 }
@@ -124,6 +173,34 @@ mod tests {
         drop(write);
         assert_eq!(memory.writes(), 0);
         assert!(memory.wrote_recently());
+    }
+
+    #[test]
+    fn a_write_a_change_and_another_session_each_begin_another_moment() {
+        let memory = Memory::default();
+        let mut moments = vec![memory.moment()];
+        let write = memory.writing();
+        moments.push(memory.moment());
+        drop(write);
+        moments.push(memory.moment());
+        memory.note_change();
+        moments.push(memory.moment());
+        memory.begin(None);
+        moments.push(memory.moment());
+        assert_eq!(memory.moment(), moments[4]);
+        moments.dedup();
+        assert_eq!(moments.len(), 5);
+    }
+
+    #[test]
+    fn catching_up_never_loses_an_open_line() {
+        let memory = Memory::default();
+        memory.lost_line();
+        memory.caught_up();
+        assert!(memory.without_line().is_some());
+        memory.opened_line();
+        memory.caught_up();
+        assert_eq!(memory.without_line(), None);
     }
 
     #[test]

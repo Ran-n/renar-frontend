@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:10.857861
-#+ Revised: 	2026/12/25 02:17:11.895745
+#+ Revised: 	2026/12/25 14:19:33.109425
 # ------------------------------------------------------------------------------
 
 [package]
@@ -22,10 +22,15 @@ renar-ui-shared.workspace = true
 renar-ui-workspace.workspace = true
 futures-channel.workspace = true
 futures-util.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 dioxus = { workspace = true, features = ["launch", "logger"] }
 tokio = { workspace = true, features = ["rt"] }
 tracing.workspace = true
+
+# the in-app update's administrator step, and the mark the installer knows a running copy by
+[target.'cfg(windows)'.dependencies]
+renar-platform-update.workspace = true
 
 [features]
 default = []

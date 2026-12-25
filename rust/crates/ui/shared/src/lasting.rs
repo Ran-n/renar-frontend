@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.827615
-+ Revised: 	2026/12/25 02:50:34.827615
++ Revised: 	2026/12/25 14:19:36.737273
 */
 
 //! Work that goes on after the screen that asked for it has closed, and screens that hear when they are open again.
@@ -41,16 +41,22 @@ fn app(runtime: &Runtime) -> ScopeId {
     scope
 }
 
-/// Runs `returned` each time `screen` is the open one again: it stays built under the others, so what they changed has
-/// to be asked for.
-pub fn use_return(screen: Screen, mut returned: impl FnMut() + 'static) {
+/// Whether `screen` is the open one; screens stay built under the others.
+#[must_use]
+pub fn use_is_open(screen: Screen) -> Memo<bool> {
     let nav = use_context::<Nav>();
-    let open = use_memo(move || {
+    use_memo(move || {
         let layers = nav.layers();
         layers
             .iter()
             .any(|layer| layer.open && layer.screen == screen)
-    });
+    })
+}
+
+/// Runs `returned` each time `screen` is the open one again: it stays built under the others, so what they changed has
+/// to be asked for.
+pub fn use_return(screen: Screen, mut returned: impl FnMut() + 'static) {
+    let open = use_is_open(screen);
     let mut was = use_hook(|| CopyValue::new(true));
     use_effect(move || {
         let is = open();

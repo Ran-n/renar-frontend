@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.243856
-+ Revised: 	2026/12/25 02:50:44.243856
++ Revised: 	2026/12/25 14:19:37.726422
 */
 
 //! Ratings from 1 to 100: the reader's own on a button, given in a dialog, and the scores others give.
@@ -9,6 +9,7 @@
 mod badge;
 mod dialog;
 mod gauge;
+mod given;
 mod history;
 mod loading;
 mod newest;
@@ -25,6 +26,7 @@ use renar_ui_watch::HoldButton;
 pub use badge::RatingArc;
 pub use dialog::RatingDialog;
 pub(crate) use gauge::{Gauge, use_grade};
+pub use given::{Given, Mine};
 pub use history::RatingHistory;
 pub(crate) use newest::newest_rating;
 
@@ -56,11 +58,8 @@ fn Section(of: Thread, entry: Option<Entry>) -> Element {
         .and_then(|entry| entry.rating)
         .filter(|_| is_title);
     let rated = use_rated(&of, own);
-    use_effect(use_reactive((&id,), move |(id,)| rated.take_entry(id)));
-    use_effect(use_reactive((&own,), move |(own,)| {
-        if is_title {
-            rated.take_own(own);
-        }
+    use_effect(use_reactive((&id, &own), move |(id, own)| {
+        rated.take_entry(id, own);
     }));
     use_changes(move |change| rated.hear(&change));
     let has_own = rated.entry.read().is_some() && (is_title || rated.again.read().is_some());

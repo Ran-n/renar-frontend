@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:56:46.257006
-+ Revised: 	2026/12/23 21:54:53.442097
++ Revised: 	2026/12/25 14:19:32.469188
 -->
 
 # Contributing
@@ -33,7 +33,8 @@ Open an issue with:
 - A clear, descriptive title
 - Steps to reproduce
 - Expected vs. actual behavior
-- Environment details (OS, Python version, etc.)
+- Environment details (Android or Windows and its version, the app's version and build from **Profile**, and whether
+  it is a download, a Google Play copy or built from source)
 
 ---
 
@@ -63,12 +64,15 @@ item gets its full write-up when it is promoted to `TODO.md`.
 
 1. Fork the repository
 2. Branch from `main`
-3. Make your change
-4. Commit following the [Commit Style](#commit-style) below
-5. Open a pull request against `main`
-6. Describe why the change is needed, not just what it does
+3. Make your change, with its tests
+4. Run the checks: `bash scripts/ci.sh` (on Windows it also checks the Rust app; elsewhere `bash scripts/ci.sh python`,
+   and GitHub runs the Rust checks on the pull request)
+5. Commit following the [Commit Style](#commit-style) below
+6. Open a pull request against `main`
+7. Describe why the change is needed, not just what it does
 
-Keep one concern per pull request.
+Keep one concern per pull request. Release files are built and signed by the maintainer; a pull request never needs a
+signing key, and no key is ever in the repository or on a forge.
 
 ---
 

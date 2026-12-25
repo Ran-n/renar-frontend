@@ -1,0 +1,26 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/25 13:52:15.612358
+#+ Revised: 	2026/12/25 13:52:15.612358
+# ------------------------------------------------------------------------------
+
+[package]
+name = "renar-share"
+description = "The pictures Renar shares: a title, a season, an episode, a show's grades, a comment or a review"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+renar-model-theme.workspace = true
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+thiserror.workspace = true
+tiny-skia = { version = "0.11.4", default-features = false, features = ["std", "simd"] }
+tracing.workspace = true
+ttf-parser = { version = "0.25.1", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true

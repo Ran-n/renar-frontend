@@ -1,0 +1,26 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/25 13:29:08.424875
+#+ Revised: 	2026/12/25 13:29:08.424875
+# ------------------------------------------------------------------------------
+
+[package]
+name = "renar-sign"
+description = "Makes and checks the release signatures the in-app updater trusts."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+[dependencies]
+base64.workspace = true
+ed25519-dalek = "3.0.0"
+getrandom = "0.3.4"
+renar-platform-update.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[lints]
+workspace = true

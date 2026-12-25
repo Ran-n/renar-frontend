@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.623120
-+ Revised: 	2026/12/25 02:50:45.623120
++ Revised: 	2026/12/25 14:19:38.296289
 */
 
 //! Handing a theme to somebody else, as a code or a file.
@@ -9,8 +9,8 @@
 use dioxus::prelude::*;
 use renar_model_i18n::fill;
 use renar_model_theme::{Custom, Mode};
-use renar_platform_files::{File, share};
-use renar_ui_profile::aside;
+use renar_platform_files::File;
+use renar_ui_profile::save_file;
 use renar_ui_shared::{Dialog, Icon, Symbol, Toasts, copy, use_words};
 
 use super::fingerprint::{Fingerprint, symbol};
@@ -81,7 +81,7 @@ fn CopyCode(code: String) -> Element {
     }
 }
 
-/// Hands the file to the system's share sheet, which also saves it.
+/// Lets the reader choose where to save the file.
 #[component]
 fn Download(theme: Custom) -> Element {
     let words = use_words();
@@ -91,10 +91,8 @@ fn Download(theme: Custom) -> Element {
             bytes: file(&theme),
         };
         spawn(async move {
-            let done = aside(move || share(&file, "application/json")).await;
-            if !matches!(done, Some(Ok(()))) {
-                tracing::warn!(?done, "a theme's file couldn't be handed on");
-                consume_context::<Toasts>().complain(words.tr("Could not save the file"));
+            if let Err(problem) = save_file(file, "application/json", words).await {
+                consume_context::<Toasts>().complain(problem);
             }
         });
     };

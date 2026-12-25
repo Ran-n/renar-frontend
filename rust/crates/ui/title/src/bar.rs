@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.235919
-+ Revised: 	2026/12/25 02:50:46.235919
++ Revised: 	2026/12/25 14:19:38.566626
 */
 
 //! The bar on top: back, the title's name, and what can be done with it as a whole.
@@ -35,7 +35,7 @@ pub fn Bar() -> Element {
             IconButton { symbol: Symbol::Back, label: "Back", onclick: move |_| nav.back() }
             BarName { name: page.shown_name() }
             IconButton { symbol: Symbol::ListAdd, label: "Add to list", onclick: move |_| page.open(Ask::List) }
-            IconButton { symbol: Symbol::Share, label: "Share" }
+            IconButton { symbol: Symbol::Share, label: "Share", onclick: move |_| page.share() }
             if let Some(favourite) = favourite {
                 Favourite { favourite }
             }

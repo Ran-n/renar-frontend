@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/25 11:02:56.562666
++ Revised: 	2026/12/25 14:19:32.365042
 -->
 
 # Changelog
@@ -23,15 +23,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Rust test version keeps pictures on the device (up to 200 MB) and loads eight at a time
 - The Rust test version has the account screens: sign-in with a code from an authenticator or a recovery code, sign-up with the sign-up check, the confirmation email, the welcome tour, setting up an authenticator, changing the password, and deleting the account
 - The Rust test version has every other screen: Home, Library with its lists, Explore with the barcode scanner, Upcoming, the pages of films, series, episodes and books with ratings, comments and reviews, Stats with the diary and badges, the feed and people's profiles, notifications, and the profile with its settings, themes, import and export; sharing a picture isn't in yet, and the list of third-party licenses is written when the app is packaged (`rust/scripts/licenses.py`)
-- The Rust test version takes over the settings and home-made themes of the installed Android app once
+- The Rust test version shares pictures of a title, a season, an episode, a series' episode grades, and a comment or review, drawn as the app draws them today
+- The Rust test version updates itself: it finds a new version, checks who signed it before and after the download, and installs it when asked; on Windows it closes, runs the installer and opens again, and says so when the new version was not installed
+- Windows gets an installer in Galician, English, Spanish and Portuguese (`rust/packaging/windows/`), beside the portable zip
+- The Rust test version takes over the settings, the home-made themes and the session of the installed app once, on Android and Windows, so an update doesn't ask people to sign in again
+- The Rust test version picks and saves files, opens the share sheet, pastes a copied theme, remembers its window's size and place and shows the theme's icon on Windows
+- `renar-sign` is written in Rust too (`rust/crates/tools/sign`), with the same commands, keys and file format
+- `rust/packaging/` builds, checks, signs and publishes the Rust app's releases, and GitHub builds the Windows files of a tag and checks pull requests
 - The development guide says how the legal pages on renar.app are published
 - The design decisions say why a half-typed comment outlives a rebuilt title screen
 - `tests/integration/test_visual_readme.py` and `branding-tools/readme_screenshots.py` take the README's screenshots; the posters they need stay out of the repository
 
 ### Changed
 - The README's screenshots show Renar on a phone
+- The README, the contributing guide and the development guide describe the Rust app: how to install, run, build, sign and release it
+- `scripts/ci.sh` checks the Rust app too, on Windows, and takes `python` or `rust` to check only one side
+- The Rust test version asks the server once for what two parts of a screen need at the same moment
 
 ### Fixed
+- The Rust test version keeps the theme picked on the device on its sign-in screens, says when the server can't be reached or refuses at the start, refreshes open comments, reviews and lists after a change, and catches up when the live connection can't open
+- The Rust test version's Home shows the notice to confirm the email address, and its tabs all show Renar's mark as the way to Home
+- The Rust test version lets the reader choose where a download of their data or a theme goes on Android, instead of opening the share sheet
 - Android's bar at the bottom takes the page's colour while the app loads, instead of a black strip
 
 ### Removed

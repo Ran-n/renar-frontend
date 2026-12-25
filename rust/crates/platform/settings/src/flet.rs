@@ -1,17 +1,28 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.403666
-+ Revised: 	2026/12/24 23:38:05.403666
++ Revised: 	2026/12/25 14:19:34.810814
 */
 
-//! What the Flet app left on the device: Android updates it in place, so its files are still there.
+//! What the Flet app left on the device: Android updates it in place, so its files are still there. On Windows it
+//! kept them in a folder of its own, which still is the old program's (`desktop`).
+
+mod desktop;
+#[cfg(target_os = "android")]
+mod keystore;
+mod phone;
+#[cfg(windows)]
+mod secrets;
+mod xml;
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
+
+use xml::{attribute, plain};
 
 /// Its settings, next to the app's own files.
 const SETTINGS: &str = "../shared_prefs/FlutterSharedPreferences.xml";
@@ -22,8 +33,53 @@ const PREFIX: &str = "flutter.";
 /// The app's own keys all start like this; the rest are Flet's.
 const OURS: &str = "renar.";
 
+/// What it left, wherever this device has it.
+pub struct Old {
+    /// The app's own folder, the Android app's too.
+    phone: PathBuf,
+    /// The Windows app's folder; only the installed app looks there.
+    desktop: Option<desktop::Old>,
+}
+
+impl Old {
+    /// Only what lies beside `folder`, as on Android.
+    pub fn beside(folder: &Path) -> Self {
+        let (phone, desktop) = (folder.to_owned(), None);
+        Self { phone, desktop }
+    }
+
+    /// What lies beside `folder`, and on Windows the old program's own folder.
+    pub fn on_this_device(folder: &Path) -> Self {
+        let (phone, desktop) = (folder.to_owned(), desktop::Old::installed());
+        Self { phone, desktop }
+    }
+
+    /// Its settings, or `None` when it was never here.
+    pub fn settings(&self) -> Option<BTreeMap<String, Value>> {
+        settings(&self.phone).or_else(|| self.desktop.as_ref()?.settings())
+    }
+
+    /// Whether it left a phone's session, which it could have done without any settings.
+    pub fn has_session(&self) -> bool {
+        phone::has_session(&self.phone)
+    }
+
+    /// Its saved session goes to the app's own secret store.
+    pub fn hand_over_session(&self) {
+        phone::hand_over(&self.phone, &phone::ThisPhone);
+        if let Some(desktop) = &self.desktop {
+            desktop.hand_over_session();
+        }
+    }
+
+    /// Deletes what nothing reads any more. The Windows program's files stay: it can still be opened.
+    pub fn remove_leftovers(&self) {
+        remove_leftovers(&self.phone);
+    }
+}
+
 /// Its settings, or `None` when it was never here.
-pub fn settings(folder: &Path) -> Option<BTreeMap<String, Value>> {
+fn settings(folder: &Path) -> Option<BTreeMap<String, Value>> {
     let text = match fs::read_to_string(folder.join(SETTINGS)) {
         Ok(text) => text,
         Err(error) if error.kind() == ErrorKind::NotFound => return None,
@@ -38,7 +94,7 @@ pub fn settings(folder: &Path) -> Option<BTreeMap<String, Value>> {
 }
 
 /// Deletes what nothing reads any more.
-pub fn remove_leftovers(folder: &Path) {
+fn remove_leftovers(folder: &Path) {
     let program = folder.join(PROGRAM);
     if program.is_dir()
         && let Err(error) = fs::remove_dir_all(program)
@@ -71,47 +127,6 @@ fn entries(text: &str) -> BTreeMap<String, Value> {
             Some((key.to_owned(), value))
         })
         .collect()
-}
-
-fn attribute(tag: &str, name: &str) -> Option<String> {
-    let (_, rest) = tag.split_once(&format!(" {name}=\""))?;
-    let (value, _) = rest.split_once('"')?;
-    Some(plain(value))
-}
-
-/// `text` with its XML escapes undone.
-fn plain(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some((before, after)) = rest.split_once('&') {
-        out.push_str(before);
-        let Some((name, after)) = after.split_once(';') else {
-            out.push('&');
-            rest = after;
-            continue;
-        };
-        match name {
-            "lt" => out.push('<'),
-            "gt" => out.push('>'),
-            "quot" => out.push('"'),
-            "apos" => out.push('\''),
-            "amp" => out.push('&'),
-            code => out.extend(numbered(code)),
-        }
-        rest = after;
-    }
-    out.push_str(rest);
-    out
-}
-
-/// The letter of `#10` or `#xA`.
-fn numbered(code: &str) -> Option<char> {
-    let digits = code.strip_prefix('#')?;
-    let number = match digits.strip_prefix('x') {
-        Some(hex) => u32::from_str_radix(hex, 16),
-        None => digits.parse(),
-    };
-    char::from_u32(number.ok()?)
 }
 
 #[cfg(test)]

@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.543656
-+ Revised: 	2026/12/25 02:50:45.543656
++ Revised: 	2026/12/25 14:19:38.103011
 */
 
 //! Taking in a theme somebody else built, from its code or its file.
 
 use dioxus::prelude::*;
 use renar_model_theme::Custom;
+use renar_platform_files::{READS_CLIPBOARD, copied_text};
 use renar_platform_settings::Settings;
 use renar_ui_profile::pick_file;
 use renar_ui_shared::{Dialog, Icon, IconButton, Symbol, Toasts, use_words};
@@ -18,10 +19,6 @@ use crate::store::keep;
 
 /// Files without a type of their own are offered too: many apps don't know a `.json` file's.
 const KINDS: [&str; 3] = ["application/json", "text/plain", "application/octet-stream"];
-/// An Android page can't read the clipboard; the field's own menu pastes there.
-const CAN_PASTE: &str = "return !!(navigator.clipboard && navigator.clipboard.readText)";
-const PASTE: &str =
-    "try { return await navigator.clipboard.readText(); } catch (refused) { return ''; }";
 
 /// The code's field, what it holds, and the way to pick a file instead.
 #[component]
@@ -81,18 +78,18 @@ fn Code(code: Signal<String>) -> Element {
     let words = use_words();
     let mut code = code;
     let mut round = use_signal(|| 0_u32); // the field keeps its own text: a new one in its place holds what was pasted
-    let can_paste = use_resource(|| async {
-        document::eval(CAN_PASTE)
-            .join::<bool>()
-            .await
-            .unwrap_or(false)
-    });
     let paste = move |_: MouseEvent| {
         spawn(async move {
-            let text = document::eval(PASTE).join::<String>().await;
-            if let Some(text) = text.ok().filter(|text| !text.is_empty()) {
-                code.set(text);
-                round += 1;
+            match copied_text().await {
+                Ok(Some(text)) if !text.is_empty() => {
+                    code.set(text);
+                    round += 1;
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    tracing::warn!(%error, "the clipboard couldn't be read");
+                    consume_context::<Toasts>().complain(words.tr("Something went wrong"));
+                }
             }
         });
     };
@@ -104,7 +101,8 @@ fn Code(code: Signal<String>) -> Element {
                     spellcheck: "false", initial_value: code.peek().clone(), oninput: move |event| code.set(event.value()),
                 }
             }
-            if can_paste() == Some(true) {
+            // elsewhere the field's own menu pastes
+            if READS_CLIPBOARD {
                 IconButton { symbol: Symbol::Paste, label: "Paste from clipboard", onclick: paste }
             }
         }

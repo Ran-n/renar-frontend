@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:10.989073
-+ Revised: 	2026/12/25 02:50:49.296042
++ Revised: 	2026/12/25 14:19:33.203176
 */
 
 //! Opening the app on each platform. The stylesheet and the theme are in the page itself, so its first frame already
@@ -60,11 +60,57 @@ fn index(colours: &str) -> String {
 /// The colours of the screen the app will open with.
 #[cfg(any(feature = "desktop", feature = "mobile"))]
 fn first_colours(api: &Api, settings: &Settings) -> String {
-    if api.has_session() {
-        painted(&Theme::saved(settings))
-    } else {
+    if follows_the_system(api, settings) {
         painted_as_the_system()
+    } else {
+        painted(&Theme::saved(settings))
     }
+}
+
+/// Whether that screen has the system's look: signing in does, until a theme is picked on this device.
+#[cfg(any(feature = "desktop", feature = "mobile"))]
+fn follows_the_system(api: &Api, settings: &Settings) -> bool {
+    !api.has_session() && !Theme::is_picked(settings)
+}
+
+/// Right-clicking a text field opens `WebView2`'s own menu, with copy and paste in it. In a release build Dioxus keeps
+/// that menu from the whole page, by a listener this one is ahead of; everywhere else it stays away.
+#[cfg(all(feature = "desktop", not(feature = "mobile")))]
+const FIELD_MENU: &str = r#"
+const TYPED = ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"]
+    .reduce((fields, type) => `${fields}:not([type=${type}])`, "input");
+window.addEventListener("contextmenu", event => {
+    if (event.target instanceof Element && event.target.closest(`${TYPED}, textarea`))
+        event.stopImmediatePropagation();
+}, true);
+"#;
+
+/// The window and the page in it.
+#[cfg(all(feature = "desktop", not(feature = "mobile")))]
+fn desktop(api: &Api, settings: &Settings) -> dioxus::desktop::Config {
+    use dioxus::desktop::{Config, WindowBuilder};
+
+    let window = WindowBuilder::new()
+        .with_title("Renar")
+        .with_inner_size(crate::window::FIRST);
+    let icon = if follows_the_system(api, settings) {
+        None
+    } else {
+        Some(crate::icon::of(&Theme::saved(settings)))
+    };
+    let known = settings.clone();
+    Config::new()
+        .with_window(window)
+        .with_menu(None)
+        .with_custom_index(index(&first_colours(api, settings)))
+        .with_custom_head(format!("<script>{FIELD_MENU}</script>"))
+        .with_on_window(move |window, _| {
+            crate::window::restore(&window, &known);
+            crate::icon::show(
+                &window,
+                icon.unwrap_or_else(|| crate::icon::of_the_system(window.theme())),
+            );
+        })
 }
 
 /// Starts `app`, which finds the server and this device's settings in its context.
@@ -83,16 +129,8 @@ pub fn launch(app: fn() -> Element) {
     }
     #[cfg(all(feature = "desktop", not(feature = "mobile")))]
     {
-        use dioxus::desktop::{Config, LogicalSize, WindowBuilder};
-        let window = WindowBuilder::new()
-            .with_title("Renar")
-            .with_inner_size(LogicalSize::new(412.0, 892.0));
-        let config = Config::new()
-            .with_window(window)
-            .with_menu(None)
-            .with_custom_index(index(&first_colours(&api, &settings)));
         dioxus::LaunchBuilder::desktop()
-            .with_cfg(config)
+            .with_cfg(desktop(&api, &settings))
             .with_context(api)
             .with_context(settings)
             .launch(app);

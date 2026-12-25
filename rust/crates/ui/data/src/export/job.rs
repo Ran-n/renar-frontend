@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.857916
-+ Revised: 	2026/12/25 10:20:09.350033
++ Revised: 	2026/12/25 14:19:35.685842
 */
 
 //! Where the copy is, and what can be done about it.
@@ -11,9 +11,9 @@ use std::time::Duration;
 use dioxus::prelude::*;
 use renar_model_api::ExportStatus;
 use renar_platform_api::{Api, ApiError};
-use renar_platform_files::{File, share};
+use renar_platform_files::File;
 use renar_ui_auth::ended;
-use renar_ui_profile::aside;
+use renar_ui_profile::save_file;
 use renar_ui_shared::{Toasts, Words, use_words};
 
 use super::state::{Action, Shown, Stage, read};
@@ -123,7 +123,7 @@ impl Job {
         });
     }
 
-    /// Downloads the copy and hands it to the system's share sheet, which also saves it.
+    /// Downloads the copy and lets the reader choose where to save it.
     pub fn download(mut self) {
         if *self.downloading.peek() {
             return;
@@ -149,11 +149,6 @@ impl Job {
             name: copy.name,
             bytes: copy.bytes,
         };
-        let done = aside(move || share(&file, KIND)).await;
-        if matches!(done, Some(Ok(()))) {
-            return None;
-        }
-        tracing::warn!(?done, "the copy couldn't be handed on");
-        Some(self.words.tr("Could not save the file").to_owned())
+        save_file(file, KIND, self.words).await.err()
     }
 }

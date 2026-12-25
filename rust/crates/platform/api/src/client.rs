@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.000616
-+ Revised: 	2026/12/25 02:17:12.022308
++ Revised: 	2026/12/25 14:19:33.863544
 */
 
 //! The one client every request goes through: its session, its retries, and what the last writes were.
@@ -14,6 +14,7 @@ use reqwest::{Certificate, Client, Method, Request, StatusCode};
 use tokio::sync::Notify;
 
 use crate::call::{Answer, Bearer, Call};
+use crate::flights::Flights;
 use crate::session::{Memory, Writing};
 use crate::{ApiError, token};
 
@@ -35,6 +36,7 @@ struct Inner {
     base: RwLock<String>,
     http: OnceLock<Client>,
     memory: Memory,
+    flights: Flights,
     /// The reader came back to the app.
     returned: Notify,
     /// Whether the session outlives the app.
@@ -71,6 +73,7 @@ impl Api {
             base: RwLock::new(BASE.to_owned()),
             http: OnceLock::new(),
             memory: Memory::with_token(token::load()),
+            flights: Flights::default(),
             returned: Notify::new(),
             saved: true,
         }));
@@ -87,6 +90,7 @@ impl Api {
             base: RwLock::new(base.to_owned()),
             http: OnceLock::new(),
             memory: Memory::with_token(token.map(str::to_owned)),
+            flights: Flights::default(),
             returned: Notify::new(),
             saved: false,
         }))
@@ -158,6 +162,10 @@ impl Api {
         &self.0.memory
     }
 
+    pub(crate) fn flights(&self) -> &Flights {
+        &self.0.flights
+    }
+
     /// The address requests go to.
     #[must_use]
     pub fn address(&self) -> String {
@@ -165,15 +173,21 @@ impl Api {
         base.unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// Sends requests to the server at `address` from now on. `false`, and nothing changes, when it isn't https: only a
-    /// build made for a plain one may talk to another.
+    /// Whether this build may talk to the server at `address`: only one made for a plain-http server may use another.
+    #[must_use]
+    pub fn may_use(address: &str) -> bool {
+        let secure = address.trim().to_lowercase().starts_with("https://");
+        secure || !BASE.starts_with("https://")
+    }
+
+    /// Sends requests to the server at `address` from now on. `false`, and nothing changes, when this build
+    /// [may not use](Self::may_use) it.
     #[must_use]
     pub fn use_server(&self, address: &str) -> bool {
-        let address = address.trim().trim_end_matches('/');
-        let secure = address.to_lowercase().starts_with("https://");
-        if !secure && BASE.starts_with("https://") {
+        if !Self::may_use(address) {
             return false;
         }
+        let address = address.trim().trim_end_matches('/');
         let mut base = self.0.base.write().unwrap_or_else(PoisonError::into_inner);
         address.clone_into(&mut base);
         true
@@ -191,7 +205,7 @@ impl Api {
     }
 
     pub(crate) fn get(&self, path: &str) -> Call<'_> {
-        self.call(Method::GET, path)
+        self.call(Method::GET, path).reads()
     }
 
     /// Sends `request` and reads the whole answer. A session's request is sent again when its token was replaced

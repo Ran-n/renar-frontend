@@ -1,0 +1,101 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/25 14:19:26.813523
+#+ Revised: 	2026/12/25 14:19:26.813523
+# ------------------------------------------------------------------------------
+
+# A tag vX.Y.Z builds the Windows installer and portable zip and drafts the release "Renar X.Y.Z" with them,
+# their .b3 checksums, a build attestation and that version's CHANGELOG section as its text. Nothing is tested here: the tag's commit passed
+# scripts/ci.sh on the maintainer's PC, which is a Windows PC too. The release key and the Android upload key never
+# come here: the maintainer signs the drafted files, builds and signs the Android files, and publishes
+# (docs/development.md, "Releasing"). Every action is pinned to a commit (its tag beside it). The job that builds
+# can't write a release, and the one that writes it runs no code from the repository.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}  # each job names what it needs
+
+env:
+  DX: "0.7.10"      # dioxus-cli, at the dioxus crate's version
+  B3SUM: "1.8.9"    # pinned b3sum, the checksums' independent check
+  FILES: "4"        # the installer, the zip and their .b3; 6 with the copy for the Flet copies' updater (--old-updater-copy)
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write      # the build attestation
+      attestations: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      # the server the release talks to, compiled in; a repository variable, so a fork builds against its own
+      RENAR_BUILD_API_URL: ${{ vars.RENAR_BUILD_API_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.10.9"  # pinned: an unpinned uv asks the GitHub API, rate-limited on shared runners
+          python-version: "3.14"
+      - name: the packaging scripts' own packages (checksums)
+        run: uv venv && uv pip install "blake3>=1.0.11"
+      - name: the tag names the workspace version, and CHANGELOG.md has its section
+        run: uv run --no-project python rust/packaging/release_notes.py "$GITHUB_REF_NAME" notes.md
+      - name: the Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2
+        with:
+          workspaces: rust
+      - run: cargo install dioxus-cli --version "$DX" --locked
+      - run: cargo install b3sum --version "$B3SUM" --locked
+      - run: choco install innosetup --version 6.7.1 --no-progress -y  # pinned: the runner image has it already
+      - name: build the zip, then the installer around the same program (path-checked, checksummed; signed later, by hand)
+        run: |
+          uv run --no-project python rust/packaging/windows/portable.py --trial
+          uv run --no-project python rust/packaging/windows/build_installer.py --trial \
+            --exe rust/target/dx/renar-rust/release/windows/app/renar-rust.exe
+      - name: the checksums hold and the file count is right
+        run: |
+          cd rust/dist
+          b3sum --check *.b3
+          test "$(ls | wc -l)" -eq "$FILES" || { ls; echo "expected $FILES files"; exit 1; }
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4
+        with:
+          subject-path: |
+            rust/dist/*.zip
+            rust/dist/*.exe
+      - name: hand the files and the notes to the publishing job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release
+          path: |
+            rust/dist/*
+            notes.md
+          if-no-files-found: error
+          retention-days: 1
+
+  draft:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # the draft release and its files
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release
+      - name: draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test "$(ls rust/dist | wc -l)" -eq "$FILES" || { ls rust/dist; echo "expected $FILES files"; exit 1; }
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Renar ${GITHUB_REF_NAME#v}" --notes-file notes.md rust/dist/*

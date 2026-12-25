@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:42:17.434086
-+ Revised: 	2026/12/25 01:56:08.315373
++ Revised: 	2026/12/25 14:19:37.130620
 */
 
 //! The colours the screens are painted in.
@@ -38,6 +38,15 @@ impl Theme {
         let name = settings.get::<String>(NAME);
         let named = name.as_deref().and_then(BuiltIn::named);
         Self::BuiltIn(named.unwrap_or_else(BuiltIn::default_one))
+    }
+
+    /// Whether somebody picked a theme on this device. Until then the screens before signing in, and a new account's
+    /// welcome, follow the system.
+    #[must_use]
+    pub fn is_picked(settings: &Settings) -> bool {
+        [CUSTOM, NAME]
+            .iter()
+            .any(|key| settings.get::<String>(key).is_some())
     }
 
     /// Leaves this device with it.
@@ -85,7 +94,7 @@ pub fn painted(theme: &Theme) -> String {
     format!(":root {{ {} }}", theme.look().css())
 }
 
-/// The signed-out screens' colours: the default theme, light or dark as the system is.
+/// The signed-out screens' colours until a theme is picked: the default one, light or dark as the system is.
 #[must_use]
 pub fn painted_as_the_system() -> String {
     let [dark, light] = ["gruvbox", "gruvbox_light"]
@@ -121,6 +130,17 @@ mod tests {
         assert_eq!(Theme::saved(&settings), built_in("nord"));
         settings.set(NAME, &"gone");
         assert_eq!(Theme::saved(&settings), built_in("gruvbox"));
+    }
+
+    #[test]
+    fn a_theme_counts_as_picked_from_the_first_one_saved() {
+        let settings = Settings::default();
+        assert!(!Theme::is_picked(&settings), "the default is nobody's pick");
+        built_in("gruvbox").save(&settings);
+        assert!(Theme::is_picked(&settings), "not even when it is the same");
+        let custom = Settings::default();
+        custom.set(CUSTOM, &"{}");
+        assert!(Theme::is_picked(&custom));
     }
 
     #[test]

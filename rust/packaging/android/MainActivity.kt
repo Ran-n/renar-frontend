@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:54:42.368332
-+ Revised: 	2026/12/25 01:41:28.949950
++ Revised: 	2026/12/25 14:19:39.665997
 */
 
 // Renar's activity, copied over the one dx writes (activity.py) before Gradle runs.
@@ -11,13 +11,16 @@
 // configuration change in place, and an activity Android puts into a used process runs no app: it hands over to
 // ReopenActivity.kt.
 //
-// What the page can't do itself is asked from Rust: the document picker and the share sheet (crates/platform/files), the
-// barcode camera (crates/platform/scanner, ScanActivity.kt) and the secrets (crates/platform/vault, SecretVault.kt).
+// What the page can't do itself is asked from Rust: the document picker, "save as" (DocumentSaver.kt) and the
+// share sheet (crates/platform/files), the barcode camera (crates/platform/scanner, ScanActivity.kt), the secrets
+// (crates/platform/vault, SecretVault.kt), the Flet app's saved session (crates/platform/settings, OldSession.kt) and
+// the install of a verified update (crates/platform/update, UpdateInstaller.kt).
 // Whatever waits for the person answers later through `answer` (crates/platform/android/src/request.rs).
 package dev.dioxus.main
 
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
@@ -137,13 +140,17 @@ class MainActivity : WryActivity() {
         bars.isAppearanceLightNavigationBars = !dark
     }
 
-    /** Paints the bars in the theme's `colour` ("#rrggbb"), now and at every start; null follows the phone's mode. */
+    /**
+     * Paints the bars in the theme's `colour` ("#rrggbb"), now and at every start, and the next splash
+     * (SplashTheme.kt); null follows the phone's mode.
+     */
     @Keep
     fun setBars(colour: String?, light: Boolean) = runOnUiThread {
         getPreferences(MODE_PRIVATE).edit().apply {
             if (colour == null) clear() else putInt(BARS_COLOUR, Color.parseColor(colour)).putBoolean(BARS_LIGHT, light)
         }.apply()
         paintBars()
+        SplashTheme.follow(this, colour)
     }
 
     /** Asks the page, which answers at once: "exit" leaves the app, anything else stays. */
@@ -194,8 +201,16 @@ class MainActivity : WryActivity() {
     private var picking: Pair<Long, Int>? = null
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> picked(uri) }
 
-    /** Reads the picked file off the UI thread. */
+    /** Reads a picked file, and writes a saved one, off the UI thread. */
     private val reads = Executors.newSingleThreadExecutor()
+
+    private val saver = DocumentSaver(this, reads) { id, document, error -> answer(id, document, null, error) }
+
+    /** Lets the reader choose where a copy of the app's file at `path` goes, with `name` suggested. */
+    @Keep
+    fun saveFile(id: Long, path: String, name: String, mime: String) = runOnUiThread {
+        saver.save(id, path, name, mime)
+    }
 
     /** Opens the document picker for the comma-separated MIME types `mimes`, for a file of at most `limit` bytes. */
     @Keep
@@ -275,6 +290,13 @@ class MainActivity : WryActivity() {
         startActivity(Intent.createChooser(send, null))
     }
 
+    /** The text on the clipboard, or null when it holds none. */
+    @Keep
+    fun copiedText(): String? {
+        val clip = getSystemService(ClipboardManager::class.java).primaryClip ?: return null
+        return if (clip.itemCount > 0) clip.getItemAt(0).coerceToText(this)?.toString() else null
+    }
+
     private var scanning: Long? = null
     private val scanner = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val id = scanning
@@ -291,6 +313,20 @@ class MainActivity : WryActivity() {
         scanner.launch(Intent(this, ScanActivity::class.java).putExtra(ScanActivity.LOOK, look))
     }
 
+    /** Hands the verified update at `path` to Android: "started", "needs_permission" or "error:<why>". */
+    @Keep
+    fun installApk(path: String): String = UpdateInstaller(this).install(path)
+
+    /** The build number Android knows this copy by; 0 when it can't be read. */
+    @Keep
+    fun installedBuild(): Long = UpdateInstaller.installedBuild(this)
+
+    /** An install question asked for while the reader was in another app opens now. */
+    override fun onResume() {
+        super.onResume()
+        if (runsApp) UpdateInstaller.showWaiting(this)
+    }
+
     @Keep
     fun secretSave(name: String, value: String) = SecretVault(this).save(name, value)
 
@@ -299,6 +335,13 @@ class MainActivity : WryActivity() {
 
     @Keep
     fun secretForget(name: String) = SecretVault(this).forget(name)
+
+    /** The Flet app's session token, out of what its files held (crates/platform/settings/src/flet/phone.rs). */
+    @Keep
+    fun oldSessionOpen(wrappedKey: String, sealed: String): String = OldSession(this).open(wrappedKey, sealed)
+
+    @Keep
+    fun oldSessionForgetKeys() = OldSession(this).forgetKeys()
 
     private companion object {
         const val TAG = "renar"

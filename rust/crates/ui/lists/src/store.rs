@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.179724
-+ Revised: 	2026/12/25 10:20:09.823181
++ Revised: 	2026/12/25 14:19:36.154858
 */
 
 //! The reader's lists as the screen has loaded them.
@@ -9,6 +9,7 @@
 use dioxus::prelude::*;
 use renar_model_api::TitleList;
 use renar_platform_api::{Api, ApiError, Page};
+use renar_ui_shared::{Toasts, Words, refill};
 
 use crate::Tail;
 use crate::saving::{Saving, is_over, use_saving};
@@ -93,15 +94,28 @@ impl Lists {
                 Ok(page) => {
                     self.failed.set(false);
                     self.tail.set(Tail::after(&page));
-                    self.rows.set(Some(page.rows));
+                    refill(self.rows, page.rows);
                 }
                 Err(error) if is_over(&error) => {}
                 Err(error) => {
                     tracing::warn!(%error, "could not load the lists");
-                    self.failed.set(true);
+                    self.not_loaded();
                 }
             }
         });
+    }
+
+    /// The lists on screen stay, and a line says that they may be old.
+    fn not_loaded(mut self) {
+        if self.rows.peek().is_none() {
+            self.failed.set(true);
+            return;
+        }
+        if *self.tail.peek() == Tail::Loading {
+            self.tail.set(Tail::Failed);
+        }
+        let words = consume_context::<Words>();
+        consume_context::<Toasts>().complain(words.tr("Could not load lists"));
     }
 
     /// Starts again after a load failed.

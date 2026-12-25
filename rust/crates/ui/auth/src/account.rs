@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.588161
-+ Revised: 	2026/12/25 03:01:19.511977
++ Revised: 	2026/12/25 14:19:35.111442
 */
 
 //! What happens when an account comes, changes or goes, wherever that starts.
@@ -132,7 +132,7 @@ pub fn sign_out() {
     stamp::forget(&settings);
     kept::forget(&settings);
     consume_context::<Account>().set(None);
-    draft().set_name("");
+    draft().forget();
     consume_context::<Nav>().go(Screen::SignIn);
 }
 

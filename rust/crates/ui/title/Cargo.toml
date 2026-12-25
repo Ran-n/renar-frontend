@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:13.929889
-#+ Revised: 	2026/12/25 02:50:50.125808
+#+ Revised: 	2026/12/25 14:19:38.468644
 # ------------------------------------------------------------------------------
 
 [package]
@@ -23,6 +23,7 @@ renar-ui-book.workspace = true
 renar-ui-home.workspace = true
 renar-ui-lists.workspace = true
 renar-ui-profile.workspace = true
+renar-ui-share.workspace = true
 renar-ui-shared.workspace = true
 renar-ui-talk.workspace = true
 renar-ui-watch.workspace = true

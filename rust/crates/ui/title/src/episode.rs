@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.322251
-+ Revised: 	2026/12/25 10:20:10.764444
++ Revised: 	2026/12/25 14:19:38.657077
 */
 
 //! One episode's page: its picture, what the reader did with it, what it tells, its guests, and what others say.
@@ -64,6 +64,12 @@ fn Bar(spot: Spot) -> Element {
     let page = use_this_page();
     let label = use_label(spot);
     let name = format!("{} · {label}", page.shown_name());
+    let share = move |_: MouseEvent| {
+        // nothing to share until the episode is there
+        if let Answer::Came(episode) = found(&page, spot) {
+            page.share_episode(episode, label.clone());
+        }
+    };
     let has_series = page.reference().id.is_some();
     rsx! {
         header { class: "bar",
@@ -72,7 +78,7 @@ fn Bar(spot: Spot) -> Element {
                 onclick: move |_| nav.go(Screen::Title(Box::new(page.as_opening()))),
                 BarName { name }
             }
-            IconButton { symbol: Symbol::Share, label: "Share" }
+            IconButton { symbol: Symbol::Share, label: "Share", onclick: share }
         }
     }
 }

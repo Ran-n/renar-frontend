@@ -1,25 +1,32 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.786595
-+ Revised: 	2026/12/25 02:17:12.061227
++ Revised: 	2026/12/25 14:19:33.965764
 */
 
 //! The server's news: one open stream a session, which names what changed on any of the reader's devices.
+
+mod lines;
 
 use std::pin::pin;
 use std::time::{Duration, SystemTime};
 
 use futures_util::StreamExt;
 use futures_util::future::{Either, select};
-use reqwest::StatusCode;
 use reqwest::header::AUTHORIZATION;
+use reqwest::{Response, StatusCode};
 
 use crate::{Api, ApiError};
+use lines::Lines;
 
 /// The server says something at least every 25 seconds: a stream quiet for this long is dead (a phone that slept).
 const QUIET: Duration = Duration::from_mins(1);
 /// The same when the reader comes back to the app: a phone's sleep doesn't count for [`QUIET`].
 const QUIET_AT_RETURN: Duration = Duration::from_secs(30);
+/// A reader who comes back isn't kept waiting longer than this for a line that is slow to open.
+const PATIENCE: Duration = Duration::from_secs(4);
+/// Without a line for this long, what the screens under the open one show may be old.
+const OLD: Duration = Duration::from_mins(2);
 const FIRST_WAIT: Duration = Duration::from_secs(2);
 const LONGEST_WAIT: Duration = Duration::from_mins(1);
 
@@ -40,19 +47,8 @@ pub enum Event {
     Reconnected,
     /// The reader came back to the app, and the line held.
     Returned,
-}
-
-impl Event {
-    fn named(name: &str) -> Option<Self> {
-        Some(match name {
-            "library_changed" => Self::Library,
-            "settings_changed" => Self::Settings,
-            "comment_changed" => Self::Comments,
-            "notification_changed" => Self::Notifications,
-            "badge_earned" => Self::Badge,
-            _ => return None,
-        })
-    }
+    /// The reader came back to the app, and no line opens: anything may have changed meanwhile.
+    Unheard,
 }
 
 /// How a connection ended.
@@ -67,30 +63,13 @@ enum End {
     Dead,
 }
 
-/// Whether a connection follows one that was lost.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Again {
-    No,
-    Yes,
-}
-
-/// Cuts the lines out of a stream that arrives in pieces.
-#[derive(Default)]
-struct Lines(Vec<u8>);
-
-impl Lines {
-    /// The events `piece` completes. Other lines (heartbeats, empty data) are passed over.
-    fn events(&mut self, piece: &[u8]) -> Vec<Event> {
-        self.0.extend_from_slice(piece);
-        let Some(end) = self.0.iter().rposition(|&byte| byte == b'\n') else {
-            return Vec::new();
-        };
-        let whole: Vec<u8> = self.0.drain(..=end).collect();
-        String::from_utf8_lossy(&whole)
-            .lines()
-            .filter_map(|line| Event::named(line.strip_prefix("event:")?.trim()))
-            .collect()
-    }
+/// What a new connection has to make up for.
+#[derive(Clone, Copy, Default)]
+struct Owed {
+    /// One before it was lost, or never opened.
+    reconnected: bool,
+    /// The reader came back to the app, and wasn't answered yet.
+    returned: bool,
 }
 
 impl Api {
@@ -98,9 +77,12 @@ impl Api {
     /// it once a session; dropping it closes the stream.
     pub async fn listen(&self, mut heard: impl FnMut(Event)) {
         let session = self.memory().session().number;
-        let (mut wait, mut again) = (FIRST_WAIT, Again::No);
+        let (mut wait, mut owed) = (FIRST_WAIT, Owed::default());
+        self.memory().lost_line();
         while self.has_session() && self.memory().session().number == session {
-            match self.hear(&mut heard, again).await {
+            let end = self.hear(&mut heard, &mut owed).await;
+            owed.reconnected = true;
+            match end {
                 End::SignedOut => {
                     tracing::info!("the server's news refused this session");
                     return;
@@ -108,7 +90,7 @@ impl Api {
                 End::Closed => wait = FIRST_WAIT,
                 End::Failed => {}
                 End::Dead => {
-                    (wait, again) = (FIRST_WAIT, Again::Yes);
+                    (wait, owed.returned) = (FIRST_WAIT, true);
                     continue;
                 }
             }
@@ -116,27 +98,77 @@ impl Api {
                 seconds = wait.as_secs(),
                 "the server's news ended; connecting again"
             );
-            select(pin!(tokio::time::sleep(wait)), pin!(self.returned())).await;
+            let pause = pin!(tokio::time::sleep(wait));
+            if let Either::Right(_) = select(pause, pin!(self.returned())).await {
+                owed.returned = true;
+            }
             wait = (wait * 2).min(LONGEST_WAIT);
-            again = Again::Yes;
         }
     }
 
-    /// One connection, until it ends; `again` when it isn't the first.
-    async fn hear(&self, heard: &mut impl FnMut(Event), again: Again) -> End {
-        let stream = match self.stream().await {
-            Ok(stream) if stream.status() == StatusCode::UNAUTHORIZED => return End::SignedOut,
-            Ok(stream) if stream.status().is_success() => stream,
+    /// One connection, until it ends.
+    async fn hear(&self, heard: &mut impl FnMut(Event), owed: &mut Owed) -> End {
+        let stream = match self.open_line(heard, owed).await {
+            Ok(stream) => stream,
+            Err(end) => return end,
+        };
+        self.memory().opened_line();
+        owed.returned = false;
+        if owed.reconnected {
+            self.pass_on(Event::Reconnected, heard);
+        }
+        let end = self.follow_line(stream, heard).await;
+        self.memory().lost_line();
+        end
+    }
+
+    /// Opens a connection. A reader who came back, before or meanwhile, is answered without it when it is slow or fails.
+    async fn open_line(
+        &self,
+        heard: &mut impl FnMut(Event),
+        owed: &mut Owed,
+    ) -> Result<Response, End> {
+        let mut opening = pin!(self.stream());
+        let answer = loop {
+            match select(opening.as_mut(), pin!(self.nudge(*owed))).await {
+                Either::Left((answer, _)) => break answer,
+                Either::Right(_) if owed.returned => self.answer_return(heard, owed),
+                Either::Right(_) => owed.returned = true,
+            }
+        };
+        match answer {
+            Ok(stream) if stream.status() == StatusCode::UNAUTHORIZED => {
+                return Err(End::SignedOut);
+            }
+            Ok(stream) if stream.status().is_success() => return Ok(stream),
             Ok(refused) => {
                 let status = refused.status().as_u16();
                 tracing::warn!(status, "could not open the server's news");
-                return End::Failed;
             }
-            Err(_) => return End::Failed,
-        };
-        if again == Again::Yes {
-            heard(Event::Reconnected);
+            Err(error) => tracing::warn!(%error, "could not reach the server's news"),
         }
+        if owed.returned {
+            self.answer_return(heard, owed);
+        }
+        Err(End::Failed)
+    }
+
+    /// Ends when the reader comes back; for one who is back already, when they have waited enough.
+    async fn nudge(&self, owed: Owed) {
+        if owed.returned {
+            tokio::time::sleep(PATIENCE).await;
+        } else {
+            self.returned().await;
+        }
+    }
+
+    fn answer_return(&self, heard: &mut impl FnMut(Event), owed: &mut Owed) {
+        owed.returned = false;
+        self.pass_on(Event::Unheard, heard);
+    }
+
+    /// Hands on what an open connection brings, until it ends.
+    async fn follow_line(&self, stream: Response, heard: &mut impl FnMut(Event)) -> End {
         let (mut pieces, mut lines) = (stream.bytes_stream(), Lines::default());
         let mut last = SystemTime::now();
         loop {
@@ -144,7 +176,8 @@ impl Api {
             match select(piece, pin!(self.returned())).await {
                 Either::Left((Ok(Some(Ok(piece))), _)) => {
                     last = SystemTime::now();
-                    lines.events(&piece).into_iter().for_each(&mut *heard);
+                    let events = lines.events(&piece).into_iter();
+                    events.for_each(|event| self.pass_on(event, heard));
                 }
                 Either::Left(_) => return End::Closed,
                 Either::Right(_) if is_dead(last, SystemTime::now()) => return End::Dead,
@@ -153,7 +186,24 @@ impl Api {
         }
     }
 
-    async fn stream(&self) -> Result<reqwest::Response, ApiError> {
+    /// Whether the server's news haven't been heard for some minutes, so screens that were left may show old things.
+    #[must_use]
+    pub fn has_missed_news(&self) -> bool {
+        self.memory().without_line().is_some_and(|long| long > OLD)
+    }
+
+    /// Says that every screen is being brought up to date: the minutes without news count from now.
+    pub fn note_caught_up(&self) {
+        self.memory().caught_up();
+    }
+
+    /// Hands `event`, a change, to `heard`: what is asked for because of it must not come from before it.
+    fn pass_on(&self, event: Event, heard: &mut impl FnMut(Event)) {
+        self.memory().note_change();
+        heard(event);
+    }
+
+    async fn stream(&self) -> Result<Response, ApiError> {
         let token = self.memory().session().token.unwrap_or_default();
         let request = self
             .http()
@@ -177,7 +227,7 @@ fn is_dead(last: SystemTime, now: SystemTime) -> bool {
 mod tests {
     use std::time::{Duration, SystemTime};
 
-    use super::{Event, Lines, is_dead};
+    use super::is_dead;
 
     #[test]
     fn a_line_is_dead_after_missing_a_heartbeat_or_when_the_clock_went_back() {
@@ -185,18 +235,5 @@ mod tests {
         assert!(!is_dead(last, last + Duration::from_secs(26)));
         assert!(is_dead(last, last + Duration::from_secs(31)));
         assert!(is_dead(last, last - Duration::from_secs(1)));
-    }
-
-    #[test]
-    fn an_event_is_heard_once_however_the_stream_is_cut() {
-        let sent = b": heartbeat\n\nevent: library_changed\ndata: {}\n\nevent: new_kind\n\nevent: badge_earned\r\n\n";
-        for size in 1..=sent.len() {
-            let mut lines = Lines::default();
-            let heard: Vec<_> = sent
-                .chunks(size)
-                .flat_map(|piece| lines.events(piece))
-                .collect();
-            assert_eq!(heard, [Event::Library, Event::Badge], "in pieces of {size}");
-        }
     }
 }

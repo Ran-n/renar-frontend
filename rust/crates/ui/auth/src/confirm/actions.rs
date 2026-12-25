@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.898799
-+ Revised: 	2026/12/25 02:17:07.898799
++ Revised: 	2026/12/25 14:19:35.214113
 */
 
 //! What the confirmation screen does: enter a code, ask for another, sign in once the address is confirmed.
@@ -171,7 +171,7 @@ impl Flow {
                     .words
                     .tr("Your email is changed. Log in with the new one.");
                 consume_context::<Toasts>().say(news);
-                draft().set_name("");
+                draft().forget();
                 nav.back();
                 Ok(())
             }

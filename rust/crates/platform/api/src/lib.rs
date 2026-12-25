@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.080538
-+ Revised: 	2026/12/25 01:41:26.676599
++ Revised: 	2026/12/25 14:19:34.071276
 */
 
 //! The server: one pooled client, every request the app makes, its live events, and the saved session.
@@ -20,6 +20,7 @@ mod calls;
 mod client;
 mod error;
 mod events;
+mod flights;
 mod human;
 mod picture;
 mod session;

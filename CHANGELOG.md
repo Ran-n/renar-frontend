@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/25 01:41:24.747465
++ Revised: 	2026/12/25 02:17:12.900214
 -->
 
 # Changelog
@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Rust test version can make every request the app makes, and `rust/scripts/wire.py` writes their types from the server's own description, so a difference stops the build or a test
 - The Rust test version hears of changes made on another device at once, keeps the open place in a long Library through them, and catches up when it comes back from a lost connection or from sleep
 - The Rust test version keeps pictures on the device (up to 200 MB) and loads eight at a time
+- The Rust test version has the account screens: sign-in with a code from an authenticator or a recovery code, sign-up with the sign-up check, the confirmation email, the welcome tour, setting up an authenticator, changing the password, and deleting the account
 - The Rust test version takes over the settings and home-made themes of the installed Android app once
 - The development guide says how the legal pages on renar.app are published
 - The design decisions say why a half-typed comment outlives a rebuilt title screen

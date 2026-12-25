@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.382910
-+ Revised: 	2026/12/25 01:41:27.191383
++ Revised: 	2026/12/25 02:17:12.281678
 */
 
 //! The library: a shelf of posters, filtered by kind, status, favourites and a search.
@@ -27,9 +27,9 @@ pub fn LibraryScreen() -> Element {
     let favorites = library.filter.read().favorites;
     rsx! {
         header { class: "bar",
-            IconButton { symbol: Symbol::Home, label: "Home", onclick: move |_| nav.go(Screen::Missing("Home")) }
+            IconButton { symbol: Symbol::Home, label: "Home", onclick: move |_| nav.go(Screen::Home) }
             h1 { "Renar" }
-            IconButton { symbol: Symbol::Bell, label: "Notifications", onclick: move |_| nav.go(Screen::Missing("Notifications")) }
+            IconButton { symbol: Symbol::Bell, label: "Notifications", onclick: move |_| nav.go(Screen::Notifications) }
             if library.unread.read().is_positive() {
                 span { class: "badge", "{library.unread}" }
             }

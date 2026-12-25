@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:10.989073
-+ Revised: 	2026/12/25 01:41:25.254322
++ Revised: 	2026/12/25 02:17:11.937716
 */
 
 //! Opening the app on each platform. The stylesheet and the theme are in the page itself, so its first frame already
@@ -10,8 +10,9 @@
 use dioxus::prelude::*;
 use renar_platform_api::Api;
 use renar_platform_settings::Settings;
+use renar_ui_auth::SERVER;
 #[cfg(any(feature = "desktop", feature = "mobile"))]
-use renar_ui_shared::{STYLES, Theme, painted, painted_as_the_system};
+use renar_ui_shared::{Theme, painted, painted_as_the_system};
 
 #[cfg(any(feature = "desktop", feature = "mobile"))]
 const STAND_INS: &str = r#"
@@ -24,6 +25,7 @@ if (typeof WeakRef === "undefined")
 /// The page the app starts from, in its `colours`.
 #[cfg(any(feature = "desktop", feature = "mobile"))]
 fn index(colours: &str) -> String {
+    let styles = renar_ui_workspace::styles();
     format!(
         r#"<!DOCTYPE html>
 <html lang="en">
@@ -33,7 +35,7 @@ fn index(colours: &str) -> String {
         <!-- Dioxus needs FinalizationRegistry and WeakRef (Chrome 84); without them an older Android WebView draws
              nothing. These stand-ins only keep a removed node's listeners a while longer. -->
         <script>{STAND_INS}</script>
-        <style>{STYLES} {colours}</style>
+        <style>{styles} {colours}</style>
         <!-- CUSTOM HEAD -->
     </head>
     <body>
@@ -57,7 +59,8 @@ fn first_colours(api: &Api, settings: &Settings) -> String {
 
 /// Starts `app`, which finds the server and this device's settings in its context.
 pub fn launch(app: fn() -> Element) {
-    let (api, settings) = (Api::open(), Settings::open());
+    let settings = Settings::open();
+    let api = Api::open(settings.get::<String>(SERVER).as_deref());
     #[cfg(feature = "mobile")]
     {
         let config =

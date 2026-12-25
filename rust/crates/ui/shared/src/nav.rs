@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 01:41:24.468932
-+ Revised: 	2026/12/25 01:41:27.751231
++ Revised: 	2026/12/25 02:17:12.458312
 */
 
 //! Which screen is open and the ones kept under it. Screens ask to go somewhere; the workspace draws them.
@@ -10,21 +10,95 @@
 //! going back shows it at once instead of building thousands of posters again.
 
 use dioxus::prelude::*;
-use renar_model_api::Entry;
+use renar_model_api::{Entry, Kind};
+use renar_platform_api::Challenge;
+
+use crate::Confirming;
+
+/// A title to open: what the screen that opens it already knows, shown while the rest loads.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Opening {
+    /// What it is.
+    pub kind: Kind,
+    /// Its id in the catalog, when it has one.
+    pub title_id: Option<i64>,
+    /// Its name.
+    pub name: String,
+    /// Its poster's address.
+    pub poster: Option<String>,
+    /// The reader's own entry, when it is in their library.
+    pub entry: Option<Box<Entry>>,
+}
+
+impl From<Entry> for Opening {
+    fn from(entry: Entry) -> Self {
+        Self {
+            kind: entry.media_type,
+            title_id: entry.title_id,
+            name: entry.display_title.clone(),
+            poster: entry.poster_url.clone(),
+            entry: Some(Box::new(entry)),
+        }
+    }
+}
 
 /// A place in the app.
 #[derive(Debug, Clone, PartialEq)]
+#[expect(missing_docs, reason = "each name says which screen it is")]
 pub enum Screen {
     /// Waiting for the saved session's answer.
     Starting,
-    /// Signing in.
     SignIn,
-    /// The library.
+    SignUp,
+    ConfirmEmail(Box<Confirming>),
+    /// The authenticator's part of signing in.
+    Authenticator(Challenge),
+    Welcome,
+    Home,
     Library,
-    /// A tab that isn't ported yet, by its name.
-    Missing(&'static str),
-    /// A title's page, opened from the library entry it is about.
-    Title(Box<Entry>),
+    Explore,
+    Upcoming,
+    Stats,
+    Profile,
+    Title(Box<Opening>),
+    /// One episode of a series.
+    Episode {
+        title: Box<Opening>,
+        season: i32,
+        episode: i32,
+    },
+    Lists,
+    List(i64),
+    Social,
+    /// A reader's page, by username.
+    User(String),
+    Notifications,
+    Ranking,
+    StatsActivity,
+    StatsShows,
+    StatsRatings,
+    StatsGenres,
+    Diary,
+    EditProfile,
+    Security,
+    Premium,
+    HomeProgressStyle,
+    EpisodeLabelStyle,
+    AppearanceColors,
+    CustomThemes,
+    /// The builder, on a new theme or on the one with this id.
+    ThemeBuilder(Option<i64>),
+    Import,
+    Export,
+    About,
+    Legal,
+    License,
+    Licenses,
+    Blocked,
+    /// What one badge means, by its key.
+    Badge(String),
+    /// The card that celebrates new badges.
+    BadgeCard,
 }
 
 /// Where a screen sits.
@@ -41,21 +115,37 @@ enum Place {
 impl Screen {
     const fn place(&self) -> Place {
         match self {
-            Self::Library | Self::Missing(_) => Place::Tab,
-            Self::Title(_) => Place::Over,
-            Self::Starting | Self::SignIn => Place::Alone,
+            Self::Home
+            | Self::Library
+            | Self::Explore
+            | Self::Upcoming
+            | Self::Stats
+            | Self::Profile => Place::Tab,
+            Self::Starting | Self::SignIn | Self::Welcome => Place::Alone,
+            _ => Place::Over,
         }
     }
 
-    /// Tells the screen apart among the ones built.
-    fn key(&self, depth: usize) -> String {
+    /// The name on the bar of the tab it is, if it is one of the bar's.
+    #[must_use]
+    pub const fn tab(&self) -> Option<&'static str> {
         match self {
-            Self::Starting => "starting".into(),
-            Self::SignIn => "sign-in".into(),
-            Self::Library => "library".into(),
-            Self::Missing(name) => format!("tab-{name}"),
-            Self::Title(entry) => format!("{depth}-title-{}", entry.id),
+            Self::Library => Some("Library"),
+            Self::Explore => Some("Explore"),
+            Self::Upcoming => Some("Upcoming"),
+            Self::Stats => Some("Stats"),
+            Self::Profile => Some("Profile"),
+            _ => None,
         }
+    }
+
+    /// The tab with `name` on the bar.
+    #[must_use]
+    pub fn of_tab(name: &str) -> Self {
+        let tabs = [Self::Explore, Self::Upcoming, Self::Stats, Self::Profile];
+        let mut tabs = tabs.into_iter();
+        tabs.find(|tab| tab.tab() == Some(name))
+            .unwrap_or(Self::Library)
     }
 }
 
@@ -63,21 +153,26 @@ impl Screen {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Layer {
     /// Tells it apart from the others.
-    pub key: String,
+    pub key: u64,
     /// What it shows.
     pub screen: Screen,
     /// Whether it is the open one; the others are hidden.
     pub open: bool,
 }
 
+/// A screen with its own number, which nothing built before or after it has.
+type Built = (u64, Screen);
+
 /// The tabs opened so far, and the screens on top of the open one.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Trail {
     /// Never empty. A screen that stands alone is here by itself.
-    tabs: Vec<Screen>,
+    tabs: Vec<Built>,
     /// The open one of `tabs`.
     tab: usize,
-    over: Vec<Screen>,
+    over: Vec<Built>,
+    /// The next screen's number.
+    next: u64,
 }
 
 impl Trail {
@@ -85,29 +180,46 @@ impl Trail {
     #[must_use]
     pub fn new(open: Screen) -> Self {
         Self {
-            tabs: vec![open],
+            tabs: vec![(0, open)],
             tab: 0,
             over: Vec::new(),
+            next: 1,
         }
     }
 
     fn go(&mut self, screen: Screen) {
+        let alone = self.tabs[self.tab].1.place() == Place::Alone;
         match screen.place() {
-            Place::Over => self.over.push(screen),
-            Place::Alone => *self = Self::new(screen),
-            Place::Tab if self.tabs[self.tab].place() == Place::Alone => *self = Self::new(screen),
-            Place::Tab => {
+            Place::Over => {
+                let built = self.number(screen);
+                self.over.push(built);
+            }
+            Place::Tab if !alone => self.open_tab(screen),
+            Place::Alone | Place::Tab => {
                 self.over.clear();
-                self.tab = self
-                    .tabs
-                    .iter()
-                    .position(|tab| *tab == screen)
-                    .unwrap_or_else(|| {
-                        self.tabs.push(screen);
-                        self.tabs.len() - 1
-                    });
+                self.tab = 0;
+                self.tabs = vec![self.number(screen)];
             }
         }
+    }
+
+    fn open_tab(&mut self, screen: Screen) {
+        self.over.clear();
+        let built = self.tabs.iter().position(|(_, tab)| *tab == screen);
+        self.tab = built.unwrap_or_else(|| {
+            let built = self.number(screen);
+            self.tabs.push(built);
+            self.tabs.len() - 1
+        });
+    }
+
+    const fn number(&mut self, screen: Screen) -> Built {
+        self.next += 1;
+        (self.next - 1, screen)
+    }
+
+    fn open(&self) -> &Screen {
+        &self.tabs[self.tab].1
     }
 
     fn back(&mut self) {
@@ -116,12 +228,12 @@ impl Trail {
 
     fn layers(&self) -> Vec<Layer> {
         let tabs = self.tabs.iter().enumerate();
-        let tabs = tabs.map(|(at, screen)| (0, screen, at == self.tab && self.over.is_empty()));
+        let tabs = tabs.map(|(at, built)| (built, at == self.tab && self.over.is_empty()));
         let over = self.over.iter().enumerate();
-        let over = over.map(|(at, screen)| (at + 1, screen, at + 1 == self.over.len()));
+        let over = over.map(|(at, built)| (built, at + 1 == self.over.len()));
         tabs.chain(over)
-            .map(|(depth, screen, open)| Layer {
-                key: screen.key(depth),
+            .map(|((number, screen), open)| Layer {
+                key: *number,
                 screen: screen.clone(),
                 open,
             })
@@ -145,6 +257,13 @@ impl Nav {
         self.0.write().go(screen);
     }
 
+    /// Opens `screen` in place of the open one, so back doesn't return to it. One of the tabs stays where it is.
+    pub fn replace(mut self, screen: Screen) {
+        let mut trail = self.0.write();
+        trail.back();
+        trail.go(screen);
+    }
+
     /// Returns to the screen under the open one; with none under it, nothing happens.
     pub fn back(mut self) {
         self.0.write().back();
@@ -160,7 +279,14 @@ impl Nav {
     #[must_use]
     pub fn is_signed_out(self) -> bool {
         let trail = self.0.read();
-        trail.tabs[trail.tab] == Screen::SignIn
+        *trail.open() == Screen::SignIn
+    }
+
+    /// Whether the open screen has the system's look: nobody is signed in, or the account is new and picked no theme.
+    #[must_use]
+    pub fn follows_the_system(self) -> bool {
+        let trail = self.0.read();
+        matches!(trail.open(), Screen::SignIn | Screen::Welcome)
     }
 
     /// Every screen that is built, the lowest first; the caller is redrawn when they change.
@@ -172,20 +298,20 @@ impl Nav {
 
 #[cfg(test)]
 mod tests {
-    use renar_model_api::Entry;
+    use renar_model_api::Kind;
 
-    use super::{Screen, Trail};
+    use super::{Opening, Screen, Trail};
 
-    const STATS: Screen = Screen::Missing("Stats");
+    const STATS: Screen = Screen::Stats;
 
     fn title(id: i64) -> Screen {
-        let entry: Entry = serde_json::from_value(serde_json::json!({
-            "id": id, "title_id": id, "media_type": "film", "title": "Winter Meridian",
-            "display_title": "Winter Meridian", "status": "watching", "episodes_watched": 0, "is_favorite": false,
-            "created_at": "2026-12-24T20:00:00Z", "updated_at": "2026-12-24T20:00:00Z"
+        Screen::Title(Box::new(Opening {
+            kind: Kind::Film,
+            title_id: Some(id),
+            name: "Winter Meridian".into(),
+            poster: None,
+            entry: None,
         }))
-        .expect("a library entry");
-        Screen::Title(Box::new(entry))
     }
 
     fn after(screens: impl IntoIterator<Item = Screen>) -> Trail {
@@ -214,7 +340,11 @@ mod tests {
         assert_eq!(drawn(&trail), (title(1), vec![Screen::Library, title(1)]));
         trail.back();
         trail.back();
-        assert_eq!(trail, Trail::new(Screen::Library), "nothing under a tab");
+        assert_eq!(
+            drawn(&trail),
+            (Screen::Library, vec![Screen::Library]),
+            "nothing under a tab"
+        );
     }
 
     #[test]
@@ -231,14 +361,20 @@ mod tests {
     #[test]
     fn signing_out_and_in_keeps_nothing() {
         let mut trail = after([STATS, title(1), Screen::SignIn]);
-        assert_eq!(trail, Trail::new(Screen::SignIn));
+        assert_eq!(drawn(&trail), (Screen::SignIn, vec![Screen::SignIn]));
         trail.go(Screen::Library);
-        assert_eq!(trail, Trail::new(Screen::Library));
+        assert_eq!(drawn(&trail), (Screen::Library, vec![Screen::Library]));
     }
 
     #[test]
-    fn the_same_title_twice_has_two_keys() {
-        let layers = after([title(1), title(1)]).layers();
-        assert_ne!(layers[1].key, layers[2].key);
+    fn no_screen_is_taken_for_another_one_built_in_its_place() {
+        let mut trail = after([title(1), title(1)]);
+        let before = trail.layers();
+        assert_ne!(before[1].key, before[2].key);
+        trail.back();
+        trail.go(title(2));
+        let after = trail.layers();
+        assert_eq!(after[1].key, before[1].key);
+        assert_ne!(after[2].key, before[2].key);
     }
 }

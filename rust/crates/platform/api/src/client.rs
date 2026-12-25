@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.000616
-+ Revised: 	2026/12/25 01:41:26.363282
++ Revised: 	2026/12/25 02:17:12.022308
 */
 
 //! The one client every request goes through: its session, its retries, and what the last writes were.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 use std::time::Duration;
 
 use reqwest::header::{AUTHORIZATION, HeaderValue};
@@ -32,7 +32,7 @@ const CLOCK: &str = "x-utc-offset";
 pub struct Api(Arc<Inner>);
 
 struct Inner {
-    base: String,
+    base: RwLock<String>,
     http: OnceLock<Client>,
     memory: Memory,
     /// The reader came back to the app.
@@ -63,23 +63,28 @@ fn clock() -> Option<i32> {
 }
 
 impl Api {
-    /// The server with the saved session, if any. Makes no request.
+    /// The server with the saved session, if any. `server` is another address to use, where [`Self::use_server`] would
+    /// take it. Makes no request.
     #[must_use]
-    pub fn open() -> Self {
-        Self(Arc::new(Inner {
-            base: BASE.to_owned(),
+    pub fn open(server: Option<&str>) -> Self {
+        let api = Self(Arc::new(Inner {
+            base: RwLock::new(BASE.to_owned()),
             http: OnceLock::new(),
             memory: Memory::with_token(token::load()),
             returned: Notify::new(),
             saved: true,
-        }))
+        }));
+        if server.is_some_and(|server| !api.use_server(server)) {
+            tracing::warn!("the saved server's address isn't https, so it isn't used");
+        }
+        api
     }
 
     /// A server at `base` with a session that is never saved: for tests.
     #[must_use]
     pub fn at(base: &str, token: Option<&str>) -> Self {
         Self(Arc::new(Inner {
-            base: base.to_owned(),
+            base: RwLock::new(base.to_owned()),
             http: OnceLock::new(),
             memory: Memory::with_token(token.map(str::to_owned)),
             returned: Notify::new(),
@@ -153,18 +158,35 @@ impl Api {
         &self.0.memory
     }
 
-    pub(crate) fn base(&self) -> &str {
-        &self.0.base
+    /// The address requests go to.
+    #[must_use]
+    pub fn address(&self) -> String {
+        let base = self.0.base.read();
+        base.unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// Sends requests to the server at `address` from now on. `false`, and nothing changes, when it isn't https: only a
+    /// build made for a plain one may talk to another.
+    #[must_use]
+    pub fn use_server(&self, address: &str) -> bool {
+        let address = address.trim().trim_end_matches('/');
+        let secure = address.to_lowercase().starts_with("https://");
+        if !secure && BASE.starts_with("https://") {
+            return false;
+        }
+        let mut base = self.0.base.write().unwrap_or_else(PoisonError::into_inner);
+        address.clone_into(&mut base);
+        true
     }
 
     pub(crate) fn http(&self) -> &Client {
-        self.0.http.get_or_init(|| new_client(&self.0.base))
+        self.0.http.get_or_init(|| new_client(&self.address()))
     }
 
     pub(crate) fn call(&self, method: Method, path: &str) -> Call<'_> {
         let request = self
             .http()
-            .request(method, format!("{}{path}", self.0.base));
+            .request(method, format!("{}{path}", self.address()));
         Call::new(self, request)
     }
 

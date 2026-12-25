@@ -1,85 +1,37 @@
-/*
-+ Authors: 	Ran# <ran.hash@proton.me>
-+ Created: 	2026/12/24 09:41:13.218026
-+ Revised: 	2026/12/25 01:41:26.909838
-*/
+//! Signing up, signing in and what comes with it: confirming the address, the authenticator, and the welcome tour.
 
-//! Signing in with a username and password, and the check signing up needs.
-
+mod account;
+mod authenticator;
+mod confirm;
+mod consent;
+mod draft;
+mod frame;
 mod human;
+mod kept;
+mod qr;
+mod recovery;
+mod reminder;
+mod saved;
+mod set_up;
+mod sign_in;
+mod sign_up;
+mod typed;
+mod username;
+mod welcome;
 
-use dioxus::prelude::*;
+pub use account::{ended, first_screen, go_in, refresh, remember, sign_out};
+pub use authenticator::AuthenticatorScreen;
+pub use confirm::ConfirmEmailScreen;
+pub use frame::SERVER;
 pub use human::HumanField;
-use renar_platform_api::{Api, Credentials};
-use renar_ui_shared::{Icon, IconButton, MARK, Nav, Screen, Symbol, use_words};
+pub use kept::{load as kept_account, opening_screen};
+pub use recovery::RecoveryCodes;
+pub use reminder::{ConfirmReminder, confirming};
+pub use saved::{code_sent, remember_saved, type_again};
+pub use set_up::SetUp;
+pub use sign_in::SignInScreen;
+pub use sign_up::SignUpScreen;
+pub use welcome::{WelcomeScreen, landing};
 
-/// The sign-in screen; a success opens the library.
-#[component]
-pub fn SignInScreen() -> Element {
-    let api = use_context::<Api>();
-    let nav = use_context::<Nav>();
-    let words = use_words();
-    let mut username = use_signal(String::new);
-    let mut password = use_signal(String::new);
-    let mut shown = use_signal(|| false);
-    let mut busy = use_signal(|| false);
-    let mut problem = use_signal(String::new);
-
-    let submit = move |event: FormEvent| {
-        event.prevent_default();
-        if busy() {
-            return;
-        }
-        if username.read().trim().is_empty() || password.read().is_empty() {
-            problem.set(words.tr("Fill in both fields").to_owned());
-            return;
-        }
-        busy.set(true);
-        problem.set(String::new());
-        let api = api.clone();
-        spawn(async move {
-            let (username, password) = (username.peek().clone(), password.peek().clone());
-            let who = Credentials {
-                username: username.trim(),
-                password: &password,
-            };
-            let answer = api.sign_in(who).await;
-            busy.set(false);
-            match answer {
-                Ok(()) => nav.go(Screen::Library),
-                Err(error) => problem.set(words.error(&error)),
-            }
-        });
-    };
-
-    rsx! {
-        main { class: "screen signed-out",
-            form { class: "form", onsubmit: submit,
-                div { dangerous_inner_html: MARK }
-                h1 { "Renar" }
-                p { {words.tr("Your films, shows & books in one place")} }
-                // The fields keep their own text: writing it back from here loses letters when typing is fast.
-                label { class: "field",
-                    span { {words.tr("Username or email")} }
-                    input {
-                        name: "username", autocomplete: "username", autocapitalize: "none", disabled: busy(),
-                        initial_value: "", oninput: move |event| username.set(event.value()),
-                    }
-                }
-                label { class: "field",
-                    span { {words.tr("Password")} }
-                    input {
-                        name: "password", autocomplete: "current-password", disabled: busy(),
-                        r#type: if shown() { "text" } else { "password" },
-                        initial_value: "", oninput: move |event| password.set(event.value()),
-                    }
-                    IconButton { symbol: Symbol::Eye, label: "Show password", onclick: move |_| shown.toggle() }
-                }
-                p { class: "problem", role: "alert", {problem} }
-                button { class: "primary", r#type: "submit", aria_label: words.tr("Log in"), disabled: busy(),
-                    Icon { symbol: Symbol::SignIn }
-                }
-            }
-        }
-    }
-}
+/// These screens' own rules, on top of the shared ones.
+pub const STYLES: &str = include_str!("styles.css");

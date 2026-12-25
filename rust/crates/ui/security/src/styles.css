@@ -1,0 +1,27 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:17:10.756308
++ Revised: 	2026/12/25 02:17:10.756308
+*/
+
+/* the security screen, and what the profile shows of an account being deleted; everything runs on Chrome 83 */
+.security-page { display: flex; flex-direction: column; align-items: center; padding-top: 16px; }
+.security-page > * + * { margin-top: 12px; }
+.security-page > .loading { flex: none; padding: 24px 0; }
+.security-page h2 { margin-bottom: 0; font-weight: 600; }
+.security-page > h2:first-child { margin-top: 0; }
+.security-page p { max-width: 480px; margin-bottom: 0; text-align: center; }
+.security-filled, .security-outlined { min-height: 40px; padding: 8px 24px; border-radius: 20px; display: flex;
+  align-items: center; justify-content: center; font-weight: 500; }
+.security-filled { background: var(--primary); color: var(--on-primary); }
+.security-filled:disabled { opacity: .5; }
+.security-outlined { border: 1px solid var(--outline); color: var(--text-primary); }
+.security-filled .icon, .security-outlined .icon { margin-right: 8px; }
+.security-ask { width: 100%; max-width: 320px; }
+.security-choices { display: flex; align-items: center; justify-content: center; }
+.security-choices > * + * { margin-left: 12px; }
+.security-danger { color: var(--text-error); }
+.security-pending .card { display: flex; align-items: center; }
+.security-pending-text { flex: 1; min-width: 0; }
+.security-pending-text strong { display: block; font-size: 13px; }
+.security-pending-text small { display: block; margin-top: 2px; font-size: 12px; color: var(--on-surface-variant); }

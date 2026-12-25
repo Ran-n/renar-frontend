@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.342009
-+ Revised: 	2026/12/25 00:06:39.342009
++ Revised: 	2026/12/25 02:17:11.988216
 */
 
 //! What comes in and out as a file: imports, the reader's data, and the app's own updates.
@@ -83,7 +83,7 @@ impl Api {
     /// Where a release's file is.
     #[must_use]
     pub fn release_address(&self, release: &AppRelease) -> String {
-        format!("{}{}", self.base(), release.download_url)
+        format!("{}{}", self.address(), release.download_url)
     }
 }
 

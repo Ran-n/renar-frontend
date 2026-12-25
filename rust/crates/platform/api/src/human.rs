@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:56:32.678273
-+ Revised: 	2026/12/25 01:41:26.581555
++ Revised: 	2026/12/25 02:17:12.102250
 */
 
 //! The "are you a person" check of signing up: a page of the server's, shown in a frame, that tells the server when it is
@@ -10,7 +10,6 @@
 use reqwest::Method;
 use serde::Deserialize;
 
-use crate::client::BASE;
 use crate::{Api, ApiError};
 
 /// Which look the check's page takes.
@@ -34,15 +33,15 @@ struct Solved {
 }
 
 impl HumanCheck {
-    /// The page to show in a frame.
+    /// The page of `server` to show in a frame.
     #[must_use]
-    pub fn page(&self, look: Look) -> String {
+    pub fn page(&self, server: &str, look: Look) -> String {
         let theme = match look {
             Look::Light => "light",
             Look::Dark => "dark",
         };
         format!(
-            "{BASE}/auth/turnstile-widget/{}?theme={theme}",
+            "{server}/auth/turnstile-widget/{}?theme={theme}",
             self.session_id
         )
     }
@@ -75,9 +74,13 @@ mod tests {
         };
         assert!(
             check
-                .page(Look::Dark)
+                .page("https://example.org", Look::Dark)
                 .ends_with("/auth/turnstile-widget/abc?theme=dark")
         );
-        assert!(check.page(Look::Light).ends_with("?theme=light"));
+        assert!(
+            check
+                .page("https://example.org", Look::Light)
+                .ends_with("?theme=light")
+        );
     }
 }

@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:10.234474
-#+ Revised: 	2026/12/25 01:41:24.876588
+#+ Revised: 	2026/12/25 02:17:11.861272
 # ------------------------------------------------------------------------------
 
 # Renar's app in Rust, being ported from the Flet one in src/ (BACKLOG B69).
@@ -31,6 +31,7 @@ renar-platform-vault = { path = "crates/platform/vault" }
 renar-ui-shared = { path = "crates/ui/shared" }
 renar-ui-auth = { path = "crates/ui/auth" }
 renar-ui-library = { path = "crates/ui/library" }
+renar-ui-security = { path = "crates/ui/security" }
 renar-ui-title = { path = "crates/ui/title" }
 renar-ui-workspace = { path = "crates/ui/workspace" }
 dioxus = "=0.7.10"

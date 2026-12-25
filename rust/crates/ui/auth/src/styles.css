@@ -1,0 +1,79 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:17:09.362485
++ Revised: 	2026/12/25 02:17:09.362485
+*/
+
+/* the authenticator's screens and the reminder; everything runs on Chrome 83 */
+.auth-long { overflow-y: auto; }
+.auth-long .form { padding: 16px 0; }
+.auth-mark .mark { width: 72px; height: 72px; }
+.signed-out .auth-title { font-size: 24px; text-align: center; }
+.signed-out .auth-title + p { text-align: center; margin-bottom: 8px; }
+.auth-steps { width: 100%; max-width: 320px; display: flex; flex-direction: column; align-items: center; }
+.auth-steps h2 { font-size: 20px; font-weight: 600; margin: 0 0 12px; }
+.auth-steps p { text-align: center; margin: 0 0 12px; }
+.auth-again { width: 100%; }
+.auth-filled { min-height: 40px; padding: 8px 24px; margin-bottom: 12px; border-radius: 20px; background: var(--primary);
+  color: var(--on-primary); font-weight: 500; }
+.auth-filled.wide { width: 100%; }
+.auth-filled:disabled { opacity: .5; }
+.auth-qr { padding: 8px; border-radius: 8px; background: #fff; }
+.auth-qr svg { display: block; }
+/* a key is 39 letters and spaces: it wraps, so the button beside it stays on a narrow screen */
+.auth-key { width: 100%; margin-top: 12px; display: flex; align-items: center; }
+.auth-key code { flex: 1; min-width: 0; text-align: center; }
+.auth-key code, .auth-codes code { font-family: monospace; -webkit-user-select: text; user-select: text; }
+.auth-codes { padding: 12px 20px; border-radius: 10px; background: var(--surface-container-highest); }
+.auth-codes code { display: block; text-align: center; font-size: 16px; line-height: 1.6; }
+.auth-copy { display: flex; align-items: center; margin: 12px 0; }
+.auth-copy .icon { margin-right: 8px; }
+
+.auth-reminder { flex: none; margin-top: 10px; animation: auth-come .18s ease-out; }
+.auth-reminder .card { display: flex; align-items: center; }
+.auth-reminder.leaving { opacity: 0; transition: opacity .18s ease-out; }
+@keyframes auth-come { from { opacity: 0; } }
+.auth-reminder-open { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; text-align: left; }
+.auth-reminder-open span:first-child { flex: 1; min-width: 0; font-size: 13px; }
+.auth-reminder-go { width: 26px; height: 26px; margin: 0 4px 0 8px; flex: none; display: grid; place-items: center;
+  position: relative; color: var(--secondary); }
+.auth-reminder-go::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  border-radius: 50%; background: currentColor; opacity: .12; }
+.auth-reminder .icon-button { color: var(--on-surface-variant); }
+
+/* the tour: the copied bars, the dark over them, the words over both. The bars are 140px high so that the light fits */
+.auth-tour { position: relative; height: 100%; overflow: hidden; background: var(--page); color: var(--on-surface); }
+.auth-tour-top, .auth-tour-tabs { position: absolute; left: 0; width: 100%; height: 140px; display: flex;
+  align-items: center; background: var(--surface-container-high); }
+.auth-tour-top { top: 0; font-size: 18px; }
+.auth-tour-top button { width: 48px; height: 48px; margin: 0 12px 0 8px; border-radius: 50%; display: grid;
+  place-items: center; }
+.auth-tour-top .mark { width: 28px; height: 28px; }
+.auth-tour-tabs { bottom: 0; }
+.auth-tour-tabs button { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; font-size: 11px; }
+.auth-tour-tabs .on { font-weight: 700; }
+.auth-tour-pill { width: 44px; height: 30px; margin-bottom: 3px; border-radius: 15px; display: grid;
+  place-items: center; color: var(--on-surface-variant); }
+.auth-tour-tabs .on .auth-tour-pill { background: var(--primary-container); color: var(--on-primary-container); }
+.auth-tour-dark { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+.auth-tour-words { position: absolute; top: 140px; bottom: 140px; left: 0; width: 100%; padding: 16px 24px;
+  display: flex; flex-direction: column; overflow-y: auto; }
+.auth-tour-text { margin: auto; max-width: 480px; text-align: center; }
+.auth-tour-text h1 { font-size: 24px; font-weight: 700; line-height: 1.25; margin: 16px 0 8px; }
+.auth-tour-text p { margin: 0 0 10px; }
+.auth-tour-text .auth-tour-hint { font-size: 12px; margin-bottom: 24px; }
+.auth-tour-mark .mark { width: 96px; height: 96px; margin: 0 auto; }
+.auth-tour-dots { display: flex; justify-content: center; }
+.auth-tour-dots i { width: 8px; height: 8px; margin: 0 4px; border-radius: 50%; background: var(--on-surface-variant); }
+.auth-tour-dots .on { background: var(--on-surface); }
+.auth-tour-choices { flex: none; margin-top: 16px; display: flex; align-items: center; }
+.auth-tour-choices button { min-height: 40px; border-radius: 20px; font-weight: 500; }
+.auth-tour-choices button:disabled { opacity: .5; }
+.auth-tour-plain { padding: 8px 12px; }
+.auth-tour-choices .auth-tour-next { min-width: 88px; margin-left: auto; padding: 8px 24px; display: grid;
+  place-items: center; background: var(--primary-container); color: var(--on-primary-container); }
+.auth-tour-wait .mark { width: 20px; height: 20px; animation: pulse 1.2s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-reminder, .auth-tour-wait .mark { animation: none; }
+}

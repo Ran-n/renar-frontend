@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.786595
-+ Revised: 	2026/12/24 23:38:05.786595
++ Revised: 	2026/12/25 02:17:12.061227
 */
 
 //! The server's news: one open stream a session, which names what changed on any of the reader's devices.
@@ -157,7 +157,7 @@ impl Api {
         let token = self.memory().session().token.unwrap_or_default();
         let request = self
             .http()
-            .get(format!("{}/events", self.base()))
+            .get(format!("{}/events", self.address()))
             .header(AUTHORIZATION, format!("Bearer {token}"))
             .timeout(Duration::MAX);
         let opening = tokio::time::timeout(QUIET, request.send()).await;

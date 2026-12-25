@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:14.364268
-+ Revised: 	2026/12/25 01:41:28.546997
++ Revised: 	2026/12/25 02:17:12.567468
 */
 
 //! A title's page: its banner and facts, its cast, its episodes and what readers say.
@@ -15,15 +15,24 @@ mod header;
 use dioxus::prelude::*;
 use renar_model_api::{Entry, Person};
 use renar_platform_api::{Api, TitleRef};
-use renar_ui_shared::{IconButton, Nav, Picture, Symbol, use_words};
+use renar_ui_shared::{IconButton, Nav, Opening, Picture, Symbol, use_words};
 
 use activity::Comments;
 use episodes::Episodes;
 use header::{Banner, Facts};
 
-/// The page of the title `entry` is about.
+/// The page of the title `opening` is about.
 #[component]
-pub fn TitleScreen(entry: Entry) -> Element {
+pub fn TitleScreen(opening: Opening) -> Element {
+    rsx! {
+        if let Some(entry) = opening.entry {
+            OwnTitle { entry: *entry }
+        }
+    }
+}
+
+#[component]
+fn OwnTitle(entry: Entry) -> Element {
     let nav = use_context::<Nav>();
     let api = use_context::<Api>();
     let id = entry.id;

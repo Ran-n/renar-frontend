@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:56:32.713683
-+ Revised: 	2026/12/25 01:41:26.843946
++ Revised: 	2026/12/25 02:17:12.202125
 */
 
 //! The "are you a person" check, in a frame like the fields around it.
@@ -29,6 +29,7 @@ enum State {
 pub fn HumanField(look: Look, onsolved: EventHandler<String>) -> Element {
     let api = use_context::<Api>();
     let words = use_words();
+    let server = api.address();
     let mut state = use_signal(|| State::Starting);
     let mut run = use_future(move || {
         let api = api.clone();
@@ -55,14 +56,14 @@ pub fn HumanField(look: Look, onsolved: EventHandler<String>) -> Element {
     let (check, line) = match state() {
         State::Starting => (None, "Verifying you're human…"),
         State::Open(check) => (Some(check), "Verifying you're human…"),
-        State::Solved(check) => (Some(check), "Verified: you're human"),
+        State::Solved(check) => (Some(check), "Verified — you're human"),
         State::Failed(why) => (None, why),
     };
     let failed = matches!(state(), State::Failed(_));
     rsx! {
         div { class: "human",
             if let Some(check) = check {
-                iframe { src: check.page(look), title: words.tr("Human check") }
+                iframe { src: check.page(&server, look), title: words.tr("Human check") }
             }
             if failed {
                 button { class: "tonal", r#type: "button", onclick: move |_| run.restart(), {words.tr("Try again")} }

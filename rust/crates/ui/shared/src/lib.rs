@@ -1,23 +1,46 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.635966
-+ Revised: 	2026/12/25 01:41:27.674041
++ Revised: 	2026/12/25 02:17:12.423887
 */
 
 //! What every screen shares: the look, the icons, pictures, and where the reader is.
 
+mod account;
+mod card;
+mod changes;
+mod confirming;
+mod dialog;
+mod flags;
+mod form;
 mod icon;
+mod languages;
 mod nav;
+mod page;
 mod picture;
+mod tabs;
 mod theme;
+mod toast;
 mod words;
 
+pub use account::Account;
+pub use card::{Card, Tone};
+pub use changes::{Change, Changes, use_changes};
+pub use confirming::{Confirming, Password, Why};
+pub use dialog::{Dialog, Dialogs};
+pub use form::{Field, Holds, Loading, Problem, Submit};
 pub use icon::{Icon, IconButton, Symbol};
-pub use nav::{Layer, Nav, Screen, Trail};
+pub use languages::{Flag, PickLanguage};
+pub use nav::{Layer, Nav, Opening, Screen, Trail};
+pub use page::{copy, system_is_light};
 pub use picture::{PICTURES, Picture, symbol_of};
+pub use tabs::{TABS, TabBar};
 pub use theme::{Theme, painted, painted_as_the_system};
+pub use toast::{ToastLayer, Toasts};
 pub use words::{Words, use_words};
 
+/// Where this device keeps its language, under the Flet app's key.
+pub const LANGUAGE: &str = "renar.lang";
 /// The one stylesheet, put into the page before its first frame.
 pub const STYLES: &str = include_str!("styles.css");
 /// Renar's mark.

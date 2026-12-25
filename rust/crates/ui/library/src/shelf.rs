@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.439677
-+ Revised: 	2026/12/25 01:41:27.289362
++ Revised: 	2026/12/25 02:17:12.322634
 */
 
 //! The posters.
 
 use dioxus::prelude::*;
 use renar_model_api::{Entry, Status};
-use renar_ui_shared::{Icon, Nav, Picture, Screen, Symbol, symbol_of, use_words};
+use renar_ui_shared::{Icon, Nav, Opening, Picture, Screen, Symbol, symbol_of, use_words};
 
 use crate::Library;
 
@@ -51,7 +51,7 @@ fn Tile(entry: Entry) -> Element {
     };
     let opened = entry.clone();
     rsx! {
-        button { class: "tile", onclick: move |_| nav.go(Screen::Title(Box::new(opened.clone()))),
+        button { class: "tile", onclick: move |_| nav.go(Screen::Title(Box::new(Opening::from(opened.clone())))),
             Picture { path: entry.poster_url.clone(), fallback: symbol_of(entry.media_type) }
             div { class: "shade" }
             if entry.is_favorite {

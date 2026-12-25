@@ -3705,6 +3705,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "qrcodegen"
+version = "1.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4339fc7a1021c9c1621d87f5e3505f2805c8c105420ba2f2a4df86814590c142"
+
+[[package]]
 name = "quick-error"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4179,6 +4185,7 @@ dependencies = [
  "renar-platform-api",
  "renar-platform-pictures",
  "renar-platform-settings",
+ "renar-ui-auth",
  "renar-ui-shared",
  "renar-ui-workspace",
  "serde_json",
@@ -4191,8 +4198,14 @@ name = "renar-ui-auth"
 version = "0.1.0"
 dependencies = [
  "dioxus",
+ "qrcodegen",
+ "renar-model-api",
+ "renar-model-i18n",
  "renar-platform-api",
+ "renar-platform-settings",
+ "renar-platform-vault",
  "renar-ui-shared",
+ "serde_json",
  "tokio",
  "tracing",
 ]
@@ -4212,6 +4225,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "renar-ui-security"
+version = "0.1.0"
+dependencies = [
+ "dioxus",
+ "jiff",
+ "renar-model-api",
+ "renar-model-i18n",
+ "renar-platform-api",
+ "renar-ui-auth",
+ "renar-ui-shared",
+ "tracing",
+]
+
+[[package]]
 name = "renar-ui-shared"
 version = "0.1.0"
 dependencies = [
@@ -4222,6 +4249,7 @@ dependencies = [
  "renar-platform-api",
  "renar-platform-settings",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 
@@ -4252,6 +4280,7 @@ dependencies = [
  "renar-platform-settings",
  "renar-ui-auth",
  "renar-ui-library",
+ "renar-ui-security",
  "renar-ui-shared",
  "renar-ui-title",
  "tracing",

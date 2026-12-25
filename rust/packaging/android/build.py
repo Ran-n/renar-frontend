@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 09:41:14.697858
-Revised: 2026/12/24 23:00:20.076676
+Revised: 2026/12/25 01:41:29.058970
 
 Builds the Android test APK: dx's release build, the window coloured like the app, signed with a debug key.
 
@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "crates" / "app" / "renar"
 SDK = Path(os.environ.get("ANDROID_HOME") or Path.home() / "Android" / "sdk")
 RELEASED_ID = "app.renar"
-LIGHT, DARK = "#fbf1c7", "#282828"  # ui/shared/src/styles.css, --bg
+LIGHT, DARK = "#fbf1c7", "#282828"  # the page's colour before signing in (ui/shared/src/theme.rs)
 
 
 def theme_window(project: Path) -> None:

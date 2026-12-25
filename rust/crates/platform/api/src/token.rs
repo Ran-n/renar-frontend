@@ -1,3 +1,9 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 00:06:39.054750
++ Revised: 	2026/12/25 01:41:26.773332
+*/
+
 //! The saved session's token, in the system's secret store (platform/vault). A store that refuses is logged: the reader
 //! can still use the app, and signs in again at the next start.
 

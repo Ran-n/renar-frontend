@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:10.234474
-#+ Revised: 	2026/12/24 23:00:17.031191
+#+ Revised: 	2026/12/25 01:41:24.876588
 # ------------------------------------------------------------------------------
 
 # Renar's app in Rust, being ported from the Flet one in src/ (BACKLOG B69).
@@ -18,10 +18,14 @@ license-file = "../LICENSE"
 publish = false
 
 [workspace.dependencies]
-renar-model-library = { path = "crates/model/library" }
+renar-model-i18n = { path = "crates/model/i18n" }
+renar-model-api = { path = "crates/model/api" }
+renar-model-theme = { path = "crates/model/theme" }
 renar-platform-android = { path = "crates/platform/android" }
 renar-platform-api = { path = "crates/platform/api" }
 renar-platform-files = { path = "crates/platform/files" }
+renar-platform-pictures = { path = "crates/platform/pictures" }
+renar-platform-settings = { path = "crates/platform/settings" }
 renar-platform-scanner = { path = "crates/platform/scanner" }
 renar-platform-vault = { path = "crates/platform/vault" }
 renar-ui-shared = { path = "crates/ui/shared" }
@@ -30,12 +34,14 @@ renar-ui-library = { path = "crates/ui/library" }
 renar-ui-title = { path = "crates/ui/title" }
 renar-ui-workspace = { path = "crates/ui/workspace" }
 dioxus = "=0.7.10"
+futures-channel = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip"] }
+jiff = { version = "1.1", features = ["serde"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip", "multipart", "stream"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-tokio = { version = "1", default-features = false, features = ["time"] }
+tokio = { version = "1", default-features = false, features = ["sync", "time"] }
 tracing = "0.1"
 jni = "0.21"
 windows-sys = "0.61"

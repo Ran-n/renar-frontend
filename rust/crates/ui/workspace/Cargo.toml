@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:14.471724
-#+ Revised: 	2026/12/24 23:00:19.746229
+#+ Revised: 	2026/12/25 01:41:28.641133
 # ------------------------------------------------------------------------------
 
 [package]
@@ -14,14 +14,21 @@ license-file.workspace = true
 publish.workspace = true
 
 [dependencies]
-renar-model-library.workspace = true
+renar-model-api.workspace = true
+renar-model-i18n.workspace = true
 renar-platform-api.workspace = true
+renar-platform-settings.workspace = true
 renar-ui-shared.workspace = true
 renar-ui-auth.workspace = true
 renar-ui-library.workspace = true
 renar-ui-title.workspace = true
 dioxus.workspace = true
+futures-channel.workspace = true
+futures-util.workspace = true
 tracing.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+renar-platform-android.workspace = true
 
 [lints]
 workspace = true

@@ -1,0 +1,180 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/24 23:38:05.696725
++ Revised: 	2026/12/24 23:38:05.696725
+*/
+
+//! One request being put together, and its answer.
+
+use std::fmt::Display;
+use std::time::Duration;
+
+use reqwest::header::HeaderMap;
+use reqwest::multipart::Form;
+use reqwest::{RequestBuilder, StatusCode};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use crate::{Api, ApiError, Challenge, error};
+
+/// Who a request speaks for.
+pub(crate) enum Bearer<'a> {
+    /// The signed-in reader, or nobody when signed out.
+    Session,
+    /// Nobody, also when there is a session.
+    Nobody,
+    /// Someone half way through signing in.
+    Proof(&'a str),
+}
+
+/// A request being put together.
+#[must_use]
+pub(crate) struct Call<'a> {
+    api: &'a Api,
+    request: RequestBuilder,
+    bearer: Bearer<'a>,
+    moves_home: bool,
+}
+
+impl<'a> Call<'a> {
+    pub(crate) const fn new(api: &'a Api, request: RequestBuilder) -> Self {
+        Self {
+            api,
+            request,
+            bearer: Bearer::Session,
+            moves_home: false,
+        }
+    }
+
+    fn map(self, change: impl FnOnce(RequestBuilder) -> RequestBuilder) -> Self {
+        Self {
+            request: change(self.request),
+            ..self
+        }
+    }
+
+    pub(crate) fn with(self, name: &str, value: impl Display) -> Self {
+        self.map(|request| request.query(&[(name, value.to_string())]))
+    }
+
+    pub(crate) fn maybe(self, name: &str, value: Option<impl Display>) -> Self {
+        match value {
+            Some(value) => self.with(name, value),
+            None => self,
+        }
+    }
+
+    pub(crate) fn page(self, size: usize, from: usize) -> Self {
+        self.with("limit", size)
+            .maybe("offset", (from > 0).then_some(from))
+    }
+
+    pub(crate) fn json(self, body: &impl Serialize) -> Self {
+        self.map(|request| request.json(body))
+    }
+
+    pub(crate) fn form(self, body: &impl Serialize) -> Self {
+        self.map(|request| request.form(body))
+    }
+
+    /// A file to upload, which may take minutes.
+    pub(crate) fn upload(self, form: Form) -> Self {
+        self.map(|request| request.multipart(form).timeout(Duration::from_mins(5)))
+    }
+
+    pub(crate) fn bearer(self, bearer: Bearer<'a>) -> Self {
+        Self { bearer, ..self }
+    }
+
+    /// The write moves what Home and the stats show.
+    pub(crate) fn moves_home(self) -> Self {
+        Self {
+            moves_home: true,
+            ..self
+        }
+    }
+
+    /// Sends it; the answer is a success.
+    pub(crate) async fn raw(self) -> Result<Answer, ApiError> {
+        let answer = self
+            .api
+            .exchange(self.request.build()?, self.bearer)
+            .await?
+            .checked()?;
+        if self.moves_home {
+            self.api.memory().home_moved();
+        }
+        Ok(answer)
+    }
+
+    /// Sends it and reads what came back.
+    pub(crate) async fn answer<T: DeserializeOwned>(self) -> Result<T, ApiError> {
+        self.raw().await?.read()
+    }
+
+    /// Sends it; nothing comes back.
+    pub(crate) async fn done(self) -> Result<(), ApiError> {
+        self.raw().await.map(|_| ())
+    }
+}
+
+/// `answer`, with a thing the server doesn't have as `None`.
+pub(crate) fn found<T>(answer: Result<T, ApiError>) -> Result<Option<T>, ApiError> {
+    match answer {
+        Err(error) if error.is_missing() => Ok(None),
+        other => other.map(Some),
+    }
+}
+
+/// A whole answer.
+pub(crate) struct Answer {
+    pub(crate) status: StatusCode,
+    pub(crate) path: String,
+    pub(crate) headers: HeaderMap,
+    pub(crate) body: Vec<u8>,
+}
+
+impl Answer {
+    fn checked(self) -> Result<Self, ApiError> {
+        if self.status.is_success() {
+            return Ok(self);
+        }
+        let status = self.status.as_u16();
+        if let Some(challenge) = self.challenge() {
+            return Err(ApiError::Challenged(challenge));
+        }
+        tracing::info!(status, path = self.path, "the server refused a request");
+        Err(ApiError::Refused {
+            status,
+            detail: error::detail(&self.body),
+        })
+    }
+
+    fn challenge(&self) -> Option<Challenge> {
+        if !matches!(self.status.as_u16(), 401 | 403) {
+            return None;
+        }
+        let body: Value = serde_json::from_slice(&self.body).ok()?;
+        let must_set_up = match body["detail"].as_str()? {
+            "code_required" => false,
+            "authenticator_required" => true,
+            _ => return None,
+        };
+        let proof = body["challenge"].as_str()?.to_owned();
+        Some(Challenge { must_set_up, proof })
+    }
+
+    pub(crate) fn read<T: DeserializeOwned>(&self) -> Result<T, ApiError> {
+        serde_json::from_slice(&self.body).map_err(|error| {
+            // where, not what: the text of the error can hold a value of the answer
+            let (line, column) = (error.line(), error.column());
+            tracing::error!(path = self.path, line, column, kind = ?error.classify(), "an answer can't be read");
+            ApiError::Malformed
+        })
+    }
+
+    pub(crate) fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name)?.to_str().ok()
+    }
+}

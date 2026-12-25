@@ -1,0 +1,181 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 00:06:40.265955
++ Revised: 	2026/12/25 00:06:40.265955
+*/
+
+//! Whose answer it is: retries, sessions that end or change under a request, and the server's news.
+
+use std::time::Duration;
+
+use renar_model_api::PasswordChange;
+use renar_platform_api::{Api, ApiError, Credentials, Event};
+use serde_json::json;
+use wiremock::matchers::{header, method, path};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+const WHO: Credentials<'_> = Credentials {
+    username: "reader",
+    password: "pass",
+};
+
+fn unread(count: i32) -> ResponseTemplate {
+    ResponseTemplate::new(200).set_body_json(json!({ "count": count }))
+}
+
+#[tokio::test]
+async fn a_sign_in_starts_the_session_its_requests_carry() {
+    let server = MockServer::start().await;
+    let token = json!({ "access_token": "new", "token_type": "bearer" });
+    Mock::given(path("/auth/login"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(token))
+        .mount(&server)
+        .await;
+    Mock::given(path("/notifications/unread_count"))
+        .and(header("authorization", "Bearer new"))
+        .respond_with(unread(3))
+        .mount(&server)
+        .await;
+    let api = Api::at(&server.uri(), None);
+    assert!(!api.has_session());
+    api.sign_in(WHO).await.expect("signed in");
+    assert_eq!(api.unread().await, Ok(3));
+}
+
+#[tokio::test]
+async fn an_authenticator_is_asked_for_and_not_taken_for_a_wrong_password() {
+    let server = MockServer::start().await;
+    let body = json!({ "detail": "authenticator_required", "challenge": "proof" });
+    Mock::given(path("/auth/login"))
+        .respond_with(ResponseTemplate::new(403).set_body_json(body))
+        .mount(&server)
+        .await;
+    let answer = Api::at(&server.uri(), None).sign_in(WHO).await;
+    let Err(ApiError::Challenged(challenge)) = answer else {
+        panic!("{answer:?}");
+    };
+    assert!(challenge.must_set_up);
+}
+
+#[tokio::test]
+async fn an_answer_that_comes_after_signing_out_is_dropped() {
+    let server = MockServer::start().await;
+    Mock::given(path("/notifications/unread_count"))
+        .respond_with(unread(3).set_delay(Duration::from_millis(200)))
+        .mount(&server)
+        .await;
+    let api = Api::at(&server.uri(), Some("old"));
+    let sign_out = async {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        api.sign_out();
+    };
+    let (answer, ()) = futures_util::future::join(api.unread(), sign_out).await;
+    assert_eq!(answer, Err(ApiError::SessionOver));
+}
+
+#[tokio::test]
+async fn a_request_refused_because_the_password_changed_meanwhile_is_sent_again() {
+    let server = MockServer::start().await;
+    Mock::given(path("/auth/change_password"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({ "access_token": "new", "token_type": "bearer" })),
+        )
+        .mount(&server)
+        .await;
+    Mock::given(path("/notifications/unread_count"))
+        .and(header("authorization", "Bearer old"))
+        .respond_with(ResponseTemplate::new(401).set_delay(Duration::from_millis(300)))
+        .mount(&server)
+        .await;
+    Mock::given(path("/notifications/unread_count"))
+        .and(header("authorization", "Bearer new"))
+        .respond_with(unread(5))
+        .mount(&server)
+        .await;
+    let api = Api::at(&server.uri(), Some("old"));
+    let change = PasswordChange::default();
+    let (answer, changed) =
+        futures_util::future::join(api.unread(), api.change_password(&change)).await;
+    assert_eq!((answer, changed), (Ok(5), Ok(())));
+}
+
+#[tokio::test]
+async fn an_ended_session_is_told_from_a_lost_connection() {
+    let server = MockServer::start().await;
+    Mock::given(path("/auth/me"))
+        .respond_with(ResponseTemplate::new(401))
+        .mount(&server)
+        .await;
+    let api = Api::at(&server.uri(), Some("old"));
+    assert!(api.me().await.is_err_and(|error| error.is_signed_out()));
+    let gone = Api::at("http://127.0.0.1:1", Some("old"));
+    let error = gone.follow(7).await.expect_err("nobody listens there");
+    assert_eq!(error, ApiError::Unreachable);
+}
+
+#[tokio::test]
+async fn only_a_write_that_got_through_moves_home() {
+    let server = MockServer::start().await;
+    Mock::given(method("DELETE"))
+        .and(path("/media/7"))
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&server)
+        .await;
+    let api = Api::at(&server.uri(), Some("token"));
+    assert!(api.remove_entry(8).await.is_err());
+    assert_eq!(api.home_version(), 0);
+    api.remove_entry(7).await.expect("removed");
+    assert_eq!(api.home_version(), 1);
+    assert!(api.wrote_recently());
+    assert_eq!(api.writes_under_way(), 0);
+}
+
+#[tokio::test]
+async fn the_news_is_heard_until_the_server_refuses_the_session() {
+    let server = MockServer::start().await;
+    let news =
+        "event: library_changed\ndata: {}\n\n: heartbeat\n\nevent: badge_earned\ndata: {}\n\n";
+    Mock::given(path("/events"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(news))
+        .up_to_n_times(2)
+        .mount(&server)
+        .await;
+    Mock::given(path("/events"))
+        .respond_with(ResponseTemplate::new(401))
+        .mount(&server)
+        .await;
+    let api = Api::at(&server.uri(), Some("token"));
+    let mut all = Vec::new();
+    let listening = api.listen(|event| all.push(event));
+    tokio::time::timeout(Duration::from_secs(10), listening)
+        .await
+        .expect("it stops when the session is refused");
+    let once = [Event::Library, Event::Badge];
+    let again = [Event::Reconnected, Event::Library, Event::Badge];
+    assert_eq!(all, [&once[..], &again].concat());
+}
+
+#[tokio::test]
+async fn a_reader_who_comes_back_does_not_wait_for_the_next_try() {
+    let server = MockServer::start().await;
+    for (status, times) in [(503, 1), (200, 1), (401, 1)] {
+        Mock::given(path("/events"))
+            .respond_with(ResponseTemplate::new(status))
+            .up_to_n_times(times)
+            .mount(&server)
+            .await;
+    }
+    let api = Api::at(&server.uri(), Some("token"));
+    let mut heard = Vec::new();
+    let coming_back = async {
+        for _ in 0..2 {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            api.note_return();
+        }
+    };
+    let both = futures_util::future::join(api.listen(|event| heard.push(event)), coming_back);
+    let ended = tokio::time::timeout(Duration::from_millis(1500), both).await;
+    assert!(ended.is_ok(), "it waited its two seconds");
+    assert_eq!(heard, [Event::Reconnected]);
+}

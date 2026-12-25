@@ -1,0 +1,21 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/24 23:08:46.957338
+#+ Revised: 	2026/12/24 23:08:46.957338
+# ------------------------------------------------------------------------------
+
+[package]
+name = "renar-model-i18n"
+description = "Renar's languages"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+regex-lite = "0.1"
+
+[lints]
+workspace = true

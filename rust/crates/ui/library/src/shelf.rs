@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.439677
-+ Revised: 	2026/12/24 23:00:18.589383
++ Revised: 	2026/12/25 01:41:27.289362
 */
 
 //! The posters.
 
 use dioxus::prelude::*;
-use renar_model_library::{Entry, Status};
-use renar_ui_shared::{Icon, Nav, Picture, Screen, Symbol, symbol_of};
+use renar_model_api::{Entry, Status};
+use renar_ui_shared::{Icon, Nav, Picture, Screen, Symbol, symbol_of, use_words};
 
 use crate::Library;
 
@@ -41,6 +41,10 @@ pub fn Shelf() -> Element {
 #[component]
 fn Tile(entry: Entry) -> Element {
     let nav = use_context::<Nav>();
+    let words = use_words();
+    let small = entry
+        .position()
+        .unwrap_or_else(|| words.tr(entry.status.label()).to_owned());
     let bar = match entry.status {
         Status::Completed => Some(1.0),
         _ => entry.progress(),
@@ -55,7 +59,7 @@ fn Tile(entry: Entry) -> Element {
             }
             span { class: "more", Icon { symbol: Symbol::More, size: 16 } }
             div { class: "words",
-                small { {entry.position()} }
+                small { {small} }
                 b { {entry.display_title.clone()} }
             }
             if let Some(share) = bar {

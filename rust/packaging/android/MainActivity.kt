@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:54:42.368332
-+ Revised: 	2026/12/24 23:00:22.631617
++ Revised: 	2026/12/25 01:41:28.949950
 */
 
 // Renar's activity, copied over the one dx writes (activity.py) before Gradle runs.
@@ -31,6 +31,7 @@ import android.os.Process
 import android.provider.OpenableColumns
 import android.util.Log
 import android.view.View
+import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -83,8 +84,20 @@ class MainActivity : WryActivity() {
     override fun onWebViewCreate(webView: WebView) {
         page = webView
         webView.setBackgroundColor(Color.TRANSPARENT) // the window's colour shows until the first frame, not white
+        keepOwnColours(webView)
         keepClearOfSystemBars()
         onBackPressedDispatcher.addCallback(this, back)
+    }
+
+    /** In dark mode Android, and Xiaomi's version of it, would repaint a light theme's page as a dark one. */
+    @Suppress("DEPRECATION")
+    private fun keepOwnColours(webView: WebView) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        window.decorView.isForceDarkAllowed = false
+        webView.isForceDarkAllowed = false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            webView.settings.forceDark = WebSettings.FORCE_DARK_OFF
+        }
     }
 
     /**
@@ -100,16 +113,20 @@ class MainActivity : WryActivity() {
             view.setPadding(clear.left, clear.top, clear.right, clear.bottom)
             WindowInsetsCompat.CONSUMED
         }
-        paintBars(isDark(resources.configuration))
+        paintBars()
     }
 
     /**
-     * The window and its bars in the phone's mode (build.py's colours), with icons that read on it. Before Android 15
+     * The window and its bars in the theme's colour, else in the phone's mode (build.py's colours), with icons that read
+     * on it. Before Android 15
      * the bars have a colour of their own; before Android 8 the navigation buttons are always white, so it stays black.
      */
     @Suppress("DEPRECATION")
-    private fun paintBars(dark: Boolean) {
-        val colour = ContextCompat.getColor(this, R.color.renar_window)
+    private fun paintBars() {
+        val theme = getPreferences(MODE_PRIVATE)
+        val own = theme.contains(BARS_COLOUR)
+        val colour = if (own) theme.getInt(BARS_COLOUR, 0) else ContextCompat.getColor(this, R.color.renar_window)
+        val dark = if (own) !theme.getBoolean(BARS_LIGHT, false) else isDark(resources.configuration)
         window.setBackgroundDrawable(ColorDrawable(colour))
         if (Build.VERSION.SDK_INT in Build.VERSION_CODES.O until Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.statusBarColor = colour
@@ -118,6 +135,15 @@ class MainActivity : WryActivity() {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.isAppearanceLightStatusBars = !dark
         bars.isAppearanceLightNavigationBars = !dark
+    }
+
+    /** Paints the bars in the theme's `colour` ("#rrggbb"), now and at every start; null follows the phone's mode. */
+    @Keep
+    fun setBars(colour: String?, light: Boolean) = runOnUiThread {
+        getPreferences(MODE_PRIVATE).edit().apply {
+            if (colour == null) clear() else putInt(BARS_COLOUR, Color.parseColor(colour)).putBoolean(BARS_LIGHT, light)
+        }.apply()
+        paintBars()
     }
 
     /** Asks the page, which answers at once: "exit" leaves the app, anything else stays. */
@@ -136,7 +162,7 @@ class MainActivity : WryActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        paintBars(isDark(newConfig))
+        paintBars()
     }
 
     private fun isDark(config: Configuration): Boolean =
@@ -277,6 +303,8 @@ class MainActivity : WryActivity() {
     private companion object {
         const val TAG = "renar"
         const val SHARED_FOLDER = "shared"
+        const val BARS_COLOUR = "bars_colour"
+        const val BARS_LIGHT = "bars_light"
 
         /** From the activity's end to the process's: longer than Android takes to note the destroyed activity. */
         const val END_DELAY_MS = 3_000L

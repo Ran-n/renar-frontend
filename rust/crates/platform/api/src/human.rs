@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:56:32.678273
-+ Revised: 	2026/12/24 23:00:20.580347
++ Revised: 	2026/12/25 01:41:26.581555
 */
 
 //! The "are you a person" check of signing up: a page of the server's, shown in a frame, that tells the server when it is
 //! solved. The app asks the server for the token until it has one.
 
+use reqwest::Method;
 use serde::Deserialize;
 
 use crate::client::BASE;
@@ -48,24 +49,18 @@ impl HumanCheck {
 }
 
 impl Api {
-    /// Starts a check.
-    ///
-    /// # Errors
-    /// See [`ApiError`]; also when the server has the check switched off.
+    /// Starts a check. Fails when the server has the check switched off.
     pub async fn start_human_check(&self) -> Result<HumanCheck, ApiError> {
-        self.send(self.http().post(format!("{BASE}/auth/turnstile-session")))
+        self.call(Method::POST, "/auth/turnstile-session")
+            .answer()
             .await
     }
 
     /// The token of a solved check, which the sign-up sends on; `None` while it isn't solved.
-    ///
-    /// # Errors
-    /// See [`ApiError`].
     pub async fn human_token(&self, check: &HumanCheck) -> Result<Option<String>, ApiError> {
         let path = format!("/auth/turnstile-token/{}", check.session_id);
-        self.get::<Solved>(&path, &[])
-            .await
-            .map(|solved| solved.token)
+        let solved: Solved = self.get(&path).answer().await?;
+        Ok(solved.token)
     }
 }
 

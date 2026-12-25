@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:32:08.138497
-+ Revised: 	2026/12/24 23:00:22.373527
++ Revised: 	2026/12/25 01:41:28.735816
 */
 
 //! Android's back gesture. The activity (packaging/android/MainActivity.kt) asks the page through `window.renarBack()`,
@@ -9,7 +9,7 @@
 //! press says how to leave and a second within two seconds leaves the app. Other platforms never call it.
 
 use dioxus::prelude::*;
-use renar_ui_shared::Nav;
+use renar_ui_shared::{Nav, use_words};
 
 const ANSWER: &str = r"
 let last = 0;
@@ -29,6 +29,7 @@ await new Promise(() => {});
 #[component]
 pub fn BackGesture() -> Element {
     let nav = use_context::<Nav>();
+    let words = use_words();
     let mut asking = use_signal(|| false);
     use_effect(move || {
         document::eval(&format!("window.renarCanGoBack = {}", nav.can_go_back()));
@@ -47,7 +48,7 @@ pub fn BackGesture() -> Element {
     });
     rsx! {
         if asking() {
-            div { class: "notice", role: "status", "Press back again to exit" }
+            div { class: "notice", role: "status", {words.tr("Press back again to exit")} }
         }
     }
 }

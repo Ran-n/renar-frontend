@@ -1,12 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:10.989073
-+ Revised: 	2026/12/24 23:00:17.683035
++ Revised: 	2026/12/25 01:41:25.254322
 */
 
-//! Opening the app on each platform. The stylesheet is in the page itself, so its first frame is already styled.
+//! Opening the app on each platform. The stylesheet and the theme are in the page itself, so its first frame already
+//! looks right.
 
 use dioxus::prelude::*;
+use renar_platform_api::Api;
+use renar_platform_settings::Settings;
+#[cfg(any(feature = "desktop", feature = "mobile"))]
+use renar_ui_shared::{STYLES, Theme, painted, painted_as_the_system};
 
 #[cfg(any(feature = "desktop", feature = "mobile"))]
 const STAND_INS: &str = r#"
@@ -16,9 +21,9 @@ if (typeof WeakRef === "undefined")
     window.WeakRef = class { constructor(target) { this.target = target } deref() { return this.target } };
 "#;
 
-/// The page the app starts from.
+/// The page the app starts from, in its `colours`.
 #[cfg(any(feature = "desktop", feature = "mobile"))]
-fn index() -> String {
+fn index(colours: &str) -> String {
     format!(
         r#"<!DOCTYPE html>
 <html lang="en">
@@ -28,7 +33,7 @@ fn index() -> String {
         <!-- Dioxus needs FinalizationRegistry and WeakRef (Chrome 84); without them an older Android WebView draws
              nothing. These stand-ins only keep a removed node's listeners a while longer. -->
         <script>{STAND_INS}</script>
-        <style>{}</style>
+        <style>{STYLES} {colours}</style>
         <!-- CUSTOM HEAD -->
     </head>
     <body>
@@ -36,17 +41,32 @@ fn index() -> String {
         <!-- MODULE LOADER -->
     </body>
 </html>
-"#,
-        renar_ui_shared::STYLES
+"#
     )
 }
 
-/// Starts `app`.
+/// The colours of the screen the app will open with.
+#[cfg(any(feature = "desktop", feature = "mobile"))]
+fn first_colours(api: &Api, settings: &Settings) -> String {
+    if api.has_session() {
+        painted(&Theme::saved(settings))
+    } else {
+        painted_as_the_system()
+    }
+}
+
+/// Starts `app`, which finds the server and this device's settings in its context.
 pub fn launch(app: fn() -> Element) {
+    let (api, settings) = (Api::open(), Settings::open());
     #[cfg(feature = "mobile")]
     {
-        let config = dioxus::mobile::Config::new().with_custom_index(index());
-        dioxus::LaunchBuilder::mobile().with_cfg(config).launch(app);
+        let config =
+            dioxus::mobile::Config::new().with_custom_index(index(&first_colours(&api, &settings)));
+        dioxus::LaunchBuilder::mobile()
+            .with_cfg(config)
+            .with_context(api)
+            .with_context(settings)
+            .launch(app);
     }
     #[cfg(all(feature = "desktop", not(feature = "mobile")))]
     {
@@ -57,11 +77,16 @@ pub fn launch(app: fn() -> Element) {
         let config = Config::new()
             .with_window(window)
             .with_menu(None)
-            .with_custom_index(index());
+            .with_custom_index(index(&first_colours(&api, &settings)));
         dioxus::LaunchBuilder::desktop()
             .with_cfg(config)
+            .with_context(api)
+            .with_context(settings)
             .launch(app);
     }
     #[cfg(not(any(feature = "desktop", feature = "mobile")))]
-    dioxus::launch(app);
+    {
+        drop((app, api, settings));
+        tracing::error!("built without the `desktop` or `mobile` feature: nothing to open");
+    }
 }

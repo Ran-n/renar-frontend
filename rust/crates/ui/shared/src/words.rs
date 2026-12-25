@@ -1,0 +1,53 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/24 23:42:17.493369
++ Revised: 	2026/12/24 23:42:17.493369
+*/
+
+//! The language the screens speak.
+
+use dioxus::prelude::*;
+use renar_model_i18n::Lang;
+use renar_platform_api::ApiError;
+
+/// The app's texts in the language in use, shared through the context. Reading a text redraws the reader when the
+/// language changes.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Words(Signal<Lang>);
+
+impl Words {
+    /// Texts in the language `lang` holds.
+    #[must_use]
+    pub const fn new(lang: Signal<Lang>) -> Self {
+        Self(lang)
+    }
+
+    /// The language in use.
+    #[must_use]
+    pub fn lang(self) -> Lang {
+        *self.0.read()
+    }
+
+    /// Speaks `lang` from now on.
+    pub fn speak(mut self, lang: Lang) {
+        self.0.set(lang);
+    }
+
+    /// `english` in the language in use.
+    #[must_use]
+    pub fn tr(self, english: &'static str) -> &'static str {
+        self.lang().tr(english)
+    }
+
+    /// What the reader is shown for `error`.
+    #[must_use]
+    pub fn error(self, error: &ApiError) -> String {
+        error.text(self.lang())
+    }
+}
+
+/// The texts in use.
+#[must_use]
+pub fn use_words() -> Words {
+    use_context::<Words>()
+}

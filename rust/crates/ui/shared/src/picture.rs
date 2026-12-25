@@ -1,16 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.757617
-+ Revised: 	2026/12/24 09:41:13.757617
++ Revised: 	2026/12/25 01:41:27.825892
 */
 
 //! A picture from the server over the icon that stands in for it.
 
 use dioxus::prelude::*;
-use renar_model_library::Kind;
-use renar_platform_api::Api;
+use renar_model_api::Kind;
 
 use crate::{Icon, Symbol};
+
+/// Where the page asks for the server's pictures; the app answers from the device or the server (`Pictures`).
+pub const PICTURES: &str = "pictures";
 
 /// The icon that stands for a kind of title.
 #[must_use]
@@ -29,7 +31,7 @@ pub fn Picture(path: Option<String>, fallback: Symbol) -> Element {
         div { class: "picture",
             Icon { symbol: fallback, size: 32 }
             if let Some(path) = path {
-                img { src: Api::picture(&path), alt: "", loading: "lazy", decoding: "async", draggable: false }
+                img { src: "/{PICTURES}{path}", "data-path": "{path}", alt: "", loading: "lazy", decoding: "async", draggable: false }
             }
         }
     }

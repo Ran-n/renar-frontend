@@ -1,0 +1,1460 @@
+[
+ {
+  "route": "GET /auth/username-available",
+  "query": [
+   "username"
+  ],
+  "query_needed": [
+   "username"
+  ],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /auth/registration-status",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /auth/turnstile-session",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /auth/turnstile-token/{session_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /auth/register",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "accepts_terms",
+   "email",
+   "invite_code",
+   "password",
+   "turnstile_token",
+   "username"
+  ],
+  "body_needed": [
+   "email",
+   "password",
+   "username"
+  ]
+ },
+ {
+  "route": "POST /auth/login",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "client_id",
+   "client_secret",
+   "grant_type",
+   "password",
+   "scope",
+   "username"
+  ],
+  "body_needed": [
+   "password",
+   "username"
+  ]
+ },
+ {
+  "route": "POST /auth/confirm-email",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "code",
+   "password",
+   "username"
+  ],
+  "body_needed": [
+   "code",
+   "password",
+   "username"
+  ]
+ },
+ {
+  "route": "POST /auth/confirm-email-session",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "code"
+  ],
+  "body_needed": [
+   "code"
+  ]
+ },
+ {
+  "route": "POST /auth/change-unconfirmed-email",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "code",
+   "email",
+   "password",
+   "username"
+  ],
+  "body_needed": [
+   "email",
+   "password",
+   "username"
+  ]
+ },
+ {
+  "route": "POST /auth/change-unconfirmed-email-session",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "email"
+  ],
+  "body_needed": [
+   "email"
+  ]
+ },
+ {
+  "route": "POST /auth/resend-confirmation",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "password",
+   "username"
+  ],
+  "body_needed": [
+   "password",
+   "username"
+  ]
+ },
+ {
+  "route": "POST /auth/resend-confirmation-session",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /auth/me",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /auth/me",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "PATCH /auth/profile",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "avatar_b64",
+   "avatar_crop",
+   "background_b64",
+   "background_crop",
+   "email",
+   "episode_label_style",
+   "has_seen_welcome",
+   "home_hero_enabled",
+   "home_on_launch",
+   "home_progress_style",
+   "language",
+   "show_original_titles",
+   "theme",
+   "username"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "POST /auth/change_password",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "code",
+   "current_password",
+   "new_password"
+  ],
+  "body_needed": [
+   "current_password",
+   "new_password"
+  ]
+ },
+ {
+  "route": "POST /auth/me/cancel-deletion",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /auth/login/code",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "challenge",
+   "code"
+  ],
+  "body_needed": [
+   "challenge",
+   "code"
+  ]
+ },
+ {
+  "route": "POST /auth/authenticator/begin",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "current_password"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "POST /auth/authenticator/confirm",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "code"
+  ],
+  "body_needed": [
+   "code"
+  ]
+ },
+ {
+  "route": "GET /auth/authenticator",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /auth/authenticator/recovery-codes",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "code"
+  ],
+  "body_needed": [
+   "code"
+  ]
+ },
+ {
+  "route": "POST /auth/authenticator/disable",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "code"
+  ],
+  "body_needed": [
+   "code"
+  ]
+ },
+ {
+  "route": "GET /media/reviews",
+  "query": [
+   "media_type",
+   "title",
+   "title_id"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /media/reviews",
+  "query": [
+   "media_type",
+   "title",
+   "title_id"
+  ],
+  "query_needed": [],
+  "body": [
+   "rating",
+   "text"
+  ],
+  "body_needed": [
+   "rating",
+   "text"
+  ]
+ },
+ {
+  "route": "PATCH /media/reviews/{review_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "rating",
+   "text"
+  ],
+  "body_needed": [
+   "rating",
+   "text"
+  ]
+ },
+ {
+  "route": "DELETE /media/reviews/{review_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /media/reviews/{review_id}/like",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /media/reviews/{review_id}/like",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /media/reviews/{review_id}/dislike",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /media/reviews/{review_id}/dislike",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /media/reviews/{review_id}/report",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "reason"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /media/reviews/{review_id}/report",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /catalog/search",
+  "query": [
+   "language",
+   "q",
+   "type"
+  ],
+  "query_needed": [
+   "q",
+   "type"
+  ],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /catalog/trending",
+  "query": [
+   "language",
+   "type"
+  ],
+  "query_needed": [
+   "type"
+  ],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /catalog/popular",
+  "query": [
+   "language",
+   "type"
+  ],
+  "query_needed": [
+   "type"
+  ],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /catalog/{title_id}",
+  "query": [
+   "language"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /catalog/{title_id}/credits",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /catalog/{title_id}/seasons/{season}",
+  "query": [
+   "language"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /catalog/{title_id}/artwork",
+  "query": [
+   "kind"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /catalog/{title_id}/seasons/{season}/episodes/{episode}/stills",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /catalog/{title_id}/adaptations",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /catalog/{title_id}/editions",
+  "query": [
+   "language",
+   "offset"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /catalog/isbn/{isbn}",
+  "query": [
+   "language"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /images/titles/{title_id}/poster",
+  "query": [
+   "size"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /images/titles/{title_id}/backdrop",
+  "query": [
+   "size"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /images/titles/{title_id}/seasons/{season}/episodes/{episode}/still",
+  "query": [
+   "size"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /images/people/{person_id}",
+  "query": [
+   "size"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /images/artwork/{artwork_id}",
+  "query": [
+   "size"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /images/covers/{cover_id}",
+  "query": [
+   "size"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /images/editions/{edition_id}",
+  "query": [
+   "size"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /media",
+  "query": [
+   "favorites_only",
+   "lang",
+   "limit",
+   "media_type",
+   "offset",
+   "order_by",
+   "search",
+   "status_filter"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /media",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "authors",
+   "current_episode",
+   "current_season",
+   "edition_id",
+   "edition_pages",
+   "episodes_watched",
+   "genres",
+   "is_favorite",
+   "isbn",
+   "language",
+   "media_type",
+   "notes",
+   "page_count",
+   "pages_read",
+   "poster_url",
+   "rating",
+   "runtime_minutes",
+   "status",
+   "title",
+   "title_id",
+   "total_episodes",
+   "url",
+   "year"
+  ],
+  "body_needed": [
+   "media_type"
+  ]
+ },
+ {
+  "route": "GET /media/keys",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /media/by-title/{title_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /media/ratings",
+  "query": [
+   "media_type",
+   "title",
+   "title_id"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /media/ratings/batch",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "title_ids"
+  ],
+  "body_needed": [
+   "title_ids"
+  ]
+ },
+ {
+  "route": "GET /media/episode-ratings",
+  "query": [
+   "episode",
+   "season",
+   "title_id"
+  ],
+  "query_needed": [
+   "episode",
+   "season",
+   "title_id"
+  ],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /media/episode-ratings/show",
+  "query": [
+   "title_id"
+  ],
+  "query_needed": [
+   "title_id"
+  ],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /media/{item_id}/status-history",
+  "query": [
+   "limit",
+   "offset"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /media/{item_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "PATCH /media/{item_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "current_episode",
+   "current_season",
+   "edition_id",
+   "edition_pages",
+   "episodes_watched",
+   "is_favorite",
+   "isbn",
+   "notes",
+   "pages_read",
+   "rating",
+   "status",
+   "title_id",
+   "url"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /media/{item_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "PUT /media/{item_id}/poster",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "artwork_id",
+   "image_b64"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /media/{item_id}/poster",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "PUT /media/{item_id}/backdrop",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "artwork_id",
+   "image_b64"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /media/{item_id}/backdrop",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "PUT /media/{item_id}/episodes/{season}/{episode}/still",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "artwork_id",
+   "image_b64"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /media/{item_id}/episodes/{season}/{episode}/still",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /media/{item_id}/episodes",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /media/{item_id}/rewatch",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "episode",
+   "season",
+   "utc_offset_minutes",
+   "watched_at"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /media/{item_id}/rewatch",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "episode",
+   "season",
+   "utc_offset_minutes",
+   "watched_at"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "GET /media/{item_id}/rewatch-events",
+  "query": [
+   "episode",
+   "limit",
+   "offset",
+   "season"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /media/{item_id}/rewatch-events/{event_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "PATCH /media/{item_id}/rewatch-events/{event_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "rating"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "PATCH /media/{item_id}/watch-date",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "episode",
+   "season",
+   "utc_offset_minutes",
+   "watched_at"
+  ],
+  "body_needed": [
+   "watched_at"
+  ]
+ },
+ {
+  "route": "PATCH /media/{item_id}/rewatch-events/{event_id}/date",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "utc_offset_minutes",
+   "watched_at"
+  ],
+  "body_needed": [
+   "watched_at"
+  ]
+ },
+ {
+  "route": "PUT /media/{item_id}/watch-place",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "episode",
+   "provider_id",
+   "screen",
+   "season"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "PUT /media/{item_id}/rewatch-events/{event_id}/place",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "provider_id",
+   "screen"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "PUT /media/{item_id}/episodes/{season}/{episode}",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "rating",
+   "utc_offset_minutes",
+   "watched",
+   "watched_at"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "POST /media/{item_id}/episodes/bulk",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "episodes",
+   "season",
+   "utc_offset_minutes",
+   "watched",
+   "watched_at"
+  ],
+  "body_needed": [
+   "episodes",
+   "season"
+  ]
+ },
+ {
+  "route": "PUT /media/{item_id}/seasons/{season}/rating",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "rating"
+  ],
+  "body_needed": [
+   "rating"
+  ]
+ },
+ {
+  "route": "DELETE /media/{item_id}/seasons/{season}/rating",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /stats",
+  "query": [
+   "utc_offset"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /stats/ranking/metrics",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /stats/ranking",
+  "query": [
+   "metric"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /streaming/providers",
+  "query": [
+   "country"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /badges/catalog",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /badges/mine",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /badges/unseen",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /badges/seen",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "ids"
+  ],
+  "body_needed": [
+   "ids"
+  ]
+ },
+ {
+  "route": "GET /badges/progress",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "PUT /badges/showcase",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "badge_ids"
+  ],
+  "body_needed": [
+   "badge_ids"
+  ]
+ },
+ {
+  "route": "GET /users/{user_id}/badges",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /users/blocked",
+  "query": [
+   "limit",
+   "offset"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /users/{user_id}/block",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /users/{user_id}/block",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /users/search",
+  "query": [
+   "q"
+  ],
+  "query_needed": [
+   "q"
+  ],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /users/{user_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /users/{user_id}/follow",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /users/{user_id}/follow",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /users/{user_id}/report",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "reason"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /users/{user_id}/report",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /users/{user_id}/following",
+  "query": [
+   "limit",
+   "offset"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /users/{user_id}/followers",
+  "query": [
+   "limit",
+   "offset"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /users/{user_id}/media",
+  "query": [
+   "limit",
+   "offset"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /feed",
+  "query": [
+   "limit",
+   "offset"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /comments",
+  "query": [
+   "episode",
+   "limit",
+   "media_type",
+   "offset",
+   "season",
+   "sort",
+   "title",
+   "title_id"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /comments",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "episode",
+   "media_type",
+   "parent_id",
+   "season",
+   "text",
+   "title",
+   "title_id"
+  ],
+  "body_needed": [
+   "media_type",
+   "text"
+  ]
+ },
+ {
+  "route": "DELETE /comments/{comment_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /comments/{comment_id}/like",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /comments/{comment_id}/like",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /comments/{comment_id}/dislike",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /comments/{comment_id}/dislike",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /comments/{comment_id}/report",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "reason"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /comments/{comment_id}/report",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /lists",
+  "query": [
+   "limit",
+   "offset"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /lists",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "name"
+  ],
+  "body_needed": [
+   "name"
+  ]
+ },
+ {
+  "route": "GET /lists/{list_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "PATCH /lists/{list_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "name"
+  ],
+  "body_needed": [
+   "name"
+  ]
+ },
+ {
+  "route": "DELETE /lists/{list_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /lists/{list_id}/items",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "media_type",
+   "title",
+   "title_id"
+  ],
+  "body_needed": [
+   "media_type"
+  ]
+ },
+ {
+  "route": "DELETE /lists/{list_id}/items/{item_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "PUT /lists/{list_id}/items/reorder",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "item_ids"
+  ],
+  "body_needed": [
+   "item_ids"
+  ]
+ },
+ {
+  "route": "GET /notifications",
+  "query": [
+   "limit",
+   "offset",
+   "unread_only"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /notifications",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /notifications/unread_count",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /notifications/{notification_id}/read",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /notifications/read_all",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /notifications/{notification_id}",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /events",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /images/{hash_}",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /upcoming",
+  "query": [
+   "limit",
+   "media_type",
+   "offset",
+   "status_filter"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /upcoming/history",
+  "query": [
+   "before",
+   "limit",
+   "media_type",
+   "status_filter"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /diary",
+  "query": [
+   "from",
+   "lang",
+   "page",
+   "page_size",
+   "to",
+   "type",
+   "utc_offset",
+   "utc_offset_to"
+  ],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /import/sources",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /import",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "claimed_kind",
+   "file"
+  ],
+  "body_needed": [
+   "file"
+  ]
+ },
+ {
+  "route": "GET /import/status",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "POST /export/data",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /export/data/status",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /export/data/download",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /premium/palette",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "PATCH /premium/style",
+  "query": [],
+  "query_needed": [],
+  "body": [
+   "countdown_colors",
+   "home_season_color",
+   "home_series_color",
+   "name_color",
+   "ring_color",
+   "status_colors"
+  ],
+  "body_needed": []
+ },
+ {
+  "route": "POST /premium/verification-request",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "DELETE /premium/verification-request",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /app-releases/latest",
+  "query": [
+   "platform"
+  ],
+  "query_needed": [
+   "platform"
+  ],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /app-releases/{release_id}/download",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ },
+ {
+  "route": "GET /health",
+  "query": [],
+  "query_needed": [],
+  "body": [],
+  "body_needed": []
+ }
+]

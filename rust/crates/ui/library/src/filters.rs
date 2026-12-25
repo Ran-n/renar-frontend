@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.337038
-+ Revised: 	2026/12/24 09:41:13.337038
++ Revised: 	2026/12/25 01:41:27.081830
 */
 
 //! The controls over the shelf.
 
 use dioxus::prelude::*;
-use renar_model_library::{Kind, Status};
-use renar_ui_shared::{Icon, IconButton, Symbol};
+use renar_model_api::{Kind, Status};
+use renar_ui_shared::{Icon, IconButton, Symbol, use_words};
 
 use crate::Library;
 
@@ -27,6 +27,7 @@ fn on<T: PartialEq + Copy>(chosen: T, value: T) -> &'static str {
 #[component]
 pub fn SearchBox() -> Element {
     let library = use_context::<Library>();
+    let words = use_words();
     let mut text = use_signal(|| library.filter.peek().search.clone());
     rsx! {
         form {
@@ -38,8 +39,8 @@ pub fn SearchBox() -> Element {
             label {
                 Icon { symbol: Symbol::Search }
                 input {
-                    r#type: "text", enterkeyhint: "search", placeholder: "Search your library\u{2026}",
-                    aria_label: "Search your library", initial_value: text.peek().clone(),
+                    r#type: "text", enterkeyhint: "search", placeholder: words.tr("Search your library\u{2026}"),
+                    aria_label: words.tr("Search your library\u{2026}"), initial_value: text.peek().clone(),
                     oninput: move |event| text.set(event.value()),
                 }
             }
@@ -52,6 +53,7 @@ pub fn SearchBox() -> Element {
 #[component]
 pub fn Tabs() -> Element {
     let library = use_context::<Library>();
+    let words = use_words();
     let kind = library.filter.read().kind;
     rsx! {
         div { class: "tabs", role: "tablist",
@@ -60,7 +62,7 @@ pub fn Tabs() -> Element {
                     key: "{label}", role: "tab", aria_selected: kind == value, class: on(kind, value),
                     onclick: move |_| library.change(|filter| filter.kind = value),
                     Icon { symbol }
-                    {label}
+                    {words.tr(label)}
                 }
             }
         }
@@ -71,6 +73,7 @@ pub fn Tabs() -> Element {
 #[component]
 pub fn Chips() -> Element {
     let library = use_context::<Library>();
+    let words = use_words();
     let status = library.filter.read().status;
     let chips = std::iter::once(None).chain(Status::FILTERS.map(Some));
     rsx! {
@@ -79,7 +82,7 @@ pub fn Chips() -> Element {
                 button {
                     key: "{value.map_or(\"all\", Status::wire)}", aria_pressed: status == value, class: on(status, value),
                     onclick: move |_| library.change(|filter| filter.status = value),
-                    {value.map_or("All", Status::label)}
+                    {words.tr(value.map_or("All", Status::label))}
                 }
             }
         }

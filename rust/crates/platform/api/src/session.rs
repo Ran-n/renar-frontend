@@ -1,0 +1,137 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/24 23:38:05.631345
++ Revised: 	2026/12/24 23:38:05.631345
+*/
+
+//! Who the app is signed in as, and which answers still belong to them.
+
+use std::fmt;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+/// How long after a write of this session the server's news of a change still counts as its echo.
+const ECHO: Duration = Duration::from_secs(3);
+
+/// The step a sign-in with an authenticator is at. The server's proof of the password is good for that step only, and
+/// is never printed.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Challenge {
+    /// The account must have an authenticator and has none yet: it is set up now.
+    pub must_set_up: bool,
+    pub(crate) proof: String,
+}
+
+impl fmt::Debug for Challenge {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Challenge")
+            .field("must_set_up", &self.must_set_up)
+            .finish_non_exhaustive()
+    }
+}
+
+/// A session: its token, and a number that tells it from the ones before.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub(crate) struct Session {
+    pub(crate) number: u64,
+    pub(crate) token: Option<String>,
+}
+
+#[derive(Default)]
+struct State {
+    session: Session,
+    writing: u32,
+    last_write: Option<Instant>,
+    home: u64,
+}
+
+/// What the client remembers between requests.
+#[derive(Default)]
+pub(crate) struct Memory(Mutex<State>);
+
+impl Memory {
+    pub(crate) fn with_token(token: Option<String>) -> Self {
+        let memory = Self::default();
+        memory.state().session.token = token;
+        memory
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn session(&self) -> Session {
+        self.state().session.clone()
+    }
+
+    /// Starts another session: answers still on their way belong to the one before.
+    pub(crate) fn begin(&self, token: Option<String>) {
+        let session = &mut self.state().session;
+        session.number += 1;
+        session.token = token;
+    }
+
+    /// The same session goes on with another token.
+    pub(crate) fn renew(&self, token: String) {
+        self.state().session.token = Some(token);
+    }
+
+    /// Notes a write until the guard goes, also when its request is dropped half way.
+    pub(crate) fn writing(&self) -> Writing<'_> {
+        self.state().writing += 1;
+        Writing(self)
+    }
+
+    pub(crate) fn writes(&self) -> u32 {
+        self.state().writing
+    }
+
+    pub(crate) fn wrote_recently(&self) -> bool {
+        let state = self.state();
+        state.writing > 0 || state.last_write.is_some_and(|done| done.elapsed() < ECHO)
+    }
+
+    pub(crate) fn home_moved(&self) {
+        self.state().home += 1;
+    }
+
+    pub(crate) fn home(&self) -> u64 {
+        self.state().home
+    }
+}
+
+/// A write under way.
+pub(crate) struct Writing<'a>(&'a Memory);
+
+impl Drop for Writing<'_> {
+    fn drop(&mut self) {
+        let mut state = self.0.state();
+        state.writing -= 1;
+        state.last_write = Some(Instant::now());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Challenge, Memory};
+
+    #[test]
+    fn a_dropped_write_no_longer_counts_as_under_way() {
+        let memory = Memory::default();
+        assert!(!memory.wrote_recently());
+        let write = memory.writing();
+        assert_eq!(memory.writes(), 1);
+        drop(write);
+        assert_eq!(memory.writes(), 0);
+        assert!(memory.wrote_recently());
+    }
+
+    #[test]
+    fn a_challenge_never_prints_its_proof() {
+        let challenge = Challenge {
+            must_set_up: false,
+            proof: "hush".into(),
+        };
+        assert!(!format!("{challenge:?}").contains("hush"));
+    }
+}

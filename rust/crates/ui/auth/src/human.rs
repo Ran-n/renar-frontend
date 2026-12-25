@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:56:32.713683
-+ Revised: 	2026/12/24 23:00:22.083585
++ Revised: 	2026/12/25 01:41:26.843946
 */
 
 //! The "are you a person" check, in a frame like the fields around it.
@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use dioxus::prelude::*;
 use renar_platform_api::{Api, HumanCheck, Look};
+use renar_ui_shared::use_words;
 
 const POLL: Duration = Duration::from_millis(1600);
 /// Tries before giving up: five minutes.
@@ -27,6 +28,7 @@ enum State {
 #[component]
 pub fn HumanField(look: Look, onsolved: EventHandler<String>) -> Element {
     let api = use_context::<Api>();
+    let words = use_words();
     let mut state = use_signal(|| State::Starting);
     let mut run = use_future(move || {
         let api = api.clone();
@@ -50,7 +52,7 @@ pub fn HumanField(look: Look, onsolved: EventHandler<String>) -> Element {
             }
         }
     });
-    let (check, words) = match state() {
+    let (check, line) = match state() {
         State::Starting => (None, "Verifying you're human…"),
         State::Open(check) => (Some(check), "Verifying you're human…"),
         State::Solved(check) => (Some(check), "Verified: you're human"),
@@ -60,12 +62,12 @@ pub fn HumanField(look: Look, onsolved: EventHandler<String>) -> Element {
     rsx! {
         div { class: "human",
             if let Some(check) = check {
-                iframe { src: check.page(look), title: "Verify you're human" }
+                iframe { src: check.page(look), title: words.tr("Human check") }
             }
             if failed {
-                button { class: "tonal", r#type: "button", onclick: move |_| run.restart(), "Try again" }
+                button { class: "tonal", r#type: "button", onclick: move |_| run.restart(), {words.tr("Try again")} }
             }
-            div { role: "status", {words} }
+            div { role: "status", {words.tr(line)} }
         }
     }
 }

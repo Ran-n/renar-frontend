@@ -1,15 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:14.260385
-+ Revised: 	2026/12/24 09:41:14.260385
++ Revised: 	2026/12/25 01:41:28.395708
 */
 
 //! The banner, and the facts and the reader's own marks under it.
 
 use dioxus::prelude::*;
-use renar_model_library::{Details, Entry, Kind};
-use renar_platform_api::Api;
-use renar_ui_shared::{Icon, Picture, Symbol, symbol_of};
+use renar_model_api::{Details, Entry, Kind};
+use renar_model_i18n::fill;
+use renar_platform_api::{Api, TitleRef};
+use renar_ui_shared::{Icon, Picture, Symbol, Words, symbol_of, use_words};
+
+use crate::reference;
 
 /// The backdrop with the poster and the name over it.
 #[component]
@@ -34,7 +37,9 @@ pub fn Banner(entry: Entry) -> Element {
 
 /// Genres, facts, the reader's status, rating and progress, and the scores.
 #[component]
-pub fn Facts(entry: Entry, title: i64, details: Details) -> Element {
+pub fn Facts(entry: Entry, title: i64, details: Option<Details>) -> Element {
+    let words = use_words();
+    let line = details.as_ref().map(|details| facts(details, words));
     let per = if entry.media_type == Kind::Film {
         "min"
     } else {
@@ -42,25 +47,49 @@ pub fn Facts(entry: Entry, title: i64, details: Details) -> Element {
     };
     let rating = entry
         .rating
-        .map_or_else(|| "Rate".to_owned(), |rating| rating.to_string());
+        .map_or_else(|| words.tr("Rate").to_owned(), |rating| rating.to_string());
     rsx! {
         div { class: "genres",
-            for genre in details.genres.iter() {
+            for genre in details.iter().flat_map(|details| &details.genres) {
                 span { key: "{genre}", {genre.clone()} }
             }
         }
-        p { class: "dim", {details.facts().join(" \u{b7} ")} }
+        p { class: "dim", {line} }
         div { class: "actions",
-            div { class: "status", {entry.status.label()} }
+            div { class: "status", {words.tr(entry.status.label())} }
             div { class: "action", Icon { symbol: Symbol::Star } {rating} }
-            div { class: "action", Icon { symbol: Symbol::Rewatch } "Rewatch" }
+            div { class: "action", Icon { symbol: Symbol::Rewatch } {words.tr("Rewatch")} }
         }
         Progress { entry: entry.clone() }
-        Scores { kind: entry.media_type, title, vote: details.vote_average }
-        if let Some(minutes) = details.runtime_minutes {
+        Scores { title: reference(&entry, title), vote: details.as_ref().and_then(|details| details.vote_average) }
+        if let Some(minutes) = details.as_ref().and_then(|details| details.runtime_minutes) {
             p { class: "dim", "{minutes} {per}" }
         }
     }
+}
+
+/// The facts line: seasons, episodes, whether a series goes on.
+fn facts(details: &Details, words: Words) -> String {
+    let counted = |count: Option<i32>, one: &'static str, many: &'static str, name: &str| {
+        let count = count?;
+        let text = words.tr(if count == 1 { one } else { many });
+        Some(fill(text, &[(name, &count.to_string())]))
+    };
+    let parts = [
+        counted(
+            details.total_seasons,
+            "1 season",
+            "{seasons} seasons",
+            "seasons",
+        ),
+        counted(details.total_episodes, "1 episode", "{n} episodes", "n"),
+        details.show_status.clone(),
+    ];
+    parts
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" \u{b7} ")
 }
 
 #[component]
@@ -77,17 +106,17 @@ fn Progress(entry: Entry) -> Element {
 }
 
 #[component]
-fn Scores(kind: Kind, title: i64, vote: Option<f64>) -> Element {
+fn Scores(title: TitleRef, vote: Option<i32>) -> Element {
     let api = use_context::<Api>();
     let ratings = use_resource(move || {
-        let api = api.clone();
-        async move { api.ratings(kind, title).await.unwrap_or_default() }
+        let (api, title) = (api.clone(), title.clone());
+        async move { api.ratings(&title).await.unwrap_or_default() }
     });
     let average = ratings.read().as_ref().and_then(|ratings| ratings.average);
     rsx! {
         div { class: "scores",
-            if let Some(average) = average { span { "Renar {average:.0}" } }
-            if let Some(vote) = vote { span { "TMDB {vote:.0}" } }
+            if let Some(average) = average { span { "Renar {average}" } }
+            if let Some(vote) = vote { span { "TMDB {vote}" } }
         }
     }
 }

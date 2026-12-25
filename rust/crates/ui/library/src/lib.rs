@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.382910
-+ Revised: 	2026/12/24 09:41:13.382910
++ Revised: 	2026/12/25 01:41:27.191383
 */
 
 //! The library: a shelf of posters, filtered by kind, status, favourites and a search.
@@ -12,7 +12,7 @@ mod store;
 
 use dioxus::prelude::*;
 use renar_platform_api::LibraryFilter;
-use renar_ui_shared::{IconButton, MARK, Nav, Screen, Symbol};
+use renar_ui_shared::{IconButton, MARK, Nav, Screen, Symbol, use_words};
 
 use filters::{Chips, SearchBox, Tabs};
 use shelf::Shelf;
@@ -48,22 +48,23 @@ pub fn LibraryScreen() -> Element {
 
 #[component]
 fn Body() -> Element {
+    let words = use_words();
     let library = use_context::<Library>();
     let rows = library.rows.read();
     let problem = library.problem.read();
     match (&*rows, &*problem) {
         (Some(rows), _) if rows.is_empty() => rsx! {
             div { class: "message",
-                strong { "Nothing here" }
-                "Try a different tab, or clear the filters to see your whole library."
-                button { class: "tonal", onclick: move |_| library.change(|filter| *filter = LibraryFilter::default()), "Clear filters" }
+                strong { {words.tr("No matches for this filter")} }
+                {words.tr("Try a different tab, or clear the filters to see your whole library.")}
+                button { class: "tonal", onclick: move |_| library.change(|filter| *filter = LibraryFilter::default()), {words.tr("Clear filters")} }
             }
         },
         (Some(_), _) => rsx! { Shelf {} },
         (None, Some(problem)) => rsx! {
             div { class: "message",
-                "{problem}"
-                button { class: "tonal", onclick: move |_| library.refresh(), "Try again" }
+                {words.error(problem)}
+                button { class: "tonal", onclick: move |_| library.refresh(), {words.tr("Try again")} }
             }
         },
         (None, None) => rsx! { div { class: "loading", dangerous_inner_html: MARK } },

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:14.364268
-+ Revised: 	2026/12/24 23:00:19.583321
++ Revised: 	2026/12/25 01:41:28.546997
 */
 
 //! A title's page: its banner and facts, its cast, its episodes and what readers say.
@@ -13,9 +13,9 @@ mod episodes;
 mod header;
 
 use dioxus::prelude::*;
-use renar_model_library::Entry;
-use renar_platform_api::Api;
-use renar_ui_shared::{IconButton, Nav, Picture, Symbol};
+use renar_model_api::{Entry, Person};
+use renar_platform_api::{Api, TitleRef};
+use renar_ui_shared::{IconButton, Nav, Picture, Symbol, use_words};
 
 use activity::Comments;
 use episodes::Episodes;
@@ -47,10 +47,19 @@ pub fn TitleScreen(entry: Entry) -> Element {
                 Banner { entry: entry.clone() }
                 if let Some(title) = entry.title_id {
                     Catalog { entry: entry.clone(), title }
-                    Comments { kind: entry.media_type, title }
+                    Comments { title: reference(&entry, title) }
                 }
             }
         }
+    }
+}
+
+/// How the server knows the title of `entry`.
+fn reference(entry: &Entry, title: i64) -> TitleRef {
+    TitleRef {
+        kind: entry.media_type,
+        id: Some(title),
+        name: entry.title.clone(),
     }
 }
 
@@ -58,15 +67,18 @@ pub fn TitleScreen(entry: Entry) -> Element {
 #[component]
 fn Catalog(entry: Entry, title: i64) -> Element {
     let api = use_context::<Api>();
+    let words = use_words();
     let details = use_resource(move || {
-        let api = api.clone();
-        async move { api.details(title).await.unwrap_or_default() }
+        let (api, lang) = (api.clone(), words.lang());
+        async move { api.details(title, lang).await.ok() }
     });
-    let details = details.read().clone().unwrap_or_default();
+    let Some(details) = details.read().clone().flatten() else {
+        return rsx! { Facts { entry, title } };
+    };
     rsx! {
         Facts { entry: entry.clone(), title, details: details.clone() }
         if let Some(overview) = details.overview.clone().filter(|text| !text.is_empty()) {
-            h2 { "Overview" }
+            h2 { {words.tr("Overview")} }
             div { {overview} }
         }
         Cast { title }
@@ -79,21 +91,30 @@ fn Catalog(entry: Entry, title: i64) -> Element {
 #[component]
 fn Cast(title: i64) -> Element {
     let api = use_context::<Api>();
+    let words = use_words();
     let credits = use_resource(move || {
         let api = api.clone();
         async move { api.credits(title).await.unwrap_or_default() }
     });
     let credits = credits.read().clone().unwrap_or_default();
-    let people = credits.directors.iter().chain(&credits.cast);
+    let directors = credits.directors.iter().map(|person| (person.clone(), ""));
+    let cast = credits.cast.iter().map(|actor| {
+        let person = Person {
+            id: actor.id,
+            name: actor.name.clone(),
+            profile_url: actor.profile_url.clone(),
+        };
+        (person, actor.character.as_str())
+    });
     rsx! {
         if !credits.cast.is_empty() || !credits.directors.is_empty() {
-            h2 { "Cast & crew" }
+            h2 { {words.tr("Cast & crew")} }
             div { class: "people",
-                for (index , person) in people.enumerate() {
+                for (index , (person , role)) in directors.chain(cast).enumerate() {
                     div { class: "person", key: "{index}-{person.id}",
                         div { class: "face", Picture { path: person.profile_url.clone(), fallback: Symbol::Person } }
                         {person.name.clone()}
-                        small { {person.character.clone()} }
+                        small { {role} }
                     }
                 }
             }

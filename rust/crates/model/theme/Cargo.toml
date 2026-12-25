@@ -1,11 +1,12 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
-#+ Created: 	2026/12/24 09:41:11.094485
-#+ Revised: 	2026/12/24 09:41:11.094485
+#+ Created: 	2026/12/24 23:19:06.378362
+#+ Revised: 	2026/12/24 23:19:06.378362
 # ------------------------------------------------------------------------------
 
 [package]
-name = "renar-model-library"
+name = "renar-model-theme"
+description = "Renar's themes and the colours they paint"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,10 +15,12 @@ license-file.workspace = true
 publish.workspace = true
 
 [dependencies]
+material-colors = "=0.4.2"
 serde.workspace = true
-
-[lints]
-workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
+
+[lints]
+workspace = true

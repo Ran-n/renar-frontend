@@ -1,21 +1,20 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.000616
-+ Revised: 	2026/12/24 23:00:17.986117
++ Revised: 	2026/12/25 01:41:26.363282
 */
 
-//! The requests the screens make.
+//! The one client every request goes through: its session, its retries, and what the last writes were.
 
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use renar_model_library::{
-    Comment, Credits, Details, Entry, Episode, Kind, Ratings, Status, User, Watched,
-};
-use reqwest::{Certificate, Client, RequestBuilder, StatusCode};
-use serde::Deserialize;
-use serde::de::DeserializeOwned;
+use reqwest::header::{AUTHORIZATION, HeaderValue};
+use reqwest::{Certificate, Client, Method, Request, StatusCode};
+use tokio::sync::Notify;
 
+use crate::call::{Answer, Bearer, Call};
+use crate::session::{Memory, Writing};
 use crate::{ApiError, token};
 
 pub(crate) const BASE: &str = match option_env!("RENAR_API_URL") {
@@ -23,44 +22,30 @@ pub(crate) const BASE: &str = match option_env!("RENAR_API_URL") {
     None => "https://localhost:8443",
 };
 const EXTRA_CA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/extra_ca.pem"));
-/// Entries asked for at a time: what the server allows a free account.
-pub const PAGE: usize = 60;
-const COMMENTS: usize = 20;
-
-/// What the Library shows.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct LibraryFilter {
-    /// Only this kind.
-    pub kind: Option<Kind>,
-    /// Only this status.
-    pub status: Option<Status>,
-    /// Only titles matching this.
-    pub search: String,
-    /// Only favourites.
-    pub favorites: bool,
-}
+/// Waits before a read that didn't get through is sent again. A write never is: it may have got through.
+const RETRIES: [Duration; 2] = [Duration::from_millis(500), Duration::from_millis(1500)];
+/// Minutes east of UTC on the reader's clock, which decides the day a watch counts for.
+const CLOCK: &str = "x-utc-offset";
 
 /// The server, as the signed-in reader sees it. Cheap to clone.
 #[derive(Clone)]
-pub struct Api {
-    http: Arc<OnceLock<Client>>,
-    token: Arc<RwLock<Option<String>>>,
+pub struct Api(Arc<Inner>);
+
+struct Inner {
+    base: String,
+    http: OnceLock<Client>,
+    memory: Memory,
+    /// The reader came back to the app.
+    returned: Notify,
+    /// Whether the session outlives the app.
+    saved: bool,
 }
 
-#[derive(Deserialize)]
-struct Token {
-    access_token: String,
-}
-
-#[derive(Deserialize)]
-struct Unread {
-    count: u32,
-}
-
-fn new_client() -> Client {
+fn new_client(base: &str) -> Client {
     let mut builder = Client::builder()
         .timeout(Duration::from_secs(15))
-        .connect_timeout(Duration::from_secs(5));
+        .connect_timeout(Duration::from_secs(5))
+        .https_only(base.starts_with("https://"));
     if !EXTRA_CA.is_empty() {
         let extra = Certificate::from_pem(EXTRA_CA)
             .expect("RENAR_EXTRA_CA held a certificate when this was built");
@@ -69,241 +54,198 @@ fn new_client() -> Client {
     builder.build().expect("the bundled TLS setup is valid")
 }
 
+/// Minutes east of UTC now, or `None` when the device can't tell its time zone.
+fn clock() -> Option<i32> {
+    let zone = jiff::tz::TimeZone::try_system()
+        .inspect_err(|error| tracing::warn!(%error, "this device can't tell its time zone"))
+        .ok()?;
+    Some(zone.to_offset(jiff::Timestamp::now()).seconds() / 60)
+}
+
 impl Api {
     /// The server with the saved session, if any. Makes no request.
     #[must_use]
     pub fn open() -> Self {
-        Self {
-            http: Arc::default(),
-            token: Arc::new(RwLock::new(token::load())),
-        }
+        Self(Arc::new(Inner {
+            base: BASE.to_owned(),
+            http: OnceLock::new(),
+            memory: Memory::with_token(token::load()),
+            returned: Notify::new(),
+            saved: true,
+        }))
+    }
+
+    /// A server at `base` with a session that is never saved: for tests.
+    #[must_use]
+    pub fn at(base: &str, token: Option<&str>) -> Self {
+        Self(Arc::new(Inner {
+            base: base.to_owned(),
+            http: OnceLock::new(),
+            memory: Memory::with_token(token.map(str::to_owned)),
+            returned: Notify::new(),
+            saved: false,
+        }))
     }
 
     /// Whether there is a session to try.
     #[must_use]
     pub fn has_session(&self) -> bool {
-        self.current_token().is_some()
+        self.memory().session().token.is_some()
     }
 
-    /// The full address of a picture the server named by its path.
+    /// Whether a write of this session is under way or has just ended: the server then tells every device of the
+    /// account, this one too, about a change its screen already shows.
     #[must_use]
-    pub fn picture(path: &str) -> String {
-        if path.starts_with('/') {
-            format!("{BASE}{path}")
-        } else {
-            path.to_owned()
+    pub fn wrote_recently(&self) -> bool {
+        self.memory().wrote_recently()
+    }
+
+    /// How many writes are under way: closing the app now would lose them.
+    #[must_use]
+    pub fn writes_under_way(&self) -> u32 {
+        self.memory().writes()
+    }
+
+    /// A number that grows with each write that moves what Home and the stats show: they are read again when it did.
+    #[must_use]
+    pub fn home_version(&self) -> u64 {
+        self.memory().home()
+    }
+
+    /// Forgets the session, here and on disk. Answers still on their way are dropped.
+    pub fn sign_out(&self) {
+        if self.0.saved {
+            token::forget();
+        }
+        self.memory().begin(None);
+    }
+
+    /// Starts the session of `token`.
+    pub(crate) fn enter(&self, token: String) {
+        self.save(&token);
+        self.memory().begin(Some(token));
+    }
+
+    /// Goes on with `token`, which the server gave in place of the session's.
+    pub(crate) fn renew(&self, token: String) {
+        self.save(&token);
+        self.memory().renew(token);
+    }
+
+    fn save(&self, token: &str) {
+        if self.0.saved {
+            token::save(token);
         }
     }
 
-    fn current_token(&self) -> Option<String> {
-        self.token
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
+    /// Says that the reader came back to the app, which may have slept: [`Self::listen`] then makes sure it still hears
+    /// the server.
+    pub fn note_return(&self) {
+        self.0.returned.notify_one();
     }
 
-    fn set_token(&self, token: Option<String>) {
-        *self
-            .token
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = token;
+    /// Waits for the reader to come back to the app.
+    pub(crate) async fn returned(&self) {
+        self.0.returned.notified().await;
+    }
+
+    pub(crate) fn memory(&self) -> &Memory {
+        &self.0.memory
+    }
+
+    pub(crate) fn base(&self) -> &str {
+        &self.0.base
     }
 
     pub(crate) fn http(&self) -> &Client {
-        self.http.get_or_init(new_client)
+        self.0.http.get_or_init(|| new_client(&self.0.base))
     }
 
-    pub(crate) async fn send<T: DeserializeOwned>(
+    pub(crate) fn call(&self, method: Method, path: &str) -> Call<'_> {
+        let request = self
+            .http()
+            .request(method, format!("{}{path}", self.0.base));
+        Call::new(self, request)
+    }
+
+    pub(crate) fn get(&self, path: &str) -> Call<'_> {
+        self.call(Method::GET, path)
+    }
+
+    /// Sends `request` and reads the whole answer. A session's request is sent again when its token was replaced
+    /// meanwhile (a password change), and answers [`ApiError::SessionOver`] when the session ended meanwhile.
+    pub(crate) async fn exchange(
         &self,
-        request: RequestBuilder,
-    ) -> Result<T, ApiError> {
-        let request = match self.current_token() {
-            Some(token) => request.bearer_auth(token),
-            None => request,
+        request: Request,
+        bearer: Bearer<'_>,
+    ) -> Result<Answer, ApiError> {
+        let _writing = self.note_write(&request);
+        let before = self.memory().session();
+        let mut token = match bearer {
+            Bearer::Session => before.token.clone(),
+            Bearer::Nobody => None,
+            Bearer::Proof(proof) => Some(proof.to_owned()),
         };
-        let answer = request.send().await?;
-        match answer.status() {
-            StatusCode::UNAUTHORIZED => Err(ApiError::SignedOut),
-            status if status.is_success() => Ok(answer.json().await?),
-            status => {
-                tracing::warn!(%status, path = answer.url().path(), "the server refused a request");
-                Err(ApiError::Server)
+        let spare = request.try_clone();
+        let mut answer = self.send(request, token.as_deref()).await;
+        if !matches!(bearer, Bearer::Session) {
+            return answer;
+        }
+        let now = self.memory().session();
+        let replaced = now.number == before.number && now.token.is_some() && now.token != token;
+        if let (true, true, Some(spare)) = (replaced, refuses_session(&answer), spare) {
+            token.clone_from(&now.token);
+            answer = self.send(spare, token.as_deref()).await;
+        }
+        let now = self.memory().session();
+        if now.number != before.number || (refuses_session(&answer) && now.token != token) {
+            return Err(ApiError::SessionOver);
+        }
+        answer
+    }
+
+    fn note_write(&self, request: &Request) -> Option<Writing<'_>> {
+        (request.method() != Method::GET).then(|| self.memory().writing())
+    }
+
+    async fn send(&self, mut request: Request, token: Option<&str>) -> Result<Answer, ApiError> {
+        let headers = request.headers_mut();
+        let bearer = token.and_then(|token| HeaderValue::from_str(&format!("Bearer {token}")).ok());
+        if let Some(mut bearer) = bearer {
+            bearer.set_sensitive(true);
+            headers.insert(AUTHORIZATION, bearer);
+        }
+        if let Some(minutes) = clock() {
+            headers.insert(CLOCK, HeaderValue::from(minutes));
+        }
+        let retries = if request.method() == Method::GET {
+            &RETRIES[..]
+        } else {
+            &[]
+        };
+        for wait in retries {
+            let Some(copy) = request.try_clone() else {
+                break;
+            };
+            match self.once(copy).await {
+                Err(ApiError::Unreachable) => tokio::time::sleep(*wait).await,
+                settled => return settled,
             }
         }
+        self.once(request).await
     }
 
-    pub(crate) async fn get<T: DeserializeOwned>(
-        &self,
-        path: &str,
-        query: &[(&str, String)],
-    ) -> Result<T, ApiError> {
-        self.send(self.http().get(format!("{BASE}{path}")).query(query))
-            .await
+    async fn once(&self, request: Request) -> Result<Answer, ApiError> {
+        let answer = self.http().execute(request).await?;
+        Ok(Answer {
+            status: answer.status(),
+            path: answer.url().path().to_owned(),
+            headers: answer.headers().clone(),
+            body: answer.bytes().await?.to_vec(),
+        })
     }
+}
 
-    /// Signs in and saves the session.
-    ///
-    /// # Errors
-    /// Wrong credentials, an account with an authenticator, or an unreachable server.
-    pub async fn sign_in(&self, username: &str, password: &str) -> Result<(), ApiError> {
-        self.set_token(None);
-        let form = [("username", username), ("password", password)];
-        let answer = self
-            .http()
-            .post(format!("{BASE}/auth/login"))
-            .form(&form)
-            .send()
-            .await?;
-        let status = answer.status();
-        let body = answer.text().await?;
-        if !status.is_success() {
-            let needs_code =
-                body.contains("code_required") || body.contains("authenticator_required");
-            return Err(match status {
-                _ if needs_code => ApiError::NeedsCode,
-                StatusCode::UNAUTHORIZED => ApiError::SignedOut,
-                _ => ApiError::Server,
-            });
-        }
-        let token: Token = serde_json::from_str(&body).map_err(|_| ApiError::Server)?;
-        token::save(&token.access_token);
-        self.set_token(Some(token.access_token));
-        Ok(())
-    }
-
-    /// Forgets the session, here and on disk.
-    pub fn sign_out(&self) {
-        token::forget();
-        self.set_token(None);
-    }
-
-    /// The signed-in reader.
-    ///
-    /// # Errors
-    /// See [`ApiError`].
-    pub async fn me(&self) -> Result<User, ApiError> {
-        self.get("/auth/me", &[]).await
-    }
-
-    /// How many notifications are unread.
-    ///
-    /// # Errors
-    /// See [`ApiError`].
-    pub async fn unread(&self) -> Result<u32, ApiError> {
-        self.get::<Unread>("/notifications/unread_count", &[])
-            .await
-            .map(|u| u.count)
-    }
-
-    /// [`PAGE`] entries of the library from `offset`.
-    ///
-    /// # Errors
-    /// See [`ApiError`].
-    pub async fn library(
-        &self,
-        filter: &LibraryFilter,
-        offset: usize,
-    ) -> Result<Vec<Entry>, ApiError> {
-        let mut query = vec![
-            ("limit", PAGE.to_string()),
-            ("offset", offset.to_string()),
-            ("lang", "en".to_owned()),
-        ];
-        query.extend(
-            filter
-                .kind
-                .map(|kind| ("media_type", kind.wire().to_owned())),
-        );
-        query.extend(
-            filter
-                .status
-                .map(|status| ("status_filter", status.wire().to_owned())),
-        );
-        query.extend(
-            filter
-                .favorites
-                .then(|| ("favorites_only", "true".to_owned())),
-        );
-        let search = filter.search.trim();
-        query.extend((!search.is_empty()).then(|| ("search", search.to_owned())));
-        self.get("/media", &query).await
-    }
-
-    /// One library entry, fresh.
-    ///
-    /// # Errors
-    /// See [`ApiError`].
-    pub async fn entry(&self, id: i64) -> Result<Entry, ApiError> {
-        self.get(&format!("/media/{id}"), &[]).await
-    }
-
-    /// What the catalog knows of a title.
-    ///
-    /// # Errors
-    /// See [`ApiError`].
-    pub async fn details(&self, title: i64) -> Result<Details, ApiError> {
-        self.get(
-            &format!("/catalog/{title}"),
-            &[("language", "en".to_owned())],
-        )
-        .await
-    }
-
-    /// A title's cast and directors.
-    ///
-    /// # Errors
-    /// See [`ApiError`].
-    pub async fn credits(&self, title: i64) -> Result<Credits, ApiError> {
-        self.get(&format!("/catalog/{title}/credits"), &[]).await
-    }
-
-    /// A season's episodes.
-    ///
-    /// # Errors
-    /// See [`ApiError`].
-    pub async fn season(&self, title: i64, season: u32) -> Result<Vec<Episode>, ApiError> {
-        self.get(
-            &format!("/catalog/{title}/seasons/{season}"),
-            &[("language", "en".to_owned())],
-        )
-        .await
-    }
-
-    /// The episodes of an entry the reader has watched.
-    ///
-    /// # Errors
-    /// See [`ApiError`].
-    pub async fn watched(&self, entry: i64) -> Result<Watched, ApiError> {
-        self.get(&format!("/media/{entry}/episodes"), &[]).await
-    }
-
-    /// What Renar's readers give a title.
-    ///
-    /// # Errors
-    /// See [`ApiError`].
-    pub async fn ratings(&self, kind: Kind, title: i64) -> Result<Ratings, ApiError> {
-        self.get(
-            "/media/ratings",
-            &[
-                ("media_type", kind.wire().to_owned()),
-                ("title_id", title.to_string()),
-            ],
-        )
-        .await
-    }
-
-    /// A title's newest comments.
-    ///
-    /// # Errors
-    /// See [`ApiError`].
-    pub async fn comments(&self, kind: Kind, title: i64) -> Result<Vec<Comment>, ApiError> {
-        let query = [
-            ("media_type", kind.wire().to_owned()),
-            ("title_id", title.to_string()),
-            ("sort", "desc".to_owned()),
-            ("limit", COMMENTS.to_string()),
-            ("offset", "0".to_owned()),
-        ];
-        self.get("/comments", &query).await
-    }
+fn refuses_session(answer: &Result<Answer, ApiError>) -> bool {
+    matches!(answer, Ok(answer) if answer.status == StatusCode::UNAUTHORIZED)
 }

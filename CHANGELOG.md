@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/24 22:44:01.241212
++ Revised: 	2026/12/25 01:41:24.747465
 -->
 
 # Changelog
@@ -17,6 +17,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Rust test version keeps the session in Android's keystore or Windows Credential Manager, answers Android's back gesture ("Press back again to exit" on a tab), and returns to a long Library at once and at the same place
 - The Rust test version can read a book's barcode with the camera, pick a file, open the share sheet and show the sign-up check; no screen uses them yet, and the check needs the server update
 - The Rust test version's styles run on Chrome 83, the WebView of an Android 11 phone that never updated it, and a test keeps them so
+- The Rust test version speaks the app's five languages and has its 17 themes and the ones people built, with the same colours; Android's bars take the theme's colour, and Android's dark mode no longer repaints a light theme
+- The Rust test version can make every request the app makes, and `rust/scripts/wire.py` writes their types from the server's own description, so a difference stops the build or a test
+- The Rust test version hears of changes made on another device at once, keeps the open place in a long Library through them, and catches up when it comes back from a lost connection or from sleep
+- The Rust test version keeps pictures on the device (up to 200 MB) and loads eight at a time
+- The Rust test version takes over the settings and home-made themes of the installed Android app once
 - The development guide says how the legal pages on renar.app are published
 - The design decisions say why a half-typed comment outlives a rebuilt title screen
 - `tests/integration/test_visual_readme.py` and `branding-tools/readme_screenshots.py` take the README's screenshots; the posters they need stay out of the repository

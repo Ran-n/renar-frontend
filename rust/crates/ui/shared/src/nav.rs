@@ -1,10 +1,16 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 01:41:24.468932
++ Revised: 	2026/12/25 01:41:27.751231
+*/
+
 //! Which screen is open and the ones kept under it. Screens ask to go somewhere; the workspace draws them.
 //!
 //! A screen stays built while it can be returned to, hidden under the open one: a long library keeps its place, and
 //! going back shows it at once instead of building thousands of posters again.
 
 use dioxus::prelude::*;
-use renar_model_library::Entry;
+use renar_model_api::Entry;
 
 /// A place in the app.
 #[derive(Debug, Clone, PartialEq)]
@@ -150,6 +156,13 @@ impl Nav {
         !self.0.read().over.is_empty()
     }
 
+    /// Whether nobody is signed in; the caller is redrawn when it changes.
+    #[must_use]
+    pub fn is_signed_out(self) -> bool {
+        let trail = self.0.read();
+        trail.tabs[trail.tab] == Screen::SignIn
+    }
+
     /// Every screen that is built, the lowest first; the caller is redrawn when they change.
     #[must_use]
     pub fn layers(self) -> Vec<Layer> {
@@ -159,7 +172,7 @@ impl Nav {
 
 #[cfg(test)]
 mod tests {
-    use renar_model_library::Entry;
+    use renar_model_api::Entry;
 
     use super::{Screen, Trail};
 
@@ -167,7 +180,9 @@ mod tests {
 
     fn title(id: i64) -> Screen {
         let entry: Entry = serde_json::from_value(serde_json::json!({
-            "id": id, "title_id": id, "media_type": "film", "display_title": "Winter Meridian", "status": "watching"
+            "id": id, "title_id": id, "media_type": "film", "title": "Winter Meridian",
+            "display_title": "Winter Meridian", "status": "watching", "episodes_watched": 0, "is_favorite": false,
+            "created_at": "2026-12-24T20:00:00Z", "updated_at": "2026-12-24T20:00:00Z"
         }))
         .expect("a library entry");
         Screen::Title(Box::new(entry))

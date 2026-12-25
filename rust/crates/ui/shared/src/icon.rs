@@ -1,12 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.585564
-+ Revised: 	2026/12/24 09:41:13.585564
++ Revised: 	2026/12/25 01:41:27.581123
 */
 
 //! The icons, Google's Material Symbols (Apache 2.0) as the Flet app draws them.
 
 use dioxus::prelude::*;
+
+use crate::use_words;
 
 /// An icon by what it means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,18 +130,19 @@ pub fn Icon(symbol: Symbol, #[props(default = 24)] size: u32) -> Element {
     }
 }
 
-/// A round button with an icon; `label` names it for a screen reader. One without `onclick` shows as unavailable.
+/// A round button with an icon; `label`, a text to translate, names it for a screen reader. One without `onclick` shows as unavailable.
 #[component]
 pub fn IconButton(
     symbol: Symbol,
-    label: String,
+    label: &'static str,
     onclick: Option<EventHandler<MouseEvent>>,
 ) -> Element {
+    let words = use_words();
     rsx! {
         button {
             class: "icon-button",
             r#type: "button",
-            aria_label: label,
+            aria_label: words.tr(label),
             disabled: onclick.is_none(),
             onclick: move |event| {
                 if let Some(handler) = onclick {

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 14:19:29.234766
-Revised: 2026/12/25 14:19:29.234766
+Revised: 2026/12/25 14:33:32.196689
 
 Builds the Windows release's portable form: the zip Renar has always shipped, searched for build-machine paths, with its
 BLAKE3 checksum and release signature. The installer is build_installer.py's.
@@ -68,7 +68,7 @@ def build_exe() -> Path:
     """dx's release build, stamped as the Windows release and with this machine's paths remapped."""
     env = stamps.stamped(release_env.release_env(), CHANNEL, TARGET)
     # the app shows every package's license; the list isn't in the repository
-    subprocess.run([sys.executable, ROOT / "scripts" / "licenses.py"], check=True)
+    subprocess.run([sys.executable, ROOT / "scripts" / "licenses.py", "--system", "windows"], check=True)
     command = ["dx", "build", "--platform", "desktop", "--release"]
     _log.info("+ %s", " ".join(command))
     subprocess.run(command, cwd=APP, check=True, env=env)

@@ -4232,9 +4232,16 @@ dependencies = [
 name = "renar-platform-files"
 version = "0.1.0"
 dependencies = [
+ "futures-channel",
  "jni 0.21.1",
  "renar-platform-android",
+ "renar-platform-settings",
+ "rfd",
+ "tempfile",
  "thiserror 2.0.24",
+ "tracing",
+ "windows",
+ "windows-collections",
 ]
 
 [[package]]
@@ -4295,6 +4302,7 @@ dependencies = [
  "thiserror 2.0.24",
  "tokio",
  "tracing",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4317,9 +4325,11 @@ dependencies = [
  "renar-platform-api",
  "renar-platform-pictures",
  "renar-platform-settings",
+ "renar-platform-update",
  "renar-ui-auth",
  "renar-ui-shared",
  "renar-ui-workspace",
+ "serde",
  "serde_json",
  "tokio",
  "tracing",

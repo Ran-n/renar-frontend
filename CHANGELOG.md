@@ -45,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Rust test version's Home shows the notice to confirm the email address, and its tabs all show Renar's mark as the way to Home
 - The Rust test version lets the reader choose where a download of their data or a theme goes on Android, instead of opening the share sheet
 - Android's bar at the bottom takes the page's colour while the app loads, instead of a black strip
+- The Rust test version's list of open-source licences names the packages of the system it was built for, and a build stops when `rust/Cargo.lock` is out of date
 
 ### Removed
 - Renar is on GitHub and GitLab only: the links and badges to Codeberg are gone, and new versions no longer go there

@@ -2,14 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 02:50:48.331535
-Revised: 2026/12/25 03:04:37.618529
+Revised: 2026/12/25 14:33:32.231865
 
-Writes the licenses of every package in the Android app (crates/ui/about/src/licenses.json) for Profile, Third-party
+Writes the licenses of every package in the app (crates/ui/about/src/licenses.json) for Profile, Third-party
 licenses. The packages come from `cargo tree`, their texts from cargo's own copy of their sources. The list stays out of
 the repository (other people's notices carry their email addresses): packaging the app writes it.
 
-    python scripts/licenses.py [--check] [--whole-lock]
+    python scripts/licenses.py [--system android|windows] [--check] [--whole-lock]
 
+`--system` is the one the app is packaged for (Android unless said): each has packages the other doesn't.
 `--check` writes nothing and fails when the list is out of date. `--whole-lock` lists every package of Cargo.lock
 without running cargo, also the ones only other systems build.
 """
@@ -23,9 +24,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "crates" / "ui" / "about" / "src" / "licenses.json"
-APP, TARGET = "renar-rust", "aarch64-linux-android"
+APP = "renar-rust"
+# the app's feature and the compiler's target for each system
+SYSTEMS = {"android": ("mobile", "aarch64-linux-android"), "windows": ("desktop", "x86_64-pc-windows-msvc")}
 NAMES = ("license", "licence", "copying", "notice", "unlicense", "copyright")
 ICONS = "Material Symbols (icons)"
+FONT, FONT_LICENSE = "Poppins (font)", ROOT / "crates" / "platform" / "share" / "assets" / "fonts" / "OFL.txt"
 MIT = """MIT License
 
 Copyright (c) {holders}
@@ -50,9 +54,10 @@ def locked(lock: Path) -> set[tuple[str, str]]:
     return {(package["name"], package["version"]) for package in packages if "source" in package}
 
 
-def built() -> set[tuple[str, str]]:
-    """The packages cargo puts in the Android app."""
-    command = ["cargo", "tree", "--locked", "-p", APP, "--features", "mobile", "--target", TARGET, "-e", "normal"]
+def built(system: str) -> set[tuple[str, str]]:
+    """The packages cargo puts in the app for `system`."""
+    feature, target = SYSTEMS[system]
+    command = ["cargo", "tree", "--locked", "-p", APP, "--features", feature, "--target", target, "-e", "normal"]
     command += ["--prefix", "none", "--format", "{p}"]
     lines = subprocess.run(command, cwd=ROOT, check=True, capture_output=True, encoding="utf-8").stdout.splitlines()
     named = {(name, version.removeprefix("v")) for name, version, *_ in (line.split() for line in lines if line)}
@@ -92,6 +97,8 @@ def complete(packages: list[dict]) -> None:
     """Gives a package that ships no license file the text its Cargo.toml names."""
     apache = standard(packages, "Apache License")
     packages.append({"name": ICONS, "version": "", "license": "Apache-2.0", "texts": [apache], "holders": "Google"})
+    font = FONT_LICENSE.read_text(encoding="utf-8").strip()
+    packages.append({"name": FONT, "version": "", "license": "OFL-1.1", "texts": [font], "holders": ""})
     for package in packages:
         if package["texts"]:
             continue
@@ -117,11 +124,12 @@ def rendered(packages: list[dict]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    parser.add_argument("--system", choices=SYSTEMS, default="android")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--whole-lock", action="store_true")
     parser.add_argument("--lock", type=Path, default=ROOT / "Cargo.lock")
     options = parser.parse_args()
-    names = locked(options.lock) if options.whole_lock else built()
+    names = locked(options.lock) if options.whole_lock else built(options.system)
     packages = [read(*package) for package in sorted(names)]
     complete(packages)
     new = rendered(packages)

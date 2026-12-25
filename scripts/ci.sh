@@ -2,7 +2,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 11:35:11.877901
-#+ Revised: 	2026/12/24 11:35:35.150149
+#+ Revised: 	2026/12/25 14:33:32.265248
 # ------------------------------------------------------------------------------
 
 # The checks before every push to main or of a version tag, run by the dev PC's pre-push hook on the pushed commit
@@ -68,7 +68,7 @@ android_clippy() {
     ANDROID_NDK_HOME="$ndk" \
         CC_x86_64_linux_android="$bin/x86_64-linux-android28-clang.cmd" \
         AR_x86_64_linux_android="$bin/llvm-ar.exe" \
-        cargo clippy --workspace --target x86_64-linux-android --features renar-rust/mobile -- -D warnings
+        cargo clippy --locked --workspace --target x86_64-linux-android --features renar-rust/mobile -- -D warnings
 }
 
 rust_checks() {
@@ -79,9 +79,9 @@ rust_checks() {
     fi
     pushd rust >/dev/null || exit 1
     check rust-format cargo fmt --all --check
-    check rust-lint cargo clippy --workspace --all-targets --features renar-rust/desktop -- -D warnings
+    check rust-lint cargo clippy --locked --workspace --all-targets --features renar-rust/desktop -- -D warnings
     check rust-lint-android android_clippy
-    check rust-tests cargo test --workspace --features renar-rust/desktop
+    check rust-tests cargo test --locked --workspace --features renar-rust/desktop
     # a known vulnerability in any dependency fails (cargo install cargo-audit --locked)
     check rust-audit cargo audit
     popd >/dev/null || exit 1

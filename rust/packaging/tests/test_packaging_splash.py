@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:49:09.240539
-Revised: 2026/12/25 13:49:09.240539
+Revised: 2026/12/25 14:56:13.759027
 
 The splash of each theme: one style per built-in theme, with what SplashTheme.kt looks up.
 """
@@ -32,6 +32,7 @@ def test_every_theme_has_a_splash_in_its_page_colour_with_the_mark_that_reads_on
     assert dark["android:windowSplashScreenAnimatedIcon"] == "@drawable/renar_splash_icon_dark"
     assert light["android:windowSplashScreenAnimatedIcon"] == "@drawable/renar_splash_icon_light"
     assert light["android:windowLightStatusBar"] == "true"
+    assert dark["android:windowSplashScreenBehavior"] == "icon_preferred"
     for mode in ("light", "dark"):
         assert len(list(tmp_path.glob(f"drawable-*/renar_splash_icon_{mode}.png"))) == 5
 

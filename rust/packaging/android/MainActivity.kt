@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:54:42.368332
-+ Revised: 	2026/12/25 14:19:39.665997
++ Revised: 	2026/12/25 14:47:48.484550
 */
 
 // Renar's activity, copied over the one dx writes (activity.py) before Gradle runs.
@@ -67,6 +67,7 @@ class MainActivity : WryActivity() {
         super.onCreate(savedInstanceState)
         if (runsApp) {
             appShown = true
+            LauncherIcon.follow(this, isDark(resources.configuration))
         } else {
             ending.removeCallbacksAndMessages(null) // ReopenActivity ends this process, once it is up itself
             handingOver = handOver
@@ -170,6 +171,8 @@ class MainActivity : WryActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         paintBars()
+        // in the background only `newConfig` knows the new mode, not the activity's own resources
+        LauncherIcon.follow(this, isDark(newConfig))
     }
 
     private fun isDark(config: Configuration): Boolean =
@@ -321,10 +324,12 @@ class MainActivity : WryActivity() {
     @Keep
     fun installedBuild(): Long = UpdateInstaller.installedBuild(this)
 
-    /** An install question asked for while the reader was in another app opens now. */
+    /** An install question asked for while the reader was in another app opens now, and a missed change of mode shows. */
     override fun onResume() {
         super.onResume()
-        if (runsApp) UpdateInstaller.showWaiting(this)
+        if (!runsApp) return
+        LauncherIcon.follow(this, isDark(resources.configuration))
+        UpdateInstaller.showWaiting(this)
     }
 
     @Keep

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 09:41:14.697858
-Revised: 2026/12/25 14:19:39.840206
+Revised: 2026/12/25 14:56:13.724786
 
 Builds the Android test APK: dx's release build, the window coloured like the app, signed with a debug key.
 
@@ -24,12 +24,12 @@ from pathlib import Path
 from activity import clear_activity, install_activity
 from ndk_link import newest_ndk
 from sdk_level import APP_BUILD
-from splash import ICON, add_splash
+from splash import BEHAVIOUR, ICON, add_splash
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "crates" / "app" / "renar"
 SDK = Path(os.environ.get("ANDROID_HOME") or Path.home() / "Android" / "sdk")
-RELEASED_ID = "app.renar"
+RELEASED_ID, RELEASED_NAME = "app.renar", "Renar"
 LIGHT, DARK = "#fbf1c7", "#282828"  # the page's colour before signing in (ui/shared/src/theme.rs)
 
 
@@ -44,6 +44,7 @@ def theme_window(project: Path) -> None:
         "android:windowLightStatusBar": "@bool/renar_light",
         "android:windowSplashScreenBackground": "@color/renar_window",
         "android:windowSplashScreenAnimatedIcon": f"@drawable/{ICON}",
+        **{f"android:{name}": value for name, value in BEHAVIOUR.items()},
     }
     lines = "".join(f'        <item name="{name}">{value}</item>\n' for name, value in items.items())
     (res / "values" / "styles.xml").write_text(
@@ -73,7 +74,7 @@ def allow_plain_http(project: Path) -> None:
 
 
 def take_the_place_of_the_release(project: Path, number: int) -> None:
-    """The released app's id and the build number `number`; dx writes both again on its next build."""
+    """The released app's id and name, and the build number `number`; dx writes them again on its next build."""
     build = project / APP_BUILD
     text = build.read_text(encoding="utf-8")
     text, ids = re.subn(r'applicationId = "[^"]+"', f'applicationId = "{RELEASED_ID}"', text)
@@ -81,6 +82,13 @@ def take_the_place_of_the_release(project: Path, number: int) -> None:
     if (ids, numbers) != (1, 1):
         raise SystemExit(f"{build}: no single id and build number, dx changed its Gradle project")
     build.write_text(text, encoding="utf-8")
+    strings = project / "app" / "src" / "main" / "res" / "values" / "strings.xml"
+    text, names = re.subn(
+        r'(<string name="app_name">)[^<]*', rf"\g<1>{RELEASED_NAME}", strings.read_text(encoding="utf-8")
+    )
+    if names != 1:
+        raise SystemExit(f"{strings}: no single app name, dx changed its Gradle project")
+    strings.write_text(text, encoding="utf-8")
 
 
 def sign(unsigned: Path, out: Path) -> None:

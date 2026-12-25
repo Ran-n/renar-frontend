@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:54:42.255049
-+ Revised: 	2026/12/24 23:00:22.715572
++ Revised: 	2026/12/25 14:47:48.526085
 */
 
 // renar opened again while its last process is still there, copied beside MainActivity.kt
@@ -50,14 +50,9 @@ class ReopenActivity : Activity() {
         }
     }
 
-    /**
-     * The launcher's own intent, on an emptied task. The task keeps it: one that differs (the package set too, as
-     * `getLaunchIntentForPackage` does) would make the icon add a second MainActivity instead of showing the first.
-     */
+    /** On an emptied task. */
     private fun asFromItsIcon(): Intent =
-        Intent(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
-            .setClass(this, MainActivity::class.java)
+        IconLaunchActivity.asFromTheIcon(this)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 
     companion object {

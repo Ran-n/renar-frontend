@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.403666
-+ Revised: 	2026/12/25 14:19:34.810814
++ Revised: 	2026/12/25 14:56:13.662140
 */
 
 //! What the Flet app left on the device: Android updates it in place, so its files are still there. On Windows it
@@ -26,8 +26,20 @@ use xml::{attribute, plain};
 
 /// Its settings, next to the app's own files.
 const SETTINGS: &str = "../shared_prefs/FlutterSharedPreferences.xml";
-/// The Python app it unpacked, 35 MB.
-const PROGRAM: &str = "flet";
+/// Where Android keeps an app's own settings, next to its files. Only a phone's copy of the old app made one.
+const PREFERENCES: &str = "../shared_prefs";
+/// The rest of what it left on a phone: the Python app it unpacked (35 MB), the colours of its start screen, a folder
+/// Flutter made, and its pictures, downloaded updates and log, which Android only clears when it runs out of room.
+const LEFTOVERS: [&str; 6] = [
+    "flet",
+    "data",
+    "../app_flutter",
+    "../cache/posters",
+    "../cache/updates",
+    "../cache/console.log",
+];
+/// The certificates it unpacked at each start were `tmp<random>cacert.pem` here.
+const CACHE: &str = "../cache";
 /// Flutter puts this before each key.
 const PREFIX: &str = "flutter.";
 /// The app's own keys all start like this; the rest are Flet's.
@@ -93,19 +105,45 @@ fn settings(folder: &Path) -> Option<BTreeMap<String, Value>> {
     Some(values)
 }
 
-/// Deletes what nothing reads any more.
+/// Deletes what nothing reads any more. Without Android's folder of settings beside `folder` this is no phone, and the
+/// folders around it are other programs'.
 fn remove_leftovers(folder: &Path) {
-    let program = folder.join(PROGRAM);
-    if program.is_dir()
-        && let Err(error) = fs::remove_dir_all(program)
-    {
-        tracing::warn!(%error, "the old app's files couldn't be deleted");
+    if !folder.join(PREFERENCES).is_dir() {
+        return;
     }
-    let settings = folder.join(SETTINGS);
-    if settings.is_file()
-        && let Err(error) = fs::remove_file(settings)
+    let named = LEFTOVERS.iter().map(|name| folder.join(name));
+    for path in named.chain(certificates(&folder.join(CACHE))) {
+        remove(&path);
+    }
+    remove(&folder.join(SETTINGS));
+}
+
+/// The lists of certificates left in `cache`.
+fn certificates(cache: &Path) -> Vec<PathBuf> {
+    let Ok(files) = fs::read_dir(cache) else {
+        return Vec::new();
+    };
+    files
+        .filter_map(|file| Some(file.ok()?.path()))
+        .filter(|path| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            name.starts_with("tmp") && name.ends_with("cacert.pem")
+        })
+        .collect()
+}
+
+/// Deletes a file or a folder that may not be there.
+fn remove(path: &Path) {
+    let removed = if path.is_dir() {
+        fs::remove_dir_all(path)
+    } else {
+        fs::remove_file(path)
+    };
+    if let Err(error) = removed
+        && error.kind() != ErrorKind::NotFound
     {
-        tracing::warn!(%error, "the old app's settings couldn't be deleted");
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        tracing::warn!(%error, %name, "something of the old app's couldn't be deleted");
     }
 }
 
@@ -131,8 +169,11 @@ fn entries(text: &str) -> BTreeMap<String, Value> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use serde_json::json;
 
+    use super::remove_leftovers;
     use crate::Settings;
 
     const OLD: &str = r#"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
@@ -166,5 +207,46 @@ mod tests {
         assert!(!files.join("flet").exists());
         let again = Settings::at(&files);
         assert_eq!(again.get("renar.theme.7"), Some("nord".to_owned()));
+    }
+
+    #[test]
+    fn what_the_old_app_kept_in_its_cache_goes_and_the_rest_stays() {
+        let app = tempfile::tempdir().expect("a folder");
+        for folder in [
+            "files/data",
+            "shared_prefs",
+            "cache/posters",
+            "cache/updates",
+            "cache/pictures",
+        ] {
+            fs::create_dir_all(app.path().join(folder)).expect("made");
+        }
+        for file in [
+            "posters/a.jpg",
+            "updates/a.apk",
+            "tmp1cacert.pem",
+            "console.log",
+            "pictures/a",
+        ] {
+            fs::write(app.path().join("cache").join(file), b"1").expect("written");
+        }
+        remove_leftovers(&app.path().join("files"));
+        let names = |folder: &str| -> Vec<_> {
+            let files = fs::read_dir(app.path().join(folder)).expect("listed");
+            files.map(|file| file.expect("read").file_name()).collect()
+        };
+        assert_eq!(names("cache"), ["pictures"]);
+        assert_eq!(names("cache/pictures"), ["a"]);
+        assert!(names("files").is_empty());
+    }
+
+    #[test]
+    fn a_computer_s_other_folders_are_left_alone() {
+        let programs = tempfile::tempdir().expect("a folder");
+        let [ours, theirs] = ["Renar", "cache/updates"].map(|name| programs.path().join(name));
+        fs::create_dir_all(&ours).expect("made");
+        fs::create_dir_all(&theirs).expect("made");
+        remove_leftovers(&ours);
+        assert!(theirs.is_dir());
     }
 }

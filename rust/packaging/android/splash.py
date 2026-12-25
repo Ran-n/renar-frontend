@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:49:09.143729
-Revised: 2026/12/25 13:49:09.143729
+Revised: 2026/12/25 14:56:13.693387
 
 Android's launch splash in the colours of the chosen theme, put into the Gradle project dx writes (build.py).
 
@@ -11,6 +11,9 @@ Android draws it before any of the app runs. From Android 13 on the app names th
 is told, and a custom theme's page is always that of the built-in `light` or `midnight`. Before Android 13, and before
 a theme is on screen for the first time, the splash is the app's own style, which follows the phone's mode; Android 12
 is the first that draws the icon.
+
+Both icons of the home screen open the app through another activity (launcher_icon.py), and Android leaves the icon out
+of such a splash unless its style asks for it (`BEHAVIOUR`).
 
 The icons in splash/ are Renar's mark on a light and on a dark page.
 """
@@ -27,6 +30,9 @@ XML = '<?xml version="1.0" encoding="utf-8"?>\n'
 
 # the icon of the splash that follows the phone, for the app's own style (build.py)
 ICON = "renar_splash_icon"
+
+# the style item that keeps the icon on the splash, from Android 13 on
+BEHAVIOUR = {"windowSplashScreenBehavior": "icon_preferred"}
 
 # the release build drops what no code names, and these are only looked up by name
 KEEP = (
@@ -54,6 +60,7 @@ def style(page: str, light: bool) -> str:
         "windowLayoutInDisplayCutoutMode": "shortEdges",
         "windowSplashScreenBackground": f"#{page}",
         "windowSplashScreenAnimatedIcon": f"@drawable/{ICON}_{icon}",
+        **BEHAVIOUR,
         "windowBackground": f"#{page}",
         "statusBarColor": f"#{page}",
         "windowLightStatusBar": str(light).lower(),

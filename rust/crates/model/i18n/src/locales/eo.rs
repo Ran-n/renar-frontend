@@ -1,3 +1,9 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:48.405356
++ Revised: 	2026/12/25 02:50:48.405356
+*/
+
 //! Esperanto. Written by `scripts/texts.py`: change the Flet app's table and run it again.
 
 /// Sorted by the English wording.
@@ -300,6 +306,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Change backdrop", "Ŝanĝi fonbildon"),
     ("Change episode still", "Ŝanĝi epizodan bildon"),
     ("Change password", "Ŝanĝi pasvorton"),
+    ("Change photo", "Ŝanĝi la foton"),
     ("Change poster", "Ŝanĝi afiŝon"),
     ("Change the date", "Ŝanĝi la daton"),
     (

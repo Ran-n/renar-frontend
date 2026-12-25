@@ -4194,6 +4194,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "renar-ui-about"
+version = "0.1.0"
+dependencies = [
+ "dioxus",
+ "renar-model-i18n",
+ "renar-model-theme",
+ "renar-ui-profile",
+ "renar-ui-shared",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "renar-ui-auth"
 version = "0.1.0"
 dependencies = [
@@ -4211,7 +4226,44 @@ dependencies = [
 ]
 
 [[package]]
-name = "renar-ui-library"
+name = "renar-ui-book"
+version = "0.1.0"
+dependencies = [
+ "dioxus",
+ "renar-model-api",
+ "renar-model-i18n",
+ "renar-platform-api",
+ "renar-platform-settings",
+ "renar-ui-explore",
+ "renar-ui-home",
+ "renar-ui-shared",
+ "renar-ui-talk",
+ "renar-ui-watch",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "renar-ui-data"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "dioxus",
+ "futures-util",
+ "renar-model-api",
+ "renar-model-i18n",
+ "renar-platform-api",
+ "renar-platform-files",
+ "renar-ui-auth",
+ "renar-ui-profile",
+ "renar-ui-shared",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "renar-ui-explore"
 version = "0.1.0"
 dependencies = [
  "dioxus",
@@ -4219,8 +4271,85 @@ dependencies = [
  "renar-model-api",
  "renar-model-i18n",
  "renar-platform-api",
+ "renar-platform-scanner",
+ "renar-platform-settings",
+ "renar-ui-auth",
  "renar-ui-shared",
  "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "renar-ui-home"
+version = "0.1.0"
+dependencies = [
+ "dioxus",
+ "futures-util",
+ "jiff",
+ "renar-model-api",
+ "renar-model-i18n",
+ "renar-model-theme",
+ "renar-platform-api",
+ "renar-ui-auth",
+ "renar-ui-shared",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "renar-ui-library"
+version = "0.1.0"
+dependencies = [
+ "dioxus",
+ "futures-util",
+ "renar-model-api",
+ "renar-model-i18n",
+ "renar-model-theme",
+ "renar-platform-api",
+ "renar-platform-settings",
+ "renar-ui-lists",
+ "renar-ui-shared",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "renar-ui-lists"
+version = "0.1.0"
+dependencies = [
+ "dioxus",
+ "renar-model-api",
+ "renar-model-i18n",
+ "renar-platform-api",
+ "renar-ui-auth",
+ "renar-ui-shared",
+ "tracing",
+]
+
+[[package]]
+name = "renar-ui-profile"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "dioxus",
+ "futures-channel",
+ "futures-util",
+ "image",
+ "renar-model-api",
+ "renar-model-i18n",
+ "renar-model-theme",
+ "renar-platform-api",
+ "renar-platform-files",
+ "renar-platform-settings",
+ "renar-ui-auth",
+ "renar-ui-home",
+ "renar-ui-library",
+ "renar-ui-security",
+ "renar-ui-shared",
+ "renar-ui-stats",
  "tracing",
 ]
 
@@ -4254,15 +4383,139 @@ dependencies = [
 ]
 
 [[package]]
-name = "renar-ui-title"
+name = "renar-ui-social"
 version = "0.1.0"
 dependencies = [
+ "dioxus",
+ "renar-model-api",
+ "renar-model-i18n",
+ "renar-platform-api",
+ "renar-platform-settings",
+ "renar-ui-auth",
+ "renar-ui-profile",
+ "renar-ui-shared",
+ "renar-ui-stats",
+ "renar-ui-talk",
+ "renar-ui-watch",
+ "tracing",
+]
+
+[[package]]
+name = "renar-ui-stats"
+version = "0.1.0"
+dependencies = [
+ "dioxus",
+ "futures-channel",
+ "futures-util",
+ "jiff",
+ "renar-model-api",
+ "renar-model-i18n",
+ "renar-platform-api",
+ "renar-platform-settings",
+ "renar-ui-auth",
+ "renar-ui-home",
+ "renar-ui-shared",
+ "renar-ui-watch",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "renar-ui-talk"
+version = "0.1.0"
+dependencies = [
+ "dioxus",
+ "jiff",
+ "renar-model-api",
+ "renar-model-i18n",
+ "renar-model-theme",
+ "renar-platform-api",
+ "renar-platform-settings",
+ "renar-ui-auth",
+ "renar-ui-shared",
+ "renar-ui-watch",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "renar-ui-themes"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
  "dioxus",
  "futures-util",
  "renar-model-api",
  "renar-model-i18n",
+ "renar-model-theme",
  "renar-platform-api",
+ "renar-platform-files",
+ "renar-platform-settings",
+ "renar-ui-auth",
+ "renar-ui-home",
+ "renar-ui-profile",
  "renar-ui-shared",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "renar-ui-title"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "dioxus",
+ "futures-util",
+ "jiff",
+ "renar-model-api",
+ "renar-model-i18n",
+ "renar-platform-api",
+ "renar-platform-settings",
+ "renar-ui-auth",
+ "renar-ui-book",
+ "renar-ui-home",
+ "renar-ui-lists",
+ "renar-ui-profile",
+ "renar-ui-shared",
+ "renar-ui-talk",
+ "renar-ui-watch",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "renar-ui-upcoming"
+version = "0.1.0"
+dependencies = [
+ "dioxus",
+ "futures-util",
+ "jiff",
+ "renar-model-api",
+ "renar-model-i18n",
+ "renar-model-theme",
+ "renar-platform-api",
+ "renar-platform-settings",
+ "renar-ui-auth",
+ "renar-ui-shared",
+ "tracing",
+]
+
+[[package]]
+name = "renar-ui-watch"
+version = "0.1.0"
+dependencies = [
+ "dioxus",
+ "futures-channel",
+ "jiff",
+ "renar-model-api",
+ "renar-model-i18n",
+ "renar-platform-api",
+ "renar-platform-settings",
+ "renar-ui-auth",
+ "renar-ui-shared",
+ "serde_json",
+ "tokio",
  "tracing",
 ]
 
@@ -4278,11 +4531,24 @@ dependencies = [
  "renar-platform-android",
  "renar-platform-api",
  "renar-platform-settings",
+ "renar-ui-about",
  "renar-ui-auth",
+ "renar-ui-book",
+ "renar-ui-data",
+ "renar-ui-explore",
+ "renar-ui-home",
  "renar-ui-library",
+ "renar-ui-lists",
+ "renar-ui-profile",
  "renar-ui-security",
  "renar-ui-shared",
+ "renar-ui-social",
+ "renar-ui-stats",
+ "renar-ui-talk",
+ "renar-ui-themes",
  "renar-ui-title",
+ "renar-ui-upcoming",
+ "renar-ui-watch",
  "tracing",
 ]
 

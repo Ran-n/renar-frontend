@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.855943
-+ Revised: 	2026/12/25 02:17:12.495150
++ Revised: 	2026/12/25 03:01:19.435184
 */
 
 /* The colours are the theme's (theme.rs), under Material's names for them.
@@ -71,7 +71,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
 .under-field.right { color: var(--accent-green); }
 .under-field.wrong { color: var(--text-error); }
 .consent { display: flex; align-items: center; margin-top: 14px; font-size: 13px; }
-.consent input { width: 20px; height: 20px; margin: 0 10px 0 2px; flex: none; accent-color: var(--primary); }
+.consent input { -webkit-appearance: none; appearance: none; position: relative; width: 20px; height: 20px;
+  margin: 0 10px 0 2px; flex: none; border: 2px solid var(--on-surface-variant); border-radius: 3px; }
+.consent input:checked { border-color: var(--primary); background: var(--primary); }
+.consent input:checked::after { content: ""; position: absolute; left: 5px; top: 1px; width: 4px; height: 9px;
+  border: solid var(--on-primary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .consent a { color: var(--text-primary); }
 .problem { color: var(--text-error); min-height: 20px; margin: 10px 0 !important; text-align: center; }
 .primary { width: 100%; height: 48px; border-radius: 8px; background: var(--primary); color: var(--on-primary);
@@ -107,7 +111,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
   text-align: center; font-size: 11px; color: var(--on-surface-variant); }
 .human iframe { display: block; width: 300px; height: 68px; margin: 0 auto 2px; border: 0; color-scheme: normal; }
 
-/* library: a tile is 2 by 3, from the shelf's width, its sides (20px) and the two gaps (16px) */
+/* the search field, the tabs and the chips several screens share */
 .search { display: flex; align-items: center; padding: 0 0 0 16px; flex: none; }
 .search label { flex: 1; display: flex; align-items: center; height: 44px; padding: 0 12px;
   border: 1px solid var(--outline); border-radius: 22px; min-width: 0; }
@@ -118,28 +122,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
 .tabs button > * + *, .nav button > * + * { margin-top: 4px; }
 .tabs .on { color: var(--text-primary); border-color: var(--primary); }
 .chips { display: flex; padding: 10px 14px; overflow-x: auto; flex: none; scrollbar-width: none; }
-.chips > * + *, .genres > * + *, .seasons > * + * { margin-left: 6px; }
+.chips > * + *, .genres > * + * { margin-left: 6px; }
 .chips::-webkit-scrollbar, .people::-webkit-scrollbar { display: none; }
 .chips button { background: var(--surface-container-highest); border-radius: 18px; padding: 7px 14px; font-size: 12px;
   white-space: nowrap; }
 .chips .on { background: var(--primary); color: var(--on-primary); font-weight: 600; }
-.shelf { flex: 1; overflow-y: auto; padding: 0 10px 10px; }
-.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.tile { position: relative; height: calc((100vw - 36px) / 2); border-radius: 10px; overflow: hidden; text-align: left;
-  display: block; width: 100%; contain: strict; content-visibility: auto; }
-.tile .shade { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(transparent 50%, rgb(0 0 0 / .85)); }
-.tile .words { position: absolute; left: 7px; right: 7px; bottom: 10px; color: #fff; }
-.tile small { display: block; font-size: 10px; opacity: .75; }
-.tile b { font-size: 12px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical; overflow: hidden; }
-.tile .heart { position: absolute; top: 6px; left: 6px; color: var(--accent-red); }
-.tile .more { position: absolute; top: 4px; right: 4px; color: #fff; background: rgb(0 0 0 / .45);
-  border-radius: 12px; padding: 4px; }
-.tile .track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgb(255 255 255 / .24); }
-.track i { display: block; height: 100%; }
-.watching { background: var(--accent-yellow); } .want_to_watch { background: var(--accent-blue); }
-.paused { background: var(--accent-gray); } .completed { background: var(--accent-green); } .dropped { background: var(--accent-red); }
-.more-rows { height: 1px; }
 .nav { display: flex; height: 72px; background: var(--surface-container-highest); flex: none; }
 .nav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
   font-size: 12px; color: var(--on-surface-variant); }
@@ -163,24 +150,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
 .genres { display: flex; margin: 10px 0 8px; overflow-x: auto; }
 .genres span { background: var(--surface-container-highest); border-radius: 14px; padding: 4px 10px; font-size: 12px; }
 .dim { color: var(--on-surface-variant); font-size: 13px; margin: 0 0 8px; }
-.actions > * + * { margin-left: 12px; }
-.actions { display: flex; align-items: center; margin: 12px 0; }
-.status { border: 1px solid var(--outline); border-radius: 6px; padding: 10px 14px; width: 170px; }
-.action { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--on-surface-variant); }
 .line { height: 4px; border-radius: 2px; background: var(--surface-container-highest); overflow: hidden; margin: 4px 0; }
 .line i { display: block; height: 100%; background: var(--primary); }
-.scores { display: flex; }
-.scores > * + *, .episode > * + * { margin-left: 8px; }
-.scores span { background: var(--surface-container-highest); border-radius: 8px; padding: 6px 10px; font-weight: 600; }
+.episode > * + * { margin-left: 8px; }
 .people > * + * { margin-left: 10px; }
 .people { display: flex; overflow-x: auto; height: 132px; }
 .people div.person { width: 80px; flex: none; text-align: center; font-size: 11px; }
 .people .face { position: relative; width: 64px; height: 64px; border-radius: 50%; overflow: hidden;
   margin: 0 auto 3px; }
 .people small { display: block; font-size: 10px; color: var(--on-surface-variant); }
-.seasons { display: flex; margin-bottom: 8px; }
-.seasons button { background: var(--surface-container-highest); border-radius: 18px; padding: 7px 14px; font-size: 12px; }
-.seasons .on { background: var(--primary); color: var(--on-primary); font-weight: 600; }
 .episode { display: flex; align-items: center; padding: 6px; border-radius: 8px; margin-bottom: 2px;
   content-visibility: auto; contain-intrinsic-size: 1px 56px; }
 .episode.seen { background: var(--seen); }

@@ -1,0 +1,152 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:45.263950
++ Revised: 	2026/12/25 02:50:45.263950
+*/
+
+//! The theme being built.
+
+use std::collections::BTreeMap;
+
+use dioxus::prelude::*;
+use renar_model_theme::{Custom, Hex, Mode};
+use renar_platform_settings::Settings;
+use renar_ui_shared::{Nav, Theme, Toasts, Words, use_words};
+
+use crate::store::{apply, keep};
+
+/// The colour a new theme starts from.
+const SEED: &str = "#7fbbb3";
+
+/// Every part of it.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Draft {
+    id: Signal<Option<i64>>,
+    /// Its name, as typed.
+    pub name: Signal<String>,
+    /// Dark or light.
+    pub mode: Signal<Mode>,
+    /// The colour everything comes from.
+    pub seed: Signal<String>,
+    /// Material's own colours, where the reader wants another.
+    pub roles: Signal<BTreeMap<String, String>>,
+    /// The accents, where the reader wants another.
+    pub accents: Signal<BTreeMap<String, String>>,
+    /// It was to be saved without a name.
+    pub unnamed: Signal<bool>,
+    /// It is saved: a second press would make a second theme.
+    pub saved: Signal<bool>,
+    words: Words,
+}
+
+/// Starts from `edited`, or from nothing.
+pub fn use_draft(edited: Option<Custom>) -> Draft {
+    let start = use_hook(|| {
+        edited.unwrap_or_else(|| Custom {
+            id: None,
+            name: String::new(),
+            mode: Mode::Dark,
+            seed_color: SEED.to_owned(),
+            theme_colors: BTreeMap::new(),
+            accents: BTreeMap::new(),
+        })
+    });
+    Draft {
+        id: use_signal(|| start.id),
+        name: use_signal(|| start.name.clone()),
+        mode: use_signal(|| start.mode),
+        seed: use_signal(|| start.seed_color.clone()),
+        roles: use_signal(|| start.theme_colors.clone()),
+        accents: use_signal(|| start.accents.clone()),
+        unnamed: use_signal(|| false),
+        saved: use_signal(|| false),
+        words: use_words(),
+    }
+}
+
+/// Sets or, with none, takes away the colour called `name`.
+pub fn set(mut colours: Signal<BTreeMap<String, String>>, name: &str, colour: Option<String>) {
+    let mut colours = colours.write();
+    match colour {
+        Some(colour) => colours.insert(name.to_owned(), colour),
+        None => colours.remove(name),
+    };
+}
+
+impl Draft {
+    /// Whether it isn't one of the list yet.
+    pub fn is_new(self) -> bool {
+        self.id.peek().is_none()
+    }
+
+    /// The theme as it is now; the caller is redrawn when it changes.
+    pub fn theme(self) -> Custom {
+        Custom {
+            id: (self.id)(),
+            name: self.name.read().trim().to_owned(),
+            mode: (self.mode)(),
+            seed_color: (self.seed)(),
+            theme_colors: (self.roles)(),
+            accents: (self.accents)(),
+        }
+    }
+
+    /// Saves it and leaves. If it is the theme in use, the app takes its new colours.
+    pub fn save(mut self) {
+        let theme = self.theme();
+        self.unnamed.set(theme.name.is_empty());
+        if theme.name.is_empty() || *self.saved.peek() {
+            return;
+        }
+        let toasts = consume_context::<Toasts>();
+        if Hex::whole(&theme.seed_color).is_none() {
+            return toasts.complain(self.words.tr("Fix the seed color first"));
+        }
+        let theme = match keep(&consume_context::<Settings>(), theme) {
+            Ok(theme) => theme,
+            Err(error) => {
+                tracing::error!(%error, "a custom theme couldn't be saved");
+                return toasts.complain(self.words.tr("Could not save this theme"));
+            }
+        };
+        self.saved.set(true);
+        toasts.say(self.words.tr("Theme saved"));
+        if is_in_use(&consume_context::<Signal<Theme>>().peek(), &theme) {
+            apply(Theme::Custom(Box::new(theme)));
+        }
+        consume_context::<Nav>().back();
+    }
+}
+
+fn is_in_use(shown: &Theme, saved: &Custom) -> bool {
+    matches!(shown, Theme::Custom(shown) if shown.id.is_some() && shown.id == saved.id)
+}
+
+#[cfg(test)]
+mod tests {
+    use renar_model_theme::{BuiltIn, Custom, Mode};
+    use renar_ui_shared::Theme;
+
+    use super::is_in_use;
+
+    #[test]
+    fn only_the_theme_in_use_repaints_the_app() {
+        let sea = |id| Custom {
+            id,
+            name: "Sea".into(),
+            mode: Mode::Dark,
+            seed_color: "#336699".into(),
+            theme_colors: [].into(),
+            accents: [].into(),
+        };
+        let shown = Theme::Custom(Box::new(sea(Some(2))));
+        assert!(is_in_use(&shown, &sea(Some(2))));
+        assert!(!is_in_use(&shown, &sea(Some(1))));
+        assert!(!is_in_use(
+            &Theme::BuiltIn(BuiltIn::default_one()),
+            &sea(Some(2))
+        ));
+        let old = Theme::Custom(Box::new(sea(None)));
+        assert!(!is_in_use(&old, &sea(None)));
+    }
+}

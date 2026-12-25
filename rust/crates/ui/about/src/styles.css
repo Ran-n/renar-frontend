@@ -1,0 +1,72 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:26.931237
++ Revised: 	2026/12/25 02:50:26.931237
+*/
+
+.about > * + * { margin-top: 16px; }
+.about p { margin: 0; line-height: 1.45; }
+.about h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.about h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.about hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--outline-variant); }
+.about-card { padding: 18px; border-radius: 12px; background: var(--surface-container-highest); }
+.about-card > * + * { margin-top: 14px; }
+.about-card > header h2 { margin: 0 0 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-primary); }
+.about-card > header p { font-size: 13px; color: var(--on-surface-variant); }
+.about-aside { font-size: 13px; font-style: italic; color: var(--on-surface-variant); }
+.about-wrong { color: var(--text-error); }
+.about-end { padding: 4px 0 0; text-align: center; font-size: 11px; color: var(--on-surface-variant); }
+
+/* the top goes and the bar's name comes as the page is scrolled */
+.about-hero { display: flex; flex-direction: column; align-items: center; padding-top: 12px; text-align: center;
+  opacity: calc(1 - var(--about-gone, 0)); transform: scale(calc(1 - .12 * var(--about-gone, 0))); }
+.about-hero strong { margin-top: 8px; font-size: 28px; font-weight: 500; }
+.about-hero em { margin-top: 4px; font-size: 13px; color: var(--on-surface-variant); }
+.about-brand { display: flex; align-items: center; opacity: var(--about-gone, 0); }
+.bar .about-brand { font-size: 18px; font-weight: 500; }
+.about-brand .mark { width: 24px; height: 24px; margin-right: 8px; }
+
+/* the mark: its point appears, then the line grows out of it */
+.about-mark { border-radius: 50%; cursor: pointer; }
+.about-mark .mark { width: 100%; height: 100%; }
+.about-drawing path { animation: about-draw 1.8s .35s ease-in-out both; }
+.about-drawing circle:last-of-type { transform-origin: 50% 50%; animation: about-point .35s ease-out both; }
+.about-turning .mark { animation: about-turn 2.4s ease-in-out; }
+@keyframes about-draw { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(75% at 50% 50%); } }
+@keyframes about-point { from { opacity: 0; } to { opacity: 1; } }
+@keyframes about-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .about-drawing path, .about-drawing circle:last-of-type, .about-turning .mark { animation-duration: 1ms; animation-delay: 0s; }
+}
+.about-grounds { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.about-grounds figure { margin: 0; text-align: center; }
+.about-ground { display: grid; place-items: center; height: 148px; border-radius: 8px; overflow: hidden; }
+.about-grounds figcaption { margin-top: 6px; font-size: 11px; color: var(--on-surface-variant); }
+.about-colour { display: flex; align-items: center; }
+.about-colour + .about-colour { margin-top: 10px; }
+.about-colour i { flex: none; width: 28px; height: 28px; margin-right: 12px; border: 1px solid var(--outline-variant);
+  border-radius: 6px; }
+.about-colour strong { display: block; font-size: 13px; font-weight: 600; }
+.about-colour small { display: block; font-size: 12px; color: var(--on-surface-variant); }
+
+/* the data and the legal pages */
+.about-source { display: flex; align-items: center; }
+.about-source > span { flex: none; width: 48px; margin-right: 10px; }
+.about-source svg { display: block; width: 100%; }
+.about-link { display: flex; align-items: center; min-height: 40px; font-size: 13px; color: var(--text-primary);
+  text-decoration: none; border-radius: 8px; }
+.about-link span { flex: 1; margin: 0 8px; }
+.about-link .icon:last-child { color: var(--on-surface-variant); }
+.about-link:active { background: var(--primary-container); }
+
+/* the licenses */
+.about .about-text { font-size: 12px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: break-word;
+  -webkit-user-select: text; user-select: text; }
+.about-package { content-visibility: auto; contain-intrinsic-size: 1px 60px; }
+.about-package button { display: flex; align-items: center; width: 100%; min-height: 60px; padding: 8px 0; text-align: left;
+  font-size: 15px; }
+.about-package button span { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.about-package button small { display: block; font-size: 12px; color: var(--on-surface-variant); }
+.about-package button .icon { color: var(--on-surface-variant); transform: rotate(90deg); }
+.about-open button .icon { transform: rotate(-90deg); }
+.about-open .about-text { padding: 4px 0 14px; }

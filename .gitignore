@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/02 19:34:36.930208
-#+ Revised: 	2026/12/02 19:34:36.930208
+#+ Revised: 	2026/12/25 03:04:37.565362
 # ------------------------------------------------------------------------------
 
 __pycache__/
@@ -9,6 +9,7 @@ __pycache__/
 src/renar_frontend/_version.py
 src/renar_frontend/_licenses.json
 src/renar_frontend/_app_license.json
+rust/crates/ui/about/src/licenses.json
 src/renar_frontend/_api_url.py
 src/renar_frontend/_build_channel.py
 .venv/

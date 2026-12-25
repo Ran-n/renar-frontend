@@ -1,0 +1,34 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:44.193634
++ Revised: 	2026/12/25 02:50:44.193634
+*/
+
+//! What readers say and think of a title: comments, reviews and ratings, and reporting or blocking somebody.
+
+mod ask;
+mod author;
+mod block;
+mod comments;
+mod failure;
+mod home;
+mod identity;
+mod ratings;
+mod reactions;
+mod report;
+mod reviews;
+mod share;
+mod small;
+mod tint;
+
+pub use block::BlockDialog;
+pub use comments::Comments;
+pub use failure::{Failure, is_over};
+pub use home::{Home, save_entry, see_through, use_home};
+pub use ratings::{RatingArc, RatingDialog, RatingHistory, Ratings};
+pub use report::ReportDialog;
+pub use reviews::Reviews;
+pub use share::{Said, ShareCard, Sharer};
+
+/// The styles of this crate's parts.
+pub const STYLES: &str = include_str!("styles.css");

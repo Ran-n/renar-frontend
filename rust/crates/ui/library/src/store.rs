@@ -1,163 +1,295 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
-+ Created: 	2026/12/24 09:41:13.486150
-+ Revised: 	2026/12/25 01:56:08.279882
++ Created: 	2026/12/25 02:50:48.786035
++ Revised: 	2026/12/25 02:50:48.786035
 */
 
 //! What the library screen has loaded. It lives above the screen.
 
-use std::collections::HashSet;
-
+use dioxus::core::{Runtime, ScopeId, current_scope_id};
 use dioxus::prelude::*;
-use futures_util::future::join;
-use futures_util::{StreamExt, TryStreamExt, stream};
-use renar_model_api::Entry;
+use renar_model_api::User;
 use renar_model_i18n::Lang;
-use renar_platform_api::{Api, ApiError, LibraryFilter, Page, Span};
-use renar_ui_shared::{Nav, Screen, Words};
+use renar_platform_api::{Api, ApiError, LibraryFilter, Page};
+use renar_platform_settings::Settings;
+use renar_ui_lists::{Tail, is_over};
+use renar_ui_shared::{Account, Nav, Screen, Toasts, Words};
 
-/// Entries asked for at a time: what the server allows a free account.
-const PAGE: usize = 60;
-/// Pages asked for together when several are open.
-const AT_ONCE: usize = 6;
+use crate::ask::Ask;
+use crate::kept;
+use crate::rows::{Row, add};
 
-const fn span(from: usize) -> Span {
-    Span { from, size: PAGE }
-}
+/// Filters whose first page is remembered, to show at once when the reader returns to one.
+const REMEMBERED: usize = 16;
 
-/// As many pages as hold `open` entries, at least one.
-async fn pages(
-    api: &Api,
-    filter: &LibraryFilter,
-    lang: Lang,
-    open: usize,
-) -> Result<Page<Entry>, ApiError> {
-    let starts = (0..open.max(1)).step_by(PAGE);
-    let pages: Vec<_> = stream::iter(starts.map(|from| api.library(filter, lang, span(from))))
-        .buffered(AT_ONCE)
-        .try_collect()
-        .await?;
-    Ok(joined(pages))
-}
-
-/// `pages` as one. An entry that moved from a page to the next between two answers is there once.
-fn joined(pages: Vec<Page<Entry>>) -> Page<Entry> {
-    let more = pages.last().is_some_and(|page| page.more);
-    let mut known = HashSet::new();
-    let rows = pages.into_iter().flat_map(|page| page.rows);
-    let rows = rows.filter(|entry| known.insert(entry.id)).collect();
-    Page { rows, more }
+/// What is asked over the shelf.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Asking {
+    /// What to do with a title.
+    Menu(Row),
+    /// Whether to remove it.
+    Remove(Row),
+    /// Which list it goes on.
+    List(Row),
 }
 
 /// The library's state, shared through the context.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Library {
     /// What is asked for.
     pub filter: Signal<LibraryFilter>,
-    /// The rows loaded; None while the first page is on its way.
-    pub rows: Signal<Option<Vec<Entry>>>,
-    /// Why the first page didn't come.
-    pub problem: Signal<Option<ApiError>>,
     /// Unread notifications.
     pub unread: Signal<i32>,
-    more: Signal<bool>,
-    fetching: Signal<bool>,
+    /// The rows loaded; `None` while the first page is on its way.
+    pub(crate) rows: Signal<Option<Vec<Row>>>,
+    /// Why the first page didn't come.
+    pub(crate) problem: Signal<Option<ApiError>>,
+    /// What follows the last row.
+    pub(crate) tail: Signal<Tail>,
+    /// Counts the shelves begun: each starts at its top.
+    pub(crate) shelf: Signal<u32>,
+    /// The question that is open.
+    pub(crate) asking: Signal<Option<Asking>>,
+    /// The search box's text.
+    pub(crate) typed: Signal<String>,
+    /// Counts the times the search box was emptied from outside it.
+    pub(crate) round: Signal<u32>,
+    /// Counts the changes of the search box, to search once the reader stops typing.
+    pub(crate) turn: CopyValue<u32>,
+    /// The series whose next episode is being marked.
+    pub(crate) marking: CopyValue<Vec<i64>>,
+    /// The first page of the filters seen last.
+    pub(crate) seen: CopyValue<Vec<(LibraryFilter, Vec<Row>)>>,
     /// Counts loads: an older one that answers late is dropped.
-    load: Signal<u64>,
+    pub(crate) load: CopyValue<u64>,
+    /// The newest load hasn't answered.
+    pub(crate) loading: CopyValue<bool>,
+    /// The reader reached the end while a load was on its way: the next page follows it.
+    at_the_end: CopyValue<bool>,
+    /// Whose filters these are.
+    owner: CopyValue<Option<i64>>,
+    /// The language the titles were asked for in.
+    lang: CopyValue<Lang>,
+    /// Where it lives: what it sends goes on when a menu or the screen closes.
+    scope: ScopeId,
 }
 
 impl Library {
-    /// An empty library; call where its signals should live.
+    /// An empty library; call where its signals should live, under the app's own context.
     #[must_use]
     pub fn new() -> Self {
         Self {
             filter: Signal::default(),
+            unread: Signal::new(0),
             rows: Signal::new(None),
             problem: Signal::new(None),
-            unread: Signal::new(0),
-            more: Signal::new(false),
-            fetching: Signal::new(false),
-            load: Signal::new(0),
+            tail: Signal::new(Tail::End),
+            shelf: Signal::new(0),
+            asking: Signal::new(None),
+            typed: Signal::new(String::new()),
+            round: Signal::new(0),
+            turn: CopyValue::new(0),
+            marking: CopyValue::new(Vec::new()),
+            seen: CopyValue::new(Vec::new()),
+            load: CopyValue::new(0),
+            loading: CopyValue::new(false),
+            at_the_end: CopyValue::new(false),
+            owner: CopyValue::new(None),
+            lang: CopyValue::new(Lang::default()),
+            scope: current_scope_id(),
         }
+    }
+
+    /// Runs `work` for as long as the library lives, with the app's context at hand.
+    pub(crate) fn go(self, work: impl Future<Output = ()> + 'static) {
+        Runtime::current().in_scope(self.scope, || {
+            spawn(work);
+        });
     }
 
     /// The screen was built, once a session: nothing of an earlier account's is left on it.
     pub fn open(mut self) {
         self.unread.set(0);
-        self.change(|filter| *filter = LibraryFilter::default());
+        self.asking.set(None);
+        self.marking.set(Vec::new());
+        self.seen.set(Vec::new());
+        self.empty_the_box();
+        self.lang.set(consume_context::<Words>().lang());
+        let user = consume_context::<Account>().now().map(|user| user.id);
+        self.owner.set(user);
+        self.filter
+            .set(kept::filters(&consume_context::<Settings>(), user));
+        self.start();
+        self.count_unread();
     }
 
-    /// Changes what is asked for and loads it afresh.
+    /// Follows the account and the language: the filters are the account's own, and titles are named in its language.
+    pub fn follow(mut self, user: Option<&User>, lang: Lang) {
+        let user = user.map(|user| user.id);
+        let is_other = user.is_some() && user != self.owner.cloned();
+        let speaks_other = lang != self.lang.cloned();
+        if !is_other && !speaks_other {
+            return;
+        }
+        self.lang.set(lang);
+        self.seen.set(Vec::new());
+        if is_other {
+            self.owner.set(user);
+            let left = kept::filters(&consume_context::<Settings>(), user);
+            if left != *self.filter.peek() {
+                self.filter.set(left);
+                self.start();
+                return;
+            }
+        }
+        if speaks_other {
+            self.load();
+        }
+    }
+
+    /// Changes what is asked for and shows it. The filters are kept for the next time.
     pub fn change(mut self, edit: impl FnOnce(&mut LibraryFilter)) {
-        edit(&mut self.filter.write());
-        self.rows.set(None);
-        self.refresh();
+        let mut wanted = self.filter.peek().clone();
+        edit(&mut wanted);
+        if wanted == *self.filter.peek() {
+            self.load();
+            return;
+        }
+        let settings = consume_context::<Settings>();
+        kept::save_filters(&settings, self.owner.cloned(), &wanted);
+        self.filter.set(wanted);
+        self.start();
+    }
+
+    /// Begins a shelf: with the page last seen under this filter, if any, while the newest is on its way.
+    fn start(mut self) {
+        let seen = self.seen.peek().iter().find_map(|(known, rows)| {
+            let is_this = *known == *self.filter.peek();
+            is_this.then(|| rows.clone())
+        });
+        self.rows.set(seen);
+        self.at_the_end.set(false);
+        self.tail.set(Tail::Loading);
+        *self.shelf.write() += 1;
+        self.load();
     }
 
     /// Loads again every page that is open, and the unread count. What is on screen stays until all of it is there, so
     /// nobody loses their place.
-    pub fn refresh(mut self) {
-        let api = consume_context::<Api>();
-        let nav = consume_context::<Nav>();
-        let lang = consume_context::<Words>().lang();
-        let load = *self.load.peek() + 1;
-        self.load.set(load);
-        self.problem.set(None);
-        dioxus::core::spawn_forever(async move {
-            let filter = self.filter.peek().clone();
-            let open = self.rows.peek().as_ref().map_or(0, Vec::len);
-            let (page, unread) = join(pages(&api, &filter, lang, open), api.unread()).await;
-            if *self.load.peek() != load {
-                return;
-            }
-            if let Ok(unread) = unread {
-                self.unread.set(unread);
-            }
-            match page {
-                Ok(page) => self.show(page),
-                Err(ApiError::SessionOver) => {}
-                Err(error) if error.is_signed_out() => {
-                    api.sign_out();
-                    nav.go(Screen::SignIn);
-                }
-                Err(error) => self.problem.set(Some(error)),
+    pub fn refresh(self) {
+        self.load();
+        self.count_unread();
+    }
+
+    /// Asks how many notifications are unread.
+    pub fn count_unread(mut self) {
+        self.go(async move {
+            match consume_context::<Api>().unread().await {
+                Ok(unread) => self.unread.set(unread),
+                Err(error) => tracing::warn!(%error, "could not count the unread notifications"),
             }
         });
     }
 
-    fn show(mut self, page: Page<Entry>) {
-        self.more.set(page.more);
+    pub(crate) fn load(mut self) {
+        let load = self.load.cloned() + 1;
+        self.load.set(load);
+        self.loading.set(true);
+        if self.problem.peek().is_some() {
+            self.problem.set(None);
+        }
+        self.go(async move {
+            let ask = self.ask();
+            let open = self.rows.peek().as_ref().map_or(0, Vec::len);
+            let page = ask.pages(open).await;
+            if self.load.cloned() != load {
+                return;
+            }
+            self.loading.set(false);
+            match page {
+                Ok(page) => self.show(page, ask),
+                Err(error) => self.failed(error),
+            }
+        });
+    }
+
+    fn ask(self) -> Ask {
+        let account = consume_context::<Account>().now();
+        Ask {
+            api: consume_context::<Api>(),
+            filter: self.filter.peek().clone(),
+            lang: self.lang.cloned(),
+            size: kept::page_size(&consume_context::<Settings>(), account.as_ref()),
+        }
+    }
+
+    fn show(mut self, page: Page<Row>, ask: Ask) {
+        self.tail.set(Tail::after(page.more));
+        let first = page.rows.iter().take(ask.size).cloned().collect();
+        let mut seen = self.seen.write();
+        seen.retain(|(known, _)| *known != ask.filter);
+        if seen.len() == REMEMBERED {
+            seen.remove(0);
+        }
+        seen.push((ask.filter, first));
+        drop(seen);
         if self.rows.peek().as_ref() != Some(&page.rows) {
             self.rows.set(Some(page.rows));
         }
+        if self.at_the_end.replace(false) {
+            self.load_more();
+        }
     }
 
-    fn append(mut self, page: Page<Entry>) {
-        self.more.set(page.more);
-        self.rows.write().get_or_insert_default().extend(page.rows);
-    }
-
-    /// Loads the next page once the reader nears the end of the shelf.
-    pub fn load_more(mut self) {
-        if !*self.more.peek() || *self.fetching.peek() {
+    /// With titles on screen a line at the foot is enough, and only for a reader who still looks at them.
+    fn failed(mut self, error: ApiError) {
+        if is_over(&error) {
             return;
         }
-        self.fetching.set(true);
-        let api = consume_context::<Api>();
-        let lang = consume_context::<Words>().lang();
-        let load = *self.load.peek();
-        dioxus::core::spawn_forever(async move {
-            let filter = self.filter.peek().clone();
+        if self.rows.peek().is_none() {
+            self.problem.set(Some(error));
+            return;
+        }
+        if *self.tail.peek() == Tail::Loading {
+            self.tail.set(Tail::Failed);
+        }
+        let layers = consume_context::<Nav>().layers();
+        if layers
+            .iter()
+            .any(|layer| layer.open && layer.screen == Screen::Library)
+        {
+            let words = consume_context::<Words>();
+            consume_context::<Toasts>().complain(words.error(&error));
+        }
+    }
+
+    /// Loads the next page, if there is one to ask for.
+    pub(crate) fn load_more(mut self) {
+        if self.loading.cloned() {
+            self.at_the_end.set(true);
+            return;
+        }
+        if !self.tail.peek().can_load() {
+            return;
+        }
+        self.tail.set(Tail::Loading);
+        let load = self.load.cloned();
+        self.go(async move {
+            let ask = self.ask();
             let from = self.rows.peek().as_ref().map_or(0, Vec::len);
-            let page = api.library(&filter, lang, span(from)).await;
-            self.fetching.set(false);
-            if *self.load.peek() != load {
+            let page = ask.page(from, ask.size).await;
+            if self.load.cloned() != load {
                 return;
             }
             match page {
-                Ok(page) => self.append(page),
+                Ok(page) => {
+                    self.tail.set(Tail::after(page.more));
+                    add(self.rows.write().get_or_insert_default(), page.rows);
+                }
+                Err(error) if is_over(&error) => {}
                 Err(error) => {
-                    tracing::warn!(%error, "the next page didn't load; scrolling asks again");
+                    tracing::warn!(%error, "the next page didn't load");
+                    self.tail.set(Tail::Failed);
                 }
             }
         });
@@ -167,39 +299,5 @@ impl Library {
 impl Default for Library {
     fn default() -> Self {
         Self::new()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use renar_model_api::Entry;
-    use renar_platform_api::Page;
-
-    use super::joined;
-
-    fn page(ids: impl IntoIterator<Item = i64>) -> Page<Entry> {
-        let entry = |id: i64| {
-            serde_json::from_value(serde_json::json!({
-                "id": id, "media_type": "film", "title": "Winter Meridian", "display_title": "Winter Meridian",
-                "status": "watching", "episodes_watched": 0, "is_favorite": false,
-                "created_at": "2026-12-24T20:00:00Z", "updated_at": "2026-12-24T20:00:00Z"
-            }))
-            .expect("a library entry")
-        };
-        Page {
-            rows: ids.into_iter().map(entry).collect(),
-            more: false,
-        }
-    }
-
-    #[test]
-    fn an_entry_that_moved_between_two_pages_is_shown_once() {
-        let first = Page {
-            more: true,
-            ..page([5, 4, 3])
-        };
-        let all = joined(vec![first, page([3, 2, 1])]);
-        let ids: Vec<_> = all.rows.iter().map(|entry| entry.id).collect();
-        assert_eq!((ids, all.more), (vec![5, 4, 3, 2, 1], false));
     }
 }

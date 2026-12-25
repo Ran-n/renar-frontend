@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.007334
-+ Revised: 	2026/12/25 00:06:40.007334
++ Revised: 	2026/12/25 02:50:49.578678
 */
 
 //! What readers write: comments and reviews, and what others make of them.
@@ -44,6 +44,27 @@ pub struct Thread {
     pub title: TitleRef,
     /// The season and episode, for an episode's.
     pub episode: Option<(i32, i32)>,
+}
+
+/// Which comments of a discussion come first.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Order {
+    /// The last one written.
+    #[default]
+    NewestFirst,
+    /// The first one written.
+    OldestFirst,
+}
+
+impl Order {
+    /// The server's word for it.
+    #[must_use]
+    pub const fn wire(self) -> &'static str {
+        match self {
+            Self::NewestFirst => "desc",
+            Self::OldestFirst => "asc",
+        }
+    }
 }
 
 /// Something a reader wrote, by its id, or the reader.
@@ -97,8 +118,19 @@ impl Api {
 
     /// Some of a discussion from `from`, the newest first, each with its replies.
     pub async fn comments(&self, thread: &Thread, from: usize) -> Result<Page<Comment>, ApiError> {
+        self.comments_by(thread, Order::NewestFirst, from).await
+    }
+
+    /// Some of a discussion from `from`, in `order`, each with its replies.
+    pub async fn comments_by(
+        &self,
+        thread: &Thread,
+        order: Order,
+        from: usize,
+    ) -> Result<Page<Comment>, ApiError> {
         let (season, episode) = thread.episode.unzip();
-        let call = thread.title.ask(self.get("/comments")).with("sort", "desc");
+        let call = thread.title.ask(self.get("/comments"));
+        let call = call.with("sort", order.wire());
         let call = call.maybe("season", season).maybe("episode", episode);
         let rows: Vec<_> = call.page(COMMENTS, from).answer().await?;
         let more = rows.len() == COMMENTS;

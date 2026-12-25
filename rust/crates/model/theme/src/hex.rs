@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:19:06.446922
-+ Revised: 	2026/12/24 23:19:06.446922
++ Revised: 	2026/12/25 02:50:49.375824
 */
 
 //! Colours as `#rrggbb`, and the contrast rules (WCAG) that keep text readable on them.
@@ -57,6 +57,26 @@ impl fmt::Display for Hex {
 impl Hex {
     const BLACK: Self = Self([0; 3]);
     const WHITE: Self = Self([255; 3]);
+
+    /// The colour of `text` only when it is exactly `#rrggbb`, the one form a theme is saved and shared with.
+    #[must_use]
+    pub fn whole(text: &str) -> Option<Self> {
+        let is_whole = text.len() == 7 && text.starts_with('#');
+        is_whole.then(|| text.parse().ok()).flatten()
+    }
+
+    /// The colour of `hue`, in degrees, as the theme builder offers it.
+    #[must_use]
+    pub fn of_hue(hue: f64) -> Self {
+        Self::from_hls(hue.rem_euclid(360.0) / 360.0, 0.55, 0.6)
+    }
+
+    /// Whether it can vanish into a surface (a grey, or nearly black or white), so it is drawn with a glow behind it.
+    #[must_use]
+    pub fn needs_halo(self) -> bool {
+        let (_, lightness, saturation) = self.to_hls();
+        saturation < 0.15 || !(0.15..=0.9).contains(&lightness)
+    }
 
     /// 0 (black) to 1 (white).
     fn luminance(self) -> f64 {
@@ -202,6 +222,39 @@ mod tests {
         for wrong in ["", "#ffff", "#ffeeddcc", "red", "#ggg", "#é"] {
             assert!(wrong.parse::<Hex>().is_err(), "{wrong}");
         }
+    }
+
+    #[test]
+    fn only_the_long_form_is_whole() {
+        assert_eq!(Hex::whole("#0a141E"), Some(Hex([10, 20, 30])));
+        for wrong in [
+            "#fff",
+            "0a141e",
+            "#0a141eff",
+            "red",
+            "",
+            "#0a14g1",
+            "#é1234",
+        ] {
+            assert_eq!(Hex::whole(wrong), None, "{wrong}");
+        }
+    }
+
+    #[test]
+    fn greys_and_the_ends_of_every_hue_need_a_halo() {
+        for colour in ["#ffffff", "#000000", "#808080", "#1a0000"] {
+            assert!(
+                colour.parse::<Hex>().expect("a colour").needs_halo(),
+                "{colour}"
+            );
+        }
+        assert!(!Hex([250, 80, 70]).needs_halo());
+    }
+
+    #[test]
+    fn a_hue_becomes_the_colour_the_builder_offers() {
+        assert_eq!(Hex::of_hue(0.0).to_string(), "#d14747");
+        assert_eq!(Hex::of_hue(360.0), Hex::of_hue(0.0));
     }
 
     #[test]

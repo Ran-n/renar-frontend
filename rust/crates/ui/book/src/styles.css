@@ -1,0 +1,70 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:27.663713
++ Revised: 	2026/12/25 02:50:27.663713
+*/
+
+/* a book's page */
+.book-page > * + * { margin-top: 18px; }
+.book-head { display: flex; align-items: flex-start; }
+.book-cover { position: relative; width: 120px; height: 180px; flex: none; margin-right: 16px; border-radius: 8px; overflow: hidden; }
+/* covers come in every shape: shown whole, never cut */
+.book-cover .picture img, .book-thumb .picture img { object-fit: contain; }
+.book-facts { flex: 1; min-width: 0; }
+.book-facts h2 { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700; overflow-wrap: break-word; }
+.book-facts p { margin: 4px 0 0; font-size: 13px; }
+.book-facts .book-kind { color: var(--text-primary); }
+.book-facts .book-authors { font-size: 14px; font-weight: 500; }
+.book-about { margin-bottom: 0; white-space: pre-wrap; overflow-wrap: break-word; }
+.book-genres { display: flex; flex-wrap: wrap; margin-bottom: -6px; }
+.book-genres span { margin: 0 6px 6px 0; padding: 4px 10px; border-radius: 14px; font-size: 12px;
+  background: var(--surface-container-highest); }
+.book-dim { margin: 8px 0 4px; font-size: 12px; color: var(--on-surface-variant); }
+.book-waiting { display: flex; height: 96px; }
+
+.book-screen h2 { margin: 0 0 10px; font-weight: 600; }
+.book-links { display: flex; flex-wrap: wrap; margin: 0 -10px -10px 0; }
+.book-link { width: 96px; margin: 0 10px 10px 0; border-radius: 8px; text-align: left; font-size: 12px; }
+.book-link:active { background: var(--surface-container-highest); }
+.book-link-poster { position: relative; width: 96px; height: 144px; border-radius: 8px; overflow: hidden; }
+.book-link span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; }
+.book-link small { display: block; margin-top: 4px; font-size: 11px; line-height: 1.3; color: var(--on-surface-variant); }
+.book-link .book-own { color: var(--text-primary); }
+
+.book-button { display: inline-flex; align-items: center; min-height: 44px; }
+.book-button .icon { margin-right: 8px; }
+.book-button:disabled { opacity: .5; }
+.book-filled { padding: 0 24px 0 16px; border-radius: 22px; font-weight: 500; background: var(--primary); color: var(--on-primary); }
+
+.book-edition { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 6px 0; border-radius: 8px;
+  text-align: left; }
+.book-edition:active, .book-row:active { background: var(--surface-container-highest); }
+.book-edition span { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.book-edition small { flex: none; margin-left: 8px; padding: 2px 8px; border-radius: 6px; font-size: 11px;
+  background: var(--surface-container-highest); }
+.book-edition .icon { margin-left: 8px; }
+.book-edition[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.book-editions .loading { height: 72px; }
+.book-editions > .text { display: block; min-height: 44px; margin-left: -12px; }
+.book-row { display: flex; align-items: center; width: 100%; padding: 4px 0; border-radius: 8px; text-align: left; }
+.book-row span { flex: 1; min-width: 0; margin: 0 10px; font-size: 13px; }
+.book-row .icon { color: var(--on-surface-variant); }
+.book-row:disabled > .icon { color: var(--primary); }
+.book-thumb { position: relative; width: 40px; height: 60px; flex: none; border-radius: 4px; overflow: hidden; }
+
+.book-page .field { margin-top: 0; }
+.book-status { max-width: 200px; padding: 0 12px 0 14px; text-align: left; }
+.book-status b { flex: 1; font-weight: 400; }
+.book-number .field { max-width: 200px; padding-right: 14px; }
+.book-number b { margin-left: 14px; font-weight: 400; color: var(--on-surface-variant); }
+.book-number b + input { padding-left: 6px; }
+.book-number small { flex: none; font-size: 14px; color: var(--on-surface-variant); }
+.book-number .wrong { border-color: var(--error); }
+.book-wrong { margin: 4px 2px 0; font-size: 12px; color: var(--text-error); }
+.book-progress .line { max-width: 220px; margin: 6px 0 0; }
+.book-page .book-notes { height: auto; }
+.book-notes textarea { display: block; flex: 1; min-width: 0; padding: 12px 14px; border: 0; background: none; color: inherit;
+  font: inherit; resize: none; outline: none; user-select: text; -webkit-user-select: text; }
+
+.book-tabs { margin-top: 24px; }
+.book-hidden { display: none; }

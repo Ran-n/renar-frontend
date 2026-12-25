@@ -1,20 +1,35 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.757412
-+ Revised: 	2026/12/25 02:17:11.757412
++ Revised: 	2026/12/25 02:50:50.251705
 */
 
 //! Which component draws each screen.
 
 use dioxus::prelude::*;
+use renar_ui_about::{AboutScreen, LegalScreen, LicenseScreen, LicensesScreen};
 use renar_ui_auth::{
     AuthenticatorScreen, ConfirmEmailScreen, ConfirmReminder, SignInScreen, SignUpScreen,
     WelcomeScreen,
 };
-use renar_ui_library::LibraryScreen;
+use renar_ui_data::{ExportScreen, ImportScreen};
+use renar_ui_explore::{ExploreScreen, Handed};
+use renar_ui_home::{EpisodeLabelStyleScreen, HomeProgressStyleScreen, HomeScreen};
+use renar_ui_library::{LibraryScreen, Wanted};
+use renar_ui_lists::{ListScreen, ListsScreen};
+use renar_ui_profile::{EditProfileScreen, ProfileScreen};
 use renar_ui_security::SecurityScreen;
 use renar_ui_shared::{Loading, Nav, Screen, TabBar};
-use renar_ui_title::TitleScreen;
+use renar_ui_social::{BlockedScreen, NotificationsScreen, SocialScreen, UserScreen};
+use renar_ui_stats::{
+    BadgeCardScreen, BadgeScreen, DiaryScreen, RankingScreen, StatsActivityScreen,
+    StatsGenresScreen, StatsRatingsScreen, StatsScreen, StatsShowsScreen,
+};
+use renar_ui_themes::{
+    AppearanceColorsScreen, CustomThemesScreen, PremiumScreen, ThemeBuilderScreen,
+};
+use renar_ui_title::{EpisodeScreen, TitleScreen};
+use renar_ui_upcoming::UpcomingScreen;
 
 /// The screen `screen`; a tab has the bar under it and the reminder to confirm the address above it.
 #[component]
@@ -27,11 +42,62 @@ pub fn OneScreen(screen: Screen) -> Element {
         Screen::Authenticator(challenge) => rsx! { AuthenticatorScreen { challenge } },
         Screen::Welcome => rsx! { WelcomeScreen {} },
         Screen::Security => rsx! { SecurityScreen {} },
-        Screen::Library => rsx! { Tab { open: "Library", LibraryScreen {} } },
+        Screen::Home => rsx! { HomeScreen {} },
+        Screen::HomeProgressStyle => rsx! { HomeProgressStyleScreen {} },
+        Screen::EpisodeLabelStyle => rsx! { EpisodeLabelStyleScreen {} },
+        Screen::Library => rsx! { Tab { open: "Library", Shelves {} } },
+        Screen::Lists => rsx! { ListsScreen {} },
+        Screen::List(id) => rsx! { ListScreen { id } },
+        Screen::Explore => rsx! { Tab { open: "Explore", ExploreScreen {} } },
+        Screen::Upcoming => rsx! { Tab { open: "Upcoming", UpcomingScreen {} } },
         Screen::Title(opening) => rsx! { TitleScreen { opening: *opening } },
-        other => rsx! {
-            Tab { open: other.tab().unwrap_or_default(), div { class: "message", "not ported yet" } }
-        },
+        Screen::Episode {
+            title,
+            season,
+            episode,
+        } => {
+            rsx! { EpisodeScreen { title: *title, season, episode } }
+        }
+        Screen::Stats => rsx! { Tab { open: "Stats", StatsScreen {} } },
+        Screen::StatsActivity => rsx! { StatsActivityScreen {} },
+        Screen::StatsShows => rsx! { StatsShowsScreen {} },
+        Screen::StatsRatings => rsx! { StatsRatingsScreen {} },
+        Screen::StatsGenres => rsx! { StatsGenresScreen {} },
+        Screen::Diary => rsx! { DiaryScreen {} },
+        Screen::Ranking => rsx! { RankingScreen {} },
+        Screen::Badge(badge) => rsx! { BadgeScreen { badge } },
+        Screen::BadgeCard => rsx! { BadgeCardScreen {} },
+        Screen::Social => rsx! { SocialScreen {} },
+        Screen::User(username) => rsx! { UserScreen { username } },
+        Screen::Notifications => rsx! { NotificationsScreen {} },
+        Screen::Blocked => rsx! { BlockedScreen {} },
+        Screen::Profile => rsx! { Tab { open: "Profile", ProfileScreen {} } },
+        Screen::EditProfile => rsx! { EditProfileScreen {} },
+        Screen::Premium => rsx! { PremiumScreen {} },
+        Screen::AppearanceColors => rsx! { AppearanceColorsScreen {} },
+        Screen::CustomThemes => rsx! { CustomThemesScreen {} },
+        Screen::ThemeBuilder(id) => rsx! { ThemeBuilderScreen { id } },
+        Screen::Import => rsx! { ImportScreen {} },
+        Screen::Export => rsx! { ExportScreen {} },
+        Screen::About => rsx! { AboutScreen {} },
+        Screen::Legal => rsx! { LegalScreen {} },
+        Screen::License => rsx! { LicenseScreen {} },
+        Screen::Licenses => rsx! { LicensesScreen {} },
+    }
+}
+
+/// The library, whose search can go on in Explore.
+#[component]
+fn Shelves() -> Element {
+    let nav = use_context::<Nav>();
+    let handed = use_context::<Handed>();
+    rsx! {
+        LibraryScreen {
+            onexplore: move |wanted: Wanted| {
+                handed.search(wanted.search, wanted.kind);
+                nav.go(Screen::Explore);
+            },
+        }
     }
 }
 

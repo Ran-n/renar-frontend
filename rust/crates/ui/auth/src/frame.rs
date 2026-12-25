@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.528088
-+ Revised: 	2026/12/25 02:17:08.528088
++ Revised: 	2026/12/25 03:01:19.471417
 */
 
 //! What the screens before the first one share: the frame, the language's button and the way to another server.
@@ -74,7 +74,7 @@ impl Server {
         if left == 0 {
             self.shown.set(!shown);
         } else if left <= HINTS {
-            let line = hint(left, shown, words);
+            let line = hint((shown, left), words);
             consume_context::<Toasts>().flash(fill(line, &[("n", &left.to_string())]));
         }
     }
@@ -97,7 +97,8 @@ impl Server {
     }
 }
 
-fn hint(left: u32, shown: bool, words: Words) -> &'static str {
+/// What `left` more taps on the mark do to a field that is `shown` or not.
+fn hint((shown, left): (bool, u32), words: Words) -> &'static str {
     match (shown, left) {
         (true, 1) => words.tr("{n} more tap to hide server settings"),
         (true, _) => words.tr("{n} more taps to hide server settings"),

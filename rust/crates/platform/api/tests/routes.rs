@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.192671
-+ Revised: 	2026/12/25 00:06:40.192671
++ Revised: 	2026/12/25 02:50:49.634964
 */
 
 //! Every call asks for a route the server has, with a query and a body it takes, and every route the app needs has a
@@ -16,8 +16,8 @@ use renar_model_api::{
 };
 use renar_model_i18n::Lang;
 use renar_platform_api::{
-    Api, ArtworkKind, Credentials, DiaryFilter, EpisodeRef, LibraryFilter, Mark, NewPicture, Part,
-    PictureOf, Post, Proof, Span, Thread, TitleRef, UpcomingFilter, Watch, WatchPlace, When,
+    Api, ArtworkKind, Credentials, DiaryFilter, EpisodeRef, LibraryFilter, Mark, NewPicture, Order,
+    Part, PictureOf, Post, Proof, Span, Thread, TitleRef, UpcomingFilter, Watch, WatchPlace, When,
 };
 use serde::Deserialize;
 use wiremock::matchers::any;
@@ -329,6 +329,7 @@ async fn people_calls(api: &Api) {
             episode,
         };
         drop(api.comments(&thread, 100).await);
+        drop(api.comments_by(&thread, Order::OldestFirst, 0).await);
         drop(api.post_comment(&thread, "Good", Some(9)).await);
     }
     drop(api.delete_comment(7).await);

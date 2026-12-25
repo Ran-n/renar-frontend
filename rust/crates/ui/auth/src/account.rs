@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.588161
-+ Revised: 	2026/12/25 02:17:07.588161
++ Revised: 	2026/12/25 03:01:19.511977
 */
 
 //! What happens when an account comes, changes or goes, wherever that starts.
@@ -34,7 +34,7 @@ pub async fn go_in(api: &Api) -> Result<(), ApiError> {
     };
     let picked = consume_context::<Words>().lang();
     let user = with_language(api, user, picked).await;
-    remember(&user);
+    let _ = remember(&user);
     consume_context::<Nav>().go(first_screen(&user));
     Ok(())
 }
@@ -88,6 +88,7 @@ async fn with_language(api: &Api, user: User, picked: Lang) -> User {
 
 /// Takes the server's newest word on the signed-in account: who it is, its language and its theme. Answers whether the
 /// language changed.
+#[must_use]
 pub fn remember(user: &User) -> bool {
     let (account, settings) = (consume_context::<Account>(), consume_context::<Settings>());
     let before = account.now().filter(|before| before.id == user.id);

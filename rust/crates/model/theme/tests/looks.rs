@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:19:06.550511
-+ Revised: 	2026/12/24 23:19:06.550511
++ Revised: 	2026/12/25 02:50:49.507339
 */
 
 //! Every theme paints what the Flet app paints (`flutter.json`, written by `scripts/themes.py`).
@@ -68,6 +68,14 @@ fn a_damaged_custom_theme_is_painted_with_what_can_be_read() {
     };
     let look = Look::from(&theme);
     assert_eq!(look.get("accent_blue"), Hex([0, 0, 255]));
+}
+
+#[test]
+fn a_theme_the_flet_app_saved_is_read_and_written_as_it_was() {
+    let saved = r##"{"id":3,"label":"Sea","mode":"dark","seed_color":"#336699","accents":{"blue":"#0000ff"}}"##;
+    let theme: Custom = serde_json::from_str(saved).expect("a theme");
+    assert_eq!((theme.id, theme.name.as_str()), (Some(3), "Sea"));
+    assert_eq!(serde_json::to_string(&theme).expect("plain data"), saved);
 }
 
 #[test]

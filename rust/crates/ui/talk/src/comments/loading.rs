@@ -1,0 +1,101 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:43.774305
++ Revised: 	2026/12/25 02:50:43.774305
+*/
+
+//! Loading a discussion, page by page.
+
+use dioxus::prelude::*;
+use renar_model_api::Comment;
+use renar_platform_api::{Api, ApiError, Order, Page};
+use renar_ui_watch::complain;
+
+use super::rows::{is_same_page, joined};
+use super::store::Talk;
+use crate::failure::is_over;
+
+impl Talk {
+    /// Loads the first page again. What is on screen stays until it is there.
+    pub fn reload(mut self) {
+        let load = self.load.cloned() + 1;
+        self.load.set(load);
+        self.home.run(async move {
+            let (api, thread, order) =
+                (consume_context::<Api>(), self.thread(), self.order.cloned());
+            let answer = api.comments_by(&thread, order, 0).await;
+            if self.load.cloned() != load {
+                return; // the newer load shows its own
+            }
+            match answer {
+                Ok(page) => self.show(page, order),
+                Err(error) => self.failed(error),
+            }
+        });
+    }
+
+    fn show(mut self, page: Page<Comment>, order: Order) {
+        let shown = self.rows.write().take().unwrap_or_default();
+        let is_same = !self.removed.cloned()
+            && self.shown_order.cloned() == order
+            && is_same_page(&page.rows, &shown);
+        let mut rows = page.rows;
+        if is_same && shown.len() > rows.len() {
+            rows.extend(shown.into_iter().skip(rows.len()));
+        } else {
+            self.counted.set(rows.len());
+            self.more.set(page.more);
+        }
+        self.removed.set(false);
+        self.shown_order.set(order);
+        self.problem.set(None);
+        self.rows.set(Some(rows));
+    }
+
+    fn failed(mut self, error: ApiError) {
+        let has_some = self
+            .rows
+            .peek()
+            .as_ref()
+            .is_some_and(|rows| !rows.is_empty());
+        if has_some {
+            complain(&error, None);
+        } else if !is_over(&error) {
+            self.problem.set(Some(error));
+        }
+    }
+
+    /// The reader asked again for a first page that failed.
+    pub fn retry(mut self) {
+        self.problem.set(None);
+        self.rows.set(None);
+        self.reload();
+    }
+
+    /// Loads the page after the ones on screen. A failure leaves the button to ask again.
+    pub fn load_more(mut self) {
+        if *self.paging.peek() {
+            return;
+        }
+        self.paging.set(true);
+        let load = self.load.cloned();
+        self.home.run(async move {
+            let (api, thread, order) =
+                (consume_context::<Api>(), self.thread(), self.order.cloned());
+            let answer = api.comments_by(&thread, order, self.counted.cloned()).await;
+            self.paging.set(false);
+            match answer {
+                Err(error) => complain(&error, None),
+                Ok(_) if self.load.cloned() != load => {} // a reload took the pages' place meanwhile
+                Ok(page) => self.append(page),
+            }
+        });
+    }
+
+    fn append(mut self, page: Page<Comment>) {
+        self.counted.with_mut(|counted| *counted += page.rows.len());
+        self.more.set(page.more);
+        let shown = self.rows.write().take().unwrap_or_default();
+        self.rows.set(Some(joined(shown, page.rows)));
+    }
+}

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 01:41:24.468932
-+ Revised: 	2026/12/25 02:17:12.458312
++ Revised: 	2026/12/25 02:50:50.030860
 */
 
 //! Which screen is open and the ones kept under it. Screens ask to go somewhere; the workspace draws them.
@@ -28,6 +28,8 @@ pub struct Opening {
     pub poster: Option<String>,
     /// The reader's own entry, when it is in their library.
     pub entry: Option<Box<Entry>>,
+    /// The edition it was found by, when it is a book somebody looked up by its ISBN.
+    pub isbn: Option<String>,
 }
 
 impl From<Entry> for Opening {
@@ -38,6 +40,7 @@ impl From<Entry> for Opening {
             name: entry.display_title.clone(),
             poster: entry.poster_url.clone(),
             entry: Some(Box::new(entry)),
+            isbn: None,
         }
     }
 }
@@ -311,6 +314,7 @@ mod tests {
             name: "Winter Meridian".into(),
             poster: None,
             entry: None,
+            isbn: None,
         }))
     }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.635966
-+ Revised: 	2026/12/25 02:17:12.423887
++ Revised: 	2026/12/25 02:50:49.992206
 */
 
 //! What every screen shares: the look, the icons, pictures, and where the reader is.
@@ -15,6 +15,7 @@ mod flags;
 mod form;
 mod icon;
 mod languages;
+mod lasting;
 mod nav;
 mod page;
 mod picture;
@@ -31,6 +32,7 @@ pub use dialog::{Dialog, Dialogs};
 pub use form::{Field, Holds, Loading, Problem, Submit};
 pub use icon::{Icon, IconButton, Symbol};
 pub use languages::{Flag, PickLanguage};
+pub use lasting::{outlive, use_return};
 pub use nav::{Layer, Nav, Opening, Screen, Trail};
 pub use page::{copy, system_is_light};
 pub use picture::{PICTURES, Picture, symbol_of};

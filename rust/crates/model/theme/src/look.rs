@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:19:06.516293
-+ Revised: 	2026/12/24 23:19:06.516293
++ Revised: 	2026/12/25 02:50:49.455127
 */
 
 //! Every colour a theme paints, by name.
@@ -16,10 +16,7 @@ use material_colors::scheme::variant::SchemeTonalSpot;
 
 use crate::built_in::{BACKDROP_DARK, BACKDROP_LIGHT, PAGE_DARK, PAGE_LIGHT};
 use crate::hex::Pole;
-use crate::{BuiltIn, Custom, Hex, Mode};
-
-/// Material's roles a custom theme can name.
-const OWN_ROLES: [&str; 4] = ["primary", "secondary", "tertiary", "error"];
+use crate::{BuiltIn, Custom, Hex, Mode, ROLES};
 
 /// The colours of a theme: `page`, Material's roles (`primary`, `on_surface`…), `accent_<colour>` for fills and
 /// `text_<colour>` for the same as text, `text_primary` and `text_error`, and `banner` with `on_banner`.
@@ -84,7 +81,7 @@ impl From<&Custom> for Look {
             known(if light { PAGE_LIGHT } else { PAGE_DARK }),
         );
         let mut text = BTreeMap::new();
-        for role in OWN_ROLES {
+        for role in ROLES {
             if let Some(Ok(colour)) = theme.theme_colors.get(role).map(|text| text.parse::<Hex>()) {
                 look.set_own_role(role, colour);
                 text.insert(role, colour.readable_on(look.backdrop()));
@@ -211,17 +208,27 @@ impl Look {
 
     /// The hardest surface its text has to read on.
     fn backdrop(&self) -> Hex {
-        known(if self.light {
-            BACKDROP_LIGHT
-        } else {
-            BACKDROP_DARK
-        })
+        backdrop(if self.light { Mode::Light } else { Mode::Dark })
     }
 
     /// Where a surface goes to stand out from the page.
     const fn far_pole(&self) -> Pole {
         if self.light { Pole::Black } else { Pole::White }
     }
+}
+
+/// The hardest surface text has to read on in a theme of `mode`.
+fn backdrop(mode: Mode) -> Hex {
+    known(match mode {
+        Mode::Light => BACKDROP_LIGHT,
+        Mode::Dark => BACKDROP_DARK,
+    })
+}
+
+/// A colour somebody chose (a name's, a status's), as text on the surfaces of a theme of `mode`.
+#[must_use]
+pub fn readable_in_app(colour: Hex, mode: Mode) -> Hex {
+    colour.readable_on(backdrop(mode))
 }
 
 /// A colour of the built-in tables.

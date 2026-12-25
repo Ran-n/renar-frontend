@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.901950
-+ Revised: 	2026/12/25 02:17:08.901950
++ Revised: 	2026/12/25 03:01:19.553095
 */
 
 //! What the screens that ask for a password or a code, or save the account, need after the server's answer.
@@ -19,7 +19,7 @@ pub fn remember_saved(saved: User) {
     let account = consume_context::<Account>();
     account.note_save();
     let known = account.now();
-    remember(&with_days(saved, known.as_ref()));
+    let _ = remember(&with_days(saved, known.as_ref()));
 }
 
 /// Notes that saving `user`'s new address just sent a code to the current one, so the confirmation screen waits for it.

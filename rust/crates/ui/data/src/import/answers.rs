@@ -1,0 +1,80 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:27.977719
++ Revised: 	2026/12/25 02:50:27.977719
+*/
+
+//! What the server's answers mean.
+
+use renar_model_api::ImportStatus;
+use renar_model_i18n::Lang;
+use renar_platform_api::ApiError;
+
+/// Whether an import has ended and the server only has to let go of it: it says `finished` a moment later. "Done" and
+/// "Failed" are the stages its importers end on.
+pub fn is_wrapping_up(status: &ImportStatus) -> bool {
+    !status.finished && ["Done", "Failed"].contains(&status.stage.as_str())
+}
+
+/// What the reader is told when the server doesn't take the file. A proxy's refusals come without words of their own.
+pub fn refusal(error: &ApiError, lang: Lang) -> String {
+    match error {
+        ApiError::Refused { status: 413, .. } => {
+            lang.tr("That file is too large to import.").to_owned()
+        }
+        ApiError::Refused {
+            status: 503,
+            detail,
+        } if detail.is_empty() => lang
+            .tr("The import could not be started. Please try again shortly.")
+            .to_owned(),
+        error => error.text(lang),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use renar_model_api::ImportStatus;
+    use renar_model_i18n::Lang;
+    use renar_platform_api::ApiError;
+
+    use super::{is_wrapping_up, refusal};
+
+    fn at(stage: &str, finished: bool) -> ImportStatus {
+        ImportStatus {
+            stage: stage.into(),
+            finished,
+            error: None,
+            summary: None,
+            done: 0,
+            total: 0,
+            kind: Some("renar".into()),
+        }
+    }
+
+    #[test]
+    fn an_import_that_ended_waits_for_the_server_to_let_go() {
+        assert!(is_wrapping_up(&at("Done", false)));
+        assert!(is_wrapping_up(&at("Failed", false)));
+        assert!(!is_wrapping_up(&at("Done", true)));
+        assert!(!is_wrapping_up(&at("Importing library", false)));
+    }
+
+    #[test]
+    fn a_refusal_without_words_gets_the_import_s_own() {
+        let refused = |status, detail: &str| {
+            let error = ApiError::Refused {
+                status,
+                detail: detail.into(),
+            };
+            refusal(&error, Lang::English)
+        };
+        assert_eq!(
+            refused(413, "Too large"),
+            "That file is too large to import."
+        );
+        let later = "The import could not be started. Please try again shortly.";
+        assert_eq!(refused(503, ""), later);
+        assert_ne!(refused(500, ""), later);
+    }
+}

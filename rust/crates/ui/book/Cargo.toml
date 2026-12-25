@@ -1,0 +1,33 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/25 02:50:26.976158
+#+ Revised: 	2026/12/25 02:50:26.976158
+# ------------------------------------------------------------------------------
+
+[package]
+name = "renar-ui-book"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+renar-model-api.workspace = true
+renar-model-i18n.workspace = true
+renar-platform-api.workspace = true
+renar-platform-settings.workspace = true
+renar-ui-explore.workspace = true
+renar-ui-home.workspace = true
+renar-ui-shared.workspace = true
+renar-ui-talk.workspace = true
+renar-ui-watch.workspace = true
+dioxus.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

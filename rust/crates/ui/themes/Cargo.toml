@@ -1,0 +1,35 @@
+# ------------------------------------------------------------------------------
+#+ Authors: 	Ran# <ran.hash@proton.me>
+#+ Created: 	2026/12/25 02:50:44.977118
+#+ Revised: 	2026/12/25 02:50:44.977118
+# ------------------------------------------------------------------------------
+
+[package]
+name = "renar-ui-themes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+renar-model-api.workspace = true
+renar-model-i18n.workspace = true
+renar-model-theme.workspace = true
+renar-platform-api.workspace = true
+renar-platform-files.workspace = true
+renar-platform-settings.workspace = true
+renar-ui-auth.workspace = true
+renar-ui-home.workspace = true
+renar-ui-profile.workspace = true
+renar-ui-shared.workspace = true
+base64.workspace = true
+dioxus.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

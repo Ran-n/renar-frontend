@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
-+ Created: 	2026/12/24 09:41:13.337038
-+ Revised: 	2026/12/25 01:41:27.081830
++ Created: 	2026/12/25 02:50:48.649340
++ Revised: 	2026/12/25 02:50:48.649340
 */
 
 //! The controls over the shelf.
@@ -19,32 +19,48 @@ const TABS: [(Option<Kind>, &str, Symbol); 4] = [
     (Some(Kind::Book), "Books", Symbol::Book),
 ];
 
-fn on<T: PartialEq + Copy>(chosen: T, value: T) -> &'static str {
-    if chosen == value { "on" } else { "" }
+fn on<T: PartialEq>(chosen: &T, value: &T) -> &'static str {
+    if chosen == value { "library-on" } else { "" }
 }
 
-/// The search box; it searches when the reader submits.
+/// The search box: it searches when the reader stops typing or submits.
 #[component]
 pub fn SearchBox() -> Element {
     let library = use_context::<Library>();
-    let words = use_words();
-    let mut text = use_signal(|| library.filter.peek().search.clone());
+    let round = *library.round.read();
+    let is_empty = use_memo(move || library.typed.read().is_empty());
     rsx! {
         form {
-            class: "search",
+            class: "library-search",
             onsubmit: move |event| {
                 event.prevent_default();
-                library.change(|filter| filter.search.clone_from(&text.peek()));
+                library.search();
             },
             label {
                 Icon { symbol: Symbol::Search }
-                input {
-                    r#type: "text", enterkeyhint: "search", placeholder: words.tr("Search your library\u{2026}"),
-                    aria_label: words.tr("Search your library\u{2026}"), initial_value: text.peek().clone(),
-                    oninput: move |event| text.set(event.value()),
+                // the box keeps its own text, so emptying it takes another box
+                for round in [round] {
+                    Typed { key: "{round}" }
+                }
+                if !is_empty() {
+                    IconButton { symbol: Symbol::Clear, label: "Clear search", onclick: move |_| library.clear_search() }
                 }
             }
             IconButton { symbol: Symbol::Refresh, label: "Refresh", onclick: move |_| library.refresh() }
+        }
+    }
+}
+
+#[component]
+fn Typed() -> Element {
+    let library = use_context::<Library>();
+    let words = use_words();
+    let start = use_hook(|| library.typed.peek().clone());
+    rsx! {
+        input {
+            r#type: "text", enterkeyhint: "search", autocomplete: "off", initial_value: start,
+            placeholder: words.tr("Search your library…"), aria_label: words.tr("Search your library…"),
+            oninput: move |event| library.typing(event.value()),
         }
     }
 }
@@ -56,13 +72,17 @@ pub fn Tabs() -> Element {
     let words = use_words();
     let kind = library.filter.read().kind;
     rsx! {
-        div { class: "tabs", role: "tablist",
+        div { class: "library-tabs", role: "tablist",
             for (value , label , symbol) in TABS {
                 button {
-                    key: "{label}", role: "tab", aria_selected: kind == value, class: on(kind, value),
-                    onclick: move |_| library.change(|filter| filter.kind = value),
+                    key: "{label}", r#type: "button", role: "tab", aria_selected: kind == value, class: on(&kind, &value),
+                    onclick: move |_| {
+                        if library.filter.peek().kind != value {
+                            library.change(|filter| filter.kind = value);
+                        }
+                    },
                     Icon { symbol }
-                    {words.tr(label)}
+                    span { {words.tr(label)} }
                 }
             }
         }
@@ -77,10 +97,11 @@ pub fn Chips() -> Element {
     let status = library.filter.read().status;
     let chips = std::iter::once(None).chain(Status::FILTERS.map(Some));
     rsx! {
-        div { class: "chips",
+        div { class: "library-chips",
             for value in chips {
                 button {
-                    key: "{value.map_or(\"all\", Status::wire)}", aria_pressed: status == value, class: on(status, value),
+                    key: "{value.map_or(\"all\", Status::wire)}", r#type: "button", aria_pressed: status == value,
+                    class: on(&status, &value),
                     onclick: move |_| library.change(|filter| filter.status = value),
                     {words.tr(value.map_or("All", Status::label))}
                 }

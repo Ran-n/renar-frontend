@@ -1,0 +1,46 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:35.696974
++ Revised: 	2026/12/25 02:50:35.696974
+*/
+
+/* people: the feed, the search, profiles and notifications */
+.social-search { padding-top: 12px; }
+.social-row { display: flex; align-items: center; min-height: 56px; padding: 6px 0; }
+.social-row > * + * { margin-left: 12px; }
+.social-press { flex: 1; min-width: 0; display: flex; align-items: center; min-height: 44px; border-radius: 8px;
+  text-align: left; }
+.social-press > * + * { margin-left: 14px; }
+.social-press:active, button.social-card:active { background: var(--primary-container); }
+.social-row .profile-name, .social-did .profile-name { justify-content: flex-start; }
+
+.social-cards > * + * { margin-top: 8px; }
+.social-card { display: flex; align-items: center; width: 100%; padding: 8px 12px; border-radius: 12px;
+  background: var(--surface-container-highest); text-align: left; content-visibility: auto;
+  contain-intrinsic-size: 1px 76px; }
+.social-card > * + * { margin-left: 14px; }
+.social-poster { width: 40px; height: 60px; border-radius: 4px; }
+/* the name keeps its line, and what they did wraps beside it */
+.social-did { display: flex; align-items: flex-start; font-weight: 500; }
+.social-did .profile-name { flex: none; max-width: 50%; }
+.social-did > span + span { flex: 1; min-width: 0; margin-left: 4px; overflow-wrap: break-word; }
+.stats-grow .social-line { display: flex; align-items: center; }
+.social-dot { margin: 0 4px; }
+.social-follow { color: var(--text-primary); }
+/* over a picture, which is dark in every theme */
+.profile-pictured .social-follow { color: #fff; }
+.message .social-suspended { font-size: 16px; }
+
+.social-notice { display: flex; align-items: center; padding: 4px 4px 4px 12px; border-radius: 12px;
+  background: var(--surface-container-highest); }
+.social-notice .social-press > .icon { color: var(--on-surface-variant); }
+.social-notice .social-press { padding: 8px 0; }
+.social-notice .stats-grow b { font-weight: 400; font-size: 15px; }
+.social-notice .stats-grow span { display: block; overflow-wrap: break-word; }
+.social-notice .icon-button .icon { width: 18px; height: 18px; }
+.social-notice.social-unread, .social-unread .social-press > .icon { color: var(--on-primary-container); }
+.social-notice.social-unread { background: var(--primary-container); }
+.social-notice.social-unread b { font-weight: 700; }
+.social-notice.social-unread button:active { background: var(--page); color: var(--on-surface); }
+.social-empty p { white-space: pre-line; margin-bottom: 0; }
+.social-danger { color: var(--text-error); }

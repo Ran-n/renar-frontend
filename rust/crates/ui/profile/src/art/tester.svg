@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="xg-tester" x1="12" y1="1" x2="12" y2="23" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#C084FC"/>
+      <stop offset="1" stop-color="#8E3FE0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#xg-tester)" d="M13 1 C18.5 4.5 21.6 9.3 22.2 14.6 L13 14.6 Z"/>
+  <path fill="url(#xg-tester)" d="M10.8 5 L10.8 14.6 L2.6 14.6 C4.2 10.6 7 7.4 10.8 5 Z"/>
+  <path fill="url(#xg-tester)" d="M1 16.8 L23 16.8 C21.8 20.6 19 23 15.4 23 L8.6 23 C5 23 2.2 20.6 1 16.8 Z"/>
+</svg>

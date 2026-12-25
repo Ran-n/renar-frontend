@@ -1,0 +1,288 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:46.586021
++ Revised: 	2026/12/25 02:50:46.586021
+*/
+
+//! Asking for everything on a page at once.
+
+use std::rc::Rc;
+
+use dioxus::prelude::*;
+use futures_util::StreamExt;
+use futures_util::future::{join, join3, join5};
+use renar_model_api::{Entry, Kind, Status};
+use renar_platform_api::{Api, ApiError, Part};
+
+use crate::history::History;
+use crate::page::{Answer, EpisodeList, Page, Recent, words};
+use crate::seasons::default_season;
+
+/// Seasons asked for at a time: a long show has dozens.
+const AT_ONCE: usize = 4;
+
+impl Page {
+    /// Loads the page, or loads it again: what is on screen stays until the new answers are there.
+    pub fn load(mut self) {
+        self.problem.set(None);
+        self.load += 1;
+        let load = *self.load.peek();
+        self.run(async move {
+            join5(
+                self.load_entry(load),
+                self.load_details(load),
+                self.load_credits(load),
+                self.load_links(load),
+                self.load_season(self.guess()),
+            )
+            .await;
+        });
+    }
+
+    /// Loads what an episode's page needs: its season, the entry, and what the reader watched.
+    pub fn load_episode(mut self) {
+        self.problem.set(None);
+        self.load += 1;
+        let load = *self.load.peek();
+        let season = self.guess();
+        self.run(async move {
+            join(self.load_entry(load), self.load_season(season)).await;
+        });
+    }
+
+    /// The season most likely to be shown, asked for before the page knows for sure.
+    fn guess(self) -> i32 {
+        let entry = self.entry.peek();
+        let of_entry = entry
+            .as_ref()
+            .and_then(|entry| entry.next_season.or(entry.current_season));
+        (*self.season.peek()).or(of_entry).unwrap_or(1)
+    }
+
+    fn is_old(self, load: u32) -> bool {
+        *self.load.peek() != load
+    }
+
+    async fn load_entry(mut self, load: u32) {
+        let api = consume_context::<Api>();
+        let known = self.entry_id();
+        let found = match (known, self.title_id()) {
+            (Some(entry), _) => {
+                let reading = join3(api.entry(entry), api.watched(entry), self.load_watches());
+                let (entry, watched, ()) = reading.await;
+                if !self.is_old(load) {
+                    self.show_history(watched.map(History::from));
+                }
+                entry.map(Some)
+            }
+            (None, Some(title)) => api.entry_of(title).await,
+            (None, None) => Ok(None),
+        };
+        if self.is_old(load) {
+            return;
+        }
+        match found {
+            Ok(entry) => self.show_entry(entry, known).await,
+            Err(ApiError::SessionOver) => {}
+            Err(error) if renar_ui_auth::ended(&error) => {}
+            Err(error) => self.problem.set(Some(error)),
+        }
+    }
+
+    async fn show_entry(mut self, entry: Option<Entry>, before: Option<i64>) {
+        let found = entry.as_ref().map(|entry| entry.id);
+        if *self.entry.peek() != entry {
+            self.entry.set(entry);
+        }
+        self.settled.set(true);
+        if let Some(entry) = found.filter(|_| before.is_none()) {
+            let api = consume_context::<Api>();
+            let (watched, ()) = join(api.watched(entry), self.load_watches()).await;
+            self.show_history(watched.map(History::from));
+        } else if self.watches.peek().is_none() {
+            self.load_watches().await; // the opener didn't know that the film is finished
+        }
+        self.pick_season();
+    }
+
+    fn show_history(mut self, history: Result<History, ApiError>) {
+        let Some(history) = Answer::read(history, "what the reader watched") else {
+            return;
+        };
+        let failed = !matches!(history, Answer::Came(_));
+        // a history already on screen is better than none
+        if failed && self.history.peek().came().is_some() {
+            return;
+        }
+        if failed && self.kind() == Kind::TvShow && self.only.peek().is_none() {
+            self.warn(words().tr("Could not load what you have watched"));
+        }
+        self.history
+            .set(if failed { Answer::Failed } else { history });
+        self.pick_season();
+    }
+
+    async fn load_details(mut self, load: u32) {
+        let Some(title) = self.title_id() else {
+            self.details.set(Answer::Nothing);
+            return;
+        };
+        let answer = consume_context::<Api>()
+            .details(title, words().lang())
+            .await;
+        let Some(answer) = Answer::read(answer.map(Rc::new), "the catalog's details") else {
+            return;
+        };
+        let kept = answer == Answer::Failed && self.details.peek().came().is_some();
+        if !kept && !self.is_old(load) && *self.details.peek() != answer {
+            self.details.set(answer);
+            self.pick_season();
+        }
+    }
+
+    async fn load_credits(mut self, load: u32) {
+        let Some(title) = self.title_id() else { return };
+        let answer = consume_context::<Api>().credits(title).await;
+        if let Some(Answer::Came(credits)) = Answer::read(answer, "the cast")
+            && !self.is_old(load)
+            && *self.credits.peek() != credits
+        {
+            self.credits.set(credits);
+        }
+    }
+
+    /// The books a film or series comes from. The row is an extra: without an answer it is simply not there.
+    async fn load_links(mut self, load: u32) {
+        let Some(title) = self.title_id() else { return };
+        let answer = consume_context::<Api>().adaptations(title).await;
+        if let Some(Answer::Came(mut links)) = Answer::read(answer, "the linked titles") {
+            links.sort_by(|a, b| {
+                (a.year.unwrap_or(0), &a.title).cmp(&(b.year.unwrap_or(0), &b.title))
+            });
+            let new = !self.is_old(load) && *self.links.peek() != links;
+            if new {
+                self.links.set(links);
+            }
+        }
+    }
+
+    /// The watches of a finished film, for its date and place.
+    pub async fn load_watches(mut self) {
+        let finished = {
+            let entry = self.entry.peek();
+            let finished = entry
+                .as_ref()
+                .filter(|entry| entry.status == Status::Completed);
+            finished
+                .filter(|entry| entry.media_type == Kind::Film)
+                .map(|entry| entry.id)
+        };
+        let watches = match finished {
+            None => None,
+            Some(entry) => {
+                let answer = consume_context::<Api>()
+                    .watch_events(entry, Part::Whole)
+                    .await;
+                match Answer::read(answer, "the film's watches") {
+                    Some(Answer::Came(watches)) => Some(watches),
+                    _ => return,
+                }
+            }
+        };
+        if *self.watches.peek() != watches {
+            self.watches.set(watches);
+        }
+    }
+
+    /// Opens the season the reader is at, once both the seasons and what they watched are known. A season they chose
+    /// stays.
+    fn pick_season(mut self) {
+        if self.season.peek().is_some() || !*self.settled.peek() {
+            return;
+        }
+        let waiting = self.entry_id().is_some() && *self.history.peek() == Answer::Waiting;
+        let season = {
+            let details = self.details.peek();
+            let seasons = details
+                .came()
+                .and_then(|details| details.seasons.as_deref());
+            let history = self.history.peek();
+            default_season(seasons.unwrap_or_default(), history.came())
+        };
+        if let Some(season) = season.filter(|_| !waiting) {
+            self.season.set(Some(season));
+            self.run(self.load_season(season));
+        }
+    }
+
+    /// Shows `season`, from its first page when it was seen before.
+    pub fn open_season(mut self, season: i32) {
+        self.season.set(Some(season));
+        self.run(self.load_season(season));
+        if *self.history.peek() == Answer::Failed {
+            self.run(self.read_again());
+        }
+    }
+
+    /// Asks for the episodes of `season`, unless they are here or on their way. One that failed is asked for again.
+    pub async fn load_season(mut self, season: i32) {
+        let known = matches!(
+            self.seasons.peek().get(&season),
+            Some(Answer::Waiting | Answer::Came(_))
+        );
+        if known || self.kind() != Kind::TvShow || self.title_id().is_none() {
+            return;
+        }
+        let recent = self
+            .title_id()
+            .and_then(|title| consume_context::<Recent>().find((title, words().lang()), season));
+        let first = recent.map_or(Answer::Waiting, Answer::Came);
+        self.seasons.write().insert(season, first);
+        self.fetch_season(season).await;
+    }
+
+    pub async fn fetch_season(mut self, season: i32) {
+        let Some(title) = self.title_id() else { return };
+        let lang = words().lang();
+        let answer = consume_context::<Api>().season(title, season, lang).await;
+        let answer =
+            answer.map(|episodes| Rc::new(episodes.into_iter().map(Rc::new).collect::<Vec<_>>()));
+        let Some(answer) = Answer::read(answer, "a season's episodes") else {
+            return;
+        };
+        if let Answer::Came(episodes) = &answer {
+            consume_context::<Recent>().keep((title, lang), season, episodes.clone());
+        }
+        let stays = answer == Answer::Failed && self.episodes_of(season).is_some();
+        let new = !stays && self.seasons.peek().get(&season) != Some(&answer);
+        if new {
+            self.seasons.write().insert(season, answer);
+        }
+    }
+
+    /// The episodes of `season` that are here already.
+    pub fn episodes_of(self, season: i32) -> Option<EpisodeList> {
+        self.seasons
+            .peek()
+            .get(&season)
+            .and_then(Answer::came)
+            .cloned()
+    }
+
+    /// Each of `seasons` with its episodes, or without when they couldn't be loaded.
+    pub async fn all_of(
+        self,
+        seasons: impl IntoIterator<Item = i32>,
+    ) -> Vec<(i32, Option<EpisodeList>)> {
+        let loading = seasons.into_iter().map(|season| async move {
+            if self.episodes_of(season).is_none() {
+                self.fetch_season(season).await;
+            }
+            (season, self.episodes_of(season))
+        });
+        futures_util::stream::iter(loading)
+            .buffered(AT_ONCE)
+            .collect()
+            .await
+    }
+}

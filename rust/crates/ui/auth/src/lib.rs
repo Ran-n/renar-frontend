@@ -1,3 +1,9 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:21:53.979056
++ Revised: 	2026/12/25 02:50:49.772877
+*/
+
 //! Signing up, signing in and what comes with it: confirming the address, the authenticator, and the welcome tour.
 
 mod account;

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:09.293098
-+ Revised: 	2026/12/25 02:17:09.293098
++ Revised: 	2026/12/25 02:50:49.993197
 */
 
 //! Making an account.
@@ -215,7 +215,10 @@ pub fn SignUpScreen() -> Element {
                 Fields { form, check, locked }
                 ServerField { server: form.server }
                 if form.checks_humans() {
-                    Human { key: "{form.round}", form }
+                    // only a list's items are built anew when their key changes
+                    for round in [(form.round)()] {
+                        Human { key: "{round}", form }
+                    }
                 }
                 Consent { ticked: form.accepted, disabled: locked }
                 Problem { text: (form.problem)() }

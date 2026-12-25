@@ -1,3 +1,9 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:21:54.012259
++ Revised: 	2026/12/25 02:50:50.208791
+*/
+
 //! The app's frame: it draws the open screen and the ones kept under it, keeps the tab bar, and runs the session.
 
 mod back;
@@ -11,11 +17,14 @@ use renar_model_i18n::Lang;
 use renar_platform_api::Api;
 use renar_platform_settings::Settings;
 use renar_ui_auth::opening_screen;
+use renar_ui_explore::Handed;
 use renar_ui_library::Library;
 use renar_ui_shared::{
     Account, Changes, Dialogs, LANGUAGE, Nav, STYLES, Screen, Theme, ToastLayer, Toasts, Trail,
     Words, painted, painted_as_the_system,
 };
+use renar_ui_social::Social;
+use renar_ui_stats::{BadgeQueue, Numbers};
 
 use back::BackGesture;
 use returns::Returns;
@@ -25,7 +34,27 @@ use session::Session;
 /// Every screen's styles, for the page before its first frame.
 #[must_use]
 pub fn styles() -> String {
-    [STYLES, renar_ui_auth::STYLES, renar_ui_security::STYLES].concat()
+    [
+        STYLES,
+        renar_ui_auth::STYLES,
+        renar_ui_security::STYLES,
+        renar_ui_home::STYLES,
+        renar_ui_lists::STYLES,
+        renar_ui_library::STYLES,
+        renar_ui_explore::STYLES,
+        renar_ui_upcoming::STYLES,
+        renar_ui_watch::STYLES,
+        renar_ui_title::STYLES,
+        renar_ui_talk::STYLES,
+        renar_ui_book::STYLES,
+        renar_ui_stats::STYLES,
+        renar_ui_profile::STYLES,
+        renar_ui_themes::STYLES,
+        renar_ui_about::STYLES,
+        renar_ui_data::STYLES,
+        renar_ui_social::STYLES,
+    ]
+    .concat()
 }
 
 /// The whole app. It finds the server ([`Api`]) and this device's [`Settings`] in the context.
@@ -42,6 +71,10 @@ pub fn App() -> Element {
     use_context_provider(Dialogs::new);
     use_context_provider(Toasts::new);
     use_context_provider(Library::new);
+    use_context_provider(Handed::new);
+    use_context_provider(Numbers::new);
+    use_context_provider(BadgeQueue::new);
+    use_context_provider(Social::new);
     let first = if api.has_session() {
         opening_screen(&settings)
     } else {

@@ -1,3 +1,9 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:48.600053
++ Revised: 	2026/12/25 02:50:48.600053
+*/
+
 //! Portuguese. Written by `scripts/texts.py`: change the Flet app's table and run it again.
 
 /// Sorted by the English wording.
@@ -303,6 +309,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Change backdrop", "Mudar fundo"),
     ("Change episode still", "Mudar imagem do episódio"),
     ("Change password", "Alterar palavra-passe"),
+    ("Change photo", "Mudar a foto"),
     ("Change poster", "Mudar cartaz"),
     ("Change the date", "Alterar a data"),
     (

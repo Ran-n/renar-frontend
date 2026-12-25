@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:09.173493
-+ Revised: 	2026/12/25 02:17:09.173493
++ Revised: 	2026/12/25 02:50:49.813047
 */
 
 //! Signing in with a username or address and the password.
@@ -150,11 +150,14 @@ pub fn SignInScreen() -> Element {
                     event.prevent_default();
                     form.submit();
                 },
-                Field { key: "name-{draft.round}", label: "Username or email", value: form.username, holds: Holds::Username,
-                    disabled: busy, first: true,
+                // only a list's items are built anew when their key changes, which is what empties a field
+                for round in [(draft.round)()] {
+                    Field { key: "{round}", label: "Username or email", value: form.username, holds: Holds::Username,
+                        disabled: busy, first: true,
+                    }
                 }
-                Field { key: "password-{form.round}", label: "Password", value: form.password, holds: Holds::Password,
-                    disabled: busy,
+                for round in [(form.round)()] {
+                    Field { key: "{round}", label: "Password", value: form.password, holds: Holds::Password, disabled: busy }
                 }
                 ServerField { server: form.server }
                 Problem { text: (form.problem)() }

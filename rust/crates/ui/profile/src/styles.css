@@ -1,0 +1,104 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:34.559412
++ Revised: 	2026/12/25 02:50:34.559412
+*/
+
+/* the profile and what its other screens share */
+.profile > * + * { margin-top: 12px; }
+.profile .dim, .profile-edit .dim { margin: 0; text-align: center; }
+.profile-wrong { color: var(--text-error); font-size: 13px; margin: 4px 0; }
+.profile-retry { padding: 16px 0; }
+.profile-retry .tonal { display: flex; align-items: center; margin-top: 8px; }
+.profile-retry .icon { margin-right: 6px; }
+
+/* a person */
+.profile-ring { display: inline-block; border-radius: 50%; flex: none; }
+.profile-avatar { position: relative; display: grid; place-items: center; border-radius: 50%; overflow: hidden;
+  background: var(--primary-container); color: var(--on-primary-container); }
+.profile-ring.profile-halo { box-shadow: 0 0 2px 1px var(--outline); }
+.profile-name { display: flex; align-items: center; justify-content: center; max-width: 100%; }
+.profile-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.profile-name b.profile-halo { text-shadow: 0 0 3px var(--outline), 0 0 3px var(--outline); }
+.profile-badge { display: block; flex: none; margin-left: 6px; }
+.profile-badge svg { display: block; width: 100%; height: 100%; }
+.profile-reviewer { color: #46a758; }
+.profile-header { position: relative; border-radius: 12px; overflow: hidden; }
+.profile-front { position: relative; display: flex; flex-direction: column; align-items: center; padding: 12px 12px 8px; }
+.profile-front > * + * { margin-top: 4px; }
+.profile-shade { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgb(0 0 0 / .6); }
+/* the shade is dark in every theme, so what is on it is light in every theme */
+.profile-pictured .profile-front { --on-surface: #fff; --on-surface-variant: rgb(255 255 255 / .8);
+  --outline: rgb(255 255 255 / .5); color: #fff; }
+.profile-numbers { display: flex; padding: 14px; border-radius: 12px; background: var(--surface-container-highest); }
+.profile-numbers div { flex: 1; text-align: center; }
+.profile-numbers b { display: block; font-size: 18px; }
+.profile-numbers small { font-size: 12px; color: var(--on-surface-variant); }
+
+/* the rows */
+.profile-section { background: var(--surface-container-highest); border-radius: 12px; overflow: hidden; }
+.profile-section h2 { margin: 0; padding: 10px 16px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase;
+  color: var(--text-primary); }
+.profile-tile { display: flex; align-items: center; width: 100%; min-height: 56px; padding: 8px 16px; text-align: left;
+  color: inherit; text-decoration: none; }
+button.profile-tile:active, a.profile-tile:active { background: var(--primary-container); }
+.profile-lead { flex: none; min-width: 24px; margin-right: 16px; color: var(--on-surface-variant); }
+.profile-art { display: block; }
+.profile-art svg { display: block; width: 100%; height: 100%; }
+.profile-lines { flex: 1; min-width: 0; font-size: 15px; }
+.profile-lines small { display: block; font-size: 12px; color: var(--on-surface-variant); overflow-wrap: break-word; }
+.profile-end { flex: none; margin-left: 8px; color: var(--on-surface-variant); }
+.profile-switch { position: relative; flex: none; width: 48px; height: 28px; margin-left: 12px; border-radius: 14px;
+  border: 2px solid var(--on-surface-variant); transition: background .15s; }
+.profile-switch i { position: absolute; top: 5px; left: 5px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--on-surface-variant); transition: transform .15s; }
+.profile-switch.profile-on { background: var(--primary); border-color: var(--primary); }
+.profile-switch.profile-on i { background: var(--on-primary); transform: translateX(20px); }
+.profile-select { flex: none; margin-left: 12px; padding: 8px 10px; font: inherit; color: var(--on-surface);
+  background: var(--page); border: 1px solid var(--outline); border-radius: 6px; }
+.profile-select.profile-locked { opacity: .5; }
+
+/* picking a theme */
+.profile-filter { display: flex; padding: 2px; border-radius: 16px; background: var(--surface-container-highest); }
+.profile-filter button { flex: 1; display: flex; align-items: center; justify-content: center; padding: 6px;
+  border-radius: 14px; font-size: 12px; color: var(--on-surface-variant); }
+.profile-filter .icon { margin-right: 4px; }
+.profile-filter .profile-on { background: var(--primary); color: var(--on-primary); }
+.profile-themes { max-height: 56vh; margin-top: 8px; overflow-y: auto; }
+.profile-themes button { display: flex; align-items: center; width: 100%; min-height: 40px; padding: 6px 8px;
+  border-left: 3px solid transparent; border-radius: 6px; text-align: left; font-size: 14px; }
+.profile-themes .profile-on { border-color: var(--primary); background: var(--primary-container);
+  color: var(--on-primary-container); font-weight: 600; }
+.profile-themes .profile-locked { color: var(--on-surface-variant); }
+.profile-theme-name { flex: 1; }
+.profile-themes em { padding: 1px 5px; border: 1px solid currentColor; border-radius: 5px; font-size: 9px;
+  font-style: normal; font-weight: 600; text-transform: uppercase; }
+.profile-sun, .profile-moon { margin-left: 8px; }
+.profile-sun { color: #ffb300; }
+.profile-moon { color: #7986cb; }
+.profile-crown { width: 22px; flex: none; }
+
+/* editing it */
+.profile-edit { display: flex; flex-direction: column; align-items: center; }
+.profile-edit > * { flex: none; }
+.profile-edit form, .profile-edit hr, .profile-pending { width: 100%; max-width: 340px; }
+.profile-edit form .primary { margin-top: 20px; }
+.profile-edit hr { margin: 44px 0 12px; border: 0; border-top: 1px solid var(--outline); }
+.profile-camera { position: relative; margin: 16px 0 8px; }
+.profile-camera > i { position: absolute; right: 0; bottom: 0; width: 36px; height: 36px; display: grid;
+  place-items: center; border-radius: 50%; background: var(--primary); color: var(--on-primary); }
+.profile-field { display: flex; align-items: center; }
+.profile-field .icon-button { margin: 14px 0 0 4px; }
+.profile-pending { margin-top: 14px; text-align: center; }
+.profile-delete { display: flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--text-error); }
+.profile-delete .icon { margin-right: 8px; }
+
+/* placing a picture */
+.profile-frame { position: relative; margin: 12px auto 0; overflow: hidden; border-radius: 8px; touch-action: none;
+  background: var(--surface-container-highest); cursor: grab; }
+.profile-frame img { display: block; max-width: none; }
+.profile-hole { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 2px solid #fff;
+  border-radius: 50%; box-shadow: 0 0 0 999px rgb(0 0 0 / .55); pointer-events: none; }
+.profile-sitter { position: absolute; top: 30%; left: 50%; width: 42px; height: 42px; margin-left: -21px; display: grid;
+  place-items: center; border: 2px solid rgb(255 255 255 / .7); border-radius: 50%; background: rgb(0 0 0 / .35);
+  color: rgb(255 255 255 / .7); pointer-events: none; }

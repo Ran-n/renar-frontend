@@ -1,0 +1,186 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:30.246274
++ Revised: 	2026/12/25 02:50:30.246274
+*/
+
+/* Home, and the settings of how it looks. Its cards keep the heights progress.rs counts with: 216 for the large one, 76
+   for a row, 24 for the line between them, 40 for the last button, and 10 between any two. */
+.home-mark { width: 44px; height: 44px; margin: 0 2px; padding: 3px; border-radius: 8px; flex: none; }
+.home-mark span { display: block; animation: home-draw .7s ease-out; }
+@keyframes home-draw { from { clip-path: circle(0); opacity: .2; } to { clip-path: circle(75%); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .home-mark span { animation: none; } }
+
+.home-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 12px 12px; }
+.home-list > * + * { margin-top: 10px; }
+.home-list article { user-select: none; -webkit-user-select: none; }
+.home-rest { height: 24px; margin: 10px 0 0; padding-top: 6px; font-size: 11px; line-height: 16px; font-weight: 800;
+  color: var(--on-surface-variant); }
+.home-text { display: block; height: 40px; padding: 0 16px; border-radius: 20px; font-weight: 500;
+  color: var(--text-primary); }
+.home-all { margin-left: auto; margin-right: auto; }
+.home-text:active, .home-outlined:active { background: var(--primary-container); }
+.home-problem { margin: 0; color: var(--text-error); }
+.home-with-icon { display: inline-flex; align-items: center; justify-content: center; }
+.home-with-icon .icon { margin-right: 8px; }
+.home-with-icon:disabled { opacity: .5; }
+.home-outlined { height: 40px; padding: 0 20px; border: 1px solid var(--outline); border-radius: 20px; font-weight: 500;
+  color: var(--text-primary); }
+
+/* the press of a whole card lies under its other buttons; what only shows lets presses through to it */
+.home-open { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: inherit; }
+.home-open:active { background: var(--primary); opacity: .12; }
+.home-poster { position: relative; display: block; flex: none; overflow: hidden; }
+
+/* the large card: white on a darkened picture in every theme */
+.home-hero { position: relative; height: 216px; border-radius: 16px; overflow: hidden; color: #fff; }
+.home-shade { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: linear-gradient(rgb(0 0 0 / 0) 30%, rgb(0 0 0 / .9)); }
+.home-hero .home-poster { position: absolute; top: 12px; left: 12px; width: 64px; height: 96px; border-radius: 10px;
+  color: var(--on-surface); }
+.home-hero-rings { position: absolute; top: 30px; left: 88px; pointer-events: none; }
+.home-labels { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; pointer-events: none; }
+.home-labels .icon, .home-row-title .icon { color: var(--error); }
+.home-labels span { margin-left: 6px; padding: 4px 9px; border-radius: 12px; font-size: 10px; line-height: 14px;
+  font-weight: 800; }
+.home-hero-words { position: absolute; left: 14px; right: 14px; bottom: 14px; pointer-events: none; }
+.home-hero-words strong, .home-hero-words small, .home-row-words strong, .home-row-words small { display: block;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-hero-words strong { font-size: 17px; line-height: 1.35; font-weight: 800; }
+.home-hero-words small { margin-top: 2px; font-size: 12px; opacity: .7; }
+.home-strip { padding: 4px 0 8px; }
+.home-no-strip { height: 10px; }
+.home-watch { display: flex; align-items: center; max-width: 100%; margin-left: auto; padding: 8px 14px;
+  border-radius: 17px; font-size: 12px; line-height: 18px; font-weight: 800; pointer-events: auto; }
+.home-watch .icon { margin-right: 6px; }
+.home-watch:active { opacity: .8; }
+.home-watch[aria-busy="true"], .home-watch-icon[aria-busy="true"] { opacity: .5; }
+
+.home-row { position: relative; display: flex; align-items: center; height: 76px; padding: 8px; border-radius: 10px;
+  background: var(--surface-container-highest); }
+.home-row .home-poster { width: 40px; height: 60px; border-radius: 6px; }
+.home-row .home-rings { margin-left: 10px; pointer-events: none; }
+.home-row-words { position: relative; flex: 1; min-width: 0; margin-left: 10px; pointer-events: none; }
+.home-row-title { display: flex; align-items: center; }
+.home-row-title strong { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }
+.home-row-title .icon { margin-left: 4px; }
+.home-row-words small { margin-top: 2px; min-height: 15px; font-size: 11px; color: var(--on-surface-variant); }
+.home-row .home-strip { padding: 5px 0 0; }
+.home-watch-icon { position: relative; width: 44px; height: 44px; margin-left: 6px; display: grid; place-items: center;
+  flex: none; border-radius: 50%; color: var(--primary); }
+.home-watch-icon:active { background: var(--primary-container); }
+
+/* progress: the season's and the whole series' */
+.home-rings { flex: none; border-radius: 50%; }
+.home-rings svg { display: block; transform: rotate(-90deg); }
+.home-rings circle { fill: none; }
+.home-trough { stroke: var(--on-surface); stroke-opacity: .24; }
+/* a picture of any colour lies behind it, so it brings its own dark ground */
+.home-rings.over { overflow: hidden; background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px); box-shadow: 0 0 0 1px rgb(255 255 255 / .3); }
+.home-rings.over .home-trough { stroke: #fff; }
+.home-capsule { height: 6px; display: flex; flex-direction: column; overflow: hidden; border-radius: 4px; }
+.home-capsule.over { height: 8px; }
+.home-capsule div { flex: 1; background: var(--outline-variant); }
+.home-capsule.over div { background: rgb(255 255 255 / .24); }
+.home-capsule i { display: block; height: 100%; }
+.home-percents { display: flex; }
+.home-percents span { display: flex; align-items: center; padding: 4px 9px; border-radius: 12px; font-size: 10px;
+  line-height: 12px; font-weight: 800; }
+.home-row .home-percents span { padding: 1px 8px; }
+.home-percents span + span { margin-left: 6px; }
+.home-percents i { width: 6px; height: 6px; margin-right: 5px; border-radius: 3px; }
+
+.home-book { display: flex; align-items: flex-start; padding: 12px; border-radius: 12px;
+  background: var(--surface-container-low); }
+.home-cover { position: relative; width: 64px; height: 96px; border-radius: 6px; overflow: hidden; flex: none; }
+.home-book-words { flex: 1; min-width: 0; margin-left: 12px; }
+.home-book-words > * + * { margin-top: 6px; }
+.home-book-words small { display: block; font-size: 12px; color: var(--on-surface-variant); }
+.home-book-words p { margin-bottom: 0; font-size: 13px; color: var(--on-surface-variant); }
+.home-book-words .home-hint { font-size: 12px; color: var(--text-primary); }
+.home-book-words .home-problem { margin-top: 4px; font-size: 12px; color: var(--text-error); }
+.home-book-title { width: 100%; font-size: 15px; line-height: 1.3; font-weight: 700; text-align: left;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.home-page label { display: flex; align-items: center; width: 170px; max-width: 100%; height: 40px; padding: 0 10px;
+  border: 1px solid var(--outline); border-radius: 4px; }
+.home-page label:focus-within { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.home-page label.wrong { border-color: var(--text-error); }
+.home-page label span { flex: none; color: var(--on-surface-variant); }
+.home-page input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0 5px; outline: none; user-select: text;
+  -webkit-user-select: text; }
+.home-book-bar { width: 220px; max-width: 100%; height: 4px; border-radius: 2px; overflow: hidden;
+  background: var(--surface-container-highest); }
+.home-book-bar i { display: block; height: 100%; background: var(--primary); }
+.home-steps { display: flex; flex-wrap: wrap; }
+.home-steps > * + * { margin-left: 8px; }
+
+/* the two settings */
+.home-settings { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
+.home-settings > * + * { margin-top: 14px; }
+.home-settings .home-problem + button { margin-top: 8px; }
+.home-about { margin: 0; font-size: 12px; color: var(--on-surface-variant); }
+.home-crown, .home-crown svg { display: block; flex: none; }
+.home-crown svg { width: 100%; height: 100%; }
+.home-way { display: block; width: 100%; padding: 12px; border: 2px solid transparent; border-radius: 14px;
+  text-align: left; background: var(--surface-container-highest); position: relative; }
+.home-way.locked { opacity: .75; }
+.home-way.chosen { border-color: var(--primary); background: var(--page); }
+/* the primary colour at 12%, which this WebView can't mix by itself */
+.home-way.chosen::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  border-radius: 12px; background: var(--primary); opacity: .12; }
+.home-way > div { position: relative; }
+.home-way-name { display: flex; align-items: center; }
+.home-way-name strong { flex: 1; font-weight: 700; }
+.home-way-name .icon { color: var(--on-surface-variant); }
+.home-way.chosen .home-way-name .icon { color: var(--primary); }
+.home-sample { display: flex; align-items: center; margin-top: 8px; padding: 8px; border-radius: 8px;
+  background: var(--surface-container-high); }
+.home-sample i { width: 36px; height: 50px; margin-right: 10px; border-radius: 6px; flex: none;
+  background: var(--outline-variant); }
+.home-sample div { min-width: 0; }
+.home-sample b, .home-sample small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-sample b { font-size: 13px; font-weight: 600; }
+.home-sample small { margin-top: 2px; font-size: 11px; color: var(--on-surface-variant); }
+
+.home-styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.home-style { position: relative; border-radius: 12px; background: var(--surface-container-highest); }
+.home-look { display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; padding: 20px 8px 12px;
+  border-radius: 12px; font-size: 11px; font-weight: 600; text-align: center; }
+.home-look .icon { margin-bottom: 6px; color: var(--on-surface-variant); }
+.shown .home-look .icon { color: var(--primary); }
+/* larger than what it shows, for a finger */
+.home-corner { position: absolute; top: 0; right: 0; width: 34px; height: 34px; padding: 3px 3px 0 0; display: flex;
+  justify-content: flex-end; color: var(--on-surface-variant); }
+.home-corner.default { color: var(--primary); }
+.home-preview > * + * { margin-top: 10px; }
+.home-colours { padding: 14px; border-radius: 12px; background: var(--surface-container-highest); }
+.home-colours > * + * { margin-top: 10px; }
+.home-colours h2 { margin: 0; font-size: 11px; font-weight: 600; color: var(--text-primary); }
+.home-locked { display: flex; align-items: center; margin-bottom: 0; font-size: 12px; color: var(--on-surface-variant); }
+.home-locked .icon { margin-right: 8px; }
+
+/* a colour to pick */
+.home-picker h3 { margin: 0 0 6px; font-size: 13px; font-weight: 500; }
+.home-swatches { display: flex; flex-wrap: wrap; align-items: center; margin: -4px; }
+.home-swatches > * { margin: 4px; }
+.home-swatch { position: relative; width: 32px; height: 32px; flex: none; }
+.home-swatch i { display: block; width: 100%; height: 100%; border: 1px solid var(--outline); border-radius: 50%; }
+.home-swatch.typed i { border: 2px solid var(--primary); }
+.home-swatch.picked i { border: 3px solid var(--on-surface); }
+.home-swatch.faint i, .home-swatch i.faint { opacity: .6; }
+.home-swatch > .icon { position: absolute; top: 8px; left: 8px; color: var(--on-surface-variant); }
+.home-swatch span { position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--primary); color: var(--on-primary);
+  box-shadow: 0 0 0 1.5px var(--surface); }
+.home-hex { display: flex; flex-wrap: wrap; align-items: center; }
+.home-swatches > .home-hex { margin-left: 12px; }
+.home-hex label { display: flex; align-items: center; width: 116px; height: 36px; margin-left: 6px; padding-left: 6px;
+  border: 1px solid var(--outline); border-radius: 4px; font: 12px monospace; }
+.home-hex label:focus-within { border-color: var(--primary); }
+.home-hex label.wrong { border-color: var(--text-error); }
+.home-hex input { flex: 1; width: 0; min-width: 0; height: 100%; outline: none; user-select: text;
+  -webkit-user-select: text; }
+.home-hex .icon-button { width: 32px; height: 34px; }
+.home-hex .icon-button .icon { width: 16px; height: 16px; }
+.home-hex .home-problem { width: 100%; margin-top: 4px; font-size: 12px; }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:42:17.551586
-+ Revised: 	2026/12/25 02:17:12.532127
++ Revised: 	2026/12/25 03:01:19.356242
 */
 
 //! Every text a screen shows is one of the app's, so it has its words in every language.
@@ -11,15 +11,26 @@ use std::path::{Path, PathBuf};
 
 use renar_model_i18n::Lang;
 
-/// What a text to translate follows in the screens' code.
-const BEFORE: [&str; 5] = [".tr(\"", ".tr(r#\"", "label: \"", "Failed(\"", "Symbol, \""];
+/// What a text of one word to translate follows in the screens' code.
+const BEFORE: [&str; 4] = [".tr(\"", "label: \"", "Failed(\"", "Symbol, \""];
+/// The made-up titles of the previews, and the catalog's own words, which the app reads and never shows.
+const NOT_OURS: [&str; 5] = [
+    "Breaking Bad",
+    "Say My Name",
+    "Better Call Saul",
+    "Returning Series",
+    "In Production",
+];
 
 fn sources(folder: &Path, found: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(folder).expect("a folder of the project") {
         let path = entry.expect("an entry").path();
         if path.is_dir() {
             sources(&path, found);
-        } else if path.extension().is_some_and(|end| end == "rs") && !path.starts_with(tests()) {
+        } else if path.extension().is_some_and(|end| end == "rs")
+            && !path.starts_with(tests())
+            && !path.ends_with("testing.rs")
+        {
             found.push(path);
         }
     }
@@ -48,28 +59,63 @@ fn texts(code: &str) -> Vec<String> {
         .collect()
 }
 
+/// Every literal in `code`, whole: raw ones, and those with quotes of their own.
+fn literals(code: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = code;
+    while let Some(at) = rest.find(['"', '/']) {
+        let (before, here) = rest.split_at(at);
+        let end = if here.starts_with("//") {
+            here.find('\n').unwrap_or(here.len())
+        } else if here.starts_with('"') && before.ends_with("r#") {
+            let end = here.find("\"#").expect("the end of a raw text");
+            found.push(here[1..end].to_owned());
+            end + 2
+        } else if here.starts_with('"') && !before.ends_with('\'') {
+            let end = closing(here);
+            found.push(plain(&here[1..end]).replace("\\\"", "\""));
+            end + 1
+        } else {
+            1
+        };
+        rest = &here[end..];
+    }
+    found
+}
+
+/// Where the literal that opens `code` ends.
+fn closing(code: &str) -> usize {
+    let mut is_escaped = false;
+    let end = code.char_indices().skip(1).find(|(_, letter)| {
+        let ends = *letter == '"' && !is_escaped;
+        is_escaped = *letter == '\\' && !is_escaped;
+        ends
+    });
+    end.expect("the end of a text").0
+}
+
 /// Whether `text` reads as a sentence: neither the outline of a drawing (`M12 3`) nor a name with its number
-/// (`TMDB {vote}`).
+/// (`TMDB {vote}`). What the log and the programmer read starts in lower case.
 fn reads(text: &str) -> bool {
     let mut letters = text.chars();
     let capital = letters.next().is_some_and(char::is_uppercase);
     let drawn = letters
         .next()
         .is_some_and(|c| c.is_ascii_digit() || ".- ".contains(c));
-    capital && text.contains(' ') && !drawn && !text.contains('{')
+    let outside: String = text
+        .split('{')
+        .map(|part| part.split('}').next_back().unwrap_or_default())
+        .collect();
+    let is_a_name = text.contains('{') && outside.split_whitespace().count() < 2;
+    capital && text.contains(' ') && !drawn && !is_a_name && !NOT_OURS.contains(&text)
 }
 
 /// Literals that read as a sentence, wherever they are: one kept in a constant or an enum is translated later, and
-/// easily forgotten. What the log and the programmer read starts in lower case.
+/// easily forgotten.
 fn sentences(code: &str) -> Vec<String> {
-    let lines = code.lines().map(str::trim_start);
-    let lines = lines.filter(|line| !line.starts_with("//") && !line.starts_with("reason"));
-    let lines = lines.filter(|line| !line.contains("r#\""));
-    lines
-        .flat_map(|line| line.split('"').skip(1).step_by(2))
-        .filter(|text| reads(text))
-        .map(plain)
-        .collect()
+    let mut found = literals(code);
+    found.retain(|text| reads(text));
+    found
 }
 
 #[test]

@@ -1,0 +1,93 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:28.347612
++ Revised: 	2026/12/25 02:50:28.347612
+*/
+
+.data { display: flex; flex-direction: column; align-items: center; padding-top: 12px; }
+.data > * { flex: none; }
+.data > * + * { margin-top: 14px; }
+.data > h2 { margin-bottom: 0; font-size: 22px; font-weight: 700; text-align: center; }
+.data p { margin-bottom: 0; }
+.data .dim { text-align: center; }
+.data-narrow { width: 100%; max-width: 340px; }
+.data-emblem, .data-round { position: relative; display: grid; place-items: center; border-radius: 50%; overflow: hidden;
+  color: var(--text-primary); }
+.data-emblem { width: 72px; height: 72px; }
+.data-emblem::before, .data-round::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: var(--primary); opacity: .15; }
+.data-main { display: grid; place-items: center; width: 100%; max-width: 340px; min-height: 48px; border-radius: 8px;
+  background: var(--primary); color: var(--on-primary); }
+.data-main:disabled { opacity: .5; }
+.data .line { width: 100%; }
+
+/* a bar for work nobody can count */
+.data-endless i { width: 35%; animation: data-slide 1.3s ease-in-out infinite; }
+@keyframes data-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) { .data-endless i { width: 100%; opacity: .5; animation: none; } }
+
+/* the copy */
+.data-contents { display: flex; flex-wrap: wrap; justify-content: center; margin-bottom: 0; padding: 0; list-style: none; }
+.data-contents li { display: flex; align-items: center; margin: 4px; padding: 7px 14px 7px 10px; font-size: 12px;
+  font-weight: 500; border: 1px solid var(--outline-variant); border-radius: 20px; }
+.data-contents .icon { margin-right: 6px; color: var(--on-surface-variant); }
+.data-terms { font-size: 11px; font-style: italic; text-align: center; color: var(--on-surface-variant); }
+.data-status { position: relative; display: flex; align-items: center; padding: 10px 14px 10px 12px; overflow: hidden;
+  border-left: 3px solid var(--primary); border-radius: 0 10px 10px 0; font-size: 13px; font-weight: 600; }
+.data-status::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;
+  background: var(--primary); opacity: .08; }
+.data-status > .icon { margin-right: 10px; color: var(--text-primary); }
+.data-status > div { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.data-status .line { margin: 6px 0 0; }
+.data-failed { border-color: var(--error); color: var(--text-error); }
+.data-failed::before { background: var(--error); }
+.data-failed > .icon { color: var(--text-error); }
+
+/* where the file is from */
+.data-about { padding: 12px 18px; border-radius: 20px; font-size: 13px; background: var(--surface-container-highest);
+  color: var(--on-surface-variant); }
+.data-sources { display: block; width: 100%; min-width: 0; margin-left: 0; margin-right: 0; margin-bottom: 0; padding: 10px 10px 12px;
+  border: 1px solid var(--outline-variant); border-radius: 16px; text-align: center; }
+.data-sources legend { margin: 0 auto; padding: 0 10px; font-size: 12px; font-weight: 600; color: var(--on-surface-variant); }
+.data-source { display: inline-flex; flex-direction: column; align-items: center; vertical-align: top; width: 108px;
+  margin: 5px; padding: 18px 10px 16px; border: 2px solid transparent; border-radius: 24px; font-size: 12px;
+  background: var(--surface-container-highest); }
+.data-source.data-on { border-color: var(--primary); background: var(--primary-container); color: var(--on-primary-container);
+  font-weight: 700; }
+.data-source > span + span { margin-top: 16px; }
+/* a real mark is larger than its place, so all of them weigh the same */
+.data-brand { position: relative; display: grid; place-items: center; width: 56px; height: 56px; }
+.data-renar .mark { position: absolute; top: -14px; left: -14px; width: 84px; height: 84px; }
+.data-tvtime img { position: absolute; top: -6px; left: -6px; width: 68px; height: 68px; object-fit: cover; border-radius: 12px; }
+.data-line { font-size: 14px; text-align: center; }
+.data-wrong { color: var(--text-error); }
+
+/* how far it is */
+.data-progress { width: 100%; max-width: 360px; }
+.data-progress small { font-size: 12px; color: var(--on-surface-variant); }
+.data-progress ul { margin: 14px 0 0; padding: 0; list-style: none; }
+.data-progress li { display: flex; align-items: center; padding: 6px 8px; font-size: 13px; color: var(--on-surface-variant); }
+.data-progress li > div { flex: 1; min-width: 0; margin-left: 10px; }
+.data-progress li small { font-size: 11px; }
+.data-progress .data-done, .data-progress .data-now { color: var(--on-surface); }
+.data-progress .data-done .icon, .data-progress .data-now .icon { color: var(--text-primary); }
+.data-progress .data-now { font-weight: 700; }
+
+/* what it brought in */
+.data-tick { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--primary);
+  color: var(--on-primary); }
+.data-counts { width: 100%; max-width: 560px; margin-bottom: 0; padding: 2px 14px; list-style: none; border-radius: 12px;
+  background: var(--surface-container-highest); }
+.data-counts li { display: flex; align-items: center; padding: 10px 0; font-size: 13px; }
+.data-counts li + li { border-top: 1px solid var(--outline-variant); }
+.data-counts li > span + span { flex: 1; margin: 0 12px; }
+.data-counts b { font-size: 16px; }
+.data-round { flex: none; width: 32px; height: 32px; }
+.data-box { width: 100%; max-width: 560px; padding: 10px; border-radius: 8px; font-size: 13px;
+  background: var(--surface-container-highest); }
+.data-box p { margin-top: 6px; font-size: 11px; color: var(--on-surface-variant); }
+.data-errors { display: flex; align-items: center; font-size: 12px; color: var(--text-error); border: 1px solid var(--error); }
+.data-errors .icon { margin-right: 8px; }
+.data-titles { display: flex; flex-wrap: wrap; margin: 6px -2px -2px; }
+.data-titles span { margin: 2px; padding: 3px 8px; border-radius: 10px; font-size: 11px; background: var(--page);
+  overflow-wrap: anywhere; }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.117154
-+ Revised: 	2026/12/25 02:17:08.117154
++ Revised: 	2026/12/25 02:50:49.722775
 */
 
 //! The confirmation screen as it is drawn.
@@ -144,8 +144,11 @@ fn EnterCode(flow: Flow) -> Element {
                 event.prevent_default();
                 flow.confirm();
             },
-            Field { key: "{flow.round}", label: "6-digit code", value: flow.typed, holds: Holds::Digits, onedit: move |_| flow.clear_problem(), first: true,
-                disabled: (flow.busy)(),
+            // only a list's items are built anew when their key changes, which is what empties a field
+            for round in [(flow.round)()] {
+                Field { key: "{round}", label: "6-digit code", value: flow.typed, holds: Holds::Digits,
+                    onedit: move |_| flow.clear_problem(), first: true, disabled: (flow.busy)(),
+                }
             }
             div { class: "line", i { style: "width: {filled}%" } }
             Problem { text: (flow.problem)() }

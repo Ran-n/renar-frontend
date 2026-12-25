@@ -1,132 +1,90 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
-+ Created: 	2026/12/24 09:41:14.364268
-+ Revised: 	2026/12/25 02:17:12.567468
++ Created: 	2026/12/25 02:50:48.980033
++ Revised: 	2026/12/25 02:50:48.980033
 */
 
-//! A title's page: its banner and facts, its cast, its episodes and what readers say.
-//!
-//! What the library already knows is drawn at once; each part then fills in as its own request answers.
+//! The page of a title and of an episode: what it is, what the reader has done with it, and what others say. The same
+//! for every film and series, whether or not it is in the library; a book has its own.
 
 mod activity;
+mod asks;
+mod banner;
+mod bar;
+mod check;
+mod episode;
 mod episodes;
-mod header;
+mod facts;
+mod history;
+mod info;
+mod load;
+mod marks;
+mod page;
+mod people;
+mod pictures;
+mod relink;
+mod seasons;
+mod tracking;
 
 use dioxus::prelude::*;
-use renar_model_api::{Entry, Person};
-use renar_platform_api::{Api, TitleRef};
-use renar_ui_shared::{IconButton, Nav, Opening, Picture, Symbol, use_words};
+use renar_model_api::Kind;
+use renar_ui_book::BookPage;
+use renar_ui_shared::Opening;
+use renar_ui_talk::Ratings;
+use renar_ui_watch::use_here;
 
-use activity::Comments;
+pub use episode::EpisodeScreen;
+
+use activity::Activity;
+use asks::Asked;
+use banner::Banner;
+use bar::Bar;
 use episodes::Episodes;
-use header::{Banner, Facts};
+use info::{Facts, Overview};
+use page::{use_page, use_this_page};
+use people::{BasedOn, CastAndCrew};
+use tracking::Tracking;
 
-/// The page of the title `opening` is about.
+/// The styles of these pages.
+pub const STYLES: &str = include_str!("styles.css");
+
+/// The page of the title in `opening`: what it holds is drawn at once, and the rest as each answer comes.
 #[component]
 pub fn TitleScreen(opening: Opening) -> Element {
-    rsx! {
-        if let Some(entry) = opening.entry {
-            OwnTitle { entry: *entry }
-        }
+    let _here = use_here(); // the book's parts ask for it too
+    if opening.kind == Kind::Book {
+        rsx! { BookPage { opening } }
+    } else {
+        rsx! { Watchable { opening } }
     }
 }
 
 #[component]
-fn OwnTitle(entry: Entry) -> Element {
-    let nav = use_context::<Nav>();
-    let api = use_context::<Api>();
-    let id = entry.id;
-    let fresh = use_resource(move || {
-        let api = api.clone();
-        async move { api.entry(id).await.ok() }
-    });
-    let entry = fresh.read().clone().flatten().unwrap_or(entry);
+fn Watchable(opening: Opening) -> Element {
+    let page = use_page(&opening, None);
+    use_hook(|| page.load());
     rsx! {
         div { class: "screen",
-            header { class: "bar",
-                IconButton { symbol: Symbol::Back, label: "Back", onclick: move |_| nav.back() }
-                h1 { {entry.display_title.clone()} }
-                IconButton { symbol: Symbol::Add, label: "Add to list" }
-                IconButton { symbol: Symbol::Share, label: "Share" }
-                IconButton {
-                    symbol: if entry.is_favorite { Symbol::Heart } else { Symbol::HeartOutline }, label: "Favorite",
-                }
-            }
+            Bar {}
             main { class: "page",
-                Banner { entry: entry.clone() }
-                if let Some(title) = entry.title_id {
-                    Catalog { entry: entry.clone(), title }
-                    Comments { title: reference(&entry, title) }
-                }
+                Banner {}
+                Facts {}
+                Tracking {}
+                Scores {}
+                Overview {}
+                CastAndCrew {}
+                Episodes {}
+                BasedOn {}
+                Activity {}
             }
         }
-    }
-}
-
-/// How the server knows the title of `entry`.
-fn reference(entry: &Entry, title: i64) -> TitleRef {
-    TitleRef {
-        kind: entry.media_type,
-        id: Some(title),
-        name: entry.title.clone(),
-    }
-}
-
-/// The parts only a title the catalog knows has.
-#[component]
-fn Catalog(entry: Entry, title: i64) -> Element {
-    let api = use_context::<Api>();
-    let words = use_words();
-    let details = use_resource(move || {
-        let (api, lang) = (api.clone(), words.lang());
-        async move { api.details(title, lang).await.ok() }
-    });
-    let Some(details) = details.read().clone().flatten() else {
-        return rsx! { Facts { entry, title } };
-    };
-    rsx! {
-        Facts { entry: entry.clone(), title, details: details.clone() }
-        if let Some(overview) = details.overview.clone().filter(|text| !text.is_empty()) {
-            h2 { {words.tr("Overview")} }
-            div { {overview} }
-        }
-        Cast { title }
-        if let Some(seasons) = details.seasons.clone().filter(|seasons| !seasons.is_empty()) {
-            Episodes { entry: entry.id, title, seasons, first: entry.current_season.unwrap_or(1) }
-        }
+        Asked {}
     }
 }
 
 #[component]
-fn Cast(title: i64) -> Element {
-    let api = use_context::<Api>();
-    let words = use_words();
-    let credits = use_resource(move || {
-        let api = api.clone();
-        async move { api.credits(title).await.unwrap_or_default() }
-    });
-    let credits = credits.read().clone().unwrap_or_default();
-    let directors = credits.directors.iter().map(|person| (person.clone(), ""));
-    let cast = credits.cast.iter().map(|actor| {
-        let person = Person {
-            id: actor.id,
-            name: actor.name.clone(),
-            profile_url: actor.profile_url.clone(),
-        };
-        (person, actor.character.as_str())
-    });
-    rsx! {
-        if !credits.cast.is_empty() || !credits.directors.is_empty() {
-            h2 { {words.tr("Cast & crew")} }
-            div { class: "people",
-                for (index , (person , role)) in directors.chain(cast).enumerate() {
-                    div { class: "person", key: "{index}-{person.id}",
-                        div { class: "face", Picture { path: person.profile_url.clone(), fallback: Symbol::Person } }
-                        {person.name.clone()}
-                        small { {role} }
-                    }
-                }
-            }
-        }
-    }
+fn Scores() -> Element {
+    let page = use_this_page();
+    let entry = page.entry.read().clone();
+    rsx! { Ratings { title: page.reference(), entry } }
 }

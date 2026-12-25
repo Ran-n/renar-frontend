@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:09.877873
-+ Revised: 	2026/12/25 02:17:09.877873
++ Revised: 	2026/12/25 03:01:19.628713
 */
 
 //! What each step of the tour says, and where its light falls.
@@ -113,7 +113,7 @@ mod tests {
     #[test]
     fn the_light_falls_on_the_middle_of_each_tab() {
         let across = |tab| Shows::Tab(tab).dark().expect("a light");
-        for (tab, middle) in [(0, "at 10% "), (2, "at 50% "), (4, "at 90% ")] {
+        for (tab, middle) in [(0, "left 10% "), (2, "left 50% "), (4, "left 90% ")] {
             assert!(across(tab).contains(middle), "{}", across(tab));
         }
         assert_eq!(Shows::Greeting.dark(), None);

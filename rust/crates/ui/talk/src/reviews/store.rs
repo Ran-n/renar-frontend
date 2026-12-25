@@ -1,0 +1,159 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:44.754639
++ Revised: 	2026/12/25 02:50:44.754639
+*/
+
+//! The reviews on screen, and what the reader does to them.
+
+use dioxus::prelude::*;
+use renar_model_api::Review;
+use renar_platform_api::{Api, Mark, TitleRef};
+use renar_ui_shared::{Toasts, Words, use_words};
+
+use crate::failure::is_over;
+use crate::home::{Home, use_home};
+use crate::reactions::Tally;
+
+/// A dialog over the reviews.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Asking {
+    /// Writing the reader's review: a new one, or this one again.
+    Write(Option<Box<Review>>),
+    /// What to do with somebody else's.
+    More {
+        review: i64,
+        author: i64,
+        name: String,
+    },
+    /// Whether to block its author.
+    Block { author: i64, name: String },
+    /// Whether to delete the reader's own.
+    Delete(i64),
+}
+
+/// The reviews of one title, for their parts to draw and act on.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Shelf {
+    title: CopyValue<TitleRef>,
+    /// What is loaded; `None` until it is.
+    pub rows: Signal<Option<Vec<Review>>>,
+    /// The load failed with nothing to show.
+    pub failed: Signal<bool>,
+    /// The dialogs that are open.
+    pub asking: Signal<Vec<Asking>>,
+    /// Where what is sent goes on until it is answered.
+    pub home: Home,
+    /// Counts the loads: an older answer is dropped.
+    load: CopyValue<u32>,
+    words: Words,
+}
+
+/// The reviews of `title`, already loading.
+pub fn use_shelf(title: &TitleRef) -> Shelf {
+    let shelf = Shelf {
+        title: use_hook(|| CopyValue::new(title.clone())),
+        rows: use_signal(|| None),
+        failed: use_signal(|| false),
+        asking: use_signal(Vec::new),
+        home: use_home(),
+        load: use_hook(|| CopyValue::new(0)),
+        words: use_words(),
+    };
+    use_hook(|| shelf.reload());
+    shelf
+}
+
+impl Shelf {
+    /// What they are about.
+    pub fn title(self) -> TitleRef {
+        self.title.cloned()
+    }
+
+    /// Loads them again. What is on screen stays until they are there.
+    pub fn reload(mut self) {
+        let load = self.load.cloned() + 1;
+        self.load.set(load);
+        self.home.run(async move {
+            let (api, title) = (consume_context::<Api>(), self.title());
+            let answer = api.reviews(&title).await;
+            if self.load.cloned() != load {
+                return;
+            }
+            match answer {
+                Ok(rows) => {
+                    self.failed.set(false);
+                    self.rows.set(Some(rows));
+                }
+                Err(error) if is_over(&error) => {}
+                Err(error) => {
+                    tracing::warn!(%error, "the reviews couldn't be loaded");
+                    self.not_loaded();
+                }
+            }
+        });
+    }
+
+    fn not_loaded(mut self) {
+        let has_some = self
+            .rows
+            .peek()
+            .as_ref()
+            .is_some_and(|rows| !rows.is_empty());
+        if has_some {
+            let toasts = consume_context::<Toasts>();
+            toasts.complain(self.words.tr("Could not load reviews"));
+        } else {
+            self.failed.set(true);
+        }
+    }
+
+    /// The reader asked again for what failed.
+    pub fn retry(mut self) {
+        self.failed.set(false);
+        self.rows.set(None);
+        self.reload();
+    }
+
+    /// Whether the reader has a review here. No while nothing is loaded.
+    pub fn has_mine(self) -> bool {
+        self.rows.read().iter().flatten().any(|row| row.mine)
+    }
+
+    /// Deletes the reader's review `id`.
+    pub fn delete(self, id: i64) {
+        self.home.once(
+            move |api| async move { api.delete_review(id).await },
+            move |()| self.reload(),
+        );
+    }
+
+    /// The server has the reader's `mark` on the review `id`.
+    pub fn mark(self, id: i64, mark: Mark) {
+        self.edit(id, |row| Tally::from(&*row).after(mark).put_on_review(row));
+    }
+
+    /// The server knows whether the reader reported the review `id`.
+    pub fn report(self, id: i64, reported: bool) {
+        self.edit(id, |row| row.reported_by_me = reported);
+    }
+
+    fn edit(mut self, id: i64, edit: impl FnOnce(&mut Review)) {
+        let mut rows = self.rows.write();
+        if let Some(row) = rows.iter_mut().flatten().find(|row| row.id == id) {
+            edit(row);
+        }
+    }
+
+    /// Opens a dialog. One that is there already is still at work, out of sight, and stays the only one.
+    pub fn ask(mut self, asking: Asking) {
+        if !self.asking.peek().contains(&asking) {
+            self.asking.write().push(asking);
+        }
+    }
+
+    /// The dialog is done.
+    pub fn answered(mut self, asking: &Asking) {
+        self.asking.write().retain(|open| open != asking);
+    }
+}

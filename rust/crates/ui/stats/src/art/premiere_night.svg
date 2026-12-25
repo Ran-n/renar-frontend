@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg-premiere_night" x1="32" y1="2" x2="32" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#312E81"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#bg-premiere_night)"/>
+  <path fill="#C7D2FE" fill-opacity="0.75" d="M13.5 49 L31 9 L51.5 17 L18.5 52.5 Z"/>
+  <path fill="#E0E7FF" fill-opacity="0.75" d="M50.5 49 L33 9 L12.5 17 L45.5 52.5 Z"/>
+  <path fill="#FDE047" d="M32 17 L35.6 25.4 L44.7 26.2 L37.8 32.1 L39.9 41 L32 36.3 L24.1 41 L26.2 32.1 L19.3 26.2 L28.4 25.4 Z"/>
+  <path fill="#EEF2FF" d="M13 45.5 L22 51.5 L18.5 55.5 L11.5 50.5 Z M51 45.5 L42 51.5 L45.5 55.5 L52.5 50.5 Z"/>
+</svg>

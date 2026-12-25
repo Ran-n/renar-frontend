@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.830927
-+ Revised: 	2026/12/25 02:17:11.830927
++ Revised: 	2026/12/25 02:50:50.293008
 */
 
 //! The signed-in reader's session, for as long as its screens are open: checked while the first screen already loads,
@@ -13,6 +13,7 @@ use futures_util::future::join;
 use renar_platform_api::{Api, Event};
 use renar_ui_auth::{ended, kept_account, refresh};
 use renar_ui_shared::{Account, Change, Changes, Nav, Screen};
+use renar_ui_stats::{BadgeCards, BadgeQueue};
 
 /// Whether this is the check the session starts with.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -41,7 +42,7 @@ pub fn Session() -> Element {
         join(listening, following).await;
         check_account(&api, Check::Later).await; // the server refused the session
     });
-    rsx! {}
+    rsx! { BadgeCards {} }
 }
 
 /// Until the server answers, the account is as it last said.
@@ -66,7 +67,7 @@ async fn act_on(event: Event, api: &Api) {
             check_account(api, Check::Later).await;
             changes.note(Change::Everything);
         }
-        Event::Badge => {}
+        Event::Badge => consume_context::<BadgeQueue>().check(),
     }
 }
 

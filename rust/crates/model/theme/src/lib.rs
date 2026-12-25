@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:19:06.411487
-+ Revised: 	2026/12/24 23:19:06.411487
++ Revised: 	2026/12/25 02:50:49.416509
 */
 
 //! Renar's themes: the built-in ones, the ones people build, and every colour each paints.
@@ -16,9 +16,9 @@ mod hex;
 mod look;
 
 pub use built_in::BUILT_IN;
-pub use custom::{Custom, Mode};
+pub use custom::{ACCENTS, Custom, Mode, ROLES};
 pub use hex::{Hex, NotHex};
-pub use look::Look;
+pub use look::{Look, readable_in_app};
 
 /// A theme that comes with the app.
 #[derive(Debug, PartialEq, Eq)]

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/25 02:17:12.900214
++ Revised: 	2026/12/25 03:01:19.803654
 -->
 
 # Changelog
@@ -15,13 +15,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - `rust/` holds a Rust test version of the app (sign-in, Library, one title page) to time against this one; it is not shipped, and `rust/bench/` has the timing tools, for a plugged-in phone (its emulator mode is untested since the last change)
 - The Rust test version keeps the session in Android's keystore or Windows Credential Manager, answers Android's back gesture ("Press back again to exit" on a tab), and returns to a long Library at once and at the same place
-- The Rust test version can read a book's barcode with the camera, pick a file, open the share sheet and show the sign-up check; no screen uses them yet, and the check needs the server update
+- The Rust test version can read a book's barcode with the camera, pick a file, open the share sheet and show the sign-up check, which needs the server update
 - The Rust test version's styles run on Chrome 83, the WebView of an Android 11 phone that never updated it, and a test keeps them so
 - The Rust test version speaks the app's five languages and has its 17 themes and the ones people built, with the same colours; Android's bars take the theme's colour, and Android's dark mode no longer repaints a light theme
 - The Rust test version can make every request the app makes, and `rust/scripts/wire.py` writes their types from the server's own description, so a difference stops the build or a test
 - The Rust test version hears of changes made on another device at once, keeps the open place in a long Library through them, and catches up when it comes back from a lost connection or from sleep
 - The Rust test version keeps pictures on the device (up to 200 MB) and loads eight at a time
 - The Rust test version has the account screens: sign-in with a code from an authenticator or a recovery code, sign-up with the sign-up check, the confirmation email, the welcome tour, setting up an authenticator, changing the password, and deleting the account
+- The Rust test version has every other screen: Home, Library with its lists, Explore with the barcode scanner, Upcoming, the pages of films, series, episodes and books with ratings, comments and reviews, Stats with the diary and badges, the feed and people's profiles, notifications, and the profile with its settings, themes, import and export; sharing a picture isn't in yet
 - The Rust test version takes over the settings and home-made themes of the installed Android app once
 - The development guide says how the legal pages on renar.app are published
 - The design decisions say why a half-typed comment outlives a rebuilt title screen

@@ -1,0 +1,129 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:46.911117
++ Revised: 	2026/12/25 02:50:46.911117
+*/
+
+/* the page of a title and of an episode; what it shares with the other screens is in the shared stylesheet */
+.title-long { font-size: 16px; line-height: 1.2; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; }
+.title-series { flex: 1; min-width: 0; display: flex; text-align: left; border-radius: 6px; }
+.title-series h1 { min-width: 0; }
+.title-loved { color: var(--text-error); }
+.title-danger { color: var(--text-error); }
+
+.title-zoom { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.title-zoomed { display: block; width: 100%; height: auto; border-radius: 12px; }
+/* the button is larger than the circle that is seen, for a finger to find it */
+.title-edit { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; }
+.title-edit span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; opacity: .55;
+  background: #000; color: #fff; }
+.poster .title-edit { top: auto; bottom: -6px; right: -6px; }
+.banner .front { pointer-events: none; }
+.banner .front .poster { pointer-events: auto; }
+.title-name { font-size: 20px !important; font-weight: 700; line-height: 1.25; margin-top: 0 !important; margin-bottom: 0 !important; flex: 1; min-width: 0;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.title-bare { background: var(--surface-container-highest); }
+.title-bare > .icon { margin: 20px auto 0; color: var(--on-surface-variant); }
+.title-bare .front { color: var(--on-surface); }
+.banner .front small { display: block; font-size: 13px; opacity: .8; }
+.title-bare .front small { color: var(--on-surface-variant); opacity: 1; }
+.title-side { display: flex; align-items: flex-end; margin-top: 4px; }
+.title-side > * + * { margin-left: 16px; }
+.title-side .poster { width: 120px; height: 180px; }
+.title-plain small { display: block; margin-top: 4px; font-size: 13px; color: var(--on-surface-variant); }
+
+.title-upcoming { display: inline-block; margin: 12px 0 0; padding: 6px 10px; border-radius: 20px; font-size: 12px;
+  font-weight: 700; color: var(--text-yellow); background: var(--surface-container-highest); }
+.title-unaired { color: var(--text-yellow) !important; font-weight: 600; font-size: 12px; margin: 0 0 6px; }
+.banner:not(.title-bare) .front .title-unaired { color: var(--accent-yellow) !important; opacity: 1; }
+.title-airing { color: var(--text-green); }
+.title-ended { color: var(--text-red); }
+.title-length { margin-top: 14px; }
+.title-tagline { font-style: italic; }
+.title-text { margin: 0; -webkit-user-select: text; user-select: text; white-space: pre-line; }
+
+.title-waiting { height: 72px; }
+.title-actions { display: flex; flex-wrap: wrap; align-items: center; margin: 8px -4px; min-height: 56px; }
+.title-actions > * { margin: 4px; }
+.title-add { color: var(--text-primary); }
+.title-add[aria-busy="true"] { opacity: .5; pointer-events: none; }
+.title-select { position: relative; display: block; }
+.title-select > span { position: absolute; top: -8px; left: 10px; padding: 0 4px; font-size: 12px; background: var(--page);
+  color: var(--on-surface-variant); }
+/* the list the system opens takes its colours from the select */
+.title-select select { width: 100%; height: 46px; padding: 0 10px; font: inherit; color: var(--on-surface);
+  background: var(--page); border: 1px solid var(--outline); border-radius: 6px; text-overflow: ellipsis; }
+.title-select select:focus { outline: 2px solid var(--primary); }
+.title-select select:disabled { opacity: .5; }
+.title-status { width: 170px; }
+.title-season { flex: 1 1 180px; max-width: 260px; min-width: 0; }
+.title-labelled { display: flex; flex-direction: column; align-items: center; min-width: 56px; padding: 4px;
+  border-radius: 8px; color: var(--on-surface-variant); }
+.title-labelled small { font-size: 11px; }
+.title-labelled:disabled, .title-mark:disabled { opacity: .4; }
+.title-summary { margin: 0 0 8px; font-size: 13px; color: var(--text-primary); }
+.title-progress { font-size: 11px; }
+
+.title-check { position: relative; width: 40px; height: 44px; flex: none; display: grid; place-items: center;
+  border-radius: 50%; color: var(--on-surface-variant); }
+.title-check .icon { margin: 0 !important; color: inherit !important; }
+.title-check.on { color: var(--text-primary); }
+.title-check:disabled { opacity: .38; }
+.title-large .title-check { width: 48px; height: 48px; }
+.title-large .title-check .icon { width: 28px; height: 28px; }
+.title-again { position: absolute; top: 2px; right: 0; min-width: 16px; padding: 0 4px; border-radius: 8px;
+  font-size: 10px; line-height: 16px; text-align: center; background: var(--primary); color: var(--on-primary); }
+.title-mark { width: 40px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; }
+.episode > .title-mark { margin-left: 2px; }
+.episode .name { text-align: left; }
+.title-one-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-two-lines { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* the room of a short season, so that what is under it doesn't jump when it comes */
+.title-list { min-height: 180px; position: relative; }
+.title-list > .loading { height: 180px; }
+.title-tools { display: flex; flex-wrap: wrap; align-items: center; margin: 14px 0 8px; }
+.title-tool { color: var(--on-surface-variant); }
+.title-tool.on { color: var(--text-primary); }
+.title-outlined { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 20px;
+  border: 1px solid var(--outline); color: var(--text-primary); font-weight: 500; }
+.title-outlined .icon { margin-right: 8px; }
+.title-outlined:disabled { opacity: .5; }
+
+.title-letter { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: grid; place-items: center;
+  font-size: 22px; background: var(--primary-container); color: var(--on-primary-container); }
+.title-links { display: flex; overflow-x: auto; }
+.title-links > * + * { margin-left: 12px; }
+.title-link { width: 112px; flex: none; display: flex; flex-direction: column; text-align: left; font-size: 13px; }
+.title-link small { font-size: 11px; color: var(--on-surface-variant); }
+.title-link .title-own { color: var(--text-primary); }
+.title-link-poster { position: relative; width: 112px; height: 168px; margin-bottom: 6px; border-radius: 10px;
+  overflow: hidden; }
+
+.title-tabs { margin: 24px 0 12px; }
+.title-hidden { display: none; }
+.title-swiped { touch-action: pan-y; }
+.title-swiped .people { touch-action: pan-x pan-y; }
+
+.title-search { display: flex; align-items: center; }
+.title-search .field { flex: 1; margin-top: 8px; }
+.title-found { height: 300px; max-height: 50vh; margin-top: 10px; overflow-y: auto; display: flex; flex-direction: column; }
+.title-busy { opacity: .5; }
+.title-match { display: flex; align-items: center; flex: none; padding: 6px; border-radius: 8px; text-align: left; }
+.title-match:active { background: var(--primary-container); }
+.title-match-poster { position: relative; width: 40px; height: 60px; flex: none; margin-right: 10px; border-radius: 6px;
+  overflow: hidden; }
+
+.title-choices { display: flex; flex-wrap: wrap; margin: 0 -4px 4px; }
+.title-choices > * { margin: 4px; }
+/* two wide pictures or three posters in a row; the padding gives each its shape, as a share of its width */
+.title-art { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.title-posters { grid-template-columns: repeat(3, 1fr); }
+.title-art button { position: relative; border-radius: 8px; }
+.title-art button[aria-pressed="true"] { padding: 3px; background: var(--primary); }
+.title-art button:disabled:not([aria-pressed="true"]) { opacity: .4; }
+.title-tile { position: relative; padding-top: 56.25%; border-radius: 6px; overflow: hidden; }
+.title-posters .title-tile { padding-top: 150%; }
+.title-current { position: absolute; top: 1px; right: 1px; padding: 2px; border-radius: 50%; background: var(--primary);
+  color: var(--on-primary); }

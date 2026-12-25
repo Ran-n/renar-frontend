@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:10.209771
-+ Revised: 	2026/12/25 02:17:10.209771
++ Revised: 	2026/12/25 03:01:19.667330
 */
 
 //! The account's authenticator: off, turning it on runs the set-up in place; on, it says how many recovery codes are
@@ -41,7 +41,7 @@ impl Security {
         self.shows.set(Shows::Loading);
         match consume_context::<Api>().authenticator().await {
             Ok(status) => {
-                note(status.enabled);
+                note(&status);
                 self.shows.set(Shows::Status(status));
             }
             Err(error) if ended(&error) => {}
@@ -73,11 +73,11 @@ impl Security {
 }
 
 /// Tells the rest of the app whether the account has an authenticator: changing the password asks for its code then.
-fn note(enabled: bool) {
+fn note(status: &AuthenticatorStatus) {
     let account = consume_context::<Account>();
     if let Some(user) = account.now() {
         account.set(Some(User {
-            authenticator_enabled: enabled,
+            authenticator_enabled: status.enabled,
             ..user
         }));
     }

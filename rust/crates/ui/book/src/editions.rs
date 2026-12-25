@@ -1,0 +1,101 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/25 02:50:27.062388
++ Revised: 	2026/12/25 02:50:27.062388
+*/
+
+//! The edition the reader has, and choosing it: from the book's editions, or by its ISBN.
+
+mod list;
+mod picker;
+
+use dioxus::prelude::*;
+use renar_model_api::Entry;
+use renar_ui_explore::{FoundBook, Isbn, IsbnEntry, use_isbn};
+use renar_ui_home::wording::editions::{edition_line, edition_tag};
+use renar_ui_shared::{Icon, Symbol, use_words};
+use renar_ui_watch::complain;
+
+use crate::saves::{Saves, use_saves};
+use crate::store::Book;
+use list::Editions;
+use picker::{Choice, Picker, change, use_picker};
+
+/// The entry whose edition is shown: it waits while a choice is on its way, so an edition the reader has moved off never
+/// shows.
+fn use_settled(book: Book, saves: Saves<Option<Choice>>) -> Signal<Option<Entry>> {
+    let mut settled = use_signal(|| book.entry.peek().clone());
+    use_effect(move || {
+        let entry = book.entry.read().clone();
+        if !saves.is_saving() && *settled.peek() != entry {
+            settled.set(entry);
+        }
+    });
+    settled
+}
+
+/// Choosing an edition from the list or by its ISBN: what to call with the choice, and the ISBN's panel. Both ways close
+/// once the choice is saved.
+fn use_choosing(mut picker: Picker, saves: Saves<Option<Choice>>) -> (Callback<Choice>, Isbn) {
+    let mut chosen = use_signal(|| 0_u32);
+    let pick = use_callback(move |choice: Choice| {
+        let done = move || {
+            let mut chosen = chosen;
+            chosen += 1;
+        };
+        saves.choose(Some(choice), change, done, |error| complain(error, None));
+    });
+    let isbn = use_isbn(move |found: FoundBook| pick.call(Choice::Isbn(found.isbn)));
+    use_effect(move || {
+        if chosen() > 0 {
+            chosen.set(0);
+            picker.open.set(false);
+            isbn.close();
+        }
+    });
+    (pick, isbn)
+}
+
+/// The reader's edition on one line, and under it the ways to choose another.
+#[component]
+pub fn EditionPicker(book: Book) -> Element {
+    let words = use_words();
+    let picker = use_picker(book);
+    // what is chosen isn't what is shown, and choosing it again later is a new choice
+    let saves = use_saves(book, None, |_| None);
+    let settled = use_settled(book, saves);
+    let (pick, isbn) = use_choosing(picker, saves);
+    let settled = settled.read();
+    let Some(entry) = settled.as_ref() else {
+        return rsx! {};
+    };
+    let current = entry.edition.as_ref().map(|edition| edition.edition_id);
+    rsx! {
+        div { class: "book-editions",
+            Line { entry: entry.clone(), open: *picker.open.read(), onpress: move |()| picker.toggle() }
+            if *picker.open.read() {
+                Editions { picker, current, onpick: move |edition| pick.call(Choice::Listed(edition)) }
+            }
+            button { class: "text", r#type: "button", aria_expanded: isbn.is_shown(), onclick: move |_| isbn.toggle(),
+                {words.tr("Type the ISBN")}
+            }
+            if isbn.is_shown() {
+                IsbnEntry { isbn }
+            }
+        }
+    }
+}
+
+#[component]
+fn Line(entry: Entry, open: bool, onpress: EventHandler) -> Element {
+    let words = use_words();
+    rsx! {
+        button { class: "book-edition", r#type: "button", aria_expanded: open, onclick: move |_| onpress.call(()),
+            span { {edition_line(&entry, words.lang())} }
+            if let Some(tag) = edition_tag(entry.edition_source) {
+                small { {words.tr(tag)} }
+            }
+            Icon { symbol: Symbol::Down, size: 18 }
+        }
+    }
+}

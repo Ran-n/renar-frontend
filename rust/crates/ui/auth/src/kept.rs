@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.622072
-+ Revised: 	2026/12/25 02:17:08.622072
++ Revised: 	2026/12/25 03:01:19.591208
 */
 
 //! The account as the server last answered it, kept for a start the server can't answer. It is personal, so it is in the
@@ -40,7 +40,7 @@ pub fn load() -> Option<User> {
     let known = serde_json::from_str(&text);
     known
         .inspect_err(|error| {
-            tracing::warn!(column = error.column(), "the account kept can't be read")
+            tracing::warn!(column = error.column(), "the account kept can't be read");
         })
         .ok()
 }

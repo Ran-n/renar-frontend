@@ -1,43 +1,78 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
-+ Created: 	2026/12/24 09:41:14.040335
-+ Revised: 	2026/12/25 01:41:28.074456
++ Created: 	2026/12/25 02:50:48.833827
++ Revised: 	2026/12/25 02:50:48.833827
 */
 
-//! What readers say about a title.
+//! What others say of the title: its comments and its reviews, one at a time.
 
 use dioxus::prelude::*;
-use renar_platform_api::{Api, Thread, TitleRef};
-use renar_ui_shared::use_words;
+use renar_platform_settings::Settings;
+use renar_ui_shared::{Account, Icon, Symbol, use_words};
+use renar_ui_talk::{Comments, Reviews};
 
-/// The newest comments.
+use crate::page::use_this_page;
+
+const TABS: [(Symbol, &str); 2] = [(Symbol::Chat, "Comments"), (Symbol::Review, "Reviews")];
+
+/// Where the open tab is kept: each reader of a shared device has their own.
+fn key(reader: Option<i64>) -> String {
+    let tab = "renar.title.activity_tab";
+    reader.map_or_else(|| tab.to_owned(), |reader| format!("{tab}.{reader}"))
+}
+
+/// The two tabs and the open one. One that was open stays built, with what was being written in it.
 #[component]
-pub fn Comments(title: TitleRef) -> Element {
+pub fn Activity() -> Element {
     let words = use_words();
-    let api = use_context::<Api>();
-    let comments = use_resource(move || {
-        let api = api.clone();
-        let thread = Thread {
-            title: title.clone(),
-            episode: None,
-        };
-        async move { api.comments(&thread, 0).await.map(|page| page.rows) }
+    let page = use_this_page();
+    let settings = use_context::<Settings>();
+    let account = use_context::<Account>();
+    let key = use_hook(|| key(account.now().map(|user| user.id)));
+    let first = use_hook(|| {
+        settings
+            .get::<usize>(&key)
+            .filter(|&tab| tab < TABS.len())
+            .unwrap_or(0)
+    });
+    let mut open = use_signal(|| first);
+    let mut seen = use_signal(|| [first == 0, first == 1]);
+    let title = page.reference();
+    let pick = use_callback(move |tab: usize| {
+        open.set(tab);
+        seen.write()[tab] = true;
+        settings.set(&key, &tab);
     });
     rsx! {
-        h2 { {words.tr("Comments")} }
-        match &*comments.read() {
-            Some(Ok(comments)) if comments.is_empty() => rsx! { p { class: "dim", {words.tr("No comments yet — be the first!")} } },
-            Some(Ok(comments)) => rsx! {
-                for comment in comments.iter() {
-                    article { class: "comment", key: "{comment.id}",
-                        strong { {comment.username.clone().unwrap_or_else(|| words.tr("Deleted comment").to_owned())} }
-                        p { {comment.text.clone()} }
-                        small { class: "dim", "\u{2191} {comment.likes}  \u{2193} {comment.dislikes}" }
-                    }
+        div { class: "tabs title-tabs", role: "tablist",
+            for (at , (symbol , name)) in TABS.into_iter().enumerate() {
+                button { key: "{at}", class: if open() == at { "on" }, r#type: "button", role: "tab",
+                    aria_selected: open() == at, onclick: move |_| pick.call(at),
+                    Icon { symbol }
+                    span { {words.tr(name)} }
                 }
-            },
-            Some(Err(error)) => rsx! { p { class: "dim", {words.error(error)} } },
-            None => rsx! {},
+            }
         }
+        div { class: if open() != 0 { "title-hidden" }, role: "tabpanel",
+            if seen()[0] {
+                Comments { title: title.clone(), episode: None }
+            }
+        }
+        div { class: if open() != 1 { "title-hidden" }, role: "tabpanel",
+            if seen()[1] {
+                Reviews { title }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::key;
+
+    #[test]
+    fn each_reader_keeps_their_own_tab() {
+        assert_eq!(key(None), "renar.title.activity_tab");
+        assert_eq!(key(Some(7)), "renar.title.activity_tab.7");
     }
 }

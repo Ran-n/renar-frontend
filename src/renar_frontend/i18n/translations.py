@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/25 15:42:57.698151
+Revised: 2026/12/26 00:25:10.823497
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -1641,7 +1641,7 @@ PT = {
     # comments and menus
     "Delete this comment?": "Eliminar este comentário?",
     "Delete your review?": "Eliminar a sua crítica?",
-    "This can't be undone.": "Isto não pode ser desfeito.",
+    "This can't be undone.": "Esta ação não pode ser desfeita.",
     "More options": "Mais opções",
     # stats
     "Total watch time": "Tempo total de visualização",
@@ -1687,7 +1687,7 @@ PT = {
     "Rename list": "Renomear lista",
     "This list is empty": "Esta lista está vazia",
     'This removes "{name}" — the titles in it stay in your library.': (
-        'Isto remove "{name}" — os títulos nela continuam na sua biblioteca.'
+        'Isto remove "{name}". Os títulos da lista continuam na sua biblioteca.'
     ),
     "Your custom collections of titles": "As suas coleções personalizadas de títulos",
     "{n} titles": "{n} títulos",
@@ -1704,15 +1704,15 @@ PT = {
     "e.g. http://192.168.0.50:8000 from your phone": "p. ex. http://192.168.0.50:8000 a partir do telemóvel",
     "Fill in both fields": "Preencha ambos os campos",
     "Cannot reach {url} — check the server address": (
-        "Não foi possível ligar a {url} — verifique o endereço do servidor"
+        "Não foi possível ligar a {url}. Verifique o endereço do servidor"
     ),
     "Your films, shows & books in one place": "Os seus filmes, séries e livros num só lugar",
     "Log in": "Iniciar sessão",
     "No account? Register": "Não tem conta? Registe-se",
-    "{n} more taps to reveal server settings": "{n} toques para mostrar as definições do servidor",
-    "{n} more tap to reveal server settings": "{n} toque para mostrar as definições do servidor",
-    "{n} more taps to hide server settings": "{n} toques para ocultar as definições do servidor",
-    "{n} more tap to hide server settings": "{n} toque para ocultar as definições do servidor",
+    "{n} more taps to reveal server settings": "Mais {n} toques para mostrar as definições do servidor",
+    "{n} more tap to reveal server settings": "Mais {n} toque para mostrar as definições do servidor",
+    "{n} more taps to hide server settings": "Mais {n} toques para ocultar as definições do servidor",
+    "{n} more tap to hide server settings": "Mais {n} toque para ocultar as definições do servidor",
     "Username": "Nome de utilizador",
     "Email": "Email",
     "Password (min 8 chars)": "Palavra-passe (mín. 8 caracteres)",
@@ -1720,24 +1720,26 @@ PT = {
     "Registration is currently closed": "O registo está atualmente encerrado",
     "Fill in all fields": "Preencha todos os campos",
     "Verifying you're human…": "A verificar que não é um robô…",
-    "Verified — you're human": "Verificado — não é um robô",
+    "Verified — you're human": "Verificado: não é um robô",
     "Open verification": "Abrir verificação",
     "Complete verification in the browser tab that just opened": (
         "Conclua a verificação no separador do navegador que acabou de abrir"
     ),
     "Success!": "Concluído!",
-    "Verification not complete — try again": "Verificação incompleta — tente novamente",
-    "Cannot reach server — is the backend running?": ("Não foi possível ligar ao servidor — o backend está a correr?"),
-    "Too many attempts — please wait a moment and try again": (
-        "Demasiadas tentativas — aguarde um momento e tente novamente"
+    "Verification not complete — try again": "Verificação incompleta. Tente novamente",
+    "Cannot reach server — is the backend running?": (
+        "Não foi possível ligar ao servidor. O backend está em execução?"
     ),
-    "Access blocked — contact support if this persists": "Acesso bloqueado — contacte o suporte se isto persistir",
+    "Too many attempts — please wait a moment and try again": (
+        "Demasiadas tentativas. Aguarde um momento e tente novamente"
+    ),
+    "Access blocked — contact support if this persists": "Acesso bloqueado. Contacte o suporte se isto persistir",
     "Create account": "Criar conta",
     "Register": "Registar",
     "Back to login": "Voltar ao início de sessão",
     "Wrong authenticator code": "Código do autenticador incorreto",
-    "An authenticator is already on for this account": "Esta conta já tem um autenticador ativado",
-    "Start the authenticator set-up again": "Começa de novo a configuração do autenticador",
+    "An authenticator is already on for this account": "Esta conta já tem um autenticador ativo",
+    "Start the authenticator set-up again": "Comece de novo a configuração do autenticador",
     "An account with a role must keep its authenticator": "Uma conta com uma função tem de manter o seu autenticador",
     "This account has no authenticator": "Esta conta não tem autenticador",
     "Recovery codes": "Códigos de recuperação",
@@ -1745,50 +1747,52 @@ PT = {
         "Each of these codes signs you in once if you lose your authenticator. Keep them somewhere safe: they are "
         "shown only now."
     ): (
-        "Cada um destes códigos permite-te entrar uma vez se perderes o autenticador. Guarda-os num lugar seguro: só "
-        "são mostrados agora."
+        "Cada um destes códigos permite-lhe iniciar sessão uma vez se perder o autenticador. Guarde-os num "
+        "lugar seguro: só são mostrados agora."
     ),
     "Copy": "Copiar",
     "I saved them": "Já os guardei",
     "Turn on": "Ativar",
     "Code": "Código",
     "Scan this QR code with your authenticator app, or type the key into it, then enter the 6-digit code it shows.": (
-        "Lê este código QR com a tua app de autenticação, ou escreve nela a chave, e depois introduz o código de 6 "
-        "dígitos que mostra."
+        "Leia este código QR com a sua app de autenticação, ou escreva nela a chave, e depois introduza o "
+        "código de 6 dígitos que ela mostra."
     ),
-    "Sign in": "Entrar",
+    "Sign in": "Iniciar sessão",
     "Enter the 6-digit code from your authenticator app, or one of your recovery codes.": (
-        "Introduz o código de 6 dígitos da tua app de autenticação, ou um dos teus códigos de recuperação."
+        "Introduza o código de 6 dígitos da sua app de autenticação, ou um dos seus códigos de recuperação."
     ),
     "Authenticator code": "Código do autenticador",
-    "Set up an authenticator": "Configura um autenticador",
+    "Set up an authenticator": "Configurar um autenticador",
     "Your account needs an authenticator before it can sign in.": (
-        "A tua conta precisa de um autenticador para poder entrar."
+        "A sua conta precisa de um autenticador para poder iniciar sessão."
     ),
-    "This sign-in has expired; sign in again": "Este início de sessão expirou; entra de novo",
+    "This sign-in has expired; sign in again": "Este início de sessão expirou. Inicie sessão novamente",
     "Authenticator: off": "Autenticador: desativado",
     "Authenticator: on": "Autenticador: ativado",
-    "Enter your password to set up an authenticator.": "Introduz a tua palavra-passe para configurar um autenticador.",
-    "Enter your current password": "Introduz a tua palavra-passe atual",
+    "Enter your password to set up an authenticator.": "Introduza a sua palavra-passe para configurar um autenticador.",
+    "Enter your current password": "Introduza a sua palavra-passe atual",
     "Turn it on and signing in asks for a code from your authenticator app after the password.": (
-        "Ativa-o e ao entrar será pedido um código da tua app de autenticação depois da palavra-passe."
+        "Ative-o e, ao iniciar sessão, ser-lhe-á pedido um código da sua app de autenticação depois da palavra-passe."
     ),
     "New recovery codes": "Novos códigos de recuperação",
-    "Your account needs it, so it can't be turned off.": "A tua conta precisa dele, por isso não pode ser desativado.",
+    "Your account needs it, so it can't be turned off.": "A sua conta precisa dele, por isso não pode ser desativado.",
     "Turn off": "Desativar",
-    "Enter a current code from your authenticator app": "Introduz um código atual da tua app de autenticação",
+    "Enter a current code from your authenticator app": "Introduza um código atual da sua app de autenticação",
     "{n} recovery codes left": "Restam {n} códigos de recuperação",
     "1 recovery code left": "Resta 1 código de recuperação",
     "Security": "Segurança",
-    "Ask for a code from an authenticator app when signing in": "Pedir um código de uma app de autenticação ao entrar",
+    "Ask for a code from an authenticator app when signing in": (
+        "Pedir um código de uma app de autenticação ao iniciar sessão"
+    ),
     "Back": "Voltar",
     "Please log in again to continue.": "Inicie sessão novamente para continuar.",
     "6-digit code": "Código de 6 dígitos",
     "We sent a confirmation code to your email.": "Enviámos um código de confirmação para o seu email.",
     "Enter the 6-digit code": "Introduza o código de 6 dígitos",
-    "Now check your new email address for another code.": "Agora verifique o seu novo email para outro código.",
+    "Now check your new email address for another code.": "Agora procure outro código no seu novo endereço de email.",
     "A new code was sent to your new email address": "Foi enviado um novo código para o seu novo endereço de email",
-    "Your email is changed. Log in with the new one.": "O teu email já foi alterado. Inicia sessão com o novo.",
+    "Your email is changed. Log in with the new one.": "O seu email foi alterado. Inicie sessão com o novo.",
     "A new code has been sent": "Foi enviado um novo código",
     "Resend code": "Reenviar código",
     "Resend code ({seconds}s)": "Reenviar código ({seconds}s)",
@@ -1799,45 +1803,43 @@ PT = {
     "Confirm": "Confirmar",
     "We sent a code to {email}": "Enviámos um código para {email}",
     "This code is no longer valid. Send a new one below.": ("Este código já não é válido. Envie um novo abaixo."),
-    "Request a new code below to confirm your email.": ("Solicite um novo código abaixo para confirmar o seu email."),
+    "Request a new code below to confirm your email.": ("Peça um novo código abaixo para confirmar o seu email."),
     "Wrong email? Edit": "Email errado? Editar",
     "Edit email address": "Editar endereço de email",
     "Enter an email address": "Introduza um endereço de email",
     "Your account has been created and you can already log in — but you have {days} days to confirm "
     "your email. After that you won't be able to log in until you confirm, and an unconfirmed account "
     "is deleted after {cleanup_days} days.": (
-        "A tua conta já foi criada e já podes iniciar sessão, mas tens {days} dias para confirmar o teu "
-        "email. Depois disso não poderás iniciar sessão até confirmares, e uma conta não confirmada é "
-        "eliminada após {cleanup_days} dias."
+        "A sua conta foi criada e já pode iniciar sessão, mas tem {days} dias para confirmar o seu email. "
+        "Depois disso, não poderá iniciar sessão até o confirmar, e uma conta não confirmada é eliminada "
+        "após {cleanup_days} dias."
     ),
     "You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed "
     "accounts are deleted after {cleanup_days} days.": (
-        "Restam-te {days} dias para confirmares o teu email, ou não poderás iniciar sessão. As contas "
-        "não confirmadas são eliminadas após {cleanup_days} dias."
+        "Restam-lhe {days} dias para confirmar o seu email; depois disso, não poderá iniciar sessão. As "
+        "contas não confirmadas são eliminadas após {cleanup_days} dias."
     ),
     "Your account exists, but the {days}-day grace period to confirm your email has passed, so you "
     "can't log in until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days.": (
-        "A tua conta existe, mas o período de carência de {days} dias para confirmar o teu email já "
-        "passou, por isso não podes iniciar sessão até o confirmares. Contas não confirmadas são "
-        "eliminadas após {cleanup_days} dias."
+        "A sua conta existe, mas o prazo de {days} dias para confirmar o seu email já passou, por isso não "
+        "pode iniciar sessão até o confirmar. As contas não confirmadas são eliminadas após {cleanup_days} dias."
     ),
     "Your email isn't required to be confirmed — you can verify it here anytime, but there's no obligation to.": (
-        "O teu email não precisa de confirmação — podes verificá-lo aqui quando quiseres, mas não há "
-        "qualquer obrigação de o fazeres."
+        "O seu email não precisa de confirmação. Pode verificá-lo aqui quando quiser, mas não é obrigatório."
     ),
     "Verify email": "Verificar email",
-    "Account deletion pending": "Exclusão de conta pendente",
+    "Account deletion pending": "Eliminação da conta pendente",
     "Account scheduled for deletion — you can cancel any time before then": (
-        "Conta agendada para exclusão — você pode cancelar a qualquer momento antes disso"
+        "A eliminação da conta está agendada. Pode cancelá-la a qualquer momento até lá"
     ),
     "Confirm your email address": "Confirme o seu endereço de email",
     "Dismiss": "Dispensar",
-    "Optional — no obligation to confirm": "Opcional — sem obrigação de confirmar",
-    "This account is scheduled for permanent deletion.": "Esta conta está agendada para exclusão permanente.",
+    "Optional — no obligation to confirm": "Opcional, sem obrigação de confirmar",
+    "This account is scheduled for permanent deletion.": "A eliminação definitiva desta conta está agendada.",
     "This account will be permanently deleted in {days} days.": (
-        "Esta conta será excluída permanentemente em {days} dias."
+        "Esta conta será eliminada definitivamente dentro de {days} dias."
     ),
-    "Press back again to exit": "Prima novamente para sair",
+    "Press back again to exit": "Prima Voltar novamente para sair",
     # statuses & feed verbs
     "Planned": "Planeado",
     "In progress": "Em curso",
@@ -1857,13 +1859,13 @@ PT = {
     "Canceled": "Cancelada",
     "In production": "Em produção",
     # season/episode air status
-    "Unaired": "Por exibir",
-    "Aired": "Exibida",
-    "Airs on {date}": "Estreia em {date}",
+    "Unaired": "Por emitir",
+    "Aired": "Emitida",
+    "Airs on {date}": "Estreia a {date}",
     # shared
     "Cancel": "Cancelar",
     "Save": "Guardar",
-    "Remove rating": "Remover avaliação",
+    "Remove rating": "Remover classificação",
     "Close": "Fechar",
     "Cannot reach server": "Não foi possível ligar ao servidor",
     "Films": "Filmes",
@@ -1875,9 +1877,9 @@ PT = {
     "Search films & shows…": "Pesquisar filmes e séries…",
     "Books": "Livros",
     "Search films, shows & books…": "Pesquisar filmes, séries e livros…",
-    "Rating": "Avaliação",
+    "Rating": "Classificação",
     "Notes": "Notas",
-    "Enter a rating from 1 to 100": "Escreve uma avaliação de 1 a 100",
+    "Enter a rating from 1 to 100": "Escreva uma classificação de 1 a 100",
     "Allow the camera to read the ISBN barcode on a book": ("Permita à câmara ler o código de barras ISBN de um livro"),
     "Look up": "Pesquisar",
     "Scan barcode": "Ler o código de barras",
@@ -1888,7 +1890,7 @@ PT = {
     "Couldn't scan the barcode": "Não foi possível ler o código de barras",
     "Search by title": "Pesquisar por título",
     "That's not a book barcode": "Esse não é um código de barras de livro",
-    "Type the ISBN": "Digite o ISBN",
+    "Type the ISBN": "Escreva o ISBN",
     "Light on or off": "Ligar ou desligar a luz",
     "Use this edition": "Usar esta edição",
     "Choose your edition": "Escolha a sua edição",
@@ -1896,17 +1898,17 @@ PT = {
     "No editions listed": "Nenhuma edição listada",
     "Other languages": "Outros idiomas",
     "Show more": "Mostrar mais",
-    "{n} pages (your count)": "{n} páginas (a minha contagem)",
-    "1 page (your count)": "1 página (a minha contagem)",
+    "{n} pages (your count)": "{n} páginas (a sua contagem)",
+    "1 page (your count)": "1 página (a sua contagem)",
     "Guessed": "Adivinhada",
-    "Scanned": "Escaneada",
-    "On screen": "Na tela",
+    "Scanned": "Digitalizada",
+    "On screen": "No ecrã",
     "Based on the book": "Baseado no livro",
     "Based on part of this book": "Baseado em parte deste livro",
     "Based on the full work": "Baseado na obra completa",
     "Also a film": "Também um filme",
     "Also a series": "Também uma série",
-    "Also on screen": "Também na tela",
+    "Also on screen": "Também no ecrã",
     "In your library": "Na sua biblioteca",
     "Books read": "Livros lidos",
     "Reading now": "A ler agora",
@@ -1923,22 +1925,22 @@ PT = {
     "{n} pages": "{n} páginas",
     "{n} page": "{n} página",
     "My edition": "A minha edição",
-    "Enter a page number": "Escreve um número de página",
+    "Enter a page number": "Escreva um número de página",
     "Page {n} of {total}": "Página {n} de {total}",
     "Page {n}": "Página {n}",
     "p. {n}/{total}": "p. {n}/{total}",
     "+10": "+10",
     "+25": "+25",
     "Page {n} of {total} · {percent}%": "Página {n} de {total} · {percent}%",
-    "Your library is empty": "A tua biblioteca está vazia",
+    "Your library is empty": "A sua biblioteca está vazia",
     "Explore to find movies and shows to track.": "Explore para encontrar filmes e séries para acompanhar.",
     "No matches for this filter": "Nenhum resultado para este filtro",
     "Try a different tab, or clear the filters to see your whole library.": (
-        "Tente outra aba, ou limpe os filtros para ver toda a sua biblioteca."
+        "Experimente outro separador ou limpe os filtros para ver toda a sua biblioteca."
     ),
     "Clear filters": "Limpar filtros",
     "Clear search": "Limpar pesquisa",
-    'Search Explore for "{query}"': 'Buscar "{query}" em Explorar',
+    'Search Explore for "{query}"': 'Pesquisar "{query}" em Explorar',
     "Favorite": "Favorito",
     "Unfavorite": "Remover dos favoritos",
     "Edit": "Editar",
@@ -1951,7 +1953,7 @@ PT = {
     # explore
     'Added "{title}" to your library': '"{title}" foi adicionado à sua biblioteca',
     "Add to library": "Adicionar à biblioteca",
-    "Trending": "Tendências",
+    "Trending": "Em destaque",
     "Popular": "Popular",
     # upcoming
     "TODAY": "HOJE",
@@ -1966,7 +1968,7 @@ PT = {
         "Nada por vir.\nAs séries que segue aparecerão aqui quando novos episódios forem agendados."
     ),
     "Load older": "Carregar mais antigos",
-    "Loading…": "Carregando…",
+    "Loading…": "A carregar…",
     # stats
     "Could not load stats": "Não foi possível carregar as estatísticas",
     "TOTAL WATCH TIME": "TEMPO TOTAL DE VISUALIZAÇÃO",
@@ -1995,17 +1997,17 @@ PT = {
     "Tap to log a rewatch · long-press to see/remove past rewatches": (
         "Toque para registar uma repetição · mantenha premido para ver/remover repetições passadas"
     ),
-    "Mark this as finished before rewatching it": "Marque isto como concluído antes de o repetir",
-    "Watch this episode before rewatching it": "Assista a este episódio antes de o repetir",
+    "Mark this as finished before rewatching it": "Marque isto como terminado antes de o repetir",
+    "Watch this episode before rewatching it": "Veja este episódio antes de o repetir",
     "No rewatches yet": "Ainda sem repetições",
     "Could not load rewatches": "Não foi possível carregar as repetições",
     "Remove this rewatch": "Remover esta repetição",
-    "Could not remove that rewatch — please try again.": "Não foi possível remover essa repetição — tente novamente.",
+    "Could not remove that rewatch — please try again.": "Não foi possível remover essa repetição. Tente novamente.",
     "Rewatch": "Repetir",
     "{n}×": "{n}×",
     "Episodes": "Episódios",
     "This show isn't linked to the catalog, so episodes and poster are unavailable.": (
-        "Esta série não está ligada ao catálogo, por isso os episódios e o pôster não estão disponíveis."
+        "Esta série não está ligada ao catálogo, por isso os episódios e o cartaz não estão disponíveis."
     ),
     "Link to catalog": "Ligar ao catálogo",
     "Search": "Pesquisar",
@@ -2019,9 +2021,11 @@ PT = {
     "1 season": "1 temporada",
     "Could not load episodes": "Não foi possível carregar os episódios",
     "Mark watched": "Marcar como visto",
-    "Tap to unmark · long-press to log a rewatch": "Toque para desmarcar · toque e segure para registrar uma repetição",
+    "Tap to unmark · long-press to log a rewatch": (
+        "Toque para desmarcar · mantenha premido para registar uma repetição"
+    ),
     "Tap to undo last rewatch · long-press to log another": (
-        "Toque para desfazer a última repetição · toque e segure para registrar outra"
+        "Toque para desfazer a última repetição · mantenha premido para registar outra"
     ),
     "Rate": "Classificar",
     "Rating removed": "Classificação removida",
@@ -2034,26 +2038,26 @@ PT = {
     "Unmark whole show as watched": "Desmarcar toda a série como vista",
     "Mark earlier episodes too?": "Marcar também os episódios anteriores?",
     "You skipped {count} unwatched episode(s) before this one. Mark them as watched as well?": (
-        "Você pulou {count} episódio(s) não vistos antes deste. Quer marcá-los como vistos também?"
+        "Saltou {count} episódio(s) por ver antes deste. Quer marcá-los também como vistos?"
     ),
     "No, just this one": "Não, só este",
     "Mark them too": "Marcá-los também",
     "Could not mark all earlier episodes — please try again": (
-        "Não foi possível marcar todos os episódios anteriores — tente novamente"
+        "Não foi possível marcar todos os episódios anteriores. Tente novamente"
     ),
     "Unmark later episodes too?": "Desmarcar também os episódios posteriores?",
     "{count} later episode(s) are still marked watched. Unmark them as well?": (
-        "{count} episódio(s) posteriores ainda estão marcados como vistos. Quer desmarcá-los também?"
+        "Ainda há {count} episódio(s) posteriores marcados como vistos. Quer desmarcá-los também?"
     ),
     "Unmark them too": "Desmarcá-los também",
     "Could not unmark all later episodes — please try again": (
-        "Não foi possível desmarcar todos os episódios posteriores — tente novamente"
+        "Não foi possível desmarcar todos os episódios posteriores. Tente novamente"
     ),
     "Could not mark season(s) {seasons} — please try again": (
-        "Não foi possível marcar a(s) temporada(s) {seasons} — tente novamente"
+        "Não foi possível marcar a(s) temporada(s) {seasons}. Tente novamente"
     ),
-    "Cast & crew": "Elenco e equipa",
-    "Director": "Diretor",
+    "Cast & crew": "Elenco e equipa técnica",
+    "Director": "Realizador",
     "Creator": "Criador",
     "Comments": "Comentários",
     "{eps}/{total} episodes · {pct}%": "{eps}/{total} episódios · {pct}%",
@@ -2076,8 +2080,8 @@ PT = {
     "Abbreviated": "Abreviado",
     "Always S01E05": "Sempre S01E05",
     "Rings": "Anéis",
-    "Capsule bar": "Barra cápsula",
-    "Percent chips": "Fichas de percentagem",
+    "Capsule bar": "Barra em cápsula",
+    "Percent chips": "Etiquetas de percentagem",
     "Full text": "Texto completo",
     "Episode not found": "Episódio não encontrado",
     "Guest cast": "Elenco convidado",
@@ -2096,7 +2100,7 @@ PT = {
     "Find": "Procurar",
     "Following": "A seguir",
     "Social": "Social",
-    "Your feed is empty — follow people in Find!": "O seu feed está vazio — siga pessoas em Procurar!",
+    "Your feed is empty — follow people in Find!": "Ainda não há novidades. Siga pessoas em Procurar!",
     "Follow": "Seguir",
     "Unfollow": "Deixar de seguir",
     "No users found": "Nenhum utilizador encontrado",
@@ -2113,7 +2117,7 @@ PT = {
     "TV Show · Episode grades": "Série · Notas dos episódios",
     "TV Show · Season": "Série · Temporada",
     # user profile
-    "{time} watched": "{time} visto",
+    "{time} watched": "{time} vistos",
     "Nothing saved yet": "Ainda nada guardado",
     # comments
     "Write a comment…": "Escreva um comentário…",
@@ -2130,7 +2134,7 @@ PT = {
         "As imagens que partilha mostram a sua classificação em vez da média da comunidade."
     ),
     # library page size
-    "Library page size": "Tamanho de página da biblioteca",
+    "Library page size": "Tamanho da página da biblioteca",
     "Items loaded at a time while you scroll your library.": (
         "Itens carregados de cada vez ao percorrer a sua biblioteca."
     ),
@@ -2142,7 +2146,7 @@ PT = {
     # season rating
     "Rate season": "Classificar a temporada",
     "Season rating: {n}": "Classificação da temporada: {n}",
-    "Season finished — you can rate it now": "Temporada concluída — já a pode classificar",
+    "Season finished — you can rate it now": "Temporada terminada. Já a pode classificar",
     # diary
     "Diary": "Diário",
     "Everything you watched, day by day": "Tudo o que viu, dia a dia",
@@ -2170,7 +2174,7 @@ PT = {
     "Dec": "dez",
     "Could not load comments": "Não foi possível carregar os comentários",
     "Load more comments": "Carregar mais comentários",
-    "No comments yet — be the first!": "Ainda não há comentários — seja o primeiro!",
+    "No comments yet — be the first!": "Ainda não há comentários. Escreva o primeiro!",
     "Reply": "Responder",
     "Deleted comment": "Comentário eliminado",
     "Write a reply…": "Escreva uma resposta…",
@@ -2223,7 +2227,7 @@ PT = {
     ),
     "A series finale within a day of airing": "O final de uma série no dia da exibição ou no seguinte",
     "{n} series finales within a day of airing": "Os finais de {n} séries no dia da exibição ou no seguinte",
-    "You haven't blocked anyone": "Não bloqueaste ninguém",
+    "You haven't blocked anyone": "Não bloqueou ninguém",
     "Like": "Gosto",
     "Unlike": "Remover gosto",
     # profile
@@ -2235,7 +2239,7 @@ PT = {
     "Edit profile": "Editar perfil",
     "Name, email and photo": "Nome, email e foto",
     "Change password": "Alterar palavra-passe",
-    "Activity feed": "Feed de atividade",
+    "Activity feed": "Novidades da atividade",
     "Appearance": "Aparência",
     "Theme": "Tema",
     "Language": "Idioma",
@@ -2250,37 +2254,37 @@ PT = {
     "Renar {version} is available": "O Renar {version} está disponível",
     # desktop in-app updater (Settings › Updates, the banner)
     "Renar {version} is installed. It starts when you close Renar.": (
-        "O Renar {version} está instalado. Ele abre quando você fechar o Renar."
+        "O Renar {version} está instalado. Abre quando fechar o Renar."
     ),
     "Ready to install": "Pronto para instalar",
     "Not checked yet": "Ainda não verificado",
     "This copy was built from source. Update it with git pull and a new build.": (
         "Esta cópia foi compilada a partir do código-fonte. Atualize-a com git pull e uma nova compilação."
     ),
-    "Up to date. Checked at {time}.": "Está atualizado. Verificado às {time}.",
+    "Up to date. Checked at {time}.": "Atualizado. Verificado às {time}.",
     "Renar {version} has no build for this system yet.": ("O Renar {version} ainda não tem versão para este sistema."),
     "Renar {version} isn't signed with Renar's release key, so it isn't offered.": (
         "O Renar {version} não está assinado com a chave de lançamento do Renar, por isso não é oferecido."
     ),
     "Renar {version} is skipped.": "O Renar {version} foi ignorado.",
     "The download stopped getting data, so it wasn't installed. Try again.": (
-        "O download deixou de receber dados, por isso não foi instalado. Tente de novo."
+        "A transferência deixou de receber dados, por isso não foi instalada. Tente novamente."
     ),
     "The download took longer than 30 minutes and was stopped. Try again.": (
-        "O download demorou mais de 30 minutos e foi interrompido. Tente de novo."
+        "A transferência demorou mais de 30 minutos e foi interrompida. Tente novamente."
     ),
     "This build can't check downloads, so the update wasn't installed.": (
-        "Esta versão não consegue verificar downloads, por isso a atualização não foi instalada."
+        "Esta compilação não consegue verificar as transferências, por isso a atualização não foi instalada."
     ),
     "No permission to update Renar, so it wasn't changed.": (
-        "Sem permissão para atualizar o Renar, por isso ele não foi alterado."
+        "Sem permissão para atualizar o Renar, por isso não foi alterado."
     ),
     "The update is already being installed.": "A atualização já está a ser instalada.",
     "No downloaded update is ready to install. Tap Update first.": (
-        "Nenhuma atualização baixada está pronta para instalar. Toque em Atualizar primeiro."
+        "Não há nenhuma atualização transferida pronta para instalar. Toque primeiro em Atualizar."
     ),
     "Couldn't install the update, so Renar is unchanged. Get the new version from {url}.": (
-        "Não foi possível instalar a atualização, por isso o Renar continua igual. Baixe a nova versão em {url}."
+        "Não foi possível instalar a atualização, por isso o Renar continua igual. Obtenha a nova versão em {url}."
     ),
     "Update and restart": "Atualizar e reiniciar",
     "Check for updates automatically": "Verificar atualizações automaticamente",
@@ -2366,13 +2370,13 @@ PT = {
         "Your account, library, episode history, comments and follows will be deleted "
         "after a waiting period. Until it ends, you can cancel from your profile."
     ): (
-        "A sua conta, biblioteca, histórico de episódios, comentários e seguimentos serão eliminados "
-        "após um período de espera. Até ao fim dele, pode cancelar no seu perfil."
+        "A sua conta, a biblioteca, o histórico de episódios, os comentários e as pessoas que segue serão "
+        "eliminados após um período de espera. Até ao fim desse período, pode cancelar no seu perfil."
     ),
     "Delete forever": "Eliminar para sempre",
     "Profile saved": "Perfil guardado",
     "Your email changes to {email} once you enter the codes we sent.": (
-        "O teu email muda para {email} quando introduzires os códigos que te enviámos."
+        "O seu email muda para {email} assim que introduzir os códigos que lhe enviámos."
     ),
     "Enter the code": "Introduzir o código",
     "This account has an authenticator: enter its code too.": (
@@ -2381,9 +2385,9 @@ PT = {
     "Cancel the change": "Cancelar a alteração",
     "Email change cancelled": "Alteração de email cancelada",
     "Your email change to {email} isn't confirmed yet. Until then you keep using your current one.": (
-        "A alteração do teu email para {email} ainda não está confirmada. Até lá continuas a usar o atual."
+        "A alteração do seu email para {email} ainda não está confirmada. Até lá, continua a usar o atual."
     ),
-    "Profile settings": "Definições de perfil",
+    "Profile settings": "Definições do perfil",
     "Save changes": "Guardar alterações",
     "Delete account…": "Eliminar conta…",
     # import
@@ -2395,88 +2399,88 @@ PT = {
     "1 updated with new data": "1 atualizado com novos dados",
     "{n} already in your library": "{n} já na sua biblioteca",
     "Go to library": "Ir para a biblioteca",
-    "Matching shows": "A corresponder séries",
+    "Matching shows": "A identificar séries",
     "Importing episode history": "A importar o histórico de episódios",
-    "Matching movies": "A corresponder filmes",
+    "Matching movies": "A identificar filmes",
     "Importing comments": "A importar comentários",
-    "Importing rewatches": "A importar revisões",
-    "Couldn't match ({n})": "Não foi possível corresponder ({n})",
+    "Importing rewatches": "A importar repetições",
+    "Couldn't match ({n})": "Sem correspondência ({n})",
     "These may not be in the catalog yet, or the title didn't match closely enough. Try re-running the import later.": (
-        "Podem ainda não estar no catálogo, ou o título pode não ter correspondido o suficiente. "
-        "Tente executar a importação novamente mais tarde."
+        "Podem ainda não estar no catálogo, ou o título não era suficientemente parecido. Tente repetir a "
+        "importação mais tarde."
     ),
     # export
     "Export your data": "Exportar os seus dados",
-    "Download everything Renar stores about your account": "Baixe tudo o que o Renar guarda da sua conta",
-    "Request export": "Solicitar exportação",
-    "Download": "Baixar",
+    "Download everything Renar stores about your account": "Transfira tudo o que o Renar guarda sobre a sua conta",
+    "Request export": "Pedir exportação",
+    "Download": "Transferir",
     "Queued…": "Na fila…",
-    "Preparing your export…": "Preparando a sua exportação…",
+    "Preparing your export…": "A preparar a sua exportação…",
     "Your export is ready.": "A sua exportação está pronta.",
     "Export failed: {error}": "A exportação falhou: {error}",
-    "Requesting…": "Solicitando…",
-    "Could not save the file": "Não foi possível salvar o arquivo",
-    "Request a new export": "Solicitar nova exportação",
-    "Retry export": "Tentar exportação novamente",
+    "Requesting…": "A pedir…",
+    "Could not save the file": "Não foi possível guardar o ficheiro",
+    "Request a new export": "Pedir uma nova exportação",
+    "Retry export": "Tentar exportar novamente",
     "A full copy of everything Renar knows about your account, ready to download.": (
-        "Uma cópia completa de tudo o que o Renar sabe da sua conta, pronta para descarregar."
+        "Uma cópia completa de tudo o que o Renar sabe sobre a sua conta, pronta para transferir."
     ),
     (
         "Available to every account. A fresh export can be requested every 7 days "
         "(1 day for premium). Premium never changes whether you can export, only how "
         "often and how quickly."
     ): (
-        "Disponível para todas as contas. Uma nova exportação pode ser pedida a cada 7 dias "
-        "(1 dia para premium). Premium nunca muda se pode exportar, apenas com que frequência e rapidez."
+        "Disponível para todas as contas. Pode pedir uma nova exportação a cada 7 dias (1 dia com o "
+        "Premium). O Premium nunca altera a possibilidade de exportar, apenas a frequência e a rapidez."
     ),
     # import (unified: backend auto-detects the origin)
     "Restore a Renar export, or migrate from TV Time": "Restaure uma exportação do Renar ou migre do TV Time",
     "Choose export file": "Escolher ficheiro de exportação",
-    "Restoring profile settings": "A restaurar as definições de perfil",
+    "Restoring profile settings": "A restaurar as definições do perfil",
     "Importing library": "A importar a biblioteca",
-    "Restoring follows": "A restaurar os seguimentos",
+    "Restoring follows": "A restaurar as pessoas que segue",
     "Library entries added": "Itens adicionados à biblioteca",
     "Episodes recorded": "Episódios registados",
     "Comments imported": "Comentários importados",
     "Shows matched": "Séries encontradas",
     "Movies matched": "Filmes encontrados",
-    "Rewatches recorded": "Revisualizações registadas",
-    "Follows restored": "Seguimentos restaurados",
+    "Rewatches recorded": "Repetições registadas",
+    "Follows restored": "Pessoas seguidas restauradas",
     "Blocks restored": "Bloqueios restaurados",
     "{n} entries already in your library": "{n} já estavam na sua biblioteca",
-    "1 entry already in your library": "1 entrada já estava na sua biblioteca",
-    "{n} follows already in place": "{n} seguimentos já estavam em vigor",
-    "1 follow already in place": "1 seguimento já estava em vigor",
-    "{n} comments couldn't be reattached": "{n} comentários não puderam ser reanexados",
-    "1 comment couldn't be reattached": "1 comentário não pôde ser reanexado",
+    "1 entry already in your library": "1 já estava na sua biblioteca",
+    "{n} follows already in place": "{n} pessoas já eram seguidas",
+    "1 follow already in place": "1 pessoa já era seguida",
+    "{n} comments couldn't be reattached": "Não foi possível voltar a associar {n} comentários",
+    "1 comment couldn't be reattached": "Não foi possível voltar a associar 1 comentário",
     "Importing lists": "A importar as listas",
     "Importing reviews": "A importar as críticas",
     "Restoring pictures": "A restaurar as imagens",
     "Lists restored": "Listas restauradas",
     "Reviews restored": "Críticas restauradas",
     "Pictures restored": "Imagens restauradas",
-    "{n} reviews couldn't be restored": "{n} críticas não puderam ser restauradas",
-    "1 review couldn't be restored": "1 crítica não pôde ser restaurada",
-    "{n} pictures couldn't be restored": "{n} imagens não puderam ser restauradas",
-    "1 picture couldn't be restored": "1 imagem não pôde ser restaurada",
+    "{n} reviews couldn't be restored": "Não foi possível restaurar {n} críticas",
+    "1 review couldn't be restored": "Não foi possível restaurar 1 crítica",
+    "{n} pictures couldn't be restored": "Não foi possível restaurar {n} imagens",
+    "1 picture couldn't be restored": "Não foi possível restaurar 1 imagem",
     "Source": "Origem",
     "Choose a source above first": "Escolha primeiro uma origem acima",
     "{n} failed due to a server error, try re-running the import": (
-        "{n} falharam por um erro do servidor, tente executar a importação novamente"
+        "{n} falharam devido a um erro do servidor. Tente repetir a importação"
     ),
     (
         "Pick where your export is from below, then upload the file. Renar checks "
         "it matches before importing anything, so a wrong guess never overwrites "
         "your library."
     ): (
-        "Indique abaixo a origem da sua exportação e depois carregue o ficheiro. O Renar verifica "
-        "se corresponde antes de importar qualquer coisa, por isso uma escolha errada "
-        "nunca sobrescreve a sua biblioteca."
+        "Indique abaixo a origem da sua exportação e depois carregue o ficheiro. O Renar verifica se "
+        "corresponde antes de importar qualquer coisa, por isso uma escolha errada nunca substitui a sua "
+        "biblioteca."
     ),
     # premium
     "Premium": "Premium",
     "Verified": "Verificado",
-    "Reviewer": "Revisor",
+    "Reviewer": "Crítico",
     "First crew": "Primeira tripulação",
     "First crew: helped test Renar before its release": (
         "Primeira tripulação: ajudou a testar o Renar antes do lançamento"
@@ -2485,7 +2489,7 @@ PT = {
     "Active until {date}": "Ativo até {date}",
     "Not active": "Não ativo",
     "Ask the server admin to activate premium on your account.": (
-        "Peça à administração do servidor para ativar o premium na sua conta."
+        "Peça à administração do servidor para ativar o Premium na sua conta."
     ),
     "Badge, colors and custom posters": "Emblema, cores e cartazes personalizados",
     "Preview": "Pré-visualização",
@@ -2498,12 +2502,12 @@ PT = {
     "Withdraw request": "Retirar pedido",
     "Request verification": "Pedir verificação",
     "Verification is a Premium add-on for public figures: opt in and your badge upgrades from Premium to Verified.": (
-        "A verificação é um complemento premium para figuras públicas: ative-a e o seu emblema "
-        "passa de premium a verificado."
+        "A verificação é um complemento do Premium para figuras públicas: ative-a e o seu emblema passa de "
+        "Premium a Verificado."
     ),
     "Custom posters": "Cartazes personalizados",
-    "Changing posters is a premium feature.": "Mudar os cartazes é uma função premium.",
-    "About premium": "Sobre o premium",
+    "Changing posters is a premium feature.": "Mudar os cartazes é uma funcionalidade premium.",
+    "About premium": "Sobre o Premium",
     "Change poster": "Mudar cartaz",
     "Poster updated": "Cartaz atualizado",
     "Official posters": "Cartazes oficiais",
@@ -2512,7 +2516,7 @@ PT = {
     "Upload image": "Carregar imagem",
     "Use default poster": "Usar o cartaz predefinido",
     "Custom backdrops": "Fundos personalizados",
-    "Changing backdrops is a premium feature.": "Mudar os fundos é uma função premium.",
+    "Changing backdrops is a premium feature.": "Mudar os fundos é uma funcionalidade premium.",
     "Change backdrop": "Mudar fundo",
     "Backdrop updated": "Fundo atualizado",
     "Official backdrops": "Fundos oficiais",
@@ -2520,7 +2524,7 @@ PT = {
     "Could not load backdrops": "Não foi possível carregar os fundos",
     "Use default backdrop": "Usar o fundo predefinido",
     "Custom episode stills": "Imagens de episódio personalizadas",
-    "Changing episode stills is a premium feature.": "Mudar as imagens de episódio é uma função premium.",
+    "Changing episode stills is a premium feature.": "Mudar as imagens de episódio é uma funcionalidade premium.",
     "Change episode still": "Mudar imagem do episódio",
     "Episode still updated": "Imagem do episódio atualizada",
     "Official stills": "Imagens oficiais",
@@ -2529,15 +2533,15 @@ PT = {
     "Use default still": "Usar a imagem predefinida",
     "Background image": "Imagem de fundo",
     "Upload an image to show behind your profile header.": (
-        "Carregue uma imagem para mostrar por detrás do cabeçalho do seu perfil."
+        "Carregue uma imagem para mostrar atrás do cabeçalho do seu perfil."
     ),
     "Upload background image": "Carregar imagem de fundo",
     "Remove background": "Remover fundo",
     # upcoming countdowns (past)
     "1 DAY AGO": "HÁ 1 DIA",
     "{n} DAYS AGO": "HÁ {n} DIAS",
-    "{n} WK AGO": "HÁ {n} SEM",
-    "{n} WKS AGO": "HÁ {n} SEM",
+    "{n} WK AGO": "HÁ {n} SEM.",
+    "{n} WKS AGO": "HÁ {n} SEM.",
     "{n} MO AGO": "HÁ {n} MÊS",
     "{n} MOS AGO": "HÁ {n} MESES",
     "{n} YR AGO": "HÁ {n} ANO",
@@ -2547,39 +2551,41 @@ PT = {
     "Back to today": "Voltar a hoje",
     # ranking, ratings, genres, premium, avatar/background pickers
     "#{rank}": "#{rank}",
-    "Avg {avg} · {count} rated": "Média {avg} · {count} avaliadas",
+    "Avg {avg} · {count} rated": "Média {avg} · {count} classificados",
     "By day of week": "Por dia da semana",
     "Could not load ranking": "Não foi possível carregar o ranking",
-    "Custom photo ring & username color": "Anel de foto e cor do nome personalizados",
-    "Custom posters, backdrops & episode stills": "Pôsteres, planos de fundo e imagens de episódio personalizados",
-    "Custom profile background image": "Imagem de fundo de perfil personalizada",
-    "Custom watch-status colors": "Cores personalizadas do status de exibição",
-    "Dislike": "Não gostei",
+    "Custom photo ring & username color": "Anel da foto e cor do nome personalizados",
+    "Custom posters, backdrops & episode stills": "Cartazes, fundos e imagens de episódio personalizados",
+    "Custom profile background image": "Imagem de fundo do perfil personalizada",
+    "Custom watch-status colors": "Cores personalizadas dos estados de visualização",
+    "Dislike": "Não gosto",
     "Drag to choose what part is visible": "Arraste para escolher a parte visível",
-    "Extra app themes": "Temas extras do aplicativo",
-    "Genres": "Gêneros",
-    "Leaderboard rankings": "Tabelas de ranking",
-    "More episode label formats": "Mais formatos de rótulo de episódio",
-    "No genres yet": "Ainda sem gêneros",
-    "No ratings yet": "Ainda sem avaliações",
-    "No shows watched yet": "Ainda não assistiu nenhuma série",
+    "Extra app themes": "Temas extra da app",
+    "Genres": "Géneros",
+    "Leaderboard rankings": "Posição nos rankings",
+    "More episode label formats": "Mais formatos de etiqueta de episódio",
+    "No genres yet": "Ainda sem géneros",
+    "No ratings yet": "Ainda sem classificações",
+    "No shows watched yet": "Ainda não viu nenhuma série",
     "Position your photo": "Posicione a sua foto",
-    "Premium badge next to your name": "Selo premium ao lado do seu nome",
-    "Premium unlocks your rank by total watch time": "Premium desbloqueia o seu ranking por tempo total assistido",
-    "Priority access to free features": "Acesso prioritário aos recursos gratuitos",
+    "Premium badge next to your name": "Emblema premium ao lado do seu nome",
+    "Premium unlocks your rank by total watch time": (
+        "O Premium desbloqueia a sua posição por tempo total de visualização"
+    ),
+    "Priority access to free features": "Acesso prioritário às funcionalidades gratuitas",
     "Ranking": "Ranking",
-    "Rankings are a premium feature": "Rankings são um recurso premium",
-    "Rating distribution": "Distribuição de avaliações",
-    "Ratings": "Avaliações",
-    "Remove dislike": "Remover não gostei",
-    "Requires Premium": "Requer Premium",
-    "Tap to see what premium unlocks": "Toque para ver o que o premium desbloqueia",
-    "Total rated": "Total avaliadas",
-    "Unlock more themes with Premium": "Desbloqueie mais temas com Premium",
-    "Verified badge for public figures": "Selo verificado para figuras públicas",
-    "What premium includes": "O que o premium inclui",
+    "Rankings are a premium feature": "Os rankings são uma funcionalidade premium",
+    "Rating distribution": "Distribuição das classificações",
+    "Ratings": "Classificações",
+    "Remove dislike": 'Remover "Não gosto"',
+    "Requires Premium": "Requer o Premium",
+    "Tap to see what premium unlocks": "Toque para ver o que o Premium desbloqueia",
+    "Total rated": "Total com classificação",
+    "Unlock more themes with Premium": "Desbloqueie mais temas com o Premium",
+    "Verified badge for public figures": "Emblema de verificação para figuras públicas",
+    "What premium includes": "O que o Premium inclui",
     "Your profile photo sits in the circle — drag to choose what shows behind it": (
-        "A sua foto de perfil está no círculo — arraste para escolher o que aparece atrás"
+        "A sua foto de perfil está no círculo. Arraste para escolher o que aparece atrás dela"
     ),
     "of {total}": "de {total}",
     "of {total} · {standing}": "de {total} · {standing}",
@@ -2587,43 +2593,43 @@ PT = {
     "#{rank} of {total} · {standing}": "#{rank} de {total} · {standing}",
     "top {pct}%": "entre os {pct}% melhores",
     "bottom {pct}%": "entre os {pct}% piores",
-    "Premium unlocks your ranking": "Premium desbloqueia o seu ranking",
+    "Premium unlocks your ranking": "O Premium desbloqueia a sua posição no ranking",
     "{week} eps · 7d · {streak}d streak": "{week} eps · 7d · sequência de {streak}d",
     # home
     "Home": "Início",
-    "Continue-watching hero": "Cartão de continuar assistindo",
+    "Continue-watching hero": "Cartão para continuar a ver",
     "Show a large featured card for your most recent watch at the top of Home.": (
-        "Mostra um cartão grande com o que assistiu mais recentemente no topo do Início."
+        "Mostra no topo do Início um cartão grande com o que viu mais recentemente."
     ),
     "Show original titles": "Mostrar títulos originais",
     "Always show each title in its original language instead of yours.": (
-        "Mostra sempre cada título no idioma original em vez do seu."
+        "Mostra sempre cada título no idioma original em vez de no seu."
     ),
     "Open on Home": "Abrir no Início",
-    "Launch into Home instead of Library.": "Iniciar no Início em vez de Biblioteca.",
+    "Launch into Home instead of Library.": "Começar no Início em vez de na Biblioteca.",
     "CONTINUE": "CONTINUAR",
     "Mark next episode watched": "Marcar próximo episódio como visto",
     "Mark as watched": "Marcar como visto",
-    "ALSO IN PROGRESS": "TAMBÉM EM ANDAMENTO",
-    "Nothing in progress": "Nada em andamento",
-    "Pick something up on your library to see it here.": "Escolha algo na sua biblioteca para ver aqui.",
-    "See full library →": "Ver biblioteca completa →",
+    "ALSO IN PROGRESS": "TAMBÉM EM CURSO",
+    "Nothing in progress": "Nada em curso",
+    "Pick something up on your library to see it here.": "Comece algo da sua biblioteca para o ver aqui.",
+    "See full library →": "Ver toda a biblioteca →",
     # home progress style
-    "Home progress style": "Estilo de progresso de Início",
+    "Home progress style": "Estilo de progresso no Início",
     "Colors & styles": "Cores e estilos",
-    "Unlock custom colors with Premium": "Desbloqueie cores personalizadas com Premium",
+    "Unlock custom colors with Premium": "Desbloqueie cores personalizadas com o Premium",
     "Choose how season and series progress show up on Home.": (
-        "Escolha como o progresso de temporada e série aparece em Início."
+        "Escolha como o progresso das temporadas e das séries aparece no Início."
     ),
     "Colors": "Cores",
-    "Season progress color": "Cor do progresso de temporada",
-    "Series progress color": "Cor do progresso de série",
-    "Custom colors are a Premium feature.": "As cores personalizadas são uma função premium.",
-    "Unlock with Premium": "Desbloquear com Premium",
-    "More Home progress styles & colors": "Mais estilos e cores de progresso em Início",
-    "Unlock more styles with Premium": "Desbloqueie mais estilos com Premium",
+    "Season progress color": "Cor do progresso da temporada",
+    "Series progress color": "Cor do progresso da série",
+    "Custom colors are a Premium feature.": "As cores personalizadas são uma funcionalidade premium.",
+    "Unlock with Premium": "Desbloquear com o Premium",
+    "More Home progress styles & colors": "Mais estilos e cores de progresso no Início",
+    "Unlock more styles with Premium": "Desbloqueie mais estilos com o Premium",
     "Set as default": "Definir como predefinido",
-    "Apply this hex color": "Aplicar esta cor hex",
+    "Apply this hex color": "Aplicar esta cor hexadecimal",
     # episode label style
     "Episode label": "Etiqueta do episódio",
     "Choose how season and episode numbers show up next to episode titles.": (
@@ -2633,64 +2639,64 @@ PT = {
     "Remove": "Remover",
     'Remove "{title}"?': 'Remover "{title}"?',
     "This will also erase its logged progress and rating — this can't be undone.": (
-        "Isto também vai apagar o progresso e a classificação registados — não há como desfazer."
+        "Isto também apaga o progresso e a classificação registados e não pode ser desfeito."
     ),
     "Mark as {status}": "Marcar como {status}",
     # library status colors
-    "Status colors": "Cores de estado",
+    "Status colors": "Cores dos estados",
     "Choose an accent color for each status. It shows up as the badge bar on Library cards.": (
         "Escolha uma cor de destaque para cada estado. Aparece como a barra de etiqueta nos cartões da Biblioteca."
     ),
     "Custom status colors are a Premium feature.": "As cores de estado personalizadas são uma funcionalidade premium.",
     # appearance colors (pill colors tab)
-    "Pill colors": "Cores da pílula",
-    "Countdown pill": "Pílula da contagem regressiva",
+    "Pill colors": "Cores das etiquetas",
+    "Countdown pill": "Etiqueta da contagem decrescente",
     "Choose a color for each countdown tier on Upcoming — today/tomorrow, this week, later, and past.": (
-        "Escolha uma cor para cada nível da contagem regressiva em Próximos — hoje/amanhã, esta semana, mais "
+        "Escolha uma cor para cada fase da contagem decrescente em Próximos: hoje/amanhã, esta semana, mais "
         "tarde e passado."
     ),
     "Today / tomorrow": "Hoje / amanhã",
     "This week": "Esta semana",
     "Later": "Mais tarde",
-    "Weeks out": "Semanas à frente",
+    "Weeks out": "Daqui a semanas",
     "Past": "Passado",
     "A few days ago": "Há alguns dias",
     # comments
     "Post": "Publicar",
     # welcome / onboarding
-    "Welcome to Renar": "Bem-vindo/a ao Renar",
+    "Welcome to Renar": "Boas-vindas ao Renar",
     "Your films, shows & books in one place. Here's a quick look at what's where.": (
-        "Os seus filmes, séries e livros num só lugar. Aqui está uma visão rápida do que está onde."
+        "Os seus filmes, séries e livros num só lugar. Veja rapidamente onde está cada coisa."
     ),
     (
         "Your continue-watching hub — pick up where you left off. "
         "The logo in the top-left corner (shown the same way on every other tab) always brings you back here."
     ): (
-        "O seu centro para continuar a ver — retome de onde ficou. "
-        "O logótipo no canto superior esquerdo (igual em todos os separadores) leva-o sempre de volta aqui."
+        "O seu ponto de partida para continuar a ver: retome de onde ficou. O logótipo no canto superior "
+        "esquerdo (igual em todos os separadores) trá-lo sempre de volta aqui."
     ),
     "Everything you're watching, watched, or plan to watch. Add titles and track progress season by season.": (
         "Tudo o que está a ver, viu ou planeia ver. Adicione títulos e acompanhe o progresso temporada a temporada."
     ),
     "Discover new films and shows, browse by genre, and see what's trending.": (
-        "Descubra novos filmes e séries, navegue por género e veja o que está em tendência."
+        "Descubra novos filmes e séries, navegue por género e veja o que está em destaque."
     ),
     "New episodes and releases for the titles you follow, so you never miss a premiere.": (
-        "Novos episódios e estreias dos títulos que segue, para nunca perder uma estreia."
+        "Novos episódios e lançamentos dos títulos que segue, para nunca perder uma estreia."
     ),
     "Your watch time, ratings, and genre breakdown — a look back at everything you've watched.": (
-        "O seu tempo de visualização, classificações e distribuição por género — um resumo de tudo o que viu."
+        "O seu tempo de visualização, as classificações e a distribuição por género: um resumo de tudo o que viu."
     ),
     "Profile & friends": "Perfil e amigos",
     "Customize your profile, follow friends, and see their activity from the Profile tab.": (
-        "Personalize o seu perfil, siga amigos e veja a actividade deles no separador Perfil."
+        "Personalize o seu perfil, siga amigos e veja a atividade deles no separador Perfil."
     ),
     "Get Started": "Começar",
     "Next": "Seguinte",
     "Previous": "Anterior",
     "Skip": "Saltar",
-    "Tap the highlighted logo above to continue": "Toque o logótipo destacado acima para continuar",
-    "Tap the highlighted tab below to continue": "Toque o separador destacado abaixo para continuar",
+    "Tap the highlighted logo above to continue": "Toque no logótipo destacado acima para continuar",
+    "Tap the highlighted tab below to continue": "Toque no separador destacado abaixo para continuar",
     # episode
     "No more episodes": "Sem mais episódios",
     # about
@@ -2705,7 +2711,7 @@ PT = {
     "Content data": "Dados de conteúdo",
     "Where Renar's film, TV and book data comes from.": "De onde vêm os dados de filmes, séries e livros do Renar.",
     "Renar uses The Movie Database (TMDB) to fetch posters, titles, and episode data.": (
-        "O Renar usa The Movie Database (TMDB) para obter cartazes, títulos e dados de episódios."
+        "O Renar usa o The Movie Database (TMDB) para obter cartazes, títulos e dados de episódios."
     ),
     "TheTVDB is used as a fallback when TMDB has no match for a title.": (
         "O TheTVDB é usado como alternativa quando o TMDB não encontra correspondência para um título."
@@ -2721,14 +2727,12 @@ PT = {
         "Marque a caixa para aceitar os Termos e confirmar a sua idade"
     ),
     "Etymology": "Etimologia",
-    "The spiral's meaning, and the colors it's drawn in.": (
-        "O significado da espiral, e as cores em que está desenhada."
-    ),
+    "The spiral's meaning, and the colors it's drawn in.": ("O significado da espiral e as cores em que é desenhada."),
     (
         '"Renar" is built from ren — journey, the course of a life — and '
         "-ar — vessel, the thing that holds and endures."
-    ): '"Renar" é formado por ren — jornada, o percurso de uma vida — e -ar — vaso, aquilo que contém e perdura.',
-    "ren — journey": "ren — jornada",
+    ): '"Renar" é formado por ren (jornada, o percurso de uma vida) e -ar (vaso, aquilo que contém e perdura).',
+    "ren — journey": "ren: jornada",
     (
         "From a root for flowing and running its course, the same one behind old Celtic river names such as "
         "the Rhine (Gaulish Rēnos): a life, like a current, moves on and doesn't repeat itself."
@@ -2736,7 +2740,7 @@ PT = {
         "De uma raiz que significa fluir e seguir o seu curso, a mesma dos antigos nomes celtas de rios "
         "como o Reno (em gaulês, Rēnos): uma vida, como uma corrente, avança e não se repete."
     ),
-    "-ar — vessel": "-ar — vaso",
+    "-ar — vessel": "-ar: vaso",
     (
         'A Latin suffix still alive in Galician, the one in pomar (orchard, "place of apples") and fogar '
         '(hearth, "place of fire"): a small ending that turns a thing into the place where it gathers and '
@@ -2746,16 +2750,16 @@ PT = {
         "uma pequena terminação que transforma uma coisa no lugar onde se reúne e permanece."
     ),
     "Pronunciation": "Pronúncia",
-    "REN-ar — /ˈre.nar/, with a rolled r, as in Galician.": "REN-ar — /ˈre.nar/, com um erre vibrante, como em galego.",
+    "REN-ar — /ˈre.nar/, with a rolled r, as in Galician.": "REN-ar, /ˈre.nar/, com um erre vibrante, como em galego.",
     (
         "It names two things at once: the journey itself — the continuous "
         "thread of a life, every book, film, city and encounter along it — "
         "and the vessel that keeps it, the record without which the journey "
         "would leave no trace."
     ): (
-        "Nomeia duas coisas ao mesmo tempo: a própria jornada — o fio contínuo de uma vida, "
-        "cada livro, filme, cidade e encontro ao longo dela — e o vaso que a guarda, o "
-        "registo sem o qual a jornada não deixaria rasto."
+        "Nomeia duas coisas ao mesmo tempo: a própria jornada, o fio contínuo de uma vida, com cada livro, "
+        "filme, cidade e encontro ao longo dela; e o vaso que a guarda, o registo sem o qual a jornada não "
+        "deixaria rasto."
     ),
     (
         "Renar isn't an attested historical word. It's built to sound like "
@@ -2763,10 +2767,9 @@ PT = {
         "Proto-Celtic, the same way many enduring names are: a coherent "
         "invented history, not a claim to authenticity."
     ): (
-        "Renar não é uma palavra historicamente atestada. Foi construída para soar como "
-        "tal — inspirada na fonologia do galaico antigo e do proto-celta, da mesma forma "
-        "que muitos nomes duradouros: uma história inventada coerente, não uma reivindicação "
-        "de autenticidade."
+        "Renar não é uma palavra historicamente atestada. Foi construída para soar como tal, inspirada na "
+        "fonologia do galaico antigo e do protocelta, da mesma forma que muitos nomes duradouros: uma "
+        "história inventada coerente, não uma reivindicação de autenticidade."
     ),
     "The mark": "A marca",
     (
@@ -2774,33 +2777,33 @@ PT = {
         "Everything else is personal: where the point sits, how big the circle is, how far apart the rings "
         "are, how thick the line runs and which way it goes. This mark is one life drawn that way."
     ): (
-        "Toda a vida partilha as mesmas poucas coisas: um ponto onde começa, uma linha e dois anéis à "
-        "volta. Tudo o resto é pessoal: onde fica o ponto, o tamanho do círculo, a distância entre os "
-        "anéis, a espessura da linha e o caminho que segue. Esta marca é uma vida desenhada assim."
+        "Todas as vidas partilham as mesmas poucas coisas: um ponto onde começam, uma linha e dois anéis à "
+        "volta. Tudo o resto é pessoal: onde fica o ponto, o tamanho do círculo, a distância entre os anéis, "
+        "a espessura da linha e o caminho que segue. Esta marca é uma vida desenhada assim."
     ),
-    "The point — the start": "O ponto — o começo",
+    "The point — the start": "O ponto: o começo",
     (
         "You, at birth. It's also the vessel: it goes with you and carries your record, whether that's an "
         "app, a diary or only memory. It can sit at the centre or nearer one edge, so some roads ahead are "
         "longer than others."
     ): (
-        "Tu, ao nascer. É também o vaso: vai contigo e guarda o teu registo, seja uma app, um diário ou só "
-        "a memória. Pode estar no centro ou mais perto de uma borda, por isso alguns caminhos pela frente "
-        "são mais longos do que outros."
+        "A pessoa, ao nascer. É também o vaso: acompanha-a e guarda o seu registo, seja uma app, um diário "
+        "ou só a memória. Pode estar no centro ou mais perto de uma margem, por isso alguns caminhos pela "
+        "frente são mais longos do que outros."
     ),
-    "The line — ren": "A linha — ren",
+    "The line — ren": "A linha: ren",
     (
         "Your life. It thins as it goes, like a crayon wearing down, because time is being spent; how thick "
         "it starts and how fast it thins differ for everyone. Some lines run straight from start to end; "
         "others loop and spiral, living more in the same time. The finished line is the renar: the log of a "
         "life."
     ): (
-        "A tua vida. Vai ficando mais fina, como um lápis de cera que se gasta, porque o tempo se vai "
+        "A sua vida. Vai ficando mais fina, como um lápis de cera que se gasta, porque o tempo se vai "
         "gastando; a espessura com que começa e a rapidez com que afina são diferentes para cada um. Umas "
         "linhas vão a direito do começo ao fim; outras dão voltas em espiral e vivem mais no mesmo tempo. A "
         "linha acabada é o renar: o registo de uma vida."
     ),
-    "The rings — the end": "Os anéis — o fim",
+    "The rings — the end": "Os anéis: o fim",
     (
         "Reaching the inner ring is when the end is marked. The gap after it is extra time, like stoppage "
         "time in a match: some lives end right at the first ring, others get a few more minutes, but every "
@@ -2815,9 +2818,8 @@ PT = {
         "left across Atlantic Galicia in the Bronze Age, and from the old "
         "tradition of giving a seal or coin die a fixed boundary to live inside."
     ): (
-        "A espiral e o seu anel tomam forma das gravuras de covinhas e anéis "
-        "deixadas pela Galiza atlântica na Idade do Bronze, e da velha tradição "
-        "de dar a um selo ou cunho de moeda um limite fixo onde viver."
+        "A espiral e o seu anel inspiram-se nas gravuras de covinhas e anéis deixadas pela Galiza atlântica "
+        "na Idade do Bronze, e na velha tradição de dar a um selo ou cunho de moeda um limite fixo onde viver."
     ),
     (
         "The rings are the threshold of the otherworld of Celtic and Galician lore, which the dead reach by "
@@ -2833,21 +2835,21 @@ PT = {
         "Granite and weathered bronze rather than terracotta and cream — colors "
         "worn by permanence, not warmed by nostalgia."
     ): (
-        "Granito e bronze desgastado em vez de terracota e creme — cores gastas "
-        "pela permanência, não aquecidas pela nostalgia."
+        "Granito e bronze envelhecido em vez de terracota e creme: cores gastas pela permanência, não "
+        "aquecidas pela nostalgia."
     ),
     "Slate ink": "Tinta de ardósia",
-    "The mark and the type.": "A marca e o tipo de letra.",
+    "The mark and the type.": "A marca e as letras.",
     "Patina": "Pátina",
     "The single accent color, used once per view.": "A única cor de destaque, usada uma vez por ecrã.",
     "Bronze": "Bronze",
-    "Reserved for the point where the line starts.": "Reservada para o ponto onde começa a linha.",
+    "Reserved for the point where the line starts.": "Reservado para o ponto onde começa a linha.",
     "Stone": "Pedra",
     "The ground the mark rests on.": "O fundo sobre o qual a marca repousa.",
     "On dark": "Sobre escuro",
     "On light": "Sobre claro",
-    "Loading more…": "Carregando mais…",
-    "— End of the list —": "— Fim da lista —",
+    "Loading more…": "A carregar mais…",
+    "— End of the list —": "Fim da lista",
     # custom themes
     "Custom themes": "Temas personalizados",
     "Build your own theme with Premium": "Crie o seu próprio tema com o Premium",
@@ -2855,7 +2857,8 @@ PT = {
     "New theme": "Novo tema",
     "No custom themes yet.": "Ainda não tem temas personalizados.",
     "Building new custom themes is a Premium feature. Existing ones still apply.": (
-        "Criar novos temas personalizados é um recurso Premium. Os já criados continuam a aplicar-se."
+        "Criar novos temas personalizados é uma funcionalidade premium. Os que já existem continuam a poder "
+        "ser aplicados."
     ),
     "Apply": "Aplicar",
     'Using "{label}"': 'A usar "{label}"',
@@ -2868,7 +2871,7 @@ PT = {
     ),
     "Copy code": "Copiar código",
     "Copied to clipboard": "Copiado para a área de transferência",
-    "Download .json": "Descarregar .json",
+    "Download .json": "Transferir .json",
     "Delete this theme?": "Eliminar este tema?",
     "Could not delete this theme": "Não foi possível eliminar este tema",
     "Could not import this theme": "Não foi possível importar este tema",
@@ -2881,7 +2884,7 @@ PT = {
     "or": "ou",
     "Paste from clipboard": "Colar da área de transferência",
     "Paste a code someone shared with you, or pick an exported .json file.": (
-        "Cole um código que alguém compartilhou com você, ou escolha um ficheiro .json exportado."
+        "Cole um código que alguém partilhou consigo ou escolha um ficheiro .json exportado."
     ),
     "Ready to import": "Pronto para importar",
     "Untitled theme": "Tema sem nome",
@@ -2895,7 +2898,7 @@ PT = {
     "Dark": "Escuro",
     "Fix the seed color first": "Corrija primeiro a cor base",
     "Left unset, an accent falls back to the default theme's.": (
-        "Se não for definido, um destaque usa o do tema padrão."
+        "Se não for definida, uma cor de destaque usa a do tema predefinido."
     ),
     "Primary": "Primária",
     "Secondary": "Secundária",
@@ -2908,56 +2911,56 @@ PT = {
     "Sample text on this theme.": "Texto de exemplo neste tema.",
     "Save theme": "Guardar tema",
     "Required": "Obrigatório",
-    "Building custom themes is a Premium feature.": "Criar temas personalizados é um recurso Premium.",
-    "Or enter a custom hex color": "Ou insira uma cor hexadecimal personalizada",
+    "Building custom themes is a Premium feature.": "Criar temas personalizados é uma funcionalidade premium.",
+    "Or enter a custom hex color": "Ou introduza uma cor hexadecimal personalizada",
     "Edit theme": "Editar tema",
     "Base color": "Cor base",
     "Sets the whole look — every other color in the app is derived from this one.": (
-        "Define todo o visual — as demais cores do app derivam desta."
+        "Define todo o visual: todas as outras cores da app derivam desta."
     ),
     "More colors": "Mais cores",
-    "Quick picks": "Escolha rápida",
+    "Quick picks": "Escolhas rápidas",
     "Fine-tune colors (optional)": "Ajustar cores (opcional)",
     "Medals & stats": "Medalhas e estatísticas",
     "Stats highlight": "Destaque de estatísticas",
-    "Library status colors": "Cores de estado da Biblioteca",
+    "Library status colors": "Cores dos estados na Biblioteca",
     "Clear": "Limpar",
     "Must be 6 hex digits": "Deve ter 6 dígitos hexadecimais",
     # share
-    "Could not create share image": "Não foi possível criar a imagem para compartilhar",
-    "Copied share image to clipboard": "Imagem para compartilhar copiada",
-    "Sharing images isn't supported on this device": "Compartilhar imagens não está disponível neste dispositivo",
+    "Could not create share image": "Não foi possível criar a imagem para partilhar",
+    "Copied share image to clipboard": "Imagem para partilhar copiada para a área de transferência",
+    "Sharing images isn't supported on this device": "A partilha de imagens não está disponível neste dispositivo",
     "Film": "Filme",
     "TV Show": "Série",
     # per-rewatch rating history dialog
     "Rating history": "Histórico de classificações",
     "Unrated": "Sem classificação",
     "Could not load rating history": "Não foi possível carregar o histórico de classificações",
-    "Could not save rating — please try again.": "Não foi possível guardar a classificação — tente novamente.",
+    "Could not save rating — please try again.": "Não foi possível guardar a classificação. Tente novamente.",
     "Something went wrong": "Algo correu mal",
-    "The server is busy, please try again": "O servidor está ocupado, tenta de novo",
+    "The server is busy, please try again": "O servidor está ocupado. Tente novamente",
     "Your session has ended. Please try again.": "A sua sessão terminou. Tente novamente.",
     "{version} · build {build} · {channel}": "{version} · compilação {build} · {channel}",
     "The server returned an error (HTTP {status}). Please try again.": (
         "O servidor devolveu um erro (HTTP {status}). Tente novamente."
     ),
-    "Connection lost, retrying…": "Ligação perdida, a tentar de novo…",
+    "Connection lost, retrying…": "Ligação perdida, a tentar novamente…",
     "Could not load seasons {seasons} to check earlier episodes. Try again.": (
         "Não foi possível carregar as temporadas {seasons} para verificar os episódios anteriores. Tente novamente."
     ),
     "This item couldn't be shown": "Este item não pôde ser mostrado",
-    "Couldn't load more — tap to retry": "Não foi possível carregar mais — toque para tentar de novo",
+    "Couldn't load more — tap to retry": "Não foi possível carregar mais. Toque para tentar novamente",
     # Profile → About: build, licenses and links
     "Made by Breren": "Feito por Breren",
     "Third-party licenses": "Licenças de terceiros",
-    "Report a problem": "Reportar um problema",
-    "Every package in the app, with its license": "Cada pacote da app com a sua licença",
+    "Report a problem": "Comunicar um problema",
+    "Every package in the app, with its license": "Todos os pacotes da app, com a respetiva licença",
     "License": "Licença",
     "App code (Python)": "Código da app (Python)",
     "Engine and plugins (Flutter/Dart)": "Motor e extensões (Flutter/Dart)",
     "Could not load the license text.": "Não foi possível carregar o texto da licença.",
     "Unknown": "Desconhecida",
-    "Sideloaded APK": "APK instalado à mão",
+    "Sideloaded APK": "APK instalado manualmente",
     "Google Play": "Google Play",
     "Web": "Web",
     "Built from source": "Compilado a partir do código",
@@ -2966,7 +2969,7 @@ PT = {
     "Add the date you watched it": "Adicione a data em que o viu",
     "Change the date": "Alterar a data",
     "That moment hasn't come yet": "Esse momento ainda não chegou",
-    "Could not change the date — please try again.": "Não foi possível alterar a data — tente novamente.",
+    "Could not change the date — please try again.": "Não foi possível alterar a data. Tente novamente.",
     # where something was watched (item 53)
     "Where?": "Onde?",
     "Cinema": "Cinema",
@@ -2983,11 +2986,11 @@ PT = {
     "Phone": "Telemóvel",
     "Pirated": "Pirata",
     "TV channel": "Canal de TV",
-    "Search platforms": "Procurar plataformas",
+    "Search platforms": "Pesquisar plataformas",
     "1 vote": "1 voto",
     "{count} votes": "{count} votos",
     "Could not load the services": "Não foi possível carregar os serviços",
-    "Could not save where you watched it — please try again.": "Não foi possível guardar onde o viu — tente novamente.",
+    "Could not save where you watched it — please try again.": "Não foi possível guardar onde o viu. Tente novamente.",
     # error details the server sends (i18n/server_details.py)
     "That file is too large to import.": "O ficheiro é demasiado grande para importar.",
     "Another import is still running. Try again when it has finished.": (
@@ -3006,8 +3009,8 @@ PT = {
         "You already have {title} in your library under that catalog match. Remove one of the two "
         "duplicate entries instead."
     ): (
-        "Já tem {title} na sua biblioteca com essa correspondência do catálogo. Remova uma das duas "
-        "entradas duplicadas."
+        "Já tem {title} na sua biblioteca com essa correspondência do catálogo. Em vez disso, remova uma das "
+        "duas entradas duplicadas."
     ),
     "That was deleted meanwhile.": "Isso foi eliminado entretanto.",
     "Temporary server error, please retry": ("Erro temporário do servidor. Tente novamente."),
@@ -3017,18 +3020,18 @@ PT = {
     "`from` must not be after `to`": "`from` não pode ser posterior a `to`",
     "A show needs a season and an episode": "Uma série precisa de uma temporada e de um episódio",
     "Admin panel not configured: grant an account a role with `uv run admin-grant <username> admin`": (
-        "O painel de administração não está configurado: dá uma função a uma conta com "
-        "`uv run admin-grant <username> admin`"
+        "O painel de administração não está configurado: atribua uma função a uma conta com `uv run "
+        "admin-grant <username> admin`"
     ),
     "Already verified": "Já está verificada",
     "An export is already in progress": "Já há uma exportação em curso",
     "Could not read that image file": "Não foi possível ler esse ficheiro de imagem",
     "Current password is incorrect": "A palavra-passe atual não está correta",
-    "Email already confirmed": "O e-mail já está confirmado",
+    "Email already confirmed": "O email já está confirmado",
     "Email already confirmed — use the profile email-change flow instead": (
-        "O e-mail já está confirmado — altera-o a partir do teu perfil"
+        "O email já está confirmado. Altere-o a partir do seu perfil"
     ),
-    "Email already taken": "Esse e-mail já está em uso",
+    "Email already taken": "Esse email já está em uso",
     "Entry is already linked to a catalog title": "A entrada já está ligada a um título do catálogo",
     "That file is too large (over {mb} MB)": "O ficheiro é demasiado grande (mais de {mb} MB)",
     "Incorrect username or password": "Nome de utilizador ou palavra-passe incorretos",
@@ -3037,44 +3040,44 @@ PT = {
     "item_ids must contain every item in this list exactly once": (
         "item_ids tem de conter cada elemento desta lista exatamente uma vez"
     ),
-    "Mark this episode watched before rewatching it": "Marca este episódio como visto antes de o voltares a ver",
-    "Mark this title as finished before rewatching it": "Marca este título como terminado antes de o voltares a ver",
+    "Mark this episode watched before rewatching it": "Marque este episódio como visto antes de o repetir",
+    "Mark this title as finished before rewatching it": "Marque este título como terminado antes de o repetir",
     "No export ready for this account": "Não há nenhuma exportação pronta para esta conta",
-    "No ranking metrics configured": "Não há métricas de classificação configuradas",
-    "Not authenticated": "Não iniciaste sessão",
+    "No ranking metrics configured": "Não há métricas de ranking configuradas",
+    "Not authenticated": "Não iniciou sessão",
     "Not found": "Não encontrado",
-    "Not on the reviewer whitelist": "Não estás na lista de críticos",
+    "Not on the reviewer whitelist": "Não está na lista de críticos",
     "Only a TV show has episodes": "Só as séries têm episódios",
     "Only a TV show has seasons": "Só as séries têm temporadas",
-    "Parent comment is not in this thread": "O comentário a que respondes não está nesta conversa",
-    "Parent comment not found": "Não se encontrou o comentário a que respondes",
-    "Premium required for background image": "Precisas de Premium para a imagem de fundo",
-    "Premium subscription required": "Precisas de uma subscrição Premium",
+    "Parent comment is not in this thread": "O comentário a que responde não está nesta conversa",
+    "Parent comment not found": "Não foi encontrado o comentário a que responde",
+    "Premium required for background image": "Precisa do Premium para a imagem de fundo",
+    "Premium subscription required": "Precisa de uma subscrição Premium",
     "Profile style is currently disabled": "O estilo do perfil está desativado de momento",
-    "Ranking is currently disabled": "A classificação está desativada de momento",
-    "This premium feature is currently disabled": "Esta função premium está desativada de momento",
-    "Reply nesting limit reached": "Chegaste ao limite de respostas encadeadas",
+    "Ranking is currently disabled": "O ranking está desativado de momento",
+    "This premium feature is currently disabled": "Esta funcionalidade premium está desativada de momento",
+    "Reply nesting limit reached": "Chegou ao limite de respostas encadeadas",
     "Request body too large": "O pedido é demasiado grande",
-    "Rewatch event not found": "Não se encontrou a repetição",
+    "Rewatch event not found": "Repetição não encontrada",
     "season and episode must be given together": "A temporada e o episódio têm de ser dados juntos",
     "Session expired": "A sessão expirou",
-    "Session expired — reload the register page": "A sessão expirou — recarrega a página de registo",
+    "Session expired — reload the register page": "A sessão expirou. Recarregue a página de registo",
     "Streaming services are unavailable right now": "Os serviços de streaming não estão disponíveis de momento",
     "That image is too large": "Essa imagem é demasiado grande",
     "That title was just linked by another request — refresh and try again": (
-        "Outro pedido acabou de ligar esse título — recarrega e tenta de novo"
+        "Outro pedido acabou de ligar esse título. Recarregue e tente novamente"
     ),
     "This account has been banned": "Esta conta foi banida",
     "This account is suspended": "Esta conta está suspensa",
     "Title already in this list": "O título já está nesta lista",
     "Too many failed sign-in attempts. Please try again later.": (
-        "Demasiadas tentativas de início de sessão falhadas. Tenta mais tarde."
+        "Demasiadas tentativas de início de sessão falhadas. Tente novamente mais tarde."
     ),
     "Too many imports running right now. Please try again shortly.": (
-        "Há demasiadas importações em curso de momento. Tenta de novo em breve."
+        "Há demasiadas importações em curso de momento. Tente novamente em breve."
     ),
     "The import could not be started. Please try again shortly.": (
-        "Não foi possível iniciar a importação. Tenta de novo em breve."
+        "Não foi possível iniciar a importação. Tente novamente em breve."
     ),
     "Too many new images": "Demasiadas imagens novas",
     "No book with that ISBN": "Não há nenhum livro com esse ISBN",
@@ -3082,7 +3085,7 @@ PT = {
     "Not a valid ISBN": "Não é um ISBN válido",
     "Too many open event streams": "Há demasiadas ligações de eventos abertas",
     "Too many resend requests. Please wait before trying again.": (
-        "Demasiados pedidos de reenvio. Espera antes de tentar de novo."
+        "Demasiados pedidos de reenvio. Aguarde antes de tentar novamente."
     ),
     "Turnstile is not configured": "O Turnstile não está configurado",
     "Unknown confirmation purpose": "Motivo de confirmação desconhecido",
@@ -3101,19 +3104,19 @@ PT = {
     ),
     "Verification requests are currently disabled": "Os pedidos de verificação estão desativados de momento",
     "Watch every aired episode of this season before rating it": (
-        "Vê todos os episódios emitidos desta temporada antes de a avaliares"
+        "Veja todos os episódios emitidos desta temporada antes de a classificar"
     ),
     "You already reviewed this title — edit your existing review instead": (
-        "Já fizeste uma crítica deste título — edita a que já tens"
+        "Já fez uma crítica a este título. Edite a que já tem"
     ),
-    "You already saved this title": "Já guardaste este título",
-    "You can't block yourself": "Não te podes bloquear a ti próprio",
-    "You can't report your own comment": "Não podes denunciar o teu próprio comentário",
-    "You can't report your own review": "Não podes denunciar a tua própria crítica",
-    "You can't report yourself": "Não te podes denunciar a ti próprio",
-    "You cannot follow yourself": "Não te podes seguir a ti próprio",
+    "You already saved this title": "Já guardou este título",
+    "You can't block yourself": "Não se pode bloquear a si próprio",
+    "You can't report your own comment": "Não pode denunciar o seu próprio comentário",
+    "You can't report your own review": "Não pode denunciar a sua própria crítica",
+    "You can't report yourself": "Não se pode denunciar a si próprio",
+    "You cannot follow yourself": "Não se pode seguir a si próprio",
     "e.g. https://api.example.org": "p. ex. https://api.example.org",
-    "Use an https:// address": "Usa um endereço https://",
+    "Use an https:// address": "Use um endereço https://",
     "An older copy of Renar is installed in {folder}.": "Há uma cópia mais antiga do Renar instalada em {folder}.",
     "Remove the old copy": "Remover a cópia antiga",
     "The old copy in {folder} was removed.": "A cópia antiga em {folder} foi removida.",
@@ -3137,71 +3140,75 @@ PT = {
     "The film catalog is unavailable": "O catálogo de filmes e séries está indisponível",
     "The film catalog is not configured": "O catálogo de filmes e séries não está configurado",
     "The image catalog is unavailable": "O catálogo de imagens está indisponível",
-    "Adaptations are unavailable right now": "As adaptações não estão disponíveis neste momento",
+    "Adaptations are unavailable right now": "As adaptações não estão disponíveis de momento",
     "Not a catalog picture": "Não é uma imagem do catálogo",
-    "That title is not a catalog match for this entry": "Esse título não corresponde ao catálogo para este registo",
+    "That title is not a catalog match for this entry": (
+        "Esse título não é uma correspondência do catálogo para esta entrada"
+    ),
     "Only a book has editions": "Só um livro tem edições",
     "Only a series has seasons": "Só uma série tem temporadas",
     "Only a series has stills": "Só uma série tem imagens de episódios",
     "A book has no credits": "Um livro não tem créditos",
-    "That title is of another media type": "Esse título é de outro tipo de media",
+    "That title is of another media type": "Esse título é de outro tipo de conteúdo",
     "Provide title_id, or media_type and title": (
-        "Indique um título ou o seu identificador, ou o tipo de media e o título"
+        "Indique um título ou o seu identificador, ou o tipo de conteúdo e o título"
     ),
     "This export is from an older version of Renar and can't be imported": (
         "Esta exportação é de uma versão anterior do Renar e não pode ser importada"
     ),
     # server answers, and singular forms of counted lines
-    "You must accept the Terms of Service": "Tens de aceitar os Termos de Serviço",
-    "Human verification failed — please try again": "Não foi possível verificar que és humano; tenta de novo",
-    "An invite code is required to register": "Precisas de um código de convite para te registares",
+    "You must accept the Terms of Service": "Tem de aceitar os Termos de Serviço",
+    "Human verification failed — please try again": "Não foi possível verificar que não é um robô. Tente novamente",
+    "An invite code is required to register": "Precisa de um código de convite para se registar",
     "Invalid invite code": "O código de convite não é válido",
     "Invite code has expired": "O código de convite expirou",
-    "Invite code has been fully used": "O código de convite já foi usado todas as vezes",
-    "Username or email already taken": "Esse nome de utilizador ou e-mail já está em uso",
+    "Invite code has been fully used": "O código de convite já esgotou as utilizações",
+    "Username or email already taken": "Esse nome de utilizador ou email já está em uso",
     "No confirmation is pending": "Não há nenhuma confirmação pendente",
-    "Code has expired — request a new one": "O código expirou; pede um novo",
-    "Too many attempts — request a new code": "Demasiadas tentativas; pede um código novo",
+    "Code has expired — request a new one": "O código expirou. Peça um novo",
+    "Too many attempts — request a new code": "Demasiadas tentativas. Peça um novo código",
     "Incorrect code": "Código incorreto",
-    "Premium required for this theme": "Precisas de Premium para este tema",
-    "Premium required for this progress style": "Precisas de Premium para este estilo de progresso",
-    "Premium required for this episode label style": "Precisas de Premium para este estilo de etiqueta de episódio",
+    "Premium required for this theme": "Precisa do Premium para este tema",
+    "Premium required for this progress style": "Precisa do Premium para este estilo de progresso",
+    "Premium required for this episode label style": "Precisa do Premium para este estilo de etiqueta de episódio",
     "A book has no seasons": "Um livro não tem temporadas",
     "A book has no artwork": "Um livro não tem imagens",
-    "A book has no stills": "Um livro não tem fotogramas",
+    "A book has no stills": "Um livro não tem imagens de episódios",
     "That date is before 1900": "Essa data é anterior a 1900",
     "That date is in the future": "Essa data está no futuro",
     "A rewatch can't be before the first watch": "Uma repetição não pode ser anterior à primeira visualização",
     "The first watch can't be after a rewatch": "A primeira visualização não pode ser posterior a uma repetição",
-    "Too many requests. Please wait a moment and try again.": "Demasiados pedidos. Espera um momento e tenta de novo.",
+    "Too many requests. Please wait a moment and try again.": (
+        "Demasiados pedidos. Aguarde um momento e tente novamente."
+    ),
     "A list holds at most {max} titles": "Uma lista tem no máximo {max} títulos",
     "S{season}E{episode} has not aired yet (air date: {date})": (
         "T{season}E{episode} ainda não foi emitido (data de emissão: {date})"
     ),
     "You already have a ready export. You can request a new one later.": (
-        "Já tens uma exportação pronta. Podes pedir outra mais tarde."
+        "Já tem uma exportação pronta. Pode pedir outra mais tarde."
     ),
     "This looks like a {found} export, not {claimed}.": "Isto parece uma exportação de {found}, não de {claimed}.",
     "This account will be permanently deleted in 1 day.": "Esta conta será eliminada definitivamente dentro de um dia.",
     "Camera access was refused. Allow it in the system settings, or type the ISBN.": (
-        "O acesso à câmara foi recusado. Permite-o nas definições do sistema ou escreve o ISBN."
+        "O acesso à câmara foi recusado. Permita-o nas definições do sistema ou escreva o ISBN."
     ),
     "Books, their editions and covers come from Open Library, run by the Internet Archive.": (
         "Os livros, as suas edições e as capas vêm da Open Library, do Internet Archive."
     ),
     "Which films and series are based on which books comes from Wikidata.": (
-        "Que filmes e séries se baseiam em que livros vem da Wikidata."
+        "A informação sobre que filmes e séries se baseiam em que livros vem da Wikidata."
     ),
-    "ren — journey · -ar — vessel": "ren — jornada · -ar — vaso",
+    "ren — journey · -ar — vessel": "ren: jornada · -ar: vaso",
     "Could not refresh the list": "Não foi possível atualizar a lista",
     "The password must have at least {n} characters": "A palavra-passe deve ter pelo menos {n} caracteres",
     "That password is too long": "Essa palavra-passe é demasiado longa",
     "The username must have at least {n} characters": "O nome de utilizador deve ter pelo menos {n} caracteres",
     "The username must have at most {n} characters": "O nome de utilizador pode ter no máximo {n} caracteres",
     "Notes can have at most {n} characters": "As notas podem ter no máximo {n} caracteres",
-    "That e-mail address is not valid": "Esse endereço de e-mail não é válido",
+    "That e-mail address is not valid": "Esse endereço de email não é válido",
     "Could not unmark season(s) {seasons} — please try again": (
-        "Não foi possível desmarcar a(s) temporada(s) {seasons} — tente novamente"
+        "Não foi possível desmarcar a(s) temporada(s) {seasons}. Tente novamente"
     ),
 }
 

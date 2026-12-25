@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.600053
-+ Revised: 	2026/12/25 02:50:48.600053
++ Revised: 	2026/12/26 00:25:11.664536
 */
 
 //! Portuguese. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -10,7 +10,7 @@
 pub static PT: &[(&str, &str)] = &[
     (
         "\"Renar\" is built from ren — journey, the course of a life — and -ar — vessel, the thing that holds and endures.",
-        "\"Renar\" é formado por ren — jornada, o percurso de uma vida — e -ar — vaso, aquilo que contém e perdura.",
+        "\"Renar\" é formado por ren (jornada, o percurso de uma vida) e -ar (vaso, aquilo que contém e perdura).",
     ),
     ("#{rank}", "#{rank}"),
     ("#{rank} of {total}", "#{rank} de {total}"),
@@ -20,16 +20,16 @@ pub static PT: &[(&str, &str)] = &[
     ),
     ("+10", "+10"),
     ("+25", "+25"),
-    ("-ar — vessel", "-ar — vaso"),
+    ("-ar — vessel", "-ar: vaso"),
     ("1 DAY", "1 DIA"),
     ("1 DAY AGO", "HÁ 1 DIA"),
     (
         "1 comment couldn't be reattached",
-        "1 comentário não pôde ser reanexado",
+        "Não foi possível voltar a associar 1 comentário",
     ),
     (
         "1 entry already in your library",
-        "1 entrada já estava na sua biblioteca",
+        "1 já estava na sua biblioteca",
     ),
     ("1 ep", "1 ep."),
     (
@@ -37,23 +37,20 @@ pub static PT: &[(&str, &str)] = &[
         "1 ep · 7d · sequência de {streak}d",
     ),
     ("1 episode", "1 episódio"),
-    (
-        "1 follow already in place",
-        "1 seguimento já estava em vigor",
-    ),
+    ("1 follow already in place", "1 pessoa já era seguida"),
     ("1 follower", "1 seguidor"),
     ("1 following", "1 a seguir"),
-    ("1 page (your count)", "1 página (a minha contagem)"),
+    ("1 page (your count)", "1 página (a sua contagem)"),
     (
         "1 picture couldn't be restored",
-        "1 imagem não pôde ser restaurada",
+        "Não foi possível restaurar 1 imagem",
     ),
     ("1 rating", "1 classificação"),
     ("1 recovery code left", "Resta 1 código de recuperação"),
     ("1 reply", "1 resposta"),
     (
         "1 review couldn't be restored",
-        "1 crítica não pôde ser restaurada",
+        "Não foi possível restaurar 1 crítica",
     ),
     ("1 saved", "1 guardado"),
     ("1 season", "1 temporada"),
@@ -68,11 +65,14 @@ pub static PT: &[(&str, &str)] = &[
     ("A book has no artwork", "Um livro não tem imagens"),
     ("A book has no credits", "Um livro não tem créditos"),
     ("A book has no seasons", "Um livro não tem temporadas"),
-    ("A book has no stills", "Um livro não tem fotogramas"),
+    (
+        "A book has no stills",
+        "Um livro não tem imagens de episódios",
+    ),
     ("A few days ago", "Há alguns dias"),
     (
         "A full copy of everything Renar knows about your account, ready to download.",
-        "Uma cópia completa de tudo o que o Renar sabe da sua conta, pronta para descarregar.",
+        "Uma cópia completa de tudo o que o Renar sabe sobre a sua conta, pronta para transferir.",
     ),
     (
         "A list holds at most {max} titles",
@@ -115,27 +115,27 @@ pub static PT: &[(&str, &str)] = &[
         "A value in the request is out of range or otherwise unstorable for its field",
         "Um valor do pedido está fora do intervalo ou não pode ser guardado no seu campo.",
     ),
-    ("ALSO IN PROGRESS", "TAMBÉM EM ANDAMENTO"),
+    ("ALSO IN PROGRESS", "TAMBÉM EM CURSO"),
     ("Abbreviated", "Abreviado"),
     ("About", "Sobre"),
     ("About Renar", "Sobre o Renar"),
-    ("About premium", "Sobre o premium"),
+    ("About premium", "Sobre o Premium"),
     (
         "Access blocked — contact support if this persists",
-        "Acesso bloqueado — contacte o suporte se isto persistir",
+        "Acesso bloqueado. Contacte o suporte se isto persistir",
     ),
     ("Account", "Conta"),
-    ("Account deletion pending", "Exclusão de conta pendente"),
+    ("Account deletion pending", "Eliminação da conta pendente"),
     (
         "Account scheduled for deletion — you can cancel any time before then",
-        "Conta agendada para exclusão — você pode cancelar a qualquer momento antes disso",
+        "A eliminação da conta está agendada. Pode cancelá-la a qualquer momento até lá",
     ),
     ("Active until {date}", "Ativo até {date}"),
     ("Activity", "Atividade"),
-    ("Activity feed", "Feed de atividade"),
+    ("Activity feed", "Novidades da atividade"),
     (
         "Adaptations are unavailable right now",
-        "As adaptações não estão disponíveis neste momento",
+        "As adaptações não estão disponíveis de momento",
     ),
     (
         "Add the date you watched it",
@@ -151,11 +151,11 @@ pub static PT: &[(&str, &str)] = &[
     ("Added to \"{name}\"", "Adicionado a \"{name}\""),
     (
         "Admin panel not configured: grant an account a role with `uv run admin-grant <username> admin`",
-        "O painel de administração não está configurado: dá uma função a uma conta com `uv run admin-grant <username> admin`",
+        "O painel de administração não está configurado: atribua uma função a uma conta com `uv run admin-grant <username> admin`",
     ),
-    ("Aired", "Exibida"),
+    ("Aired", "Emitida"),
     ("Airing", "Em exibição"),
-    ("Airs on {date}", "Estreia em {date}"),
+    ("Airs on {date}", "Estreia a {date}"),
     ("All", "Tudo"),
     (
         "Allow Renar to install updates, then tap Update again.",
@@ -169,11 +169,11 @@ pub static PT: &[(&str, &str)] = &[
     ("Already verified", "Já está verificada"),
     ("Also a film", "Também um filme"),
     ("Also a series", "Também uma série"),
-    ("Also on screen", "Também na tela"),
+    ("Also on screen", "Também no ecrã"),
     ("Always S01E05", "Sempre S01E05"),
     (
         "Always show each title in its original language instead of yours.",
-        "Mostra sempre cada título no idioma original em vez do seu.",
+        "Mostra sempre cada título no idioma original em vez de no seu.",
     ),
     (
         "An account with a role must keep its authenticator",
@@ -181,7 +181,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "An authenticator is already on for this account",
-        "Esta conta já tem um autenticador ativado",
+        "Esta conta já tem um autenticador ativo",
     ),
     ("An episode in 24 hours", "Um episódio em 24 horas"),
     (
@@ -198,7 +198,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "An invite code is required to register",
-        "Precisas de um código de convite para te registares",
+        "Precisa de um código de convite para se registar",
     ),
     (
         "An older copy of Renar is installed in {folder}.",
@@ -215,16 +215,16 @@ pub static PT: &[(&str, &str)] = &[
     ("App code (Python)", "Código da app (Python)"),
     ("Appearance", "Aparência"),
     ("Apply", "Aplicar"),
-    ("Apply this hex color", "Aplicar esta cor hex"),
+    ("Apply this hex color", "Aplicar esta cor hexadecimal"),
     ("Applying…", "A aplicar…"),
     ("Apr", "abr"),
     (
         "Ask for a code from an authenticator app when signing in",
-        "Pedir um código de uma app de autenticação ao entrar",
+        "Pedir um código de uma app de autenticação ao iniciar sessão",
     ),
     (
         "Ask the server admin to activate premium on your account.",
-        "Peça à administração do servidor para ativar o premium na sua conta.",
+        "Peça à administração do servidor para ativar o Premium na sua conta.",
     ),
     ("Aug", "ago"),
     ("Authenticator code", "Código do autenticador"),
@@ -233,12 +233,12 @@ pub static PT: &[(&str, &str)] = &[
     ("Available", "Disponível"),
     (
         "Available to every account. A fresh export can be requested every 7 days (1 day for premium). Premium never changes whether you can export, only how often and how quickly.",
-        "Disponível para todas as contas. Uma nova exportação pode ser pedida a cada 7 dias (1 dia para premium). Premium nunca muda se pode exportar, apenas com que frequência e rapidez.",
+        "Disponível para todas as contas. Pode pedir uma nova exportação a cada 7 dias (1 dia com o Premium). O Premium nunca altera a possibilidade de exportar, apenas a frequência e a rapidez.",
     ),
     ("Avg rating", "Classificação média"),
     (
         "Avg {avg} · {count} rated",
-        "Média {avg} · {count} avaliadas",
+        "Média {avg} · {count} classificados",
     ),
     ("Ayu dark", "Ayu escuro"),
     ("Ayu light", "Ayu claro"),
@@ -277,18 +277,18 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Building custom themes is a Premium feature.",
-        "Criar temas personalizados é um recurso Premium.",
+        "Criar temas personalizados é uma funcionalidade premium.",
     ),
     (
         "Building new custom themes is a Premium feature. Existing ones still apply.",
-        "Criar novos temas personalizados é um recurso Premium. Os já criados continuam a aplicar-se.",
+        "Criar novos temas personalizados é uma funcionalidade premium. Os que já existem continuam a poder ser aplicados.",
     ),
     ("Built from source", "Compilado a partir do código"),
     ("By day of week", "Por dia da semana"),
     ("CONTINUE", "CONTINUAR"),
     (
         "Camera access was refused. Allow it in the system settings, or type the ISBN.",
-        "O acesso à câmara foi recusado. Permite-o nas definições do sistema ou escreve o ISBN.",
+        "O acesso à câmara foi recusado. Permita-o nas definições do sistema ou escreva o ISBN.",
     ),
     ("Cancel", "Cancelar"),
     ("Cancel the change", "Cancelar a alteração"),
@@ -296,14 +296,14 @@ pub static PT: &[(&str, &str)] = &[
     ("Cannot reach server", "Não foi possível ligar ao servidor"),
     (
         "Cannot reach server — is the backend running?",
-        "Não foi possível ligar ao servidor — o backend está a correr?",
+        "Não foi possível ligar ao servidor. O backend está em execução?",
     ),
     (
         "Cannot reach {url} — check the server address",
-        "Não foi possível ligar a {url} — verifique o endereço do servidor",
+        "Não foi possível ligar a {url}. Verifique o endereço do servidor",
     ),
-    ("Capsule bar", "Barra cápsula"),
-    ("Cast & crew", "Elenco e equipa"),
+    ("Capsule bar", "Barra em cápsula"),
+    ("Cast & crew", "Elenco e equipa técnica"),
     ("Catppuccin latte", "Catppuccin latte"),
     ("Catppuccin mocha", "Catppuccin mocha"),
     ("Change backdrop", "Mudar fundo"),
@@ -314,15 +314,15 @@ pub static PT: &[(&str, &str)] = &[
     ("Change the date", "Alterar a data"),
     (
         "Changing backdrops is a premium feature.",
-        "Mudar os fundos é uma função premium.",
+        "Mudar os fundos é uma funcionalidade premium.",
     ),
     (
         "Changing episode stills is a premium feature.",
-        "Mudar as imagens de episódio é uma função premium.",
+        "Mudar as imagens de episódio é uma funcionalidade premium.",
     ),
     (
         "Changing posters is a premium feature.",
-        "Mudar os cartazes é uma função premium.",
+        "Mudar os cartazes é uma funcionalidade premium.",
     ),
     (
         "Check for updates automatically",
@@ -336,7 +336,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Checking…", "A verificar…"),
     (
         "Choose a color for each countdown tier on Upcoming — today/tomorrow, this week, later, and past.",
-        "Escolha uma cor para cada nível da contagem regressiva em Próximos — hoje/amanhã, esta semana, mais tarde e passado.",
+        "Escolha uma cor para cada fase da contagem decrescente em Próximos: hoje/amanhã, esta semana, mais tarde e passado.",
     ),
     (
         "Choose a source above first",
@@ -357,7 +357,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Choose how season and series progress show up on Home.",
-        "Escolha como o progresso de temporada e série aparece em Início.",
+        "Escolha como o progresso das temporadas e das séries aparece no Início.",
     ),
     ("Choose your edition", "Escolha a sua edição"),
     ("Cinema", "Cinema"),
@@ -369,7 +369,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Code", "Código"),
     (
         "Code has expired — request a new one",
-        "O código expirou; pede um novo",
+        "O código expirou. Peça um novo",
     ),
     ("Colors", "Cores"),
     ("Colors & styles", "Cores e estilos"),
@@ -392,13 +392,13 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Connection lost, retrying…",
-        "Ligação perdida, a tentar de novo…",
+        "Ligação perdida, a tentar novamente…",
     ),
     ("Content data", "Dados de conteúdo"),
-    ("Continue-watching hero", "Cartão de continuar assistindo"),
+    ("Continue-watching hero", "Cartão para continuar a ver"),
     (
         "Copied share image to clipboard",
-        "Imagem para compartilhar copiada",
+        "Imagem para partilhar copiada para a área de transferência",
     ),
     (
         "Copied to clipboard",
@@ -412,11 +412,11 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Could not change the date — please try again.",
-        "Não foi possível alterar a data — tente novamente.",
+        "Não foi possível alterar a data. Tente novamente.",
     ),
     (
         "Could not create share image",
-        "Não foi possível criar a imagem para compartilhar",
+        "Não foi possível criar a imagem para partilhar",
     ),
     (
         "Could not delete this theme",
@@ -505,11 +505,11 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Could not mark all earlier episodes — please try again",
-        "Não foi possível marcar todos os episódios anteriores — tente novamente",
+        "Não foi possível marcar todos os episódios anteriores. Tente novamente",
     ),
     (
         "Could not mark season(s) {seasons} — please try again",
-        "Não foi possível marcar a(s) temporada(s) {seasons} — tente novamente",
+        "Não foi possível marcar a(s) temporada(s) {seasons}. Tente novamente",
     ),
     (
         "Could not read that file",
@@ -525,15 +525,15 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Could not remove that rewatch — please try again.",
-        "Não foi possível remover essa repetição — tente novamente.",
+        "Não foi possível remover essa repetição. Tente novamente.",
     ),
     (
         "Could not save rating — please try again.",
-        "Não foi possível guardar a classificação — tente novamente.",
+        "Não foi possível guardar a classificação. Tente novamente.",
     ),
     (
         "Could not save the file",
-        "Não foi possível salvar o arquivo",
+        "Não foi possível guardar o ficheiro",
     ),
     (
         "Could not save this setting",
@@ -545,7 +545,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Could not save where you watched it — please try again.",
-        "Não foi possível guardar onde o viu — tente novamente.",
+        "Não foi possível guardar onde o viu. Tente novamente.",
     ),
     (
         "Could not switch back",
@@ -553,11 +553,11 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Could not unmark all later episodes — please try again",
-        "Não foi possível desmarcar todos os episódios posteriores — tente novamente",
+        "Não foi possível desmarcar todos os episódios posteriores. Tente novamente",
     ),
     (
         "Could not unmark season(s) {seasons} — please try again",
-        "Não foi possível desmarcar a(s) temporada(s) {seasons} — tente novamente",
+        "Não foi possível desmarcar a(s) temporada(s) {seasons}. Tente novamente",
     ),
     (
         "Couldn't check for updates. Try again later.",
@@ -569,16 +569,13 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Couldn't install the update, so Renar is unchanged. Get the new version from {url}.",
-        "Não foi possível instalar a atualização, por isso o Renar continua igual. Baixe a nova versão em {url}.",
+        "Não foi possível instalar a atualização, por isso o Renar continua igual. Obtenha a nova versão em {url}.",
     ),
     (
         "Couldn't load more — tap to retry",
-        "Não foi possível carregar mais — toque para tentar de novo",
+        "Não foi possível carregar mais. Toque para tentar novamente",
     ),
-    (
-        "Couldn't match ({n})",
-        "Não foi possível corresponder ({n})",
-    ),
+    ("Couldn't match ({n})", "Sem correspondência ({n})"),
     (
         "Couldn't scan the barcode",
         "Não foi possível ler o código de barras",
@@ -591,7 +588,7 @@ pub static PT: &[(&str, &str)] = &[
         "Couldn't start the old copy's uninstaller, so nothing changed.",
         "Não foi possível iniciar o desinstalador da cópia antiga, por isso nada mudou.",
     ),
-    ("Countdown pill", "Pílula da contagem regressiva"),
+    ("Countdown pill", "Etiqueta da contagem decrescente"),
     ("Create account", "Criar conta"),
     ("Creator", "Criador"),
     ("Current password", "Palavra-passe atual"),
@@ -603,7 +600,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Custom backdrops", "Fundos personalizados"),
     (
         "Custom colors are a Premium feature.",
-        "As cores personalizadas são uma função premium.",
+        "As cores personalizadas são uma funcionalidade premium.",
     ),
     (
         "Custom episode stills",
@@ -611,16 +608,16 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Custom photo ring & username color",
-        "Anel de foto e cor do nome personalizados",
+        "Anel da foto e cor do nome personalizados",
     ),
     ("Custom posters", "Cartazes personalizados"),
     (
         "Custom posters, backdrops & episode stills",
-        "Pôsteres, planos de fundo e imagens de episódio personalizados",
+        "Cartazes, fundos e imagens de episódio personalizados",
     ),
     (
         "Custom profile background image",
-        "Imagem de fundo de perfil personalizada",
+        "Imagem de fundo do perfil personalizada",
     ),
     (
         "Custom status colors are a Premium feature.",
@@ -629,11 +626,11 @@ pub static PT: &[(&str, &str)] = &[
     ("Custom themes", "Temas personalizados"),
     (
         "Custom watch-status colors",
-        "Cores personalizadas do status de exibição",
+        "Cores personalizadas dos estados de visualização",
     ),
     (
         "Customize your profile, follow friends, and see their activity from the Profile tab.",
-        "Personalize o seu perfil, siga amigos e veja a actividade deles no separador Perfil.",
+        "Personalize o seu perfil, siga amigos e veja a atividade deles no separador Perfil.",
     ),
     ("Daily streak", "Sequência diária"),
     (
@@ -665,19 +662,19 @@ pub static PT: &[(&str, &str)] = &[
     ("Deleted comment", "Comentário eliminado"),
     ("Details", "Detalhes"),
     ("Diary", "Diário"),
-    ("Director", "Diretor"),
+    ("Director", "Realizador"),
     ("Disc", "Disco"),
     (
         "Discover new films and shows, browse by genre, and see what's trending.",
-        "Descubra novos filmes e séries, navegue por género e veja o que está em tendência.",
+        "Descubra novos filmes e séries, navegue por género e veja o que está em destaque.",
     ),
-    ("Dislike", "Não gostei"),
+    ("Dislike", "Não gosto"),
     ("Dismiss", "Dispensar"),
-    ("Download", "Baixar"),
-    ("Download .json", "Descarregar .json"),
+    ("Download", "Transferir"),
+    ("Download .json", "Transferir .json"),
     (
         "Download everything Renar stores about your account",
-        "Baixe tudo o que o Renar guarda da sua conta",
+        "Transfira tudo o que o Renar guarda sobre a sua conta",
     ),
     ("Downloading… {percent}%", "A transferir… {percent}%"),
     ("Dracula", "Dracula"),
@@ -688,7 +685,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Dropped", "Abandonado"),
     (
         "Each of these codes signs you in once if you lose your authenticator. Keep them somewhere safe: they are shown only now.",
-        "Cada um destes códigos permite-te entrar uma vez se perderes o autenticador. Guarda-os num lugar seguro: só são mostrados agora.",
+        "Cada um destes códigos permite-lhe iniciar sessão uma vez se perder o autenticador. Guarde-os num lugar seguro: só são mostrados agora.",
     ),
     ("Earned {date}", "Conquistada em {date}"),
     ("Edit", "Editar"),
@@ -698,12 +695,12 @@ pub static PT: &[(&str, &str)] = &[
     ("Edit theme", "Editar tema"),
     ("Edition: {details}", "Edição: {details}"),
     ("Email", "Email"),
-    ("Email already confirmed", "O e-mail já está confirmado"),
+    ("Email already confirmed", "O email já está confirmado"),
     (
         "Email already confirmed — use the profile email-change flow instead",
-        "O e-mail já está confirmado — altera-o a partir do teu perfil",
+        "O email já está confirmado. Altere-o a partir do seu perfil",
     ),
-    ("Email already taken", "Esse e-mail já está em uso"),
+    ("Email already taken", "Esse email já está em uso"),
     ("Email change cancelled", "Alteração de email cancelada"),
     ("Ended", "Terminada"),
     (
@@ -712,27 +709,27 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Enter a current code from your authenticator app",
-        "Introduz um código atual da tua app de autenticação",
+        "Introduza um código atual da sua app de autenticação",
     ),
-    ("Enter a page number", "Escreve um número de página"),
+    ("Enter a page number", "Escreva um número de página"),
     (
         "Enter a rating from 1 to 100",
-        "Escreve uma avaliação de 1 a 100",
+        "Escreva uma classificação de 1 a 100",
     ),
     ("Enter an email address", "Introduza um endereço de email"),
     ("Enter the 6-digit code", "Introduza o código de 6 dígitos"),
     (
         "Enter the 6-digit code from your authenticator app, or one of your recovery codes.",
-        "Introduz o código de 6 dígitos da tua app de autenticação, ou um dos teus códigos de recuperação.",
+        "Introduza o código de 6 dígitos da sua app de autenticação, ou um dos seus códigos de recuperação.",
     ),
     ("Enter the code", "Introduzir o código"),
     (
         "Enter your current password",
-        "Introduz a tua palavra-passe atual",
+        "Introduza a sua palavra-passe atual",
     ),
     (
         "Enter your password to set up an authenticator.",
-        "Introduz a tua palavra-passe para configurar um autenticador.",
+        "Introduza a sua palavra-passe para configurar um autenticador.",
     ),
     (
         "Entry is already linked to a catalog title",
@@ -758,11 +755,11 @@ pub static PT: &[(&str, &str)] = &[
     ("Everforest light", "Everforest claro"),
     (
         "Every life shares the same few things: a point where it starts, a line, and two rings around them. Everything else is personal: where the point sits, how big the circle is, how far apart the rings are, how thick the line runs and which way it goes. This mark is one life drawn that way.",
-        "Toda a vida partilha as mesmas poucas coisas: um ponto onde começa, uma linha e dois anéis à volta. Tudo o resto é pessoal: onde fica o ponto, o tamanho do círculo, a distância entre os anéis, a espessura da linha e o caminho que segue. Esta marca é uma vida desenhada assim.",
+        "Todas as vidas partilham as mesmas poucas coisas: um ponto onde começam, uma linha e dois anéis à volta. Tudo o resto é pessoal: onde fica o ponto, o tamanho do círculo, a distância entre os anéis, a espessura da linha e o caminho que segue. Esta marca é uma vida desenhada assim.",
     ),
     (
         "Every package in the app, with its license",
-        "Cada pacote da app com a sua licença",
+        "Todos os pacotes da app, com a respetiva licença",
     ),
     (
         "Everything you watched, day by day",
@@ -779,7 +776,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     ("Export failed: {error}", "A exportação falhou: {error}"),
     ("Export your data", "Exportar os seus dados"),
-    ("Extra app themes", "Temas extras do aplicativo"),
+    ("Extra app themes", "Temas extra da app"),
     ("Favorite", "Favorito"),
     ("Feb", "fev"),
     ("Feed", "Novidades"),
@@ -808,7 +805,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Follow", "Seguir"),
     ("Followers", "Seguidores"),
     ("Following", "A seguir"),
-    ("Follows restored", "Seguimentos restaurados"),
+    ("Follows restored", "Pessoas seguidas restauradas"),
     ("Fri", "sex"),
     ("Friday", "sexta-feira"),
     ("From", "De"),
@@ -817,14 +814,14 @@ pub static PT: &[(&str, &str)] = &[
         "De uma raiz que significa fluir e seguir o seu curso, a mesma dos antigos nomes celtas de rios como o Reno (em gaulês, Rēnos): uma vida, como uma corrente, avança e não se repete.",
     ),
     ("Full text", "Texto completo"),
-    ("Genres", "Gêneros"),
+    ("Genres", "Géneros"),
     ("Get Started", "Começar"),
     ("Go to library", "Ir para a biblioteca"),
     ("Gold", "Ouro"),
     ("Google Play", "Google Play"),
     (
         "Granite and weathered bronze rather than terracotta and cream — colors worn by permanence, not warmed by nostalgia.",
-        "Granito e bronze desgastado em vez de terracota e creme — cores gastas pela permanência, não aquecidas pela nostalgia.",
+        "Granito e bronze envelhecido em vez de terracota e creme: cores gastas pela permanência, não aquecidas pela nostalgia.",
     ),
     ("Gruvbox hard", "Gruvbox duro"),
     ("Gruvbox light", "Gruvbox claro"),
@@ -833,11 +830,11 @@ pub static PT: &[(&str, &str)] = &[
     ("Guest cast", "Elenco convidado"),
     ("Hide replies", "Ocultar respostas"),
     ("Home", "Início"),
-    ("Home progress style", "Estilo de progresso de Início"),
+    ("Home progress style", "Estilo de progresso no Início"),
     ("Human check", "Verificação de que é humano"),
     (
         "Human verification failed — please try again",
-        "Não foi possível verificar que és humano; tenta de novo",
+        "Não foi possível verificar que não é um robô. Tente novamente",
     ),
     ("I saved them", "Já os guardei"),
     (
@@ -857,7 +854,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Importing library", "A importar a biblioteca"),
     ("Importing lists", "A importar as listas"),
     ("Importing reviews", "A importar as críticas"),
-    ("Importing rewatches", "A importar revisões"),
+    ("Importing rewatches", "A importar repetições"),
     ("In production", "Em produção"),
     ("In progress", "Em curso"),
     ("In your library", "Na sua biblioteca"),
@@ -875,12 +872,12 @@ pub static PT: &[(&str, &str)] = &[
     ("Invite code", "Código de convite"),
     (
         "Invite code has been fully used",
-        "O código de convite já foi usado todas as vezes",
+        "O código de convite já esgotou as utilizações",
     ),
     ("Invite code has expired", "O código de convite expirou"),
     (
         "It names two things at once: the journey itself — the continuous thread of a life, every book, film, city and encounter along it — and the vessel that keeps it, the record without which the journey would leave no trace.",
-        "Nomeia duas coisas ao mesmo tempo: a própria jornada — o fio contínuo de uma vida, cada livro, filme, cidade e encontro ao longo dela — e o vaso que a guarda, o registo sem o qual a jornada não deixaria rasto.",
+        "Nomeia duas coisas ao mesmo tempo: a própria jornada, o fio contínuo de uma vida, com cada livro, filme, cidade e encontro ao longo dela; e o vaso que a guarda, o registo sem o qual a jornada não deixaria rasto.",
     ),
     (
         "Items loaded at a time while you scroll your library.",
@@ -897,12 +894,12 @@ pub static PT: &[(&str, &str)] = &[
     ("Later", "Mais tarde"),
     (
         "Launch into Home instead of Library.",
-        "Iniciar no Início em vez de Biblioteca.",
+        "Começar no Início em vez de na Biblioteca.",
     ),
-    ("Leaderboard rankings", "Tabelas de ranking"),
+    ("Leaderboard rankings", "Posição nos rankings"),
     (
         "Left unset, an accent falls back to the default theme's.",
-        "Se não for definido, um destaque usa o do tema padrão.",
+        "Se não for definida, uma cor de destaque usa a do tema predefinido.",
     ),
     (
         "Left unset, these come from the base color automatically.",
@@ -911,8 +908,8 @@ pub static PT: &[(&str, &str)] = &[
     ("Legal", "Legal"),
     ("Library", "Biblioteca"),
     ("Library entries added", "Itens adicionados à biblioteca"),
-    ("Library page size", "Tamanho de página da biblioteca"),
-    ("Library status colors", "Cores de estado da Biblioteca"),
+    ("Library page size", "Tamanho da página da biblioteca"),
+    ("Library status colors", "Cores dos estados na Biblioteca"),
     ("License", "Licença"),
     ("Light", "Claro"),
     ("Light on or off", "Ligar ou desligar a luz"),
@@ -924,8 +921,8 @@ pub static PT: &[(&str, &str)] = &[
     ("Lists restored", "Listas restauradas"),
     ("Load more comments", "Carregar mais comentários"),
     ("Load older", "Carregar mais antigos"),
-    ("Loading more…", "Carregando mais…"),
-    ("Loading…", "Carregando…"),
+    ("Loading more…", "A carregar mais…"),
+    ("Loading…", "A carregar…"),
     ("Log in", "Iniciar sessão"),
     ("Longest streak", "Maior sequência"),
     ("Look up", "Pesquisar"),
@@ -947,15 +944,15 @@ pub static PT: &[(&str, &str)] = &[
     ("Mark them too", "Marcá-los também"),
     (
         "Mark this as finished before rewatching it",
-        "Marque isto como concluído antes de o repetir",
+        "Marque isto como terminado antes de o repetir",
     ),
     (
         "Mark this episode watched before rewatching it",
-        "Marca este episódio como visto antes de o voltares a ver",
+        "Marque este episódio como visto antes de o repetir",
     ),
     (
         "Mark this title as finished before rewatching it",
-        "Marca este título como terminado antes de o voltares a ver",
+        "Marque este título como terminado antes de o repetir",
     ),
     ("Mark watched", "Marcar como visto"),
     ("Mark whole show watched", "Marcar toda a série como vista"),
@@ -963,8 +960,8 @@ pub static PT: &[(&str, &str)] = &[
         "Marked \"{title}\" as rewatched",
         "\"{title}\" marcado como revisto",
     ),
-    ("Matching movies", "A corresponder filmes"),
-    ("Matching shows", "A corresponder séries"),
+    ("Matching movies", "A identificar filmes"),
+    ("Matching shows", "A identificar séries"),
     ("May", "mai"),
     ("Medals & stats", "Medalhas e estatísticas"),
     ("Midnight violet", "Violeta meia-noite"),
@@ -973,12 +970,12 @@ pub static PT: &[(&str, &str)] = &[
     ("Monokai", "Monokai"),
     (
         "More Home progress styles & colors",
-        "Mais estilos e cores de progresso em Início",
+        "Mais estilos e cores de progresso no Início",
     ),
     ("More colors", "Mais cores"),
     (
         "More episode label formats",
-        "Mais formatos de rótulo de episódio",
+        "Mais formatos de etiqueta de episódio",
     ),
     ("More options", "Mais opções"),
     ("Most active day: {day}", "Dia mais ativo: {day}"),
@@ -1001,7 +998,7 @@ pub static PT: &[(&str, &str)] = &[
     ("New episode: {show}", "Novo episódio: {show}"),
     (
         "New episodes and releases for the titles you follow, so you never miss a premiere.",
-        "Novos episódios e estreias dos títulos que segue, para nunca perder uma estreia.",
+        "Novos episódios e lançamentos dos títulos que segue, para nunca perder uma estreia.",
     ),
     ("New list", "Nova lista"),
     ("New list…", "Nova lista…"),
@@ -1033,7 +1030,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "No comments yet — be the first!",
-        "Ainda não há comentários — seja o primeiro!",
+        "Ainda não há comentários. Escreva o primeiro!",
     ),
     (
         "No confirmation is pending",
@@ -1045,7 +1042,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "No downloaded update is ready to install. Tap Update first.",
-        "Nenhuma atualização baixada está pronta para instalar. Toque em Atualizar primeiro.",
+        "Não há nenhuma atualização transferida pronta para instalar. Toque primeiro em Atualizar.",
     ),
     ("No editions listed", "Nenhuma edição listada"),
     (
@@ -1057,7 +1054,7 @@ pub static PT: &[(&str, &str)] = &[
         "Não há nenhuma exportação pronta para esta conta",
     ),
     ("No file selected", "Nenhum ficheiro selecionado"),
-    ("No genres yet", "Ainda sem gêneros"),
+    ("No genres yet", "Ainda sem géneros"),
     ("No lists yet", "Ainda não há listas"),
     (
         "No matches for this filter",
@@ -1075,28 +1072,28 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "No permission to update Renar, so it wasn't changed.",
-        "Sem permissão para atualizar o Renar, por isso ele não foi alterado.",
+        "Sem permissão para atualizar o Renar, por isso não foi alterado.",
     ),
     (
         "No ranking metrics configured",
-        "Não há métricas de classificação configuradas",
+        "Não há métricas de ranking configuradas",
     ),
-    ("No ratings yet", "Ainda sem avaliações"),
+    ("No ratings yet", "Ainda sem classificações"),
     ("No reviews yet", "Ainda não há críticas"),
     ("No rewatches yet", "Ainda sem repetições"),
-    ("No shows watched yet", "Ainda não assistiu nenhuma série"),
+    ("No shows watched yet", "Ainda não viu nenhuma série"),
     ("No users found", "Nenhum utilizador encontrado"),
     ("No, just this one", "Não, só este"),
     ("Nord", "Nord"),
     ("Not a catalog picture", "Não é uma imagem do catálogo"),
     ("Not a valid ISBN", "Não é um ISBN válido"),
     ("Not active", "Não ativo"),
-    ("Not authenticated", "Não iniciaste sessão"),
+    ("Not authenticated", "Não iniciou sessão"),
     ("Not checked yet", "Ainda não verificado"),
     ("Not found", "Não encontrado"),
     (
         "Not on the reviewer whitelist",
-        "Não estás na lista de críticos",
+        "Não está na lista de críticos",
     ),
     (
         "Not {username}? Sign out",
@@ -1107,7 +1104,7 @@ pub static PT: &[(&str, &str)] = &[
         "Notes can have at most {n} characters",
         "As notas podem ter no máximo {n} caracteres",
     ),
-    ("Nothing in progress", "Nada em andamento"),
+    ("Nothing in progress", "Nada em curso"),
     ("Nothing saved yet", "Ainda nada guardado"),
     (
         "Nothing upcoming.\nShows you track will appear here when new episodes are scheduled.",
@@ -1122,7 +1119,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Nov", "nov"),
     (
         "Now check your new email address for another code.",
-        "Agora verifique o seu novo email para outro código.",
+        "Agora procure outro código no seu novo endereço de email.",
     ),
     ("Oct", "out"),
     ("Official backdrops", "Fundos oficiais"),
@@ -1132,7 +1129,7 @@ pub static PT: &[(&str, &str)] = &[
     ("On air", "No ar"),
     ("On dark", "Sobre escuro"),
     ("On light", "Sobre claro"),
-    ("On screen", "Na tela"),
+    ("On screen", "No ecrã"),
     ("One Dark", "One Dark"),
     ("Only a TV show has episodes", "Só as séries têm episódios"),
     ("Only a TV show has seasons", "Só as séries têm temporadas"),
@@ -1147,11 +1144,11 @@ pub static PT: &[(&str, &str)] = &[
     ("Open verification", "Abrir verificação"),
     (
         "Optional — no obligation to confirm",
-        "Opcional — sem obrigação de confirmar",
+        "Opcional, sem obrigação de confirmar",
     ),
     (
         "Or enter a custom hex color",
-        "Ou insira uma cor hexadecimal personalizada",
+        "Ou introduza uma cor hexadecimal personalizada",
     ),
     ("Other", "Outro"),
     ("Other languages", "Outros idiomas"),
@@ -1167,11 +1164,11 @@ pub static PT: &[(&str, &str)] = &[
     ("Pages read", "Páginas lidas"),
     (
         "Parent comment is not in this thread",
-        "O comentário a que respondes não está nesta conversa",
+        "O comentário a que responde não está nesta conversa",
     ),
     (
         "Parent comment not found",
-        "Não se encontrou o comentário a que respondes",
+        "Não foi encontrado o comentário a que responde",
     ),
     ("Password", "Palavra-passe"),
     (
@@ -1182,26 +1179,26 @@ pub static PT: &[(&str, &str)] = &[
     ("Past", "Passado"),
     (
         "Paste a code someone shared with you, or pick an exported .json file.",
-        "Cole um código que alguém compartilhou com você, ou escolha um ficheiro .json exportado.",
+        "Cole um código que alguém partilhou consigo ou escolha um ficheiro .json exportado.",
     ),
     ("Paste a theme code", "Cole um código de tema"),
     ("Paste from clipboard", "Colar da área de transferência"),
     ("Patina", "Pátina"),
     ("Paused", "Em pausa"),
-    ("Percent chips", "Fichas de percentagem"),
+    ("Percent chips", "Etiquetas de percentagem"),
     ("Phone", "Telemóvel"),
     ("Photo updated ✓", "Foto atualizada ✓"),
     ("Pick .json file", "Escolher ficheiro .json"),
     (
         "Pick something up on your library to see it here.",
-        "Escolha algo na sua biblioteca para ver aqui.",
+        "Comece algo da sua biblioteca para o ver aqui.",
     ),
     (
         "Pick where your export is from below, then upload the file. Renar checks it matches before importing anything, so a wrong guess never overwrites your library.",
-        "Indique abaixo a origem da sua exportação e depois carregue o ficheiro. O Renar verifica se corresponde antes de importar qualquer coisa, por isso uma escolha errada nunca sobrescreve a sua biblioteca.",
+        "Indique abaixo a origem da sua exportação e depois carregue o ficheiro. O Renar verifica se corresponde antes de importar qualquer coisa, por isso uma escolha errada nunca substitui a sua biblioteca.",
     ),
     ("Pictures restored", "Imagens restauradas"),
-    ("Pill colors", "Cores da pílula"),
+    ("Pill colors", "Cores das etiquetas"),
     ("Pirated", "Pirata"),
     ("Planned", "Planeado"),
     ("Platform", "Plataforma"),
@@ -1222,51 +1219,54 @@ pub static PT: &[(&str, &str)] = &[
     ("Premium", "Premium"),
     (
         "Premium badge next to your name",
-        "Selo premium ao lado do seu nome",
+        "Emblema premium ao lado do seu nome",
     ),
     (
         "Premium required for background image",
-        "Precisas de Premium para a imagem de fundo",
+        "Precisa do Premium para a imagem de fundo",
     ),
     (
         "Premium required for this episode label style",
-        "Precisas de Premium para este estilo de etiqueta de episódio",
+        "Precisa do Premium para este estilo de etiqueta de episódio",
     ),
     (
         "Premium required for this progress style",
-        "Precisas de Premium para este estilo de progresso",
+        "Precisa do Premium para este estilo de progresso",
     ),
     (
         "Premium required for this theme",
-        "Precisas de Premium para este tema",
+        "Precisa do Premium para este tema",
     ),
     (
         "Premium subscription required",
-        "Precisas de uma subscrição Premium",
+        "Precisa de uma subscrição Premium",
     ),
     (
         "Premium unlocks your rank by total watch time",
-        "Premium desbloqueia o seu ranking por tempo total assistido",
+        "O Premium desbloqueia a sua posição por tempo total de visualização",
     ),
     (
         "Premium unlocks your ranking",
-        "Premium desbloqueia o seu ranking",
+        "O Premium desbloqueia a sua posição no ranking",
     ),
-    ("Preparing your export…", "Preparando a sua exportação…"),
-    ("Press back again to exit", "Prima novamente para sair"),
+    ("Preparing your export…", "A preparar a sua exportação…"),
+    (
+        "Press back again to exit",
+        "Prima Voltar novamente para sair",
+    ),
     ("Preview", "Pré-visualização"),
     ("Previous", "Anterior"),
     ("Primary", "Primária"),
     (
         "Priority access to free features",
-        "Acesso prioritário aos recursos gratuitos",
+        "Acesso prioritário às funcionalidades gratuitas",
     ),
     ("Privacy Policy", "Política de Privacidade"),
     ("Profile", "Perfil"),
     ("Profile & friends", "Perfil e amigos"),
     ("Profile reported", "Perfil denunciado"),
     ("Profile saved", "Perfil guardado"),
-    ("Profile settings", "Definições de perfil"),
+    ("Profile settings", "Definições do perfil"),
     (
         "Profile style is currently disabled",
         "O estilo do perfil está desativado de momento",
@@ -1274,31 +1274,31 @@ pub static PT: &[(&str, &str)] = &[
     ("Pronunciation", "Pronúncia"),
     (
         "Provide title_id, or media_type and title",
-        "Indique um título ou o seu identificador, ou o tipo de media e o título",
+        "Indique um título ou o seu identificador, ou o tipo de conteúdo e o título",
     ),
     ("Queued…", "Na fila…"),
-    ("Quick picks", "Escolha rápida"),
+    ("Quick picks", "Escolhas rápidas"),
     (
         "REN-ar — /ˈre.nar/, with a rolled r, as in Galician.",
-        "REN-ar — /ˈre.nar/, com um erre vibrante, como em galego.",
+        "REN-ar, /ˈre.nar/, com um erre vibrante, como em galego.",
     ),
     ("Ranking", "Ranking"),
     (
         "Ranking is currently disabled",
-        "A classificação está desativada de momento",
+        "O ranking está desativado de momento",
     ),
     (
         "Rankings are a premium feature",
-        "Rankings são um recurso premium",
+        "Os rankings são uma funcionalidade premium",
     ),
     ("Rate", "Classificar"),
     ("Rate season", "Classificar a temporada"),
     ("Rate {name}", "Classificar {name}"),
-    ("Rating", "Avaliação"),
-    ("Rating distribution", "Distribuição de avaliações"),
+    ("Rating", "Classificação"),
+    ("Rating distribution", "Distribuição das classificações"),
     ("Rating history", "Histórico de classificações"),
     ("Rating removed", "Classificação removida"),
-    ("Ratings", "Avaliações"),
+    ("Ratings", "Classificações"),
     (
         "Reaching the inner ring is when the end is marked. The gap after it is extra time, like stoppage time in a match: some lives end right at the first ring, others get a few more minutes, but every line ends before the second. Past it lies the otherworld.",
         "Chegar ao anel de dentro é quando o fim fica marcado. O espaço que vem depois é tempo extra, como os descontos num jogo: umas vidas acabam logo no primeiro anel, outras ganham mais uns minutos, mas toda a linha acaba antes do segundo. Para lá dele fica o Outro Mundo.",
@@ -1321,8 +1321,8 @@ pub static PT: &[(&str, &str)] = &[
     ("Remove", "Remover"),
     ("Remove \"{title}\"?", "Remover \"{title}\"?"),
     ("Remove background", "Remover fundo"),
-    ("Remove dislike", "Remover não gostei"),
-    ("Remove rating", "Remover avaliação"),
+    ("Remove dislike", "Remover \"Não gosto\""),
+    ("Remove rating", "Remover classificação"),
     ("Remove the old copy", "Remover a cópia antiga"),
     ("Remove this rewatch", "Remover esta repetição"),
     ("Remove this rewatch?", "Remover esta repetição?"),
@@ -1331,11 +1331,11 @@ pub static PT: &[(&str, &str)] = &[
     ("Renar average", "Média do Renar"),
     (
         "Renar isn't an attested historical word. It's built to sound like one — inspired by the phonology of ancient Gallaecian and Proto-Celtic, the same way many enduring names are: a coherent invented history, not a claim to authenticity.",
-        "Renar não é uma palavra historicamente atestada. Foi construída para soar como tal — inspirada na fonologia do galaico antigo e do proto-celta, da mesma forma que muitos nomes duradouros: uma história inventada coerente, não uma reivindicação de autenticidade.",
+        "Renar não é uma palavra historicamente atestada. Foi construída para soar como tal, inspirada na fonologia do galaico antigo e do protocelta, da mesma forma que muitos nomes duradouros: uma história inventada coerente, não uma reivindicação de autenticidade.",
     ),
     (
         "Renar uses The Movie Database (TMDB) to fetch posters, titles, and episode data.",
-        "O Renar usa The Movie Database (TMDB) para obter cartazes, títulos e dados de episódios.",
+        "O Renar usa o The Movie Database (TMDB) para obter cartazes, títulos e dados de episódios.",
     ),
     (
         "Renar {version} has no build for this system yet.",
@@ -1347,7 +1347,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Renar {version} is installed. It starts when you close Renar.",
-        "O Renar {version} está instalado. Ele abre quando você fechar o Renar.",
+        "O Renar {version} está instalado. Abre quando fechar o Renar.",
     ),
     (
         "Renar {version} is skipped.",
@@ -1366,47 +1366,47 @@ pub static PT: &[(&str, &str)] = &[
     ("Reply", "Responder"),
     (
         "Reply nesting limit reached",
-        "Chegaste ao limite de respostas encadeadas",
+        "Chegou ao limite de respostas encadeadas",
     ),
     ("Report", "Denunciar"),
-    ("Report a problem", "Reportar um problema"),
+    ("Report a problem", "Comunicar um problema"),
     ("Report removed", "Denúncia retirada"),
     (
         "Request a new code below to confirm your email.",
-        "Solicite um novo código abaixo para confirmar o seu email.",
+        "Peça um novo código abaixo para confirmar o seu email.",
     ),
-    ("Request a new export", "Solicitar nova exportação"),
+    ("Request a new export", "Pedir uma nova exportação"),
     ("Request body too large", "O pedido é demasiado grande"),
-    ("Request export", "Solicitar exportação"),
+    ("Request export", "Pedir exportação"),
     ("Request verification", "Pedir verificação"),
-    ("Requesting…", "Solicitando…"),
+    ("Requesting…", "A pedir…"),
     ("Required", "Obrigatório"),
-    ("Requires Premium", "Requer Premium"),
+    ("Requires Premium", "Requer o Premium"),
     ("Resend code", "Reenviar código"),
     ("Resend code ({seconds}s)", "Reenviar código ({seconds}s)"),
     (
         "Reserved for the point where the line starts.",
-        "Reservada para o ponto onde começa a linha.",
+        "Reservado para o ponto onde começa a linha.",
     ),
     (
         "Restore a Renar export, or migrate from TV Time",
         "Restaure uma exportação do Renar ou migre do TV Time",
     ),
-    ("Restoring follows", "A restaurar os seguimentos"),
+    ("Restoring follows", "A restaurar as pessoas que segue"),
     ("Restoring pictures", "A restaurar as imagens"),
     (
         "Restoring profile settings",
-        "A restaurar as definições de perfil",
+        "A restaurar as definições do perfil",
     ),
-    ("Retry export", "Tentar exportação novamente"),
+    ("Retry export", "Tentar exportar novamente"),
     ("Review", "Crítica"),
     ("Review reported", "Crítica denunciada"),
-    ("Reviewer", "Revisor"),
+    ("Reviewer", "Crítico"),
     ("Reviews", "Críticas"),
     ("Reviews restored", "Críticas restauradas"),
     ("Rewatch", "Repetir"),
-    ("Rewatch event not found", "Não se encontrou a repetição"),
-    ("Rewatches recorded", "Revisualizações registadas"),
+    ("Rewatch event not found", "Repetição não encontrada"),
+    ("Rewatches recorded", "Repetições registadas"),
     ("Ring around your photo", "Anel à volta da sua foto"),
     ("Rings", "Anéis"),
     ("Sample text on this theme.", "Texto de exemplo neste tema."),
@@ -1427,14 +1427,14 @@ pub static PT: &[(&str, &str)] = &[
     ("Scan barcode", "Ler o código de barras"),
     (
         "Scan this QR code with your authenticator app, or type the key into it, then enter the 6-digit code it shows.",
-        "Lê este código QR com a tua app de autenticação, ou escreve nela a chave, e depois introduz o código de 6 dígitos que mostra.",
+        "Leia este código QR com a sua app de autenticação, ou escreva nela a chave, e depois introduza o código de 6 dígitos que ela mostra.",
     ),
-    ("Scanned", "Escaneada"),
+    ("Scanned", "Digitalizada"),
     ("Screen", "Ecrã"),
     ("Search", "Pesquisar"),
     (
         "Search Explore for \"{query}\"",
-        "Buscar \"{query}\" em Explorar",
+        "Pesquisar \"{query}\" em Explorar",
     ),
     ("Search by title", "Pesquisar por título"),
     ("Search films & shows…", "Pesquisar filmes e séries…"),
@@ -1442,39 +1442,39 @@ pub static PT: &[(&str, &str)] = &[
         "Search films, shows & books…",
         "Pesquisar filmes, séries e livros…",
     ),
-    ("Search platforms", "Procurar plataformas"),
+    ("Search platforms", "Pesquisar plataformas"),
     ("Search your library…", "Pesquisar na sua biblioteca…"),
     ("Season", "Temporada"),
     (
         "Season finished — you can rate it now",
-        "Temporada concluída — já a pode classificar",
+        "Temporada terminada. Já a pode classificar",
     ),
     (
         "Season premieres of {n} shows within a day of airing",
         "Estreias de temporada de {n} séries no dia da exibição ou no seguinte",
     ),
-    ("Season progress color", "Cor do progresso de temporada"),
+    ("Season progress color", "Cor do progresso da temporada"),
     ("Season rating: {n}", "Classificação da temporada: {n}"),
     ("Season {n}", "Temporada {n}"),
     ("Secondary", "Secundária"),
     ("Security", "Segurança"),
-    ("See full library →", "Ver biblioteca completa →"),
+    ("See full library →", "Ver toda a biblioteca →"),
     ("Send code", "Enviar código"),
     ("Sep", "set"),
-    ("Series progress color", "Cor do progresso de série"),
+    ("Series progress color", "Cor do progresso da série"),
     ("Server", "Servidor"),
     ("Server version", "Versão do servidor"),
     ("Session", "Sessão"),
     ("Session expired", "A sessão expirou"),
     (
         "Session expired — reload the register page",
-        "A sessão expirou — recarrega a página de registo",
+        "A sessão expirou. Recarregue a página de registo",
     ),
     ("Set as default", "Definir como predefinido"),
-    ("Set up an authenticator", "Configura um autenticador"),
+    ("Set up an authenticator", "Configurar um autenticador"),
     (
         "Sets the whole look — every other color in the app is derived from this one.",
-        "Define todo o visual — as demais cores do app derivam desta.",
+        "Define todo o visual: todas as outras cores da app derivam desta.",
     ),
     ("Share", "Partilhar"),
     ("Share \"{label}\"", "Partilhar \"{label}\""),
@@ -1486,11 +1486,11 @@ pub static PT: &[(&str, &str)] = &[
     ("Share season", "Partilhar temporada"),
     (
         "Sharing images isn't supported on this device",
-        "Compartilhar imagens não está disponível neste dispositivo",
+        "A partilha de imagens não está disponível neste dispositivo",
     ),
     (
         "Show a large featured card for your most recent watch at the top of Home.",
-        "Mostra um cartão grande com o que assistiu mais recentemente no topo do Início.",
+        "Mostra no topo do Início um cartão grande com o que viu mais recentemente.",
     ),
     ("Show all {n}", "Mostrar as {n}"),
     ("Show favorites only", "Mostrar apenas favoritos"),
@@ -1499,8 +1499,8 @@ pub static PT: &[(&str, &str)] = &[
     ("Show password", "Mostrar a palavra-passe"),
     ("Shows completed", "Séries terminadas"),
     ("Shows matched", "Séries encontradas"),
-    ("Sideloaded APK", "APK instalado à mão"),
-    ("Sign in", "Entrar"),
+    ("Sideloaded APK", "APK instalado manualmente"),
+    ("Sign in", "Iniciar sessão"),
     ("Sign out", "Terminar sessão"),
     ("Silver", "Prata"),
     ("Skip", "Saltar"),
@@ -1513,12 +1513,12 @@ pub static PT: &[(&str, &str)] = &[
     ("Source", "Origem"),
     (
         "Start the authenticator set-up again",
-        "Começa de novo a configuração do autenticador",
+        "Comece de novo a configuração do autenticador",
     ),
     ("Stats", "Estatísticas"),
     ("Stats highlight", "Destaque de estatísticas"),
     ("Status", "Estado"),
-    ("Status colors", "Cores de estado"),
+    ("Status colors", "Cores dos estados"),
     (
         "Still saving the last change.",
         "Ainda a guardar a última alteração.",
@@ -1553,11 +1553,11 @@ pub static PT: &[(&str, &str)] = &[
     ("Taken", "Já está em uso"),
     (
         "Tap the highlighted logo above to continue",
-        "Toque o logótipo destacado acima para continuar",
+        "Toque no logótipo destacado acima para continuar",
     ),
     (
         "Tap the highlighted tab below to continue",
-        "Toque o separador destacado abaixo para continuar",
+        "Toque no separador destacado abaixo para continuar",
     ),
     (
         "Tap to log a rewatch · long-press to see/remove past rewatches",
@@ -1565,15 +1565,15 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Tap to see what premium unlocks",
-        "Toque para ver o que o premium desbloqueia",
+        "Toque para ver o que o Premium desbloqueia",
     ),
     (
         "Tap to undo last rewatch · long-press to log another",
-        "Toque para desfazer a última repetição · toque e segure para registrar outra",
+        "Toque para desfazer a última repetição · mantenha premido para registar outra",
     ),
     (
         "Tap to unmark · long-press to log a rewatch",
-        "Toque para desmarcar · toque e segure para registrar uma repetição",
+        "Toque para desmarcar · mantenha premido para registar uma repetição",
     ),
     (
         "Temporary server error, please retry",
@@ -1593,7 +1593,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "That e-mail address is not valid",
-        "Esse endereço de e-mail não é válido",
+        "Esse endereço de email não é válido",
     ),
     (
         "That edition belongs to another book",
@@ -1619,15 +1619,15 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "That title is not a catalog match for this entry",
-        "Esse título não corresponde ao catálogo para este registo",
+        "Esse título não é uma correspondência do catálogo para esta entrada",
     ),
     (
         "That title is of another media type",
-        "Esse título é de outro tipo de media",
+        "Esse título é de outro tipo de conteúdo",
     ),
     (
         "That title was just linked by another request — refresh and try again",
-        "Outro pedido acabou de ligar esse título — recarrega e tenta de novo",
+        "Outro pedido acabou de ligar esse título. Recarregue e tente novamente",
     ),
     (
         "That was deleted meanwhile.",
@@ -1655,7 +1655,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "The download stopped getting data, so it wasn't installed. Try again.",
-        "O download deixou de receber dados, por isso não foi instalado. Tente de novo.",
+        "A transferência deixou de receber dados, por isso não foi instalada. Tente novamente.",
     ),
     (
         "The download took longer than 30 minutes and was stopped. Tap Update to continue where it stopped.",
@@ -1663,7 +1663,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "The download took longer than 30 minutes and was stopped. Try again.",
-        "O download demorou mais de 30 minutos e foi interrompido. Tente de novo.",
+        "A transferência demorou mais de 30 minutos e foi interrompida. Tente novamente.",
     ),
     (
         "The film catalog is not configured",
@@ -1687,16 +1687,16 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "The import could not be started. Please try again shortly.",
-        "Não foi possível iniciar a importação. Tenta de novo em breve.",
+        "Não foi possível iniciar a importação. Tente novamente em breve.",
     ),
     (
         "The journey, and the vessel that holds it.",
         "A jornada, e o vaso que a contém.",
     ),
-    ("The line — ren", "A linha — ren"),
+    ("The line — ren", "A linha: ren"),
     ("The mark", "A marca"),
     ("The mark & the palette", "A marca e a paleta"),
-    ("The mark and the type.", "A marca e o tipo de letra."),
+    ("The mark and the type.", "A marca e as letras."),
     ("The name", "O nome"),
     (
         "The name, the mark and the palette",
@@ -1719,15 +1719,15 @@ pub static PT: &[(&str, &str)] = &[
         "The password must have at least {n} characters",
         "A palavra-passe deve ter pelo menos {n} caracteres",
     ),
-    ("The point — the start", "O ponto — o começo"),
+    ("The point — the start", "O ponto: o começo"),
     (
         "The rings are the threshold of the otherworld of Celtic and Galician lore, which the dead reach by a crossing, much as Charon ferried them in Greek myth. Galicia still says that whoever doesn't go to San Andrés de Teixido alive goes there dead.",
         "Os anéis são o limiar do Outro Mundo da tradição celta e galega, aonde os mortos chegam por uma travessia, como na barca de Caronte do mito grego. Na Galiza ainda se diz que a San Andrés de Teixido vai de morto quem não foi de vivo.",
     ),
-    ("The rings — the end", "Os anéis — o fim"),
+    ("The rings — the end", "Os anéis: o fim"),
     (
         "The server is busy, please try again",
-        "O servidor está ocupado, tenta de novo",
+        "O servidor está ocupado. Tente novamente",
     ),
     (
         "The server returned an error (HTTP {status}). Please try again.",
@@ -1739,11 +1739,11 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "The spiral and its ring take their shape from the cup-and-ring carvings left across Atlantic Galicia in the Bronze Age, and from the old tradition of giving a seal or coin die a fixed boundary to live inside.",
-        "A espiral e o seu anel tomam forma das gravuras de covinhas e anéis deixadas pela Galiza atlântica na Idade do Bronze, e da velha tradição de dar a um selo ou cunho de moeda um limite fixo onde viver.",
+        "A espiral e o seu anel inspiram-se nas gravuras de covinhas e anéis deixadas pela Galiza atlântica na Idade do Bronze, e na velha tradição de dar a um selo ou cunho de moeda um limite fixo onde viver.",
     ),
     (
         "The spiral's meaning, and the colors it's drawn in.",
-        "O significado da espiral, e as cores em que está desenhada.",
+        "O significado da espiral e as cores em que é desenhada.",
     ),
     (
         "The update is already being installed.",
@@ -1787,7 +1787,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "These may not be in the catalog yet, or the title didn't match closely enough. Try re-running the import later.",
-        "Podem ainda não estar no catálogo, ou o título pode não ter correspondido o suficiente. Tente executar a importação novamente mais tarde.",
+        "Podem ainda não estar no catálogo, ou o título não era suficientemente parecido. Tente repetir a importação mais tarde.",
     ),
     ("Third-party licenses", "Licenças de terceiros"),
     (
@@ -1801,7 +1801,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "This account is scheduled for permanent deletion.",
-        "Esta conta está agendada para exclusão permanente.",
+        "A eliminação definitiva desta conta está agendada.",
     ),
     ("This account is suspended", "Esta conta está suspensa"),
     (
@@ -1810,13 +1810,13 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "This account will be permanently deleted in {days} days.",
-        "Esta conta será excluída permanentemente em {days} dias.",
+        "Esta conta será eliminada definitivamente dentro de {days} dias.",
     ),
     (
         "This build can't check downloads, so the update wasn't installed.",
-        "Esta versão não consegue verificar downloads, por isso a atualização não foi instalada.",
+        "Esta compilação não consegue verificar as transferências, por isso a atualização não foi instalada.",
     ),
-    ("This can't be undone.", "Isto não pode ser desfeito."),
+    ("This can't be undone.", "Esta ação não pode ser desfeita."),
     (
         "This code is no longer valid. Send a new one below.",
         "Este código já não é válido. Envie um novo abaixo.",
@@ -1848,19 +1848,19 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "This premium feature is currently disabled",
-        "Esta função premium está desativada de momento",
+        "Esta funcionalidade premium está desativada de momento",
     ),
     (
         "This removes \"{name}\" — the titles in it stay in your library.",
-        "Isto remove \"{name}\" — os títulos nela continuam na sua biblioteca.",
+        "Isto remove \"{name}\". Os títulos da lista continuam na sua biblioteca.",
     ),
     (
         "This show isn't linked to the catalog, so episodes and poster are unavailable.",
-        "Esta série não está ligada ao catálogo, por isso os episódios e o pôster não estão disponíveis.",
+        "Esta série não está ligada ao catálogo, por isso os episódios e o cartaz não estão disponíveis.",
     ),
     (
         "This sign-in has expired; sign in again",
-        "Este início de sessão expirou; entra de novo",
+        "Este início de sessão expirou. Inicie sessão novamente",
     ),
     (
         "This title is already in your library. Refresh and try again.",
@@ -1869,7 +1869,7 @@ pub static PT: &[(&str, &str)] = &[
     ("This week", "Esta semana"),
     (
         "This will also erase its logged progress and rating — this can't be undone.",
-        "Isto também vai apagar o progresso e a classificação registados — não há como desfazer.",
+        "Isto também apaga o progresso e a classificação registados e não pode ser desfeito.",
     ),
     ("Thu", "qui"),
     ("Thursday", "quinta-feira"),
@@ -1883,19 +1883,19 @@ pub static PT: &[(&str, &str)] = &[
     ("Today / tomorrow", "Hoje / amanhã"),
     (
         "Too many attempts — please wait a moment and try again",
-        "Demasiadas tentativas — aguarde um momento e tente novamente",
+        "Demasiadas tentativas. Aguarde um momento e tente novamente",
     ),
     (
         "Too many attempts — request a new code",
-        "Demasiadas tentativas; pede um código novo",
+        "Demasiadas tentativas. Peça um novo código",
     ),
     (
         "Too many failed sign-in attempts. Please try again later.",
-        "Demasiadas tentativas de início de sessão falhadas. Tenta mais tarde.",
+        "Demasiadas tentativas de início de sessão falhadas. Tente novamente mais tarde.",
     ),
     (
         "Too many imports running right now. Please try again shortly.",
-        "Há demasiadas importações em curso de momento. Tenta de novo em breve.",
+        "Há demasiadas importações em curso de momento. Tente novamente em breve.",
     ),
     ("Too many new images", "Demasiadas imagens novas"),
     (
@@ -1904,25 +1904,25 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Too many requests. Please wait a moment and try again.",
-        "Demasiados pedidos. Espera um momento e tenta de novo.",
+        "Demasiados pedidos. Aguarde um momento e tente novamente.",
     ),
     (
         "Too many resend requests. Please wait before trying again.",
-        "Demasiados pedidos de reenvio. Espera antes de tentar de novo.",
+        "Demasiados pedidos de reenvio. Aguarde antes de tentar novamente.",
     ),
-    ("Total rated", "Total avaliadas"),
+    ("Total rated", "Total com classificação"),
     ("Total watch time", "Tempo total de visualização"),
-    ("Trending", "Tendências"),
+    ("Trending", "Em destaque"),
     (
         "Try a different tab, or clear the filters to see your whole library.",
-        "Tente outra aba, ou limpe os filtros para ver toda a sua biblioteca.",
+        "Experimente outro separador ou limpe os filtros para ver toda a sua biblioteca.",
     ),
     ("Try again", "Tentar novamente"),
     ("Tue", "ter"),
     ("Tuesday", "terça-feira"),
     (
         "Turn it on and signing in asks for a code from your authenticator app after the password.",
-        "Ativa-o e ao entrar será pedido um código da tua app de autenticação depois da palavra-passe.",
+        "Ative-o e, ao iniciar sessão, ser-lhe-á pedido um código da sua app de autenticação depois da palavra-passe.",
     ),
     ("Turn off", "Desativar"),
     ("Turn on", "Ativar"),
@@ -1934,8 +1934,8 @@ pub static PT: &[(&str, &str)] = &[
         "Type \"{username}\" to confirm",
         "Escreva \"{username}\" para confirmar",
     ),
-    ("Type the ISBN", "Digite o ISBN"),
-    ("Unaired", "Por exibir"),
+    ("Type the ISBN", "Escreva o ISBN"),
+    ("Unaired", "Por emitir"),
     ("Unavailable", "Indisponível"),
     ("Unblock", "Desbloquear"),
     ("Unfavorite", "Remover dos favoritos"),
@@ -1948,17 +1948,17 @@ pub static PT: &[(&str, &str)] = &[
     ("Unlike", "Remover gosto"),
     (
         "Unlock custom colors with Premium",
-        "Desbloqueie cores personalizadas com Premium",
+        "Desbloqueie cores personalizadas com o Premium",
     ),
     (
         "Unlock more styles with Premium",
-        "Desbloqueie mais estilos com Premium",
+        "Desbloqueie mais estilos com o Premium",
     ),
     (
         "Unlock more themes with Premium",
-        "Desbloqueie mais temas com Premium",
+        "Desbloqueie mais temas com o Premium",
     ),
-    ("Unlock with Premium", "Desbloquear com Premium"),
+    ("Unlock with Premium", "Desbloquear com o Premium"),
     ("Unmark", "Desmarcar"),
     (
         "Unmark later episodes too?",
@@ -1984,7 +1984,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Untitled theme", "Tema sem nome"),
     (
         "Up to date. Checked at {time}.",
-        "Está atualizado. Verificado às {time}.",
+        "Atualizado. Verificado às {time}.",
     ),
     ("Upcoming", "Próximos"),
     ("Update", "Atualizar"),
@@ -1992,13 +1992,13 @@ pub static PT: &[(&str, &str)] = &[
     ("Updates", "Atualizações"),
     (
         "Upload an image to show behind your profile header.",
-        "Carregue uma imagem para mostrar por detrás do cabeçalho do seu perfil.",
+        "Carregue uma imagem para mostrar atrás do cabeçalho do seu perfil.",
     ),
     ("Upload background image", "Carregar imagem de fundo"),
     ("Upload failed", "Falha no carregamento"),
     ("Upload image", "Carregar imagem"),
     ("Uploading…", "A carregar…"),
-    ("Use an https:// address", "Usa um endereço https://"),
+    ("Use an https:// address", "Use um endereço https://"),
     ("Use default backdrop", "Usar o fundo predefinido"),
     ("Use default poster", "Usar o cartaz predefinido"),
     ("Use default still", "Usar a imagem predefinida"),
@@ -2029,17 +2029,17 @@ pub static PT: &[(&str, &str)] = &[
     ("Username or email", "Nome de utilizador ou email"),
     (
         "Username or email already taken",
-        "Esse nome de utilizador ou e-mail já está em uso",
+        "Esse nome de utilizador ou email já está em uso",
     ),
     ("Using \"{label}\"", "A usar \"{label}\""),
     ("Verification", "Verificação"),
     (
         "Verification is a Premium add-on for public figures: opt in and your badge upgrades from Premium to Verified.",
-        "A verificação é um complemento premium para figuras públicas: ative-a e o seu emblema passa de premium a verificado.",
+        "A verificação é um complemento do Premium para figuras públicas: ative-a e o seu emblema passa de Premium a Verificado.",
     ),
     (
         "Verification not complete — try again",
-        "Verificação incompleta — tente novamente",
+        "Verificação incompleta. Tente novamente",
     ),
     (
         "Verification request pending",
@@ -2052,9 +2052,9 @@ pub static PT: &[(&str, &str)] = &[
     ("Verified", "Verificado"),
     (
         "Verified badge for public figures",
-        "Selo verificado para figuras públicas",
+        "Emblema de verificação para figuras públicas",
     ),
-    ("Verified — you're human", "Verificado — não é um robô"),
+    ("Verified — you're human", "Verificado: não é um robô"),
     ("Verify email", "Verificar email"),
     ("Verifying you're human…", "A verificar que não é um robô…"),
     ("View badge", "Ver a insígnia"),
@@ -2065,11 +2065,11 @@ pub static PT: &[(&str, &str)] = &[
     ("Want to read", "Quero ler"),
     (
         "Watch every aired episode of this season before rating it",
-        "Vê todos os episódios emitidos desta temporada antes de a avaliares",
+        "Veja todos os episódios emitidos desta temporada antes de a classificar",
     ),
     (
         "Watch this episode before rewatching it",
-        "Assista a este episódio antes de o repetir",
+        "Veja este episódio antes de o repetir",
     ),
     ("Watched", "Visto"),
     ("Watched next episode", "Vi o próximo episódio"),
@@ -2086,9 +2086,9 @@ pub static PT: &[(&str, &str)] = &[
     ("Web", "Web"),
     ("Wed", "qua"),
     ("Wednesday", "quarta-feira"),
-    ("Weeks out", "Semanas à frente"),
-    ("Welcome to Renar", "Bem-vindo/a ao Renar"),
-    ("What premium includes", "O que o premium inclui"),
+    ("Weeks out", "Daqui a semanas"),
+    ("Welcome to Renar", "Boas-vindas ao Renar"),
+    ("What premium includes", "O que o Premium inclui"),
     (
         "Where \"Renar\" comes from, and how it's said.",
         "De onde vem \"Renar\", e como se pronuncia.",
@@ -2105,7 +2105,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Where?", "Onde?"),
     (
         "Which films and series are based on which books comes from Wikidata.",
-        "Que filmes e séries se baseiam em que livros vem da Wikidata.",
+        "A informação sobre que filmes e séries se baseiam em que livros vem da Wikidata.",
     ),
     ("Withdraw request", "Retirar pedido"),
     ("Write a comment…", "Escreva um comentário…"),
@@ -2119,54 +2119,54 @@ pub static PT: &[(&str, &str)] = &[
     ("Wrong email? Edit", "Email errado? Editar"),
     (
         "You already have a ready export. You can request a new one later.",
-        "Já tens uma exportação pronta. Podes pedir outra mais tarde.",
+        "Já tem uma exportação pronta. Pode pedir outra mais tarde.",
     ),
     (
         "You already have {title} in your library under that catalog match. Remove one of the two duplicate entries instead.",
-        "Já tem {title} na sua biblioteca com essa correspondência do catálogo. Remova uma das duas entradas duplicadas.",
+        "Já tem {title} na sua biblioteca com essa correspondência do catálogo. Em vez disso, remova uma das duas entradas duplicadas.",
     ),
     (
         "You already reviewed this title — edit your existing review instead",
-        "Já fizeste uma crítica deste título — edita a que já tens",
+        "Já fez uma crítica a este título. Edite a que já tem",
     ),
-    ("You already saved this title", "Já guardaste este título"),
+    ("You already saved this title", "Já guardou este título"),
     (
         "You are not following anyone yet",
         "Ainda não segue ninguém",
     ),
     (
         "You can't block yourself",
-        "Não te podes bloquear a ti próprio",
+        "Não se pode bloquear a si próprio",
     ),
     (
         "You can't report your own comment",
-        "Não podes denunciar o teu próprio comentário",
+        "Não pode denunciar o seu próprio comentário",
     ),
     (
         "You can't report your own review",
-        "Não podes denunciar a tua própria crítica",
+        "Não pode denunciar a sua própria crítica",
     ),
     (
         "You can't report yourself",
-        "Não te podes denunciar a ti próprio",
+        "Não se pode denunciar a si próprio",
     ),
     (
         "You cannot follow yourself",
-        "Não te podes seguir a ti próprio",
+        "Não se pode seguir a si próprio",
     ),
     ("You earned a badge", "Ganhou uma insígnia"),
     (
         "You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days.",
-        "Restam-te {days} dias para confirmares o teu email, ou não poderás iniciar sessão. As contas não confirmadas são eliminadas após {cleanup_days} dias.",
+        "Restam-lhe {days} dias para confirmar o seu email; depois disso, não poderá iniciar sessão. As contas não confirmadas são eliminadas após {cleanup_days} dias.",
     ),
-    ("You haven't blocked anyone", "Não bloqueaste ninguém"),
+    ("You haven't blocked anyone", "Não bloqueou ninguém"),
     (
         "You must accept the Terms of Service",
-        "Tens de aceitar os Termos de Serviço",
+        "Tem de aceitar os Termos de Serviço",
     ),
     (
         "You skipped {count} unwatched episode(s) before this one. Mark them as watched as well?",
-        "Você pulou {count} episódio(s) não vistos antes deste. Quer marcá-los como vistos também?",
+        "Saltou {count} episódio(s) por ver antes deste. Quer marcá-los também como vistos?",
     ),
     (
         "You won't see each other's comments, reviews or profile, and you'll stop following each other.",
@@ -2174,32 +2174,32 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "You, at birth. It's also the vessel: it goes with you and carries your record, whether that's an app, a diary or only memory. It can sit at the centre or nearer one edge, so some roads ahead are longer than others.",
-        "Tu, ao nascer. É também o vaso: vai contigo e guarda o teu registo, seja uma app, um diário ou só a memória. Pode estar no centro ou mais perto de uma borda, por isso alguns caminhos pela frente são mais longos do que outros.",
+        "A pessoa, ao nascer. É também o vaso: acompanha-a e guarda o seu registo, seja uma app, um diário ou só a memória. Pode estar no centro ou mais perto de uma margem, por isso alguns caminhos pela frente são mais longos do que outros.",
     ),
     (
         "Your account exists, but the {days}-day grace period to confirm your email has passed, so you can't log in until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days.",
-        "A tua conta existe, mas o período de carência de {days} dias para confirmar o teu email já passou, por isso não podes iniciar sessão até o confirmares. Contas não confirmadas são eliminadas após {cleanup_days} dias.",
+        "A sua conta existe, mas o prazo de {days} dias para confirmar o seu email já passou, por isso não pode iniciar sessão até o confirmar. As contas não confirmadas são eliminadas após {cleanup_days} dias.",
     ),
     (
         "Your account has been created and you can already log in — but you have {days} days to confirm your email. After that you won't be able to log in until you confirm, and an unconfirmed account is deleted after {cleanup_days} days.",
-        "A tua conta já foi criada e já podes iniciar sessão, mas tens {days} dias para confirmar o teu email. Depois disso não poderás iniciar sessão até confirmares, e uma conta não confirmada é eliminada após {cleanup_days} dias.",
+        "A sua conta foi criada e já pode iniciar sessão, mas tem {days} dias para confirmar o seu email. Depois disso, não poderá iniciar sessão até o confirmar, e uma conta não confirmada é eliminada após {cleanup_days} dias.",
     ),
     ("Your account is verified", "A sua conta está verificada"),
     (
         "Your account needs an authenticator before it can sign in.",
-        "A tua conta precisa de um autenticador para poder entrar.",
+        "A sua conta precisa de um autenticador para poder iniciar sessão.",
     ),
     (
         "Your account needs it, so it can't be turned off.",
-        "A tua conta precisa dele, por isso não pode ser desativado.",
+        "A sua conta precisa dele, por isso não pode ser desativado.",
     ),
     (
         "Your account, library, episode history, comments and follows will be deleted after a waiting period. Until it ends, you can cancel from your profile.",
-        "A sua conta, biblioteca, histórico de episódios, comentários e seguimentos serão eliminados após um período de espera. Até ao fim dele, pode cancelar no seu perfil.",
+        "A sua conta, a biblioteca, o histórico de episódios, os comentários e as pessoas que segue serão eliminados após um período de espera. Até ao fim desse período, pode cancelar no seu perfil.",
     ),
     (
         "Your continue-watching hub — pick up where you left off. The logo in the top-left corner (shown the same way on every other tab) always brings you back here.",
-        "O seu centro para continuar a ver — retome de onde ficou. O logótipo no canto superior esquerdo (igual em todos os separadores) leva-o sempre de volta aqui.",
+        "O seu ponto de partida para continuar a ver: retome de onde ficou. O logótipo no canto superior esquerdo (igual em todos os separadores) trá-lo sempre de volta aqui.",
     ),
     (
         "Your custom collections of titles",
@@ -2207,24 +2207,24 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Your email change to {email} isn't confirmed yet. Until then you keep using your current one.",
-        "A alteração do teu email para {email} ainda não está confirmada. Até lá continuas a usar o atual.",
+        "A alteração do seu email para {email} ainda não está confirmada. Até lá, continua a usar o atual.",
     ),
     (
         "Your email changes to {email} once you enter the codes we sent.",
-        "O teu email muda para {email} quando introduzires os códigos que te enviámos.",
+        "O seu email muda para {email} assim que introduzir os códigos que lhe enviámos.",
     ),
     (
         "Your email is changed. Log in with the new one.",
-        "O teu email já foi alterado. Inicia sessão com o novo.",
+        "O seu email foi alterado. Inicie sessão com o novo.",
     ),
     (
         "Your email isn't required to be confirmed — you can verify it here anytime, but there's no obligation to.",
-        "O teu email não precisa de confirmação — podes verificá-lo aqui quando quiseres, mas não há qualquer obrigação de o fazeres.",
+        "O seu email não precisa de confirmação. Pode verificá-lo aqui quando quiser, mas não é obrigatório.",
     ),
     ("Your export is ready.", "A sua exportação está pronta."),
     (
         "Your feed is empty — follow people in Find!",
-        "O seu feed está vazio — siga pessoas em Procurar!",
+        "Ainda não há novidades. Siga pessoas em Procurar!",
     ),
     (
         "Your films, shows & books in one place",
@@ -2232,16 +2232,16 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Your films, shows & books in one place. Here's a quick look at what's where.",
-        "Os seus filmes, séries e livros num só lugar. Aqui está uma visão rápida do que está onde.",
+        "Os seus filmes, séries e livros num só lugar. Veja rapidamente onde está cada coisa.",
     ),
-    ("Your library is empty", "A tua biblioteca está vazia"),
+    ("Your library is empty", "A sua biblioteca está vazia"),
     (
         "Your life. It thins as it goes, like a crayon wearing down, because time is being spent; how thick it starts and how fast it thins differ for everyone. Some lines run straight from start to end; others loop and spiral, living more in the same time. The finished line is the renar: the log of a life.",
-        "A tua vida. Vai ficando mais fina, como um lápis de cera que se gasta, porque o tempo se vai gastando; a espessura com que começa e a rapidez com que afina são diferentes para cada um. Umas linhas vão a direito do começo ao fim; outras dão voltas em espiral e vivem mais no mesmo tempo. A linha acabada é o renar: o registo de uma vida.",
+        "A sua vida. Vai ficando mais fina, como um lápis de cera que se gasta, porque o tempo se vai gastando; a espessura com que começa e a rapidez com que afina são diferentes para cada um. Umas linhas vão a direito do começo ao fim; outras dão voltas em espiral e vivem mais no mesmo tempo. A linha acabada é o renar: o registo de uma vida.",
     ),
     (
         "Your profile photo sits in the circle — drag to choose what shows behind it",
-        "A sua foto de perfil está no círculo — arraste para escolher o que aparece atrás",
+        "A sua foto de perfil está no círculo. Arraste para escolher o que aparece atrás dela",
     ),
     ("Your rating", "A sua classificação"),
     (
@@ -2254,7 +2254,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "Your watch time, ratings, and genre breakdown — a look back at everything you've watched.",
-        "O seu tempo de visualização, classificações e distribuição por género — um resumo de tudo o que viu.",
+        "O seu tempo de visualização, as classificações e a distribuição por género: um resumo de tudo o que viu.",
     ),
     ("Yours for life", "Seu para sempre"),
     (
@@ -2289,8 +2289,8 @@ pub static PT: &[(&str, &str)] = &[
     ("p. {n}/{total}", "p. {n}/{total}"),
     ("pages", "páginas"),
     ("paused", "pausou"),
-    ("ren — journey", "ren — jornada"),
-    ("ren — journey · -ar — vessel", "ren — jornada · -ar — vaso"),
+    ("ren — journey", "ren: jornada"),
+    ("ren — journey · -ar — vessel", "ren: jornada · -ar: vaso"),
     (
         "season and episode must be given together",
         "A temporada e o episódio têm de ser dados juntos",
@@ -2305,7 +2305,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "{count} later episode(s) are still marked watched. Unmark them as well?",
-        "{count} episódio(s) posteriores ainda estão marcados como vistos. Quer desmarcá-los também?",
+        "Ainda há {count} episódio(s) posteriores marcados como vistos. Quer desmarcá-los também?",
     ),
     ("{count} ratings", "{count} classificações"),
     ("{count} votes", "{count} votos"),
@@ -2334,15 +2334,15 @@ pub static PT: &[(&str, &str)] = &[
     ("{n} MOS", "{n} MESES"),
     ("{n} MOS AGO", "HÁ {n} MESES"),
     ("{n} WK", "{n} SEM."),
-    ("{n} WK AGO", "HÁ {n} SEM"),
+    ("{n} WK AGO", "HÁ {n} SEM."),
     ("{n} WKS", "{n} SEM."),
-    ("{n} WKS AGO", "HÁ {n} SEM"),
+    ("{n} WKS AGO", "HÁ {n} SEM."),
     ("{n} YR AGO", "HÁ {n} ANO"),
     ("{n} YRS AGO", "HÁ {n} ANOS"),
     ("{n} already in your library", "{n} já na sua biblioteca"),
     (
         "{n} comments couldn't be reattached",
-        "{n} comentários não puderam ser reanexados",
+        "Não foi possível voltar a associar {n} comentários",
     ),
     ("{n} day", "{n} dia"),
     ("{n} day in a row", "{n} dia seguido"),
@@ -2360,37 +2360,37 @@ pub static PT: &[(&str, &str)] = &[
     ),
     (
         "{n} failed due to a server error, try re-running the import",
-        "{n} falharam por um erro do servidor, tente executar a importação novamente",
+        "{n} falharam devido a um erro do servidor. Tente repetir a importação",
     ),
     ("{n} followers", "{n} seguidores"),
     ("{n} following", "{n} a seguir"),
     (
         "{n} follows already in place",
-        "{n} seguimentos já estavam em vigor",
+        "{n} pessoas já eram seguidas",
     ),
     ("{n} min", "{n} min"),
     (
         "{n} more tap to hide server settings",
-        "{n} toque para ocultar as definições do servidor",
+        "Mais {n} toque para ocultar as definições do servidor",
     ),
     (
         "{n} more tap to reveal server settings",
-        "{n} toque para mostrar as definições do servidor",
+        "Mais {n} toque para mostrar as definições do servidor",
     ),
     (
         "{n} more taps to hide server settings",
-        "{n} toques para ocultar as definições do servidor",
+        "Mais {n} toques para ocultar as definições do servidor",
     ),
     (
         "{n} more taps to reveal server settings",
-        "{n} toques para mostrar as definições do servidor",
+        "Mais {n} toques para mostrar as definições do servidor",
     ),
     ("{n} page", "{n} página"),
     ("{n} pages", "{n} páginas"),
-    ("{n} pages (your count)", "{n} páginas (a minha contagem)"),
+    ("{n} pages (your count)", "{n} páginas (a sua contagem)"),
     (
         "{n} pictures couldn't be restored",
-        "{n} imagens não puderam ser restauradas",
+        "Não foi possível restaurar {n} imagens",
     ),
     (
         "{n} recovery codes left",
@@ -2399,7 +2399,7 @@ pub static PT: &[(&str, &str)] = &[
     ("{n} replies", "{n} respostas"),
     (
         "{n} reviews couldn't be restored",
-        "{n} críticas não puderam ser restauradas",
+        "Não foi possível restaurar {n} críticas",
     ),
     ("{n} saved", "{n} guardados"),
     (
@@ -2414,7 +2414,7 @@ pub static PT: &[(&str, &str)] = &[
     ("{n}×", "{n}×"),
     ("{seasons} seasons", "{seasons} temporadas"),
     ("{start}–present", "{start}–presente"),
-    ("{time} watched", "{time} visto"),
+    ("{time} watched", "{time} vistos"),
     ("{username} blocked", "{username} bloqueado"),
     ("{username} unblocked", "{username} desbloqueado"),
     (
@@ -2426,5 +2426,5 @@ pub static PT: &[(&str, &str)] = &[
         "{week} eps · 7d · sequência de {streak}d",
     ),
     ("~{n} min/ep", "~{n} min/ep."),
-    ("— End of the list —", "— Fim da lista —"),
+    ("— End of the list —", "Fim da lista"),
 ];

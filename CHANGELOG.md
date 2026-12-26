@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/26 01:17:11.143969
++ Revised: 	2026/12/26 19:51:03.448150
 -->
 
 # Changelog
@@ -55,6 +55,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Rust test version's list of open-source licences names the packages of the system it was built for, and a build stops when `rust/Cargo.lock` is out of date
 
 ### Removed
+- The Rust test version's Upcoming no longer has the chips Finished and Dropped, which have nothing to come; a saved filter of either opens as In progress
 - Renar is on GitHub and GitLab only: the links and badges to Codeberg are gone, and new versions no longer go there
 
 ## [0.30.0] - 2026-12-23

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/26 00:30:48.904240
++ Revised: 	2026/12/26 19:51:03.544548
 -->
 
 # Design decisions
@@ -2067,6 +2067,13 @@ status → label lookup.
 airing hid it from every "In progress" view, e.g. the Upcoming tab's
 default filter, while new episodes were still coming. An unknown
 `show_status` keeps "Finished" available (no evidence the show is airing).
+
+### Upcoming offers no finished or dropped titles (Rust app)
+
+The chips are All, In progress, Planned and Paused. A saved filter of
+Finished or Dropped opens as In progress.
+
+**Why:** nothing is to come for a title somebody finished or gave up.
 
 ### Frontend/backend version shown to every user, no admin role gate
 

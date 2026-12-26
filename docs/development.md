@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/25 14:19:32.640368
++ Revised: 	2026/12/26 23:49:29.560894
 -->
 
 # Development guide
@@ -360,7 +360,7 @@ show its old text for a few seconds.
 
 ## Tests
 
-`scripts/ci.sh` must pass before a push to `main` or of a version tag. On the maintainer's PC a git pre-push hook runs
+`scripts/ci.sh` must pass before a push to `master` or of a version tag. On the maintainer's PC a git pre-push hook runs
 it on the pushed commit, in a clean clone, and refuses the push if it fails. GitHub runs its Rust job for pull requests
 and when started by hand (`gh workflow run ci.yml --ref <branch>`); GitLab runs nothing.
 

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/26 20:11:37.453837
++ Revised: 	2026/12/26 23:49:29.620978
 -->
 
 # Changelog
@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `scripts/ci.sh` holds the checks that run before every push to `master`, and `scripts/ci.sh full` the ones before a release
 - `rust/` holds a Rust test version of the app (sign-in, Library, one title page) to time against this one; it is not shipped, and `rust/bench/` has the timing tools, for a plugged-in phone (its emulator mode is untested since the last change)
 - The Rust test version keeps the session in Android's keystore or Windows Credential Manager, answers Android's back gesture ("Press back again to exit" on a tab), and returns to a long Library at once and at the same place
 - The Rust test version can read a book's barcode with the camera, pick a file, open the share sheet and show the sign-up check, which needs the server update
@@ -39,7 +40,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `tests/integration/test_visual_readme.py` and `branding-tools/readme_screenshots.py` take the README's screenshots; the posters they need stay out of the repository
 
 ### Changed
-- The README's screenshots show Renar on a phone
+- The tests no longer fail for being slow on a busy computer: Hypothesis's speed checks are off for all of them
+- `ruff` is locked at 0.12.3 with the dev tools, so every machine formats and lints with the same version
+- The three local plugins ask for the Flet the app uses (1.1.2 or later) instead of 0.85
+- The README's screenshots show Renar on a phone, with both the season and the series in Home's progress rings
 - The README, the contributing guide and the development guide describe the Rust app: how to install, run, build, sign and release it
 - `scripts/ci.sh` checks the Rust app too, on Windows, and takes `python` or `rust` to check only one side
 - The Rust test version asks the server once for what two parts of a screen need at the same moment
@@ -64,6 +68,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Removed
 - The Rust test version's Upcoming no longer has the chips Finished and Dropped, which have nothing to come; a saved filter of either opens as In progress
 - Renar is on GitHub and GitLab only: the links and badges to Codeberg are gone, and new versions no longer go there
+- The files of 0.22.0, 0.23.0, 0.23.1, 0.24.0 and 0.24.1 are gone from GitHub and GitLab, because they carried the build machine's user folder name; the releases and their notes stay
 
 ## [0.30.0] - 2026-12-23
 

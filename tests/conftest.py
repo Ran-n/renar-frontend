@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:57.902260
-Revised: 2026/12/14 18:34:43.815620
+Revised: 2026/12/24 16:29:33.508632
 
 Shared test setup: the app uses flat imports (`from i18n import tr`) with
 src/renar_frontend on the path — mirror that here.
@@ -13,6 +13,11 @@ import threading
 from pathlib import Path
 
 import pytest
+from hypothesis import HealthCheck, settings
+
+# Hypothesis fails a test whose examples are slow to make or to run: on a busy PC that measures the load, not the code.
+settings.register_profile("renar", deadline=None, suppress_health_check=[HealthCheck.too_slow])
+settings.load_profile("renar")
 
 SRC = Path(__file__).resolve().parent.parent / "src" / "renar_frontend"
 sys.path.insert(0, str(SRC))

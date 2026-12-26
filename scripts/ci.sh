@@ -2,10 +2,10 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 11:35:11.877901
-#+ Revised: 	2026/12/25 14:33:32.265248
+#+ Revised: 	2026/12/26 23:49:29.591358
 # ------------------------------------------------------------------------------
 
-# The checks before every push to main or of a version tag, run by the dev PC's pre-push hook on the pushed commit
+# The checks before every push to master or of a version tag, run by the dev PC's pre-push hook on the pushed commit
 # (docs/development.md, "Tests"). GitHub runs the same script for pull requests (.github/workflows/ci.yml); GitLab runs
 # nothing.
 #

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:16:18.376090
-Revised: 2026/12/07 16:22:48.027554
+Revised: 2026/12/24 16:29:33.580802
 
 Release signatures in minisign's format (update_signature.py): accepted only
 for their own statement, file and key; every malformed or foreign signature
@@ -145,7 +145,7 @@ class TestRefused:
         with pytest.raises(ValueError, match="one line"):
             us.sign(SECRET, KEY, B2, "a\nb")
 
-    @settings(max_examples=40, deadline=None)
+    @settings(max_examples=40)
     @given(position=st.integers(min_value=0), bit=st.integers(min_value=0, max_value=7))
     def test_changing_any_byte_fails(self, position, bit):
         raw = bytearray(_signed().encode())

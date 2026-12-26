@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/24 09:05:17.232544
++ Revised: 	2026/12/26 19:02:55.671253
 -->
 
 # TODO
@@ -25,9 +25,9 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **25** | **57** |
+| **24** | **57** |
 
-Next item number: 100
+Next item number: 102
 
 ## Index
 
@@ -36,7 +36,6 @@ Next item number: 100
 - [42. Fail a build that carries the build machine's user name](#42-fail-a-build-that-carries-the-build-machines-user-name)
 - [43. Raise the Android build number with every release](#43-raise-the-android-build-number-with-every-release)
 - [44. Confirm sign-up on a real phone](#44-confirm-sign-up-on-a-real-phone)
-- [50. Decide what to do with the old releases that carry the Windows user name](#50-decide-what-to-do-with-the-old-releases-that-carry-the-windows-user-name)
 - [54. Check a release signature before installing an APK update](#54-check-a-release-signature-before-installing-an-apk-update)
 - [60. Paint signed-in screens with their theme's background, as the boot screen does](#60-paint-signed-in-screens-with-their-themes-background-as-the-boot-screen-does)
 - [67. Scan a book's barcode to add the exact edition](#67-scan-a-books-barcode-to-add-the-exact-edition)
@@ -45,7 +44,6 @@ Next item number: 100
 - [75. Publish the desktop portable zips with their checksums and signatures](#75-publish-the-desktop-portable-zips-with-their-checksums-and-signatures)
 - [79. Run the desktop updater's helper on Linux and macOS](#79-run-the-desktop-updaters-helper-on-linux-and-macos)
 - [82. Run the elevated update helper from a folder only administrators can write](#82-run-the-elevated-update-helper-from-a-folder-only-administrators-can-write)
-- [83. Put ruff in the dev group and raise the local plugins' Flet floor, in one relock](#83-put-ruff-in-the-dev-group-and-raise-the-local-plugins-flet-floor-in-one-relock)
 - [86. Move a copy left at `<name>.old-<time>` back to its own folder](#86-move-a-copy-left-at-nameold-time-back-to-its-own-folder)
 - [87. Show genre names in the reader's language](#87-show-genre-names-in-the-readers-language)
 - [88. Get the APK update past Google Play Protect](#88-get-the-apk-update-past-google-play-protect)
@@ -55,7 +53,8 @@ Next item number: 100
 - [96. Show Wrapped as swipeable story cards, each shareable as an image](#96-show-wrapped-as-swipeable-story-cards-each-shareable-as-an-image)
 - [97. Add premium Wrapped extras: card themes and past years](#97-add-premium-wrapped-extras-card-themes-and-past-years)
 - [98. Draw and name the history badges, the book-against-film ones among them](#98-draw-and-name-the-history-badges-the-book-against-film-ones-among-them)
-- [99. Check every push to master on the PC with one script](#99-check-every-push-to-master-on-the-pc-with-one-script)
+- [100. Show a series' grades as a grid of seasons and episodes](#100-show-a-series-grades-as-a-grid-of-seasons-and-episodes)
+- [101. Share a title through one sheet, with a link that opens it](#101-share-a-title-through-one-sheet-with-a-link-that-opens-it)
 
 ## Adding an item
 
@@ -382,43 +381,6 @@ Cloudflare doesn't pass an emulator as a person. So sign-up on 0.25.2 has not be
 ### Done when
 - [x] An account was created on a real phone on 0.25.2 or later, code included.
 - [ ] The human check finished on Wi-Fi (done 2026-12-22) and on mobile data.
-
-## 50. Decide what to do with the old releases that carry the Windows user name
-
-**[Pending manual review]**
-
-**Why:** the APKs and other files of 0.22.0, 0.23.0, 0.23.1, 0.24.0 and 0.24.1 hold the build machine's user folder
-in their compiled code. They are public on GitHub and GitLab, and some are still on Codeberg, which the
-project left on 2026-12-23 with nothing deleted there: the choice has to say whether those files go too. 0.25.2 has none. Item 42
-stops it from happening again but leaves the old files as they are.
-**Goal:** the owner has chosen, and the forges match the choice.
-
-### Behaviour
-- Recommended: delete the files of those releases on all three forges, and keep the releases, their tags, notes and
-  dates, with one line pointing to the latest version. Rebuilding them would publish new files under old versions.
-- The other choice is to leave them, and to write that down.
-
-### Out of scope
-- Rewriting git history: the name is in the built files, not in the commits.
-- The in-app updater, which has only 0.25.2.
-
-### Implementation
-1. Ask the owner which of the two.
-2. To delete: list each release's files on each forge first and show the list, then delete them (`gh release
-   delete-asset`, the GitLab package and its links, Forgejo's assets API). Never delete the releases.
-3. Add to the notes of each: "The files of this version were removed; get the latest version instead." Keep dates as
-   they are.
-4. Open each download address without signing in: it must be gone.
-
-### Tests
-- None: no code.
-
-### Docs
-- `docs/design-decisions.md`: the choice and its date. Links to old files in `README.md`, if any, go to the latest.
-
-### Done when
-- [ ] The choice is written down.
-- [ ] If deleted: no file of those versions can be downloaded from any forge, and the releases keep their dates.
 
 ## 54. Check a release signature before installing an APK update
 
@@ -822,47 +784,6 @@ cost of an admin-only folder under ProgramData and its cleanup. No answer: optio
 ### Done when
 - [ ] The elevated step runs only code from the admin-only place, shown by the tests above on Windows.
 - [ ] Ruff, the limits test and the full unit suite pass.
-
-## 83. Put ruff in the dev group and raise the local plugins' Flet floor, in one relock
-
-Area: Tooling
-
-**Why:** two dependency facts are out of step with the code, and both need `uv lock`, which fetches from the network.
-- `ruff` is not in `[dependency-groups] dev` of `pyproject.toml` (lines 63-69) nor in `uv.lock`. `uv run ruff check`
-  only works because a ruff is on the developer's PATH (here `Python311\Scripts\ruff.exe`), so each machine may run a
-  different ruff version, and a fresh clone has none. `docs/design-decisions.md` (~3804) says so today.
-- The three local plugins declare `dependencies = ["flet>=0.85"]`
-  (`flutter_packages/flet_apk_installer/pyproject.toml:16`, `flet_barcode_scanner/pyproject.toml:15`,
-  `flet_splash_theme/pyproject.toml:16`), while the app pins `flet==1.1.2`; `uv.lock` records the `>=0.85` floors
-  (lines ~614, ~625, ~694). The floor claims support for Flet versions nobody tests.
-
-**Goal:** `uv run ruff` runs the version the lock names on every machine, and each plugin asks for the Flet the app uses.
-
-### Behaviour
-- A fresh clone, `uv sync`, then `uv run ruff --version` prints the locked version.
-- `uv lock --check` passes after the change.
-
-### Out of scope
-- Upgrading Flet itself; other dependency bumps.
-
-### Implementation
-1. `pyproject.toml`, `[dependency-groups] dev`: add `"ruff==<the version on PATH today, from ruff --version>"`, so the
-   formatting of the tree does not change.
-2. The three plugin `pyproject.toml` files: `dependencies = ["flet>=1.1.2"]`.
-3. `uv lock` (network: dev tooling, allowed directly), then `uv sync`.
-4. `uv run ruff format --check .` and `uv run ruff check .`: no change in output.
-5. `docs/design-decisions.md` (~3804): say ruff comes from the dev group.
-
-### Tests
-- `uv lock --check` passes; the full unit suite passes; `uv run ruff format --check .` reports no change.
-
-### Docs
-- `docs/design-decisions.md` as in step 5; CONTRIBUTING if it lists dev tools.
-- Changelog: "Changed: ruff is part of the dev tools, so every machine formats with the same version."
-
-### Done when
-- [ ] `uv run ruff --version` shows the locked version in a fresh clone.
-- [ ] `uv lock --check`, ruff and the full unit suite pass.
 
 ## 86. Move a copy left at `<name>.old-<time>` back to its own folder
 
@@ -1306,43 +1227,80 @@ can't be avoided, the app says ahead of time what the user will see.
 - [ ] The flipped twin is the same drawing, and the names keep the joke in every language.
 - [ ] Ruff, the limits test and the full suite pass.
 
-## 99. Check every push to master on the PC with one script
+## 100. Show a series' grades as a grid of seasons and episodes
 
-[Blocking for 1.0]
+**[Blocking for 1.0]** · Area: Title page (Rust app only, `rust/`, branch `rust-slice`)
 
-**Why:** the maintainer's git pre-push hook tests a pushed commit only when the repository has a check script, and
-this one has none, so a push to `master` goes out with only the leak scan. The browser tests alone took 27 to 60 minutes, too long for every push.
-**Goal:** one script holds the checks, and a push to `master` that breaks one is refused on the PC.
+**Why:** the owner wants the whole of a series at a glance, as Series Graph (seriesgraph.com) draws it, with Renar's own colours. Renar has part of it, but hidden: the season header's grid button only shares an image, with a row per season ("Episode grade grid" in `docs/design-decisions.md`).
+**Goal:** a view in the app, easy to find from the series' page, with a column per season and a row per episode, each cell coloured by its grade; and the same grid as one image to share.
 
 ### Behaviour
-- `scripts/ci.sh` with no argument runs the quick checks; the hook runs exactly that, on a clean clone of the pushed
-  commit, so the script may not rely on `.env` or any other ignored file.
-- `scripts/ci.sh full` adds the slow groups, run by hand before a release.
-- Each check's name and result are printed, and any failure makes the script exit non-zero.
+- The view opens from the series' page, from a button people see without opening a season.
+- Seasons are columns and episodes are rows, in the view and in the image. The season numbers and the episode numbers stay in sight while it scrolls. It works on a phone with many seasons (30) and with very long ones (100 episodes).
+- The reader picks whose grades it shows: Renar (at first), Overall, My grades (only for a series of their library), TMDB. Overall is the mean of the sources that grade the episode, one vote per source, without the reader's own.
+- The sources are one list in one place. A new one is one entry there, and Overall takes it in by itself.
+- A cell without a grade stays empty. When most are empty, the view offers to change to Overall; it never changes by itself.
+- A cell opens its episode.
+- Grades and names of episodes the reader hasn't seen are hidden wherever Renar hides them elsewhere, by the same rule.
+- The grade is written in the cell, so colour is never the only sign. It is readable in every theme, light and dark.
+- "Share" gives the same grid as one image, with the source it shows.
 
 ### Out of scope
-- GitHub or GitLab pipelines.
-- Making the slow groups faster.
+- IMDb's grades. Its free data is for personal, non-commercial use only (https://developer.imdb.com/non-commercial-datasets), which has to be checked against Renar's premium plan first. Neither IMDb nor Series Graph is scraped.
+- The Flet app, which only gets fixes.
 
 ### Implementation
-1. `scripts/ci.sh`, executable in git (`git update-index --chmod=+x`):
-   - quick: `uv sync --locked`, `uv run ruff format --check`, `uv run ruff check`, `uv run pytest`;
-   - full: the same, then `-m integration`, `-m ui`, `-m visual`, `-m contract`, `-m security` and
-     `-m desktop tests/rendered`, each in its own `uv run pytest` command (one run that mixes them breaks the unit tests).
-   `ruff` isn't in the lock yet (item 83): do that item first, or a clean clone uses whatever ruff is on the PATH.
-   The groups that start the backend look for a sibling `renar-backend` checkout, which the hook's clone lacks: they
-   belong to `full`, run from the normal checkout.
-2. Time the quick run on a clean clone and write the figure in `docs/development.md`. If it takes over 15 minutes, move
-   its slowest group to `full` and say so there.
+1. `rust/crates/ui/title/src/share.rs`: `GradeSource` becomes the list of sources with Overall, used by the view and the image.
+2. A new screen in `rust/crates/ui/title/src/`, opened from the series' page. Seasons load four at a time, as today.
+3. `rust/crates/platform/share/src/grid_card.rs` and `grid.rs`: seasons as columns; the cell's size comes from the longest season and the number of seasons.
+4. The texts in every language (`rust/scripts/texts.py`).
 
 ### Tests
-- Run the quick mode on a clean clone with no `.env` and no sibling `renar-backend`.
-- Commit a failing test on a throwaway branch, run the hook's check on it and see it refused; delete the branch.
+- Overall with none, one and several sources, and with a new source added to the list.
+- The offer to change to Overall: at most half empty, more than half empty, and Overall just as empty.
+- The image with 1 and 30 seasons, and with 1 and 100 episodes; an unseen episode where spoilers are hidden.
 
 ### Docs
-- `docs/development.md`, Tests: name the script as the way to run the checks, with what each mode covers.
-- Changelog: "`scripts/ci.sh` holds the checks that run before every push to `master`".
+- `docs/design-decisions.md`, "Episode grade grid": the new layout, the sources and how to add one. `docs/user-guide.md`: one line. Changelog: one line.
 
 ### Done when
-- [ ] A push to `master` that breaks a test or the lint is refused on the PC.
-- [ ] `scripts/ci.sh full` passes.
+- [ ] The view is found from the series' page without a hint, and works on a phone with 30 seasons and with 100 episodes.
+- [ ] The owner has seen pictures of the view and of the image, light and dark, before it is released.
+- [ ] The lint and the full suite pass.
+
+## 101. Share a title through one sheet, with a link that opens it
+
+**[Blocking for 1.0]** · Area: Sharing (Rust app only, `rust/`, branch `rust-slice`; the page needs the server and renar.app)
+
+**Why:** sharing sends one image, always with the header picture, and nothing leads back to Renar. The owner wants to choose what is sent without making sharing slower, and a link so that people find Renar.
+**Goal:** Share opens one small sheet, set as the last time, so one more tap sends it; and the link opens the title for anyone.
+
+### Behaviour
+- The sheet shows a preview and: Picture (Poster, With header, None), Link to Renar (on at first), Title in (the app's language, Original, More), and the Share button. The first time it is Poster, with the link, in the app's language.
+- It remembers the choices on the device. A language picked under More is for that time only.
+- None with the link off can't be shared: turning one off then turns the other on.
+- With Renar installed the link opens the title in the app. Without it, a public page anyone can see without an account shows the poster, the description and a button to get Renar. Chats show the poster and the name as the link's preview.
+- Where an app takes the picture without the text, the link is also on the picture as a short address.
+- The page says nothing about who shared it.
+
+### Out of scope
+- Comments, reviews and Wrapped keep their own images; they can use the sheet later.
+
+### Implementation
+1. `rust/crates/ui/share/src/`: the sheet and what it remembers; `rust/crates/platform/share/src/title_cards.rs`: the card without the header picture.
+2. `rust/packaging/android/MainActivity.kt`: the text beside the picture (`EXTRA_TEXT`), and links to renar.app opening the app; the same on Windows as far as it allows.
+3. Server: a public route for the page, with its preview tags, a limit on requests, and the languages the app speaks.
+4. renar.app: the address of the page, and the file that lets Android open the app.
+
+### Tests
+- What is remembered and what isn't; the sheet's rules; the card with and without header; the title in each language, and without a translation.
+- The page: an unknown title, a removed one, a book, a film and a series, and a title with markup in its name.
+- A link opened with and without the app, on the test phone.
+
+### Docs
+- `docs/design-decisions.md`: why one sheet that remembers, and why a public page. `docs/user-guide.md`: a short section. Changelog.
+
+### Done when
+- [ ] Sharing as the last time takes two taps.
+- [ ] A link sent to a phone without Renar shows the title, and one with Renar opens it in the app.
+- [ ] The lint and the full suite pass, and the owner agreed to publish the page.

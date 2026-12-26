@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/23 23:15:21.988308
++ Revised: 	2026/12/26 19:02:55.744350
 -->
 
 # Backlog
@@ -14,9 +14,9 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **25** | **57** |
+| **24** | **57** |
 
-Next backlog number: 69
+Next backlog number: 70
 
 ## Index
 
@@ -32,7 +32,6 @@ Next backlog number: 69
 - [B10. Reviewer badge: consider a custom mark instead of the plain star](#b10-reviewer-badge-consider-a-custom-mark-instead-of-the-plain-star)
 - [B11. No admin panel for the frontend surface itself](#b11-no-admin-panel-for-the-frontend-surface-itself)
 - [B12. Registration needs a phone number field and confirmation code step](#b12-registration-needs-a-phone-number-field-and-confirmation-code-step)
-- [B13. Share — add a deep link to the image cards already shipped](#b13-share--add-a-deep-link-to-the-image-cards-already-shipped)
 - [B14. Social login: Continue with Google / Continue with Apple](#b14-social-login-continue-with-google--continue-with-apple)
 - [B15. Recommendation feed](#b15-recommendation-feed)
 - [B16. Payment processor decision: Paddle](#b16-payment-processor-decision-paddle)
@@ -77,6 +76,7 @@ Next backlog number: 69
 - [B65. Wait for the screen, not the clock, in the pixel UI tests](#b65-wait-for-the-screen-not-the-clock-in-the-pixel-ui-tests)
 - [B67. Bring the updater, signing, tooling and shared view helpers within the clean-code limits](#b67-bring-the-updater-signing-tooling-and-shared-view-helpers-within-the-clean-code-limits)
 - [B68. Send the browser's UTC offset from the web app](#b68-send-the-browsers-utc-offset-from-the-web-app)
+- [B69. Decide whether to rewrite the app in Rust with Dioxus](#b69-decide-whether-to-rewrite-the-app-in-rust-with-dioxus)
 
 ## Using the backlog
 
@@ -371,39 +371,6 @@ code-entry step as email confirmation, for whichever SMS-verification
 flow the backend ends up with. Blocked on the backend's phone field +
 SMS-sending + verification-endpoint work landing first, and on the open
 question there of whether phone confirmation is required or optional.
-
-## B13. Share — add a deep link to the image cards already shipped
-
-**Added:** 2026-11-14 · Area: Planned features
-**Why / Goal:** free-form text carried over from `TODO.md`, kept whole under Notes; split it into
-Why and Goal when the item is promoted.
-
-### Notes
-
-Share buttons on the title page, season row, library cards, episode page,
-and comment tiles (`share.py`, `share_comment.py`, `share_title_cards.py`, `share_grid_card.py`) build a branded PNG and
-hand it to the native share sheet (`ft.Share.share_files`), falling back
-to a clipboard image copy where the share sheet isn't available
-(`ft.Clipboard.set_image`; desktop gets neither today). Title/episode/
-season cards are a full-bleed backdrop (or episode still) with a bottom
-scrim, an elevated poster tile, and a grade badge — Renar's community
-average, falling back to TMDB, or the viewer's own rating when they turn
-on "My rating on share cards" in Profile; season cards carry the viewer's
-season grade once given. Comment cards lead with the show/film poster
-next to a `kind` eyebrow and title, the same eyebrow/subtitle/title
-language as the title/episode/season cards, then the author (avatar
-ring + name + premium/verified badge, post date, a "seen" glyph and a
-personal-grade pill when the commenter watched/rated it — see
-`renar-backend`'s `_build_watch_info`), the quote, and a like/dislike
-row. Deliberately **not** on
-Explore's result grid — tried and reverted (2026-08-14): those cells are
-only ~150px wide and already carry a rating badge + add button, and a
-third tap target read as crowded even dense-sized. This ships and works
-standalone today; the only thing missing is a shareable URL, since
-there's no public web frontend hosted yet to link to, so the shared
-image doesn't take the recipient anywhere in the app — see
-`renar-backend/TODO.md`'s Share entry for the still-open
-redirect-endpoint half, once there's a real destination to point it at.
 
 ## B14. Social login: Continue with Google / Continue with Apple
 
@@ -1239,3 +1206,59 @@ it on the previous day; the native apps send `X-UTC-Offset` and are right. Found
 - The browser knows its offset (`new Date().getTimezoneOffset()`); Flet's page may expose it, or a small client
   hook can send it once per session. The backend already takes `X-UTC-Offset` and `utc_offset` (stats).
 - Once done, revert the UTC expectation in `test_activity_drilldown_renders_streak_bar` to the local day.
+
+## B69. Decide whether to rewrite the app in Rust with Dioxus
+
+**Added:** 2026-12-24 · Area: Speed
+**Why:** the app must feel instant, and the owner is considering a rewrite for speed. Flet drives the screen from
+Python, and the freezes measured so far came from that layer (`docs/design-decisions.md`, "The UI loop is kept
+responsive, and watched"). A cold start of 0.30.0 takes 3.7 s on the emulator (below).
+**Goal:** a decision backed by numbers: rewrite, or stay on Flet.
+**State:** the test version was timed on 2026-12-24 and passes the rule by a wide margin (below). The owner approved
+the full rewrite the same day, the app first and then the backend.
+
+### Notes
+- Decided: Rust with Dioxus, not Flutter/Dart. The web version and new features (TODO 93 to 98) come after the switch;
+  until then this app gets fixes only.
+- The owner approved the test version on 2026-12-24: sign-in, Library and one title page, on the local branch
+  `rust-slice` (folder `rust/`), timed against 0.30.0 signed in on the same data. The rest is ported on the same branch.
+  renar-admin stays in Kotlin: it is already native around the server's page, so Rust would not speed it up.
+- **The rule, written before any Rust number existed.** Rust passes if, over five starts of each app taken in turns on
+  the same quiet emulator, its median cold start to the settled Library is at least 30 % shorter and its slowest start
+  beats Flet's fastest, and its median tap to the settled title page is no more than 10 % longer than Flet's. Otherwise
+  stop there. If it passes, port the rest and replace Flet in one release before 1.0. The backend is
+  ported after the app, answering exactly as today's does.
+- **Result, 2026-12-24, on a Redmi Note 8 Pro (Android 11), signed in, five starts of each in turns, none repeated:**
+
+  | Median (range) | Flet 0.30.0 | Rust | Rust is |
+  |---|---|---|---|
+  | Cold start, window opening to the settled Library | 3.07 s (3.03 to 3.27) | 0.70 s (0.67 to 0.78) | 77 % shorter |
+  | Tap to the settled title page | 0.62 s (0.55 to 0.63) | 0.22 s (0.22 to 0.23) | 65 % shorter |
+
+  It ran on the phone and not on the emulator the rule names, because the PC was never quiet. Both apps asked a test
+  server on the PC over USB, and every answer came within 150 ms. Flet was a build of 0.30.0 with its own id, allowed to
+  use http. `rust/bench/time_apps.py` on the branch does the timing.
+  The start leaves out the moment between tapping the icon and the window opening, for both apps, so neither number is
+  tap to Library.
+- An emulator run earlier that day is void: its clock started at the app's first reaction and not at the tap. It had
+  Rust at 3.96 s against 5.58 s for the start, and slower on the title page (0.73 s against 0.51 s). The emulator draws
+  without a graphics chip, so it is no guide to a real phone.
+- **What flatters Rust:** the test version leaves out every write action, the reviews tab, the adaptations row, the other
+  tabs, Galician and other languages, the other themes, Android's back gesture, authenticator sign-in, the unseen badges,
+  the update check and the live event stream, and keeps its session in a private file, not in Android's keystore.
+- **What Flet could win without a rewrite:** its Library spinner always lasts at least 0.4 s (`_MIN_SPINNER_MS`), it
+  makes its start-up requests one after another, and its title page fetches the episodes twice. That does not close a
+  gap of 2.4 s.
+- Baseline of 0.30.0, measured 2026-12-24 on the emulator `generic_phone_api34` (x86_64 release APK, headless,
+  offline, signed out), from the app's window opening to the settled sign-in screen:
+
+  | Start | Time |
+  |---|---|
+  | Cold, median of five | 3.71 s (3.28 to 3.90) |
+  | First launch after install, one run | 5.95 s |
+
+- Time a rewrite the same way, with no build running: beside a `cargo test` the cold median read 4.46 s. The recipe is in
+  `docs/design-decisions.md`, "Startup-screen changes are verified by measuring a real cold start".
+- Not timed yet: scrolling the Library, the real server over a mobile network, web and Windows.
+- For scale, timtapper's same move (Flet to Dioxus) took its Android cold start from 2.95 s to 1.64 s. It is a
+  different app, so this is only a guide. Its updater and Android code may be reusable.

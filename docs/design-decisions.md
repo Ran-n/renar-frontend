@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/26 19:51:50.630155
++ Revised: 	2026/12/26 23:49:29.531187
 -->
 
 # Design decisions
@@ -1324,6 +1324,11 @@ and `TEMP` at a folder outside the user's own.
 folder: compiled Python keeps each module's source path (about 700 files
 per APK) and Flutter the project's path. Building from a neutral folder
 fixes it, but only a check makes the next build do the same.
+
+The files of 0.22.0, 0.23.0, 0.23.1, 0.24.0 and 0.24.1 were deleted from
+GitHub and GitLab on 2026-12-24 for the same reason; Codeberg had none left.
+Their releases, tags, notes and dates stay. They were not rebuilt, because
+that would publish new files under old versions.
 
 ### Sideloaded APKs update in-app; Play builds never do
 
@@ -4069,7 +4074,7 @@ named step helpers, one per phase of the journey (`tests/integration/test_e2e_*.
 
 ### How the limits are enforced
 
-Run `uv run ruff check`: ruff is not in the dev group or `uv.lock`, so `uv run` uses the ruff on your PATH (install it yourself, e.g. `uv tool install ruff`). It enforces what ruff can measure (`pyproject.toml`, the same settings as renar-backend): complexity
+Run `uv run ruff check`: ruff is in the dev group, pinned to one version, so every machine lints and formats the same way. It enforces what ruff can measure (`pyproject.toml`, the same settings as renar-backend): complexity
 10 (`C901`), 25 statements, 10 branches, 10 locals, nesting of 3, 6 returns, 5 boolean terms, and no unused or
 blanket `noqa` (`RUF100`, `PGH004`). `tests/test_code_limits.py` (logic in `tests/_code_limits.py`, the same checker
 as renar-backend's) checks the rest over every Python folder: at most 4 parameters and 3 positional ones (pytest's

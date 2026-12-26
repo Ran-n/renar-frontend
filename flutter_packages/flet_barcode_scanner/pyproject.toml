@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/11 14:26:13.503070
-#+ Revised: 	2026/12/11 14:26:13.503070
+#+ Revised: 	2026/12/24 11:35:35.405924
 # ------------------------------------------------------------------------------
 
 # Local Flet service extension: opens a camera screen and returns the first book barcode (EAN-13 978/979) it
@@ -12,7 +12,7 @@ name = "flet-barcode-scanner"
 version = "0.1.0"
 description = "Flet service that scans a book's barcode with the camera (Android)."
 requires-python = ">=3.10"
-dependencies = ["flet>=0.85"]
+dependencies = ["flet>=1.1.2"]
 
 [build-system]
 requires = ["hatchling"]

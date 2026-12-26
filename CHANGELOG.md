@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/26 00:30:50.195327
++ Revised: 	2026/12/26 01:17:11.143969
 -->
 
 # Changelog
@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Rust test version shares pictures of a title, a season, an episode, a series' episode grades, and a comment or review, drawn as the app draws them today
 - The Rust test version updates itself: it finds a new version, checks who signed it before and after the download, and installs it when asked; on Windows it closes, runs the installer and opens again, and says so when the new version was not installed
 - The Rust test version speaks "Português (Portugal)" and "Português (Brasil)", each with every text of its own; someone who already had Portuguese gets the Brazilian one if their device's region is Brazil, until they pick, and the server still sees one Portuguese
+- The Rust test version tells screen readers which language it speaks
 - Windows gets an installer in Galician, English, Spanish and both Portugueses (`rust/packaging/windows/`), beside the portable zip
 - The Rust test version takes over the settings, the home-made themes and the session of the installed app once, on Android and Windows, so an update doesn't ask people to sign in again
 - The Rust test version picks and saves files, opens the share sheet, pastes a copied theme, remembers its window's size and place and shows the theme's icon on Windows

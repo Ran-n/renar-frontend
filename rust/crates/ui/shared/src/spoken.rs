@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 00:28:41.123769
-+ Revised: 	2026/12/26 00:28:41.123769
++ Revised: 	2026/12/26 01:17:11.524641
 */
 
 //! Which language the app speaks: the reader's pick, the account's, and which of the two Portugueses, which only this
@@ -86,6 +86,17 @@ pub fn use_the_region_s_portuguese() {
                 speak(own, &settings);
             }
         });
+    });
+}
+
+/// Marks the page with the language spoken, so a screen reader pronounces it as such.
+pub fn use_marked_page() {
+    let words = use_context::<Words>();
+    use_effect(move || {
+        document::eval(&format!(
+            "document.documentElement.lang = '{}';",
+            words.lang().tag()
+        ));
     });
 }
 

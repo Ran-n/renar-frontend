@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.635966
-+ Revised: 	2026/12/26 00:30:49.846723
++ Revised: 	2026/12/26 01:17:11.336614
 */
 
 //! What every screen shares: the look, the icons, pictures, and where the reader is.
@@ -42,7 +42,7 @@ pub use page::{copy, system_is_light};
 pub use picture::{PICTURES, Picture, symbol_of};
 pub use refill::refill;
 pub use spoken::{
-    device_languages, pick_language, saved_language, speak_like_the_account,
+    device_languages, pick_language, saved_language, speak_like_the_account, use_marked_page,
     use_the_region_s_portuguese,
 };
 pub use tabs::{TABS, TabBar};

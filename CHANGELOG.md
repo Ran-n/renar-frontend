@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/26 19:51:49.836421
++ Revised: 	2026/12/26 19:59:18.196610
 -->
 
 # Changelog
@@ -54,6 +54,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Android's bar at the bottom takes the page's colour while the app loads, instead of a black strip
 - The Rust test version's welcome tour lights the tab it speaks of on every step, and colours that follow the theme no longer vanish when they change
 - The Rust test version shows a scrollbar under rows that go on sideways when there is a mouse, and uses one font on Windows
+- The Rust test version's program for Windows carries Renar's icon and name, instead of the build tool's logo
 - Some Galician texts about colours, the countdown and importing were not real Galician
 - The Portuguese texts, which mixed European and Brazilian words and two ways of addressing the reader, are European throughout, in both apps
 - An update from this app to the Rust one keeps Renar's shortcut on the home screen, its name and its light and dark icons, and clears the old app's pictures, downloaded updates and log from the phone

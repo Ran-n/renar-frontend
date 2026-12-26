@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:45:50.217789
-Revised: 2026/12/26 00:30:50.042600
+Revised: 2026/12/26 19:59:18.148185
 
 The Windows installer's rules that need no build: one name for the target everywhere, and what renar.iss is given.
 """
 
 import re
+import tomllib
 from pathlib import Path
 
 import build_installer
@@ -52,6 +53,14 @@ def stage(folder: Path) -> Path:
     (folder / portable.PROGRAM).write_bytes(b"MZ made-up program")
     (folder / "LICENSE.txt").write_text("© made-up", encoding="utf-8")
     return folder
+
+
+def test_the_program_carries_renar_s_icon_and_name() -> None:
+    bundle = tomllib.loads((portable.APP / "Dioxus.toml").read_text(encoding="utf-8"))["bundle"]
+    icons = [(portable.APP / icon).resolve() for icon in bundle["icon"]]
+    assert icons == [build_installer.SCRIPT.with_name("renar.ico").resolve()]
+    assert icons[0].is_file()
+    assert bundle["short_description"] == "Renar"
 
 
 def test_the_updater_asks_for_the_file_the_build_makes() -> None:

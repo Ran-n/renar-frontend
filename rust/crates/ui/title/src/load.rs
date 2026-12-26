@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.586021
-+ Revised: 	2026/12/25 10:20:10.822137
++ Revised: 	2026/12/26 19:40:38.110815
 */
 
 //! Asking for everything on a page at once.
@@ -63,26 +63,35 @@ impl Page {
         *self.load.peek() != load
     }
 
-    async fn load_entry(mut self, load: u32) {
+    /// Finds the reader's entry. One that another device removed may be there again as a new one, or not at all.
+    async fn load_entry(self, load: u32) {
         let api = consume_context::<Api>();
-        let known = self.entry_id();
-        let found = match (known, self.title_id()) {
-            (Some(entry), _) => {
-                let reading = join3(api.entry(entry), api.watched(entry), self.load_watches());
-                let (entry, watched, ()) = reading.await;
-                if !self.is_old(load) {
-                    self.show_history(watched.map(History::from));
-                }
-                entry.map(Some)
+        if let Some(entry) = self.entry_id() {
+            let reading = join3(api.entry(entry), api.watched(entry), self.load_watches());
+            let (answer, watched, ()) = reading.await;
+            if self.is_old(load) {
+                return;
             }
-            (None, Some(title)) => api.entry_of(title).await,
-            (None, None) => Ok(None),
-        };
-        if self.is_old(load) {
-            return;
+            let is_gone = matches!(&answer, Err(error) if error.is_missing());
+            if !is_gone {
+                self.show_history(watched.map(History::from));
+                self.show_answer(answer.map(Some), Some(entry)).await;
+                return;
+            }
+            self.forget();
         }
+        let found = match self.title_id() {
+            Some(title) => api.entry_of(title).await,
+            None => Ok(None),
+        };
+        if !self.is_old(load) {
+            self.show_answer(found, None).await;
+        }
+    }
+
+    async fn show_answer(mut self, found: Result<Option<Entry>, ApiError>, before: Option<i64>) {
         match found {
-            Ok(entry) => self.show_entry(entry, known).await,
+            Ok(entry) => self.show_entry(entry, before).await,
             Err(ApiError::SessionOver) => {}
             Err(error) if renar_ui_auth::ended(&error) => {}
             Err(error) => self.problem.set(Some(error)),

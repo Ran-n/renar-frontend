@@ -4472,7 +4472,6 @@ dependencies = [
  "futures-util",
  "renar-model-api",
  "renar-model-i18n",
- "renar-model-theme",
  "renar-platform-api",
  "renar-platform-settings",
  "renar-ui-lists",
@@ -4585,6 +4584,7 @@ dependencies = [
  "renar-ui-stats",
  "renar-ui-talk",
  "renar-ui-watch",
+ "serde_json",
  "tracing",
 ]
 

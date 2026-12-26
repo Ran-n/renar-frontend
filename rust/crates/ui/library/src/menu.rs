@@ -1,22 +1,21 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.812835
-+ Revised: 	2026/12/25 02:50:30.812835
++ Revised: 	2026/12/26 19:40:37.774529
 */
 
 //! What can be done to a title from the shelf, and the question before it is removed.
 
 use dioxus::prelude::*;
-use renar_model_api::Entry;
+use renar_model_api::{Entry, Status};
 use renar_model_i18n::fill;
 use renar_platform_api::TitleRef;
 use renar_ui_lists::{AddToList, MenuItem};
-use renar_ui_shared::{Dialog, Icon, IconButton, Symbol, Toasts, use_words};
+use renar_ui_shared::{AskToRemove, Dialog, Icon, Symbol, Toasts, use_words};
 
-use crate::label::status_name;
 use crate::manner::use_manner;
 use crate::rows::Row;
-use crate::rules::{has_a_next_episode, has_notes, is_web_link, next_statuses};
+use crate::rules::{has_a_next_episode, is_web_link, next_statuses};
 use crate::store::Asking;
 use crate::{Beyond, Library};
 
@@ -69,8 +68,8 @@ fn Menu(row: Row) -> Element {
 fn Marks(row: Row) -> Element {
     let mut library = use_context::<Library>();
     let words = use_words();
-    let mark = |status| {
-        let name = words.tr(status_name(status, row.media_type));
+    let mark = |status: Status| {
+        let name = words.tr(status.label_of(row.media_type));
         fill(words.tr("Mark as {status}"), &[("status", name)])
     };
     let (symbol, text) = if row.is_favorite {
@@ -159,33 +158,15 @@ fn Rest(row: Row) -> Element {
     }
 }
 
-/// Asks before a title is removed. The question closes at once, so it is answered once.
+/// Asks before a title is removed.
 #[component]
 fn Remove(row: Row) -> Element {
     let mut library = use_context::<Library>();
-    let words = use_words();
-    let name = use_manner().read().name(&row);
-    let title = fill(words.tr(r#"Remove "{title}"?"#), &[("title", &name)]);
     let id = row.id;
     rsx! {
-        Dialog {
-            title, onclose: move |()| library.asking.set(None),
-            actions: rsx! {
-                IconButton { symbol: Symbol::Clear, label: "Cancel", onclick: move |_| library.asking.set(None) }
-                span { class: "library-danger",
-                    IconButton { symbol: Symbol::DeleteForever, label: "Remove",
-                        onclick: move |_| {
-                            library.asking.set(None);
-                            library.remove(id);
-                        },
-                    }
-                }
-            },
-            if has_notes(&row) {
-                p { class: "library-danger",
-                    {words.tr("This will also erase its logged progress and rating — this can't be undone.")}
-                }
-            }
+        AskToRemove {
+            name: use_manner().read().name(&row), loses_marks: row.has_marks(),
+            onclose: move |()| library.asking.set(None), onremove: move |()| library.remove(id),
         }
     }
 }

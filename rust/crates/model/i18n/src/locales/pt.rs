@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.600053
-+ Revised: 	2026/12/26 00:30:49.093259
++ Revised: 	2026/12/26 19:40:37.283850
 */
 
 //! European Portuguese. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -55,6 +55,7 @@ pub static PT: &[(&str, &str)] = &[
     ("1 saved", "1 guardado"),
     ("1 season", "1 temporada"),
     ("1 title", "1 título"),
+    ("1 to air", "1 por exibir"),
     ("1 updated with new data", "1 atualizado com novos dados"),
     ("1 vote", "1 voto"),
     ("6-digit code", "Código de 6 dígitos"),
@@ -1271,6 +1272,7 @@ pub static PT: &[(&str, &str)] = &[
         "Profile style is currently disabled",
         "O estilo do perfil está desativado de momento",
     ),
+    ("Progress", "Progresso"),
     ("Pronunciation", "Pronúncia"),
     (
         "Provide title_id, or media_type and title",
@@ -1322,6 +1324,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Remove \"{title}\"?", "Remover \"{title}\"?"),
     ("Remove background", "Remover fundo"),
     ("Remove dislike", "Remover \"Não gosto\""),
+    ("Remove from library", "Remover da biblioteca"),
     ("Remove rating", "Remover classificação"),
     ("Remove the old copy", "Remover a cópia antiga"),
     ("Remove this rewatch", "Remover esta repetição"),
@@ -1982,6 +1985,7 @@ pub static PT: &[(&str, &str)] = &[
     ),
     ("Unreport", "Retirar denúncia"),
     ("Untitled theme", "Tema sem nome"),
+    ("Up to date", "Em dia"),
     (
         "Up to date. Checked at {time}.",
         "Atualizado. Verificado às {time}.",
@@ -2407,6 +2411,7 @@ pub static PT: &[(&str, &str)] = &[
         "Os finais de {n} séries no dia da exibição ou no seguinte",
     ),
     ("{n} titles", "{n} títulos"),
+    ("{n} to air", "{n} por exibir"),
     (
         "{n} updated with new data",
         "{n} atualizados com novos dados",

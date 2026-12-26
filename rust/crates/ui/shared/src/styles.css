@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.855943
-+ Revised: 	2026/12/25 15:42:57.260132
++ Revised: 	2026/12/26 19:40:37.941020
 */
 
 /* The colours are the theme's (theme.rs), under Material's names for them.
@@ -164,6 +164,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
 .dim { color: var(--on-surface-variant); font-size: 13px; margin: 0 0 8px; }
 .line { height: 4px; border-radius: 2px; background: var(--surface-container-highest); overflow: hidden; margin: 4px 0; }
 .line i { display: block; height: 100%; background: var(--primary); }
+/* the same at the foot of a poster */
+.track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgb(255 255 255 / .24); }
+.track i { display: block; height: 100%; }
+.track.faint { height: 4px; border-top: 1px solid var(--outline); }
+.warns { color: var(--text-error); }
 .episode > * + * { margin-left: 8px; }
 .people > * + * { margin-left: 10px; }
 .people { display: flex; overflow-x: auto; height: 132px; }

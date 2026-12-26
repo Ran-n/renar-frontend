@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.621938
-+ Revised: 	2026/12/25 10:20:09.290617
++ Revised: 	2026/12/26 19:40:37.398876
 */
 
 //! What the buttons of a book's page do.
@@ -9,7 +9,8 @@
 use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange};
 use renar_platform_api::{Api, ApiError, Part};
-use renar_ui_shared::{Change, Changes};
+use renar_ui_shared::{Change, Changes, remove_from_library};
+use renar_ui_watch::complain;
 
 use super::Book;
 use crate::facts::new_entry;
@@ -40,6 +41,18 @@ impl Book {
             self.words.lang(),
         );
         self.once(move |api| async move { api.add_entry(&new).await });
+    }
+
+    /// Takes the book out of the library. The page stays, and offers to add it.
+    pub fn remove(self) {
+        let Some(entry) = self.entry_id() else {
+            return;
+        };
+        self.home.run(async move {
+            if let Err(error) = remove_from_library(entry).await {
+                complain(&error, None);
+            }
+        });
     }
 
     /// The reader's edition is the one whose ISBN led here.

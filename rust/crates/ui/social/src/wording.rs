@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.746736
-+ Revised: 	2026/12/25 10:20:10.202015
++ Revised: 	2026/12/26 19:45:05.042532
 */
 
 //! What the screens about people say.
 
-use renar_model_api::{Entry, FeedEntry, Kind, PublicUser, Status};
+use renar_model_api::{Entry, FeedEntry, Kind, PublicUser, Seen};
 use renar_model_i18n::{Lang, fill};
 
 const SEPARATOR: &str = " · ";
@@ -29,20 +29,13 @@ pub fn verb(entry: &FeedEntry, lang: Lang) -> &str {
 
 /// The status of an entry in someone's library.
 pub fn status_text(entry: &Entry, lang: Lang) -> &'static str {
-    match (entry.status, entry.media_type) {
-        (Status::WantToWatch, Kind::Book) => lang.tr("Want to read"),
-        (Status::WantToWatch, _) => lang.tr("Planned"),
-        (Status::Watching, Kind::Book) => lang.tr("Reading"),
-        (Status::Watching, _) => lang.tr("In progress"),
-        (Status::Paused, _) => lang.tr("Paused"),
-        (Status::Completed, Kind::Book) => lang.tr("Read"),
-        (Status::Completed, _) => lang.tr("Finished"),
-        (Status::Dropped, _) => lang.tr("Dropped"),
-    }
+    lang.tr(entry.status.label_of(entry.media_type))
 }
 
-/// How far into a series someone is: "3/10 eps", or "3 eps" when nobody knows how many there are.
-fn episodes(watched: i32, total: Option<i32>, lang: Lang) -> Option<String> {
+/// How far into a series someone is: "3/10 eps" of those that have aired, or of all that were announced when nobody
+/// knows which have; "3 eps" when nobody knows how many there are.
+fn episodes(aired: Option<Seen>, announced: (i32, Option<i32>), lang: Lang) -> Option<String> {
+    let (watched, total) = aired.map_or(announced, |aired| (aired.seen, Some(aired.of)));
     let text = match (watched, total.unwrap_or_default()) {
         (0, _) => return None,
         (1, 0) => lang.tr("1 ep"),
@@ -62,7 +55,8 @@ fn episodes(watched: i32, total: Option<i32>, lang: Lang) -> Option<String> {
 pub fn progress(entry: &FeedEntry, lang: Lang) -> String {
     let is = |kind: Kind| entry.media_type == kind.wire();
     let progress = if is(Kind::TvShow) {
-        episodes(entry.episodes_watched, entry.total_episodes, lang)
+        let announced = (entry.episodes_watched, entry.total_episodes);
+        episodes(entry.aired(), announced, lang)
     } else if is(Kind::Book) && entry.pages_read != 0 {
         let page = entry.pages_read.to_string();
         Some(fill(lang.tr("Page {n}"), &[("n", &page)]))
@@ -76,7 +70,10 @@ pub fn progress(entry: &FeedEntry, lang: Lang) -> String {
 pub fn saved_line(entry: &Entry, lang: Lang) -> String {
     let year = entry.year.filter(|year| *year != 0);
     let watched = match entry.media_type {
-        Kind::TvShow => episodes(entry.episodes_watched, entry.total_episodes, lang),
+        Kind::TvShow => {
+            let announced = (entry.episodes_watched, entry.total_episodes);
+            episodes(entry.aired(), announced, lang)
+        }
         Kind::Film | Kind::Book => None,
     };
     let status = Some(status_text(entry, lang).to_owned());
@@ -119,7 +116,9 @@ mod tests {
     use renar_model_api::{FeedEntry, PublicUser};
     use renar_model_i18n::Lang;
 
-    use super::{profile_counts, progress, row_counts, verb};
+    use serde_json::{from_value, json};
+
+    use super::{profile_counts, progress, row_counts, saved_line, verb};
 
     fn entry(kind: &str, status: &str) -> FeedEntry {
         FeedEntry {
@@ -154,11 +153,34 @@ mod tests {
         assert_eq!(watched(3, None), "3 eps");
         assert_eq!(watched(1, Some(1)), "1/1 ep");
         assert_eq!(watched(3, Some(10)), "3/10 eps");
+        let airing = FeedEntry {
+            episodes_watched: 3,
+            total_episodes: Some(10),
+            episodes_aired: Some(8),
+            episodes_left: Some(5),
+            ..entry("tv_show", "watching")
+        };
+        assert_eq!(progress(&airing, Lang::English), "3/8 eps");
         let book = FeedEntry {
             pages_read: 120,
             ..entry("book", "watching")
         };
         assert_eq!(progress(&book, Lang::English), "Page 120");
+    }
+
+    #[test]
+    fn a_series_in_someone_s_library_counts_only_what_has_aired() {
+        let line = |aired: Option<i32>, left: Option<i32>| {
+            let entry = json!({
+                "id": 1, "media_type": "tv_show", "title": "Low Tide", "display_title": "Low Tide",
+                "status": "watching", "episodes_watched": 9, "total_episodes": 18, "episodes_aired": aired,
+                "episodes_left": left, "is_favorite": false, "created_at": "2026-12-24T20:00:00Z",
+                "updated_at": "2026-12-24T20:00:00Z"
+            });
+            saved_line(&from_value(entry).expect("an entry"), Lang::English)
+        };
+        assert_eq!(line(Some(12), Some(3)), "In progress · 9/12 eps");
+        assert_eq!(line(None, None), "In progress · 9/18 eps");
     }
 
     #[test]

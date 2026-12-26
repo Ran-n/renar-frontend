@@ -1,15 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.403099
-+ Revised: 	2026/12/25 02:50:27.403099
++ Revised: 	2026/12/26 19:40:37.341731
 */
 
 //! What the reader keeps of a book in their library, and the button that puts it there.
 
 use dioxus::prelude::*;
-use renar_model_api::Status;
-use renar_ui_home::wording::books::percent;
-use renar_ui_shared::{Icon, Symbol, use_words};
+use renar_model_api::{Entry, Kind, Status};
+use renar_ui_shared::{AskToRemove, Icon, IconButton, PageProgress, Symbol, use_words};
 use renar_ui_talk::Ratings;
 
 use crate::editions::EditionPicker;
@@ -34,7 +33,10 @@ pub fn Owned(book: Book) -> Element {
             }
         }
         EditionPicker { book }
-        StatusPicker { book }
+        div { class: "book-standing",
+            StatusPicker { book }
+            Remove { book }
+        }
         Progress { book }
         NumberField { book, number: Number::EditionPages }
         Ratings { title: book.title(), entry }
@@ -48,22 +50,32 @@ pub fn Owned(book: Book) -> Element {
     }
 }
 
+/// Takes the book out of the library, once the reader says so.
+#[component]
+fn Remove(book: Book) -> Element {
+    let mut asks = use_signal(|| false);
+    let entry = book.entry.read();
+    rsx! {
+        IconButton { symbol: Symbol::Delete, label: "Remove from library", onclick: move |_| asks.set(true) }
+        if asks() {
+            AskToRemove {
+                name: book.facts().title, loses_marks: entry.as_ref().is_some_and(Entry::has_marks),
+                onclose: move |()| asks.set(false), onremove: move |()| book.remove(),
+            }
+        }
+    }
+}
+
 /// The page the reader is at, and a bar of how much that is of the book when its length is known.
 #[component]
 fn Progress(book: Book) -> Element {
-    let words = use_words();
     let entry = book.entry.read();
-    let read = entry
-        .as_ref()
-        .and_then(|entry| percent(entry.pages_read, entry.pages_total));
+    let progress = entry.as_ref().and_then(Entry::progress);
     rsx! {
         div { class: "book-progress",
             NumberField { book, number: Number::Page }
-            if let Some(read) = read {
-                div { class: "line", role: "progressbar", aria_label: words.tr("Page"), aria_valuemin: "0", aria_valuemax: "100",
-                    aria_valuenow: "{read}", aria_valuetext: "{read}%",
-                    i { style: "width: {read}%" }
-                }
+            if let Some(progress) = progress {
+                PageProgress { progress, kind: Kind::Book }
             }
         }
     }

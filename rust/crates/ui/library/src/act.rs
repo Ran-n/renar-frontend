@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.606249
-+ Revised: 	2026/12/25 02:50:30.606249
++ Revised: 	2026/12/26 19:40:37.683279
 */
 
 //! What the reader does to a title from the shelf, and what other screens did to one.
@@ -10,7 +10,7 @@ use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange, Status};
 use renar_platform_api::{Api, ApiError};
 use renar_ui_lists::is_over;
-use renar_ui_shared::{Change, Changes, Toasts, Words};
+use renar_ui_shared::{Change, Changes, Toasts, Words, remove_from_library};
 
 use crate::Library;
 use crate::next::{is_caught_up, mark_next_episode};
@@ -149,9 +149,8 @@ impl Library {
     /// Takes a title out of the library.
     pub(crate) fn remove(self, id: i64) {
         self.go(async move {
-            match consume_context::<Api>().remove_entry(id).await {
-                Ok(()) => consume_context::<Changes>().note(Change::Removed(id)),
-                Err(error) => complain(&error),
+            if let Err(error) = remove_from_library(id).await {
+                complain(&error);
             }
         });
     }

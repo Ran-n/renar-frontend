@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.021415
-+ Revised: 	2026/12/25 02:50:29.021415
++ Revised: 	2026/12/26 19:40:37.540369
 */
 
 //! What Explore shows and how it gets it. It lives as long as the screen, which stays built until the reader signs out.
@@ -24,6 +24,17 @@ use crate::typed::Typed;
 /// How long the reader stops typing before it searches.
 const PAUSE: Duration = Duration::from_millis(400);
 
+/// A title on its way out of the library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Leaving {
+    /// Its entry.
+    pub entry: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether something the reader put in may go with it.
+    pub loses_marks: bool,
+}
+
 /// The state of the screen, shared with its parts through the context.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Explore {
@@ -39,6 +50,8 @@ pub struct Explore {
     pub grades: Signal<BTreeMap<i64, Ratings>>,
     /// What is in the reader's library.
     pub owned: Owned,
+    /// The title that is asked about before it is removed.
+    pub removing: Signal<Option<Leaving>>,
     pub(crate) kept: CopyValue<Vec<(Ask, Vec<Found>)>>,
     /// Whose filters these are, once it is known.
     reader: CopyValue<Option<i64>>,
@@ -97,6 +110,7 @@ impl Explore {
             problem: Signal::new(None),
             grades: Signal::new(BTreeMap::new()),
             owned: Owned::new(),
+            removing: Signal::new(None),
             kept: CopyValue::new(Vec::new()),
             reader: CopyValue::new(None),
             picked: CopyValue::new(false),

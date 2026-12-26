@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/26 00:30:48.943729
++ Revised: 	2026/12/26 19:40:37.110402
 -->
 
 # User guide
@@ -41,15 +41,23 @@ Everything you've saved. The tabs pick the kind (films, TV shows, books) and the
 planned, paused, finished or dropped. The heart at the top shows only your favorites, and the search box looks through
 your own titles.
 
+The bar at the foot of a poster is how far you are, in the colour of the title's status. A series counts only the
+episodes that have aired: once you've seen them all the bar is full and takes the colour of a finished title, though the
+series stays in progress while more are to come. One you paused or dropped keeps its own colour.
+
 ## Explore
 
 Search every film, series and book, or browse **Trending** and **Popular**. **+** adds a title to your library without
-leaving the list; a tick marks the ones you already have. Films and series come from The Movie Database, books from
+leaving the list. The ones you already have show the same bar as in your library and a tick; press the tick to take the
+title out again, after a question. Films and series come from The Movie Database, books from
 Open Library.
 
 ## A title's page
 
-- **Status:** where you are with it. A series still on air is never "finished", since more may come.
+- **Status:** where you are with it. A series still on air is never "finished", since more may come. The line under it
+  says how many of the episodes that have aired you've seen, when you're up to date, and how many are to air.
+- **Remove from library:** the bin beside the status, on a book's page too. The page stays open and offers to add the
+  title again.
 - **Episodes:** tick them one at a time, or mark a season or the whole series. Long-press a ticked episode to log a
   rewatch.
 - **When and where:** each watch has a date you can correct, and **Where?** records the screen (TV, computer, tablet,
@@ -68,7 +76,8 @@ open the edition line to pick yours, type its ISBN, or scan its barcode on Andro
 ## Upcoming
 
 The next episode of each series you follow and the premieres of the films you're waiting for, with a countdown whose
-colour says how near it is. Scroll back to see what aired lately.
+colour says how near it is. The chips show everything, or only what is in progress, planned or paused. Scroll back to
+see what aired lately.
 
 ## Stats and badges
 

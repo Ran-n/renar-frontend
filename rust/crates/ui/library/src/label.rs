@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.730995
-+ Revised: 	2026/12/26 00:30:49.703848
++ Revised: 	2026/12/26 19:40:37.714044
 */
 
 //! What a title on the shelf says about itself: where the reader is in it, and its status.
 
-use renar_model_api::{Entry, Kind, Status};
+use renar_model_api::{Entry, Kind};
 use renar_model_i18n::{Lang, fill};
 
 /// How a season and an episode are written together.
@@ -57,16 +57,6 @@ impl EpisodeStyle {
     }
 }
 
-/// The name of `status` for a title of `kind`, a text to translate: a book is read, not watched.
-pub const fn status_name(status: Status, kind: Kind) -> &'static str {
-    match (kind, status) {
-        (Kind::Book, Status::WantToWatch) => "Want to read",
-        (Kind::Book, Status::Watching) => "Reading",
-        (Kind::Book, Status::Completed) => "Read",
-        _ => status.label(),
-    }
-}
-
 /// The small line over a title's name: the episode or the page the reader is at, else the status.
 pub fn place(entry: &Entry, style: EpisodeStyle, lang: Lang) -> String {
     let place = match entry.media_type {
@@ -77,10 +67,7 @@ pub fn place(entry: &Entry, style: EpisodeStyle, lang: Lang) -> String {
             .map(|(season, episode)| style.write(season, episode, lang)),
         Kind::Book => page(entry, lang),
     };
-    place.unwrap_or_else(|| {
-        lang.tr(status_name(entry.status, entry.media_type))
-            .to_owned()
-    })
+    place.unwrap_or_else(|| lang.tr(entry.status.label_of(entry.media_type)).to_owned())
 }
 
 fn page(entry: &Entry, lang: Lang) -> Option<String> {
@@ -99,24 +86,12 @@ fn pages(entry: &Entry) -> Option<i32> {
     entry.pages_total.filter(|total| *total > 0)
 }
 
-/// The bar under the poster, 0 to 1; `None` draws none. A finished title's is full.
-pub fn progress(entry: &Entry) -> Option<f64> {
-    if entry.status == Status::Completed {
-        return Some(1.0);
-    }
-    if entry.media_type != Kind::Book {
-        return entry.progress();
-    }
-    let share = f64::from(entry.pages_read) / f64::from(pages(entry)?);
-    Some(share.min(1.0))
-}
-
 #[cfg(test)]
 mod tests {
-    use renar_model_api::{Entry, Kind, Status};
+    use renar_model_api::{Entry, Kind};
     use renar_model_i18n::Lang;
 
-    use super::{EpisodeStyle, place, progress, status_name};
+    use super::{EpisodeStyle, place};
     use crate::rows::samples::entry;
 
     fn book(pages_read: i32, pages_total: Option<i32>) -> Entry {
@@ -157,20 +132,5 @@ mod tests {
         assert_eq!(said(&book(50, Some(500))), "p. 50/500");
         assert_eq!(said(&book(50, None)), "Page 50");
         assert_eq!(said(&book(0, Some(500))), "Reading");
-        assert_eq!(status_name(Status::Completed, Kind::Book), "Read");
-        assert_eq!(status_name(Status::Paused, Kind::Book), "Paused");
-    }
-
-    #[test]
-    fn a_bar_shows_pages_or_episodes_and_is_full_when_finished() {
-        assert_eq!(progress(&book(125, Some(500))), Some(0.25));
-        assert_eq!(progress(&book(600, Some(500))), Some(1.0));
-        assert_eq!(progress(&book(5, None)), None);
-        assert_eq!(progress(&entry(1)), None);
-        let finished = Entry {
-            status: Status::Completed,
-            ..entry(1)
-        };
-        assert_eq!(progress(&finished), Some(1.0));
     }
 }

@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/25 02:50:34.869259
-#+ Revised: 	2026/12/25 02:50:34.869259
+#+ Revised: 	2026/12/26 19:40:37.969846
 # ------------------------------------------------------------------------------
 
 [package]
@@ -26,6 +26,9 @@ renar-ui-talk.workspace = true
 renar-ui-watch.workspace = true
 dioxus.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

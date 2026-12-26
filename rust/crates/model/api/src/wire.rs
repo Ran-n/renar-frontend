@@ -530,6 +530,8 @@ pub struct Entry {
     pub next_episode_name: Option<String>,
     pub next_season_total_episodes: Option<i32>,
     pub episodes_watched: i32,
+    pub episodes_aired: Option<i32>,
+    pub episodes_left: Option<i32>,
     pub page_count: Option<i32>,
     #[serde(default)]
     pub authors: Vec<Author>,
@@ -735,6 +737,8 @@ pub struct FeedEntry {
     #[serde(default)]
     pub episodes_watched: i32,
     pub total_episodes: Option<i32>,
+    pub episodes_aired: Option<i32>,
+    pub episodes_left: Option<i32>,
     #[serde(default)]
     pub pages_read: i32,
     pub page_count: Option<i32>,
@@ -906,6 +910,12 @@ pub struct MediaKey {
     pub title_id: Option<i64>,
     pub title: String,
     pub url: Option<String>,
+    pub entry_id: Option<i64>,
+    pub status: Option<Status>,
+    pub episodes_aired: Option<i32>,
+    pub episodes_left: Option<i32>,
+    pub pages_read: Option<i32>,
+    pub pages_total: Option<i32>,
 }
 
 /// The server's `MostWatchedShowOut`.

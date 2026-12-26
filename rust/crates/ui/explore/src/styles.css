@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.062195
-+ Revised: 	2026/12/25 02:50:29.062195
++ Revised: 	2026/12/26 19:40:37.568342
 */
 
 /* Explore. Chrome 83 runs it: see the shared styles. */
@@ -40,6 +40,10 @@
 .explore-open:focus-visible { outline-offset: -2px; }
 /* two wide by three high */
 .explore-poster { position: relative; padding-top: 150%; }
+/* lies over the poster, beside the button that opens the title and not in it, so a screen reader reads it */
+.explore-bar { position: absolute; top: 0; left: 0; width: 100%; padding-top: 150%; pointer-events: none; }
+/* no shade under it here, as the library has: the picture can be as light as the trough */
+.explore-bar .track { background: rgb(0 0 0 / .6); }
 /* covers come in every shape: shown whole, never cut */
 .explore-card.book .picture img { object-fit: contain; }
 /* always two lines high, so the feet of a row are level */

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132942
-+ Revised: 	2026/12/25 02:50:31.132942
++ Revised: 	2026/12/26 19:40:37.806731
 */
 
 //! What the menu of a title may do: the statuses it can go to, and what asks before it is done.
@@ -40,13 +40,6 @@ pub fn has_a_next_episode(entry: &Entry) -> bool {
     entry.media_type == Kind::TvShow && !matches!(entry.status, Status::Completed | Status::Dropped)
 }
 
-/// Whether removing it loses something the reader noted: a rating, progress, or having begun it.
-pub fn has_notes(entry: &Entry) -> bool {
-    entry.rating.is_some_and(|rating| rating != 0)
-        || entry.episodes_watched != 0
-        || entry.status != Status::WantToWatch
-}
-
 /// Whether `url` may be opened: only a web address with a host. A reader's own link must never reach the system as a
 /// file, a script or another app's link.
 pub fn is_web_link(url: &str) -> bool {
@@ -67,7 +60,7 @@ pub fn is_web_link(url: &str) -> bool {
 mod tests {
     use renar_model_api::{Entry, Status};
 
-    use super::{has_a_next_episode, has_notes, is_web_link, next_statuses};
+    use super::{has_a_next_episode, is_web_link, next_statuses};
     use crate::rows::samples::entry;
 
     #[test]
@@ -95,20 +88,6 @@ mod tests {
         };
         assert!(next_statuses(&dropped).is_empty() && !has_a_next_episode(&dropped));
         assert!(has_a_next_episode(&entry(1)));
-    }
-
-    #[test]
-    fn only_a_planned_title_without_a_rating_loses_nothing() {
-        let planned = Entry {
-            status: Status::WantToWatch,
-            ..entry(1)
-        };
-        assert!(!has_notes(&planned));
-        assert!(has_notes(&entry(1)));
-        assert!(has_notes(&Entry {
-            rating: Some(80),
-            ..planned
-        }));
     }
 
     #[test]

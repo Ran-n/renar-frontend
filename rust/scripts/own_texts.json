@@ -19,5 +19,40 @@
     "pt-BR": "Mudar a foto",
     "es": "Cambiar la foto",
     "eo": "Ŝanĝi la foton"
+  },
+  "Remove from library": {
+    "gl": "Retirar da biblioteca",
+    "pt": "Remover da biblioteca",
+    "pt-BR": "Remover da biblioteca",
+    "es": "Quitar de la biblioteca",
+    "eo": "Forigi el la biblioteko"
+  },
+  "Up to date": {
+    "gl": "Ao día",
+    "pt": "Em dia",
+    "pt-BR": "Em dia",
+    "es": "Al día",
+    "eo": "Ĝisdata"
+  },
+  "Progress": {
+    "gl": "Progreso",
+    "pt": "Progresso",
+    "pt-BR": "Progresso",
+    "es": "Progreso",
+    "eo": "Progreso"
+  },
+  "1 to air": {
+    "gl": "1 por emitir",
+    "pt": "1 por exibir",
+    "pt-BR": "1 por exibir",
+    "es": "1 por emitir",
+    "eo": "1 elsendota"
+  },
+  "{n} to air": {
+    "gl": "{n} por emitir",
+    "pt": "{n} por exibir",
+    "pt-BR": "{n} por exibir",
+    "es": "{n} por emitir",
+    "eo": "{n} elsendotaj"
   }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.049424
-+ Revised: 	2026/12/25 02:50:47.049424
++ Revised: 	2026/12/26 19:40:38.167584
 */
 
 //! The marks on a title of the library.
@@ -10,12 +10,12 @@ use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange, Kind, Status, WatchEvent};
 use renar_model_i18n::fill;
 use renar_platform_api::{Api, Part, Watch};
-use renar_ui_shared::{IconButton, Symbol, Words, use_words};
+use renar_ui_shared::{IconButton, PageProgress, Symbol, Words, use_words};
 use renar_ui_watch::{HoldButton, Moment, Place, Tally, WatchDate, WatchPlace};
 
 use super::{OpenLink, StatusPicker};
 use crate::asks::Ask;
-use crate::facts::progress;
+use crate::facts::{progress, progress_text};
 use crate::history::summary_line;
 use crate::page::{Job, Page, use_this_page, words};
 
@@ -40,9 +40,9 @@ pub fn Own() -> Element {
                 chosen: entry.status, owned: true, round: (page.refused)(), disabled: page.is_busy(Job::Status),
                 onpick: move |status| page.once(Job::Status, page.set_status(status)),
             }
+            IconButton { symbol: Symbol::Delete, label: "Remove from library", onclick: move |_| page.open(Ask::Remove) }
             RewatchTitle { again: summary.rewatches, is_finished }
             OpenLink {}
-            IconButton { symbol: Symbol::Delete, label: "Remove", onclick: move |_| page.open(Ask::Remove) }
         }
         if is_finished && entry.media_type == Kind::Film {
             FilmWatch { entry: entry.id }
@@ -122,12 +122,13 @@ fn FilmWatch(entry: i64) -> Element {
 #[component]
 fn Progress(entry: Entry) -> Element {
     let words = use_words();
-    let Some((share, text)) = progress(&entry, words) else {
-        return rsx! {};
-    };
     rsx! {
-        div { class: "line", i { width: "{share}%" } }
-        p { class: "dim title-progress", {text} }
+        if let Some(progress) = progress(&entry) {
+            PageProgress { progress, kind: entry.media_type }
+        }
+        if let Some(text) = progress_text(&entry, words.lang()) {
+            p { class: "dim title-progress", {text} }
+        }
     }
 }
 

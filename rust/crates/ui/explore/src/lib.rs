@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.869131
-+ Revised: 	2026/12/25 14:19:35.778755
++ Revised: 	2026/12/26 19:40:37.483020
 */
 
 //! Explore: a search over every film, series and book, what is trending and popular, and adding any of it to the
@@ -14,6 +14,7 @@ mod controls;
 mod fetch;
 mod grade;
 mod handed;
+mod held;
 mod isbn;
 mod load;
 mod owned;
@@ -26,6 +27,7 @@ use renar_model_api::Kind;
 use renar_platform_scanner::available;
 use renar_ui_shared::{HomeButton, IconButton, Nav, Opening, Screen, Symbol, use_words};
 
+use card::AskFirst;
 use controls::{Feeds, SearchBox, Tabs};
 pub use handed::Handed;
 pub use isbn::{FoundBook, Isbn, IsbnEntry, use_isbn};
@@ -65,6 +67,7 @@ pub fn ExploreScreen() -> Element {
             }
         }
         Results {}
+        AskFirst {}
     }
 }
 

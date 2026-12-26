@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:21:54.012259
-+ Revised: 	2026/12/26 01:17:11.601444
++ Revised: 	2026/12/26 19:40:38.254415
 */
 
 //! The app's frame: it draws the open screen and the ones kept under it, keeps the tab bar, and runs the session.
@@ -20,7 +20,8 @@ use renar_ui_explore::Handed;
 use renar_ui_library::Library;
 use renar_ui_shared::{
     Account, Changes, Dialogs, Nav, STYLES, Screen, Theme, ToastLayer, Toasts, Trail, Words,
-    painted, painted_as_the_system, saved_language, use_marked_page, use_the_region_s_portuguese,
+    painted, painted_as_the_system, saved_language, use_marked_page, use_status_colours,
+    use_the_region_s_portuguese,
 };
 use renar_ui_social::Social;
 use renar_ui_stats::{BadgeQueue, Numbers};
@@ -70,6 +71,7 @@ pub fn App(children: Element) -> Element {
     use_marked_page();
     use_the_region_s_portuguese();
     use_context_provider(Account::new);
+    use_status_colours();
     use_context_provider(Changes::new);
     use_context_provider(Dialogs::new);
     use_context_provider(Toasts::new);

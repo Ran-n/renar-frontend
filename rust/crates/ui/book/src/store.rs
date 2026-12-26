@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.579698
-+ Revised: 	2026/12/25 02:50:27.579698
++ Revised: 	2026/12/26 19:40:37.370063
 */
 
 //! A book on its page: what is known of it, loading the rest, and changing the reader's entry.
@@ -128,7 +128,7 @@ impl Book {
             match answer {
                 Ok(Some(entry)) => self.take(entry),
                 Ok(None) => {
-                    self.entry.set(None);
+                    self.forget();
                     self.known.set(Known::Loaded);
                 }
                 Err(error) if is_over(&error) => {}
@@ -141,10 +141,27 @@ impl Book {
         let api = consume_context::<Api>();
         let (entry, title) = (self.entry_id(), self.title_id());
         match (entry, title) {
-            (Some(entry), _) => api.entry(entry).await.map(Some),
-            (None, Some(title)) => api.entry_of(title).await,
-            (None, None) => Ok(None),
+            (Some(entry), _) => match api.entry(entry).await {
+                // another device removed it; it may be there again as a new one
+                Err(error) if error.is_missing() => self.fetch_by_title(title).await,
+                answer => answer.map(Some),
+            },
+            (None, title) => self.fetch_by_title(title).await,
         }
+    }
+
+    async fn fetch_by_title(self, title: Option<i64>) -> Result<Option<Entry>, ApiError> {
+        match title {
+            Some(title) => consume_context::<Api>().entry_of(title).await,
+            None => Ok(None),
+        }
+    }
+
+    /// The book left the library. It keeps its place in the catalog, so it can be added again.
+    fn forget(mut self) {
+        let title = self.title_id();
+        self.opening.write().title_id = title;
+        self.entry.set(None);
     }
 
     /// The page stays when there is one to show.
@@ -184,12 +201,12 @@ impl Book {
     }
 
     /// Something changed on this device or another.
-    fn hear(mut self, change: Change) {
+    fn hear(self, change: Change) {
         match change {
             Change::Entry(entry) if self.is_mine(&entry) => self.take(*entry),
             Change::Removed(entry) if Some(entry) == self.entry_id() => {
                 self.next_load();
-                self.entry.set(None);
+                self.forget();
             }
             Change::Everything => self.load(),
             Change::Entry(_) | Change::Removed(_) => {}

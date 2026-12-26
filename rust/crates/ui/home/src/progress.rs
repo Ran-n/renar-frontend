@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.623568
-+ Revised: 	2026/12/25 02:50:29.623568
++ Revised: 	2026/12/26 19:40:37.596977
 */
 
 //! How far a series is, how Home draws it, and how many rows fit under the large card.
 
-use renar_model_api::{Entry, User};
+use renar_model_api::{Entry, Seen, User};
 
 /// How the two figures, the season's and the whole series', are drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -73,10 +73,10 @@ pub fn season_share(entry: &Entry) -> Option<f64> {
     share(before, entry.next_season_total_episodes)
 }
 
-/// How much of the whole series is watched, 0 to 1. `None` when its size is unknown.
+/// How much of the whole series is watched, 0 to 1, of the episodes that have aired. `None` when their number is unknown.
 #[must_use]
 pub fn series_share(entry: &Entry) -> Option<f64> {
-    share(entry.episodes_watched, entry.total_episodes)
+    entry.episodes().map(Seen::share)
 }
 
 /// `share` as a whole percentage.
@@ -166,6 +166,14 @@ mod tests {
         assert_eq!(series(9, Some(18)), Some(0.5));
         assert_eq!(series(40, Some(18)), Some(1.0));
         assert_eq!(series(9, None), None);
+    }
+
+    #[test]
+    fn an_episode_that_hasnt_aired_isnt_missing_from_the_series() {
+        let show = json!({
+            "episodes_watched": 9, "total_episodes": 18, "episodes_aired": 12, "episodes_left": 3
+        });
+        assert_eq!(series_share(&entry(&show)), Some(0.75));
     }
 
     #[test]

@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.405447
-+ Revised: 	2026/12/25 02:50:30.405447
++ Revised: 	2026/12/26 19:40:37.625776
 */
 
 //! The words for reading: a book's statuses and the page the reader is at.
 
-use renar_model_api::{Entry, Status};
+use renar_model_api::{Entry, Kind, Status};
 use renar_model_i18n::{Lang, fill};
 
 /// No book has a page with more digits.
@@ -15,13 +15,7 @@ const MOST_DIGITS: usize = 6;
 /// A book's `status` in English, a text to translate.
 #[must_use]
 pub const fn status_label(status: Status) -> &'static str {
-    match status {
-        Status::WantToWatch => "Want to read",
-        Status::Watching => "Reading",
-        Status::Paused => "Paused",
-        Status::Completed => "Read",
-        Status::Dropped => "Dropped",
-    }
+    status.label_of(Kind::Book)
 }
 
 /// What somebody does with a book they have at `status`, in English, a text to translate.

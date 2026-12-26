@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.635966
-+ Revised: 	2026/12/26 01:17:11.336614
++ Revised: 	2026/12/26 19:40:37.911640
 */
 
 //! What every screen shares: the look, the icons, pictures, and where the reader is.
@@ -20,7 +20,9 @@ mod lasting;
 mod nav;
 mod page;
 mod picture;
+mod progress;
 mod refill;
+mod removing;
 mod spoken;
 mod tabs;
 mod theme;
@@ -40,7 +42,9 @@ pub use lasting::{outlive, use_is_open, use_return};
 pub use nav::{Layer, Nav, Opening, Screen, Trail};
 pub use page::{copy, system_is_light};
 pub use picture::{PICTURES, Picture, symbol_of};
+pub use progress::{PageProgress, PosterProgress, use_status_colours};
 pub use refill::refill;
+pub use removing::{AskToRemove, remove_from_library};
 pub use spoken::{
     device_languages, pick_language, saved_language, speak_like_the_account, use_marked_page,
     use_the_region_s_portuguese,

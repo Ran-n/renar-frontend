@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.432242
-+ Revised: 	2026/12/25 14:19:38.747901
++ Revised: 	2026/12/26 19:40:38.053844
 */
 
 //! The row over the episodes: which season, and what can be done with all of it.
@@ -13,6 +13,7 @@ use renar_ui_shared::{Dialog, Icon, IconButton, Symbol, Words, use_words};
 use renar_ui_talk::RatingArc;
 
 use crate::asks::Ask;
+use crate::facts::is_all_marked;
 use crate::history::Mark;
 use crate::marks::spot;
 use crate::page::{Answer, Job, use_this_page};
@@ -164,10 +165,7 @@ fn MarkSeason() -> Element {
 fn MarkShow() -> Element {
     let words = use_words();
     let page = use_this_page();
-    let all = page.entry.read().as_ref().and_then(|entry| {
-        let total = entry.total_episodes.filter(|&total| total > 0)?;
-        Some(entry.episodes_watched >= total)
-    });
+    let all = page.entry.read().as_ref().and_then(is_all_marked);
     let Some(all) = all else { return rsx! {} };
     let name = if all {
         words.tr("Unmark whole show as watched")

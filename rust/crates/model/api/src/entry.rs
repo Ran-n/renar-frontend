@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:11.160607
-+ Revised: 	2026/12/25 01:41:25.653396
++ Revised: 	2026/12/26 19:40:37.138202
 */
 
 //! One title in the reader's library.
@@ -49,18 +49,20 @@ impl Status {
             Self::Dropped => "Dropped",
         }
     }
+
+    /// Its name in English for a title of `kind`, a text to translate: a book is read, not watched.
+    #[must_use]
+    pub const fn label_of(self, kind: Kind) -> &'static str {
+        match (kind, self) {
+            (Kind::Book, Self::WantToWatch) => "Want to read",
+            (Kind::Book, Self::Watching) => "Reading",
+            (Kind::Book, Self::Completed) => "Read",
+            _ => self.label(),
+        }
+    }
 }
 
 impl Entry {
-    /// The bar under the poster, 0 to 1: a series under way. None draws no bar.
-    #[must_use]
-    pub fn progress(&self) -> Option<f64> {
-        let total = self.total_episodes.filter(|&n| n > 0)?;
-        let under_way = !matches!(self.status, Status::WantToWatch | Status::Completed);
-        (self.media_type == Kind::TvShow && under_way)
-            .then(|| (f64::from(self.episodes_watched) / f64::from(total)).min(1.0))
-    }
-
     /// Where a series is, as season and episode; None for a film, a book or a series not begun.
     #[must_use]
     pub fn position(&self) -> Option<String> {
@@ -84,22 +86,6 @@ mod tests {
     }
 
     #[test]
-    fn a_series_under_way_has_a_bar() {
-        assert_eq!(show("watching", 9).progress(), Some(0.5));
-    }
-
-    #[test]
-    fn more_watched_than_known_stays_full() {
-        assert_eq!(show("paused", 40).progress(), Some(1.0));
-    }
-
-    #[test]
-    fn planned_and_finished_have_none() {
-        assert_eq!(show("want_to_watch", 0).progress(), None);
-        assert_eq!(show("completed", 18).progress(), None);
-    }
-
-    #[test]
     fn only_a_series_has_a_position() {
         assert_eq!(show("watching", 9).position().as_deref(), Some("1\u{d7}09"));
         let film = Entry {
@@ -107,6 +93,13 @@ mod tests {
             ..show("completed", 0)
         };
         assert_eq!(film.position(), None);
+    }
+
+    #[test]
+    fn a_book_is_read_and_not_watched() {
+        assert_eq!(Status::Completed.label_of(Kind::Book), "Read");
+        assert_eq!(Status::Paused.label_of(Kind::Book), "Paused");
+        assert_eq!(Status::Completed.label_of(Kind::Film), "Finished");
     }
 
     #[test]

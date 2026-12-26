@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.160580
-+ Revised: 	2026/12/25 02:50:46.160580
++ Revised: 	2026/12/26 19:40:38.025722
 */
 
 //! What opens on top of the page: questions before something is lost, grades, and the list of rewatches.
@@ -9,13 +9,15 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use renar_model_api::{Entry, Episode, Status};
+use renar_model_api::{Entry, Episode};
 use renar_model_i18n::fill;
-use renar_platform_api::{Api, Part};
+use renar_platform_api::Part;
 use renar_ui_lists::AddToList;
-use renar_ui_shared::{Change, Changes, Dialog, IconButton, PICTURES, Symbol, use_words};
+use renar_ui_shared::{
+    AskToRemove, Dialog, IconButton, PICTURES, Symbol, remove_from_library, use_words,
+};
 use renar_ui_talk::{RatingDialog, RatingHistory};
-use renar_ui_watch::{WatchEvents, complain, finish};
+use renar_ui_watch::{WatchEvents, complain};
 
 use crate::history::{Lots, Mark, count};
 use crate::marks::spot;
@@ -77,7 +79,6 @@ fn Question(
     text: String,
     no: &'static str,
     yes: &'static str,
-    #[props(default)] danger: bool,
     onyes: EventHandler,
 ) -> Element {
     let page = use_this_page();
@@ -85,18 +86,14 @@ fn Question(
         Dialog { title, onclose: move |()| page.close(),
             actions: rsx! {
                 IconButton { symbol: Symbol::Clear, label: no, onclick: move |_| page.close() }
-                span { class: if danger { "title-danger" },
-                    IconButton { symbol: if danger { Symbol::Delete } else { Symbol::Tick }, label: yes,
-                        onclick: move |_| {
-                            onyes.call(());
-                            page.close();
-                        },
-                    }
+                IconButton { symbol: Symbol::Tick, label: yes,
+                    onclick: move |_| {
+                        onyes.call(());
+                        page.close();
+                    },
                 }
             },
-            if !text.is_empty() {
-                p { class: if danger { "title-danger" }, {text} }
-            }
+            p { {text} }
         }
     }
 }
@@ -148,39 +145,23 @@ fn Unmark(ask: Ask) -> Element {
     }
 }
 
-/// Whether removing `entry` loses something the reader put in.
-fn has_marks(entry: &Entry) -> bool {
-    entry.rating.is_some() || entry.episodes_watched > 0 || entry.status != Status::WantToWatch
-}
-
 #[component]
 fn Remove() -> Element {
-    let (words, page) = (use_words(), use_this_page());
-    let loses = page.entry.read().as_ref().is_some_and(has_marks);
-    let lost =
-        words.tr("This will also erase its logged progress and rating — this can't be undone.");
+    let page = use_this_page();
+    let loses_marks = page.entry.read().as_ref().is_some_and(Entry::has_marks);
     rsx! {
-        Question {
-            title: fill(words.tr(r#"Remove "{title}"?"#), &[("title", &page.shown_name())]),
-            text: if loses { lost } else { "" }, no: "Cancel", yes: "Remove", danger: true,
-            onyes: move |()| page.run(page.remove()),
+        AskToRemove {
+            name: page.shown_name(), loses_marks, onclose: move |()| page.close(),
+            onremove: move |()| page.run(page.remove()),
         }
     }
 }
 
 impl Page {
-    /// Takes the title out of the library, to the end even when the reader leaves.
+    /// Takes the title out of the library. The page stays, and offers to add it.
     async fn remove(self) {
         let Some(entry) = self.entry_id() else { return };
-        let (api, changes) = (consume_context::<Api>(), consume_context::<Changes>());
-        let removing = finish(async move {
-            let removed = api.remove_entry(entry).await;
-            if removed.is_ok() {
-                changes.note(Change::Removed(entry));
-            }
-            removed
-        });
-        if let Some(Err(error)) = removing.await {
+        if let Err(error) = remove_from_library(entry).await {
             complain(&error, None);
         }
     }
@@ -271,34 +252,6 @@ fn Zoom(path: String) -> Element {
                 button { class: "text", r#type: "button", onclick: move |_| page.close(), {words.tr("Close")} }
             },
             img { class: "title-zoomed", src: "/{PICTURES}{path}", alt: "", onclick: move |_| page.close() }
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use renar_model_api::Entry;
-
-    use super::has_marks;
-
-    fn entry(status: &str, watched: i32, rating: Option<i32>) -> Entry {
-        serde_json::from_value(serde_json::json!({
-            "id": 1, "media_type": "tv_show", "title_id": 2, "title": "Winter Meridian",
-            "display_title": "Winter Meridian", "status": status, "is_favorite": false, "episodes_watched": watched,
-            "rating": rating, "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z"
-        }))
-        .expect("a library entry")
-    }
-
-    #[test]
-    fn only_a_title_with_marks_warns_that_they_go() {
-        assert!(!has_marks(&entry("want_to_watch", 0, None)));
-        for marked in [
-            entry("want_to_watch", 0, Some(80)),
-            entry("want_to_watch", 1, None),
-            entry("dropped", 0, None),
-        ] {
-            assert!(has_marks(&marked));
         }
     }
 }

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/26 19:51:03.544548
++ Revised: 	2026/12/26 19:51:50.630155
 -->
 
 # Design decisions
@@ -2060,13 +2060,64 @@ for a `tv_show` whose `show_status` is known and not in
 library tile's "Mark as …" menu offers "Finished" for it. The backend keeps
 an up-to-date airing show under `watching` (see the backend's
 design-decisions.md, "An airing show is never completed"), so there is no
-"Caught up" label or accent any more; `status_label()` is a plain
-status → label lookup.
+"Caught up" status any more; `status_label()` is a plain
+status → label lookup. The Rust app shows being up to date on the
+progress bar instead, see "Being up to date is a colour and a word, not a
+status".
 
 **Why:** "Finished" (or the old "Caught up" variant of it) for a show still
 airing hid it from every "In progress" view, e.g. the Upcoming tab's
 default filter, while new episodes were still coming. An unknown
 `show_status` keeps "Finished" available (no evidence the show is airing).
+
+### Progress counts only what has aired (Rust app)
+
+`model/api/src/progress.rs` is the one place that works out how far a reader
+is, for the library card, Explore's card, the title page, Home's series
+figure, other people's libraries and the feed. A series' share is
+`(episodes_aired - episodes_left) / episodes_aired`, and the title page adds
+how many announced episodes are still to air, except for a series that has
+ended. From a server that doesn't send those two numbers the app takes the
+older share, `episodes_watched / total_episodes`; `LATE` in
+`rust/scripts/wire.py` names the fields that an older server lacks and a
+newer one always sends. A series of which nothing has aired has no bar.
+
+A write answers only the status and the count of episodes watched, so
+`Entry::move_to` estimates what is left until the entry itself is read
+again, a moment later.
+
+**Why:** `total_episodes` includes announced episodes, so a reader who had
+seen everything looked behind.
+
+### Being up to date is a colour and a word, not a status (Rust app)
+
+With every aired episode seen, the bar of a series in progress takes the
+"Finished" colour (the reader's own with Premium), and the status doesn't
+change. A paused or dropped series keeps its own colour: the reader put it
+away. The bar tells a screen reader "Up to date", and the title page writes
+it. Finished titles have the same colour, on the title page too, whose bar
+was always the theme's main colour. The colours are in one place,
+`ui/shared/src/progress.rs`. On the page itself they are moved in lightness
+until they stand out from the bar's trough at 4.5 to 1; over a poster they
+are as chosen.
+
+**Why:** an airing show stays in progress when caught up, so its bar never
+changed and nobody saw that they were done for now.
+
+### One way out of the library, on every screen (Rust app)
+
+The library's menu, the pages of films, series and books, and the tick on
+Explore's cards share the question (`AskToRemove`) and the removal
+(`remove_from_library`), both in `ui/shared/src/removing.rs`. The removal
+goes on when the screen closes, and tells every screen. An entry that
+another device removed first counts as removed, and a title's page that
+finds its entry gone offers to add the title again.
+
+Explore knows its titles from `GET /media/keys`, which doesn't say whether
+one is graded, so there the question always warns that progress and rating
+go too, unless the title was added or changed since the list came. A key
+without its entry's id, from an older server, keeps a tick that does
+nothing.
 
 ### Upcoming offers no finished or dropped titles (Rust app)
 

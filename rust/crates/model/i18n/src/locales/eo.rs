@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.405356
-+ Revised: 	2026/12/25 02:50:48.405356
++ Revised: 	2026/12/26 19:40:37.194842
 */
 
 //! Esperanto. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -55,6 +55,7 @@ pub static EO: &[(&str, &str)] = &[
     ("1 saved", "1 konservita"),
     ("1 season", "1 sezono"),
     ("1 title", "1 titolo"),
+    ("1 to air", "1 elsendota"),
     ("1 updated with new data", "1 ĝisdatigita kun novaj datumoj"),
     ("1 vote", "1 voĉdono"),
     ("6-digit code", "6-cifera kodo"),
@@ -1181,6 +1182,7 @@ pub static EO: &[(&str, &str)] = &[
         "Profile style is currently disabled",
         "La profilstilo estas nun malŝaltita",
     ),
+    ("Progress", "Progreso"),
     ("Pronunciation", "Prononco"),
     (
         "Provide title_id, or media_type and title",
@@ -1232,6 +1234,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Remove \"{title}\"?", "Ĉu forigi \"{title}\"?"),
     ("Remove background", "Forigi fonon"),
     ("Remove dislike", "Forigi malŝaton"),
+    ("Remove from library", "Forigi el la biblioteko"),
     ("Remove rating", "Forigi takson"),
     ("Remove the old copy", "Forigi la malnovan kopion"),
     ("Remove this rewatch", "Forigi ĉi tiun rerigardon"),
@@ -1889,6 +1892,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Unrecognized export file", "Nerekonata eksportdosiero"),
     ("Unreport", "Retiri raporton"),
     ("Untitled theme", "Sennoma etoso"),
+    ("Up to date", "Ĝisdata"),
     (
         "Up to date. Checked at {time}.",
         "Ĝisdata. Kontrolita je {time}.",
@@ -2287,6 +2291,7 @@ pub static EO: &[(&str, &str)] = &[
         "Finoj de {n} serioj en la tago de sia elsendo aŭ la sekva",
     ),
     ("{n} titles", "{n} titoloj"),
+    ("{n} to air", "{n} elsendotaj"),
     (
         "{n} updated with new data",
         "{n} ĝisdatigitaj kun novaj datumoj",

@@ -1,26 +1,29 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.532645
-+ Revised: 	2026/12/25 02:50:28.532645
++ Revised: 	2026/12/26 19:40:37.454871
 */
 
-//! One title: its poster, its name on up to two lines, and a foot with the year, the grade and the button that adds it.
+//! One title: its poster, its name on up to two lines, and a foot with the year, the grade and the button that adds it
+//! or takes it out. One in the library shows how far the reader is.
 
 use dioxus::prelude::*;
 use renar_model_api::{Found, Kind};
 use renar_platform_api::{PictureSize, sized};
-use renar_ui_shared::{IconButton, Nav, Opening, Picture, Screen, Symbol, symbol_of};
+use renar_ui_shared::{
+    AskToRemove, IconButton, Nav, Opening, Picture, PosterProgress, Screen, Symbol, symbol_of,
+};
 
 use crate::grade::Grade;
 use crate::owned::Mark;
-use crate::store::Explore;
+use crate::store::{Explore, Leaving};
 
 /// A column is up to 160 px wide, 360 to 480 real ones on a phone.
 const POSTER: PictureSize = PictureSize("w342");
 /// Book covers come 180 px wide or large, and nothing between: this asks for the large one.
 const COVER: PictureSize = PictureSize("w500");
 
-/// The card of `found`. A press on it opens the title; one on the button adds it.
+/// The card of `found`. A press on it opens the title; one on the button adds it, or asks to take it out.
 #[component]
 pub fn TitleCard(found: Found) -> Element {
     let nav = use_context::<Nav>();
@@ -51,7 +54,8 @@ pub fn TitleCard(found: Found) -> Element {
                     Grade { title: found.id, catalog: found.vote_average, votes: found.vote_count }
                 }
             }
-            AddButton { found }
+            Bar { title: found.id, kind }
+            LibraryButton { found }
         }
     }
 }
@@ -67,9 +71,26 @@ fn opening(found: &Found) -> Opening {
     }
 }
 
+/// How far the reader is, at the foot of the poster of a title in their library.
 #[component]
-fn AddButton(found: Found) -> Element {
+fn Bar(title: i64, kind: Kind) -> Element {
     let explore = use_context::<Explore>();
+    let progress = use_memo(move || match explore.owned.mark(title) {
+        Mark::Added(held) => held.progress,
+        Mark::Addable | Mark::Adding => None,
+    });
+    let Some(progress) = progress() else {
+        return rsx! {};
+    };
+    rsx! {
+        div { class: "explore-bar", PosterProgress { progress, kind } }
+    }
+}
+
+/// Adds the title, or takes it out once the reader says so.
+#[component]
+fn LibraryButton(found: Found) -> Element {
+    let mut explore = use_context::<Explore>();
     let id = found.id;
     let mark = use_memo(move || explore.owned.mark(id));
     rsx! {
@@ -82,8 +103,38 @@ fn AddButton(found: Found) -> Element {
                     }
                 },
                 Mark::Adding => rsx! { IconButton { symbol: Symbol::Hourglass, label: "Add to library" } },
-                Mark::Added => rsx! { IconButton { symbol: Symbol::Tick, label: "Already in your library" } },
+                Mark::Added(held) => match held.entry {
+                    Some(entry) => rsx! {
+                        IconButton {
+                            symbol: Symbol::Tick, label: "Remove from library",
+                            onclick: move |_| explore.removing.set(Some(Leaving {
+                                entry, name: found.title.clone(), loses_marks: held.has_marks,
+                            })),
+                        }
+                    },
+                    None => rsx! { IconButton { symbol: Symbol::Tick, label: "Already in your library" } },
+                },
             }
+        }
+    }
+}
+
+/// The question before a title leaves the library. It is drawn over the whole screen: a card cuts what doesn't fit it.
+#[component]
+pub fn AskFirst() -> Element {
+    let mut explore = use_context::<Explore>();
+    let Some(leaving) = explore.removing.read().clone() else {
+        return rsx! {};
+    };
+    let Leaving {
+        entry,
+        name,
+        loses_marks,
+    } = leaving;
+    rsx! {
+        AskToRemove {
+            name, loses_marks, onclose: move |()| explore.removing.set(None),
+            onremove: move |()| explore.owned.remove(entry),
         }
     }
 }

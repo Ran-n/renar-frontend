@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 23:23:03.804934
-Revised: 2026/12/25 01:56:48.565246
+Revised: 2026/12/26 19:40:38.286948
 
 Writes what the app and the server send each other as Rust types (crates/model/api/src/wire.rs), from the schema the
 backend publishes, and its routes (crates/platform/api/tests/routes.json), which the client's calls are tested against.
@@ -61,6 +61,9 @@ NAMES = {
 FIELD_ENUMS = {("UsernameAvailability", "reason"): "NameProblem", ("DiaryEntryOut", "type"): "DiaryKind"}
 # Bodies where null clears a field and a missing one leaves it: Option<Option<_>>.
 PATCHES = ("LibraryEntryUpdate", "PremiumStyleUpdate")
+# Fields a server from before them doesn't send: optional here even where a newer one always has them, so that the whole
+# answer isn't refused for lack of one.
+LATE = {("MediaKeyOut", field) for field in ("entry_id", "status")}
 # Fields named with a word Rust keeps for itself.
 WORDS_OF_RUST = {"type": "kind", "match": "fit"}
 BIG = re.compile(r"(^|_)ids?$|_bytes$")
@@ -162,7 +165,7 @@ class Writer:
         if owner in PATCHES:
             kind = f"Option<Option<{kind}>>"
             notes += ["default", 'skip_serializing_if = "Option::is_none"', 'deserialize_with = "sent"']
-        elif nullable or (owner in self.sent and not required):
+        elif nullable or (owner in self.sent and not required) or (owner, field) in LATE:
             kind = f"Option<{kind}>"
             if owner in self.sent:
                 notes.append('skip_serializing_if = "Option::is_none"')

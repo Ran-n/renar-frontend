@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/26 19:51:03.448150
++ Revised: 	2026/12/26 19:51:49.836421
 -->
 
 # Changelog
@@ -27,6 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Rust test version updates itself: it finds a new version, checks who signed it before and after the download, and installs it when asked; on Windows it closes, runs the installer and opens again, and says so when the new version was not installed
 - The Rust test version speaks "Português (Portugal)" and "Português (Brasil)", each with every text of its own; someone who already had Portuguese gets the Brazilian one if their device's region is Brazil, until they pick, and the server still sees one Portuguese
 - The Rust test version tells screen readers which language it speaks
+- The Rust test version takes a title out of the library from a book's page too, and from the tick on Explore's cards, with the question the library asks; on a film's or series' page the bin is now beside the status and named "Remove from library"
+- The Rust test version shows on Explore's cards how far the reader is in the titles they have, with a server that says it
 - Windows gets an installer in Galician, English, Spanish and both Portugueses (`rust/packaging/windows/`), beside the portable zip
 - The Rust test version takes over the settings, the home-made themes and the session of the installed app once, on Android and Windows, so an update doesn't ask people to sign in again
 - The Rust test version picks and saves files, opens the share sheet, pastes a copied theme, remembers its window's size and place and shows the theme's icon on Windows
@@ -41,8 +43,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The README, the contributing guide and the development guide describe the Rust app: how to install, run, build, sign and release it
 - `scripts/ci.sh` checks the Rust app too, on Windows, and takes `python` or `rust` to check only one side
 - The Rust test version asks the server once for what two parts of a screen need at the same moment
+- The Rust test version's bars and counts, those in the feed and in other people's libraries too, leave out episodes that haven't aired, with a server that counts them, and a series' page says how many are to air
+- The Rust test version gives the bar of a series in progress that the reader is up to date with the colour of a finished one, says it in words on the title page and to screen readers, and colours the bar on a title's page by its status
 
 ### Fixed
+- The Rust test version's page of a title that another device removed offers to add it again, instead of an error
 - The Rust test version keeps the theme picked on the device on its sign-in screens, says when the server can't be reached or refuses at the start, refreshes open comments, reviews and lists after a change, and catches up when the live connection can't open
 - The Rust test version's Home shows the notice to confirm the email address, and its tabs all show Renar's mark as the way to Home
 - The Rust test version lets the reader choose where a download of their data or a theme goes on Android, instead of opening the share sheet

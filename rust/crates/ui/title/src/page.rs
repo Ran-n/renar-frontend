@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.656749
-+ Revised: 	2026/12/25 14:19:38.919825
++ Revised: 	2026/12/26 19:40:38.139099
 */
 
 //! What a title's page and an episode's page know, and how they keep up with the other screens. What the opener knew is
@@ -300,8 +300,7 @@ impl Page {
             history.summary = Summary::from(summary);
         }
         if let Some(entry) = &mut *self.entry.write() {
-            entry.status = summary.item_status;
-            entry.episodes_watched = summary.item_episodes_watched;
+            entry.move_to(summary.item_status, summary.item_episodes_watched);
             entry.current_season = summary.item_current_season;
             entry.current_episode = summary.item_current_episode;
             entry.rating = summary.overall_rating;
@@ -325,20 +324,22 @@ impl Page {
                 self.settled.set(true);
                 self.run(self.read_again());
             }
-            Change::Removed(entry) if self.entry_id() == Some(entry) => {
-                // the title keeps its place in the catalog, so it can be added again
-                let opening = Opening {
-                    entry: None,
-                    ..self.as_opening()
-                };
-                self.opening.set(opening);
-                self.entry.set(None);
-                self.history.set(Answer::Waiting);
-                self.watches.set(None);
-            }
+            Change::Removed(entry) if self.entry_id() == Some(entry) => self.forget(),
             Change::Everything => self.load(),
             Change::Entry(_) | Change::Removed(_) => {}
         }
+    }
+
+    /// The title left the library. It keeps its place in the catalog, so it can be added again.
+    pub fn forget(mut self) {
+        let opening = Opening {
+            entry: None,
+            ..self.as_opening()
+        };
+        self.opening.set(opening);
+        self.entry.set(None);
+        self.history.set(Answer::Waiting);
+        self.watches.set(None);
     }
 
     /// What the reader watched couldn't be read: what is shown stays, and an episode's page says it may be old.

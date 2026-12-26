@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132958
-+ Revised: 	2026/12/25 15:42:57.198933
++ Revised: 	2026/12/26 19:40:37.882768
 */
 
 /* Runs on Chrome 83 and takes its colours from the theme, as the shared sheet does. */
@@ -12,7 +12,7 @@
 .library-count { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px;
   border-radius: 8px; background: var(--error); color: var(--on-error); font-size: 11px; line-height: 16px;
   text-align: center; pointer-events: none; }
-.library-liked, .library-danger { color: var(--text-error); }
+.library-liked { color: var(--text-error); }
 
 .library-search { display: flex; align-items: center; flex: none; padding: 0 0 0 10px; }
 .library-search label { flex: 1; min-width: 0; display: flex; align-items: center; height: 48px; padding-left: 12px;
@@ -48,9 +48,6 @@
 .library-heart { position: absolute; top: 6px; left: 6px; color: var(--error); pointer-events: none; }
 .library-more { position: absolute; top: 0; right: 0; width: 32px; height: 32px; display: grid; place-items: center;
   color: #fff; background: radial-gradient(circle, rgb(0 0 0 / .45) 12px, transparent 13px); }
-.library-track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgb(255 255 255 / .24); }
-.library-track i { display: block; height: 100%; }
-.library-faint { height: 4px; border-top: 1px solid var(--outline); }
 .library-elsewhere { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px;
   position: relative; border: 1.5px solid var(--accent-yellow); font-size: 12px; font-weight: 600; text-align: center;
   color: var(--text-yellow); }

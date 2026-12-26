@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.746579
-+ Revised: 	2026/12/25 02:50:48.746579
++ Revised: 	2026/12/26 19:40:37.853021
 */
 
 //! The posters.
@@ -11,9 +11,11 @@ use renar_model_api::Entry;
 use renar_model_i18n::fill;
 use renar_platform_api::{PictureSize, sized};
 use renar_ui_lists::{Tail, TailRow, is_near_the_end};
-use renar_ui_shared::{Icon, Nav, Opening, Picture, Screen, Symbol, symbol_of, use_words};
+use renar_ui_shared::{
+    Icon, Nav, Opening, Picture, PosterProgress, Screen, Symbol, symbol_of, use_words,
+};
 
-use crate::label::{place, progress};
+use crate::label::place;
 use crate::manner::use_manner;
 use crate::rows::Row;
 use crate::store::Asking;
@@ -109,7 +111,7 @@ fn Tile(row: Row) -> Element {
         entry: Some(Box::new(Entry::clone(&row))),
         isbn: None,
     };
-    let bar = progress(&row).zip(manner.paint(row.status));
+    let bar = row.progress();
     let is_favorite = row.is_favorite;
     rsx! {
         div { class: "library-tile",
@@ -123,10 +125,8 @@ fn Tile(row: Row) -> Element {
             if is_favorite {
                 span { class: "library-heart", Icon { symbol: Symbol::Heart, size: 18 } }
             }
-            if let Some((share, paint)) = bar {
-                div { class: if paint.is_faint { "library-track library-faint" } else { "library-track" },
-                    i { width: "{share * 100.0}%", background: "{paint.colour}" }
-                }
+            if let Some(progress) = bar {
+                PosterProgress { progress, kind: row.media_type }
             }
             button {
                 class: "library-more", r#type: "button", aria_label: words.tr("More options"),

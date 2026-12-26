@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.580311
-+ Revised: 	2026/12/25 15:43:18.126404
++ Revised: 	2026/12/26 19:40:37.253571
 */
 
 //! Galician. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -55,6 +55,7 @@ pub static GL: &[(&str, &str)] = &[
     ("1 saved", "1 gardado"),
     ("1 season", "1 tempada"),
     ("1 title", "1 título"),
+    ("1 to air", "1 por emitir"),
     ("1 updated with new data", "1 actualizado con novos datos"),
     ("1 vote", "1 voto"),
     ("6-digit code", "Código de 6 díxitos"),
@@ -1241,6 +1242,7 @@ pub static GL: &[(&str, &str)] = &[
         "Profile style is currently disabled",
         "O estilo do perfil está desactivado agora mesmo",
     ),
+    ("Progress", "Progreso"),
     ("Pronunciation", "Pronuncia"),
     (
         "Provide title_id, or media_type and title",
@@ -1292,6 +1294,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Remove \"{title}\"?", "Eliminar \"{title}\"?"),
     ("Remove background", "Eliminar fondo"),
     ("Remove dislike", "Quitar non me gusta"),
+    ("Remove from library", "Retirar da biblioteca"),
     ("Remove rating", "Retirar puntuación"),
     ("Remove the old copy", "Retirar a copia antiga"),
     ("Remove this rewatch", "Eliminar esta repetición"),
@@ -1943,6 +1946,7 @@ pub static GL: &[(&str, &str)] = &[
     ),
     ("Unreport", "Retirar denuncia"),
     ("Untitled theme", "Tema sen nome"),
+    ("Up to date", "Ao día"),
     (
         "Up to date. Checked at {time}.",
         "Está ao día. Comprobado ás {time}.",
@@ -2371,6 +2375,7 @@ pub static GL: &[(&str, &str)] = &[
         "Os finais de {n} series no día da súa emisión ou no seguinte",
     ),
     ("{n} titles", "{n} títulos"),
+    ("{n} to air", "{n} por emitir"),
     (
         "{n} updated with new data",
         "{n} actualizados con novos datos",

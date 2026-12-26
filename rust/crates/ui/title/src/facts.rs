@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.468722
-+ Revised: 	2026/12/25 02:50:46.468722
++ Revised: 	2026/12/26 19:40:38.082631
 */
 
 //! What a title is, in words.
 
 use jiff::civil::Date;
-use renar_model_api::{Details, Entry, Kind, Status};
-use renar_model_i18n::fill;
+use renar_model_api::{Details, Entry, Kind, Progress, Seen, Standing, Status};
+use renar_model_i18n::{Lang, fill};
 use renar_ui_shared::Words;
 use renar_ui_watch::{day_text, today};
 
@@ -112,25 +112,68 @@ pub fn length(kind: Kind, minutes: Option<i32>, words: Words) -> Option<String> 
     Some(fill(text, &[("n", &minutes)]))
 }
 
-/// How far a series is: the share watched, 0 to 100, and the line that says it.
-pub fn progress(entry: &Entry, words: Words) -> Option<(f64, String)> {
-    let total = entry
-        .total_episodes
-        .filter(|&total| total > 0 && entry.media_type == Kind::TvShow)?;
-    let share = (f64::from(entry.episodes_watched) / f64::from(total)).min(1.0) * 100.0;
-    let text = if total == 1 {
-        words.tr("{eps}/{total} episode · {pct}%")
+/// The bar of a series: the share seen of the episodes that have aired.
+pub fn progress(entry: &Entry) -> Option<Progress> {
+    let episodes = entry
+        .episodes()
+        .filter(|_| entry.media_type == Kind::TvShow)?;
+    Some(Progress {
+        share: episodes.share(),
+        standing: entry.standing(),
+    })
+}
+
+/// How far a series is, in words: "9/12 episodes · 75% · 2 to air". Without the count of those that have aired,
+/// all that were announced count.
+pub fn progress_text(entry: &Entry, lang: Lang) -> Option<String> {
+    if entry.media_type != Kind::TvShow {
+        return None;
+    }
+    let seen = entry.episodes().map(|episodes| seen_text(episodes, lang));
+    let up_to_date = (entry.standing() == Standing::UpToDate).then(|| lang.tr("Up to date"));
+    let to_air = to_air(entry).map(|count| match count {
+        1 => lang.tr("1 to air").to_owned(),
+        many => fill(lang.tr("{n} to air"), &[("n", &many.to_string())]),
+    });
+    let parts = [seen, up_to_date.map(str::to_owned), to_air];
+    let parts: Vec<_> = parts.into_iter().flatten().collect();
+    (!parts.is_empty()).then(|| parts.join(" · "))
+}
+
+fn seen_text(episodes: Seen, lang: Lang) -> String {
+    let text = if episodes.of == 1 {
+        lang.tr("{eps}/{total} episode · {pct}%")
     } else {
-        words.tr("{eps}/{total} episodes · {pct}%")
+        lang.tr("{eps}/{total} episodes · {pct}%")
     };
-    let (watched, total) = (entry.episodes_watched.to_string(), total.to_string());
-    let percent = format!("{share:.0}");
-    let values = [
-        ("eps", watched.as_str()),
-        ("total", total.as_str()),
-        ("pct", percent.as_str()),
-    ];
-    Some((share, fill(text, &values)))
+    let (seen, of) = (episodes.seen.to_string(), episodes.of.to_string());
+    let percent = format!("{:.0}", episodes.share() * 100.0);
+    fill(
+        text,
+        &[
+            ("eps", seen.as_str()),
+            ("total", of.as_str()),
+            ("pct", percent.as_str()),
+        ],
+    )
+}
+
+/// How many announced episodes are to come; `None` for none, for a series that has ended, whatever its numbers say, and
+/// when nobody knows which have aired.
+fn to_air(entry: &Entry) -> Option<i32> {
+    let ended = entry
+        .show_status
+        .as_deref()
+        .is_some_and(|state| ENDED.contains(&state));
+    let count = entry.total_episodes? - entry.episodes_aired?;
+    (count > 0 && !ended).then_some(count)
+}
+
+/// Whether the reader has every episode there is to watch marked; `None` when there is none.
+pub fn is_all_marked(entry: &Entry) -> Option<bool> {
+    let episodes = entry.episodes()?;
+    // a series finished by hand has nothing left to see and no episode marked
+    Some(episodes.is_all() && entry.episodes_watched > 0)
 }
 
 /// Whether `url` is a web address: a link somebody gave a title must never reach the system as a file or a script.
@@ -146,9 +189,71 @@ pub fn is_web(url: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use renar_model_api::{Kind, Status};
+    use renar_model_api::{Entry, Kind, Standing, Status};
+    use renar_model_i18n::Lang;
+    use serde_json::{Value, from_value, json};
 
-    use super::{is_web, statuses};
+    use super::{is_all_marked, is_web, progress, progress_text, statuses};
+
+    /// A series with 12 episodes aired of 14, with `fields` laid over it.
+    fn series(fields: Value) -> Entry {
+        let mut whole = json!({
+            "id": 1, "media_type": "tv_show", "title_id": 2, "title": "Low Tide", "display_title": "Low Tide",
+            "status": "watching", "show_status": "Returning Series", "total_episodes": 14, "episodes_watched": 9,
+            "episodes_aired": 12, "episodes_left": 3, "is_favorite": false,
+            "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z"
+        });
+        let Value::Object(fields) = fields else {
+            panic!("an object")
+        };
+        whole.as_object_mut().expect("an object").extend(fields);
+        from_value(whole).expect("a library entry")
+    }
+
+    fn said(fields: Value) -> Option<String> {
+        progress_text(&series(fields), Lang::English)
+    }
+
+    #[test]
+    fn the_line_counts_what_has_aired_and_says_what_is_to_come() {
+        let line = |text: &str| Some(text.to_owned());
+        assert_eq!(said(json!({})), line("9/12 episodes · 75% · 2 to air"));
+        assert_eq!(
+            said(json!({"episodes_left": 0})),
+            line("12/12 episodes · 100% · Up to date · 2 to air")
+        );
+        let ended = json!({"episodes_left": 0, "status": "completed", "show_status": "Ended"});
+        assert_eq!(said(ended), line("12/12 episodes · 100%"));
+        let announced = json!({"episodes_watched": 0, "episodes_aired": 0, "episodes_left": 0});
+        assert_eq!(said(announced), line("14 to air"));
+        assert_eq!(
+            said(json!({"total_episodes": 13})),
+            line("9/12 episodes · 75% · 1 to air")
+        );
+        assert_eq!(said(json!({"media_type": "film"})), None);
+    }
+
+    #[test]
+    fn without_the_aired_count_the_line_is_as_it_was() {
+        let old = json!({"episodes_aired": null, "episodes_left": null});
+        assert_eq!(said(old).as_deref(), Some("9/14 episodes · 64%"));
+    }
+
+    #[test]
+    fn the_bar_is_full_and_up_to_date_with_every_aired_episode_seen() {
+        let bar = progress(&series(json!({"episodes_left": 0}))).expect("a bar");
+        assert!((bar.share - 1.0).abs() < f64::EPSILON);
+        assert_eq!(bar.standing, Standing::UpToDate);
+    }
+
+    #[test]
+    fn a_show_is_all_marked_without_waiting_for_what_is_to_air() {
+        assert_eq!(is_all_marked(&series(json!({}))), Some(false));
+        let seen = json!({"episodes_watched": 12, "episodes_left": 0});
+        assert_eq!(is_all_marked(&series(seen)), Some(true));
+        let by_hand = json!({"status": "completed", "episodes_watched": 0, "episodes_left": 0});
+        assert_eq!(is_all_marked(&series(by_hand)), Some(false));
+    }
 
     #[test]
     fn a_series_that_goes_on_cannot_be_finished() {

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/26 23:49:29.620978
++ Revised: 	2026/12/26 23:50:08.616656
 -->
 
 # Changelog
@@ -12,61 +12,51 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-27
+
+Renar is a new program from this version on, written in Rust. It has every screen of the one before, opens several times
+faster, and installs over it on Android with the session, the settings and the home-made themes kept. On Windows it is
+installed anew, once, and takes them over at its first start.
+
 ### Added
-- `scripts/ci.sh` holds the checks that run before every push to `master`, and `scripts/ci.sh full` the ones before a release
-- `rust/` holds a Rust test version of the app (sign-in, Library, one title page) to time against this one; it is not shipped, and `rust/bench/` has the timing tools, for a plugged-in phone (its emulator mode is untested since the last change)
-- The Rust test version keeps the session in Android's keystore or Windows Credential Manager, answers Android's back gesture ("Press back again to exit" on a tab), and returns to a long Library at once and at the same place
-- The Rust test version can read a book's barcode with the camera, pick a file, open the share sheet and show the sign-up check, which needs the server update
-- The Rust test version's styles run on Chrome 83, the WebView of an Android 11 phone that never updated it, and a test keeps them so
-- The Rust test version speaks the app's five languages, with Portuguese in two (below), and has its 17 themes and the ones people built, with the same colours; Android's bars take the theme's colour, and Android's dark mode no longer repaints a light theme
-- The Rust test version can make every request the app makes, and `rust/scripts/wire.py` writes their types from the server's own description, so a difference stops the build or a test
-- The Rust test version hears of changes made on another device at once, keeps the open place in a long Library through them, and catches up when it comes back from a lost connection or from sleep
-- The Rust test version keeps pictures on the device (up to 200 MB) and loads eight at a time
-- The Rust test version has the account screens: sign-in with a code from an authenticator or a recovery code, sign-up with the sign-up check, the confirmation email, the welcome tour, setting up an authenticator, changing the password, and deleting the account
-- The Rust test version has every other screen: Home, Library with its lists, Explore with the barcode scanner, Upcoming, the pages of films, series, episodes and books with ratings, comments and reviews, Stats with the diary and badges, the feed and people's profiles, notifications, and the profile with its settings, themes, import and export; sharing a picture isn't in yet, and the list of third-party licenses is written when the app is packaged (`rust/scripts/licenses.py`)
-- The Rust test version shares pictures of a title, a season, an episode, a series' episode grades, and a comment or review, drawn as the app draws them today
-- The Rust test version updates itself: it finds a new version, checks who signed it before and after the download, and installs it when asked; on Windows it closes, runs the installer and opens again, and says so when the new version was not installed
-- The Rust test version speaks "Português (Portugal)" and "Português (Brasil)", each with every text of its own; someone who already had Portuguese gets the Brazilian one if their device's region is Brazil, until they pick, and the server still sees one Portuguese
-- The Rust test version tells screen readers which language it speaks
-- The Rust test version takes a title out of the library from a book's page too, and from the tick on Explore's cards, with the question the library asks; on a film's or series' page the bin is now beside the status and named "Remove from library"
-- The Rust test version shows on Explore's cards how far the reader is in the titles they have, with a server that says it
-- Windows gets an installer in Galician, English, Spanish and both Portugueses (`rust/packaging/windows/`), beside the portable zip
-- The Rust test version takes over the settings, the home-made themes and the session of the installed app once, on Android and Windows, so an update doesn't ask people to sign in again
-- The Rust test version picks and saves files, opens the share sheet, pastes a copied theme, remembers its window's size and place and shows the theme's icon on Windows
+- Windows gets an installer in Galician, English, Spanish and both Portugueses, beside the portable zip. An installed copy updates itself: it closes, installs and opens again, and says so when the new version was not installed
+- "Português (Portugal)" and "Português (Brasil)", each with every text of its own; someone who already had Portuguese gets the Brazilian one if their device's region is Brazil, until they pick
+- A title can be taken out of the library from its page, a book's too, and from the tick on Explore's cards, with the question the library asks
+- Explore's cards show how far the reader is in the titles they have
+- A series' page says how many episodes are still to air
+- Changes made on another device show at once, and what was missed is fetched after a lost connection or sleep
+- Android's back gesture asks to press again before it closes the app from a tab
+- Screen readers are told which language the app speaks
+- On Windows the app remembers its window's size and place
+- `rust/` holds the app, and `rust/packaging/` builds, checks, signs and publishes its releases; GitHub builds the Windows files of a tag and checks pull requests
 - `renar-sign` is written in Rust too (`rust/crates/tools/sign`), with the same commands, keys and file format
-- `rust/packaging/` builds, checks, signs and publishes the Rust app's releases, and GitHub builds the Windows files of a tag and checks pull requests
+- `rust/scripts/wire.py` writes the types of every request from the server's own description, so a difference stops the build or a test
+- `scripts/ci.sh` holds the checks that run before every push to `master`, for both apps; `python` or `rust` checks one side, and `full` is for before a release
 - The development guide says how the legal pages on renar.app are published
 - The design decisions say why a half-typed comment outlives a rebuilt title screen
 - `tests/integration/test_visual_readme.py` and `branding-tools/readme_screenshots.py` take the README's screenshots; the posters they need stay out of the repository
 
 ### Changed
-- The tests no longer fail for being slow on a busy computer: Hypothesis's speed checks are off for all of them
-- `ruff` is locked at 0.12.3 with the dev tools, so every machine formats and lints with the same version
-- The three local plugins ask for the Flet the app uses (1.1.2 or later) instead of 0.85
-- The README's screenshots show Renar on a phone, with both the season and the series in Home's progress rings
+- Bars and counts, those in the feed and in other people's libraries too, leave out episodes that haven't aired
+- The bar of a series in progress that the reader is up to date with has the colour of a finished one, and the title page says it in words
+- The bin on a film's or series' page is beside the status and is named "Remove from library"
+- A download of one's data or a theme asks on Android where to put it, instead of opening the share sheet
 - The README, the contributing guide and the development guide describe the Rust app: how to install, run, build, sign and release it
-- `scripts/ci.sh` checks the Rust app too, on Windows, and takes `python` or `rust` to check only one side
-- The Rust test version asks the server once for what two parts of a screen need at the same moment
-- The Rust test version's bars and counts, those in the feed and in other people's libraries too, leave out episodes that haven't aired, with a server that counts them, and a series' page says how many are to air
-- The Rust test version gives the bar of a series in progress that the reader is up to date with the colour of a finished one, says it in words on the title page and to screen readers, and colours the bar on a title's page by its status
+- The README's screenshots show Renar on a phone, with both the season and the series in Home's progress rings
+- The Python app's tests no longer fail for being slow on a busy computer: Hypothesis's speed checks are off for all of them
+- `ruff` is locked at 0.12.3 with the dev tools, so every machine formats and lints with the same version
+- The three local plugins of the Python app ask for the Flet it uses (1.1.2 or later) instead of 0.85
 
 ### Fixed
-- The Rust test version's page of a title that another device removed offers to add it again, instead of an error
-- The Rust test version keeps the theme picked on the device on its sign-in screens, says when the server can't be reached or refuses at the start, refreshes open comments, reviews and lists after a change, and catches up when the live connection can't open
-- The Rust test version's Home shows the notice to confirm the email address, and its tabs all show Renar's mark as the way to Home
-- The Rust test version lets the reader choose where a download of their data or a theme goes on Android, instead of opening the share sheet
+- The page of a title that another device removed offers to add it again, instead of an error
+- The app says when a title could not be removed from the library, also after its page was left
 - Android's bar at the bottom takes the page's colour while the app loads, instead of a black strip
-- The Rust test version's welcome tour lights the tab it speaks of on every step, and colours that follow the theme no longer vanish when they change
-- The Rust test version shows a scrollbar under rows that go on sideways when there is a mouse, and uses one font on Windows
-- The Rust test version's program for Windows carries Renar's icon and name, instead of the build tool's logo
-- The Rust test version says when a title could not be removed from the library, also after its page was left
+- Android's dark mode no longer repaints a light theme
 - Some Galician texts about colours, the countdown and importing were not real Galician
-- The Portuguese texts, which mixed European and Brazilian words and two ways of addressing the reader, are European throughout, in both apps
-- An update from this app to the Rust one keeps Renar's shortcut on the home screen, its name and its light and dark icons, and clears the old app's pictures, downloaded updates and log from the phone
-- The Rust test version's list of open-source licences names the packages of the system it was built for, and a build stops when `rust/Cargo.lock` is out of date
+- The Portuguese texts no longer mix European and Brazilian words and two ways of addressing the reader
 
 ### Removed
-- The Rust test version's Upcoming no longer has the chips Finished and Dropped, which have nothing to come; a saved filter of either opens as In progress
+- Upcoming no longer has the chips Finished and Dropped, which have nothing to come; a saved filter of either opens as In progress
 - Renar is on GitHub and GitLab only: the links and badges to Codeberg are gone, and new versions no longer go there
 - The files of 0.22.0, 0.23.0, 0.23.1, 0.24.0 and 0.24.1 are gone from GitHub and GitLab, because they carried the build machine's user folder name; the releases and their notes stay
 

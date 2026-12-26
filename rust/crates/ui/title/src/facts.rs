@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.468722
-+ Revised: 	2026/12/26 19:40:38.082631
++ Revised: 	2026/12/26 20:11:37.379983
 */
 
 //! What a title is, in words.
@@ -112,13 +112,15 @@ pub fn length(kind: Kind, minutes: Option<i32>, words: Words) -> Option<String> 
     Some(fill(text, &[("n", &minutes)]))
 }
 
-/// The bar of a series: the share seen of the episodes that have aired.
+/// The bar of a series: the share seen of the episodes that have aired. A finished one is full, as in the library,
+/// also when no episode is marked.
 pub fn progress(entry: &Entry) -> Option<Progress> {
     let episodes = entry
         .episodes()
         .filter(|_| entry.media_type == Kind::TvShow)?;
+    let is_finished = entry.status == Status::Completed;
     Some(Progress {
-        share: episodes.share(),
+        share: if is_finished { 1.0 } else { episodes.share() },
         standing: entry.standing(),
     })
 }
@@ -172,8 +174,13 @@ fn to_air(entry: &Entry) -> Option<i32> {
 /// Whether the reader has every episode there is to watch marked; `None` when there is none.
 pub fn is_all_marked(entry: &Entry) -> Option<bool> {
     let episodes = entry.episodes()?;
-    // a series finished by hand has nothing left to see and no episode marked
-    Some(episodes.is_all() && entry.episodes_watched > 0)
+    // a finished series has nothing left to see, however few of its episodes are marked
+    let is_all = if entry.status == Status::Completed {
+        entry.episodes_watched >= episodes.of
+    } else {
+        episodes.is_all()
+    };
+    Some(is_all && entry.episodes_watched > 0)
 }
 
 /// Whether `url` is a web address: a link somebody gave a title must never reach the system as a file or a script.
@@ -247,12 +254,23 @@ mod tests {
     }
 
     #[test]
+    fn the_bar_of_a_finished_series_is_full_whatever_is_marked() {
+        let old = json!({"status": "completed", "episodes_watched": 0, "episodes_aired": null, "episodes_left": null});
+        let bar = progress(&series(old)).expect("a bar");
+        assert!((bar.share - 1.0).abs() < f64::EPSILON);
+        assert_eq!(bar.standing, Standing::At(Status::Completed));
+    }
+
+    #[test]
     fn a_show_is_all_marked_without_waiting_for_what_is_to_air() {
         assert_eq!(is_all_marked(&series(json!({}))), Some(false));
         let seen = json!({"episodes_watched": 12, "episodes_left": 0});
         assert_eq!(is_all_marked(&series(seen)), Some(true));
-        let by_hand = json!({"status": "completed", "episodes_watched": 0, "episodes_left": 0});
-        assert_eq!(is_all_marked(&series(by_hand)), Some(false));
+        for (marked, all) in [(0, false), (3, false), (12, true), (13, true)] {
+            let done =
+                json!({"status": "completed", "episodes_watched": marked, "episodes_left": 0});
+            assert_eq!(is_all_marked(&series(done)), Some(all), "{marked}");
+        }
     }
 
     #[test]

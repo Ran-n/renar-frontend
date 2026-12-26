@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.160580
-+ Revised: 	2026/12/26 19:40:38.025722
++ Revised: 	2026/12/26 20:11:36.853383
 */
 
 //! What opens on top of the page: questions before something is lost, grades, and the list of rewatches.
@@ -161,9 +161,7 @@ impl Page {
     /// Takes the title out of the library. The page stays, and offers to add it.
     async fn remove(self) {
         let Some(entry) = self.entry_id() else { return };
-        if let Err(error) = remove_from_library(entry).await {
-            complain(&error, None);
-        }
+        remove_from_library(entry, |error| complain(error, None)).await;
     }
 }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.606249
-+ Revised: 	2026/12/26 19:40:37.683279
++ Revised: 	2026/12/26 20:11:37.152125
 */
 
 //! What the reader does to a title from the shelf, and what other screens did to one.
@@ -148,11 +148,7 @@ impl Library {
 
     /// Takes a title out of the library.
     pub(crate) fn remove(self, id: i64) {
-        self.go(async move {
-            if let Err(error) = remove_from_library(id).await {
-                complain(&error);
-            }
-        });
+        self.go(remove_from_library(id, complain));
     }
 }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.621938
-+ Revised: 	2026/12/26 19:40:37.398876
++ Revised: 	2026/12/26 20:11:36.972950
 */
 
 //! What the buttons of a book's page do.
@@ -48,11 +48,8 @@ impl Book {
         let Some(entry) = self.entry_id() else {
             return;
         };
-        self.home.run(async move {
-            if let Err(error) = remove_from_library(entry).await {
-                complain(&error, None);
-            }
-        });
+        self.home
+            .run(remove_from_library(entry, |error| complain(error, None)));
     }
 
     /// The reader's edition is the one whose ISBN led here.

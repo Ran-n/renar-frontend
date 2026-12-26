@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.942426
-+ Revised: 	2026/12/26 19:40:37.511878
++ Revised: 	2026/12/26 20:11:37.067833
 */
 
 //! Which titles are in the reader's library, adding more, and taking them out.
@@ -136,11 +136,7 @@ impl Owned {
 
     /// Takes the title of `entry` out of the library.
     pub fn remove(self, entry: i64) {
-        Runtime::current().spawn(self.scope, async move {
-            if let Err(error) = remove_from_library(entry).await {
-                complain(&error);
-            }
-        });
+        Runtime::current().spawn(self.scope, remove_from_library(entry, complain));
     }
 
     /// Follows what this screen and the others did to the library.

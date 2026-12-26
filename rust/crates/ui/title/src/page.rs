@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.656749
-+ Revised: 	2026/12/26 19:40:38.139099
++ Revised: 	2026/12/26 20:11:37.262257
 */
 
 //! What a title's page and an episode's page know, and how they keep up with the other screens. What the opener knew is
@@ -324,7 +324,11 @@ impl Page {
                 self.settled.set(true);
                 self.run(self.read_again());
             }
-            Change::Removed(entry) if self.entry_id() == Some(entry) => self.forget(),
+            Change::Removed(entry) if self.entry_id() == Some(entry) => {
+                self.forget();
+                // an answer already on its way would bring it back
+                self.load();
+            }
             Change::Everything => self.load(),
             Change::Entry(_) | Change::Removed(_) => {}
         }

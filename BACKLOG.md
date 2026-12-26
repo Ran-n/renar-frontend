@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/24 21:29:08.150496
++ Revised: 	2026/12/26 19:02:55.744350
 -->
 
 # Backlog
@@ -14,7 +14,7 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **22** | **58** |
+| **24** | **57** |
 
 Next backlog number: 70
 
@@ -32,7 +32,6 @@ Next backlog number: 70
 - [B10. Reviewer badge: consider a custom mark instead of the plain star](#b10-reviewer-badge-consider-a-custom-mark-instead-of-the-plain-star)
 - [B11. No admin panel for the frontend surface itself](#b11-no-admin-panel-for-the-frontend-surface-itself)
 - [B12. Registration needs a phone number field and confirmation code step](#b12-registration-needs-a-phone-number-field-and-confirmation-code-step)
-- [B13. Share — add a deep link to the image cards already shipped](#b13-share--add-a-deep-link-to-the-image-cards-already-shipped)
 - [B14. Social login: Continue with Google / Continue with Apple](#b14-social-login-continue-with-google--continue-with-apple)
 - [B15. Recommendation feed](#b15-recommendation-feed)
 - [B16. Payment processor decision: Paddle](#b16-payment-processor-decision-paddle)
@@ -372,39 +371,6 @@ code-entry step as email confirmation, for whichever SMS-verification
 flow the backend ends up with. Blocked on the backend's phone field +
 SMS-sending + verification-endpoint work landing first, and on the open
 question there of whether phone confirmation is required or optional.
-
-## B13. Share — add a deep link to the image cards already shipped
-
-**Added:** 2026-11-14 · Area: Planned features
-**Why / Goal:** free-form text carried over from `TODO.md`, kept whole under Notes; split it into
-Why and Goal when the item is promoted.
-
-### Notes
-
-Share buttons on the title page, season row, library cards, episode page,
-and comment tiles (`share.py`, `share_comment.py`, `share_title_cards.py`, `share_grid_card.py`) build a branded PNG and
-hand it to the native share sheet (`ft.Share.share_files`), falling back
-to a clipboard image copy where the share sheet isn't available
-(`ft.Clipboard.set_image`; desktop gets neither today). Title/episode/
-season cards are a full-bleed backdrop (or episode still) with a bottom
-scrim, an elevated poster tile, and a grade badge — Renar's community
-average, falling back to TMDB, or the viewer's own rating when they turn
-on "My rating on share cards" in Profile; season cards carry the viewer's
-season grade once given. Comment cards lead with the show/film poster
-next to a `kind` eyebrow and title, the same eyebrow/subtitle/title
-language as the title/episode/season cards, then the author (avatar
-ring + name + premium/verified badge, post date, a "seen" glyph and a
-personal-grade pill when the commenter watched/rated it — see
-`renar-backend`'s `_build_watch_info`), the quote, and a like/dislike
-row. Deliberately **not** on
-Explore's result grid — tried and reverted (2026-08-14): those cells are
-only ~150px wide and already carry a rating badge + add button, and a
-third tap target read as crowded even dense-sized. This ships and works
-standalone today; the only thing missing is a shareable URL, since
-there's no public web frontend hosted yet to link to, so the shared
-image doesn't take the recipient anywhere in the app — see
-`renar-backend/TODO.md`'s Share entry for the still-open
-redirect-endpoint half, once there's a real destination to point it at.
 
 ## B14. Social login: Continue with Google / Continue with Apple
 

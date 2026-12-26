@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/24 09:05:17.232544
++ Revised: 	2026/12/26 19:02:55.671253
 -->
 
 # TODO
@@ -25,9 +25,9 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **22** | **58** |
+| **24** | **57** |
 
-Next item number: 100
+Next item number: 102
 
 ## Index
 
@@ -53,6 +53,8 @@ Next item number: 100
 - [96. Show Wrapped as swipeable story cards, each shareable as an image](#96-show-wrapped-as-swipeable-story-cards-each-shareable-as-an-image)
 - [97. Add premium Wrapped extras: card themes and past years](#97-add-premium-wrapped-extras-card-themes-and-past-years)
 - [98. Draw and name the history badges, the book-against-film ones among them](#98-draw-and-name-the-history-badges-the-book-against-film-ones-among-them)
+- [100. Show a series' grades as a grid of seasons and episodes](#100-show-a-series-grades-as-a-grid-of-seasons-and-episodes)
+- [101. Share a title through one sheet, with a link that opens it](#101-share-a-title-through-one-sheet-with-a-link-that-opens-it)
 
 ## Adding an item
 
@@ -1224,3 +1226,81 @@ can't be avoided, the app says ahead of time what the user will see.
 - [ ] No badge of the backend's catalog falls back to the medal or to its code.
 - [ ] The flipped twin is the same drawing, and the names keep the joke in every language.
 - [ ] Ruff, the limits test and the full suite pass.
+
+## 100. Show a series' grades as a grid of seasons and episodes
+
+**[Blocking for 1.0]** · Area: Title page (Rust app only, `rust/`, branch `rust-slice`)
+
+**Why:** the owner wants the whole of a series at a glance, as Series Graph (seriesgraph.com) draws it, with Renar's own colours. Renar has part of it, but hidden: the season header's grid button only shares an image, with a row per season ("Episode grade grid" in `docs/design-decisions.md`).
+**Goal:** a view in the app, easy to find from the series' page, with a column per season and a row per episode, each cell coloured by its grade; and the same grid as one image to share.
+
+### Behaviour
+- The view opens from the series' page, from a button people see without opening a season.
+- Seasons are columns and episodes are rows, in the view and in the image. The season numbers and the episode numbers stay in sight while it scrolls. It works on a phone with many seasons (30) and with very long ones (100 episodes).
+- The reader picks whose grades it shows: Renar (at first), Overall, My grades (only for a series of their library), TMDB. Overall is the mean of the sources that grade the episode, one vote per source, without the reader's own.
+- The sources are one list in one place. A new one is one entry there, and Overall takes it in by itself.
+- A cell without a grade stays empty. When most are empty, the view offers to change to Overall; it never changes by itself.
+- A cell opens its episode.
+- Grades and names of episodes the reader hasn't seen are hidden wherever Renar hides them elsewhere, by the same rule.
+- The grade is written in the cell, so colour is never the only sign. It is readable in every theme, light and dark.
+- "Share" gives the same grid as one image, with the source it shows.
+
+### Out of scope
+- IMDb's grades. Its free data is for personal, non-commercial use only (https://developer.imdb.com/non-commercial-datasets), which has to be checked against Renar's premium plan first. Neither IMDb nor Series Graph is scraped.
+- The Flet app, which only gets fixes.
+
+### Implementation
+1. `rust/crates/ui/title/src/share.rs`: `GradeSource` becomes the list of sources with Overall, used by the view and the image.
+2. A new screen in `rust/crates/ui/title/src/`, opened from the series' page. Seasons load four at a time, as today.
+3. `rust/crates/platform/share/src/grid_card.rs` and `grid.rs`: seasons as columns; the cell's size comes from the longest season and the number of seasons.
+4. The texts in every language (`rust/scripts/texts.py`).
+
+### Tests
+- Overall with none, one and several sources, and with a new source added to the list.
+- The offer to change to Overall: at most half empty, more than half empty, and Overall just as empty.
+- The image with 1 and 30 seasons, and with 1 and 100 episodes; an unseen episode where spoilers are hidden.
+
+### Docs
+- `docs/design-decisions.md`, "Episode grade grid": the new layout, the sources and how to add one. `docs/user-guide.md`: one line. Changelog: one line.
+
+### Done when
+- [ ] The view is found from the series' page without a hint, and works on a phone with 30 seasons and with 100 episodes.
+- [ ] The owner has seen pictures of the view and of the image, light and dark, before it is released.
+- [ ] The lint and the full suite pass.
+
+## 101. Share a title through one sheet, with a link that opens it
+
+**[Blocking for 1.0]** · Area: Sharing (Rust app only, `rust/`, branch `rust-slice`; the page needs the server and renar.app)
+
+**Why:** sharing sends one image, always with the header picture, and nothing leads back to Renar. The owner wants to choose what is sent without making sharing slower, and a link so that people find Renar.
+**Goal:** Share opens one small sheet, set as the last time, so one more tap sends it; and the link opens the title for anyone.
+
+### Behaviour
+- The sheet shows a preview and: Picture (Poster, With header, None), Link to Renar (on at first), Title in (the app's language, Original, More), and the Share button. The first time it is Poster, with the link, in the app's language.
+- It remembers the choices on the device. A language picked under More is for that time only.
+- None with the link off can't be shared: turning one off then turns the other on.
+- With Renar installed the link opens the title in the app. Without it, a public page anyone can see without an account shows the poster, the description and a button to get Renar. Chats show the poster and the name as the link's preview.
+- Where an app takes the picture without the text, the link is also on the picture as a short address.
+- The page says nothing about who shared it.
+
+### Out of scope
+- Comments, reviews and Wrapped keep their own images; they can use the sheet later.
+
+### Implementation
+1. `rust/crates/ui/share/src/`: the sheet and what it remembers; `rust/crates/platform/share/src/title_cards.rs`: the card without the header picture.
+2. `rust/packaging/android/MainActivity.kt`: the text beside the picture (`EXTRA_TEXT`), and links to renar.app opening the app; the same on Windows as far as it allows.
+3. Server: a public route for the page, with its preview tags, a limit on requests, and the languages the app speaks.
+4. renar.app: the address of the page, and the file that lets Android open the app.
+
+### Tests
+- What is remembered and what isn't; the sheet's rules; the card with and without header; the title in each language, and without a translation.
+- The page: an unknown title, a removed one, a book, a film and a series, and a title with markup in its name.
+- A link opened with and without the app, on the test phone.
+
+### Docs
+- `docs/design-decisions.md`: why one sheet that remembers, and why a public page. `docs/user-guide.md`: a short section. Changelog.
+
+### Done when
+- [ ] Sharing as the last time takes two taps.
+- [ ] A link sent to a phone without Renar shows the title, and one with Renar opens it in the app.
+- [ ] The lint and the full suite pass, and the owner agreed to publish the page.

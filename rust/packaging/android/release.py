@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:31.332015
-Revised: 2026/12/25 13:52:31.332015
+Revised: 2026/12/26 23:59:00.536208
 
 Builds every Android release file in one command: an APK per CPU, the universal APK and the Google Play bundle, each
 signed with the upload key, searched for build-machine paths, and given a BLAKE3 checksum; the APKs also get the
@@ -17,7 +17,7 @@ The version is the workspace's (stamps.py). `--trial` is for trying the build: n
 number that can't update the released app is let through.
 
 They install over the released app: the same id (`app.renar`), the upload key (signing.py) and build numbers that go
-on from its own, major x 10000 + minor x 100 + patch, plus 1000 (armeabi-v7a), 2000 (arm64-v8a) or 4000 (x86_64) as
+on from its own, major x 10000 + minor x 100 + patch, plus 2000 (arm64-v8a) or 4000 (x86_64) as
 Flutter's split builds added them; the universal APK and the bundle take no offset, as its unsplit builds did.
 `--expect-certificate` (or RENAR_ANDROID_CERT_SHA256) stops the build when an APK comes out signed with another
 certificate than the released app's (`apksigner verify --print-certs <a released APK>` prints it).

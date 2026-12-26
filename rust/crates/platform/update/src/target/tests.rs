@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.630602
-+ Revised: 	2026/12/25 14:19:28.630602
++ Revised: 	2026/12/26 23:59:00.441609
 */
 
 //! Which copies update themselves, and from which file.
@@ -52,10 +52,6 @@ fn a_computer_copy_from_source_never_updates_itself() {
 #[test]
 fn each_device_takes_the_file_named_for_its_cpu() {
     assert_eq!(apk_name("0.31.0", Abi::Arm64), "renar-0.31.0-arm64-v8a.apk");
-    assert_eq!(
-        apk_name("0.31.0", Abi::Armv7),
-        "renar-0.31.0-armeabi-v7a.apk"
-    );
     assert_eq!(apk_name("0.31.0", Abi::X86_64), "renar-0.31.0-x86_64.apk");
     assert_eq!(Abi::Arm64.platform(), "android-arm64-v8a");
     assert_eq!(
@@ -79,8 +75,9 @@ fn a_setups_name_gives_its_version_back() {
 #[test]
 fn a_kernel_name_picks_the_cpu_as_the_released_app_did() {
     assert_eq!(Abi::for_machine("aarch64"), Some(Abi::Arm64));
-    assert_eq!(Abi::for_machine("armv8l"), Some(Abi::Armv7));
-    assert_eq!(Abi::for_machine("ARMv7l"), Some(Abi::Armv7));
-    assert_eq!(Abi::for_machine("x86_64"), Some(Abi::X86_64));
-    assert_eq!(Abi::for_machine("riscv64"), None);
+    assert_eq!(Abi::for_machine("X86_64"), Some(Abi::X86_64));
+    // 32-bit systems, the last one on a 64-bit CPU
+    for other in ["armv7l", "armv8l", "riscv64"] {
+        assert_eq!(Abi::for_machine(other), None, "{other}");
+    }
 }

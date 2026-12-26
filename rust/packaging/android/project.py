@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:31.264803
-Revised: 2026/12/25 13:52:31.264803
+Revised: 2026/12/26 23:59:00.504907
 
 dx's Gradle project during a release build: where it is, the libraries Gradle packs, the id and numbers it writes, and
 running Gradle itself. What is built, and in which order, is release.py's.
@@ -23,8 +23,8 @@ import stamps
 from build import ROOT, environment, take_the_place_of_the_release
 from sdk_level import APP_BUILD
 
+# no 32-bit ARM: Dioxus stops its build ("Only 64-bit Android targets are supported")
 TRIPLES = {
-    "armeabi-v7a": "armv7-linux-androideabi",
     "arm64-v8a": "aarch64-linux-android",
     "x86_64": "x86_64-linux-android",
 }
@@ -65,9 +65,7 @@ def unix_linkers(ndk_root: Path) -> dict[str, str]:
     if not found:
         raise SystemExit(f"{ndk_root}: no toolchains/llvm/prebuilt/<host>/bin, so no linker")
     return {
-        f"CARGO_TARGET_{triple.upper().replace('-', '_')}_LINKER": str(
-            found[0] / f"{triple.replace('armv7-', 'armv7a-')}{LINK_API}-clang"
-        )
+        f"CARGO_TARGET_{triple.upper().replace('-', '_')}_LINKER": str(found[0] / f"{triple}{LINK_API}-clang")
         for triple in TRIPLES.values()
     }
 

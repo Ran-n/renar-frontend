@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.589135
-+ Revised: 	2026/12/25 14:19:28.589135
++ Revised: 	2026/12/26 23:59:00.411489
 */
 
 //! Which copy of Renar this is: its version, where it was built, how it reached the device, and the name of the
@@ -38,11 +38,9 @@ pub fn release_target() -> Option<&'static str> {
     option_env!("RENAR_RELEASE_TARGET")
 }
 
-/// An Android CPU with a release file of its own.
+/// An Android CPU with a release file of its own. 32-bit ARM has none: Dioxus doesn't build for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Abi {
-    /// 32-bit ARM.
-    Armv7,
     /// 64-bit ARM: nearly every phone.
     Arm64,
     /// x86-64: emulators and a few tablets.
@@ -51,15 +49,13 @@ pub enum Abi {
 
 impl Abi {
     /// Every one, in the order of their build numbers.
-    pub const ALL: [Self; 3] = [Self::Armv7, Self::Arm64, Self::X86_64];
+    pub const ALL: [Self; 2] = [Self::Arm64, Self::X86_64];
 
     /// The one this copy was compiled for.
     #[must_use]
     pub const fn of_this_copy() -> Option<Self> {
         if cfg!(target_arch = "aarch64") {
             Some(Self::Arm64)
-        } else if cfg!(target_arch = "arm") {
-            Some(Self::Armv7)
         } else if cfg!(target_arch = "x86_64") {
             Some(Self::X86_64)
         } else {
@@ -67,12 +63,11 @@ impl Abi {
         }
     }
 
-    /// The one a device whose kernel names its CPU `machine` takes. `armv8l` is a 32-bit system on a 64-bit CPU.
+    /// The one a device whose kernel names its CPU `machine` takes.
     #[must_use]
     pub fn for_machine(machine: &str) -> Option<Self> {
         match machine.to_lowercase().as_str() {
             "aarch64" => Some(Self::Arm64),
-            "armv7l" | "armv8l" => Some(Self::Armv7),
             "x86_64" => Some(Self::X86_64),
             _ => None,
         }
@@ -82,7 +77,6 @@ impl Abi {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Armv7 => "armeabi-v7a",
             Self::Arm64 => "arm64-v8a",
             Self::X86_64 => "x86_64",
         }
@@ -92,7 +86,6 @@ impl Abi {
     #[must_use]
     pub const fn build_offset(self) -> u64 {
         match self {
-            Self::Armv7 => 1000,
             Self::Arm64 => 2000,
             Self::X86_64 => 4000,
         }

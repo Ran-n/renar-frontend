@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/26 23:50:08.616656
++ Revised: 	2026/12/26 23:59:00.291144
 -->
 
 # Changelog
@@ -56,6 +56,7 @@ installed anew, once, and takes them over at its first start.
 - The Portuguese texts no longer mix European and Brazilian words and two ways of addressing the reader
 
 ### Removed
+- Old 32-bit Android phones (`armeabi-v7a`) get no new versions: Dioxus, which the app is now built with, doesn't support them. They stay on 0.30.0
 - Upcoming no longer has the chips Finished and Dropped, which have nothing to come; a saved filter of either opens as In progress
 - Renar is on GitHub and GitLab only: the links and badges to Codeberg are gone, and new versions no longer go there
 - The files of 0.22.0, 0.23.0, 0.23.1, 0.24.0 and 0.24.1 are gone from GitHub and GitLab, because they carried the build machine's user folder name; the releases and their notes stay

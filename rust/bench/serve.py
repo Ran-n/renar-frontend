@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 09:41:10.615724
-Revised: 2026/12/24 23:00:17.567205
+Revised: 2026/12/27 00:00:00.354688
 
 The server both apps are timed against: renar-backend's own throwaway test server over https, with timings.
 
@@ -43,8 +43,7 @@ def _new_cert(subject: str, issuer, issuer_key, *, authority: bool):
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, subject)])
     now = datetime.datetime.now(datetime.UTC)
     builder = (
-        x509
-        .CertificateBuilder()
+        x509.CertificateBuilder()
         .subject_name(name)
         .issuer_name(issuer or name)
         .public_key(key.public_key())

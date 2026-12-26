@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.719116
-+ Revised: 	2026/12/25 14:19:28.719116
++ Revised: 	2026/12/26 23:59:00.472611
 */
 
 //! How versions compare, and the build number Android knows each one by.
@@ -89,7 +89,6 @@ mod tests {
     #[test]
     fn a_build_number_comes_from_the_version_and_the_cpu() {
         assert_eq!(base_build_number("0.30.0"), Some(3000));
-        assert_eq!(build_number("0.30.0", Abi::Armv7), Some(4000));
         assert_eq!(build_number("0.30.0", Abi::Arm64), Some(5000));
         assert_eq!(build_number("0.30.0", Abi::X86_64), Some(7000));
         assert_eq!(base_build_number("0.25.2"), Some(2502));

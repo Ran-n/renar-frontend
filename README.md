@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/26 23:49:29.500289
++ Revised: 	2026/12/26 23:59:00.322195
 -->
 
 <div align="center">
@@ -111,8 +111,8 @@ Get Renar from the [latest release](https://github.com/Ran-n/renar-frontend/rele
 | System | File | What it is |
 |---|---|---|
 | Android | `renar-<version>-arm64-v8a.apk` | **The app. Pick this one on Android**; it fits nearly every phone. |
-| Android | `renar-<version>-universal.apk` | Runs on any phone, and is bigger. For a first install: it doesn't install over one of the others. |
-| Android | `renar-<version>-armeabi-v7a.apk`, `-x86_64.apk` | For old 32-bit phones, and for emulators |
+| Android | `renar-<version>-universal.apk` | Runs on every device the others do, and is bigger. For a first install: it doesn't install over one of the others. |
+| Android | `renar-<version>-x86_64.apk` | For emulators |
 | Windows | `renar-<version>-windows-x86_64-setup.exe` | **The app. Pick this one on Windows.** An installer; the app then updates itself when you say so. |
 | Windows | `renar-<version>-windows-x86_64-portable.zip` | Installs nothing: unpack it anywhere and open `renar-frontend.exe`. You update it by hand. |
 

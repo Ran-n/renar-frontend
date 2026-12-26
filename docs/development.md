@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/26 23:49:29.560894
++ Revised: 	2026/12/26 23:59:00.352468
 -->
 
 # Development guide
@@ -109,7 +109,7 @@ crate's version, and for Android the SDK (build-tools, an NDK) and a JDK:
 
 ```sh
 cargo install dioxus-cli --version 0.7.10 --locked
-rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+rustup target add aarch64-linux-android x86_64-linux-android
 ```
 
 The packaging scripts are Python and use the repository's own environment (`uv sync`); run them from the repository's
@@ -162,11 +162,10 @@ goes to no release page and no installed app fetches it, so it carries no releas
 
 | File | CPUs | Build number for 0.31.0 |
 |---|---|---|
-| `renar-<version>-armeabi-v7a.apk` | 32-bit ARM | 4100 |
 | `renar-<version>-arm64-v8a.apk` | 64-bit ARM, nearly every phone | 5100 |
 | `renar-<version>-x86_64.apk` | emulators | 7100 |
-| `renar-<version>-universal.apk` | all three | 3100 |
-| `renar-<version>.aab` | all three, for Google Play | 3100 |
+| `renar-<version>-universal.apk` | both | 3100 |
+| `renar-<version>.aab` | both, for Google Play | 3100 |
 
 They install over the released app because three things are the released app's own:
 
@@ -177,7 +176,8 @@ They install over the released app because three things are the released app's o
   `RENAR_ANDROID_CERT_SHA256`) stops the build when an APK comes out signed with another certificate; take the value
   from a released APK with `apksigner verify --print-certs`.
 - **the build number**, which goes on from the Flet releases': major × 10000 + minor × 100 + patch (0.30.0 is 3000),
-  plus 1000 for armeabi-v7a, 2000 for arm64-v8a and 4000 for x86_64, as Flutter's split builds added them. A minor or
+  plus 2000 for arm64-v8a and 4000 for x86_64, as Flutter's split builds added them (1000 was 32-bit ARM's, which
+  Dioxus doesn't build for). A minor or
   patch of 100 or more stops the build, and so does a version whose number isn't above 3000. The universal APK and the
   bundle take no offset, as before, so the universal APK doesn't install over a per-CPU one of a nearby version: the
   app's own updater always fetches its CPU's file.
@@ -293,8 +293,8 @@ Neither the signing key nor the upload key ever goes to GitHub, GitLab or any ot
 ```sh
 uv run python rust/packaging/publish_forges.py fetch     # the draft's Windows files, checked against their .b3 and attestation
 uv run python rust/packaging/publish_forges.py sign      # their .minisig
-uv run python rust/packaging/android/release.py          # the four APKs, signed twice, and the bundle
-uv run python rust/packaging/publish_forges.py check     # 6 files, each with .b3 and .minisig
+uv run python rust/packaging/android/release.py          # the three APKs, signed twice, and the bundle
+uv run python rust/packaging/publish_forges.py check     # 5 files, each with .b3 and .minisig
 uv run python rust/packaging/publish_forges.py github    # uploads what the draft lacks, publishes it
 uv run python rust/packaging/publish_forges.py gitlab    # the same release and files on GitLab
 ```
@@ -308,7 +308,7 @@ uv run python rust/packaging/publish_forges.py gitlab    # the same release and 
 | Runs on | File | Made by |
 |---|---|---|
 | GitHub, `windows-latest` | `renar-<v>-windows-x86_64-setup.exe`, `renar-<v>-windows-x86_64-portable.zip` | `rust/packaging/windows/build_installer.py`, `portable.py` |
-| The maintainer's PC | `renar-<v>-<abi>.apk` ×3, `renar-<v>-universal.apk` (and `renar-<v>.aab`, for Google Play only) | `rust/packaging/android/release.py` |
+| The maintainer's PC | `renar-<v>-<abi>.apk` ×2, `renar-<v>-universal.apk` (and `renar-<v>.aab`, for Google Play only) | `rust/packaging/android/release.py` |
 
 **The Flet copies on Windows.** Turning on `--old-updater-copy` (in `release.yml`, with `FILES: "6"`) makes every
 0.28.0 to 0.30.0 Windows copy offer the update. Their updater unpacks the zip beside their folder, swaps the folders and
@@ -319,7 +319,7 @@ release that carries the copy. Without it those copies are updated by hand, as u
 ### Publish to the server
 
 Installed phones ask the server, not the forges: `GET /app-releases/latest?platform=android-<abi>`. So a release
-reaches them only when its three per-CPU APKs are uploaded there, each with the text of its `.minisig`:
+reaches them only when its two per-CPU APKs are uploaded there, each with the text of its `.minisig`:
 
 ```sh
 export RENAR_BUILD_API_URL=https://<the server>

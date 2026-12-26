@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 09:41:10.566949
-Revised: 2026/12/24 23:00:17.399771
+Revised: 2026/12/27 00:00:00.321702
 
 Fills the running bench server (`serve.py`) with one account and its library, through the same API the app uses.
 
@@ -50,8 +50,7 @@ def add(client: httpx.Client, index: int) -> dict:
     kind = "film" if film else "tv_show"
     name = name_of(index)
     rows = (
-        client
-        .get("/catalog/search", params={"q": name, "type": "film" if film else "series"})
+        client.get("/catalog/search", params={"q": name, "type": "film" if film else "series"})
         .raise_for_status()
         .json()
     )

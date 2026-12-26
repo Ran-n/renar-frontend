@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:10.191627
-#+ Revised: 	2026/12/25 14:19:32.843106
+#+ Revised: 	2026/12/26 23:59:00.382551
 # ------------------------------------------------------------------------------
 
 # dx 0.7.10 hands the NDK's clang an argument file it misreads on Windows; the wrapper fixes the file first. They are
@@ -12,6 +12,3 @@ linker = "packaging/android/link-x86_64-linux-android.cmd"
 
 [target.aarch64-linux-android]
 linker = "packaging/android/link-aarch64-linux-android.cmd"
-
-[target.armv7-linux-androideabi]
-linker = "packaging/android/link-armv7-linux-androideabi.cmd"

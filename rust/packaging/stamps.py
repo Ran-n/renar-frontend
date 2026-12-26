@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:33.075715
-Revised: 2026/12/25 13:52:33.075715
+Revised: 2026/12/26 23:59:00.567120
 
 What every release build has compiled in, and the one place its version comes from.
 
@@ -31,7 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 API_URL_ENV = "RENAR_BUILD_API_URL"
 # Flutter's --split-per-abi offsets, which every released APK carries: Android only installs a higher number
-OFFSET = {"armeabi-v7a": 1000, "arm64-v8a": 2000, "x86_64": 4000}
+OFFSET = {"arm64-v8a": 2000, "x86_64": 4000}
 # 0.30.0, the last Flet release: a lower or equal number can't install over it
 LAST_FLET_NUMBER = 3000
 PART_LIMIT = 100

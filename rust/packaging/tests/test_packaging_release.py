@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:33.075582
-Revised: 2026/12/25 13:52:33.075582
+Revised: 2026/12/26 23:59:30.095426
 
 The release's rules that need no build: numbers, names, stamps, the notes and what may be uploaded where.
 """
@@ -22,7 +22,6 @@ import stamps
 
 def test_build_numbers_go_on_from_the_flet_releases() -> None:
     assert stamps.base_number("0.30.0") == 3000
-    assert stamps.build_number("0.30.0", "armeabi-v7a") == 4000
     assert stamps.build_number("0.30.0", "arm64-v8a") == 5000
     assert stamps.build_number("0.30.0", "x86_64") == 7000
     assert stamps.build_number("1.0.0", None) == 10000
@@ -118,13 +117,13 @@ def test_the_notes_are_the_version_s_section() -> None:
 
 def test_a_release_is_complete_only_with_every_file_and_proof(tmp_path: Path) -> None:
     names = [*publish_forges.android_names("0.31.0"), *publish_forges.windows_names("0.31.0", tmp_path)]
-    assert len(names) == 6
+    assert len(names) == 5
     assert not any(name.endswith(".aab") for name in names)
     for name in names:
         (tmp_path / name).write_bytes(name.encode())
         release_files.write_checksum(tmp_path / name)
         (tmp_path / f"{name}.minisig").write_text("made-up", encoding="utf-8")
-    assert len(publish_forges.complete("0.31.0", tmp_path)) == 18
+    assert len(publish_forges.complete("0.31.0", tmp_path)) == 15
     (tmp_path / "renar-0.31.0-x86_64.apk.minisig").unlink()
     with pytest.raises(SystemExit, match=r"x86_64\.apk\.minisig"):
         publish_forges.complete("0.31.0", tmp_path)

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.978038
-+ Revised: 	2026/12/25 02:50:28.978038
++ Revised: 	2026/12/27 02:03:28.097479
 */
 
 //! Where the titles show, or why there are none.
@@ -30,7 +30,11 @@ pub fn Results() -> Element {
                         TitleCard { key: "{found.id}", found: found.clone() }
                     }
                 }
-                p { class: "explore-end", {words.tr("— End of the list —")} }
+                if *explore.awaits_books.read() {
+                    Loading {}
+                } else {
+                    p { class: "explore-end", {words.tr("— End of the list —")} }
+                }
             }
         },
         (None, Some(problem)) => rsx! {

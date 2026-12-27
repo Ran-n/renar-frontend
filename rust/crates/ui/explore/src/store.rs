@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.021415
-+ Revised: 	2026/12/26 19:40:37.540369
++ Revised: 	2026/12/27 02:03:27.736579
 */
 
 //! What Explore shows and how it gets it. It lives as long as the screen, which stays built until the reader signs out.
@@ -44,6 +44,8 @@ pub struct Explore {
     pub typed: Typed,
     /// The titles; None while they are on their way.
     pub rows: Signal<Option<Vec<Found>>>,
+    /// Whether the titles on screen still lack the books.
+    pub awaits_books: Signal<bool>,
     /// Why there are none to show.
     pub problem: Signal<Option<ApiError>>,
     /// What Renar's readers give the titles asked about so far.
@@ -107,6 +109,7 @@ impl Explore {
             filters: Signal::new(Filters::default()),
             typed: Typed::new(),
             rows: Signal::new(None),
+            awaits_books: Signal::new(false),
             problem: Signal::new(None),
             grades: Signal::new(BTreeMap::new()),
             owned: Owned::new(),

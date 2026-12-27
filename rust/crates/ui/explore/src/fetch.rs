@@ -1,14 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.608553
-+ Revised: 	2026/12/25 02:50:28.608553
++ Revised: 	2026/12/27 02:03:27.157772
 */
 
 //! Asking the catalog. It has no list of every kind at once, so "All" is three questions asked together.
+//! The books come from another place, which can take seconds, so the rest doesn't wait for them.
 
 use std::collections::{BTreeMap, HashSet};
+use std::pin::pin;
 
-use futures_util::future::join3;
+use futures_util::future::{Either, join, select};
 use renar_model_api::{Found, Kind, Ratings};
 use renar_platform_api::{Api, ApiError};
 
@@ -26,22 +28,47 @@ pub struct Answer {
     pub no_books: Option<ApiError>,
 }
 
-/// The titles `ask` is about.
-pub async fn fetch(api: &Api, ask: &Ask) -> Result<Answer, ApiError> {
+/// The titles `ask` is about, once `marks` are there too. When "All" has its films and series before its books, `early`
+/// gets those.
+pub async fn fetch(
+    api: &Api,
+    ask: &Ask,
+    marks: impl Future<Output = ()>,
+    early: impl FnOnce(Vec<Found>),
+) -> Result<Answer, ApiError> {
     if let Some(kind) = ask.filters.kind {
-        let rows = once(one_kind(api, ask, kind).await?);
+        let (rows, ()) = join(one_kind(api, ask, kind), marks).await;
+        let rows = once(rows?);
         return Ok(Answer {
             rows,
             no_books: None,
         });
     }
-    let (films, series, books) = join3(
+    let screens = join(
         one_kind(api, ask, Kind::Film),
         one_kind(api, ask, Kind::TvShow),
-        one_kind(api, ask, Kind::Book),
-    )
-    .await;
-    all(films, series, books)
+    );
+    let screens = async { join(screens, marks).await.0 };
+    books_last(screens, one_kind(api, ask, Kind::Book), early).await
+}
+
+/// Every title, asked for at once; `early` gets the films and series when the books are still on their way.
+async fn books_last(
+    screens: impl Future<Output = (Titles, Titles)>,
+    books: impl Future<Output = Titles>,
+    early: impl FnOnce(Vec<Found>),
+) -> Result<Answer, ApiError> {
+    match select(pin!(screens), pin!(books)).await {
+        Either::Left(((films, series), books)) => {
+            let (films, series) = (films?, series?);
+            early(once([films.clone(), series.clone()].concat()));
+            all(Ok(films), Ok(series), books.await)
+        }
+        Either::Right((books, screens)) => {
+            let (films, series) = screens.await;
+            all(films, series, books)
+        }
+    }
 }
 
 async fn one_kind(api: &Api, ask: &Ask, kind: Kind) -> Result<Vec<Found>, ApiError> {
@@ -97,7 +124,11 @@ mod tests {
     use renar_model_api::Found;
     use renar_platform_api::ApiError;
 
-    use super::all;
+    use std::future::{pending, ready};
+
+    use futures_util::FutureExt;
+
+    use super::{all, books_last};
 
     fn titles(kind: &str, ids: &[i64]) -> Vec<Found> {
         let title = |id: &i64| {
@@ -135,6 +166,23 @@ mod tests {
         .expect("an answer");
         assert_eq!(ids(&answer.rows), [1, 2]);
         assert_eq!(answer.no_books, Some(ApiError::Unreachable));
+    }
+
+    #[test]
+    fn films_and_series_dont_wait_for_the_books() {
+        let mut seen = Vec::new();
+        let screens = ready((Ok(titles("film", &[1])), Ok(titles("series", &[2]))));
+        let answer = books_last(screens, pending(), |rows| seen = ids(&rows));
+        assert!(answer.now_or_never().is_none(), "the books are awaited");
+        assert_eq!(seen, [1, 2]);
+    }
+
+    #[test]
+    fn a_failure_of_the_films_is_told_without_the_books() {
+        let screens = ready((Err(ApiError::Unreachable), Ok(Vec::new())));
+        let answer = books_last(screens, pending(), |_| panic!("nothing to show"));
+        let answer = answer.now_or_never().expect("the books aren't awaited");
+        assert_eq!(answer.err(), Some(ApiError::Unreachable));
     }
 
     #[test]

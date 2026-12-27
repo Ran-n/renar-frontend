@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.326771
-+ Revised: 	2026/12/27 23:47:01.741286
++ Revised: 	2026/12/28 00:25:38.503372
 */
 
 //! Reading and saving the account, and telling the whole app.
@@ -56,6 +56,8 @@ mod tests {
 
     use super::save;
 
+    const STACK: usize = 256 * 1024;
+
     #[test]
     fn a_save_goes_on_after_its_screen_is_left_and_says_that_it_failed() {
         fn app() -> Element {
@@ -74,5 +76,29 @@ mod tests {
             assert!(!consume_context::<Account>().awaits_language());
             assert!(consume_context::<Toasts>().now().is_some());
         });
+    }
+
+    /// A save is work inside work, and Windows gave the app 1 MB for all of it: pressing "Save" ended it.
+    #[test]
+    fn a_save_fits_in_a_small_stack() {
+        fn app() -> Element {
+            use_app();
+            rsx! {}
+        }
+        async fn pressed() {
+            drop(save(language_change(Lang::Galician)).await);
+        }
+        let save_once = || {
+            let mut dom = VirtualDom::new(app);
+            dom.rebuild_in_place();
+            dom.in_scope(ScopeId::APP, || spawn(pressed()));
+            settle(&mut dom);
+        };
+        let small = std::thread::Builder::new().stack_size(STACK);
+        small
+            .spawn(save_once)
+            .expect("a thread")
+            .join()
+            .expect("it fits");
     }
 }

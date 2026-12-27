@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.827615
-+ Revised: 	2026/12/27 23:47:04.031487
++ Revised: 	2026/12/28 00:25:38.605992
 */
 
 //! Work that goes on after the screen that asked for it has closed, and screens that hear when they are open again.
@@ -35,6 +35,8 @@ pub fn outlive_or<T: 'static>(
     unheard: impl FnOnce(T) + 'static,
 ) -> impl Future<Output = Option<T>> {
     let (done, answer) = oneshot::channel();
+    // boxed: each layer of work around it would hold it whole, twice, on the stack
+    let work = Box::pin(work);
     spawn_in(app(&Runtime::current()), async move {
         if let Err(answer) = done.send(work.await) {
             unheard(answer);
@@ -69,6 +71,7 @@ impl Turns {
         U: FnOnce(T) + 'static,
     {
         let turns = self.0.clone();
+        let work = Box::pin(work);
         let work = async move {
             let _turn = turns.lock().await;
             work.await

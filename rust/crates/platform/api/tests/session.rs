@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.265955
-+ Revised: 	2026/12/27 23:00:17.424117
++ Revised: 	2026/12/28 00:25:38.539991
 */
 
 //! Whose answer it is: retries, sessions that end or change under a request, and the server's news.
@@ -216,8 +216,9 @@ async fn asked_when_dropped<T>(ask: impl AsyncFnOnce(Api) -> Result<T, ApiError>
     let address = listener.local_addr().expect("its address");
     let (asked, asks) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        for line in listener.incoming() {
-            let read = line.and_then(|mut line| line.read(&mut [0; 1024]));
+        for mut line in listener.incoming().flatten() {
+            let read = line.read(&mut [0; 1024]);
+            // counted before the line is dropped, which is what the reader hears
             if asked.send(read.is_ok()).is_err() {
                 return;
             }

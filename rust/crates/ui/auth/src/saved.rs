@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.901950
-+ Revised: 	2026/12/27 23:47:01.049882
++ Revised: 	2026/12/28 00:25:38.574620
 */
 
 //! What the screens that ask for a password or a code, or save the account, need after the server's answer.
@@ -35,7 +35,7 @@ where
     F: Future<Output = Result<User, ApiError>> + 'static,
     S: FnOnce(Api) -> F,
 {
-    let sending = send(consume_context::<Api>());
+    let sending = Box::pin(send(consume_context::<Api>()));
     in_turn(async { sending.await.map(remember_saved) })
 }
 

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 00:02:08.976588
++ Revised: 	2026/12/28 00:16:29.096437
 -->
 
 # Changelog
@@ -85,6 +85,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - In Galician, "reconto", "carteis", "cartel" and "sobrescribe" are written as they should, two questions lost their Spanish opening mark, and the reminder's close button says "Pechar"
 - A copy of one's data, an import and any slow answer arrive on a slow connection: only one that goes silent is given up. The whole answer had 15 seconds, and the copy of one's data was fetched three times before it failed
 - A check for updates that only half succeeded keeps the update that is ready. It dropped the offer and deleted the download, and could delete it while the administrator step was reading it
+- The Windows program has as much room for its work as on other systems, 8 MB instead of 1, and a save takes less of it: a little more would have closed the app
 - "Update and restart", and closing the window, wait for what is still being saved, a watch just marked or a setting, and the banner says so. They ended the app in the middle of it
 - A crash is written to the log, with where it happened and nothing of the reader's
 - On a Windows without Microsoft Edge WebView2 the installer and the app say that it is missing and offer Microsoft's page. The app closed without a word

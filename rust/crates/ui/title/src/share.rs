@@ -1,24 +1,27 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:30.798583
-+ Revised: 	2026/12/27 06:04:22.452767
++ Revised: 	2026/12/27 15:55:40.370755
 */
 
 //! The pictures a title's page shares: the title's own card, a season's and an episode's. Each says what the page says,
-//! and is drawn elsewhere. The grid of a series' grades has its own screen (`grades.rs`), which shares it.
+//! and is drawn elsewhere. A series' card brings its grades along (`grades/share.rs`), for whoever picks their grid.
 
 use std::rc::Rc;
 
 use dioxus::prelude::*;
 use futures_util::future::join;
-use renar_model_api::{Details, Episode, Ratings};
+use renar_model_api::{Details, Episode, Kind, Ratings};
 use renar_platform_api::{Api, ApiError, EpisodeRef};
 use renar_ui_home::wording::media::kind_label;
 use renar_ui_share::wording::{
     day_text, episode_air, episode_grade, episodes_text, season_run, show_facts, show_status,
     title_grade,
 };
-use renar_ui_share::{About, Paths, SeasonCard, TitleCard, share_season, share_title};
+use renar_ui_share::{
+    About, GradesOf, Paths, SeasonCard, TitleCard, share_grades, share_season, share_series,
+    share_title,
+};
 use renar_ui_watch::today;
 
 use crate::page::{Page, words};
@@ -81,37 +84,61 @@ impl Page {
         show_status(state.as_deref(), last_year, words().lang())
     }
 
-    /// Shares the title's card. Its grade is the average of Renar's readers or else the catalog's, asked for now;
-    /// the reader's own takes its place when they chose that.
+    /// Shares the title's card.
     pub fn share(self) {
         self.run(async move {
-            let lang = words().lang();
-            let average = consume_context::<Api>().ratings(&self.reference()).await;
-            let average = heard(average, "a title's ratings").and_then(|ratings| ratings.average);
-            let details = self.known();
-            let details = details.as_deref();
-            let counts = (
-                details.and_then(|details| details.total_seasons),
-                details.and_then(|details| details.total_episodes),
-            );
-            let (extra_meta, show_ended) = show_facts(counts, self.status(details), lang);
-            let grade = title_grade(average, details.and_then(|details| details.vote_average));
-            let entry = self.entry.peek().clone();
-            let year = entry.as_ref().and_then(|entry| entry.year);
-            let year = year.or(details.and_then(|details| details.year));
-            let card = TitleCard {
-                title: self.shown_name(),
-                year: year.map(|year| year.to_string()),
-                rating: grade.value,
-                rating_source: grade.source,
-                kind: Some(lang.tr(kind_label(self.kind())).to_owned()),
-                extra_meta,
-                show_ended,
-                ..TitleCard::default()
-            };
-            let own = clamped(entry.and_then(|entry| entry.rating));
-            share_title(card, self.about(details, self.pictures()), own);
+            let (card, about, own) = self.card().await;
+            match self.grades() {
+                Some(grades) => share_series((card, own), about, grades),
+                None => share_title(card, about, own),
+            }
         });
+    }
+
+    /// Opens the sheet on the grid of the series' grades, with those of the source kept under `whose`.
+    pub fn share_grades(self, whose: &'static str) {
+        self.run(async move {
+            let (card, about, own) = self.card().await;
+            if let Some(grades) = self.grades() {
+                share_grades((card, own), about, grades.starting_with(whose));
+            }
+        });
+    }
+
+    fn grades(self) -> Option<GradesOf> {
+        let is_series = self.kind() == Kind::TvShow;
+        is_series.then(|| self.grades_to_share()).flatten()
+    }
+
+    /// The title's card, and the reader's own grade. The card's is the average of Renar's readers or else the
+    /// catalog's, asked for now.
+    async fn card(self) -> (TitleCard, About, Option<i32>) {
+        let lang = words().lang();
+        let average = consume_context::<Api>().ratings(&self.reference()).await;
+        let average = heard(average, "a title's ratings").and_then(|ratings| ratings.average);
+        let details = self.known();
+        let details = details.as_deref();
+        let counts = (
+            details.and_then(|details| details.total_seasons),
+            details.and_then(|details| details.total_episodes),
+        );
+        let (extra_meta, show_ended) = show_facts(counts, self.status(details), lang);
+        let grade = title_grade(average, details.and_then(|details| details.vote_average));
+        let entry = self.entry.peek().clone();
+        let year = entry.as_ref().and_then(|entry| entry.year);
+        let year = year.or(details.and_then(|details| details.year));
+        let card = TitleCard {
+            title: self.shown_name(),
+            year: year.map(|year| year.to_string()),
+            rating: grade.value,
+            rating_source: grade.source,
+            kind: Some(lang.tr(kind_label(self.kind())).to_owned()),
+            extra_meta,
+            show_ended,
+            ..TitleCard::default()
+        };
+        let own = clamped(entry.and_then(|entry| entry.rating));
+        (card, self.about(details, self.pictures()), own)
     }
 
     /// Shares the card of the season that is open. Its days and its status come from its episodes: without them a

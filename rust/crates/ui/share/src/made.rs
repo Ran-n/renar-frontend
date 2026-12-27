@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.471398
-+ Revised: 	2026/12/27 07:04:34.248025
++ Revised: 	2026/12/27 15:55:39.828455
 */
 
 //! What the sheet is about to send, made again with every choice: the title's name is looked up, the card drawn off
@@ -21,6 +21,7 @@ use renar_ui_shared::{Toasts, Words};
 
 use crate::asked::{Asked, Card, words_of};
 use crate::choices::{Choices, Picture};
+use crate::grades::SeriesGrades;
 use crate::send::{art, complain};
 
 /// Which of its names the title goes by.
@@ -37,6 +38,8 @@ pub enum Name {
 /// What is sent, once it is made.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ready {
+    /// What the file is called after.
+    pub kind: &'static str,
     /// The whole picture, a PNG.
     pub picture: Option<Vec<u8>>,
     /// A smaller one for the sheet, as the address of an image.
@@ -45,21 +48,36 @@ pub struct Ready {
     pub text: Option<String>,
 }
 
-/// The choices something was made for.
-type For = (Choices, Name);
+/// The choices something was made for: the last is whose grades a grid has.
+type For = (Choices, Name, &'static str);
+
+/// What the reader picks in the sheet.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Picks {
+    pub choices: Signal<Choices>,
+    pub name: Signal<Name>,
+    /// The key of whose grades the grid has.
+    pub whose: Signal<&'static str>,
+}
+
+impl Picks {
+    /// As they are; the caller runs again when one changes.
+    fn now(self) -> For {
+        ((self.choices)(), (self.name)(), (self.whose)())
+    }
+}
 
 /// What the last choices made, and the choices of now.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Made {
     last: Resource<Option<(For, Rc<Ready>)>>,
-    choices: Signal<Choices>,
-    name: Signal<Name>,
+    picks: Picks,
 }
 
 impl Made {
     /// What to send, or `None` while the picture of a choice just made is still being drawn.
     pub fn ready(self) -> Option<Rc<Ready>> {
-        let now = ((self.choices)(), (self.name)());
+        let now = self.picks.now();
         let last = self.last.read();
         let (made_for, ready) = last.as_ref()?.as_ref()?;
         (*made_for == now).then(|| ready.clone())
@@ -67,42 +85,84 @@ impl Made {
 }
 
 /// Makes what `asked` sends for the choices as they are, and again when they change.
-pub fn use_made(asked: &Rc<Asked>, choices: Signal<Choices>, name: Signal<Name>) -> Made {
+pub fn use_made(asked: &Rc<Asked>, picks: Picks) -> Made {
     let paths = asked.about.paths.clone();
     let art = use_resource(move || {
         let paths = paths.clone();
         async move { Rc::new(art(paths).await) }
     });
+    let grades = use_grades(asked, picks);
     let asked = asked.clone();
     let last = use_resource(move || {
-        let (asked, wanted) = (asked.clone(), (choices(), name()));
-        let art = art.read().clone();
+        let (asked, wanted) = (asked.clone(), picks.now());
+        let (art, grades) = (art.read().clone(), grades.read().clone());
         async move {
-            let ready = make(&asked, wanted, art?, name).await?;
+            let card = picked_card(&asked, wanted, grades.as_deref())?;
+            let ready = make((&asked, card), wanted, art?, picks.name).await?;
             Some((wanted, Rc::new(ready)))
         }
     });
-    Made {
-        last,
-        choices,
-        name,
-    }
+    Made { last, picks }
 }
 
-/// `asked` as `wanted` has it. `None`, and the reader is told, when it can't be made: a name that can't be looked up
+/// The series' grades, loaded the first time their grid is picked. When they can't be had the reader is told, and the
+/// picture is the poster again.
+fn use_grades(asked: &Rc<Asked>, picks: Picks) -> Signal<Option<Rc<SeriesGrades>>> {
+    let (mut choices, mut grades) = (picks.choices, use_signal(|| None));
+    let wanted = use_memo(move || choices().picture == Picture::Grades);
+    let asked = asked.clone();
+    use_resource(move || {
+        let of = asked
+            .grades
+            .clone()
+            .filter(|_| wanted() && grades.peek().is_none());
+        async move {
+            let Some(of) = of else { return };
+            if let Some(came) = of.load().await {
+                grades.set(Some(Rc::new(came)));
+                return;
+            }
+            complain("Could not load episode grades");
+            let poster = choices.peek().with_picture(Picture::Poster);
+            choices.set(poster);
+        }
+    });
+    grades
+}
+
+/// The card the picks ask for; `None` while the grades of a grid are on their way, or when those are missing.
+fn picked_card(
+    asked: &Asked,
+    (choices, _, whose): For,
+    grades: Option<&SeriesGrades>,
+) -> Option<Card> {
+    if choices.picture != Picture::Grades {
+        return Some(asked.card.clone());
+    }
+    let (card, seasons) = grades?.get(whose)?.clone();
+    Some(Card::Grades(card, seasons))
+}
+
+/// `card` of `asked` as the picks have it. `None`, and the reader is told, when it can't be made: a name that can't be looked up
 /// puts `name` back on the app's own, which makes it again.
-async fn make(asked: &Asked, wanted: For, art: Rc<Art>, mut name: Signal<Name>) -> Option<Ready> {
-    let (choices, which) = wanted;
+async fn make(
+    (asked, card): (&Asked, Card),
+    (choices, which, _): For,
+    art: Rc<Art>,
+    mut name: Signal<Name>,
+) -> Option<Ready> {
+    let kind = card.kind();
     let Some(called) = look_up(asked, which).await else {
         name.set(Name::Ours);
         return None;
     };
     let linked = asked.about.title_id.filter(|_| choices.link);
-    let card = asked.card.clone().ready(called, linked.map(address));
+    let card = card.ready(called, linked.map(address));
     let text = linked.map(|id| words_of(&card, id));
     let art = match choices.picture {
         Picture::Without => {
             return Some(Ready {
+                kind,
                 picture: None,
                 preview: None,
                 text,
@@ -112,10 +172,11 @@ async fn make(asked: &Asked, wanted: For, art: Rc<Art>, mut name: Signal<Name>) 
             backdrop: None,
             poster: art.poster.clone(),
         },
-        Picture::Header => Art::clone(&art),
+        Picture::Header | Picture::Grades => Art::clone(&art),
     };
     let (picture, preview) = drawn(card, art).await?;
     Some(Ready {
+        kind,
         picture: Some(picture),
         preview: Some(preview),
         text,

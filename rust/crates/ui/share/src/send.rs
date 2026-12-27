@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:30.054085
-+ Revised: 	2026/12/27 06:01:47.622267
++ Revised: 	2026/12/27 15:55:39.865837
 */
 
 //! From a card's words to the share sheet: its pictures are fetched side by side, the card is drawn off the screen's
@@ -75,8 +75,8 @@ pub(crate) async fn hand_over(
 }
 
 /// Opens the system's share sheet on what the reader chose.
-pub(crate) fn send(kind: &'static str, ready: &Ready) {
-    hand(kind, ready.picture.clone(), ready.text.clone());
+pub(crate) fn send(ready: &Ready) {
+    hand(ready.kind, ready.picture.clone(), ready.text.clone());
 }
 
 fn hand(kind: &'static str, picture: Option<Vec<u8>>, text: Option<String>) {

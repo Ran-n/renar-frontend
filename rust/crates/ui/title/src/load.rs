@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.586021
-+ Revised: 	2026/12/27 05:31:36.052834
++ Revised: 	2026/12/27 15:55:40.338245
 */
 
 //! Asking for everything on a page at once.
@@ -19,7 +19,7 @@ use crate::page::{Answer, EpisodeList, Page, Recent, words};
 use crate::seasons::default_season;
 
 /// Seasons asked for at a time: a long show has dozens.
-const AT_ONCE: usize = 4;
+pub const AT_ONCE: usize = 4;
 
 impl Page {
     /// Loads the page, or loads it again: what is on screen stays until the new answers are there.

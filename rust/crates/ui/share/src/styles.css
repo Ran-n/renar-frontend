@@ -1,13 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:19:38.899928
-+ Revised: 	2026/12/27 06:19:38.899928
++ Revised: 	2026/12/27 15:55:39.936136
 */
 
 /* the card's shape, nine by five, kept free while the picture is drawn */
 .share-preview { position: relative; padding-top: 55.56%; border-radius: 12px; overflow: hidden;
   background: var(--surface-container-highest); }
 .share-preview > * { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+/* a long series' grid is taller than the other cards */
+.share-preview img { object-fit: contain; }
 .share-preview p { margin: 0; padding: 16px; overflow-y: auto; white-space: pre-line; overflow-wrap: anywhere; }
 .share-row { margin-top: 14px; }
 .share-row small { color: var(--on-surface-variant); }

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/27 13:04:07.742601
++ Revised: 	2026/12/27 15:55:39.046536
 -->
 
 # Changelog
@@ -17,13 +17,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - "Share" on a title, an episode or a season opens a sheet with a preview: the poster, the poster over the header picture or no picture; a link to the title's page on Renar, beside the picture and written on it; and the title's name in the app's language, the original one or another. It opens as it was last sent, and the preview keeps its room while the picture is drawn
 - A link to a title on renar.app opens the title in Renar on Android, also after signing in first
-- A series' page has "Episode grades": every episode's grade in a grid of seasons and episodes, in its colour, from Renar, TMDB, both together or the reader's own, with a press to open the episode
+- A series' page has "Episode grades": every episode's grade in a grid of seasons and episodes, in its colour: the reader's own, Renar's or the metagrades (the mean of Renar's and TMDB's), with a press to open the episode
 
 ### Changed
 - Genres read in the app's language on the pages of films, series and books and in Stats. Those of a book that TMDB doesn't have stay as Open Library wrote them
 - Renar looks for a new version two seconds after every start and every hour while it is open, and again 15 minutes after a check that failed. On Windows it waited a minute and then a day; on Android it only looked at the start
 - Before signing in, the language is a flag alone in the corner, and its row in Profile has an arrow. The flags are sharp drawings with an edge, instead of small pictures
-- The shared picture of a series' grades numbers the episodes too, can show the overall mean, and grows for long series so that every grade can be read
+- A series' grades are shared from the same sheet as the series, as one more picture: the sheet asks whose grades, and the link goes along. The picture numbers the episodes too, and grows for long series so that every grade can be read
 
 ### Fixed
 - The user guide says how a Windows copy updates, which it can do since 0.31.0

@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 05:31:36.367024
-+ Revised: 	2026/12/27 05:49:30.073316
++ Revised: 	2026/12/27 15:55:40.076337
 */
 
 //! Whose grades the grid of a series can show, all in one list, and the mean of them.
 //!
 //! A new source is one entry of [`SOURCES`]: one that comes with the catalog's episodes says where in them
-//! ([`From::Episodes`]), one of the server's own how to ask for it ([`From::Server`]). With `votes`, Overall counts it.
+//! ([`From::Episodes`]), one of the server's own how to ask for it ([`From::Server`]). With `votes`, the metagrades count it.
 
 use std::collections::BTreeMap;
 use std::pin::Pin;
@@ -17,7 +17,7 @@ use renar_model_api::Episode;
 use renar_platform_api::Api;
 
 use crate::history::{History, Spot};
-use crate::page::{Answer, EpisodeList, Page};
+use crate::page::{Answer, EpisodeList};
 
 /// The grades of a series' episodes; one without a grade isn't there.
 pub type Grades = BTreeMap<Spot, i32>;
@@ -33,12 +33,12 @@ pub enum From {
     /// In each of the catalog's episodes.
     Episodes(fn(&Episode) -> Option<i32>),
     /// One request for the whole series.
-    Server(fn(&Page) -> Asking),
+    Server(fn(i64) -> Asking),
     /// The mean of every source with a vote.
     Mean,
 }
 
-/// Somebody whose grades the grid can show.
+/// Somebody whose grades the grid knows.
 #[derive(Debug, Clone, Copy)]
 pub struct Source {
     /// What it is kept under when the reader picks it. Never changes.
@@ -47,7 +47,9 @@ pub struct Source {
     pub name: &'static str,
     /// What the shared picture calls it, a text to translate.
     pub label: &'static str,
-    /// Whether Overall counts it, as one vote whoever is behind it.
+    /// Whether the reader can pick it. One that can't still votes.
+    pub shows: bool,
+    /// Whether the metagrades count it, as one vote whoever is behind it.
     pub votes: bool,
     pub from: From,
 }
@@ -58,48 +60,52 @@ impl Source {
     }
 }
 
-/// Every source, in the order the reader sees them; the first is the one they start with.
+/// Every source, in the order the reader sees them.
 pub static SOURCES: [Source; 4] = [
     Source {
-        key: "renar",
-        name: "Renar",
+        key: "own",
+        name: "Mine",
+        label: "My grades",
+        shows: true,
+        votes: false,
+        from: From::Own,
+    },
+    Source {
+        key: RENAR,
+        name: "Renar's",
         label: "Renar average",
+        shows: true,
         votes: true,
         from: From::Server(ask_renar),
     },
     Source {
-        key: OVERALL,
-        name: "Overall",
-        label: "Overall",
+        key: META,
+        name: "Metagrades",
+        label: "Metagrades",
+        shows: true,
         votes: false,
         from: From::Mean,
-    },
-    Source {
-        key: "own",
-        name: "My grades",
-        label: "My grades",
-        votes: false,
-        from: From::Own,
     },
     Source {
         key: "tmdb",
         name: "TMDB",
         label: "TMDB average",
+        shows: false,
         votes: true,
         // the catalog sends 0 for "nobody voted"
         from: From::Episodes(|episode| episode.vote_average.filter(|&grade| grade != 0)),
     },
 ];
 
-/// The key of the mean of them all.
-pub const OVERALL: &str = "overall";
+/// The key of the one every reader starts with.
+const RENAR: &str = "renar";
 
-fn ask_renar(page: &Page) -> Asking {
-    let page = *page;
+/// The key of the mean of them all.
+pub const META: &str = "overall";
+
+fn ask_renar(title: i64) -> Asking {
     Box::pin(async move {
-        let ratings = consume_context::<Api>()
-            .all_episode_ratings(page.title_id()?)
-            .await;
+        let ratings = consume_context::<Api>().all_episode_ratings(title).await;
         let graded = ratings.map(|ratings| {
             let graded = ratings.into_iter();
             graded
@@ -110,17 +116,16 @@ fn ask_renar(page: &Page) -> Asking {
     })
 }
 
-/// The sources a reader can look at: their own grades are only there with an `entry` of theirs for the series.
+/// The sources a reader can pick: their own grades are only there with an `entry` of theirs for the series.
 pub fn offered(entry: Option<i64>) -> impl Iterator<Item = &'static Source> {
     let sources = SOURCES.iter();
-    sources.filter(move |source| entry.is_some() || !source.is_own())
+    sources.filter(move |source| source.shows && (entry.is_some() || !source.is_own()))
 }
 
-/// The source kept under `key`, or the first when there is none or it isn't offered with `entry`.
+/// The source kept under `key`, or Renar's when there is none or it isn't offered with `entry`.
 pub fn picked(key: &str, entry: Option<i64>) -> &'static Source {
-    offered(entry)
-        .find(|source| source.key == key)
-        .unwrap_or(&SOURCES[0])
+    let find = |key: &str| offered(entry).find(|source| source.key == key);
+    find(key).or_else(|| find(RENAR)).unwrap_or(&SOURCES[0])
 }
 
 /// What is known so far of a series, to take every source's grades from.
@@ -195,11 +200,11 @@ fn empty(episodes: &[Spot], grades: &Grades) -> usize {
     without.filter(|spot| !grades.contains_key(spot)).count()
 }
 
-/// Whether to offer Overall to a reader who looks at `shown`: more than half the `episodes` have no grade there, and
-/// `overall` fills some of them.
-pub fn offers_overall(episodes: &[Spot], shown: &Grades, overall: &Grades) -> bool {
+/// Whether to offer the metagrades to a reader who looks at `shown`: more than half the `episodes` have no grade there,
+/// and `meta` fills some of them.
+pub fn offers_meta(episodes: &[Spot], shown: &Grades, meta: &Grades) -> bool {
     let missing = empty(episodes, shown);
-    missing * 2 > episodes.len() && empty(episodes, overall) < missing
+    missing * 2 > episodes.len() && empty(episodes, meta) < missing
 }
 
 #[cfg(test)]

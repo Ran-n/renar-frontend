@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:25.572828
-+ Revised: 	2026/12/27 06:01:47.376671
++ Revised: 	2026/12/27 15:55:39.589647
 */
 
 //! The cards drawn for real, from invented words and without pictures: that each has its size, and that the typeface
@@ -91,6 +91,7 @@ fn grid() -> GridCard {
         kind: Some("TV Show · Episode grades".to_owned()),
         source_label: Some("Renar average".to_owned()),
         letters: ('S', 'E'),
+        address: Some("renar.app/t/1234567".to_owned()),
     }
 }
 

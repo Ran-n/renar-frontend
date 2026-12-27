@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/27 07:04:33.746012
++ Revised: 	2026/12/27 15:55:39.272014
 -->
 
 # TODO
@@ -819,27 +819,27 @@ episodes the reader hasn't seen, so nothing is hidden. Left: the owner sees the 
 ### Behaviour
 - The view opens from the series' page, from a button people see without opening a season.
 - Seasons are columns and episodes are rows, in the view and in the image. The season numbers and the episode numbers stay in sight while it scrolls. It works on a phone with many seasons (30) and with very long ones (100 episodes).
-- The reader picks whose grades it shows: Renar (at first), Overall, My grades (only for a series of their library), TMDB. Overall is the mean of the sources that grade the episode, one vote per source, without the reader's own.
-- The sources are one list in one place. A new one is one entry there, and Overall takes it in by itself.
-- A cell without a grade stays empty. When most are empty, the view offers to change to Overall; it never changes by itself.
+- The reader picks whose grades it shows: Mine (only for a series of their library), Renar's (at first) or Metagrades: the mean of the sources that grade the episode, one vote per source, without the reader's own.
+- The sources are one list in one place. A new one is one entry there, and the metagrades take it in by themselves.
+- A cell without a grade stays empty. When most are empty, the view offers to change to the metagrades; it never changes by itself.
 - A cell opens its episode.
 - Grades and names of episodes the reader hasn't seen are hidden wherever Renar hides them elsewhere, by the same rule.
 - The grade is written in the cell, so colour is never the only sign. It is readable in every theme, light and dark.
-- "Share" gives the same grid as one image, with the source it shows.
+- "Share" opens the share sheet on the same grid as one image, with the source it shows.
 
 ### Out of scope
 - IMDb's grades. Its free data is for personal, non-commercial use only (https://developer.imdb.com/non-commercial-datasets), which has to be checked against Renar's premium plan first. Neither IMDb nor Series Graph is scraped.
 - The Flet app, which only gets fixes.
 
 ### Implementation
-1. `rust/crates/ui/title/src/share.rs`: `GradeSource` becomes the list of sources with Overall, used by the view and the image.
+1. `rust/crates/ui/title/src/share.rs`: `GradeSource` becomes the list of sources with the metagrades, used by the view and the image.
 2. A new screen in `rust/crates/ui/title/src/`, opened from the series' page. Seasons load four at a time, as today.
 3. `rust/crates/platform/share/src/grid_card.rs` and `grid.rs`: seasons as columns; the cell's size comes from the longest season and the number of seasons.
 4. The texts in every language (`rust/scripts/texts.py`).
 
 ### Tests
-- Overall with none, one and several sources, and with a new source added to the list.
-- The offer to change to Overall: at most half empty, more than half empty, and Overall just as empty.
+- The metagrades with none, one and several sources, and with a new source added to the list.
+- The offer to change to the metagrades: at most half empty, more than half empty, and the metagrades just as empty.
 - The image with 1 and 30 seasons, and with 1 and 100 episodes; an unseen episode where spoilers are hidden.
 
 ### Docs

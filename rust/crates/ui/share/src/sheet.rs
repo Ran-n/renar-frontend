@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.573106
-+ Revised: 	2026/12/27 06:01:45.573106
++ Revised: 	2026/12/27 15:55:39.903382
 */
 
 //! The sheet a title is shared from: a preview, and what goes with it. It opens as it was last sent, so sharing as the
@@ -15,9 +15,10 @@ use renar_platform_settings::Settings;
 use renar_ui_profile::SwitchRow;
 use renar_ui_shared::{Account, Dialog, Symbol, use_words};
 
-use crate::asked::Asked;
+use crate::asked::{Asked, First};
 use crate::choices::{CHOICES, Choices, Picture};
-use crate::made::{Made, Name, use_made};
+use crate::grades::GradesOf;
+use crate::made::{Made, Name, Picks, use_made};
 use crate::send::send;
 
 /// What is being shared, if anything is.
@@ -56,6 +57,10 @@ fn first(asked: &Asked) -> (Choices, Name) {
         Some(_) => choices,
         None => choices.without_link(), // it has no page
     };
+    let choices = match asked.first {
+        First::Last => choices,
+        First::Grades => choices.with_picture(Picture::Grades),
+    };
     let user = consume_context::<Account>().now();
     let of_profile = user.is_some_and(|user| user.show_original_titles);
     let original = choices.original.unwrap_or(of_profile) && asked.about.original.is_some();
@@ -63,7 +68,7 @@ fn first(asked: &Asked) -> (Choices, Name) {
 }
 
 /// Remembers what was sent. A title without a page or an original name had no say in those, so they stay as they
-/// were; a language picked under More is for that time only.
+/// were; a language picked under More and a grid are for that time only.
 fn remember(asked: &Asked, choices: Choices, name: Name) {
     let settings = consume_context::<Settings>();
     let before = settings.get::<Choices>(CHOICES).unwrap_or_default();
@@ -73,6 +78,9 @@ fn remember(asked: &Asked, choices: Choices, name: Name) {
             link: before.link,
             ..kept
         };
+    }
+    if kept.picture == Picture::Grades {
+        kept.picture = before.picture;
     }
     kept.original = match name {
         Name::Original => Some(true),
@@ -88,10 +96,19 @@ fn Sheet(asked: Rc<Asked>, onclose: EventHandler) -> Element {
     let opened = use_hook(|| first(&asked));
     let mut choices = use_signal(|| opened.0);
     let name = use_signal(|| opened.1);
-    let made = use_made(&asked, choices, name);
+    let first = asked.grades.as_ref().map_or("", |grades| grades.first);
+    let whose = use_signal(|| first);
+    let picks = Picks {
+        choices,
+        name,
+        whose,
+    };
+    let made = use_made(&asked, picks);
     let ready = made.ready();
     let paged = asked.about.title_id.is_some();
     let original = asked.about.original.is_some();
+    let offered = pictures(&asked);
+    let grades = asked.grades.clone();
     rsx! {
         Dialog { title: words.tr("Share"), onclose,
             actions: rsx! {
@@ -99,7 +116,7 @@ fn Sheet(asked: Rc<Asked>, onclose: EventHandler) -> Element {
                 button { class: "primary share-send", r#type: "button", disabled: ready.is_none(),
                     onclick: move |_| if let Some(ready) = &ready {
                         remember(&asked, choices(), name());
-                        send(asked.card.kind(), ready);
+                        send(ready);
                         onclose.call(());
                     },
                     {words.tr("Share")}
@@ -107,11 +124,14 @@ fn Sheet(asked: Rc<Asked>, onclose: EventHandler) -> Element {
             },
             Preview { made }
             Row { label: words.tr("Picture"),
-                for picture in Picture::ALL.into_iter().filter(|picture| paged || *picture != Picture::Without) {
+                for picture in offered {
                     Chip { key: "{picture.label()}", text: words.tr(picture.label()), on: choices().picture == picture,
                         onpick: move |()| choices.set(choices().with_picture(picture)),
                     }
                 }
+            }
+            if choices().picture == Picture::Grades {
+                PickWhose { grades, whose }
             }
             PickName { original, others: paged, name }
             if paged {
@@ -120,6 +140,32 @@ fn Sheet(asked: Rc<Asked>, onclose: EventHandler) -> Element {
                         about: words.tr("Opens the title in the app, or a page about it"), on: choices().link,
                         onflip: move |_| choices.set(choices().with_link_flipped()),
                     }
+                }
+            }
+        }
+    }
+}
+
+/// The pictures `asked` can go with: the link alone only when it has a page, and a grid only with grades.
+fn pictures(asked: &Asked) -> Vec<Picture> {
+    let is_there = |picture: &Picture| match picture {
+        Picture::Without => asked.about.title_id.is_some(),
+        Picture::Grades => asked.grades.is_some(),
+        Picture::Poster | Picture::Header => true,
+    };
+    Picture::ALL.into_iter().filter(is_there).collect()
+}
+
+/// Whose grades the grid has.
+#[component]
+fn PickWhose(grades: Option<GradesOf>, whose: Signal<&'static str>) -> Element {
+    let words = use_words();
+    let every = grades.map(|grades| grades.whose).unwrap_or_default();
+    rsx! {
+        Row { label: words.tr("Whose grades"),
+            for one in every {
+                Chip { key: "{one.key}", text: words.tr(one.name), on: whose() == one.key,
+                    onpick: move |()| whose.set(one.key),
                 }
             }
         }

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/27 07:04:34.017252
++ Revised: 	2026/12/27 15:55:39.481642
 -->
 
 # User guide
@@ -65,11 +65,11 @@ Open Library.
 - **Rating:** from 1 to 100. Rate the title, each episode, and a season once you've finished it. A series shows a
   combined grade: the average of your own overall grade and of your episodes.
 - **Episode grades:** the button under the ratings shows every episode of the series at once, a column per season, each
-  in the colour of its grade. Pick whose grades (Renar's, the overall mean, yours or TMDB's), press a cell to open the
-  episode, or share the whole grid as a picture.
+  in the colour of its grade. Pick whose grades (yours, Renar's, or the metagrades: the mean of Renar's and TMDB's), press a cell to
+  open the episode, or share the whole grid as a picture.
 - **Comments and reviews:** everyone can comment, reply and like. Reviews are written by invited reviewers.
 - **Lists:** put the title in any of your lists.
-- **Sharing:** choose the picture (the poster, the poster over the header, or none), the language of the title, and
+- **Sharing:** choose the picture (the poster, the poster over the header, a series' grades, or none), the language of the title, and
   whether a link goes with it. Renar remembers it for the next time. On Android the link opens the
   title in Renar when it is installed; anywhere else it opens a page about it.
 

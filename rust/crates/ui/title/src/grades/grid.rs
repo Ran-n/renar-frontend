@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 05:31:36.282098
-+ Revised: 	2026/12/27 05:49:29.881666
++ Revised: 	2026/12/27 15:55:40.004413
 */
 
 //! What the grid of a series' grades knows: its columns, whose grades it shows, and what is still on its way.
@@ -14,7 +14,7 @@ use renar_model_api::{Episode, Season};
 use renar_platform_settings::Settings;
 use renar_ui_shared::Account;
 
-use super::source::{From, Grades, Known, OVERALL, SOURCES, Source, offers_overall, picked};
+use super::source::{From, Grades, Known, META, SOURCES, Source, offers_meta, picked};
 use crate::history::Spot;
 use crate::marks::spot;
 use crate::page::{Answer, EpisodeList, Page};
@@ -73,13 +73,16 @@ fn key() -> String {
     reader.map_or_else(|| source.to_owned(), |reader| format!("{source}.{reader}"))
 }
 
+/// The key of the source the reader picked last, or nothing.
+pub fn kept() -> String {
+    let saved = consume_context::<Settings>().get::<String>(&key());
+    saved.unwrap_or_default()
+}
+
 /// The state of the grid of the series `page` is about, provided to everything on its screen.
 pub fn use_grid(page: &Page) -> Grid {
     let page = *page;
-    let pick = use_signal(|| {
-        let saved = consume_context::<Settings>().get::<String>(&key());
-        saved.unwrap_or_default()
-    });
+    let pick = use_signal(kept);
     let asked = use_signal(BTreeMap::new);
     let grades = use_memo(move || {
         let source = picked(&pick.read(), entry_of(&page));
@@ -98,12 +101,12 @@ pub fn use_grid(page: &Page) -> Grid {
         !columns.is_empty() && episodes.all(Option::is_some) && grades.read().came().is_some()
     });
     let offers = use_memo(move || {
-        let overall = known(&page, asked, picked(OVERALL, None));
+        let meta = known(&page, asked, picked(META, None));
         let grades = grades.read();
-        let (Some(shown), Some(overall)) = (grades.came(), overall.came()) else {
+        let (Some(shown), Some(meta)) = (grades.came(), meta.came()) else {
             return false;
         };
-        whole() && offers_overall(&spots(&columns.read()), shown, overall)
+        whole() && offers_meta(&spots(&columns.read()), shown, meta)
     });
     use_context_provider(|| Grid {
         page,
@@ -172,11 +175,14 @@ impl Grid {
 
     /// Asks every source that has a request of its own.
     pub fn ask(self) {
+        let Some(title) = self.page.title_id() else {
+            return;
+        };
         for source in &SOURCES {
             let From::Server(ask) = source.from else {
                 continue;
             };
-            let answer = ask(&self.page);
+            let answer = ask(title);
             let taken = async move { self.take(source.key, answer.await) };
             self.page.run(taken);
         }

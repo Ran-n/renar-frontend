@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:17.849849
-+ Revised: 	2026/12/27 05:49:30.437819
++ Revised: 	2026/12/27 15:55:39.531120
 */
 
 //! The card of a whole series' grades: its name, whose grades they are and its poster down the left, and the grid over
@@ -11,7 +11,7 @@
 use crate::canvas::{Canvas, sweep};
 use crate::cover::{backdrop, poster_tile};
 use crate::draw_text::{Look, write, write_tracked};
-use crate::footer::branding_mark;
+use crate::footer::{addressed_mark, branding_mark};
 use crate::grid::{Grid, NUMBER_MIN_CELL, Room, cell_grade, grid_layout, grown};
 use crate::kit::Kit;
 use crate::measure::{Anchor, Weight};
@@ -44,10 +44,12 @@ pub struct GridCard {
     pub show_title: String,
     /// The eyebrow, "TV Show · Episode grades".
     pub kind: Option<String>,
-    /// Whose grades the cells are: "My grades", "Renar average", "Overall".
+    /// Whose grades the cells are: "My grades", "Renar average", "Metagrades".
     pub source_label: Option<String>,
     /// What a season's and an episode's number follow, as in S1 and E5.
     pub letters: (char, char),
+    /// The short address of the series' page, in place of Renar's name under the mark.
+    pub address: Option<String>,
 }
 
 /// A season's number and its episodes' grades in order; `None` for an episode without one.
@@ -226,7 +228,11 @@ pub fn grid_card(card: &GridCard, seasons: &[SeasonGrades], art: &Art) -> Result
         numbers(&mut canvas, &kit, grid, (seasons, rows, card.letters));
         draw_grid(&mut canvas, &kit, seasons, grid);
     }
-    branding_mark(&mut canvas, &kit, (wide - MARGIN, tall - MARGIN), 1.0);
+    let corner = (wide - MARGIN, tall - MARGIN);
+    match &card.address {
+        Some(address) => addressed_mark(&mut canvas, &kit, corner, address),
+        None => branding_mark(&mut canvas, &kit, corner, 1.0),
+    }
     canvas.png()
 }
 

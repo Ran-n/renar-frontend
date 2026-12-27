@@ -1,23 +1,23 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 05:31:36.407171
-+ Revised: 	2026/12/27 05:49:30.258003
++ Revised: 	2026/12/27 15:55:40.304915
 */
 
-//! Which grades each source of the grid gives, and when Overall is offered.
+//! Which grades each source of the grid gives, and when the metagrades are offered.
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use renar_model_api::{Episode, WatchedEpisode};
 
-use super::{From, Grades, Known, OVERALL, SOURCES, Source, mean, offers_overall, picked};
+use super::{From, Grades, Known, META, SOURCES, Source, mean, offered, offers_meta, picked};
 use crate::history::{History, Spot};
 use crate::page::{Answer, EpisodeList};
 
-const RENAR: usize = 0;
-const MEAN: usize = 1;
-const OWN: usize = 2;
+const OWN: usize = 0;
+const RENAR: usize = 1;
+const MEAN: usize = 2;
 const TMDB: usize = 3;
 
 /// A series of one season: what its episodes, Renar's readers and the reader gave, by episode.
@@ -104,6 +104,7 @@ fn a_source_added_to_the_list_votes_by_itself() {
         key: "other",
         name: "Other",
         label: "Other",
+        shows: true,
         votes: true,
         from: From::Episodes(|_| Some(100)),
     };
@@ -114,7 +115,7 @@ fn a_source_added_to_the_list_votes_by_itself() {
 }
 
 #[test]
-fn overall_waits_for_every_vote_and_fails_with_any() {
+fn the_metagrades_wait_for_every_vote_and_fail_with_any() {
     let mut series = Series::new(&[Some(70)], &[], &[]);
     series.asked.clear();
     let overall = |series: &Series| series.grades(&SOURCES[MEAN], &SOURCES);
@@ -131,26 +132,30 @@ fn a_mean_is_the_nearest_whole_grade() {
 }
 
 #[test]
-fn overall_is_offered_only_for_a_mostly_empty_grid_that_it_fills_better() {
+fn the_metagrades_are_offered_only_for_a_mostly_empty_grid_that_they_fill_better() {
     let episodes: Vec<Spot> = (1..=4).map(|episode| (1, episode)).collect();
     let graded = |count: i32| {
         let grades = (1..=count).map(|episode| (episode, 70));
         first_season(&grades.collect::<Vec<_>>())
     };
-    let offered = |shown, overall| offers_overall(&episodes, &graded(shown), &graded(overall));
+    let offered = |shown, overall| offers_meta(&episodes, &graded(shown), &graded(overall));
     assert!(!offered(4, 4));
     assert!(!offered(2, 4), "half of it is empty, not more");
     assert!(offered(1, 4) && offered(0, 1));
-    assert!(!offered(1, 1), "Overall is just as empty");
-    assert!(!offers_overall(&[], &graded(0), &graded(4)));
+    assert!(!offered(1, 1), "they are just as empty");
+    assert!(!offers_meta(&[], &graded(0), &graded(4)));
 }
 
 #[test]
 fn a_pick_is_found_again_unless_it_can_t_be_shown() {
-    assert_eq!(picked(OVERALL, None).name, "Overall");
-    assert_eq!(picked("own", Some(7)).name, "My grades");
-    assert_eq!(picked("own", None).name, "Renar");
-    assert_eq!(picked("gone", Some(7)).name, "Renar");
+    let shown = |entry| offered(entry).map(|source| source.name).collect::<Vec<_>>();
+    assert_eq!(shown(Some(7)), ["Mine", "Renar's", "Metagrades"]);
+    assert_eq!(shown(None), ["Renar's", "Metagrades"]);
+    assert_eq!(picked("tmdb", None).name, "Renar's", "it only votes");
+    assert_eq!(picked(META, None).name, "Metagrades");
+    assert_eq!(picked("own", Some(7)).name, "Mine");
+    assert_eq!(picked("own", None).name, "Renar's");
+    assert_eq!(picked("gone", Some(7)).name, "Renar's");
 }
 
 #[test]

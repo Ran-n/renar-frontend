@@ -1,14 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.039079
-+ Revised: 	2026/12/27 07:04:34.199733
++ Revised: 	2026/12/27 15:55:39.625508
 */
 
 //! What is being shared: a title's, an episode's or a season's card, and the words and the address that go with it.
 
 use renar_platform_links::address;
-use renar_share::{Art, Error, SeasonCard, TitleCard, season_card, title_card};
+use renar_share::{
+    Art, Error, GridCard, SeasonCard, SeasonGrades, TitleCard, grid_card, season_card, title_card,
+};
 
+use crate::grades::GradesOf;
 use crate::send::Paths;
 
 /// What the sheet has to know of a title beside its card.
@@ -28,6 +31,7 @@ pub struct About {
 pub enum Card {
     Title(TitleCard),
     Season(SeasonCard),
+    Grades(GridCard, Vec<SeasonGrades>),
 }
 
 /// A card and what is known of its title.
@@ -35,6 +39,17 @@ pub enum Card {
 pub struct Asked {
     pub card: Card,
     pub about: About,
+    /// A series' grades, for its grid.
+    pub grades: Option<GradesOf>,
+    pub first: First,
+}
+
+/// The picture the sheet opens with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum First {
+    /// The one sent last.
+    Last,
+    Grades,
 }
 
 impl Card {
@@ -43,6 +58,7 @@ impl Card {
         match self {
             Self::Title(_) => "title",
             Self::Season(_) => "season",
+            Self::Grades(..) => "grades",
         }
     }
 
@@ -58,6 +74,10 @@ impl Card {
                 card.show_title = name;
                 card.address = address;
             }
+            Self::Grades(card, _) => {
+                card.show_title = name;
+                card.address = address;
+            }
         }
         self
     }
@@ -67,6 +87,7 @@ impl Card {
         match self {
             Self::Title(card) => card.show_name.as_ref().unwrap_or(&card.title),
             Self::Season(card) => &card.show_title,
+            Self::Grades(card, _) => &card.show_title,
         }
     }
 
@@ -75,6 +96,7 @@ impl Card {
         match self {
             Self::Title(card) => title_line(card),
             Self::Season(card) => format!("{} · {}", card.show_title, card.season_title),
+            Self::Grades(card, _) => card.show_title.clone(),
         }
     }
 
@@ -83,6 +105,7 @@ impl Card {
         match self {
             Self::Title(card) => title_card(card, art),
             Self::Season(card) => season_card(card, art),
+            Self::Grades(card, seasons) => grid_card(card, seasons, art),
         }
     }
 }

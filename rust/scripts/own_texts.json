@@ -321,25 +321,53 @@
     "es": "Notas de los episodios",
     "eo": "Notoj de la epizodoj"
   },
-  "Overall": {
-    "gl": "Media xeral",
-    "pt": "Média geral",
-    "pt-BR": "Média geral",
-    "es": "Media general",
-    "eo": "Ĝenerala mezumo"
-  },
-  "See Overall": {
-    "gl": "Ver a media xeral",
-    "pt": "Ver a média geral",
-    "pt-BR": "Ver a média geral",
-    "es": "Ver la media general",
-    "eo": "Vidi la ĝeneralan mezumon"
-  },
   "Most episodes have no grade here yet.": {
     "gl": "A maioría dos episodios aínda non ten nota aquí.",
     "pt": "A maioria dos episódios ainda não tem nota aqui.",
     "pt-BR": "A maioria dos episódios ainda não tem nota aqui.",
     "es": "La mayoría de los episodios aún no tienen nota aquí.",
     "eo": "Plej multaj epizodoj ankoraŭ ne havas noton ĉi tie."
+  },
+  "Mine": {
+    "gl": "As miñas",
+    "pt": "As minhas",
+    "pt-BR": "As minhas",
+    "es": "Las mías",
+    "eo": "Miaj"
+  },
+  "Renar's": {
+    "gl": "As de Renar",
+    "pt": "As do Renar",
+    "pt-BR": "As do Renar",
+    "es": "Las de Renar",
+    "eo": "De Renar"
+  },
+  "Metagrades": {
+    "gl": "Metanotas",
+    "pt": "Metanotas",
+    "pt-BR": "Metanotas",
+    "es": "Metanotas",
+    "eo": "Metanotoj"
+  },
+  "See Metagrades": {
+    "gl": "Ver as metanotas",
+    "pt": "Ver as metanotas",
+    "pt-BR": "Ver as metanotas",
+    "es": "Ver las metanotas",
+    "eo": "Vidi la metanotojn"
+  },
+  "Whose grades": {
+    "gl": "Notas de quen",
+    "pt": "Notas de quem",
+    "pt-BR": "Notas de quem",
+    "es": "Notas de quién",
+    "eo": "Kies notoj"
+  },
+  "Grades": {
+    "gl": "Notas",
+    "pt": "Notas",
+    "pt-BR": "Notas",
+    "es": "Notas",
+    "eo": "Notoj"
   }
 }

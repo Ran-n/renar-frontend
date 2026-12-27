@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 05:31:36.243431
-+ Revised: 	2026/12/27 05:49:29.696539
++ Revised: 	2026/12/27 15:55:39.970292
 */
 
 //! The grades of every episode of a series at a glance: a column a season, a row an episode, each cell in its grade's
-//! colour with the grade on it. Whose grades it shows is picked over it (`grades/source.rs`), and it can be shared as a
-//! picture, which `renar-share` draws.
+//! colour with the grade on it. Whose grades it shows is picked over it (`grades/source.rs`). It is shared from the
+//! sheet the series itself is shared from, as one more picture of it (`grades/share.rs`).
 
 mod grid;
 mod share;
@@ -27,7 +27,7 @@ use crate::bar::BarName;
 use crate::marks::spot;
 use crate::page::{Answer, use_page, use_this_page};
 use grid::{Column, Grid, entry_of, use_grid};
-use source::{Grades, OVERALL, offered};
+use source::{Grades, META, offered};
 
 /// The button of a series' page that opens its grid, once it is known to have seasons.
 #[component]
@@ -109,7 +109,7 @@ fn Sources() -> Element {
     }
 }
 
-/// The way to Overall from a grid that is mostly empty. It is only offered: whose grades are shown never changes by
+/// The way to the metagrades from a grid that is mostly empty. It is only offered: whose grades are shown never changes by
 /// itself.
 #[component]
 fn Offer() -> Element {
@@ -121,7 +121,7 @@ fn Offer() -> Element {
     rsx! {
         div { class: "title-offer",
             p { {words.tr("Most episodes have no grade here yet.")} }
-            button { class: "text", r#type: "button", onclick: move |_| grid.show(OVERALL), {words.tr("See Overall")} }
+            button { class: "text", r#type: "button", onclick: move |_| grid.show(META), {words.tr("See Metagrades")} }
         }
     }
 }

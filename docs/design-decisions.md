@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/27 07:04:33.970626
++ Revised: 	2026/12/27 15:55:39.381649
 -->
 
 # Design decisions
@@ -4184,8 +4184,12 @@ yet decided — see renar-backend's `TODO.md`) lands.
 "Share" on a title, an episode or a season opens a small sheet (`rust/crates/ui/share/src/sheet.rs`): a preview, the
 picture (the poster, the poster over the header, or none), the language of the title's name, and a link. It opens as it
 was last sent, so sharing as the last time takes two taps. A language picked under More is for that time only. Picture
-and link can't both be off: turning one off turns the other on. The grade grid, comments and reviews are still sent at
-once, as pictures.
+and link can't both be off: turning one off turns the other on. Comments and reviews are still sent at once, as pictures.
+
+A series' grades are one more picture there, with whose grades under it (`ui/title/src/grades/share.rs`). They are loaded
+when somebody picks them, so sharing a poster never waits for them, and on their own, because the page they are asked
+from may be gone before the sheet. The grid is picked for that time only: next time the sheet opens as it was, with the
+poster or the header.
 
 The link is `https://renar.app/t/<the server's title id>`. It goes as text beside the picture and is written under
 Renar's mark on it, because some apps drop the text of a picture.
@@ -4733,25 +4737,26 @@ personal grade under either would misstate where the number comes from.
 ### Episode grade grid: a whole series' grades at a glance
 
 "Episode grades", under the ratings on a series' page, opens a screen of its own with a column per season and a row per
-episode, each cell in the colour of its grade's band with the grade written on it. "Share" on its bar makes one picture
-of the same grid, with whose grades it shows. (Rust app: `ui/title/src/grades.rs`, `platform/share/src/grid_card.rs`.
+episode, each cell in the colour of its grade's band with the grade written on it. "Share" on its bar opens the share sheet
+with the grid picked, and "Share" on the series' page offers the grid there too. (Rust app: `ui/title/src/grades.rs`, `platform/share/src/grid_card.rs`.
 The Flet app only shares the picture, from the season header.)
 
 **Why a labelled button under the ratings:** the grid used to be an icon in the season's row that only shared a picture,
 and was easy to miss. The button takes its place.
 
-**Whose grades:** Renar at first, Overall, the reader's own (only for a series of their library) and TMDB. The choice is
-kept on the device for each reader and holds for every series. Overall is the mean of the sources that grade the episode,
-one vote per source and never the reader's own. So it can differ from the "Overall" of an episode's shared card, which
+**Whose grades:** Mine (only for a series of the reader's library), Renar's, where every reader starts, and Metagrades. The
+owner chose these three on 2026-12-27: TMDB's grades alone say little beside the mean, so TMDB only votes in it. The choice
+is kept on the device for each reader and holds for every series. The metagrades are the mean of the sources that grade the
+episode, one vote per source and never the reader's own. So they can differ from the "Overall" of an episode's shared card, which
 weighs each source by how many people voted: here a source with few votes must not vanish beside TMDB's thousands. While
-a source with a vote is missing or has failed there is no Overall, because a mean without it would pass for the whole.
+a source with a vote is missing or has failed there are no metagrades, because a mean without it would pass for the whole.
 
-**Adding a source:** one entry in `SOURCES` (`ui/title/src/grades/source.rs`) with its name, whether it votes, and where
-its grades come from: a field of the catalog's episodes, or one request for the whole series. The buttons, the picture
-and Overall take it from there. IMDb is not one: its free data is for non-commercial use only.
+**Adding a source:** one entry in `SOURCES` (`ui/title/src/grades/source.rs`) with its name, whether the reader can
+pick it, whether it votes, and where its grades come from: a field of the catalog's episodes, or one request for the whole series. The buttons, the picture
+and the metagrades take it from there. IMDb is not one: its free data is for non-commercial use only.
 
-**Why it only offers Overall:** when more than half the cells are empty and Overall fills some of them, a line offers to
-change to it. It never changes by itself, or the reader would take one source's grades for another's.
+**Why it only offers the metagrades:** when more than half the cells are empty and they fill some, a line offers to
+change to them. It never changes by itself, or the reader would take one source's grades for another's.
 
 **Rows are places in the season**, not the catalog's episode numbers: some catalogs number a season on from the one
 before (62, 63…), which would leave a staircase of empty rows. A cell's own label has the real number.

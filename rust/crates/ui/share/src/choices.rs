@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.430242
-+ Revised: 	2026/12/27 06:01:45.430242
++ Revised: 	2026/12/27 15:55:39.755745
 */
 
 //! What a reader shares of a title, and what is remembered of it.
@@ -20,18 +20,21 @@ pub enum Picture {
     Poster,
     /// The card over the title's header picture.
     Header,
+    /// The grid of a series' grades. It is for that time only: the sheet opens on a title's own card.
+    Grades,
     /// None: the link goes alone.
     Without,
 }
 
 impl Picture {
-    pub const ALL: [Self; 3] = [Self::Poster, Self::Header, Self::Without];
+    pub const ALL: [Self; 4] = [Self::Poster, Self::Header, Self::Grades, Self::Without];
 
     /// Its name, a text to translate.
     pub const fn label(self) -> &'static str {
         match self {
             Self::Poster => "Poster",
             Self::Header => "With header",
+            Self::Grades => "Grades",
             Self::Without => "No picture",
         }
     }

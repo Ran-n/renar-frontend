@@ -3288,6 +3288,23 @@ toolbar icon with both a common single action and a rarer "manage the full
 history" one — reusing it for ratings keeps the two symmetric instead of
 inventing a second gesture for the same shape of problem.
 
+### Holding a button down has two keys (Rust app)
+
+Shift+Enter and the context-menu key do what a long press does (`ui/watch/src/hold.rs`), and `aria-keyshortcuts` names
+them. They are read from `keydown`: the `contextmenu` event also comes from Android's own long press, and would run it
+twice.
+
+### The keyboard's place in a dialog is kept by the page (Rust app)
+
+`ui/shared/src/dialog/focus.js` watches the page for dialogs that come and go. Telling it from each dialog would race:
+scripts and drawing reach the page by different ways. The focus goes to the dialog itself, not to its first field, which
+would open a phone's keyboard; a field that asks for it still gets it.
+
+### New recovery codes belong to the app, not to Security (Rust app)
+
+Making them ends the old ones, and the server never shows them again. `ui/auth/src/fresh.rs` keeps them
+in memory until "I saved them", for the account they are of, and Security opens again if it was left before they came.
+
 ### A half-typed comment outlives a rebuilt screen
 
 A change made on another device, or another reader's comment, builds the whole title screen again, and that used to

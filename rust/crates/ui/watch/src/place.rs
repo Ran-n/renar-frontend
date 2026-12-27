@@ -12,10 +12,11 @@ mod marks;
 mod picker;
 mod services;
 
+use dioxus::core::{ScopeId, current_scope_id};
 use dioxus::prelude::*;
 use renar_model_api::{RatingsSummary, WatchScreen};
 use renar_platform_api::{Api, Watch};
-use renar_ui_shared::{Icon, Words, use_words};
+use renar_ui_shared::{Icon, Words, spawn_in, use_words};
 
 use crate::{Place, change, complain};
 use known::{Known, Services};
@@ -35,6 +36,8 @@ struct Choosing {
     saving: Signal<bool>,
     services: Signal<Option<Services>>,
     onsaved: EventHandler<RatingsSummary>,
+    /// The place itself, which outlives its choices.
+    scope: ScopeId,
 }
 
 impl Choosing {
@@ -53,14 +56,14 @@ impl Choosing {
     }
 
     /// Shows `place` at once and saves it behind that. Only one save is on its way at a time: what is pressed meanwhile
-    /// is sent together when it ends, so the last press always wins.
+    /// is sent together when it ends, so the last press always wins. The tile that was pressed may be gone before that.
     fn pick(mut self, place: Place) {
         self.shown.set(place);
         if *self.saving.peek() {
             return;
         }
         self.saving.set(true);
-        spawn(async move {
+        spawn_in(self.scope, async move {
             self.save_shown().await;
             self.saving.set(false);
         });
@@ -138,6 +141,7 @@ pub fn WatchPlace(
         saving: use_signal(|| false),
         services: use_signal(|| known.now()),
         onsaved,
+        scope: use_hook(current_scope_id),
     };
     let mut open = use_signal(|| false);
     use_effect(use_reactive((&place,), move |(place,)| {
@@ -201,3 +205,6 @@ fn Screens(choosing: Choosing) -> Element {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

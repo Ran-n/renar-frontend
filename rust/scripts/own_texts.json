@@ -565,5 +565,12 @@
     "pt-BR": "{week} eps · 7d",
     "es": "{week} eps · 7d",
     "eo": "{week} epizodoj · 7t"
+  },
+  "Long-press to see the rating history": {
+    "gl": "Mantén premido para ver o historial de valoracións",
+    "pt": "Mantenha premido para ver o histórico de classificações",
+    "pt-BR": "Toque e segure para ver o histórico de avaliações",
+    "es": "Mantén pulsado para ver el historial de valoraciones",
+    "eo": "Premu longe por vidi la taksohistorion"
   }
 }

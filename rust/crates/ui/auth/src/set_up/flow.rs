@@ -9,9 +9,10 @@
 use dioxus::prelude::*;
 use renar_model_api::AuthenticatorSecret;
 use renar_platform_api::{Api, ApiError, Challenge, Proof};
-use renar_ui_shared::{Words, use_words};
+use renar_ui_shared::{Words, outlive, use_words};
 
 use crate::account::ended;
+use crate::fresh::fresh;
 use crate::qr::Qr;
 use crate::saved::type_again;
 use crate::typed;
@@ -128,7 +129,8 @@ impl Flow {
         });
     }
 
-    /// Sends the first code; the right one turns the authenticator on.
+    /// Sends the first code; the right one turns the authenticator on. A signed-in reader's recovery codes come also after
+    /// leaving Security, which then opens again.
     pub fn confirm(mut self) {
         let code = typed::code(&self.code.peek());
         if *self.busy.peek() {
@@ -139,10 +141,17 @@ impl Flow {
             return;
         }
         self.start();
+        let challenge = self.challenge.peek().clone();
+        let (api, fresh) = (consume_context::<Api>(), fresh());
+        let answer = outlive(async move {
+            let codes = api.confirm_authenticator(challenge.as_ref(), &code).await?;
+            if challenge.is_none() {
+                fresh.show(codes.clone());
+            }
+            Ok(codes)
+        });
         spawn(async move {
-            let challenge = self.challenge.peek().clone();
-            let api = consume_context::<Api>();
-            let codes = api.confirm_authenticator(challenge.as_ref(), &code).await;
+            let Some(codes) = answer.await else { return };
             self.busy.set(false);
             match codes {
                 Ok(codes) => self.step.set(Step::Codes(codes)),

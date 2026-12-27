@@ -27,6 +27,7 @@ dioxus.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+renar-ui-shared = { workspace = true, features = ["testing"] }
 serde_json.workspace = true
 
 [lints]

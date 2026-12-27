@@ -123,13 +123,12 @@ fn PickMoment(when: Option<Moment>, onpick: EventHandler<When>, onclose: EventHa
         use_signal(|| format!("{:02}:{:02}", start.read().hour(), start.read().minute()));
     let mut refused = use_signal(|| false);
     let now = move || jiff::Timestamp::now().to_zoned_datetime(start.read().time_zone().clone());
+    let picked = move || read(&day.read(), &time.read(), (&start.read(), &now()));
     let save = move |_| {
-        let from = start.read().clone();
-        let picked = read(&day.peek(), &time.peek(), (&from, &now()));
-        match picked {
-            Picked::Nothing => {}
+        match picked() {
+            Picked::Nothing => {} // the button is off
             // an undated watch had no moment yet, so the one it opened on counts
-            Picked::Same if when.is_none() => onpick.call(When(from)),
+            Picked::Same if when.is_none() => onpick.call(When(start.read().clone())),
             Picked::Same => onclose.call(()),
             Picked::Future => refused.set(true),
             Picked::Moment(moment) => onpick.call(When(moment)),
@@ -140,7 +139,9 @@ fn PickMoment(when: Option<Moment>, onpick: EventHandler<When>, onclose: EventHa
         Dialog { title: named, onclose,
             actions: rsx! {
                 button { class: "text", r#type: "button", onclick: move |_| onclose.call(()), {words.tr("Cancel")} }
-                button { class: "text", r#type: "button", onclick: save, {words.tr("Save")} }
+                button { class: "text", r#type: "button", disabled: picked() == Picked::Nothing, onclick: save,
+                    {words.tr("Save")}
+                }
             },
             div { class: "watch-moment",
                 input { r#type: "date", aria_label: named, min: "{FIRST_DAY}", max: "{now().date()}",

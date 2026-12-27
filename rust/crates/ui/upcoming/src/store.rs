@@ -6,7 +6,7 @@
 
 //! What Upcoming shows and how it gets it. It lives as long as the screen, which stays built until the reader signs out.
 
-use dioxus::core::{Runtime, ScopeId, current_scope_id};
+use dioxus::core::{ScopeId, current_scope_id};
 use dioxus::prelude::*;
 use futures_util::future::join;
 use jiff::ZonedDateTime;
@@ -14,7 +14,7 @@ use jiff::civil::Date;
 use renar_model_api::UpcomingItem;
 use renar_platform_api::{ApiError, UpcomingFilter};
 use renar_platform_settings::Settings;
-use renar_ui_shared::{Account, Change, Nav, Screen, use_changes};
+use renar_ui_shared::{Account, Change, Nav, Screen, spawn_in, use_changes};
 
 use crate::filters::{self, AT_FIRST};
 use crate::history::Pages;
@@ -117,7 +117,7 @@ impl Upcoming {
 
     /// Runs `work` for as long as the screen is built, whichever part of it asked.
     pub fn run(self, work: impl Future<Output = ()> + 'static) {
-        Runtime::current().spawn(self.scope, work);
+        spawn_in(self.scope, work);
     }
 
     fn belongs_to(mut self, reader: i64) {

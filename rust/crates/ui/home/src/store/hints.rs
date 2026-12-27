@@ -9,9 +9,10 @@
 use dioxus::prelude::*;
 use renar_model_api::{Adaptation, CatalogKind};
 use renar_platform_api::Api;
+use renar_ui_shared::spawn_in;
 
 use super::Home;
-use crate::session::{is_over, spawn_in};
+use crate::session::is_over;
 
 impl Home {
     /// The line about the screen versions of the book `title`, once known.

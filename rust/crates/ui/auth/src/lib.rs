@@ -12,6 +12,7 @@ mod confirm;
 mod consent;
 mod draft;
 mod frame;
+mod fresh;
 mod human;
 mod kept;
 mod qr;
@@ -29,6 +30,7 @@ pub use account::{ended, first_screen, go_in, language_change, refresh, remember
 pub use authenticator::AuthenticatorScreen;
 pub use confirm::ConfirmEmailScreen;
 pub use frame::SERVER;
+pub use fresh::{Fresh, fresh};
 pub use kept::{load as kept_account, opening_screen};
 pub use recovery::RecoveryCodes;
 pub use reminder::{ConfirmReminder, confirming};

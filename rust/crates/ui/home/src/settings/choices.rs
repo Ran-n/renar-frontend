@@ -16,7 +16,7 @@ use renar_ui_shared::{Account, Toasts, Words};
 use crate::episode_label::EpisodeStyle;
 use crate::newest::Newest;
 use crate::progress::ProgressStyle;
-use crate::session::{completed, is_over, note, spawn_in_app};
+use crate::session::{completed, is_over, note_saved, spawn_in_app};
 
 /// A reader's own colour; `None` for the theme's.
 pub type Colour = Option<String>;
@@ -157,7 +157,7 @@ impl Choices {
             Ok(saved) if outcome.newest => {
                 let user = completed(saved, consume_context::<Account>().now().as_ref());
                 self.own.set(Some(user.clone()));
-                note(user);
+                note_saved(user);
             }
             Ok(_) => {}
             Err(error) if is_over(&error) => {}

@@ -4,9 +4,18 @@
 + Revised: 	2026/12/25 02:17:11.130133
 */
 
-//! Questions on top of a screen. The back gesture closes the newest one before it leaves the screen.
+//! Questions on top of a screen. The back gesture closes the newest one before it leaves the screen, and the keyboard
+//! stays in it while it is open (`dialog/focus.js`).
 
 use dioxus::prelude::*;
+
+/// Puts the focus in each dialog that opens, keeps Tab inside it, and gives the focus back when it closes. For the app's
+/// frame, once.
+pub fn use_dialog_focus() {
+    use_effect(|| {
+        document::eval(include_str!("dialog/focus.js"));
+    });
+}
 
 /// The dialogs that are open, shared through the context.
 #[derive(Clone, Copy, PartialEq)]
@@ -71,7 +80,7 @@ pub fn Dialog(
     rsx! {
         div { class: "behind", onmousedown: move |_| onclose.call(()),
             div {
-                class: "dialog", role: "dialog", aria_modal: "true", aria_label: "{title}",
+                class: "dialog", role: "dialog", aria_modal: "true", aria_label: "{title}", tabindex: "-1",
                 onmousedown: move |event| event.stop_propagation(),
                 h2 { "{title}" }
                 {children}

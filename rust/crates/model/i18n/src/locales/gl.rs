@@ -930,6 +930,10 @@ pub static GL: &[(&str, &str)] = &[
     ("Loading more…", "Cargando máis…"),
     ("Loading…", "Cargando…"),
     ("Log in", "Iniciar sesión"),
+    (
+        "Long-press to see the rating history",
+        "Mantén premido para ver o historial de valoracións",
+    ),
     ("Longest", "A máis longa"),
     ("Longest streak", "Mellor racha"),
     ("Look up", "Buscar"),
@@ -1610,7 +1614,7 @@ pub static GL: &[(&str, &str)] = &[
     ),
     (
         "Tap to log a rewatch · long-press to see/remove past rewatches",
-        "Toca para rexistrar unha repetición · manteño premido para ver/eliminar repeticións pasadas",
+        "Toca para rexistrar unha repetición · mantén premido para ver/eliminar repeticións pasadas",
     ),
     (
         "Tap to see what premium unlocks",

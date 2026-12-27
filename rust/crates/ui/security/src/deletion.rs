@@ -16,6 +16,8 @@ use renar_ui_shared::{
     Account, Dialog, Icon, IconButton, Nav, Problem, Screen, Symbol, Toasts, Words, use_words,
 };
 
+use crate::sending::send;
+
 #[derive(Clone, Copy, PartialEq)]
 struct Deletion {
     typed: Signal<String>,
@@ -40,29 +42,36 @@ impl Deletion {
         }
         self.busy.set(true);
         self.problem.set(String::new());
+        let (api, words) = (consume_context::<Api>(), self.words);
+        let work = async move {
+            api.request_deletion().await?;
+            asked(words);
+            Ok(())
+        };
+        let sent = send(work, ended);
         spawn(async move {
-            let done = consume_context::<Api>().request_deletion().await;
+            let Some(done) = sent.await else { return };
             self.busy.set(false);
             match done {
-                Ok(()) => self.asked(onclose),
+                Ok(()) => {
+                    onclose.call(());
+                    // the session goes on, and there it can be cancelled
+                    consume_context::<Nav>().go(Screen::Profile);
+                }
                 Err(error) if ended(&error) => {}
                 Err(error) => self.problem.set(self.words.error(&error)),
             }
         });
     }
+}
 
-    /// The session goes on, so the profile opens, where it can be cancelled.
-    fn asked(self, onclose: EventHandler) {
-        let account = consume_context::<Account>();
-        let (toasts, nav) = (consume_context::<Toasts>(), consume_context::<Nav>());
-        account.set(account.now().map(leaving));
-        toasts.say(
-            self.words
-                .tr("Account scheduled for deletion — you can cancel any time before then"),
-        );
-        onclose.call(());
-        nav.go(Screen::Profile);
-    }
+/// The deletion was asked for: the account waits for it, and the reader is told, also after closing the dialog.
+fn asked(words: Words) {
+    let account = consume_context::<Account>();
+    account.note_save();
+    account.set(account.now().map(leaving));
+    let text = "Account scheduled for deletion — you can cancel any time before then";
+    consume_context::<Toasts>().say(words.tr(text));
 }
 
 /// `user` with the deletion just asked for. The server's answer doesn't say how long the wait is.
@@ -90,7 +99,7 @@ pub fn DeleteAccount(onclose: EventHandler) -> Element {
     rsx! {
         Dialog { title: words.tr("Delete account?"), onclose,
             actions: rsx! {
-                IconButton { symbol: Symbol::Clear, label: "Cancel", onclick: move |_| onclose.call(()) }
+                IconButton { symbol: Symbol::Clear, label: "Cancel", disabled: (deletion.busy)(), onclick: move |_| onclose.call(()) }
                 span { class: "security-danger",
                     Act { symbol: Symbol::Delete, name: words.tr("Delete forever"), busy: (deletion.busy)(),
                         onact: move |()| deletion.ask(onclose),

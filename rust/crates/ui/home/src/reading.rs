@@ -14,12 +14,12 @@ use std::time::Duration;
 use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange};
 use renar_platform_api::{Api, ApiError};
-use renar_ui_shared::{Change, Changes, Toasts, Words, use_words};
+use renar_ui_shared::{Change, Changes, Toasts, Words, spawn_in, use_words};
 use tokio::sync::Mutex;
 
 use crate::next_episode::finished;
 use crate::pages::Pages;
-use crate::session::{is_over, spawn_in};
+use crate::session::is_over;
 
 /// How long the taps must rest before their total is sent.
 const REST: Duration = Duration::from_millis(600);

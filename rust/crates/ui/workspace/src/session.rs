@@ -113,12 +113,12 @@ pub async fn catch_up(api: &Api) {
 /// taken over. An unreachable server changes nothing, and the first check says so.
 async fn check_account(api: &Api, check: Check) -> Server {
     match refresh(api).await {
-        Ok((user, other_language)) => {
+        Ok((_, other_language)) => {
             if other_language {
                 consume_context::<Changes>().note(Change::Everything); // titles are in the reader's language
             }
-            if check == Check::First && !user.has_seen_welcome {
-                consume_context::<Nav>().go(Screen::Welcome);
+            if check == Check::First {
+                welcome();
             }
             Server::Answered
         }
@@ -130,6 +130,15 @@ async fn check_account(api: &Api, check: Check) -> Server {
             }
             Server::Silent
         }
+    }
+}
+
+/// Opens the tour for an account that hasn't seen it. One that is under way goes on: a new account starts with it.
+fn welcome() {
+    let (account, nav) = (consume_context::<Account>(), consume_context::<Nav>());
+    let is_new = account.now().is_some_and(|user| !user.has_seen_welcome);
+    if is_new && !nav.has(&Screen::Welcome) {
+        nav.go(Screen::Welcome);
     }
 }
 
@@ -160,16 +169,47 @@ fn notice(error: &ApiError, open: Option<&Screen>) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
+    use dioxus::prelude::*;
+    use renar_model_api::User;
     use renar_platform_api::ApiError;
-    use renar_ui_shared::Screen;
+    use renar_ui_shared::testing::use_app;
+    use renar_ui_shared::{Account, Nav, Screen};
 
-    use super::notice;
+    use super::{notice, welcome};
 
     fn refused(status: u16) -> ApiError {
         ApiError::Refused {
             status,
             detail: String::new(),
         }
+    }
+
+    /// The first check drew the tour afresh, back at its first step.
+    #[test]
+    fn a_tour_under_way_is_not_started_again() {
+        fn app() -> Element {
+            use_app();
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let (account, nav) = (consume_context::<Account>(), consume_context::<Nav>());
+            // the only one built, with its number
+            let open = || nav.layers().swap_remove(0);
+            account.set(Some(User {
+                has_seen_welcome: true,
+                ..User::default()
+            }));
+            welcome();
+            assert_eq!(open().screen, Screen::Library, "it was seen");
+            account.set(Some(User::default()));
+            welcome();
+            let first = open();
+            assert_eq!(first.screen, Screen::Welcome);
+            welcome();
+            assert_eq!(open(), first);
+        });
     }
 
     #[test]

@@ -13,7 +13,7 @@ use renar_ui_shared::{Account, Icon, Nav, Screen, Symbol, use_words};
 use super::choices::{Choices, use_choices};
 use super::frame::{Crown, Frame, Stage};
 use crate::episode_label::EpisodeStyle;
-use crate::session::{is_over, note};
+use crate::session::{Asked, is_over};
 
 /// The sample's names, never translated.
 const SHOW: &str = "Breaking Bad";
@@ -28,8 +28,9 @@ pub fn EpisodeLabelStyleScreen() -> Element {
     let mut problem = use_signal(|| None::<ApiError>);
     let load = move || async move {
         problem.set(None);
+        let asked = Asked::now();
         match consume_context::<Api>().me().await {
-            Ok(user) => note(user),
+            Ok(user) => asked.take(user),
             Err(error) if is_over(&error) => {}
             Err(error) => problem.set(Some(error)),
         }

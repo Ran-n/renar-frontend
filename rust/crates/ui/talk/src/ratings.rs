@@ -81,22 +81,14 @@ fn Own(rated: Rated, name: String) -> Element {
     let mut rating = use_signal(|| false);
     let mut history = use_signal(|| false);
     let own = rated.own.read().filter(|&own| own != 0).map(shown);
-    let (label, caption) = own.map_or_else(
-        || (words.tr("Rate").to_owned(), words.tr("Rate").to_owned()),
-        |own| {
-            let own = own.to_string();
-            (
-                fill(words.tr("Your rating: {rating}/100"), &[("rating", &own)]),
-                own,
-            )
-        },
-    );
+    let caption = own.map_or_else(|| words.tr("Rate").to_owned(), |own| own.to_string());
     let name = rated.episode.read().clone().unwrap_or(name);
-    let was_again = rated.again.read().is_some_and(|again| again > 0);
+    let again = rated.again.read().unwrap_or(0);
     let hold = use_callback(move |()| history.set(true));
     rsx! {
         HoldButton {
-            class: "talk-own", label, onclick: move |()| rating.set(true), onhold: was_again.then_some(hold),
+            class: "talk-own", label: rating_label(own, again, words), onclick: move |()| rating.set(true),
+            onhold: (again > 0).then_some(hold),
             RatingArc { rating: own }
             small { {caption} }
         }
@@ -112,6 +104,27 @@ fn Own(rated: Rated, name: String) -> Element {
             }
         }
     }
+}
+
+/// What the button of the reader's own `rating` is called. Something watched `again`
+/// has one for each time, which holding it down opens.
+#[must_use]
+pub fn rating_label(rating: Option<i32>, again: i32, words: Words) -> String {
+    let label = rating.map_or_else(
+        || words.tr("Rate").to_owned(),
+        |rating| {
+            let rating = rating.to_string();
+            fill(
+                words.tr("Your rating: {rating}/100"),
+                &[("rating", &rating)],
+            )
+        },
+    );
+    if again > 0 {
+        let hold = words.tr("Long-press to see the rating history");
+        return format!("{label} · {hold}");
+    }
+    label
 }
 
 /// How many gave Renar's score.
@@ -144,5 +157,30 @@ fn Outside(rated: Rated) -> Element {
                 Score { source: Source::Tmdb, value }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dioxus::prelude::*;
+    use renar_ui_shared::Words;
+    use renar_ui_shared::testing::use_app;
+
+    use super::rating_label;
+
+    #[test]
+    fn the_button_says_what_holding_it_does_only_when_it_does_something() {
+        fn app() -> Element {
+            use_app();
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let label = |rating, again| rating_label(rating, again, consume_context::<Words>());
+            assert_eq!(label(None, 0), "Rate");
+            assert_eq!(label(Some(80), 0), "Your rating: 80/100");
+            assert!(label(Some(80), 2).starts_with("Your rating: 80/100 · Long-press"));
+        });
     }
 }

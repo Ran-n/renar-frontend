@@ -25,7 +25,7 @@ pub use block::BlockDialog;
 pub use comments::Comments;
 pub use failure::{Failure, is_over};
 pub use home::{Home, save_entry, see_through, use_home};
-pub use ratings::{Given, Mine, RatingArc, RatingDialog, RatingHistory, Ratings};
+pub use ratings::{Given, Mine, RatingArc, RatingDialog, RatingHistory, Ratings, rating_label};
 pub use report::{ReportDialog, Reported};
 pub use reviews::Reviews;
 pub use share::{Said, ShareCard, Sharer};

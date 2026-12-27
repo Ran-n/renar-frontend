@@ -9,8 +9,9 @@
 
 use std::rc::Rc;
 
-use dioxus::core::{Runtime, ScopeId, current_scope_id};
+use dioxus::core::{ScopeId, current_scope_id};
 use dioxus::prelude::*;
+use renar_ui_shared::spawn_in;
 
 /// What a field starts with.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -68,7 +69,7 @@ impl Typed {
     pub fn focus(mut self) {
         let input = self.input.peek().clone();
         if let Some(input) = input {
-            Runtime::current().spawn(self.scope, async move {
+            spawn_in(self.scope, async move {
                 // a field that can't take the cursor still works
                 drop(input.set_focus(true).await);
             });

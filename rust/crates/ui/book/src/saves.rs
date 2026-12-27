@@ -4,13 +4,15 @@
 + Revised: 	2026/12/25 10:20:09.232436
 */
 
-//! Saving one setting of the reader's entry, so that the last choice is the one that stays.
+//! Saving one setting of the reader's entry, so that the last choice is the one that stays, also after leaving the page.
 
 use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange};
-use renar_platform_api::ApiError;
+use renar_platform_api::{Api, ApiError};
 use renar_ui_home::newest::{Heard, Newest, Sent};
+use renar_ui_shared::Turns;
 use renar_ui_talk::{Home, save_entry, use_home};
+use renar_ui_watch::complain;
 
 use crate::store::Book;
 
@@ -20,6 +22,8 @@ pub struct Saves<T: 'static> {
     newest: Signal<Newest<T>>,
     saving: Signal<bool>,
     home: Home,
+    /// The requests, one after another also when the page is left meanwhile.
+    turns: CopyValue<Turns>,
 }
 
 // derived, they would ask the same of `T`
@@ -57,6 +61,7 @@ where
         newest,
         saving: use_signal(|| false),
         home: use_home(),
+        turns: use_hook(|| CopyValue::new(Turns::default())),
     }
 }
 
@@ -85,19 +90,55 @@ impl<T: Clone + PartialEq + 'static> Saves<T> {
         let Some(entry) = self.book.entry_id() else {
             return;
         };
-        let mut sent = self.newest.write().choose(value);
-        if sent.is_none() {
+        let Some(sent) = self.newest.write().choose(value) else {
             return;
-        }
+        };
         self.saving.set(true);
+        let mut under_way = Some(self.send(entry, write(sent.value.clone()), sent));
         self.home.run(async move {
-            while let Some(now) = sent {
-                let answer = save_entry(entry, write(now.value.clone())).await;
-                let heard = self.newest.write().answered(&now, &answer);
-                sent = self.heard(heard, answer, &after);
+            while let Some((sent, answer)) = under_way {
+                let answer = answer.await;
+                let heard = self.newest.write().answered(&sent, &answer);
+                let next = self.heard(heard, answer, &after);
+                under_way = next.map(|next| self.send(entry, write(next.value.clone()), next));
             }
             self.saving.set(false);
         });
+    }
+
+    /// Sends `sent` as `change` of `entry`, at once or after the one on its way, and gives it back with its answer to
+    /// wait for. It ends even when the page is left meanwhile.
+    fn send(
+        self,
+        entry: i64,
+        change: EntryChange,
+        sent: Sent<T>,
+    ) -> (
+        Sent<T>,
+        impl Future<Output = Result<Entry, ApiError>> + use<T>,
+    ) {
+        let answer = self.turns.peek().outlive(save_entry(entry, change));
+        let answer = async { answer.await.unwrap_or(Err(ApiError::SessionOver)) };
+        (sent, answer)
+    }
+
+    /// The page goes: sends what hasn't gone out yet, which is `typed` or else a choice still waiting for its turn.
+    fn leave(self, typed: Option<T>, write: impl Fn(T) -> EntryChange) {
+        let is_signed_in = consume_context::<Api>().has_session();
+        let Some(entry) = self.book.entry_id().filter(|_| is_signed_in) else {
+            return;
+        };
+        let mut newest = self.newest.peek().clone();
+        let is_new = typed.is_some_and(|typed| newest.choose(typed).is_some());
+        if !is_new && !newest.is_waiting() {
+            return;
+        }
+        let saving = save_entry(entry, write(newest.value().clone()));
+        drop(self.turns.peek().outlive(async move {
+            if let Err(error) = saving.await {
+                complain(&error, None);
+            }
+        }));
     }
 
     /// Takes the server's `answer` to a choice, and gives the newer choice to send now.
@@ -123,3 +164,19 @@ impl<T: Clone + PartialEq + 'static> Saves<T> {
         heard.next
     }
 }
+
+/// Saves what `typed` still has when its field goes with the page: Android's back takes it away without the cursor ever
+/// leaving it.
+pub fn use_leaving<T>(
+    saves: &Saves<T>,
+    typed: impl Fn() -> Option<T> + 'static,
+    write: impl Fn(T) -> EntryChange + 'static,
+) where
+    T: Clone + PartialEq + 'static,
+{
+    let saves = *saves;
+    use_drop(move || saves.leave(typed(), write));
+}
+
+#[cfg(test)]
+mod tests;

@@ -13,9 +13,10 @@ use dioxus::prelude::*;
 use renar_model_api::{AuthenticatorStatus, User};
 use renar_model_i18n::{Lang, fill};
 use renar_platform_api::{Api, ApiError};
-use renar_ui_auth::{RecoveryCodes, SetUp, ended};
+use renar_ui_auth::{RecoveryCodes, SetUp, ended, fresh};
 use renar_ui_shared::{Account, Icon, IconButton, Loading, Nav, Problem, Symbol, Words, use_words};
 
+use crate::sending::send;
 use asking::{AskCode, Wish};
 
 #[derive(Clone, PartialEq)]
@@ -25,7 +26,6 @@ enum Shows {
     Status(AuthenticatorStatus),
     SetUp,
     AskCode(Wish),
-    Codes(Vec<String>),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -41,7 +41,7 @@ impl Security {
         self.shows.set(Shows::Loading);
         match consume_context::<Api>().authenticator().await {
             Ok(status) => {
-                note(&status);
+                note(|user| user.authenticator_enabled = status.enabled);
                 self.shows.set(Shows::Status(status));
             }
             Err(error) if ended(&error) => {}
@@ -57,29 +57,30 @@ impl Security {
     fn open(mut self, shows: Shows) {
         self.shows.set(shows);
     }
+}
 
-    /// Does what `code` was asked for.
-    async fn grant(self, wish: Wish, code: &str) -> Result<(), ApiError> {
-        let api = consume_context::<Api>();
+/// Does what `code` was asked for, also when the screen is left meanwhile.
+fn grant(wish: Wish, code: String) -> impl Future<Output = Option<Result<(), ApiError>>> {
+    let (api, fresh) = (consume_context::<Api>(), fresh());
+    let work = async move {
         match wish {
-            Wish::NewCodes => self.open(Shows::Codes(api.new_recovery_codes(code).await?)),
+            Wish::NewCodes => fresh.show(api.new_recovery_codes(&code).await?),
             Wish::TurnOff => {
-                api.disable_authenticator(code).await?;
-                self.reload();
+                api.disable_authenticator(&code).await?;
+                note(|user| user.authenticator_enabled = false);
             }
         }
         Ok(())
-    }
+    };
+    send(work, ended)
 }
 
 /// Tells the rest of the app whether the account has an authenticator: changing the password asks for its code then.
-fn note(status: &AuthenticatorStatus) {
+fn note(change: impl FnOnce(&mut User)) {
     let account = consume_context::<Account>();
-    if let Some(user) = account.now() {
-        account.set(Some(User {
-            authenticator_enabled: status.enabled,
-            ..user
-        }));
+    if let Some(mut user) = account.now() {
+        change(&mut user);
+        account.set(Some(user));
     }
 }
 
@@ -108,6 +109,8 @@ pub fn SecurityScreen() -> Element {
         (security.round)();
         spawn(security.load());
     });
+    let fresh = use_hook(fresh);
+    let codes = fresh.codes();
     let shows = security.shows.read().clone();
     rsx! {
         div { class: "screen",
@@ -116,23 +119,38 @@ pub fn SecurityScreen() -> Element {
                 h1 { {words.tr("Security")} }
             }
             main { class: "page security-page",
-                match shows {
-                    Shows::Loading => rsx! { Loading {} },
-                    Shows::Failed(why) => rsx! {
-                        Problem { text: why }
-                        button { class: "security-outlined", r#type: "button", onclick: move |_| security.reload(),
-                            Icon { symbol: Symbol::Refresh, size: 18 }
-                            span { {words.tr("Try again")} }
-                        }
-                    },
-                    Shows::Status(status) if status.enabled => rsx! { On { security, status } },
-                    Shows::Status(_) => rsx! { Off { security } },
-                    Shows::SetUp => rsx! { SetUp { onsaved: move |()| security.reload() } },
-                    Shows::AskCode(wish) => rsx! { AskCode { security, wish } },
-                    Shows::Codes(codes) => rsx! { RecoveryCodes { codes, onsaved: move |()| security.reload() } },
+                if let Some(codes) = codes {
+                    RecoveryCodes { codes,
+                        onsaved: move |()| {
+                            fresh.forget();
+                            security.reload();
+                        },
+                    }
+                } else {
+                    Now { security, shows }
                 }
             }
         }
+    }
+}
+
+/// The status, or what was opened from it.
+#[component]
+fn Now(security: Security, shows: Shows) -> Element {
+    let words = use_words();
+    match shows {
+        Shows::Loading => rsx! { Loading {} },
+        Shows::Failed(why) => rsx! {
+            Problem { text: why }
+            button { class: "security-outlined", r#type: "button", onclick: move |_| security.reload(),
+                Icon { symbol: Symbol::Refresh, size: 18 }
+                span { {words.tr("Try again")} }
+            }
+        },
+        Shows::Status(status) if status.enabled => rsx! { On { security, status } },
+        Shows::Status(_) => rsx! { Off { security } },
+        Shows::SetUp => rsx! { SetUp { onsaved: move |()| security.reload() } },
+        Shows::AskCode(wish) => rsx! { AskCode { security, wish } },
     }
 }
 

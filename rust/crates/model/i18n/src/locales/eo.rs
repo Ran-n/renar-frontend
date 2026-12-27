@@ -888,6 +888,10 @@ pub static EO: &[(&str, &str)] = &[
     ("Loading more…", "Ŝargante pli…"),
     ("Loading…", "Ŝargante…"),
     ("Log in", "Ensaluti"),
+    (
+        "Long-press to see the rating history",
+        "Premu longe por vidi la taksohistorion",
+    ),
     ("Longest", "Plej longa"),
     ("Longest streak", "Plej longa sinsekvo"),
     ("Look up", "Serĉi"),

@@ -14,7 +14,7 @@ use renar_platform_api::ApiError;
 use renar_ui_shared::{Words, use_words};
 use renar_ui_talk::is_over;
 
-use crate::saves::{After, Saves, use_saves};
+use crate::saves::{After, Saves, use_leaving, use_saves};
 use crate::store::Book;
 use crate::typed::{Typed, use_typed};
 pub use kind::Number;
@@ -53,7 +53,7 @@ fn use_number(book: Book, number: Number) -> NumberState {
 impl NumberState {
     /// Saves what is typed, or says why it can't be. The same number again sends nothing.
     fn save(mut self) {
-        let Reading::Number(number) = self.number.read(&self.typed.now()) else {
+        let Reading::Number(number) = self.number.read(&self.typed.hand_over()) else {
             let problem = self.words.tr("Enter a page number");
             self.problem.set(Some(problem.to_owned()));
             return;
@@ -68,7 +68,17 @@ impl NumberState {
             .choose(number, move |number| field.change(number), after);
     }
 
+    /// The number typed and not saved yet, if it is one.
+    #[expect(clippy::option_option, reason = "an emptied field is typed too")]
+    fn left(self) -> Option<Option<i32>> {
+        match self.number.read(&self.typed.left()?) {
+            Reading::Number(number) => Some(number),
+            Reading::Wrong => None,
+        }
+    }
+
     fn failed(mut self, error: &ApiError) {
+        self.typed.take_back();
         if !is_over(error) {
             self.problem.set(Some(self.words.error(error)));
         }
@@ -89,10 +99,15 @@ impl NumberState {
     }
 }
 
-/// The field for `number`, saved with Enter and when the cursor leaves it.
+/// The field for `number`, saved with Enter and when the cursor leaves it or the page is left.
 #[component]
 pub fn NumberField(book: Book, number: Number) -> Element {
     let field = use_number(book, number);
+    use_leaving(
+        &field.saves,
+        move || field.left(),
+        move |typed| number.change(typed),
+    );
     let words = field.words;
     let problem = field.problem.read().clone();
     let is_wrong = problem.is_some();

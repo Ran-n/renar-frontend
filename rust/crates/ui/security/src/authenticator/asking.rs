@@ -10,7 +10,7 @@ use dioxus::prelude::*;
 use renar_ui_auth::{ended, type_again};
 use renar_ui_shared::{Field, Holds, Problem, use_words};
 
-use super::Security;
+use super::{Security, grant};
 
 /// What a current code is asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,16 +42,18 @@ impl Asking {
         }
         self.busy.set(true);
         self.problem.set(String::new());
+        let sent = grant(self.wish, code);
         spawn(async move {
-            let Err(error) = self.security.grant(self.wish, &code).await else {
-                return;
-            };
-            if ended(&error) {
-                return;
+            match sent.await {
+                None => {}
+                Some(Ok(())) => self.security.reload(),
+                Some(Err(error)) if ended(&error) => {}
+                Some(Err(error)) => {
+                    self.busy.set(false);
+                    self.problem.set(words.error(&error));
+                    type_again();
+                }
             }
-            self.busy.set(false);
-            self.problem.set(words.error(&error));
-            type_again();
         });
     }
 }
@@ -80,7 +82,9 @@ pub(super) fn AskCode(security: Security, wish: Wish) -> Element {
             }
             Problem { text: (asking.problem)() }
             div { class: "security-choices",
-                button { class: "text", r#type: "button", onclick: move |_| security.reload(), {words.tr("Cancel")} }
+                button { class: "text", r#type: "button", disabled: busy, onclick: move |_| security.reload(),
+                    {words.tr("Cancel")}
+                }
                 button { class: "security-filled", r#type: "submit", disabled: busy, aria_busy: busy,
                     {words.tr("Confirm")}
                 }

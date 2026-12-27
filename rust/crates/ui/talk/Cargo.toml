@@ -27,5 +27,8 @@ jiff.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
+[dev-dependencies]
+renar-ui-shared = { workspace = true, features = ["testing"] }
+
 [lints]
 workspace = true

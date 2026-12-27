@@ -6,11 +6,11 @@
 
 //! Work that belongs to a whole section and not to the button that started it.
 
-use dioxus::core::{Runtime, ScopeId, Task, current_scope_id, spawn_forever};
+use dioxus::core::{ScopeId, Task, current_scope_id, spawn_forever};
 use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange};
 use renar_platform_api::{Api, ApiError};
-use renar_ui_shared::{Change, Changes};
+use renar_ui_shared::{Change, Changes, spawn_in};
 use renar_ui_watch::complain;
 use tokio::sync::oneshot;
 
@@ -44,7 +44,7 @@ pub fn use_home() -> Home {
 impl Home {
     /// Starts `work`, which ends with the section.
     pub fn run(self, work: impl Future<Output = ()> + 'static) -> Task {
-        Runtime::current().spawn(self.scope, work)
+        spawn_in(self.scope, work)
     }
 
     /// Sends one thing at a time: a second press while the first is on its way does nothing. A failure is told, and

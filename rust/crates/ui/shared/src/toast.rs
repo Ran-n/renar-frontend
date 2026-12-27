@@ -49,6 +49,13 @@ impl Toasts {
         self.show(text.into(), "alert", STAYS);
     }
 
+    /// What is on screen.
+    #[cfg(feature = "testing")]
+    #[must_use]
+    pub fn now(self) -> Option<String> {
+        self.0.peek().as_ref().map(|toast| toast.text.clone())
+    }
+
     fn show(mut self, text: String, role: &'static str, stays: Duration) {
         let number = self.0.peek().as_ref().map_or(0, |last| last.number + 1);
         self.0.set(Some(Toast {

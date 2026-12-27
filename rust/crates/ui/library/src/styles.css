@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132958
-+ Revised: 	2026/12/26 19:40:37.882768
++ Revised: 	2026/12/27 22:25:30.293041
 */
 
 /* Runs on Chrome 83 and takes its colours from the theme, as the shared sheet does. */
@@ -34,6 +34,8 @@
 /* a tile is 2 by 3, from the shelf's width, its sides (20px) and the two gaps (16px) */
 .library-shelf { flex: 1; overflow-y: auto; padding: 0 10px 10px; }
 .library-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+/* `BLOCK` in shelf.rs: 40 rows of the height below and the gaps between them */
+.library-block { height: calc((100vw - 36px) * 20 + 312px); margin-bottom: 8px; contain: strict; content-visibility: auto; }
 .library-tile, .library-elsewhere { height: calc((100vw - 36px) / 2); border-radius: 10px; overflow: hidden; }
 .library-tile { position: relative; contain: strict; content-visibility: auto; }
 .library-open { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 7px; display: flex;

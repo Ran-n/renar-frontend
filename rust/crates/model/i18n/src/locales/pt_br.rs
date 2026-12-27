@@ -957,6 +957,10 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Loading more…", "Carregando mais…"),
     ("Loading…", "Carregando…"),
     ("Log in", "Entrar"),
+    (
+        "Long-press to see the rating history",
+        "Toque e segure para ver o histórico de avaliações",
+    ),
     ("Longest", "A mais longa"),
     ("Longest streak", "Maior sequência"),
     ("Look up", "Pesquisar"),

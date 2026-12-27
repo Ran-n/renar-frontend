@@ -23,6 +23,8 @@ pub struct Start {
 pub struct Typed {
     text: Signal<String>,
     saved: CopyValue<String>,
+    /// Whether something was typed since the text was last handed over to be saved.
+    is_new: CopyValue<bool>,
     start: Signal<Start>,
 }
 
@@ -31,6 +33,7 @@ pub fn use_typed(saved: &str) -> Typed {
     Typed {
         text: use_signal(|| saved.to_owned()),
         saved: use_hook(|| CopyValue::new(saved.to_owned())),
+        is_new: use_hook(|| CopyValue::new(false)),
         start: use_signal(|| Start {
             round: 0,
             text: saved.to_owned(),
@@ -57,6 +60,23 @@ impl Typed {
     /// Notes what the reader typed.
     pub fn edited(mut self, text: String) {
         self.text.set(text);
+        self.is_new.set(true);
+    }
+
+    /// The text now, to be saved.
+    pub fn hand_over(mut self) -> String {
+        self.is_new.set(false);
+        self.now()
+    }
+
+    /// The text couldn't be saved: it has to be handed over again.
+    pub fn take_back(mut self) {
+        self.is_new.set(true);
+    }
+
+    /// The text, when it hasn't been handed over since it was typed.
+    pub fn left(self) -> Option<String> {
+        self.is_new.peek().then(|| self.now())
     }
 
     /// Puts `text` in the field.

@@ -20,7 +20,7 @@ use crate::colours::ProgressColours;
 use crate::hero::{Face, Hero};
 use crate::progress::ProgressStyle;
 use crate::row::Row;
-use crate::session::{is_over, note};
+use crate::session::{Asked, is_over};
 
 /// The sample's figures: neither bar looks empty or full.
 const SEASON: f64 = 0.5;
@@ -32,6 +32,7 @@ type Palette = Option<Result<Vec<String>, ApiError>>;
 /// The account, fresh, and the palette, asked for at once when the reader is known to have premium.
 async fn load() -> Result<Vec<String>, ApiError> {
     let (api, account) = (consume_context::<Api>(), consume_context::<Account>());
+    let asked = Asked::now();
     let expected = account.now().is_some_and(|user| user.is_premium);
     let (user, palette) = if expected {
         let (user, palette) = join(api.me(), api.premium_palette()).await;
@@ -40,7 +41,7 @@ async fn load() -> Result<Vec<String>, ApiError> {
         (api.me().await?, None)
     };
     let has_premium = user.is_premium;
-    note(user);
+    asked.take(user);
     match palette {
         _ if !has_premium => Ok(Vec::new()),
         Some(palette) => palette,

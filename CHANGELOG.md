@@ -30,10 +30,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Before signing in, the language is a flag alone in the corner, and its row in Profile has an arrow. The flags are sharp drawings with an edge, instead of small pictures
 - A series' grades are shared from the same sheet as the series, as one more picture: the sheet asks whose grades, and the link goes along. The picture numbers the episodes too, and grows for long series so that every grade can be read
 - A picture to share is drawn two to four times as fast, and looks the same
+- A library of thousands of titles scrolls as smoothly at its end as at its start: the posters are laid out in blocks, and a page that comes no longer lays out all the ones above it
 
 ### Fixed
 - The app closed when a button was pressed that had only just become available: saving a new username or e-mail, taking a title out right after adding it in Explore, withdrawing a verification request, following someone, sharing a comment or a series' grades
 - A copy built to try the app against a server on the same computer keeps its own folder and session, instead of the installed app's
+- In Galician, the rewatch button says "mantén premido"
 - On Windows, opening Renar twice brings the open window forward. Two windows wrote over each other's settings, and the second one stopped an update without a word
 - An update that was downloaded whole, but not installed, no longer fails at every later try with "Check your connection"
 - Settings that can't be read for a moment, as when an antivirus holds them, are no longer replaced by empty ones
@@ -48,7 +50,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A long name on the bar of a title's page takes two smaller lines, as it was meant to, instead of being cut
 - Choosing where something was watched kept working after the first choice. When the choices were closed before the server had answered, nothing chosen later on that page was saved
 - A setting saved while Home or a settings screen was loading no longer went back to its old value
-- New recovery codes were shown even when Security was left before they came, and stayed there until "I saved them" was pressed. The old codes had stopped working by then, and the new ones were lost
+- Recovery codes, the first ones too, were shown even when Security was left before they came, and stayed there until "I saved them" was pressed. The old codes had stopped working by then, and the new ones were lost
 - Changing the password, asking for the account's deletion and turning off the authenticator told how they ended also after their form was closed, and "Cancel" waited while they were being sent
 - Notes and page numbers typed on a book's page were saved when Android's back left it with the cursor still in the field
 - Dialogs took the keyboard's focus when they opened, kept Tab inside, and gave the focus back to where it was when they closed
@@ -57,6 +59,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - An import whose sources had to be asked for with "Try again" showed its progress to the end, instead of stopping at the first step
 - The grid of episode grades got all its seasons also when something changed on another device while it was loading. Only the first one came
 - A link to a title that couldn't be loaded was tried again on coming back to the app or signing in, instead of being forgotten, and no longer showed an error when the session had ended
+- What a screen was still loading stopped when the screen was left, in titles, Explore, Upcoming and comments. It went on without its screen, which could close the app
+- Holding down a button that can't be pressed did what holding does: an unwatched episode or series opened an empty list of rewatches
 - "Save" can't be pressed for a watch's date that is empty or impossible, nor for a review without text. It did nothing, without a word
 
 ## [0.31.1] - 2026-12-27

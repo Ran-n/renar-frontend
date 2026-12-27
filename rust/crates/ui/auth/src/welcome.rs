@@ -63,10 +63,13 @@ impl Tour {
         spawn(async move {
             let account = consume_context::<Account>();
             match say_seen().await {
-                Ok(()) => account.set(account.now().map(|user| User {
-                    has_seen_welcome: true,
-                    ..user
-                })),
+                Ok(()) => {
+                    account.note_save();
+                    account.set(account.now().map(|user| User {
+                        has_seen_welcome: true,
+                        ..user
+                    }));
+                }
                 Err(error) if ended(&error) => return,
                 Err(error) => tracing::warn!(%error, "could not save that the tour was seen"),
             }

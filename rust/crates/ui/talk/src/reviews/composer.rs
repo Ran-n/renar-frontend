@@ -48,20 +48,20 @@ pub fn Composer(shelf: Shelf, review: Option<Review>, onclose: EventHandler) -> 
     let is_old = review.is_some();
     let save = move |_| {
         let written = text.peek().trim().to_owned();
-        if written.is_empty() {
-            return;
-        }
         if let Some(rating) = grade.to_save() {
             send(shelf, review.clone(), written, rating);
         }
     };
+    let is_empty = text.read().trim().is_empty();
     let hint = words.tr("Write your review…");
     rsx! {
         Dialog {
             title: if is_old { words.tr("Edit review") } else { words.tr("Write a review") }, onclose,
             actions: rsx! {
                 IconButton { symbol: Symbol::Clear, label: "Close", onclick: move |_| onclose.call(()) }
-                button { class: "text", r#type: "button", disabled: shelf.home.is_busy(), onclick: save, {words.tr("Save")} }
+                button { class: "text", r#type: "button", disabled: is_empty || shelf.home.is_busy(), onclick: save,
+                    {words.tr("Save")}
+                }
             },
             Gauge { grade }
             textarea {

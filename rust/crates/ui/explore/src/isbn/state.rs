@@ -6,12 +6,12 @@
 
 //! The state of the ISBN panel: what is typed, what came of it, and the camera.
 
-use dioxus::core::{Runtime, ScopeId, current_scope_id};
+use dioxus::core::{ScopeId, current_scope_id};
 use dioxus::prelude::*;
 use renar_model_api::{Details, Edition, IsbnLookup};
 use renar_platform_api::{Api, ApiError};
 use renar_platform_scanner::{Look, Scan, ScanError, scan};
-use renar_ui_shared::{Nav, Theme, Toasts, Words};
+use renar_ui_shared::{Nav, Theme, Toasts, Words, spawn_in};
 
 use super::rules::{is_book, isbn13};
 use crate::load::is_over;
@@ -94,7 +94,7 @@ impl Isbn {
     }
 
     fn run(self, work: impl Future<Output = ()> + 'static) {
-        Runtime::current().spawn(self.scope, work);
+        spawn_in(self.scope, work);
     }
 
     /// Looks for the book of the ISBN typed.

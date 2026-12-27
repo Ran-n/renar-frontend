@@ -15,12 +15,18 @@ use renar_ui_shared::{
 };
 
 use crate::deletion::Act;
+use crate::sending::send;
 
 /// The server refuses a mistyped password with a 401, like an ended session: only its words tell them apart.
 const MISTYPED: &str = "Current password is incorrect";
 
 fn is_mistyped(error: &ApiError) -> bool {
     matches!(error, ApiError::Refused { status: 401, detail } if detail == MISTYPED)
+}
+
+/// Whether `error` ended the session: nothing is shown for it.
+fn is_over(error: &ApiError) -> bool {
+    !is_mistyped(error) && ended(error)
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -49,16 +55,19 @@ impl Change {
         }
         self.busy.set(true);
         self.problem.set(String::new());
-        let change = self.filled();
+        let (api, words, change) = (consume_context::<Api>(), self.words, self.filled());
+        let work = async move {
+            api.change_password(&change).await?;
+            consume_context::<Toasts>().say(words.tr("Password changed"));
+            Ok(())
+        };
+        let sent = send(work, is_over);
         spawn(async move {
-            let done = consume_context::<Api>().change_password(&change).await;
+            let Some(done) = sent.await else { return };
             self.busy.set(false);
             match done {
-                Ok(()) => {
-                    consume_context::<Toasts>().say(self.words.tr("Password changed"));
-                    onclose.call(());
-                }
-                Err(error) if !is_mistyped(&error) && ended(&error) => {}
+                Ok(()) => onclose.call(()),
+                Err(error) if is_over(&error) => {}
                 Err(error) => self.problem.set(self.words.error(&error)),
             }
         });
@@ -84,7 +93,7 @@ pub fn ChangePassword(onclose: EventHandler) -> Element {
     rsx! {
         Dialog { title: words.tr("Change password"), onclose,
             actions: rsx! {
-                IconButton { symbol: Symbol::Clear, label: "Cancel", onclick: move |_| onclose.call(()) }
+                IconButton { symbol: Symbol::Clear, label: "Cancel", disabled: (change.busy)(), onclick: move |_| onclose.call(()) }
                 Act { symbol: Symbol::Tick, name: words.tr("Save"), busy: (change.busy)(),
                     onact: move |()| change.save(onclose),
                 }

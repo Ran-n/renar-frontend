@@ -4,7 +4,7 @@
 + Revised: 	2026/12/25 10:20:09.078406
 */
 
-//! The reader's own notes on the book, kept when the cursor leaves them.
+//! The reader's own notes on the book, kept when the cursor leaves them or the page is left.
 
 use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange};
@@ -12,7 +12,7 @@ use renar_platform_api::ApiError;
 use renar_ui_shared::use_words;
 use renar_ui_watch::complain;
 
-use crate::saves::{After, use_saves};
+use crate::saves::{After, use_leaving, use_saves};
 use crate::store::Book;
 use crate::typed::use_typed;
 
@@ -55,10 +55,14 @@ pub fn Notes(book: Book) -> Element {
     let save = move |_: FocusEvent| {
         let after = After {
             saved: || {},
-            failed: |error: &ApiError| complain(error, None),
+            failed: move |error: &ApiError| {
+                typed.take_back();
+                complain(error, None);
+            },
         };
-        saves.choose(typed.now(), change, after);
+        saves.choose(typed.hand_over(), change, after);
     };
+    use_leaving(&saves, move || typed.left(), change);
     let start = typed.start();
     rsx! {
         label { class: "field book-notes",

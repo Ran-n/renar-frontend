@@ -11,14 +11,14 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use dioxus::core::{Runtime, ScopeId, current_scope_id};
+use dioxus::core::{ScopeId, current_scope_id};
 use dioxus::prelude::*;
 use renar_model_api::{
     Adaptation, Credits, Details, Entry, Episode, Kind, RatingsSummary, WatchEvent,
 };
 use renar_model_i18n::Lang;
 use renar_platform_api::{Api, ApiError, TitleRef};
-use renar_ui_shared::{Change, Opening, Toasts, Words, use_changes};
+use renar_ui_shared::{Change, Opening, Toasts, Words, spawn_in, use_changes};
 use renar_ui_watch::{Here, change, complain, use_here};
 
 use crate::asks::Ask;
@@ -106,6 +106,17 @@ pub enum Job {
     Step,
 }
 
+/// What a screen loads when it opens, and again when anything may have changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Loads {
+    /// All of a title's page.
+    Page,
+    /// What an episode's page needs.
+    Episode,
+    /// What the grid of a series' grades needs.
+    Whole,
+}
+
 /// The page's state, shared with everything on it.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Page {
@@ -136,6 +147,8 @@ pub struct Page {
     pub refused: Signal<u32>,
     /// The page's own component, which outlives its rows and dialogs.
     scope: ScopeId,
+    /// What the screen began with.
+    pub(crate) loads: CopyValue<Loads>,
     /// Counts loads: an older one that answers late is dropped.
     pub(crate) load: Signal<u32>,
     /// Counts writes: a history asked for before one of them is out of date.
@@ -165,6 +178,7 @@ pub fn use_page(opening: &Opening, only: Option<Spot>) -> Page {
         busy: use_signal(BTreeSet::new),
         refused: use_signal(|| 0),
         scope: use_hook(current_scope_id),
+        loads: use_hook(|| CopyValue::new(Loads::Page)),
         load: use_signal(|| 0),
         writes: use_signal(|| 0),
     };
@@ -247,7 +261,7 @@ impl Page {
 
     /// Runs `work` for as long as the page is there, even when the row or dialog that started it is drawn no more.
     pub fn run(self, work: impl Future<Output = ()> + 'static) {
-        Runtime::current().spawn(self.scope, work);
+        spawn_in(self.scope, work);
     }
 
     /// Runs `work` unless the same `job` is still on its way.
@@ -327,9 +341,9 @@ impl Page {
             Change::Removed(entry) if self.entry_id() == Some(entry) => {
                 self.forget();
                 // an answer already on its way would bring it back
-                self.load();
+                self.load_again();
             }
-            Change::Everything => self.load(),
+            Change::Everything => self.load_again(),
             Change::Entry(_) | Change::Removed(_) => {}
         }
     }
@@ -398,3 +412,6 @@ pub fn use_this_page() -> Page {
 pub fn words() -> Words {
     consume_context::<Words>()
 }
+
+#[cfg(test)]
+mod tests;

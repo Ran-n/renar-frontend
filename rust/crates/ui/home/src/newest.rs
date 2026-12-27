@@ -34,6 +34,8 @@ pub struct Newest<T> {
     value: T,
     confirmed: T,
     on_its_way: bool,
+    /// The number of the last one that went out.
+    sent: u64,
 }
 
 impl<T: Clone + PartialEq> Newest<T> {
@@ -45,6 +47,7 @@ impl<T: Clone + PartialEq> Newest<T> {
             value: stored.clone(),
             confirmed: stored,
             on_its_way: false,
+            sent: 0,
         }
     }
 
@@ -84,7 +87,14 @@ impl<T: Clone + PartialEq> Newest<T> {
         Some(self.newest())
     }
 
-    fn newest(&self) -> Sent<T> {
+    /// Whether the newest choice still waits for the answer to an older one.
+    #[must_use]
+    pub const fn is_waiting(&self) -> bool {
+        self.on_its_way && self.sent != self.number
+    }
+
+    fn newest(&mut self) -> Sent<T> {
+        self.sent = self.number;
         Sent {
             number: self.number,
             value: self.value.clone(),
@@ -120,11 +130,13 @@ mod tests {
         let first = saves.choose('b').expect("sent at once");
         assert_eq!(saves.choose('c'), None);
         assert_eq!(saves.choose('d'), None);
+        assert!(saves.is_waiting());
         let heard = saves.answered(&first, &FINE);
         assert!(!heard.newest);
         assert_eq!((*saves.value(), *saves.confirmed()), ('d', 'b'));
         let last = heard.next.expect("the newest goes out");
         assert_eq!(last.value, 'd');
+        assert!(!saves.is_waiting());
         let heard = saves.answered(&last, &FINE);
         assert!(heard.newest && heard.next.is_none());
         assert_eq!(*saves.confirmed(), 'd');

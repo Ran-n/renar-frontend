@@ -12,7 +12,7 @@ use dioxus::prelude::*;
 use renar_model_api::{Episode, WatchedEpisode};
 use renar_model_i18n::fill;
 use renar_ui_shared::{Icon, Symbol, Words, use_words};
-use renar_ui_talk::RatingArc;
+use renar_ui_talk::{RatingArc, rating_label};
 use renar_ui_watch::{HoldButton, Tally, air_text, is_future};
 
 use crate::asks::Ask;
@@ -76,22 +76,14 @@ pub fn Grade(episode: Rc<Episode>, watch: Option<WatchedEpisode>) -> Element {
         .as_ref()
         .and_then(|watch| watch.rating)
         .filter(|&rating| rating > 0);
-    let label = rating.map_or_else(
-        || words.tr("Rate").to_owned(),
-        |rating| {
-            fill(
-                words.tr("Your rating: {rating}/100"),
-                &[("rating", &rating.to_string())],
-            )
-        },
-    );
+    let again = again_of(watch.as_ref());
     let of = episode.clone();
     let hold = use_callback(move |()| page.open(Ask::Grades(of.clone())));
     rsx! {
         HoldButton {
-            label, class: "title-mark", disabled: watch.is_none(),
+            label: rating_label(rating, again, words), class: "title-mark", disabled: watch.is_none(),
             onclick: move |()| page.open(Ask::RateEpisode(episode.clone())),
-            onhold: (again_of(watch.as_ref()) > 0).then_some(hold),
+            onhold: (again > 0).then_some(hold),
             RatingArc { rating }
         }
     }

@@ -8,12 +8,12 @@
 
 use std::collections::HashSet;
 
-use dioxus::core::{Runtime, ScopeId, current_scope_id};
+use dioxus::core::{ScopeId, current_scope_id};
 use dioxus::prelude::*;
 use renar_model_api::Found;
 use renar_model_i18n::fill;
 use renar_platform_api::{Api, ApiError};
-use renar_ui_shared::{Change, Changes, Toasts, Words, remove_from_library};
+use renar_ui_shared::{Change, Changes, Toasts, Words, remove_from_library, spawn_in};
 
 use crate::adding;
 use crate::held::{Held, Titles, Told};
@@ -93,7 +93,7 @@ impl Owned {
     }
 
     fn learn_soon(self) {
-        Runtime::current().spawn(self.scope, async move {
+        spawn_in(self.scope, async move {
             self.learn(&consume_context::<Api>()).await;
         });
     }
@@ -118,7 +118,7 @@ impl Owned {
         }
         self.adding.write().insert(found.id);
         // the card can be gone before the answer comes; the screen isn't
-        Runtime::current().spawn(self.scope, async move {
+        spawn_in(self.scope, async move {
             let (api, words) = (consume_context::<Api>(), consume_context::<Words>());
             match adding::add(&api, &found, words.lang()).await {
                 Ok(entry) => {
@@ -136,7 +136,7 @@ impl Owned {
 
     /// Takes the title of `entry` out of the library.
     pub fn remove(self, entry: i64) {
-        Runtime::current().spawn(self.scope, remove_from_library(entry, complain));
+        spawn_in(self.scope, remove_from_library(entry, complain));
     }
 
     /// Follows what this screen and the others did to the library.

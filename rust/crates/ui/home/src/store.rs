@@ -16,12 +16,14 @@ use dioxus::prelude::*;
 use futures_util::future::join;
 use renar_model_api::{Entry, Status, User};
 use renar_platform_api::{Api, ApiError, LibraryFilter, Span};
-use renar_ui_shared::{Account, Change, Nav, Screen, Theme, Toasts, Words, use_changes, use_words};
+use renar_ui_shared::{
+    Account, Change, Nav, Screen, Theme, Toasts, Words, spawn_in, use_changes, use_words,
+};
 
 use crate::colours::ProgressColours;
 use crate::merge::merged;
 use crate::progress::{MOST, USUAL_HEIGHT};
-use crate::session::{is_over, note, spawn_in};
+use crate::session::{Asked, is_over};
 
 /// Waits before the first load is tried again, while there is nothing to show.
 const RETRIES: [Duration; 3] = [
@@ -128,12 +130,16 @@ impl Home {
     async fn keep_trying(mut self, load: u64) {
         let mut waits = RETRIES.into_iter();
         loop {
+            let asked = Asked::now();
             let answer = fetch(self.words).await;
             if self.is_old(load) {
                 return;
             }
             let error = match answer {
-                Ok((user, rows)) => return self.show(user, rows),
+                Ok((user, rows)) => {
+                    asked.take(user);
+                    return self.show(rows);
+                }
                 Err(error) => error,
             };
             if is_over(&error) {
@@ -162,8 +168,7 @@ impl Home {
         self.rows.peek().is_some()
     }
 
-    fn show(mut self, user: User, rows: Vec<Entry>) {
-        note(user);
+    fn show(mut self, rows: Vec<Entry>) {
         if self.rows.peek().as_ref() != Some(&rows) {
             self.rows.set(Some(rows));
         }

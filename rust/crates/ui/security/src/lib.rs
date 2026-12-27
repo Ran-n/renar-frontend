@@ -10,6 +10,7 @@ mod authenticator;
 mod deletion;
 mod password;
 mod pending;
+mod sending;
 
 pub use authenticator::SecurityScreen;
 pub use deletion::DeleteAccount;

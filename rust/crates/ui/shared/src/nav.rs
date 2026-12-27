@@ -244,6 +244,11 @@ impl Trail {
         matches!(shown, Some(Screen::Title(title)) if title.title_id == Some(id))
     }
 
+    fn has(&self, screen: &Screen) -> bool {
+        let mut built = self.tabs.iter().chain(&self.over);
+        built.any(|(_, other)| other == screen)
+    }
+
     fn layers(&self) -> Vec<Layer> {
         let tabs = self.tabs.iter().enumerate();
         let tabs = tabs.map(|(at, built)| (built, at == self.tab && self.over.is_empty()));
@@ -311,6 +316,12 @@ impl Nav {
     #[must_use]
     pub fn shows_title(self, id: i64) -> bool {
         self.0.peek().shows_title(id)
+    }
+
+    /// Whether `screen` is built, open or under another. The caller isn't redrawn when that changes.
+    #[must_use]
+    pub fn has(self, screen: &Screen) -> bool {
+        self.0.peek().has(screen)
     }
 
     /// Whether the open screen has the system's look: nobody picked a theme on this device yet, and nobody is signed in or
@@ -418,6 +429,15 @@ mod tests {
         assert!(!trail.shows_title(1), "it is under the open one");
         trail.go(Screen::Stats);
         assert!(!trail.shows_title(2));
+    }
+
+    #[test]
+    fn a_screen_is_known_to_be_built_also_under_another() {
+        let mut trail = Trail::new(Screen::Welcome);
+        trail.go(Screen::Legal);
+        assert!(trail.has(&Screen::Welcome) && trail.has(&Screen::Legal));
+        trail.go(Screen::Library);
+        assert!(!trail.has(&Screen::Welcome));
     }
 
     #[test]

@@ -21,8 +21,8 @@ use renar_ui_explore::Handed;
 use renar_ui_library::Library;
 use renar_ui_shared::{
     Account, Changes, Dialogs, Nav, STYLES, Screen, Theme, ToastLayer, Toasts, Trail, Words,
-    painted, painted_as_the_system, saved_language, use_marked_page, use_status_colours,
-    use_the_region_s_portuguese,
+    painted, painted_as_the_system, saved_language, use_dialog_focus, use_marked_page,
+    use_status_colours, use_the_region_s_portuguese,
 };
 use renar_ui_social::Social;
 use renar_ui_stats::{BadgeQueue, Numbers};
@@ -76,6 +76,7 @@ pub fn App(children: Element) -> Element {
     use_status_colours();
     use_context_provider(Changes::new);
     use_context_provider(Dialogs::new);
+    use_dialog_focus();
     use_context_provider(Toasts::new);
     use_context_provider(Library::new);
     use_context_provider(Handed::new);

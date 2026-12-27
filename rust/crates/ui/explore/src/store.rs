@@ -9,12 +9,12 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use dioxus::core::{Runtime, ScopeId, current_scope_id};
+use dioxus::core::{ScopeId, current_scope_id};
 use dioxus::prelude::*;
 use renar_model_api::{Found, Kind, Ratings};
 use renar_platform_api::ApiError;
 use renar_platform_settings::Settings;
-use renar_ui_shared::{Account, Change, Nav, Screen, use_changes};
+use renar_ui_shared::{Account, Change, Nav, Screen, spawn_in, use_changes};
 
 use crate::ask::{Ask, Feed, Filters};
 use crate::handed::Handed;
@@ -132,7 +132,7 @@ impl Explore {
 
     /// Runs `work` for as long as the screen is built, whichever part of it asked.
     pub fn run(self, work: impl Future<Output = ()> + 'static) {
-        Runtime::current().spawn(self.scope, work);
+        spawn_in(self.scope, work);
     }
 
     fn belongs_to(mut self, reader: i64) {

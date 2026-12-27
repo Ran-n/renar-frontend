@@ -401,7 +401,7 @@ GL = {
     "Combined: {score}": "Combinada: {score}",
     'Marked "{title}" as rewatched': 'Marcouse "{title}" como revisto',
     "Tap to log a rewatch · long-press to see/remove past rewatches": (
-        "Toca para rexistrar unha repetición · manteño premido para ver/eliminar repeticións pasadas"
+        "Toca para rexistrar unha repetición · mantén premido para ver/eliminar repeticións pasadas"
     ),
     "Mark this as finished before rewatching it": "Marca isto como rematado antes de repetilo",
     "Watch this episode before rewatching it": "Mira este episodio antes de repetilo",

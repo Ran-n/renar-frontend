@@ -15,18 +15,34 @@ use renar_model_api::{Entry, Kind, Status};
 use renar_platform_api::{Api, ApiError, Part};
 
 use crate::history::History;
-use crate::page::{Answer, EpisodeList, Page, Recent, words};
+use crate::page::{Answer, EpisodeList, Loads, Page, Recent, words};
 use crate::seasons::default_season;
 
 /// Seasons asked for at a time: a long show has dozens.
 pub const AT_ONCE: usize = 4;
 
 impl Page {
-    /// Loads the page, or loads it again: what is on screen stays until the new answers are there.
-    pub fn load(mut self) {
+    /// Loads again what the screen began with.
+    pub fn load_again(self) {
+        let loads = *self.loads.peek();
+        match loads {
+            Loads::Page => self.load(),
+            Loads::Episode => self.load_episode(),
+            Loads::Whole => self.load_whole(),
+        }
+    }
+
+    /// Notes that the screen `loads` now. The number of this load.
+    fn start(mut self, loads: Loads) -> u32 {
+        self.loads.set(loads);
         self.problem.set(None);
         self.load += 1;
-        let load = *self.load.peek();
+        *self.load.peek()
+    }
+
+    /// Loads the page, or loads it again: what is on screen stays until the new answers are there.
+    pub fn load(self) {
+        let load = self.start(Loads::Page);
         self.run(async move {
             Box::pin(join5(
                 self.load_entry(load),
@@ -40,10 +56,8 @@ impl Page {
     }
 
     /// Loads what an episode's page needs: its season, the entry, and what the reader watched.
-    pub fn load_episode(mut self) {
-        self.problem.set(None);
-        self.load += 1;
-        let load = *self.load.peek();
+    pub fn load_episode(self) {
+        let load = self.start(Loads::Episode);
         let season = self.guess();
         self.run(async move {
             Box::pin(join(self.load_entry(load), self.load_season(season))).await;
@@ -51,10 +65,8 @@ impl Page {
     }
 
     /// Loads what the grid of a series' grades needs of the page: every season, the entry, and what the reader watched.
-    pub fn load_whole(mut self) {
-        self.problem.set(None);
-        self.load += 1;
-        let load = *self.load.peek();
+    pub fn load_whole(self) {
+        let load = self.start(Loads::Whole);
         self.run(async move {
             let seasons = async {
                 self.load_details(load).await;

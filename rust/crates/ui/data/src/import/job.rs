@@ -8,6 +8,7 @@
 
 use std::time::Duration;
 
+use dioxus::core::{ScopeId, current_scope_id};
 use dioxus::prelude::*;
 use futures_util::future::join;
 use renar_model_api::{ImportSource, ImportStatus};
@@ -15,7 +16,7 @@ use renar_platform_api::{Api, ApiError};
 use renar_platform_files::File;
 use renar_ui_auth::ended;
 use renar_ui_profile::{pick_file, refresh};
-use renar_ui_shared::{Change, Changes, Words, use_words};
+use renar_ui_shared::{Change, Changes, Words, spawn_in, use_words};
 
 use super::answers::{is_wrapping_up, refusal};
 use super::state::{Line, Offered, Phase};
@@ -44,6 +45,8 @@ pub struct Job {
     /// The line under the button.
     pub line: Signal<Line>,
     words: Words,
+    /// The screen: its parts come and go while the import is followed.
+    scope: ScopeId,
 }
 
 /// Learns what can be imported, and follows an import that is already under way.
@@ -54,16 +57,22 @@ pub fn use_job() -> Job {
         phase: use_signal(|| Phase::Picking),
         line: use_signal(|| Line::Nothing),
         words: use_words(),
+        scope: use_hook(current_scope_id),
     };
     use_hook(|| job.load());
     job
 }
 
 impl Job {
+    /// Runs `work` for as long as the screen is there.
+    fn run(self, work: impl Future<Output = ()> + 'static) {
+        spawn_in(self.scope, work);
+    }
+
     /// Asks the server for the sources and for an import under way.
     pub fn load(mut self) {
         self.offered.set(Offered::Waiting);
-        spawn(async move {
+        self.run(async move {
             let api = consume_context::<Api>();
             let (sources, status) = join(api.import_sources(), api.import_status()).await;
             match sources.and_then(|sources| status.map(|status| (sources, status))) {
@@ -94,7 +103,7 @@ impl Job {
 
     /// Lets the reader pick the file, and sends it.
     pub fn pick(mut self) {
-        spawn(async move {
+        self.run(async move {
             match pick_file(&KINDS, self.words).await {
                 Ok(Some(file)) => self.send(file).await,
                 Ok(None) => {}
@@ -187,3 +196,6 @@ impl Job {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

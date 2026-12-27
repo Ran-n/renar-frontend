@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.746579
-+ Revised: 	2026/12/26 19:40:37.853021
++ Revised: 	2026/12/27 22:26:22.049991
 */
 
 //! The posters.
@@ -24,11 +24,17 @@ use crate::{Beyond, Library, Wanted};
 /// As wide as a third of a phone needs.
 const TILE: PictureSize = PictureSize("w342");
 
-/// The scrolling grid of posters.
+/// How many posters a block has: 40 rows. `styles.css` knows its height.
+const BLOCK: usize = 120;
+
+/// The scrolling grid of posters. It is cut in blocks of a known height, so a page added under thousands of posters
+/// lays out its own ones and not all again.
 #[component]
 pub fn Shelf() -> Element {
     let library = use_context::<Library>();
     let rows = library.rows.read();
+    let rows = rows.as_deref().unwrap_or_default();
+    let last = rows.len() / BLOCK;
     rsx! {
         div {
             class: "library-shelf",
@@ -37,11 +43,16 @@ pub fn Shelf() -> Element {
                     library.load_more();
                 }
             },
-            div { class: "library-grid",
-                for row in rows.iter().flatten() {
-                    Tile { key: "{row.id}", row: row.clone() }
+            // the last one is never whole, and stays the same when it becomes so: its posters aren't drawn again
+            for at in 0..=last {
+                div { key: "{at}", class: if at < last { "library-grid library-block" } else { "library-grid" },
+                    for row in rows.iter().skip(at * BLOCK).take(BLOCK) {
+                        Tile { key: "{row.id}", row: row.clone() }
+                    }
+                    if at == last {
+                        Elsewhere {}
+                    }
                 }
-                Elsewhere {}
             }
             Foot {}
         }

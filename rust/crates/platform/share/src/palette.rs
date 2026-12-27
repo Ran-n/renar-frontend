@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:24.207035
-+ Revised: 	2026/12/25 13:52:24.207035
++ Revised: 	2026/12/27 05:31:35.560659
 */
 
 //! Every colour and size a card is drawn with. The colours are fixed, Gruvbox dark, whatever theme the reader has: a
@@ -35,6 +35,8 @@ pub const BG: Rgb = [40, 40, 40];
 /// Nearly solid: the sheet reads as a surface, not a tint.
 pub const PANEL: Colour = sheer(BG, 235);
 pub const FG: Rgb = [235, 219, 178];
+/// What is written on a light fill.
+const DARK_TEXT: Rgb = [28, 24, 20];
 pub const FG_DIM: Rgb = [168, 153, 132];
 pub const ACCENT: Rgb = [254, 128, 25];
 /// A series that goes on, a season with more to come, an episode that is out.
@@ -88,7 +90,31 @@ pub fn score_colour(grade: i32) -> Rgb {
 pub fn text_on(colour: Rgb) -> Rgb {
     let [r, g, b] = colour.map(f64::from);
     let luma = 0.299 * r + 0.587 * g + 0.114 * b;
-    if luma > 150.0 { [28, 24, 20] } else { FG }
+    if luma > 150.0 { DARK_TEXT } else { FG }
+}
+
+/// Nearly black or cream, whichever stands out more on a fill of `colour`: for the small digits of a grid, which need
+/// more than the big ones [`text_on`] is for.
+#[must_use]
+pub fn clearest_on(colour: Rgb) -> Rgb {
+    let light = |[r, g, b]: Rgb| {
+        let linear = |channel: u8| {
+            let part = f64::from(channel) / 255.0;
+            if part <= 0.040_45 {
+                part / 12.92
+            } else {
+                ((part + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) + 0.05
+    };
+    let ground = light(colour);
+    let over_dark = ground / light(DARK_TEXT);
+    if over_dark > light(FG) / ground {
+        DARK_TEXT
+    } else {
+        FG
+    }
 }
 
 pub const CARD_W: f64 = 2160.0;
@@ -105,7 +131,7 @@ pub const BADGE_R: f64 = 130.0;
 
 #[cfg(test)]
 mod tests {
-    use super::{FG, TYRIAN, score_colour, text_on};
+    use super::{DARK_TEXT, FG, TYRIAN, clearest_on, score_colour, text_on};
 
     #[test]
     fn a_grade_takes_the_colour_of_its_band() {
@@ -131,5 +157,15 @@ mod tests {
         assert_eq!(text_on([255, 255, 255]), [28, 24, 20]);
         assert_eq!(text_on([33, 150, 243]), FG);
         assert_eq!(text_on(TYRIAN), FG);
+    }
+
+    #[test]
+    fn a_small_text_takes_the_side_that_stands_out_more() {
+        for grade in [49, 59, 69, 79, 89] {
+            assert_eq!(clearest_on(score_colour(grade)), DARK_TEXT, "{grade}");
+        }
+        for grade in [24, 98, 99] {
+            assert_eq!(clearest_on(score_colour(grade)), FG, "{grade}");
+        }
     }
 }

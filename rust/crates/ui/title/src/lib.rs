@@ -1,10 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.980033
-+ Revised: 	2026/12/25 14:19:38.826447
++ Revised: 	2026/12/27 05:31:36.011936
 */
 
-//! The page of a title and of an episode: what it is, what the reader has done with it, and what others say. The same
+//! The page of a title and of an episode: what it is, what the reader has done with it, and what others say; and the
+//! grades of a series' every episode. The same
 //! for every film and series, whether or not it is in the library; a book has its own.
 
 mod activity;
@@ -16,6 +17,7 @@ mod episode;
 mod episodes;
 mod facts;
 mod given;
+mod grades;
 mod history;
 mod info;
 mod load;
@@ -36,12 +38,14 @@ use renar_ui_talk::Ratings;
 use renar_ui_watch::use_here;
 
 pub use episode::EpisodeScreen;
+pub use grades::GradesScreen;
 
 use activity::Activity;
 use asks::Asked;
 use banner::Banner;
 use bar::Bar;
 use episodes::Episodes;
+use grades::OpenGrades;
 use info::{Facts, Overview};
 use page::{use_page, use_this_page};
 use people::{BasedOn, CastAndCrew};
@@ -73,6 +77,7 @@ fn Watchable(opening: Opening) -> Element {
                 Facts {}
                 Tracking {}
                 Scores {}
+                OpenGrades {}
                 Overview {}
                 CastAndCrew {}
                 Episodes {}

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.405356
-+ Revised: 	2026/12/26 19:40:37.194842
++ Revised: 	2026/12/27 05:31:35.263661
 */
 
 //! Esperanto. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -665,6 +665,7 @@ pub static EO: &[(&str, &str)] = &[
         "La ero jam estas ligita al katalogtitolo",
     ),
     ("Episode", "Epizodo"),
+    ("Episode grades", "Notoj de la epizodoj"),
     ("Episode label", "Epizodetikedo"),
     ("Episode not found", "Epizodo ne trovita"),
     ("Episode still updated", "Epizoda bildo ĝisdatigita"),
@@ -914,6 +915,10 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("More options", "Pliaj opcioj"),
     ("Most active day: {day}", "Plej aktiva tago: {day}"),
+    (
+        "Most episodes have no grade here yet.",
+        "Plej multaj epizodoj ankoraŭ ne havas noton ĉi tie.",
+    ),
     ("Most watched shows", "Plej spektataj serioj"),
     ("Move down", "Movi malsupren"),
     ("Move up", "Movi supren"),
@@ -1072,6 +1077,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("Other", "Alia"),
     ("Other languages", "Aliaj lingvoj"),
+    ("Overall", "Ĝenerala mezumo"),
     ("Overall progress", "Ĝenerala progreso"),
     ("Overview", "Resumo"),
     ("Page", "Paĝo"),
@@ -1371,6 +1377,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Season {n}", "Sezono {n}"),
     ("Secondary", "Duaranga"),
     ("Security", "Sekureco"),
+    ("See Overall", "Vidi la ĝeneralan mezumon"),
     ("See full library →", "Vidi plenan bibliotekon →"),
     ("Send code", "Sendi kodon"),
     ("Sep", "sep"),

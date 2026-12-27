@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/26 23:49:29.531187
++ Revised: 	2026/12/27 05:49:29.297194
 -->
 
 # Design decisions
@@ -4708,21 +4708,47 @@ shows the number with no Renar or TMDB mark.
 **Why no mark:** those marks say "this is that source's average". A
 personal grade under either would misstate where the number comes from.
 
-### Episode grade grid: a share card for the whole show
+### Episode grade grid: a whole series' grades at a glance
 
-The season header's grid button opens a menu with three sources (my
-grades, Renar average, TMDB average) and shares one image: a row per
-season, a coloured cell per episode with its grade, empty cells where
-there is none. The cell size is derived from the longest season and the
-season count so any show fits the 2160x1200 card.
+"Episode grades", under the ratings on a series' page, opens a screen of its own with a column per season and a row per
+episode, each cell in the colour of its grade's band with the grade written on it. "Share" on its bar makes one picture
+of the same grid, with whose grades it shows. (Rust app: `ui/title/src/grades.rs`, `platform/share/src/grid_card.rs`.
+The Flet app only shares the picture, from the season header.)
 
-**Why the source is picked at share time:** the three answer different
-questions (what I thought, what Renar users think, what TMDB users think),
-and one show is often shared more than one way.
+**Why a labelled button under the ratings:** the grid used to be an icon in the season's row that only shared a picture,
+and was easy to miss. The button takes its place.
+
+**Whose grades:** Renar at first, Overall, the reader's own (only for a series of their library) and TMDB. The choice is
+kept on the device for each reader and holds for every series. Overall is the mean of the sources that grade the episode,
+one vote per source and never the reader's own. So it can differ from the "Overall" of an episode's shared card, which
+weighs each source by how many people voted: here a source with few votes must not vanish beside TMDB's thousands. While
+a source with a vote is missing or has failed there is no Overall, because a mean without it would pass for the whole.
+
+**Adding a source:** one entry in `SOURCES` (`ui/title/src/grades/source.rs`) with its name, whether it votes, and where
+its grades come from: a field of the catalog's episodes, or one request for the whole series. The buttons, the picture
+and Overall take it from there. IMDb is not one: its free data is for non-commercial use only.
+
+**Why it only offers Overall:** when more than half the cells are empty and Overall fills some of them, a line offers to
+change to it. It never changes by itself, or the reader would take one source's grades for another's.
+
+**Rows are places in the season**, not the catalog's episode numbers: some catalogs number a season on from the one
+before (62, 63…), which would leave a staircase of empty rows. A cell's own label has the real number.
+
+**The colours** are the grade bands of every other coloured grade in the app, the same in every theme, each with the text
+that reads on it (at least 4.5:1, checked by `ui/shared/tests/styles.rs`). In a picture `clearest_on` picks the text.
+
+**The picture's size:** 2160x1200, and the cells shrink to fit until they are 40 pixels high. From there the picture
+grows instead (30 seasons still fit; 100 episodes make it about 4,900 pixels tall), so a grade is always written in its
+cell. Past 7,400 pixels of grid the cells shrink again, to bound the memory a phone needs.
+
+**Spoilers:** nothing is hidden, because Renar hides no grade or name of an episode the reader hasn't seen anywhere
+else, and the server has no setting for it. If it ever does, the rule belongs in `Known::grades` for the grades, and in
+the cell's label for the names.
 
 **Why seasons are fetched four at a time:** a long show has dozens of
 seasons; one request after another keeps the user waiting, and all at once
-would spend a large part of the per-minute request budget in one burst.
+would spend a large part of the per-minute request budget in one burst. The columns are there from the start, as long as
+the catalog says, and fill in as each season comes.
 
 ### Comments and Reviews share one tab strip on the title page, not two stacked sections
 

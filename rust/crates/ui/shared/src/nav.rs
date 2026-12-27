@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 01:41:24.468932
-+ Revised: 	2026/12/25 14:19:36.918736
++ Revised: 	2026/12/27 05:31:35.839565
 */
 
 //! Which screen is open and the ones kept under it. Screens ask to go somewhere; the workspace draws them.
@@ -71,6 +71,8 @@ pub enum Screen {
         season: i32,
         episode: i32,
     },
+    /// The grades of every episode of a series.
+    Grades(Box<Opening>),
     Lists,
     List(i64),
     Social,

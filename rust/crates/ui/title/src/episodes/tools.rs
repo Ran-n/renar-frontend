@@ -1,15 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.432242
-+ Revised: 	2026/12/26 19:40:38.053844
++ Revised: 	2026/12/27 05:31:35.970907
 */
 
 //! The row over the episodes: which season, and what can be done with all of it.
 
 use dioxus::prelude::*;
 use renar_model_i18n::fill;
-use renar_ui_lists::MenuItem;
-use renar_ui_shared::{Dialog, Icon, IconButton, Symbol, Words, use_words};
+use renar_ui_shared::{Icon, IconButton, Symbol, Words, use_words};
 use renar_ui_talk::RatingArc;
 
 use crate::asks::Ask;
@@ -17,7 +16,6 @@ use crate::facts::is_all_marked;
 use crate::history::Mark;
 use crate::marks::spot;
 use crate::page::{Answer, Job, use_this_page};
-use crate::share::GradeSource;
 
 /// "Season 2 · 8 eps".
 fn season_text(name: &str, episodes: i32, words: Words) -> String {
@@ -42,42 +40,6 @@ pub fn Tools() -> Element {
                 RateSeason {}
             }
             IconButton { symbol: Symbol::Share, label: "Share season", onclick: move |_| page.share_season() }
-            ShareGrades {}
-        }
-    }
-}
-
-/// Shares the grid of the series' grades; whose grades is picked here, when it is shared. The reader's own are only
-/// there for a series of their library.
-#[component]
-fn ShareGrades() -> Element {
-    let words = use_words();
-    let page = use_this_page();
-    let mut open = use_signal(|| false);
-    let owned = page.entry.read().is_some();
-    let sources = GradeSource::ALL
-        .into_iter()
-        .filter(|source| owned || *source != GradeSource::Own);
-    rsx! {
-        IconButton { symbol: Symbol::Grid, label: "Share episode grades", onclick: move |_| open.set(true) }
-        if open() {
-            Dialog {
-                title: words.tr("Share episode grades"), onclose: move |()| open.set(false),
-                actions: rsx! {
-                    button { class: "text", r#type: "button", onclick: move |_| open.set(false), {words.tr("Close")} }
-                },
-                div { class: "options",
-                    for source in sources {
-                        MenuItem {
-                            key: "{source.label()}", symbol: source.symbol(), text: words.tr(source.label()),
-                            onpick: move |()| {
-                                open.set(false);
-                                page.share_grades(source);
-                            },
-                        }
-                    }
-                }
-            }
         }
     }
 }

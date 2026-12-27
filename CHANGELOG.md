@@ -12,6 +12,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- A series' page has "Episode grades": every episode's grade in a grid of seasons and episodes, in its colour, from Renar, TMDB, both together or the reader's own, with a press to open the episode
+
+### Changed
+- The shared picture of a series' grades numbers the episodes too, can show the overall mean, and grows for long series so that every grade can be read
+
+### Fixed
+- A long name on the bar of a title's page takes two smaller lines, as it was meant to, instead of being cut
+
 ## [0.31.1] - 2026-12-27
 
 ### Fixed

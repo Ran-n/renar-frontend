@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.646378
-+ Revised: 	2026/12/25 02:50:28.646378
++ Revised: 	2026/12/27 05:31:35.671016
 */
 
 //! How good a title is, as a small coloured number.
@@ -9,7 +9,7 @@
 use dioxus::prelude::*;
 use renar_model_api::Ratings;
 use renar_model_i18n::{Lang, fill};
-use renar_ui_shared::use_words;
+use renar_ui_shared::{grade_band, use_words};
 
 use crate::store::Explore;
 
@@ -33,7 +33,7 @@ pub fn Grade(title: i64, catalog: Option<i32>, votes: i32) -> Element {
         return rsx! {};
     };
     rsx! {
-        span { class: "explore-grade {band(value)}", title: from, "{value}" }
+        span { class: "explore-grade {grade_band(value)}", title: from, "{value}" }
     }
 }
 
@@ -63,27 +63,12 @@ fn shown(renar: &Ratings, catalog: Option<i32>, votes: i32, lang: Lang) -> Optio
     })
 }
 
-/// The colour's class: two steps for the bad half, one for each ten above it, and 99 and 100 apart.
-const fn band(value: i32) -> &'static str {
-    match value {
-        ..=24 => "garnet",
-        25..=49 => "red",
-        50..=59 => "orange",
-        60..=69 => "yellow",
-        70..=79 => "green",
-        80..=89 => "blue",
-        90..=98 => "purple",
-        99 => "tyrian",
-        _ => "rainbow",
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use renar_model_api::Ratings;
     use renar_model_i18n::Lang;
 
-    use super::{band, shown};
+    use super::shown;
 
     fn text(
         average: Option<i32>,
@@ -120,15 +105,5 @@ mod tests {
     fn a_title_nobody_graded_has_no_number() {
         assert_eq!(text(None, 0, None, 0), None);
         assert_eq!(text(None, 0, Some(0), 0), None);
-    }
-
-    #[test]
-    fn each_band_ends_where_the_next_begins() {
-        let ends = [24, 25, 49, 50, 59, 60, 69, 70, 79, 80, 89, 90, 98, 99, 100].map(band);
-        let colours = [
-            "garnet", "red", "red", "orange", "orange", "yellow", "yellow", "green", "green",
-            "blue", "blue", "purple", "purple", "tyrian", "rainbow",
-        ];
-        assert_eq!(ends, colours);
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:56:32.643287
-+ Revised: 	2026/12/25 15:42:57.289985
++ Revised: 	2026/12/27 05:31:35.928892
 */
 
 //! The stylesheet runs on Chrome 83, the stock `WebView` of an Android 11 phone that never updated it. It drops a rule it
@@ -9,6 +9,9 @@
 
 use std::fs;
 use std::path::Path;
+
+use renar_model_theme::Hex;
+use renar_ui_shared::grade_band;
 
 /// Newer than Chrome 83.
 const NEWER: [&str; 12] = [
@@ -48,6 +51,28 @@ fn split(sheet: &str) -> Vec<String> {
         text.replace_range(start..end, "");
     }
     text.split('}').map(str::to_owned).collect()
+}
+
+/// The colour `rule` gives `property`.
+fn colour(rule: &str, property: &str) -> Hex {
+    let (_, value) = rule.split_once(property).expect("the property");
+    let value = value.trim_start().get(..7).expect("a colour");
+    value.parse().expect("a colour")
+}
+
+#[test]
+fn a_grade_reads_on_the_colour_of_its_band() {
+    let rules = rules();
+    for grade in [24, 49, 59, 69, 79, 89, 98, 99, 100] {
+        let name = format!(".grade-{} {{", grade_band(grade));
+        let rule = rules.iter().find(|rule| rule.contains(&name));
+        let rule = rule.expect("the band's rule");
+        let (ground, text) = (
+            colour(rule, "{ background-color:"),
+            colour(rule, "; color:"),
+        );
+        assert!(text.contrast(ground) >= 4.5, "{grade}: {text} on {ground}");
+    }
 }
 
 #[test]

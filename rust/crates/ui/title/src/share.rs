@@ -1,13 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:30.798583
-+ Revised: 	2026/12/25 13:52:30.798583
++ Revised: 	2026/12/27 05:31:36.091975
 */
 
-//! The pictures a title's page shares: the title's own card, a season's, an episode's, and the grid of a series'
-//! grades. Each says what the page says, and is drawn elsewhere.
+//! The pictures a title's page shares: the title's own card, a season's and an episode's. Each says what the page says,
+//! and is drawn elsewhere. The grid of a series' grades has its own screen (`grades.rs`), which shares it.
 
-use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -16,46 +15,13 @@ use renar_model_api::{Details, Episode, Ratings};
 use renar_platform_api::{Api, ApiError, EpisodeRef};
 use renar_ui_home::wording::media::kind_label;
 use renar_ui_share::wording::{
-    day_text, episode_air, episode_grade, episodes_text, grades_grid, season_run, show_facts,
-    show_status, title_grade,
+    day_text, episode_air, episode_grade, episodes_text, season_run, show_facts, show_status,
+    title_grade,
 };
-use renar_ui_share::{
-    GridCard, Paths, SeasonCard, TitleCard, share_grid, share_season, share_title,
-};
-use renar_ui_shared::Symbol;
+use renar_ui_share::{Paths, SeasonCard, TitleCard, share_season, share_title};
 use renar_ui_watch::today;
 
 use crate::page::{Page, words};
-
-/// Whose grades the grid shows, picked when it is shared.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GradeSource {
-    /// The reader's own; only for a series of their library.
-    Own,
-    Renar,
-    Tmdb,
-}
-
-impl GradeSource {
-    pub const ALL: [Self; 3] = [Self::Own, Self::Renar, Self::Tmdb];
-
-    /// Its name, a text to translate, which the card carries too.
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Own => "My grades",
-            Self::Renar => "Renar average",
-            Self::Tmdb => "TMDB average",
-        }
-    }
-
-    pub const fn symbol(self) -> Symbol {
-        match self {
-            Self::Own => Symbol::Person,
-            Self::Renar => Symbol::People,
-            Self::Tmdb => Symbol::World,
-        }
-    }
-}
 
 /// What the server answered, or nothing with a warning; a session that ended leads to signing in.
 fn heard<T>(answer: Result<T, ApiError>, what: &'static str) -> Option<T> {
@@ -79,7 +45,7 @@ impl Page {
     }
 
     /// The poster and the backdrop the page shows: the reader's own choice first.
-    fn pictures(self) -> Paths {
+    pub fn pictures(self) -> Paths {
         let (entry, details) = (self.entry.peek(), self.known());
         let entry = entry.as_ref();
         let poster = entry.and_then(|entry| entry.poster_url.clone());
@@ -180,88 +146,6 @@ impl Page {
     fn season_grade(self, season: i32) -> Option<i32> {
         let history = self.history.peek();
         history.came()?.grades.get(&season).copied()
-    }
-
-    /// The grades of `source` for every episode that has one, by season and number.
-    async fn grades(
-        self,
-        source: GradeSource,
-        seasons: &[(i32, Vec<Rc<Episode>>)],
-    ) -> Option<BTreeMap<(i32, i32), i32>> {
-        let api = consume_context::<Api>();
-        Some(match source {
-            GradeSource::Tmdb => {
-                let episodes = seasons.iter().flat_map(|(_, episodes)| episodes);
-                // the catalog sends 0 for "nobody voted"
-                let graded = episodes.filter_map(|episode| {
-                    let grade = episode.vote_average.filter(|&grade| grade != 0)?;
-                    Some(((episode.season, episode.episode), grade))
-                });
-                graded.collect()
-            }
-            GradeSource::Renar => {
-                let ratings = heard(
-                    api.all_episode_ratings(self.title_id()?).await,
-                    "a series' ratings",
-                )?;
-                let graded = ratings
-                    .into_iter()
-                    .map(|rating| ((rating.season, rating.episode), rating.average));
-                graded.collect()
-            }
-            GradeSource::Own => {
-                let watched = heard(api.watched(self.entry_id()?).await, "the reader's grades")?;
-                let graded = watched.watched.into_iter();
-                graded
-                    .filter_map(|seen| Some(((seen.season, seen.episode), seen.rating?)))
-                    .collect()
-            }
-        })
-    }
-
-    /// Shares the grid of the series' grades from `source`. A grid with a season missing would misrepresent the
-    /// series, so a season that can't be loaded fails the card.
-    pub fn share_grades(self, source: GradeSource) {
-        let details = self.known();
-        let numbers: Vec<i32> = details
-            .as_deref()
-            .and_then(|details| details.seasons.as_ref())
-            .map(|seasons| seasons.iter().map(|season| season.season).collect())
-            .unwrap_or_default();
-        self.run(async move {
-            let lang = words().lang();
-            let loaded = self.all_of(numbers).await;
-            let whole: Option<Vec<(i32, Vec<Rc<Episode>>)>> = loaded
-                .into_iter()
-                .map(|(season, episodes)| Some((season, episodes?.to_vec())))
-                .collect();
-            let grades = match &whole {
-                Some(seasons) => self.grades(source, seasons).await,
-                None => None,
-            };
-            let (Some(seasons), Some(grades)) = (whole, grades) else {
-                return self.warn(lang.tr("Could not load episode grades"));
-            };
-            let numbered: Vec<(i32, Vec<i32>)> = seasons
-                .iter()
-                .map(|(season, episodes)| {
-                    (
-                        *season,
-                        episodes.iter().map(|episode| episode.episode).collect(),
-                    )
-                })
-                .collect();
-            let grid = grades_grid(&numbered, &grades);
-            if grid.is_empty() {
-                return self.warn(lang.tr("No episodes to show yet"));
-            }
-            let card = GridCard {
-                show_title: self.shown_name(),
-                kind: Some(lang.tr("TV Show · Episode grades").to_owned()),
-                source_label: Some(lang.tr(source.label()).to_owned()),
-            };
-            share_grid(card, grid, self.pictures());
-        });
     }
 
     /// The grade the reader gave the episode at `spot`, and their own picture of it.

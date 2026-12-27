@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.757412
-+ Revised: 	2026/12/25 14:19:39.483450
++ Revised: 	2026/12/27 05:31:36.166920
 */
 
 //! Which component draws each screen.
@@ -29,7 +29,7 @@ use renar_ui_stats::{
 use renar_ui_themes::{
     AppearanceColorsScreen, CustomThemesScreen, PremiumScreen, ThemeBuilderScreen,
 };
-use renar_ui_title::{EpisodeScreen, TitleScreen};
+use renar_ui_title::{EpisodeScreen, GradesScreen, TitleScreen};
 use renar_ui_upcoming::UpcomingScreen;
 
 use crate::session::catch_up;
@@ -61,6 +61,7 @@ pub fn OneScreen(screen: Screen) -> Element {
         } => {
             rsx! { EpisodeScreen { title: *title, season, episode } }
         }
+        Screen::Grades(title) => rsx! { GradesScreen { title: *title } },
         Screen::Stats => rsx! { Tab { open: "Stats", StatsScreen {} } },
         Screen::StatsActivity => rsx! { StatsActivityScreen {} },
         Screen::StatsShows => rsx! { StatsShowsScreen {} },

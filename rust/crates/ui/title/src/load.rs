@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.586021
-+ Revised: 	2026/12/26 19:40:38.110815
++ Revised: 	2026/12/27 05:31:36.052834
 */
 
 //! Asking for everything on a page at once.
@@ -48,6 +48,33 @@ impl Page {
         self.run(async move {
             Box::pin(join(self.load_entry(load), self.load_season(season))).await;
         });
+    }
+
+    /// Loads what the grid of a series' grades needs of the page: every season, the entry, and what the reader watched.
+    pub fn load_whole(mut self) {
+        self.problem.set(None);
+        self.load += 1;
+        let load = *self.load.peek();
+        self.run(async move {
+            let seasons = async {
+                self.load_details(load).await;
+                self.load_seasons().await;
+            };
+            Box::pin(join(self.load_entry(load), seasons)).await;
+        });
+    }
+
+    /// Asks for the episodes of every season that isn't here or on its way.
+    async fn load_seasons(self) {
+        let seasons: Vec<i32> = {
+            let details = self.details.peek();
+            let seasons = details.came().and_then(|details| details.seasons.as_ref());
+            let seasons = seasons.into_iter().flatten();
+            seasons.map(|season| season.season).collect()
+        };
+        let loading = seasons.into_iter().map(|season| self.load_season(season));
+        let loading = futures_util::stream::iter(loading).buffer_unordered(AT_ONCE);
+        loading.collect::<()>().await;
     }
 
     /// The season most likely to be shown, asked for before the page knows for sure.

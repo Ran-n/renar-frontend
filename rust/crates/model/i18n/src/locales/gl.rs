@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.580311
-+ Revised: 	2026/12/26 19:40:37.253571
++ Revised: 	2026/12/27 05:31:35.343764
 */
 
 //! Galician. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -710,6 +710,7 @@ pub static GL: &[(&str, &str)] = &[
         "A entrada xa está ligada a un título do catálogo",
     ),
     ("Episode", "Episodio"),
+    ("Episode grades", "Notas dos episodios"),
     ("Episode label", "Etiqueta de episodio"),
     ("Episode not found", "Non se atopou o episodio"),
     ("Episode still updated", "Imaxe do episodio actualizada"),
@@ -953,6 +954,10 @@ pub static GL: &[(&str, &str)] = &[
     ),
     ("More options", "Máis opcións"),
     ("Most active day: {day}", "Día máis activo: {day}"),
+    (
+        "Most episodes have no grade here yet.",
+        "A maioría dos episodios aínda non ten nota aquí.",
+    ),
     ("Most watched shows", "Series máis vistas"),
     ("Move down", "Baixar"),
     ("Move up", "Subir"),
@@ -1126,6 +1131,7 @@ pub static GL: &[(&str, &str)] = &[
     ),
     ("Other", "Outro"),
     ("Other languages", "Outras linguas"),
+    ("Overall", "Media xeral"),
     ("Overall progress", "Progreso total"),
     ("Overview", "Resumo"),
     ("Page", "Páxina"),
@@ -1428,6 +1434,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Season {n}", "Tempada {n}"),
     ("Secondary", "Secundaria"),
     ("Security", "Seguridade"),
+    ("See Overall", "Ver a media xeral"),
     ("See full library →", "Ver toda a biblioteca →"),
     ("Send code", "Enviar código"),
     ("Sep", "set"),

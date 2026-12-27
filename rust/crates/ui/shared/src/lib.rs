@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.635966
-+ Revised: 	2026/12/26 19:40:37.911640
++ Revised: 	2026/12/27 05:31:35.795355
 */
 
 //! What every screen shares: the look, the icons, pictures, and where the reader is.
 
 mod account;
+mod band;
 mod card;
 mod changes;
 mod confirming;
@@ -30,6 +31,7 @@ mod toast;
 mod words;
 
 pub use account::Account;
+pub use band::grade_band;
 pub use card::{Card, Tone};
 pub use changes::{Change, Changes, use_changes};
 pub use confirming::{Confirming, Password, Why};

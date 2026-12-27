@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/26 19:40:37.110402
++ Revised: 	2026/12/27 05:31:35.225304
 -->
 
 # User guide
@@ -64,6 +64,9 @@ Open Library.
   phone or cinema) and the service or source.
 - **Rating:** from 1 to 100. Rate the title, each episode, and a season once you've finished it. A series shows a
   combined grade: the average of your own overall grade and of your episodes.
+- **Episode grades:** the button under the ratings shows every episode of the series at once, a column per season, each
+  in the colour of its grade. Pick whose grades (Renar's, the overall mean, yours or TMDB's), press a cell to open the
+  episode, or share the whole grid as a picture.
 - **Comments and reviews:** everyone can comment, reply and like. Reviews are written by invited reviewers.
 - **Lists and sharing:** put the title in one of your lists, or share it as a picture.
 

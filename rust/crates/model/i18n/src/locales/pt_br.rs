@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 00:27:49.137090
-+ Revised: 	2026/12/26 19:40:37.312515
++ Revised: 	2026/12/27 05:31:35.428309
 */
 
 //! Brazilian Portuguese. Written by `scripts/texts.py`: change `scripts/brazilian.json` and run it again.
@@ -737,6 +737,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "A entrada já está vinculada a um título do catálogo",
     ),
     ("Episode", "Episódio"),
+    ("Episode grades", "Notas dos episódios"),
     ("Episode label", "Etiqueta do episódio"),
     ("Episode not found", "Episódio não encontrado"),
     ("Episode still updated", "Imagem do episódio atualizada"),
@@ -983,6 +984,10 @@ pub static PT_BR: &[(&str, &str)] = &[
     ),
     ("More options", "Mais opções"),
     ("Most active day: {day}", "Dia mais ativo: {day}"),
+    (
+        "Most episodes have no grade here yet.",
+        "A maioria dos episódios ainda não tem nota aqui.",
+    ),
     ("Most watched shows", "Séries mais assistidas"),
     ("Move down", "Mover para baixo"),
     ("Move up", "Mover para cima"),
@@ -1150,6 +1155,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ),
     ("Other", "Outro"),
     ("Other languages", "Outros idiomas"),
+    ("Overall", "Média geral"),
     ("Overall progress", "Progresso geral"),
     ("Overview", "Resumo"),
     ("Page", "Página"),
@@ -1455,6 +1461,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Season {n}", "Temporada {n}"),
     ("Secondary", "Secundária"),
     ("Security", "Segurança"),
+    ("See Overall", "Ver a média geral"),
     ("See full library →", "Ver a biblioteca completa →"),
     ("Send code", "Enviar código"),
     ("Sep", "set"),

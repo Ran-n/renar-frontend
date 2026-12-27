@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:10.234474
-#+ Revised: 	2026/12/27 19:36:01.589934
+#+ Revised: 	2026/12/27 19:46:51.901054
 # ------------------------------------------------------------------------------
 
 # Renar's app in Rust, being ported from the Flet one in src/ (BACKLOG B69).
@@ -85,3 +85,40 @@ lto = true
 codegen-units = 1
 opt-level = "s"
 strip = true
+
+# Drawing a picture to share is the one heavy piece of work of the app: made fast, not small.
+[profile.release.package.renar-share]
+opt-level = 3
+
+[profile.release.package.image]
+opt-level = 3
+
+[profile.release.package.tiny-skia]
+opt-level = 3
+
+[profile.release.package.tiny-skia-path]
+opt-level = 3
+
+[profile.release.package.png]
+opt-level = 3
+
+[profile.release.package.fdeflate]
+opt-level = 3
+
+[profile.release.package.flate2]
+opt-level = 3
+
+[profile.release.package.miniz_oxide]
+opt-level = 3
+
+[profile.release.package.simd-adler32]
+opt-level = 3
+
+[profile.release.package.zune-jpeg]
+opt-level = 3
+
+[profile.release.package.zune-core]
+opt-level = 3
+
+[profile.release.package.image-webp]
+opt-level = 3

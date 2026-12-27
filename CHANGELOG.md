@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/27 19:36:01.687248
++ Revised: 	2026/12/27 19:46:51.865782
 -->
 
 # Changelog
@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Renar looks for a new version two seconds after every start and every hour while it is open, and again 15 minutes after a check that failed. On Windows it waited a minute and then a day; on Android it only looked at the start
 - Before signing in, the language is a flag alone in the corner, and its row in Profile has an arrow. The flags are sharp drawings with an edge, instead of small pictures
 - A series' grades are shared from the same sheet as the series, as one more picture: the sheet asks whose grades, and the link goes along. The picture numbers the episodes too, and grows for long series so that every grade can be read
+- A picture to share is drawn two to four times as fast, and looks the same
 
 ### Fixed
 - The app closed when a button was pressed that had only just become available: saving a new username or e-mail, taking a title out right after adding it in Explore, withdrawing a verification request, following someone, sharing a comment or a series' grades

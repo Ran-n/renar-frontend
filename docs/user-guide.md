@@ -64,6 +64,9 @@ Open Library.
   phone or cinema) and the service or source.
 - **Rating:** from 1 to 100. Rate the title, each episode, and a season once you've finished it. A series shows a
   combined grade: the average of your own overall grade and of your episodes.
+- **Episode grades:** the button under the ratings shows every episode of the series at once, a column per season, each
+  in the colour of its grade. Pick whose grades (Renar's, the overall mean, yours or TMDB's), press a cell to open the
+  episode, or share the whole grid as a picture.
 - **Comments and reviews:** everyone can comment, reply and like. Reviews are written by invited reviewers.
 - **Lists:** put the title in any of your lists.
 - **Sharing:** choose the picture (the poster, the poster over the header, or none), the language of the title, and

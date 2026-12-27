@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.262662
-+ Revised: 	2026/12/26 00:30:49.631881
++ Revised: 	2026/12/27 05:31:35.730437
 */
 
 //! How a season and an episode are written next to a title: the reader's choice, with premium.
@@ -71,7 +71,7 @@ impl EpisodeStyle {
             Self::Cross => format!("{season}×{episode:02}"),
             Self::Standard => {
                 let letter = season_letter(lang);
-                format!("{letter}{season:02}E{episode:02}")
+                format!("{letter}{season:02}{EPISODE_LETTER}{episode:02}")
             }
             Self::Literal => format!("S{season:02}E{episode:02}"),
             Self::Verbose => {
@@ -83,8 +83,12 @@ impl EpisodeStyle {
     }
 }
 
-/// The first letter of the language's word for a season; every one's word for an episode starts with E.
-const fn season_letter(lang: Lang) -> char {
+/// The first letter of every language's word for an episode.
+pub const EPISODE_LETTER: char = 'E';
+
+/// The first letter of the language's word for a season.
+#[must_use]
+pub const fn season_letter(lang: Lang) -> char {
     match lang {
         Lang::English | Lang::Esperanto => 'S',
         Lang::Galician | Lang::Portuguese | Lang::Brazilian | Lang::Spanish => 'T',

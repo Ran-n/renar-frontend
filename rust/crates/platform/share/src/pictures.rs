@@ -10,10 +10,11 @@
 
 use image::RgbImage;
 
-use crate::grid::grid_layout;
+use crate::grid::{Grid, grid_layout, grown};
 use crate::grid_card::grid_room;
 use crate::kit::Kit;
 use crate::measure::{Measure, Weight};
+use crate::palette::score_colour;
 use crate::{
     Art, Badge, CommentArt, CommentCard, EpisodeAir, GridCard, SeasonAir, SeasonCard, SeasonGrades,
     Source, TitleCard, comment_card, grid_card, season_card, title_card,
@@ -89,7 +90,21 @@ fn grid() -> GridCard {
         show_title: "Winter Meridian".to_owned(),
         kind: Some("TV Show · Episode grades".to_owned()),
         source_label: Some("Renar average".to_owned()),
+        letters: ('S', 'E'),
     }
+}
+
+/// Invented grades of `seasons` seasons of `episodes` episodes; some have none.
+fn many(seasons: i32, episodes: i32) -> Vec<SeasonGrades> {
+    let grade = |season: i32, episode: i32| {
+        let grade = 58 + (season * 17 + episode * 29 + season * episode) % 41;
+        ((season * 5 + episode) % 13 != 0).then_some(grade)
+    };
+    let season = |season| {
+        let grades = (1..=episodes).map(|episode| grade(season, episode));
+        (season, grades.collect())
+    };
+    (1..=seasons).map(season).collect()
 }
 
 fn comment() -> CommentCard {
@@ -158,18 +173,43 @@ fn a_picture_that_can_t_be_read_gives_way_to_its_stand_in() {
     assert_eq!(read(&card).dimensions(), (2160, 1200));
 }
 
+/// The colour of `card` at the left edge of the cell in `column` and `row`, clear of its digits.
+fn cell_colour(card: &RgbImage, grid: Grid, (column, row): (i32, i32)) -> [u8; 3] {
+    let x = grid.x0 + column * (grid.wide + grid.gap) + 4;
+    let y = grid.top + row * (grid.tall + grid.gap) + grid.tall / 2;
+    let (x, y) = (u32::try_from(x), u32::try_from(y));
+    card.get_pixel(x.expect("on the card"), y.expect("on the card"))
+        .0
+}
+
 #[test]
 fn the_grid_s_cells_take_their_grades_colours() {
     let seasons = grades();
     let card = read(&grid_card(&grid(), &seasons, &Art::default()).expect("a card"));
     assert_eq!(card.dimensions(), (2160, 1200));
     let grid = grid_layout(grid_room(), 5, 13).expect("a grid");
-    let (x, y) = (
-        u32::try_from(grid.x0 + 4),
-        u32::try_from(grid.top + grid.cell / 2),
-    );
-    let first = card.get_pixel(x.expect("on the card"), y.expect("on the card"));
-    assert_eq!(first.0, [76, 175, 80]);
+    assert_eq!(cell_colour(&card, grid, (0, 0)), [76, 175, 80]);
+}
+
+#[test]
+fn a_grid_of_any_length_is_drawn_whole_and_readable() {
+    for (columns, rows) in [(1, 1), (1, 100), (30, 1), (30, 24)] {
+        let seasons = many(columns, rows);
+        let card = read(&grid_card(&grid(), &seasons, &Art::default()).expect("a card"));
+        let room = grown(grid_room(), columns, rows);
+        let grid = grid_layout(room, columns, rows).expect("a grid");
+        let what = format!("{columns}x{rows}: {grid:?}");
+        assert!(grid.tall >= 40, "{what}");
+        let (_, last) = seasons.last().expect("a season");
+        let colour = last
+            .last()
+            .copied()
+            .flatten()
+            .map_or([88, 82, 76], score_colour);
+        let corner = (columns - 1, rows - 1);
+        assert_eq!(cell_colour(&card, grid, corner), colour, "{what}");
+        assert!(card.height() >= 1200 && card.width() >= 2160, "{what}");
+    }
 }
 
 #[test]
@@ -192,6 +232,8 @@ fn sample_cards_are_written() {
         ("episode.png", title_card(&episode(), &none)),
         ("season.png", season_card(&season(), &none)),
         ("grid.png", grid_card(&grid(), &grades(), &none)),
+        ("grid-30.png", grid_card(&grid(), &many(30, 24), &none)),
+        ("grid-100.png", grid_card(&grid(), &many(3, 100), &none)),
         ("comment.png", comment_card(&comment(), &plain)),
     ];
     for (name, card) in cards {

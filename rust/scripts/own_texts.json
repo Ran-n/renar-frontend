@@ -313,5 +313,33 @@
     "pt-BR": "Abre o título no app ou em uma página sobre ele",
     "es": "Abre el título en la aplicación o en una página sobre él",
     "eo": "Malfermas la titolon en la aplikaĵo aŭ paĝon pri ĝi"
+  },
+  "Episode grades": {
+    "gl": "Notas dos episodios",
+    "pt": "Notas dos episódios",
+    "pt-BR": "Notas dos episódios",
+    "es": "Notas de los episodios",
+    "eo": "Notoj de la epizodoj"
+  },
+  "Overall": {
+    "gl": "Media xeral",
+    "pt": "Média geral",
+    "pt-BR": "Média geral",
+    "es": "Media general",
+    "eo": "Ĝenerala mezumo"
+  },
+  "See Overall": {
+    "gl": "Ver a media xeral",
+    "pt": "Ver a média geral",
+    "pt-BR": "Ver a média geral",
+    "es": "Ver la media general",
+    "eo": "Vidi la ĝeneralan mezumon"
+  },
+  "Most episodes have no grade here yet.": {
+    "gl": "A maioría dos episodios aínda non ten nota aquí.",
+    "pt": "A maioria dos episódios ainda não tem nota aqui.",
+    "pt-BR": "A maioria dos episódios ainda não tem nota aqui.",
+    "es": "La mayoría de los episodios aún no tienen nota aquí.",
+    "eo": "Plej multaj epizodoj ankoraŭ ne havas noton ĉi tie."
   }
 }

@@ -1,11 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.911117
-+ Revised: 	2026/12/25 02:50:46.911117
++ Revised: 	2026/12/27 05:31:36.131301
 */
 
 /* the page of a title and of an episode; what it shares with the other screens is in the shared stylesheet */
-.title-long { font-size: 16px; line-height: 1.2; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2;
+.bar .title-long { font-size: 16px; line-height: 1.2; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2;
   -webkit-box-orient: vertical; }
 .title-series { flex: 1; min-width: 0; display: flex; text-align: left; border-radius: 6px; }
 .title-series h1 { min-width: 0; }
@@ -90,6 +90,29 @@
   border: 1px solid var(--outline); color: var(--text-primary); font-weight: 500; }
 .title-outlined .icon { margin-right: 8px; }
 .title-outlined:disabled { opacity: .5; }
+
+/* the grid of a series' grades: one box scrolls both ways, and the numbers stick to its edges */
+.title-grades { margin-top: 14px; }
+/* four names fit a narrow phone in every language */
+.title-sources button { padding: 7px 12px; }
+.title-offer { display: flex; align-items: center; flex: none; margin: 0 14px 10px; padding: 4px 4px 4px 14px;
+  border-radius: 12px; background: var(--surface-container-highest); }
+.title-offer p { flex: 1; margin: 6px 0; font-size: 13px; }
+.title-offer .text { flex: none; }
+.title-no-grades { flex: none; margin: 0 16px 10px; }
+.title-grid { flex: 1; overflow: auto; }
+.title-grid::-webkit-scrollbar-corner { background: transparent; }
+.title-grid table { margin: 0 auto; padding: 0 12px 20px 0; border-spacing: 0; }
+.title-grid td { padding: 2px; }
+.title-grid th, .title-grid thead td { position: -webkit-sticky; position: sticky; z-index: 1; padding: 0; font-size: 12px; font-weight: 600;
+  background: var(--page); color: var(--on-surface-variant); }
+.title-grid thead th, .title-grid thead td { top: 0; height: 30px; }
+.title-grid tbody th, .title-grid thead td { left: 0; min-width: 46px; }
+.title-grid thead td { z-index: 2; }
+.title-cell { display: block; width: 44px; height: 36px; border-radius: 7px; font-size: 14px; font-weight: 700;
+  text-align: center; }
+.title-cell:not([class*="grade-"]) { background: var(--surface-container-highest); }
+.title-cell:active { opacity: .7; }
 
 .title-letter { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: grid; place-items: center;
   font-size: 22px; background: var(--primary-container); color: var(--on-primary-container); }

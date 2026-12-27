@@ -2026,8 +2026,8 @@ pub static EO: &[(&str, &str)] = &[
     ("Watched next episode", "Spektis la sekvan epizodon"),
     ("Watched {moment}", "Spektita je {moment}"),
     (
-        "Watching in at least {n} months of the year",
-        "Kun io spektita en almenaŭ {n} monatoj de la jaro",
+        "Watching in every month of the year",
+        "Kun io spektita en ĉiu monato de la jaro",
     ),
     ("Watching now", "Nun spektataj"),
     ("We sent a code to {email}", "Ni sendis kodon al {email}"),

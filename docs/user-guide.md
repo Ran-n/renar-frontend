@@ -91,8 +91,8 @@ see what aired lately.
 shows and the **Diary**, which lists everything by day. The ranking against other people is part of Premium.
 
 Badges are earned by watching: **On air** (an episode within a day of airing), **Binge**, **Premiere night**, **Finale**,
-the **Daily streak**, and **All year round** for watching something in at least 10 months of a year, which comes when
-the year is over. A card opens when you earn one. Your profile shows the best five, and **Show all** opens the rest, by
+the **Daily streak**, and **All year round** for watching something in every month of a year, which comes when the year
+is over. A card opens when you earn one. Your profile shows the best five, and **Show all** opens the rest, by
 kind and by metal.
 
 ## People

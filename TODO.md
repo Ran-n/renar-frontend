@@ -681,6 +681,7 @@ can't be avoided, the app says ahead of time what the user will see.
 **Dates (decided):** the first Wrapped is for 2027. Its preview opens on 1 December 2027 and covers January to November 2027; the full year opens on 1 January 2028. The entry on Stats shows from 1 December until the next preview.
 
 ### Behaviour
+- Who gets it: a reader with a watch in at least 10 of the 12 months (the owner, 2026-12-27). It opens from Stats, and also from the badge All year round: that one needs all 12 months, so whoever has it has that year's Wrapped. The badge up close gets a "See your {year} Wrapped" button, on the reader's own badge only (Wrapped is private), and only for a year that has a Wrapped they may open.
 - Stats overview (`views/stats/stats_view.py`, `stats_view()`): a card above the first `nav_link_row` titled "Your {year} Wrapped". Its subtitle is "Preview: January to November" in December and "Full year" from 1 January. Hidden before the first Wrapped exists.
 - The year is the viewer's local year (the device clock, `api.client_utc_offset()`). On web the clock is the server's until backlog B68 (browser offset) is done, so a web visitor may see the year on the server's clock; this is stated in the release notes.
 - Data: `GET /wrapped/{year}` (renar-backend TODO 101), on `page.run_thread`, with `loading_row(page)` while it loads and `failure_with_retry` on failure.

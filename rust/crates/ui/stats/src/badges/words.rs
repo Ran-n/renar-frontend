@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.853240
-+ Revised: 	2026/12/27 15:59:11.589617
++ Revised: 	2026/12/27 17:28:57.240412
 */
 
 //! What each badge is called, its tier and why it was earned, and one place on the shelf for each however many of its
@@ -83,7 +83,7 @@ fn sentences(code: &str) -> Option<[&'static str; 2]> {
             "{n} series finales within a day of airing",
         ],
         STREAK => ["{n} day in a row", "{n} days in a row"],
-        YEAR => ["Watching in at least {n} months of the year"; 2],
+        YEAR => ["Watching in every month of the year"; 2],
         _ => return None,
     })
 }

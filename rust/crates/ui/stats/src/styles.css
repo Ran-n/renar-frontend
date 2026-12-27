@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.284590
-+ Revised: 	2026/12/27 15:59:11.659396
++ Revised: 	2026/12/27 17:28:57.296856
 */
 
 /* numbers: the statistics, the diary, the ranking and the badges */
@@ -189,7 +189,7 @@ button.stats-tail { color: var(--text-primary); font-size: 14px; }
 .page .stats-kind h2 { flex: 1; margin: 0; font-size: 16px; color: var(--on-surface); }
 .stats-row { display: flex; margin: 0 -14px; padding: 0 8px 4px; overflow-x: auto; }
 .stats-row .stats-tile { flex: none; width: 92px; }
-.stats-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); grid-gap: 10px 4px; padding-top: 6px; }
+.stats-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); grid-gap: 10px 2px; padding-top: 6px; }
 .stats-tile { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 6px 4px;
   border-radius: 12px; font-size: 12px; line-height: 1.3; text-align: center; }
 .stats-tile > * + * { margin-top: 4px; }

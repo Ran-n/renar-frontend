@@ -2137,8 +2137,8 @@ pub static ES: &[(&str, &str)] = &[
     ("Watched next episode", "Visto el siguiente episodio"),
     ("Watched {moment}", "Visto el {moment}"),
     (
-        "Watching in at least {n} months of the year",
-        "Con algo visto en al menos {n} meses del año",
+        "Watching in every month of the year",
+        "Con algo visto en todos los meses del año",
     ),
     ("Watching now", "Viendo ahora"),
     (

@@ -3183,7 +3183,9 @@ The rules are renar-backend's; in the Rust app all of it is in `rust/crates/ui/s
   poster of the series it was earned with, or a drawing when it isn't about one. The rim is the metal of the tier, and the
   small sign says which badge it is. The first drawings were the same for every series, so a shelf of sixty said nothing.
 - **The badge of a year is made of the posters of what was watched most in it**, so each person's is their own. The
-  server names the titles (`most_watched`). It doesn't wait for Wrapped, which can come later.
+  server names the titles (`most_watched`). It needs all 12 months.
+- **Wrapped is not a badge** (the owner, 2026-12-27): it comes with 10 months of the year and opens from Stats, so one missed
+  month costs the badge and not the year in numbers. The badge opens it too, since 12 months include the 10.
 - **The profile shows the best five, and the Badges screen has them all**: the last year on top, a row for each kind, and
   filters by kind and by metal, which are remembered. Sixty tiles in the profile pushed the rest of it out of sight. A
   filter that would show nothing, as on somebody else's profile, lets go of what doesn't fit.

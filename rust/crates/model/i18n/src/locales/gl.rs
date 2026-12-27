@@ -2089,8 +2089,8 @@ pub static GL: &[(&str, &str)] = &[
     ("Watched next episode", "Vin o seguinte episodio"),
     ("Watched {moment}", "Visto o {moment}"),
     (
-        "Watching in at least {n} months of the year",
-        "Con algo visto en polo menos {n} meses do ano",
+        "Watching in every month of the year",
+        "Con algo visto en todos os meses do ano",
     ),
     ("Watching now", "Vendo agora"),
     (

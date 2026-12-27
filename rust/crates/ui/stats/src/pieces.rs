@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.210297
-+ Revised: 	2026/12/25 02:50:43.210297
++ Revised: 	2026/12/27 17:28:57.268373
 */
 
 //! The parts the screens about numbers and people are put together from.
@@ -51,9 +51,7 @@ pub fn Failure(text: String, onretry: EventHandler) -> Element {
 }
 
 /// What a screen of statistics shows while there are none: that they are coming, or that they didn't. `onretry` asks again; it comes
-/// from the screen, which stays when this goes. `onretry` asks again; it comes
-/// from the screen, which stays when this goes. `onretry` asks
-/// again; it comes from the screen, which stays when this goes.
+/// from the screen, which stays when this goes.
 #[component]
 pub fn Waiting(numbers: Numbers, onretry: EventHandler) -> Element {
     let words = use_words();

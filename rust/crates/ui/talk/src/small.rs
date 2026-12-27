@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.866413
-+ Revised: 	2026/12/25 02:50:44.866413
++ Revised: 	2026/12/27 19:43:09.824067
 */
 
 //! The small things every post has: its buttons and its day.
@@ -18,25 +18,23 @@ pub fn written_on(moment: Timestamp, words: Words) -> String {
 }
 
 /// A button of a row of them, smaller than the ones that stand alone. `label` is a text to translate; `bad` draws it in
-/// the colour of errors. Without `onclick` it is unavailable.
+/// the colour of errors. `onclick` isn't optional, for the reason in
+/// [`IconButton`](renar_ui_shared::IconButton).
 #[component]
 pub fn SmallButton(
     symbol: Symbol,
     label: &'static str,
     #[props(default)] bad: bool,
-    onclick: Option<EventHandler>,
+    #[props(default)] disabled: bool,
+    onclick: EventHandler,
 ) -> Element {
     let words = use_words();
     let label = words.tr(label);
     rsx! {
         button {
             class: if bad { "talk-small bad" } else { "talk-small" },
-            r#type: "button", title: label, aria_label: label, disabled: onclick.is_none(),
-            onclick: move |_| {
-                if let Some(onclick) = onclick {
-                    onclick.call(());
-                }
-            },
+            r#type: "button", title: label, aria_label: label, disabled,
+            onclick: move |_| onclick.call(()),
             Icon { symbol, size: 18 }
         }
     }

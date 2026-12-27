@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/27 16:14:50.283532
++ Revised: 	2026/12/27 19:36:01.725734
 -->
 
 # Design decisions
@@ -2823,6 +2823,16 @@ translation with `{terms}` and `{privacy}` placeholders, so each language
 can put the links where its word order needs them.
 
 ## Shared UI components
+
+### A button that can't be pressed is `disabled`, and never lacks its handler (`rust/crates/ui/shared/src/icon.rs`)
+
+`IconButton` and `SmallButton` take `onclick: EventHandler` and `disabled: bool`, not `onclick: Option<EventHandler>`.
+A button that never does anything is an `IdleIcon`.
+
+**Why:** with Dioxus 0.7.10, a handler that comes to a component drawn without one is thrown away the next time the
+component's parent is drawn. The press then uses what is gone, and the app ends. A handler that was
+there from the start is replaced in its place and lasts. An `Option<EventHandler>` stays right only for a component whose
+caller always gives one or never does.
 
 ### Session expiry is handled in one place (`views/ui.py: handle_401`)
 

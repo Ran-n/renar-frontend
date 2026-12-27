@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.995594
-+ Revised: 	2026/12/25 02:50:45.995594
++ Revised: 	2026/12/27 19:43:09.854455
 */
 
 //! Asking for the verified mark.
@@ -52,11 +52,7 @@ fn Request(is_asked: bool) -> Element {
         if is_asked {
             div { class: "themes-row",
                 span { {words.tr("Verification request pending")} }
-                if busy() {
-                    IconButton { symbol: Symbol::Clear, label: "Withdraw request" }
-                } else {
-                    IconButton { symbol: Symbol::Clear, label: "Withdraw request", onclick: change }
-                }
+                IconButton { symbol: Symbol::Clear, label: "Withdraw request", disabled: busy(), onclick: change }
             }
         } else {
             button { class: "themes-button", r#type: "button", disabled: busy(), onclick: change,

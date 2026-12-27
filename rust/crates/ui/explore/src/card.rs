@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.532645
-+ Revised: 	2026/12/26 19:40:37.454871
++ Revised: 	2026/12/27 19:43:09.541318
 */
 
 //! One title: its poster, its name on up to two lines, and a foot with the year, the grade and the button that adds it
@@ -11,7 +11,8 @@ use dioxus::prelude::*;
 use renar_model_api::{Found, Kind};
 use renar_platform_api::{PictureSize, sized};
 use renar_ui_shared::{
-    AskToRemove, IconButton, Nav, Opening, Picture, PosterProgress, Screen, Symbol, symbol_of,
+    AskToRemove, IconButton, IdleIcon, Nav, Opening, Picture, PosterProgress, Screen, Symbol,
+    symbol_of,
 };
 
 use crate::grade::Grade;
@@ -102,7 +103,7 @@ fn LibraryButton(found: Found) -> Element {
                         onclick: move |_| explore.owned.add(found.clone()),
                     }
                 },
-                Mark::Adding => rsx! { IconButton { symbol: Symbol::Hourglass, label: "Add to library" } },
+                Mark::Adding => rsx! { IdleIcon { symbol: Symbol::Hourglass, label: "Add to library" } },
                 Mark::Added(held) => match held.entry {
                     Some(entry) => rsx! {
                         IconButton {
@@ -112,7 +113,7 @@ fn LibraryButton(found: Found) -> Element {
                             })),
                         }
                     },
-                    None => rsx! { IconButton { symbol: Symbol::Tick, label: "Already in your library" } },
+                    None => rsx! { IdleIcon { symbol: Symbol::Tick, label: "Already in your library" } },
                 },
             }
         }

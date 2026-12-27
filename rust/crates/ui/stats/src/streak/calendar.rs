@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 16:14:46.037297
-+ Revised: 	2026/12/27 17:12:55.355856
++ Revised: 	2026/12/27 19:43:09.758648
 */
 
 //! The history of the streak as a calendar, a month at a time, and under it what a pressed day holds.
@@ -86,16 +86,19 @@ fn why(error: &ApiError, words: renar_ui_shared::Words) -> String {
 #[component]
 fn Turner(history: History, onturn: EventHandler<Month>) -> Element {
     let words = use_words();
-    let way = |month: Option<Month>| {
-        month.map(|month| EventHandler::new(move |_: MouseEvent| onturn.call(month)))
+    let (earlier, later) = (history.earlier(), history.later());
+    let turn = move |month: Option<Month>| {
+        if let Some(month) = month {
+            onturn.call(month);
+        }
     };
     rsx! {
         div { class: "stats-turner",
             span { class: "stats-flipped",
-                IconButton { symbol: Symbol::Chevron, label: "Previous month", onclick: way(history.earlier()) }
+                IconButton { symbol: Symbol::Chevron, label: "Previous month", disabled: earlier.is_none(), onclick: move |_| turn(earlier) }
             }
             h2 { aria_live: "polite", {month_text((history.month)().first(), words)} }
-            IconButton { symbol: Symbol::Chevron, label: "Next month", onclick: way(history.later()) }
+            IconButton { symbol: Symbol::Chevron, label: "Next month", disabled: later.is_none(), onclick: move |_| turn(later) }
         }
     }
 }

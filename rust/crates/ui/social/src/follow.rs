@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.116953
-+ Revised: 	2026/12/25 10:20:10.084797
++ Revised: 	2026/12/27 19:43:09.681726
 */
 
 //! The button that follows someone, or stops following them.
@@ -70,12 +70,11 @@ pub fn FollowButton(
             }
         });
     });
-    let onclick = (!sending()).then_some(press);
     rsx! {
         if follows {
-            IconButton { symbol: Symbol::Check, label: "Unfollow", onclick }
+            IconButton { symbol: Symbol::Check, label: "Unfollow", disabled: sending(), onclick: press }
         } else {
-            IconButton { symbol: Symbol::AddOutline, label: "Follow", onclick }
+            IconButton { symbol: Symbol::AddOutline, label: "Follow", disabled: sending(), onclick: press }
         }
     }
 }

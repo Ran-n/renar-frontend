@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.829152
-+ Revised: 	2026/12/25 02:50:44.829152
++ Revised: 	2026/12/27 19:43:09.790836
 */
 
 //! The way to the picture somebody shares of a comment or a review. Another part of the app draws it.
@@ -51,10 +51,13 @@ pub struct Sharer(pub EventHandler<ShareCard>);
 /// The button that shares `card`.
 #[component]
 pub fn Share(card: ShareCard) -> Element {
-    match try_use_context::<Sharer>() {
-        Some(Sharer(share)) => rsx! {
-            SmallButton { symbol: Symbol::Share, label: "Share", onclick: move |()| share.call(card.clone()) }
-        },
-        None => rsx! { SmallButton { symbol: Symbol::Share, label: "Share" } },
+    let sharer = try_use_context::<Sharer>();
+    let press = move |()| {
+        if let Some(Sharer(share)) = sharer {
+            share.call(card.clone());
+        }
+    };
+    rsx! {
+        SmallButton { symbol: Symbol::Share, label: "Share", disabled: sharer.is_none(), onclick: press }
     }
 }

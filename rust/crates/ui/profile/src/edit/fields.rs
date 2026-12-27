@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.518373
-+ Revised: 	2026/12/25 10:20:09.853709
++ Revised: 	2026/12/27 19:43:09.571896
 */
 
 //! The name and the address, saved one at a time or together.
@@ -188,11 +188,7 @@ pub fn FieldRow(fields: Fields, which: Which) -> Element {
             for round in [(row.round)()] {
                 Field { key: "{round}", label, value: row.typed, holds, onedit: move |_: String| row.empty.set(false) }
             }
-            if can_save {
-                IconButton { symbol: Symbol::Tick, label: "Save", onclick: move |_| fields.save_one(which) }
-            } else {
-                IconButton { symbol: Symbol::Tick, label: "Save" }
-            }
+            IconButton { symbol: Symbol::Tick, label: "Save", disabled: !can_save, onclick: move |_| fields.save_one(which) }
         }
         if (row.empty)() {
             p { class: "profile-wrong", role: "alert", {words.tr("Required")} }

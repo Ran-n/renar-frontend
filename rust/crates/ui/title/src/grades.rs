@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 05:31:36.243431
-+ Revised: 	2026/12/27 15:55:39.970292
++ Revised: 	2026/12/27 19:43:09.886928
 */
 
 //! The grades of every episode of a series at a glance: a column a season, a row an episode, each cell in its grade's
@@ -85,7 +85,7 @@ fn Bar() -> Element {
         header { class: "bar",
             IconButton { symbol: Symbol::Back, label: "Back", onclick: move |_| nav.back() }
             BarName { name }
-            IconButton { symbol: Symbol::Share, label: "Share episode grades", onclick: (grid.whole)().then_some(share) }
+            IconButton { symbol: Symbol::Share, label: "Share episode grades", disabled: !(grid.whole)(), onclick: share }
         }
     }
 }

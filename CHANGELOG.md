@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/27 17:12:55.613095
++ Revised: 	2026/12/27 19:36:01.687248
 -->
 
 # Changelog
@@ -31,6 +31,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A series' grades are shared from the same sheet as the series, as one more picture: the sheet asks whose grades, and the link goes along. The picture numbers the episodes too, and grows for long series so that every grade can be read
 
 ### Fixed
+- The app closed when a button was pressed that had only just become available: saving a new username or e-mail, taking a title out right after adding it in Explore, withdrawing a verification request, following someone, sharing a comment or a series' grades
+- A copy built to try the app against a server on the same computer keeps its own folder and session, instead of the installed app's
 - The flame icon's right side was drawn out of its place
 - The user guide says how a Windows copy updates, which it can do since 0.31.0
 - The design decisions say how the Rust app updates itself on Windows, and why the administrator step checks the installer again

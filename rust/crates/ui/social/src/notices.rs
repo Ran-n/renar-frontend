@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.396229
-+ Revised: 	2026/12/25 02:50:35.396229
++ Revised: 	2026/12/27 19:43:09.720628
 */
 
 //! The notifications: new episodes, badges and legal notices.
@@ -92,7 +92,7 @@ fn Item(board: Board, notice: Notification) -> Element {
                 IconButton { symbol: Symbol::Tick, label: "Mark as read", onclick: move |_| board.read(id) }
             }
             IconButton { symbol: Symbol::Clear, label: "Delete",
-                onclick: (!(board.deleting)()).then_some(delete),
+                disabled: (board.deleting)(), onclick: delete,
             }
         }
     }

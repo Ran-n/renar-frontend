@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.585564
-+ Revised: 	2026/12/27 17:12:54.931201
++ Revised: 	2026/12/27 19:43:09.606562
 */
 
 //! The icons, Google's Material Symbols (Apache 2.0) as the Flet app draws them.
@@ -656,12 +656,15 @@ pub fn Icon(symbol: Symbol, #[props(default = 24)] size: u32) -> Element {
     }
 }
 
-/// A round button with an icon; `label`, a text to translate, names it for a screen reader. One without `onclick` shows as unavailable.
+/// A round button with an icon; `label`, a text to translate, names it for a screen reader. One with nothing to do now is an
+/// [`IdleIcon`]. `onclick` isn't optional: Dioxus drops a handler that comes to a button drawn without one, and the press
+/// then ends the app.
 #[component]
 pub fn IconButton(
     symbol: Symbol,
     label: &'static str,
-    onclick: Option<EventHandler<MouseEvent>>,
+    #[props(default)] disabled: bool,
+    onclick: EventHandler<MouseEvent>,
 ) -> Element {
     let words = use_words();
     rsx! {
@@ -669,14 +672,24 @@ pub fn IconButton(
             class: "icon-button",
             r#type: "button",
             aria_label: words.tr(label),
-            disabled: onclick.is_none(),
+            disabled,
             onclick: move |event| {
-                if let Some(handler) = onclick {
-                    event.stop_propagation();
-                    handler.call(event);
-                }
+                event.stop_propagation();
+                onclick.call(event);
             },
             Icon { symbol }
         }
     }
 }
+
+/// An [`IconButton`] that can't be pressed now.
+#[component]
+pub fn IdleIcon(symbol: Symbol, label: &'static str) -> Element {
+    let words = use_words();
+    rsx! {
+        button { class: "icon-button", r#type: "button", aria_label: words.tr(label), disabled: true, Icon { symbol } }
+    }
+}
+
+#[cfg(test)]
+mod tests;

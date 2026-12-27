@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.635966
-+ Revised: 	2026/12/27 05:31:35.795355
++ Revised: 	2026/12/27 19:43:09.642687
 */
 
 //! What every screen shares: the look, the icons, pictures, and where the reader is.
@@ -38,7 +38,7 @@ pub use confirming::{Confirming, Password, Why};
 pub use dialog::{Dialog, Dialogs};
 pub use form::{Field, Holds, Loading, Problem, Submit};
 pub use home_button::HomeButton;
-pub use icon::{Icon, IconButton, Symbol};
+pub use icon::{Icon, IconButton, IdleIcon, Symbol};
 pub use languages::{Flag, PickLanguage};
 pub use lasting::{outlive, use_is_open, use_return};
 pub use nav::{Layer, Nav, Opening, Screen, Trail};

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:32:07.970020
-+ Revised: 	2026/12/24 23:00:21.578310
++ Revised: 	2026/12/27 19:43:09.481463
 */
 
 //! The system's own store for secrets (Android's keystore, Windows Credential Manager), so the session never sits in a
@@ -20,6 +20,23 @@ use android as store;
 use unsupported as store;
 #[cfg(windows)]
 use windows as store;
+
+/// Whether this copy was built for a server on this computer. It keeps its session and its files apart from the installed
+/// app's, which would otherwise be signed out by a trial.
+#[must_use]
+pub fn is_trial() -> bool {
+    is_local(option_env!("RENAR_API_URL"))
+}
+
+/// Whether the address a build was given is this computer's; without one a build talks to the bench server on it.
+fn is_local(address: Option<&str>) -> bool {
+    let host = |address: &str| {
+        let rest = address.split_once("://").map_or(address, |(_, rest)| rest);
+        let end = rest.find([':', '/']).unwrap_or(rest.len());
+        rest[..end].to_owned()
+    };
+    address.is_none_or(|address| ["localhost", "127.0.0.1"].contains(&host(address).as_str()))
+}
 
 /// Why the store couldn't keep or give a secret.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -59,5 +76,22 @@ impl Secret<'_> {
     /// [`VaultError`] when the store refuses.
     pub fn forget(self) -> Result<(), VaultError> {
         store::forget(self.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_local;
+
+    #[test]
+    fn only_a_copy_for_this_computer_s_server_is_a_trial() {
+        let trials = [
+            None,
+            Some("http://127.0.0.1:8677"),
+            Some("https://localhost:8443"),
+        ];
+        assert!(trials.into_iter().all(is_local));
+        assert!(!is_local(Some("https://api.renar.app")));
+        assert!(!is_local(Some("https://localhost.example.org/x")));
     }
 }

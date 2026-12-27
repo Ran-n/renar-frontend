@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.532830
-+ Revised: 	2026/12/24 23:38:05.532830
++ Revised: 	2026/12/27 19:43:09.450354
 */
 
 //! The folders the system gives the app.
@@ -55,13 +55,18 @@ mod system {
 mod system {
     use std::path::PathBuf;
 
-    const APP: &str = "Renar";
+    use renar_platform_vault::is_trial;
+
+    /// The folder of the app's own; a copy built for a trial has another.
+    fn app() -> &'static str {
+        if is_trial() { "Renar trial" } else { "Renar" }
+    }
 
     pub fn data() -> Option<PathBuf> {
-        Some(dirs::data_local_dir()?.join(APP))
+        Some(dirs::data_local_dir()?.join(app()))
     }
 
     pub fn cache() -> Option<PathBuf> {
-        Some(dirs::cache_dir()?.join(APP).join("cache"))
+        Some(dirs::cache_dir()?.join(app()).join("cache"))
     }
 }

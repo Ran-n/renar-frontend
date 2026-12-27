@@ -2328,6 +2328,15 @@ the key, so adding a new UI string never requires touching the translation
 tables, and a missing translation degrades gracefully instead of showing a
 raw key like `library.title` to the user.
 
+### Genres are translated in the app, and only TMDB's
+
+The server sends genres as TMDB names them in English, and a book's as Open Library's readers wrote them. The app says
+TMDB's 27 (`rust/crates/model/i18n/src/genres.rs`) in the reader's language; any other stays as it came.
+
+**Why:** TMDB's list is short and hardly changes, and TMDB has no names in Esperanto, so asking it for each language
+would still need a table here. Only words on the list are looked up, because a book's subject can be the same English
+word as a text of the app with another meaning.
+
 ### Account settings sync across open sessions — pushed via SSE, not polled
 
 Changing a rendering-affecting account setting (language, theme,

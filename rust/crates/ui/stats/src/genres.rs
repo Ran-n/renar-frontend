@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.756473
-+ Revised: 	2026/12/25 02:50:42.756473
++ Revised: 	2026/12/27 05:02:08.075966
 */
 
 //! The genres watched the most.
@@ -26,7 +26,7 @@ pub fn StatsGenresScreen() -> Element {
                     }
                     div { class: "stats-genres",
                         for row in stats.top_genres.iter() {
-                            span { key: "{row.genre}", "{row.genre} · {row.count}" }
+                            span { key: "{row.genre}", "{words.genre(&row.genre)} · {row.count}" }
                         }
                     }
                 } else {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.580311
-+ Revised: 	2026/12/26 19:40:37.253571
++ Revised: 	2026/12/27 05:02:08.668078
 */
 
 //! Galician. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -128,6 +128,8 @@ pub static GL: &[(&str, &str)] = &[
         "Account scheduled for deletion — you can cancel any time before then",
         "Conta programada para eliminación — podes cancelalo en calquera momento antes diso",
     ),
+    ("Action", "Acción"),
+    ("Action & Adventure", "Acción e aventuras"),
     ("Active until {date}", "Activo ata {date}"),
     ("Activity", "Actividade"),
     ("Activity feed", "Fío de actividade"),
@@ -151,6 +153,7 @@ pub static GL: &[(&str, &str)] = &[
         "Admin panel not configured: grant an account a role with `uv run admin-grant <username> admin`",
         "O panel de administración non está configurado: dálle un rol a unha conta con `uv run admin-grant <username> admin`",
     ),
+    ("Adventure", "Aventuras"),
     ("Aired", "Emitida"),
     ("Airing", "En emisión"),
     ("Airs on {date}", "Emítese o {date}"),
@@ -202,6 +205,7 @@ pub static GL: &[(&str, &str)] = &[
         "An older copy of Renar is installed in {folder}.",
         "Hai unha copia máis antiga de Renar instalada en {folder}.",
     ),
+    ("Animation", "Animación"),
     (
         "Another import is still running. Try again when it has finished.",
         "Aínda hai unha importación en curso. Téntao de novo cando remate.",
@@ -372,6 +376,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Colors", "Cores"),
     ("Colors & styles", "Cores e estilos"),
     ("Combined: {score}", "Combinada: {score}"),
+    ("Comedy", "Comedia"),
     ("Coming up", "Máis adiante"),
     ("Comment reported", "Comentario denunciado"),
     ("Comments", "Comentarios"),
@@ -568,6 +573,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Countdown pill", "Pílula da conta atrás"),
     ("Create account", "Crear conta"),
     ("Creator", "Creador"),
+    ("Crime", "Crime"),
     ("Current password", "Contrasinal actual"),
     (
         "Current password is incorrect",
@@ -644,6 +650,7 @@ pub static GL: &[(&str, &str)] = &[
     ),
     ("Dislike", "Non me gusta"),
     ("Dismiss", "Rexeitar"),
+    ("Documentary", "Documental"),
     ("Download", "Descargar"),
     ("Download .json", "Descargar .json"),
     (
@@ -656,6 +663,7 @@ pub static GL: &[(&str, &str)] = &[
         "Drag to choose what part is visible",
         "Arrastra para escoller a parte visible",
     ),
+    ("Drama", "Drama"),
     ("Dropped", "Abandonado"),
     (
         "Each of these codes signs you in once if you lose your authenticator. Keep them somewhere safe: they are shown only now.",
@@ -751,6 +759,8 @@ pub static GL: &[(&str, &str)] = &[
     ("Export failed: {error}", "Fallou a exportación: {error}"),
     ("Export your data", "Exportar os teus datos"),
     ("Extra app themes", "Temas adicionais da aplicación"),
+    ("Family", "Familiar"),
+    ("Fantasy", "Fantasía"),
     ("Favorite", "Favorito"),
     ("Feb", "feb"),
     ("Feed", "Novidades"),
@@ -803,8 +813,10 @@ pub static GL: &[(&str, &str)] = &[
     ("Guessed", "Adiviñada"),
     ("Guest cast", "Reparto convidado"),
     ("Hide replies", "Agochar respostas"),
+    ("History", "Historia"),
     ("Home", "Inicio"),
     ("Home progress style", "Estilo de progreso de Inicio"),
+    ("Horror", "Terror"),
     ("Human check", "Comprobación de que es humano"),
     (
         "Human verification failed — please try again",
@@ -864,6 +876,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Jan", "xan"),
     ("Jul", "xul"),
     ("Jun", "xuñ"),
+    ("Kids", "Infantil"),
     ("Language", "Idioma"),
     ("Later", "Máis adiante"),
     (
@@ -957,6 +970,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Move down", "Baixar"),
     ("Move up", "Subir"),
     ("Movies matched", "Películas atopadas"),
+    ("Music", "Música"),
     ("Must be 6 hex digits", "Deben ser 6 díxitos hexadecimais"),
     ("My Lists", "As miñas listas"),
     ("My edition", "A miña edición"),
@@ -965,6 +979,7 @@ pub static GL: &[(&str, &str)] = &[
         "My rating on share cards",
         "A miña valoración nas imaxes compartidas",
     ),
+    ("Mystery", "Misterio"),
     ("Name", "Nome"),
     ("Name is required", "O nome é obrigatorio"),
     ("Name, email and photo", "Nome, correo e foto"),
@@ -983,6 +998,7 @@ pub static GL: &[(&str, &str)] = &[
     ("New recovery codes", "Novos códigos de recuperación"),
     ("New theme", "Novo tema"),
     ("Newest first", "Máis recentes primeiro"),
+    ("News", "Noticias"),
     ("Next", "Seguinte"),
     ("No account? Register", "Non tes conta? Rexístrate"),
     (
@@ -1281,6 +1297,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Reading now", "Lendo agora"),
     ("Ready to import", "Listo para importar"),
     ("Ready to install", "Listo para instalar"),
+    ("Reality", "Telerrealidade"),
     ("Recent activity", "Actividade recente"),
     ("Recovery codes", "Códigos de recuperación"),
     ("Refresh", "Recargar"),
@@ -1379,6 +1396,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Rewatches recorded", "Revisionados rexistrados"),
     ("Ring around your photo", "Anel arredor da túa foto"),
     ("Rings", "Aneis"),
+    ("Romance", "Romance"),
     ("Sample text on this theme.", "Texto de exemplo neste tema."),
     ("Sat", "sáb"),
     ("Saturday", "sábado"),
@@ -1400,6 +1418,8 @@ pub static GL: &[(&str, &str)] = &[
         "Escanea este código QR coa túa app de autenticación, ou escribe nela a clave, e logo introduce o código de 6 díxitos que amosa.",
     ),
     ("Scanned", "Escaneada"),
+    ("Sci-Fi & Fantasy", "Ciencia ficción e fantasía"),
+    ("Science Fiction", "Ciencia ficción"),
     ("Screen", "Pantalla"),
     ("Search", "Buscar"),
     (
@@ -1476,6 +1496,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Skip", "Omitir"),
     ("Skip this version", "Saltar esta versión"),
     ("Slate ink", "Tinta de lousa"),
+    ("Soap", "Telenovela"),
     ("Social", "Social"),
     ("Solarized dark", "Solarized escuro"),
     ("Solarized light", "Solarized claro"),
@@ -1514,6 +1535,7 @@ pub static GL: &[(&str, &str)] = &[
     ("TODAY", "HOXE"),
     ("TOTAL WATCH TIME", "TEMPO TOTAL DE VISIONADO"),
     ("TV", "TV"),
+    ("TV Movie", "Telefilme"),
     ("TV Show", "Serie"),
     ("TV Show · Episode grades", "Serie · Notas dos episodios"),
     ("TV Show · Season", "Serie · Tempada"),
@@ -1521,6 +1543,7 @@ pub static GL: &[(&str, &str)] = &[
     ("TV channel", "Canle de TV"),
     ("Tablet", "Tableta"),
     ("Taken", "Xa está en uso"),
+    ("Talk", "Entrevistas"),
     (
         "Tap the highlighted logo above to continue",
         "Toca o logotipo destacado de arriba para continuar",
@@ -1838,6 +1861,7 @@ pub static GL: &[(&str, &str)] = &[
         "This will also erase its logged progress and rating — this can't be undone.",
         "Isto tamén eliminará o progreso e a valoración rexistrados — non se pode desfacer.",
     ),
+    ("Thriller", "Suspense"),
     ("Thu", "xov"),
     ("Thursday", "xoves"),
     (
@@ -2028,6 +2052,8 @@ pub static GL: &[(&str, &str)] = &[
         "Agarda {seconds}s para reenviar",
     ),
     ("Want to read", "Quero ler"),
+    ("War", "Guerra"),
+    ("War & Politics", "Guerra e política"),
     (
         "Watch every aired episode of this season before rating it",
         "Mira todos os episodios emitidos desta tempada antes de puntuala",
@@ -2053,6 +2079,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Wednesday", "mércores"),
     ("Weeks out", "Semanas vindeiras"),
     ("Welcome to Renar", "Benvido/a a Renar"),
+    ("Western", "Western"),
     ("What premium includes", "Que inclúe premium"),
     (
         "Where \"Renar\" comes from, and how it's said.",

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.405356
-+ Revised: 	2026/12/26 19:40:37.194842
++ Revised: 	2026/12/27 05:02:08.401465
 */
 
 //! Esperanto. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -128,6 +128,8 @@ pub static EO: &[(&str, &str)] = &[
         "Account scheduled for deletion — you can cancel any time before then",
         "Konto planita por forigo — vi povas nuligi ĝin iam ajn antaŭ tio",
     ),
+    ("Action", "Ago"),
+    ("Action & Adventure", "Ago kaj aventuro"),
     ("Active until {date}", "Aktiva ĝis {date}"),
     ("Activity", "Agado"),
     ("Activity feed", "Aktivaĵa fluo"),
@@ -151,6 +153,7 @@ pub static EO: &[(&str, &str)] = &[
         "Admin panel not configured: grant an account a role with `uv run admin-grant <username> admin`",
         "La administra panelo ne estas agordita: donu rolon al konto per `uv run admin-grant <username> admin`",
     ),
+    ("Adventure", "Aventuro"),
     ("Aired", "Elsendita"),
     ("Airing", "Elsendata"),
     ("Airs on {date}", "Elsendiĝos la {date}"),
@@ -199,6 +202,7 @@ pub static EO: &[(&str, &str)] = &[
         "An older copy of Renar is installed in {folder}.",
         "Malpli nova kopio de Renar estas instalita en {folder}.",
     ),
+    ("Animation", "Animacio"),
     (
         "Another import is still running. Try again when it has finished.",
         "Alia importo ankoraŭ daŭras. Provu denove kiam ĝi finiĝos.",
@@ -369,6 +373,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Colors", "Koloroj"),
     ("Colors & styles", "Koloroj kaj stiloj"),
     ("Combined: {score}", "Kombinita: {score}"),
+    ("Comedy", "Komedio"),
     ("Coming up", "Poste"),
     ("Comment reported", "Komento raportita"),
     ("Comments", "Komentoj"),
@@ -529,6 +534,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Countdown pill", "Retrokalkula kapsuleto"),
     ("Create account", "Krei konton"),
     ("Creator", "Kreinto"),
+    ("Crime", "Krimo"),
     ("Current password", "Nuna pasvorto"),
     (
         "Current password is incorrect",
@@ -602,6 +608,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("Dislike", "Malŝati"),
     ("Dismiss", "Forigi"),
+    ("Documentary", "Dokumenta"),
     ("Download", "Elŝuti"),
     ("Download .json", "Elŝuti .json"),
     (
@@ -614,6 +621,7 @@ pub static EO: &[(&str, &str)] = &[
         "Drag to choose what part is visible",
         "Trenu por elekti la videblan parton",
     ),
+    ("Drama", "Dramo"),
     ("Dropped", "Forlasita"),
     (
         "Each of these codes signs you in once if you lose your authenticator. Keep them somewhere safe: they are shown only now.",
@@ -706,6 +714,8 @@ pub static EO: &[(&str, &str)] = &[
     ("Export failed: {error}", "Eksporto malsukcesis: {error}"),
     ("Export your data", "Eksportu viajn datumojn"),
     ("Extra app themes", "Pliaj etosoj de la aplikaĵo"),
+    ("Family", "Familia"),
+    ("Fantasy", "Fantasto"),
     ("Favorite", "Ŝatata"),
     ("Feb", "feb"),
     ("Feed", "Novaĵoj"),
@@ -761,8 +771,10 @@ pub static EO: &[(&str, &str)] = &[
     ("Guessed", "Supozita"),
     ("Guest cast", "Gastaj aktoroj"),
     ("Hide replies", "Kaŝi respondojn"),
+    ("History", "Historio"),
     ("Home", "Hejmo"),
     ("Home progress style", "Stilo de progreso de Hejmo"),
+    ("Horror", "Hororo"),
     ("Human check", "Kontrolo, ke vi estas homo"),
     (
         "Human verification failed — please try again",
@@ -822,6 +834,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Jan", "jan"),
     ("Jul", "jul"),
     ("Jun", "jun"),
+    ("Kids", "Infana"),
     ("Language", "Lingvo"),
     ("Later", "Poste"),
     (
@@ -918,6 +931,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Move down", "Movi malsupren"),
     ("Move up", "Movi supren"),
     ("Movies matched", "Filmoj trovitaj"),
+    ("Music", "Muziko"),
     ("Must be 6 hex digits", "Devas esti 6 deksesumaj ciferoj"),
     ("My Lists", "Miaj listoj"),
     ("My edition", "Mia eldono"),
@@ -926,6 +940,7 @@ pub static EO: &[(&str, &str)] = &[
         "My rating on share cards",
         "Mia takso sur kunhavigitaj bildoj",
     ),
+    ("Mystery", "Mistero"),
     ("Name", "Nomo"),
     ("Name is required", "Nomo estas deviga"),
     ("Name, email and photo", "Nomo, retpoŝto kaj foto"),
@@ -944,6 +959,7 @@ pub static EO: &[(&str, &str)] = &[
     ("New recovery codes", "Novaj restaŭraj kodoj"),
     ("New theme", "Nova etoso"),
     ("Newest first", "Plej novaj unue"),
+    ("News", "Novaĵoj"),
     ("Next", "Sekva"),
     ("No account? Register", "Ĉu sen konto? Registriĝu"),
     (
@@ -1221,6 +1237,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Reading now", "Nun legante"),
     ("Ready to import", "Preta por importo"),
     ("Ready to install", "Preta por instali"),
+    ("Reality", "Realeca televido"),
     ("Recent activity", "Lastatempa aktiveco"),
     ("Recovery codes", "Restaŭraj kodoj"),
     ("Refresh", "Reŝargi"),
@@ -1322,6 +1339,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Rewatches recorded", "Revidoj registritaj"),
     ("Ring around your photo", "Ringo ĉirkaŭ via foto"),
     ("Rings", "Ringoj"),
+    ("Romance", "Romantika"),
     (
         "Sample text on this theme.",
         "Ekzempla teksto en ĉi tiu etoso.",
@@ -1343,6 +1361,8 @@ pub static EO: &[(&str, &str)] = &[
         "Skanu ĉi tiun QR-kodon per via aŭtentiga aplikaĵo, aŭ tajpu la ŝlosilon en ĝin, poste enigu la 6-ciferan kodon, kiun ĝi montras.",
     ),
     ("Scanned", "Skanita"),
+    ("Sci-Fi & Fantasy", "Sciencfikcio kaj fantasto"),
+    ("Science Fiction", "Sciencfikcio"),
     ("Screen", "Ekrano"),
     ("Search", "Serĉi"),
     (
@@ -1419,6 +1439,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Skip", "Preterpasi"),
     ("Skip this version", "Preterpasi ĉi tiun version"),
     ("Slate ink", "Ardeza inko"),
+    ("Soap", "Sapopero"),
     ("Social", "Socia"),
     ("Solarized dark", "Solarized malhela"),
     ("Solarized light", "Solarized hela"),
@@ -1457,6 +1478,7 @@ pub static EO: &[(&str, &str)] = &[
     ("TODAY", "HODIAŬ"),
     ("TOTAL WATCH TIME", "TUTA SPEKTOTEMPO"),
     ("TV", "Televido"),
+    ("TV Movie", "Televida filmo"),
     ("TV Show", "Televidserio"),
     (
         "TV Show · Episode grades",
@@ -1467,6 +1489,7 @@ pub static EO: &[(&str, &str)] = &[
     ("TV channel", "Televida kanalo"),
     ("Tablet", "Tabuleto"),
     ("Taken", "Jam uzata"),
+    ("Talk", "Intervjuoj"),
     (
         "Tap the highlighted logo above to continue",
         "Tuŝetu la elstarigitan emblemon supre por daŭrigi",
@@ -1787,6 +1810,7 @@ pub static EO: &[(&str, &str)] = &[
         "This will also erase its logged progress and rating — this can't be undone.",
         "Ĉi tio ankaŭ forigos la registritan progreson kaj taksadon — ne eblas malfari.",
     ),
+    ("Thriller", "Suspenso"),
     ("Thu", "ĵaŭ"),
     ("Thursday", "ĵaŭdo"),
     (
@@ -1965,6 +1989,8 @@ pub static EO: &[(&str, &str)] = &[
     ("View badge", "Vidi la insignon"),
     ("Wait {seconds}s to resend", "Atendu {seconds}s por resendi"),
     ("Want to read", "Volas legi"),
+    ("War", "Milito"),
+    ("War & Politics", "Milito kaj politiko"),
     (
         "Watch every aired episode of this season before rating it",
         "Spektu ĉiujn elsenditajn epizodojn de ĉi tiu sezono antaŭ ol taksi ĝin",
@@ -1987,6 +2013,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Wednesday", "merkredo"),
     ("Weeks out", "Pli malproksimaj semajnoj"),
     ("Welcome to Renar", "Bonvenon al Renar"),
+    ("Western", "Vesterno"),
     ("What premium includes", "Kion premio inkluzivas"),
     (
         "Where \"Renar\" comes from, and how it's said.",

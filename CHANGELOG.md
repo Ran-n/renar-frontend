@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- Genres read in the app's language on the pages of films, series and books and in Stats. Those of a book that TMDB doesn't have stay as Open Library wrote them
 - Renar looks for a new version two seconds after every start and every hour while it is open, and again 15 minutes after a check that failed. On Windows it waited a minute and then a day; on Android it only looked at the start
 - Before signing in, the language is a flag alone in the corner, and its row in Profile has an arrow. The flags are sharp drawings with an edge, instead of small pictures
 

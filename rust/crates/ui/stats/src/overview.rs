@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.975819
-+ Revised: 	2026/12/25 02:50:42.975819
++ Revised: 	2026/12/27 05:02:08.214046
 */
 
 //! The tab of statistics: the time spent watching, and the ways into everything else that is counted.
@@ -184,7 +184,7 @@ fn Links(stats: Stats) -> Element {
     let show = stats.most_watched_shows.first();
     let show = show.map_or(words.tr("No shows watched yet"), |show| &show.title);
     let genre = stats.top_genres.first();
-    let genre = genre.map_or(words.tr("No genres yet"), |genre| &genre.genre);
+    let genre = genre.map_or(words.tr("No genres yet"), |genre| words.genre(&genre.genre));
     rsx! {
         LinkRow { symbol: Symbol::OpenBook, accent: Accent::Blue, title: words.tr("Diary"),
             subtitle: words.tr("Everything you watched, day by day"), onclick: move |()| nav.go(Screen::Diary),

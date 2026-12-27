@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/26 19:02:55.671253
++ Revised: 	2026/12/27 05:13:48.444005
 -->
 
 # TODO
@@ -25,7 +25,7 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **24** | **57** |
+| **23** | **57** |
 
 Next item number: 102
 
@@ -45,7 +45,6 @@ Next item number: 102
 - [79. Run the desktop updater's helper on Linux and macOS](#79-run-the-desktop-updaters-helper-on-linux-and-macos)
 - [82. Run the elevated update helper from a folder only administrators can write](#82-run-the-elevated-update-helper-from-a-folder-only-administrators-can-write)
 - [86. Move a copy left at `<name>.old-<time>` back to its own folder](#86-move-a-copy-left-at-nameold-time-back-to-its-own-folder)
-- [87. Show genre names in the reader's language](#87-show-genre-names-in-the-readers-language)
 - [88. Get the APK update past Google Play Protect](#88-get-the-apk-update-past-google-play-protect)
 - [93. Add the premium badge showcase and tier progress, with a premium prompt](#93-add-the-premium-badge-showcase-and-tier-progress-with-a-premium-prompt)
 - [94. Save another user's list, with a saved-lists section](#94-save-another-users-list-with-a-saved-lists-section)
@@ -828,62 +827,6 @@ all-users installs; B is small and honest. No answer: A for per-user installs, B
 ### Done when
 - [ ] The chosen option works in the tests above; ruff, the limits test and the full unit suite pass.
 
-## 87. Show genre names in the reader's language
-
-Area: i18n, with the backend
-
-**Why:** genre names come from the server exactly as TMDB and Open Library wrote them, in English: the backend stores
-TMDB's `genres[].name` as fetched in English (`renar-backend/src/renar_backend/tmdb/tmdb_store.py` `resolve_genres`,
-the TMDB cache is fixed to `language="en"` in `tmdb/tmdb_episodes.py`) and a book's first Open Library subjects
-(`openlibrary/mapping.py` `genres`). The app shows them raw: the Genres row on Stats
-(`views/stats/stats_view.py`, `top_genres[0]["genre"]`), every pill on Stats > Genres (`views/stats/stats_genres_view.py`,
-`tag_pill(f"{g['genre']} · {g['count']}")`), the genre chips on a film or show page (`views/title/title_view.py`,
-`ft.Text(g, size=12)`) and a book's subject pills (`views/title/book_section.py`, `tag_pill(genre)`). A Galician,
-Portuguese, Spanish or Esperanto reader sees "Science Fiction" and "Drama" in English on screens that are otherwise
-translated. No genre name is in `src/renar_frontend/i18n/translations.py`.
-
-**Goal:** film and show genres read in the reader's language everywhere they are shown; book subjects either do too or
-are knowingly left as they come.
-
-### Behaviour
-- A Galician reader sees "Ciencia ficción" for TMDB's "Science Fiction" on a title page, on Stats and on Stats > Genres.
-- A genre the app does not know (TMDB adds one, or a book subject) is shown as it came, never blank.
-- English readers see no change.
-
-### Out of scope
-- Grouping or merging genres; the Stats counts stay per server genre.
-
-### Implementation
-Put the choice to the owner (AskUserQuestion), because it decides which repo owns the words:
-(A) a client table: TMDB's genre list is fixed and short (19 film and 16 show genres, about 27 distinct names), so each
-name becomes a translation key in all four locales and the app says it through `_()`; book subjects stay as they come
-(free-form, thousands of them).
-(B) the backend stores TMDB's genre ids and asks TMDB for the names in the reader's language (`language=gl-ES`,
-`pt-PT`, `es-ES`; TMDB has no Esperanto, so EO would still need a table).
-How to choose: A is client-only and covers EO; B keeps the words with TMDB but needs a backend change and still leaves
-EO. No answer: A.
-1. (A) A new module `src/renar_frontend/media_genres.py` with `genre_text(name, translate)`, which returns
-   `translate(name)` for a known TMDB name and the name unchanged otherwise.
-2. (A) Add the TMDB film and TV genre names (TMDB `/genre/movie/list` and `/genre/tv/list`, English) as keys in the GL,
-   PT, ES and EO dicts of `i18n/translations.py`, then re-record the locale-size snapshot
-   (`UPDATE_SNAPSHOTS=1 uv run --extra desktop pytest -q -p no:cacheprovider tests/test_snapshot.py -k locale_table_sizes`).
-3. (A) Use `genre_text` at the four places named in Why; book subjects go through it too, so a subject that matches a
-   TMDB name ("Fantasy") is translated and the rest pass through.
-
-### Tests
-- `genre_text` translates every TMDB name in all four locales and passes an unknown name through unchanged.
-- Title page, Stats and Stats > Genres show the translated name for a Galician reader (view tests on the built
-  controls).
-- The translations parity test passes (every new key in every locale).
-
-### Docs
-- `docs/design-decisions.md`, i18n section: where genre words come from and why.
-- Changelog: "Genres read in your language on title pages and Stats."
-
-### Done when
-- [ ] The chosen option is written down and built; ruff, the limits test and the full unit suite pass.
-- [ ] A Galician screenshot of a title page and of Stats > Genres shows translated genres in light and dark.
-
 ## 88. Get the APK update past Google Play Protect
 
 **Done on 2026-12-22:** steps 1, 2 and 4: the cause as far as Google's pages go, the permission check and the advance warning (`ready_text` in `views/update_actions.py`, every locale, tests in `test_update_banner.py` and `test_app_update_tile.py`) are written up in `docs/design-decisions.md` § "Google Play Protect can block a verified update". Left: step 3 (**owner** sends the appeal, the text is in that section) and step 5.
@@ -1105,7 +1048,7 @@ can't be avoided, the app says ahead of time what the user will see.
 - Stats overview (`views/stats/stats_view.py`, `stats_view()`): a card above the first `nav_link_row` titled "Your {year} Wrapped". Its subtitle is "Preview: January to November" in December and "Full year" from 1 January. Hidden before the first Wrapped exists.
 - The year is the viewer's local year (the device clock, `api.client_utc_offset()`). On web the clock is the server's until backlog B68 (browser offset) is done, so a web visitor may see the year on the server's clock; this is stated in the release notes.
 - Data: `GET /wrapped/{year}` (renar-backend TODO 101), on `page.run_thread`, with `loading_row(page)` while it loads and `failure_with_retry` on failure.
-- Cards, in order: (1) year and total minutes watched; (2) episodes, films and books; (3) busiest month; (4) busiest weekday and hour; (5) top five shows and films by minutes; (6) top genres (names as the server sends them; translation is TODO 87); (7) top actors by minutes of their titles; (8) longest binge and longest streak of days; (9) first and last watch of the year; (10) platforms as percentages and screens (phone, TV, cinema); (11) ratings: the average, the highest-rated new show, and against the community's; (12) new, finished and dropped shows; (13) badges earned in the year; (14) rank as "Top {p}%" only, no names.
+- Cards, in order: (1) year and total minutes watched; (2) episodes, films and books; (3) busiest month; (4) busiest weekday and hour; (5) top five shows and films by minutes; (6) top genres (in the reader's language, `Words::genre`); (7) top actors by minutes of their titles; (8) longest binge and longest streak of days; (9) first and last watch of the year; (10) platforms as percentages and screens (phone, TV, cinema); (11) ratings: the average, the highest-rated new show, and against the community's; (12) new, finished and dropped shows; (13) badges earned in the year; (14) rank as "Top {p}%" only, no names.
 - A year with nothing watched shows one card: "Nothing watched in {year} yet".
 - Swipe: a horizontal drag (`ft.GestureDetector` `on_horizontal_drag_end`) moves forward or back, using the same velocity threshold as `on_swipe_end` in `views/title/episode_nav.py`. A tap in the right or left third moves forward or back (mouse and web). The first card has no back, the last no forward. A dot row shows position, "{n} of {total}".
 - Full screen: route `/wrapped`, a back button (`back_button` in `views/ui.py`), and the safe area kept clear of the system bars.
@@ -1114,7 +1057,7 @@ can't be avoided, the app says ahead of time what the user will see.
 - Light and dark: the full-screen view follows the app's look; the share image uses its own colours (item 97 adds the choice; this item ships the default).
 
 ### Out of scope
-- Card themes and past years (item 97); translated genre names (TODO 87).
+- Card themes and past years (item 97).
 
 ### Implementation
 1. `src/renar_frontend/api_client.py`: `wrapped(year)` (GET `/wrapped/{year}`). Add it to the snapshot.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 00:27:49.137090
-+ Revised: 	2026/12/26 19:40:37.312515
++ Revised: 	2026/12/27 05:02:08.862611
 */
 
 //! Brazilian Portuguese. Written by `scripts/texts.py`: change `scripts/brazilian.json` and run it again.
@@ -131,6 +131,8 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Account scheduled for deletion — you can cancel any time before then",
         "A exclusão da conta está agendada. Você pode cancelá-la a qualquer momento até lá",
     ),
+    ("Action", "Ação"),
+    ("Action & Adventure", "Ação e aventura"),
     ("Active until {date}", "Ativo até {date}"),
     ("Activity", "Atividade"),
     ("Activity feed", "Feed de atividades"),
@@ -154,6 +156,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Admin panel not configured: grant an account a role with `uv run admin-grant <username> admin`",
         "O painel de administração não está configurado: atribua uma função a uma conta com `uv run admin-grant <username> admin`",
     ),
+    ("Adventure", "Aventura"),
     ("Aired", "Exibida"),
     ("Airing", "Em exibição"),
     ("Airs on {date}", "Estreia em {date}"),
@@ -205,6 +208,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "An older copy of Renar is installed in {folder}.",
         "Há uma cópia mais antiga do Renar instalada em {folder}.",
     ),
+    ("Animation", "Animação"),
     (
         "Another import is still running. Try again when it has finished.",
         "Outra importação ainda está em andamento. Tente novamente quando ela terminar.",
@@ -378,6 +382,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Colors", "Cores"),
     ("Colors & styles", "Cores e estilos"),
     ("Combined: {score}", "Combinada: {score}"),
+    ("Comedy", "Comédia"),
     ("Coming up", "Mais adiante"),
     ("Comment reported", "Comentário denunciado"),
     ("Comments", "Comentários"),
@@ -595,6 +600,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Countdown pill", "Etiqueta da contagem regressiva"),
     ("Create account", "Criar conta"),
     ("Creator", "Criador"),
+    ("Crime", "Crime"),
     ("Current password", "Senha atual"),
     (
         "Current password is incorrect",
@@ -674,6 +680,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ),
     ("Dislike", "Não curtir"),
     ("Dismiss", "Dispensar"),
+    ("Documentary", "Documentário"),
     ("Download", "Baixar"),
     ("Download .json", "Baixar .json"),
     (
@@ -686,6 +693,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Drag to choose what part is visible",
         "Arraste para escolher a parte visível",
     ),
+    ("Drama", "Drama"),
     ("Dropped", "Abandonado"),
     (
         "Each of these codes signs you in once if you lose your authenticator. Keep them somewhere safe: they are shown only now.",
@@ -778,6 +786,8 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Export failed: {error}", "A exportação falhou: {error}"),
     ("Export your data", "Exportar seus dados"),
     ("Extra app themes", "Temas extras do app"),
+    ("Family", "Família"),
+    ("Fantasy", "Fantasia"),
     ("Favorite", "Favorito"),
     ("Feb", "fev"),
     ("Feed", "Feed"),
@@ -830,8 +840,10 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Guessed", "Adivinhada"),
     ("Guest cast", "Elenco convidado"),
     ("Hide replies", "Ocultar respostas"),
+    ("History", "História"),
     ("Home", "Início"),
     ("Home progress style", "Estilo de progresso no Início"),
+    ("Horror", "Terror"),
     ("Human check", "Verificação de que você é humano"),
     (
         "Human verification failed — please try again",
@@ -891,6 +903,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Jan", "jan"),
     ("Jul", "jul"),
     ("Jun", "jun"),
+    ("Kids", "Infantil"),
     ("Language", "Idioma"),
     ("Later", "Mais tarde"),
     (
@@ -987,6 +1000,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Move down", "Mover para baixo"),
     ("Move up", "Mover para cima"),
     ("Movies matched", "Filmes encontrados"),
+    ("Music", "Música"),
     ("Must be 6 hex digits", "Deve ter 6 dígitos hexadecimais"),
     ("My Lists", "Minhas listas"),
     ("My edition", "Minha edição"),
@@ -995,6 +1009,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "My rating on share cards",
         "Minha avaliação nas imagens compartilhadas",
     ),
+    ("Mystery", "Mistério"),
     ("Name", "Nome"),
     ("Name is required", "O nome é obrigatório"),
     ("Name, email and photo", "Nome, e-mail e foto"),
@@ -1013,6 +1028,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("New recovery codes", "Novos códigos de recuperação"),
     ("New theme", "Novo tema"),
     ("Newest first", "Mais recentes primeiro"),
+    ("News", "Notícias"),
     ("Next", "Próximo"),
     ("No account? Register", "Não tem conta? Cadastre-se"),
     (
@@ -1305,6 +1321,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Reading now", "Lendo agora"),
     ("Ready to import", "Pronto para importar"),
     ("Ready to install", "Pronto para instalar"),
+    ("Reality", "Reality show"),
     ("Recent activity", "Atividade recente"),
     ("Recovery codes", "Códigos de recuperação"),
     ("Refresh", "Atualizar"),
@@ -1406,6 +1423,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Rewatches recorded", "Repetições registradas"),
     ("Ring around your photo", "Anel em volta da sua foto"),
     ("Rings", "Anéis"),
+    ("Romance", "Romance"),
     ("Sample text on this theme.", "Texto de exemplo neste tema."),
     ("Sat", "sáb"),
     ("Saturday", "sábado"),
@@ -1427,6 +1445,8 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Leia este QR code com seu app de autenticação, ou digite a chave nele, e depois informe o código de 6 dígitos que ele mostrar.",
     ),
     ("Scanned", "Escaneada"),
+    ("Sci-Fi & Fantasy", "Ficção científica e fantasia"),
+    ("Science Fiction", "Ficção científica"),
     ("Screen", "Tela"),
     ("Search", "Pesquisar"),
     (
@@ -1506,6 +1526,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Skip", "Pular"),
     ("Skip this version", "Ignorar esta versão"),
     ("Slate ink", "Tinta de ardósia"),
+    ("Soap", "Novela"),
     ("Social", "Social"),
     ("Solarized dark", "Solarized escuro"),
     ("Solarized light", "Solarized claro"),
@@ -1544,6 +1565,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("TODAY", "HOJE"),
     ("TOTAL WATCH TIME", "TEMPO TOTAL ASSISTIDO"),
     ("TV", "TV"),
+    ("TV Movie", "Filme para TV"),
     ("TV Show", "Série"),
     ("TV Show · Episode grades", "Série · Notas dos episódios"),
     ("TV Show · Season", "Série · Temporada"),
@@ -1551,6 +1573,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("TV channel", "Canal de TV"),
     ("Tablet", "Tablet"),
     ("Taken", "Já está em uso"),
+    ("Talk", "Programa de entrevistas"),
     (
         "Tap the highlighted logo above to continue",
         "Toque no logotipo destacado acima para continuar",
@@ -1868,6 +1891,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "This will also erase its logged progress and rating — this can't be undone.",
         "Isso também apaga o progresso e a avaliação registrados e não pode ser desfeito.",
     ),
+    ("Thriller", "Suspense"),
     ("Thu", "qui"),
     ("Thursday", "quinta-feira"),
     (
@@ -2061,6 +2085,8 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Aguarde {seconds}s para reenviar",
     ),
     ("Want to read", "Quero ler"),
+    ("War", "Guerra"),
+    ("War & Politics", "Guerra e política"),
     (
         "Watch every aired episode of this season before rating it",
         "Assista a todos os episódios já exibidos desta temporada antes de avaliá-la",
@@ -2086,6 +2112,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Wednesday", "quarta-feira"),
     ("Weeks out", "Daqui a semanas"),
     ("Welcome to Renar", "Boas-vindas ao Renar"),
+    ("Western", "Faroeste"),
     ("What premium includes", "O que o Premium inclui"),
     (
         "Where \"Renar\" comes from, and how it's said.",

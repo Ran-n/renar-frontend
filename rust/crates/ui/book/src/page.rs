@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.443392
-+ Revised: 	2026/12/25 10:20:09.202686
++ Revised: 	2026/12/27 05:02:07.985549
 */
 
 //! The page itself, from the cover down to the discussions.
@@ -76,6 +76,7 @@ fn Cover(book: Book) -> Element {
 /// What it is about and its genres.
 #[component]
 fn About(book: Book) -> Element {
+    let words = use_words();
     let details = book.details.read();
     let Some(details) = details.as_ref() else {
         return rsx! {};
@@ -88,7 +89,7 @@ fn About(book: Book) -> Element {
         if !details.genres.is_empty() {
             div { class: "book-genres",
                 for genre in details.genres.iter().take(GENRES) {
-                    span { key: "{genre}", {genre.clone()} }
+                    span { key: "{genre}", {words.genre(genre)} }
                 }
             }
         }

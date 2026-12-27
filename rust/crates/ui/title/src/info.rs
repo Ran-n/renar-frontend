@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.548186
-+ Revised: 	2026/12/25 15:42:57.613313
++ Revised: 	2026/12/27 05:02:08.276019
 */
 
 //! What a title is: when it comes out, its genres and facts, and what it tells.
@@ -40,7 +40,7 @@ pub fn Facts() -> Element {
         if !genres.is_empty() {
             div { class: "genres sideways", onpointerdown: move |event| event.stop_propagation(),
                 for genre in genres {
-                    span { key: "{genre}", {genre.clone()} }
+                    span { key: "{genre}", {words.genre(&genre)} }
                 }
             }
         }

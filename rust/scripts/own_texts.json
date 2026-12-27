@@ -54,5 +54,194 @@
     "pt-BR": "{n} por exibir",
     "es": "{n} por emitir",
     "eo": "{n} elsendotaj"
+  },
+  "Action": {
+    "gl": "Acción",
+    "pt": "Ação",
+    "pt-BR": "Ação",
+    "es": "Acción",
+    "eo": "Ago"
+  },
+  "Action & Adventure": {
+    "gl": "Acción e aventuras",
+    "pt": "Ação e aventura",
+    "pt-BR": "Ação e aventura",
+    "es": "Acción y aventuras",
+    "eo": "Ago kaj aventuro"
+  },
+  "Adventure": {
+    "gl": "Aventuras",
+    "pt": "Aventura",
+    "pt-BR": "Aventura",
+    "es": "Aventuras",
+    "eo": "Aventuro"
+  },
+  "Animation": {
+    "gl": "Animación",
+    "pt": "Animação",
+    "pt-BR": "Animação",
+    "es": "Animación",
+    "eo": "Animacio"
+  },
+  "Comedy": {
+    "gl": "Comedia",
+    "pt": "Comédia",
+    "pt-BR": "Comédia",
+    "es": "Comedia",
+    "eo": "Komedio"
+  },
+  "Crime": {
+    "gl": "Crime",
+    "pt": "Crime",
+    "pt-BR": "Crime",
+    "es": "Crimen",
+    "eo": "Krimo"
+  },
+  "Documentary": {
+    "gl": "Documental",
+    "pt": "Documentário",
+    "pt-BR": "Documentário",
+    "es": "Documental",
+    "eo": "Dokumenta"
+  },
+  "Drama": {
+    "gl": "Drama",
+    "pt": "Drama",
+    "pt-BR": "Drama",
+    "es": "Drama",
+    "eo": "Dramo"
+  },
+  "Family": {
+    "gl": "Familiar",
+    "pt": "Família",
+    "pt-BR": "Família",
+    "es": "Familiar",
+    "eo": "Familia"
+  },
+  "Fantasy": {
+    "gl": "Fantasía",
+    "pt": "Fantasia",
+    "pt-BR": "Fantasia",
+    "es": "Fantasía",
+    "eo": "Fantasto"
+  },
+  "History": {
+    "gl": "Historia",
+    "pt": "História",
+    "pt-BR": "História",
+    "es": "Historia",
+    "eo": "Historio"
+  },
+  "Horror": {
+    "gl": "Terror",
+    "pt": "Terror",
+    "pt-BR": "Terror",
+    "es": "Terror",
+    "eo": "Hororo"
+  },
+  "Kids": {
+    "gl": "Infantil",
+    "pt": "Infantil",
+    "pt-BR": "Infantil",
+    "es": "Infantil",
+    "eo": "Infana"
+  },
+  "Music": {
+    "gl": "Música",
+    "pt": "Música",
+    "pt-BR": "Música",
+    "es": "Música",
+    "eo": "Muziko"
+  },
+  "Mystery": {
+    "gl": "Misterio",
+    "pt": "Mistério",
+    "pt-BR": "Mistério",
+    "es": "Misterio",
+    "eo": "Mistero"
+  },
+  "News": {
+    "gl": "Noticias",
+    "pt": "Notícias",
+    "pt-BR": "Notícias",
+    "es": "Noticias",
+    "eo": "Novaĵoj"
+  },
+  "Reality": {
+    "gl": "Telerrealidade",
+    "pt": "Reality show",
+    "pt-BR": "Reality show",
+    "es": "Telerrealidad",
+    "eo": "Realeca televido"
+  },
+  "Romance": {
+    "gl": "Romance",
+    "pt": "Romance",
+    "pt-BR": "Romance",
+    "es": "Romance",
+    "eo": "Romantika"
+  },
+  "Sci-Fi & Fantasy": {
+    "gl": "Ciencia ficción e fantasía",
+    "pt": "Ficção científica e fantasia",
+    "pt-BR": "Ficção científica e fantasia",
+    "es": "Ciencia ficción y fantasía",
+    "eo": "Sciencfikcio kaj fantasto"
+  },
+  "Science Fiction": {
+    "gl": "Ciencia ficción",
+    "pt": "Ficção científica",
+    "pt-BR": "Ficção científica",
+    "es": "Ciencia ficción",
+    "eo": "Sciencfikcio"
+  },
+  "Soap": {
+    "gl": "Telenovela",
+    "pt": "Telenovela",
+    "pt-BR": "Novela",
+    "es": "Telenovela",
+    "eo": "Sapopero"
+  },
+  "TV Movie": {
+    "gl": "Telefilme",
+    "pt": "Telefilme",
+    "pt-BR": "Filme para TV",
+    "es": "Telefilme",
+    "eo": "Televida filmo"
+  },
+  "Talk": {
+    "gl": "Entrevistas",
+    "pt": "Programa de entrevistas",
+    "pt-BR": "Programa de entrevistas",
+    "es": "Entrevistas",
+    "eo": "Intervjuoj"
+  },
+  "Thriller": {
+    "gl": "Suspense",
+    "pt": "Thriller",
+    "pt-BR": "Suspense",
+    "es": "Suspense",
+    "eo": "Suspenso"
+  },
+  "War": {
+    "gl": "Guerra",
+    "pt": "Guerra",
+    "pt-BR": "Guerra",
+    "es": "Guerra",
+    "eo": "Milito"
+  },
+  "War & Politics": {
+    "gl": "Guerra e política",
+    "pt": "Guerra e política",
+    "pt-BR": "Guerra e política",
+    "es": "Guerra y política",
+    "eo": "Milito kaj politiko"
+  },
+  "Western": {
+    "gl": "Western",
+    "pt": "Western",
+    "pt-BR": "Faroeste",
+    "es": "Western",
+    "eo": "Vesterno"
   }
 }

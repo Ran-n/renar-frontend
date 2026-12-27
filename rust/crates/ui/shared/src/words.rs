@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:42:17.493369
-+ Revised: 	2026/12/24 23:42:17.493369
++ Revised: 	2026/12/27 05:02:08.034705
 */
 
 //! The language the screens speak.
@@ -37,6 +37,12 @@ impl Words {
     #[must_use]
     pub fn tr(self, english: &'static str) -> &'static str {
         self.lang().tr(english)
+    }
+
+    /// The genre `name`, as the server sent it, in the language in use.
+    #[must_use]
+    pub fn genre(self, name: &str) -> &str {
+        self.lang().genre(name)
     }
 
     /// What the reader is shown for `error`.

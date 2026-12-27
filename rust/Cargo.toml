@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:10.234474
-#+ Revised: 	2026/12/26 23:50:08.647200
+#+ Revised: 	2026/12/27 02:11:24.952510
 # ------------------------------------------------------------------------------
 
 # Renar's app in Rust, being ported from the Flet one in src/ (BACKLOG B69).
@@ -10,7 +10,7 @@ resolver = "3"
 members = ["crates/*/*"]
 
 [workspace.package]
-version = "0.31.0"
+version = "0.31.1"
 edition = "2024"
 rust-version = "1.95"
 authors = ["Ran#"]

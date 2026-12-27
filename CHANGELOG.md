@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/27 02:03:26.872357
++ Revised: 	2026/12/27 02:11:24.924203
 -->
 
 # Changelog
@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.31.1] - 2026-12-27
 
 ### Fixed
 - Explore shows films and series as soon as they are there, and adds the books below when they come. It showed nothing until the list of books arrived, which could take 8 seconds

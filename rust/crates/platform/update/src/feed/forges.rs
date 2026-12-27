@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.483091
-+ Revised: 	2026/12/25 14:19:27.483091
++ Revised: 	2026/12/27 23:00:18.340848
 */
 
 //! A computer's feed: GitHub and GitLab, both asked at once, the newer answer taken, and the release proven (its
@@ -21,6 +21,12 @@ use crate::signature::hashes::parse_b3;
 use crate::signature::minisign::{Statement, check_statement};
 use crate::target::{VERSION, setup_name};
 use crate::version::{is_newer, parts};
+
+/// What the releases asked about came to, and whether something of them couldn't be read.
+struct Found {
+    checked: Checked,
+    unread: bool,
+}
 
 /// GitHub's newest release of the project.
 pub const GITHUB: &str = "https://api.github.com/repos/Ran-n/renar-frontend/releases/latest";
@@ -110,39 +116,67 @@ fn answered(asked: [(&str, Result<ForgeRelease, String>); 2]) -> Vec<ForgeReleas
     releases
 }
 
-/// What the forges say to a copy at `current`: `None` when neither could be read.
-pub async fn check(client: &Client, current: &str, keys: &[PublicKey]) -> Option<Checked> {
+/// What the forges say to a copy at `current` that already offers the version `known`: `None` when the check failed,
+/// also when only a part of it did and that part may be what would have named `known` or a newer one.
+pub async fn check(
+    client: &Client,
+    current: &str,
+    known: Option<&str>,
+    keys: &[PublicKey],
+) -> Option<Checked> {
     let asked = join(
         release(client, GITHUB, parse_github),
         release(client, GITLAB, parse_gitlab),
     )
     .await;
     let releases = answered([("GitHub", asked.0), ("GitLab", asked.1)]);
-    if releases.is_empty() {
+    let unasked = 2 - releases.len();
+    if unasked == 2 {
         return None;
     }
-    let mut newer = offered(releases, current);
-    let Some(newest) = newer.first().map(|release| release.version.clone()) else {
-        return Some(Checked::default());
+    let mut found = first_proven(client, offered(releases, current), keys).await;
+    found.unread |= unasked > 0;
+    settled(found, known)
+}
+
+/// The first of `newer` whose proof holds; without one, the first reason why not.
+async fn first_proven(client: &Client, newer: Vec<ForgeRelease>, keys: &[PublicKey]) -> Found {
+    let mut checked = Checked {
+        newest: newer.first().map(|release| release.version.clone()),
+        ..Checked::default()
     };
-    let mut first_notice = None;
-    for release in newer.drain(..) {
+    let mut unread = false;
+    for release in newer {
         match prove(client, &release, keys).await {
             Ok(offer) => {
-                return Some(Checked {
-                    offer: Some(offer),
-                    notice: None,
-                    newest: Some(newest),
-                });
+                checked.offer = Some(offer);
+                checked.notice = None;
+                break;
             }
-            Err(notice) => first_notice = first_notice.or(Some(notice)),
+            Err(notice) => {
+                unread |= notice == Notice::CheckFailed;
+                checked.notice = checked.notice.or(Some(notice));
+            }
         }
     }
-    Some(Checked {
-        offer: None,
-        notice: first_notice,
-        newest: Some(newest),
-    })
+    Found { checked, unread }
+}
+
+/// What was found, or `None` when what couldn't be read decides: a release whose proof didn't come, with none to offer
+/// in its place, or anything unread while the version `known` is on offer and nothing as new was found.
+fn settled(found: Found, known: Option<&str>) -> Option<Checked> {
+    let Found { checked, unread } = found;
+    if !unread {
+        return Some(checked);
+    }
+    let offer = checked.offer.as_ref().map(|offer| offer.version.as_str());
+    let settles = match (known, offer) {
+        (Some(known), Some(offer)) => !is_newer(known, offer),
+        (Some(_), None) => false,
+        (None, Some(_)) => true,
+        (None, None) => checked.newest.is_none(),
+    };
+    settles.then_some(checked)
 }
 
 /// The releases a copy at `current` may take, newest first; on a tie the earlier forge's comes first. A release

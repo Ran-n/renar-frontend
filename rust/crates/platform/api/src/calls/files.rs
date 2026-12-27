@@ -1,12 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.342009
-+ Revised: 	2026/12/25 14:19:33.587192
++ Revised: 	2026/12/27 23:00:17.165402
 */
 
 //! What comes in and out as a file: imports, the reader's data, and the app's own updates.
-
-use std::time::Duration;
 
 use percent_encoding::percent_decode_str;
 use renar_model_api::{AppRelease, ExportStatus, ImportSource, ImportStatus};
@@ -14,11 +12,8 @@ use reqwest::Method;
 use reqwest::header::RANGE;
 use reqwest::multipart::{Form, Part};
 
-use crate::call::found;
+use crate::call::{FILE, found};
 use crate::{Api, ApiError};
-
-/// The longest a release's file may take to arrive, in place of the few seconds every other answer gets.
-const RELEASE_FILE: Duration = Duration::from_mins(30);
 
 /// What an export without a readable name is saved as.
 const EXPORT: &str = "renar-export.7z";
@@ -70,7 +65,7 @@ impl Api {
 
     /// The copy.
     pub async fn download_export(&self) -> Result<Download, ApiError> {
-        let answer = self.get("/export/data/download").raw().await?;
+        let answer = self.get("/export/data/download").file().raw().await?;
         let name = answer
             .header("content-disposition")
             .and_then(attachment_name);
@@ -114,7 +109,7 @@ impl Api {
         address: &str,
         from: u64,
     ) -> reqwest::Result<reqwest::Response> {
-        let mut request = self.http().get(address).timeout(RELEASE_FILE);
+        let mut request = self.http().get(address).timeout(FILE);
         if from > 0 {
             request = request.header(RANGE, format!("bytes={from}-"));
         }

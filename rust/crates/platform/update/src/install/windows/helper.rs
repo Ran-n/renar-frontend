@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.854091
-+ Revised: 	2026/12/25 14:19:27.854091
++ Revised: 	2026/12/27 23:00:18.580159
 */
 
 //! The administrator's half of an update for all users: the app runs its own program again, with administrator rights,
@@ -10,8 +10,8 @@
 //! It trusts nothing it is given. The program must be the copy installed for all users. The setup's name must be this
 //! system's for a version newer than the running one, and the signature beside it (`<setup>.minisig`) must be by a
 //! built-in release key and state that name, that version and the hash of the bytes read. The setup is read once: only
-//! the checked bytes are written, beside the program, where nobody but an administrator can change them, and run from
-//! there. Nothing is written to or deleted from the downloads folder, which any program of the user's can turn into a
+//! the checked bytes are written, beside the program, where nobody but an administrator can change them (outside Program
+//! Files the setup sees to that: `KeepToAdministrators` in packaging/windows/update.iss), and run from there. Nothing is written to or deleted from the downloads folder, which any program of the user's can turn into a
 //! link.
 
 use std::ffi::OsString;

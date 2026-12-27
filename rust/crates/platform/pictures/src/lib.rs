@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:42:17.369653
-+ Revised: 	2026/12/24 23:42:17.369653
++ Revised: 	2026/12/27 23:00:17.550849
 */
 
 //! The pictures the app has shown, kept on the device: a poster is fetched once, and is there at the next start and
@@ -9,7 +9,8 @@
 //!
 //! The page's requests must be answered at once: Android's web view waits for one answer before it asks for the next,
 //! and the reader's taps go the same way. So a picture that isn't kept is answered with "not yet" ([`Pictures::kept`]),
-//! fetched beside the others ([`Pictures::fetch`]), and asked for again.
+//! fetched beside the others ([`Pictures::fetch`]), and asked for again. One that couldn't be had is remembered until it
+//! is worth another try ([`Pictures::take_failed`]).
 
 mod folder;
 
@@ -45,6 +46,8 @@ struct Inner {
 struct Waiting {
     /// Being fetched now.
     fetching: HashSet<String>,
+    /// They couldn't be had, and another time they may.
+    failed: HashSet<String>,
     /// Fetched, but the device has no room: handed out once from here.
     unsaved: HashMap<String, Picture>,
 }
@@ -100,17 +103,35 @@ impl Pictures {
         if let Some(picture) = picture {
             self.keep(path, picture);
         }
-        self.waiting().fetching.remove(path);
+        let mut waiting = self.waiting();
+        waiting.fetching.remove(path);
+        if came {
+            waiting.failed.remove(path);
+        }
         came
+    }
+
+    /// The paths of the pictures that couldn't be had since the last call, for the page to ask for those it still shows.
+    /// One the server said it doesn't have isn't among them.
+    #[must_use]
+    pub fn take_failed(&self) -> Vec<String> {
+        self.waiting().failed.drain().collect()
     }
 
     async fn load(&self, path: &str) -> Option<Picture> {
         let _turn = self.0.turns.acquire().await.ok()?;
-        let picture = Picture::new(self.0.api.load_picture(path).await.ok()?);
-        if picture.is_none() {
-            tracing::warn!("something else came in place of a picture"); // a Wi-Fi's sign-in page
+        match self.0.api.load_picture(path).await {
+            Ok(bytes) => {
+                if let Some(picture) = Picture::new(bytes) {
+                    return Some(picture);
+                }
+                tracing::warn!("something else came in place of a picture"); // a Wi-Fi's sign-in page
+            }
+            Err(error) if error.is_missing() => return None,
+            Err(_) => {} // logged already
         }
-        picture
+        self.waiting().failed.insert(path.to_owned());
+        None
     }
 
     fn keep(&self, path: &str, picture: Picture) {
@@ -232,6 +253,32 @@ mod tests {
             assert!(!pictures.fetch(POSTER).await);
             assert_eq!(pictures.kept(POSTER), None);
         }
+    }
+
+    #[tokio::test]
+    async fn what_could_not_be_had_is_asked_for_again_unless_the_server_has_none() {
+        for (status, again) in [(500, true), (404, false)] {
+            let server = answering(ResponseTemplate::new(status), 1).await;
+            let pictures = Pictures::new(Api::at(&server.uri(), None), None);
+            assert!(!pictures.fetch(POSTER).await);
+            let failed = pictures.take_failed();
+            assert_eq!(failed == [POSTER], again, "{status}");
+            assert!(pictures.take_failed().is_empty(), "each failure once");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_picture_that_came_later_is_no_failure() {
+        let server = answering(ResponseTemplate::new(500), 1).await;
+        let pictures = Pictures::new(Api::at(&server.uri(), None), None);
+        assert!(!pictures.fetch(POSTER).await);
+        server.reset().await;
+        Mock::given(path("/images/titles/7/poster"))
+            .respond_with(jpeg())
+            .mount(&server)
+            .await;
+        assert!(pictures.fetch(POSTER).await);
+        assert!(pictures.take_failed().is_empty());
     }
 
     #[tokio::test]

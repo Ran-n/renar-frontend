@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:26.934217
-+ Revised: 	2026/12/25 14:19:26.934217
++ Revised: 	2026/12/27 23:00:18.023660
 */
 
 //! The updater's files: the verified download, its unfinished `.part`, and the clearing of older ones.
@@ -60,13 +60,14 @@ impl Updater {
     }
 
     /// Deletes every file in the downloads folder but the offered release's own (the file, its unfinished `.part`, and
-    /// what installing it puts beside it) and the note of a started setup, so old downloads don't pile up. Nothing happens until a check was answered: offline, no release is known, and the
-    /// verified file waiting to be installed would go too.
+    /// what installing it puts beside it) and the note of a started setup, so old downloads don't pile up. Nothing
+    /// happens until a check was answered: offline, no release is known, and the verified file waiting to be installed
+    /// would go too. Nor while a file is handed to the installer, which reads it.
     pub fn cleanup(&self) {
         // the list and the deletions happen under the lock, which a starting download takes too: its `.part` can
         // never be listed here and deleted
         let held = self.held();
-        if !held.checked_ok {
+        if !held.checked_ok || self.is_handing() {
             return;
         }
         let offered = held.snapshot.offer.iter().flat_map(names_in_use);

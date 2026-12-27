@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/27 23:46:59.886977
++ Revised: 	2026/12/28 00:02:08.976588
 -->
 
 # Changelog
@@ -83,6 +83,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The streak's calendar counted on the right day what was watched after the clocks changed that month
 - Pressing "Share" twice on a comment or a review shared it once
 - In Galician, "reconto", "carteis", "cartel" and "sobrescribe" are written as they should, two questions lost their Spanish opening mark, and the reminder's close button says "Pechar"
+- A copy of one's data, an import and any slow answer arrive on a slow connection: only one that goes silent is given up. The whole answer had 15 seconds, and the copy of one's data was fetched three times before it failed
+- A check for updates that only half succeeded keeps the update that is ready. It dropped the offer and deleted the download, and could delete it while the administrator step was reading it
+- "Update and restart", and closing the window, wait for what is still being saved, a watch just marked or a setting, and the banner says so. They ended the app in the middle of it
+- A crash is written to the log, with where it happened and nothing of the reader's
+- On a Windows without Microsoft Edge WebView2 the installer and the app say that it is missing and offer Microsoft's page. The app closed without a word
+- A picture that couldn't be loaded is asked for again when the connection or the reader comes back, instead of staying an icon
+- When the server closes the line of its news right after opening it, the app asks less and less often, and not at the same moment as everybody else's
+- Opening Renar while it is open as administrator brings the open one forward, instead of opening a second one beside it
+- The installer for all users lets only administrators write in Renar's folder when it is outside Program Files. In such a folder anybody on the computer could have changed the program, or the update that runs with administrator rights
+- Closing the update's notice while signed out hides it until the next start, not for good: without the profile there was no other way to update
+- Settings of the older app that can't be read for a moment are taken over at a later start. They were deleted unread on Android
+- Damaged settings are kept once as `settings.damaged.json` before new ones take their place
+- A server's address typed as `HTTPS://` keeps the app to https like any other
+- On Android the app's settings, home-made themes included, no longer go to Google's backup
 
 ## [0.31.1] - 2026-12-27
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:15.482631
-+ Revised: 	2026/12/25 13:52:15.482631
++ Revised: 	2026/12/27 23:00:17.756429
 */
 
 //! What the Flet app left on Windows: its settings, a JSON file in `%APPDATA%\Breren\Renar`, and its saved session
@@ -9,8 +9,7 @@
 //! can still open, and it must find them.
 
 use std::collections::BTreeMap;
-use std::fs;
-use std::io::ErrorKind;
+use std::io;
 use std::path::PathBuf;
 
 use serde_json::Value;
@@ -18,6 +17,7 @@ use serde_json::Value;
 #[cfg(windows)]
 use super::secrets::{keep_in_the_vault, token};
 use super::{OURS, PREFIX};
+use crate::store::contents;
 
 /// Its settings, in the folder Flutter names after the program's company and product.
 const SETTINGS: &str = "shared_preferences.json";
@@ -40,19 +40,17 @@ impl Old {
         })
     }
 
-    /// Its settings, or `None` when it was never here.
-    pub fn settings(&self) -> Option<BTreeMap<String, Value>> {
-        let text = match fs::read_to_string(self.folder.join(SETTINGS)) {
-            Ok(text) => text,
-            Err(error) if error.kind() == ErrorKind::NotFound => return None,
-            Err(error) => {
-                tracing::error!(%error, "the old app's settings can't be read");
-                return None;
-            }
-        };
-        let values = entries(&text)?;
-        tracing::info!(count = values.len(), "took over the old app's settings");
-        Some(values)
+    /// Its settings, or `None` when it was never here or they aren't JSON.
+    ///
+    /// # Errors
+    /// When they are there and the system doesn't give them.
+    pub fn settings(&self) -> io::Result<Option<BTreeMap<String, Value>>> {
+        let text = contents(&self.folder.join(SETTINGS))?;
+        let values = text.and_then(|text| entries(&text));
+        if let Some(values) = &values {
+            tracing::info!(count = values.len(), "took over the old app's settings");
+        }
+        Ok(values)
     }
 
     /// Its saved session, kept for this app. Without one, or when it can't be read or kept (logged), the reader
@@ -93,8 +91,8 @@ fn keep_in_the_vault(_token: &str) -> Result<(), String> {
 }
 
 /// The app's keys in Flutter's own file: one JSON object, each key behind `flutter.`, each value as it was saved.
-fn entries(text: &str) -> Option<BTreeMap<String, Value>> {
-    let all: BTreeMap<String, Value> = serde_json::from_str(text)
+fn entries(text: &[u8]) -> Option<BTreeMap<String, Value>> {
+    let all: BTreeMap<String, Value> = serde_json::from_slice(text)
         .inspect_err(|error| tracing::error!(%error, "the old app's settings aren't JSON"))
         .ok()?;
     let ours = all.into_iter().filter_map(|(key, value)| {

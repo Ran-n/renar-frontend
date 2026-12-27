@@ -1,15 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.786595
-+ Revised: 	2026/12/25 14:19:33.965764
++ Revised: 	2026/12/27 23:00:17.330360
 */
 
 //! The server's news: one open stream a session, which names what changed on any of the reader's devices.
 
 mod lines;
 
+use std::hash::{BuildHasher, RandomState};
 use std::pin::pin;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use futures_util::StreamExt;
 use futures_util::future::{Either, select};
@@ -29,6 +30,8 @@ const PATIENCE: Duration = Duration::from_secs(4);
 const OLD: Duration = Duration::from_mins(2);
 const FIRST_WAIT: Duration = Duration::from_secs(2);
 const LONGEST_WAIT: Duration = Duration::from_mins(1);
+/// A line that held this long was a good one. One that closes sooner is a server in trouble, asked less and less.
+const HELD: Duration = Duration::from_secs(30);
 
 /// What changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -55,8 +58,8 @@ pub enum Event {
 enum End {
     /// The session is over: no more news for it.
     SignedOut,
-    /// It was open and closed.
-    Closed,
+    /// It was open this long and closed.
+    Closed(Duration),
     /// It never opened.
     Failed,
     /// It was dead when the reader came back.
@@ -87,18 +90,16 @@ impl Api {
                     tracing::info!("the server's news refused this session");
                     return;
                 }
-                End::Closed => wait = FIRST_WAIT,
-                End::Failed => {}
+                End::Closed(held) if held >= HELD => wait = FIRST_WAIT,
+                End::Closed(_) | End::Failed => {}
                 End::Dead => {
                     (wait, owed.returned) = (FIRST_WAIT, true);
                     continue;
                 }
             }
-            tracing::info!(
-                seconds = wait.as_secs(),
-                "the server's news ended; connecting again"
-            );
-            let pause = pin!(tokio::time::sleep(wait));
+            let pause = spread(wait, RandomState::new().hash_one(session));
+            tracing::info!(?pause, "the server's news ended; connecting again");
+            let pause = pin!(tokio::time::sleep(pause));
             if let Either::Right(_) = select(pause, pin!(self.returned())).await {
                 owed.returned = true;
             }
@@ -116,6 +117,7 @@ impl Api {
         owed.returned = false;
         if owed.reconnected {
             self.pass_on(Event::Reconnected, heard);
+            self.note_again();
         }
         let end = self.follow_line(stream, heard).await;
         self.memory().lost_line();
@@ -170,7 +172,7 @@ impl Api {
     /// Hands on what an open connection brings, until it ends.
     async fn follow_line(&self, stream: Response, heard: &mut impl FnMut(Event)) -> End {
         let (mut pieces, mut lines) = (stream.bytes_stream(), Lines::default());
-        let mut last = SystemTime::now();
+        let (opened, mut last) = (Instant::now(), SystemTime::now());
         loop {
             let piece = pin!(tokio::time::timeout(QUIET, pieces.next()));
             match select(piece, pin!(self.returned())).await {
@@ -179,7 +181,7 @@ impl Api {
                     let events = lines.events(&piece).into_iter();
                     events.for_each(|event| self.pass_on(event, heard));
                 }
-                Either::Left(_) => return End::Closed,
+                Either::Left(_) => return End::Closed(opened.elapsed()),
                 Either::Right(_) if is_dead(last, SystemTime::now()) => return End::Dead,
                 Either::Right(_) => heard(Event::Returned),
             }
@@ -217,6 +219,12 @@ impl Api {
     }
 }
 
+/// Between half of `wait` and all of it, as `chance` has it: when a server comes back, its readers don't all ask at once.
+fn spread(wait: Duration, chance: u64) -> Duration {
+    let part = u32::try_from(chance % 1000).unwrap_or_default();
+    wait / 2 + wait / 2 * part / 1000
+}
+
 /// Whether a line last heard at `last` is dead at `now`. A clock set back tells nothing, so it counts as dead.
 fn is_dead(last: SystemTime, now: SystemTime) -> bool {
     now.duration_since(last)
@@ -227,7 +235,17 @@ fn is_dead(last: SystemTime, now: SystemTime) -> bool {
 mod tests {
     use std::time::{Duration, SystemTime};
 
-    use super::is_dead;
+    use super::{is_dead, spread};
+
+    #[test]
+    fn a_wait_is_spread_over_its_second_half() {
+        let wait = Duration::from_secs(8);
+        assert_eq!(spread(wait, 0), Duration::from_secs(4));
+        assert_eq!(spread(wait, 2500), Duration::from_secs(6));
+        for chance in 0..2000 {
+            assert!((wait / 2..wait).contains(&spread(wait, chance)));
+        }
+    }
 
     #[test]
     fn a_line_is_dead_after_missing_a_heartbeat_or_when_the_clock_went_back() {

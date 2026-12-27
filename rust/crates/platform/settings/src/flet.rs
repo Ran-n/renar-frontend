@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.403666
-+ Revised: 	2026/12/27 20:18:02.158246
++ Revised: 	2026/12/27 23:00:17.664042
 */
 
 //! What the Flet app left on the device: Android updates it in place, so its files are still there. On Windows it
@@ -17,12 +17,13 @@ mod xml;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use renar_platform_vault::is_trial;
 use serde_json::Value;
 
+use crate::store::contents;
 use xml::{attribute, plain};
 
 /// Its settings, next to the app's own files.
@@ -70,8 +71,14 @@ impl Old {
     }
 
     /// Its settings, or `None` when it was never here.
-    pub fn settings(&self) -> Option<BTreeMap<String, Value>> {
-        settings(&self.phone).or_else(|| self.desktop.as_ref()?.settings())
+    ///
+    /// # Errors
+    /// When they are there and the system doesn't give them.
+    pub fn settings(&self) -> io::Result<Option<BTreeMap<String, Value>>> {
+        match (settings(&self.phone)?, &self.desktop) {
+            (None, Some(desktop)) => desktop.settings(),
+            (found, _) => Ok(found),
+        }
     }
 
     /// Whether it left a phone's session, which it could have done without any settings.
@@ -94,18 +101,13 @@ impl Old {
 }
 
 /// Its settings, or `None` when it was never here.
-fn settings(folder: &Path) -> Option<BTreeMap<String, Value>> {
-    let text = match fs::read_to_string(folder.join(SETTINGS)) {
-        Ok(text) => text,
-        Err(error) if error.kind() == ErrorKind::NotFound => return None,
-        Err(error) => {
-            tracing::error!(%error, "the old app's settings can't be read");
-            return None;
-        }
+fn settings(folder: &Path) -> io::Result<Option<BTreeMap<String, Value>>> {
+    let Some(text) = contents(&folder.join(SETTINGS))? else {
+        return Ok(None);
     };
-    let values = entries(&text);
+    let values = entries(&String::from_utf8_lossy(&text));
     tracing::info!(count = values.len(), "took over the old app's settings");
-    Some(values)
+    Ok(Some(values))
 }
 
 /// Deletes what nothing reads any more. Without Android's folder of settings beside `folder` this is no phone, and the
@@ -212,6 +214,27 @@ mod tests {
         assert!(!files.join("flet").exists());
         let again = Settings::at(&files);
         assert_eq!(again.get("renar.theme.7"), Some("nord".to_owned()));
+    }
+
+    #[test]
+    fn old_settings_the_system_does_not_give_wait_for_another_start() {
+        let app = tempfile::tempdir().expect("a folder");
+        let (files, prefs) = (app.path().join("files"), app.path().join("shared_prefs"));
+        let old = prefs.join("FlutterSharedPreferences.xml");
+        fs::create_dir_all(files.join("flet")).expect("made");
+        fs::create_dir_all(&old).expect("a folder, which can't be read as a file");
+        let settings = Settings::at(&files);
+        settings.set("renar.lang", &"gl");
+        settings.flush();
+        assert_eq!(settings.get("renar.lang"), Some("gl".to_owned()));
+        assert!(old.exists() && files.join("flet").exists());
+        assert!(!files.join("settings.json").exists());
+
+        fs::remove_dir(&old).expect("gone");
+        fs::write(&old, OLD).expect("written");
+        let again = Settings::at(&files);
+        assert_eq!(again.get("renar.theme.7"), Some("nord".to_owned()));
+        assert!(!old.exists());
     }
 
     #[test]

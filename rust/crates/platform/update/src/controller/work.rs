@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.063115
-+ Revised: 	2026/12/25 14:19:27.063115
++ Revised: 	2026/12/27 23:00:18.226533
 */
 
 //! What an Update press sets off: the download, its end, and the hand-over to the system's installer.
@@ -146,12 +146,18 @@ impl Updater {
     /// Hands the verified file to the system's installer. A second press while Windows still asks the user for
     /// administrator rights does nothing.
     pub async fn install(&self) -> Handed {
-        if self.0.handing.swap(true, Ordering::SeqCst) {
+        if !self.begin_handing() {
             return Handed::Busy;
         }
         let handed = self.hand_over().await;
         self.0.handing.store(false, Ordering::SeqCst);
         handed
+    }
+
+    /// Claims the hand-over; false when one is under way. A clean-up in its middle is waited for.
+    pub(super) fn begin_handing(&self) -> bool {
+        let _held = self.held();
+        !self.0.handing.swap(true, Ordering::SeqCst)
     }
 
     /// The version whose setup stopped before it finished, when this start is the first since; told once.

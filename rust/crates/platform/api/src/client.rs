@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.000616
-+ Revised: 	2026/12/25 14:19:33.863544
++ Revised: 	2026/12/27 23:00:17.240009
 */
 
 //! The one client every request goes through: its session, its retries, and what the last writes were.
@@ -10,10 +10,10 @@ use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 use std::time::Duration;
 
 use reqwest::header::{AUTHORIZATION, HeaderValue};
-use reqwest::{Certificate, Client, Method, Request, StatusCode};
+use reqwest::{Certificate, Client, Method, Request, Response, StatusCode};
 use tokio::sync::Notify;
 
-use crate::call::{Answer, Bearer, Call};
+use crate::call::{Answer, Bearer, Call, FILE};
 use crate::flights::Flights;
 use crate::session::{Memory, Writing};
 use crate::{ApiError, token};
@@ -25,6 +25,12 @@ pub(crate) const BASE: &str = match option_env!("RENAR_API_URL") {
 const EXTRA_CA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/extra_ca.pem"));
 /// Waits before a read that didn't get through is sent again. A write never is: it may have got through.
 const RETRIES: [Duration; 2] = [Duration::from_millis(500), Duration::from_millis(1500)];
+/// A connection that brings nothing for this long is dead.
+const QUIET: Duration = Duration::from_secs(15);
+/// The longest an ordinary answer may take, however steadily it comes; a file has a time of its own.
+const WHOLE: Duration = Duration::from_mins(2);
+/// How often an app that waits to close looks whether everything is saved.
+const LOOK: Duration = Duration::from_millis(50);
 /// Minutes east of UTC on the reader's clock, which decides the day a watch counts for.
 const CLOCK: &str = "x-utc-offset";
 
@@ -39,21 +45,29 @@ struct Inner {
     flights: Flights,
     /// The reader came back to the app.
     returned: Notify,
+    /// What the server didn't answer before, it may answer now.
+    again: Notify,
     /// Whether the session outlives the app.
     saved: bool,
 }
 
 fn new_client(base: &str) -> Client {
     let mut builder = Client::builder()
-        .timeout(Duration::from_secs(15))
+        .timeout(WHOLE)
         .connect_timeout(Duration::from_secs(5))
-        .https_only(base.starts_with("https://"));
+        .https_only(is_secure(base));
     if !EXTRA_CA.is_empty() {
         let extra = Certificate::from_pem(EXTRA_CA)
             .expect("RENAR_EXTRA_CA held a certificate when this was built");
         builder = builder.add_root_certificate(extra);
     }
     builder.build().expect("the bundled TLS setup is valid")
+}
+
+/// Whether `address` is an https one, however it is typed.
+fn is_secure(address: &str) -> bool {
+    let scheme = address.trim().split_once("://").map(|(scheme, _)| scheme);
+    scheme.is_some_and(|scheme| scheme.eq_ignore_ascii_case("https"))
 }
 
 /// Minutes east of UTC now, or `None` when the device can't tell its time zone.
@@ -75,6 +89,7 @@ impl Api {
             memory: Memory::with_token(token::load()),
             flights: Flights::default(),
             returned: Notify::new(),
+            again: Notify::new(),
             saved: true,
         }));
         if server.is_some_and(|server| !api.use_server(server)) {
@@ -92,6 +107,7 @@ impl Api {
             memory: Memory::with_token(token.map(str::to_owned)),
             flights: Flights::default(),
             returned: Notify::new(),
+            again: Notify::new(),
             saved: false,
         }))
     }
@@ -113,6 +129,22 @@ impl Api {
     #[must_use]
     pub fn writes_under_way(&self) -> u32 {
         self.memory().writes()
+    }
+
+    /// Waits for the writes under way to end, at most `limit`: then the app may close without losing them.
+    pub async fn finish_writes(&self, limit: Duration) {
+        let ending = async {
+            while self.writes_under_way() > 0 {
+                tokio::time::sleep(LOOK).await;
+            }
+        };
+        if tokio::time::timeout(limit, ending).await.is_err() {
+            let writes = self.writes_under_way();
+            tracing::warn!(
+                writes,
+                "closing without waiting longer for what is being saved"
+            );
+        }
     }
 
     /// A number that grows with each write that moves what Home and the stats show: they are read again when it did.
@@ -151,6 +183,18 @@ impl Api {
     /// the server.
     pub fn note_return(&self) {
         self.0.returned.notify_one();
+        self.note_again();
+    }
+
+    /// Says that the server may answer what it didn't before.
+    pub(crate) fn note_again(&self) {
+        self.0.again.notify_one();
+    }
+
+    /// Waits until what the server didn't answer is worth asking for again: its line is back after it was lost, or the
+    /// reader came back to the app. For one caller; what happened since it last waited counts, once.
+    pub async fn worth_asking_again(&self) {
+        self.0.again.notified().await;
     }
 
     /// Waits for the reader to come back to the app.
@@ -176,8 +220,7 @@ impl Api {
     /// Whether this build may talk to the server at `address`: only one made for a plain-http server may use another.
     #[must_use]
     pub fn may_use(address: &str) -> bool {
-        let secure = address.trim().to_lowercase().starts_with("https://");
-        secure || !BASE.starts_with("https://")
+        is_secure(address) || !is_secure(BASE)
     }
 
     /// Sends requests to the server at `address` from now on. `false`, and nothing changes, when this build
@@ -188,8 +231,12 @@ impl Api {
             return false;
         }
         let address = address.trim().trim_end_matches('/');
+        let address = match address.split_once("://") {
+            Some((scheme, rest)) => format!("{}://{rest}", scheme.to_lowercase()),
+            None => address.to_owned(),
+        };
         let mut base = self.0.base.write().unwrap_or_else(PoisonError::into_inner);
-        address.clone_into(&mut base);
+        *base = address;
         true
     }
 
@@ -254,34 +301,111 @@ impl Api {
         if let Some(minutes) = clock() {
             headers.insert(CLOCK, HeaderValue::from(minutes));
         }
-        let retries = if request.method() == Method::GET {
+        // a file's time is long: who asked for it asks again
+        let retries = if request.method() == Method::GET && request.timeout().is_none() {
             &RETRIES[..]
         } else {
             &[]
         };
+        // boxed: every screen's work holds its requests, and would grow by the whole of each
         for wait in retries {
             let Some(copy) = request.try_clone() else {
                 break;
             };
-            match self.once(copy).await {
+            match Box::pin(self.once(copy)).await {
                 Err(ApiError::Unreachable) => tokio::time::sleep(*wait).await,
                 settled => return settled,
             }
         }
-        self.once(request).await
+        Box::pin(self.once(request)).await
     }
 
     async fn once(&self, request: Request) -> Result<Answer, ApiError> {
-        let answer = self.http().execute(request).await?;
+        // a file on its way to the server is no silence: only its whole time ends it
+        let sends_a_file = (request.body()).is_some_and(|body| body.as_bytes().is_none());
+        let quiet = if sends_a_file { FILE } else { QUIET };
+        let answer = tokio::time::timeout(quiet, self.http().execute(request)).await;
+        let answer = answer.map_err(|_| silent())??;
         Ok(Answer {
             status: answer.status(),
             path: answer.url().path().to_owned(),
             headers: answer.headers().clone(),
-            body: answer.bytes().await?.to_vec(),
+            body: body_of(answer, QUIET).await?,
         })
     }
 }
 
+/// The whole body of `answer`, unless nothing of it comes for `quiet`.
+async fn body_of(mut answer: Response, quiet: Duration) -> Result<Vec<u8>, ApiError> {
+    let mut body = Vec::new();
+    loop {
+        let piece = tokio::time::timeout(quiet, answer.chunk()).await;
+        match piece.map_err(|_| silent())?? {
+            Some(piece) => body.extend_from_slice(&piece),
+            None => return Ok(body),
+        }
+    }
+}
+
+fn silent() -> ApiError {
+    tracing::warn!("the server went silent");
+    ApiError::Unreachable
+}
+
 fn refuses_session(answer: &Result<Answer, ApiError>) -> bool {
     matches!(answer, Ok(answer) if answer.status == StatusCode::UNAUTHORIZED)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::Duration;
+
+    use super::{Api, Client, body_of};
+    use crate::ApiError;
+
+    const PAUSE: Duration = Duration::from_millis(100);
+
+    /// The address of a server that sends one answer of five letters with a [`PAUSE`] before each, and `last` before
+    /// the fifth.
+    fn slow_server(last: Duration) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
+        let address = listener.local_addr().expect("its address");
+        std::thread::spawn(move || {
+            let (mut line, _) = listener.accept().expect("a request");
+            let _ = line.read(&mut [0; 1024]).expect("read");
+            line.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 5\r\n\r\n")
+                .expect("sent");
+            for pause in [PAUSE, PAUSE, PAUSE, PAUSE, last] {
+                std::thread::sleep(pause);
+                // the reader may be gone by then
+                drop(line.write_all(b"x"));
+            }
+        });
+        format!("http://{address}")
+    }
+
+    async fn body_from(server: &str) -> Result<Vec<u8>, ApiError> {
+        let answer = Client::new().get(server).send().await.expect("an answer");
+        body_of(answer, PAUSE * 4).await
+    }
+
+    #[tokio::test]
+    async fn a_slow_answer_comes_whole_and_a_silent_one_ends() {
+        let steady = slow_server(PAUSE);
+        assert_eq!(body_from(&steady).await, Ok(b"xxxxx".to_vec()));
+        let silent = slow_server(PAUSE * 20);
+        assert_eq!(body_from(&silent).await, Err(ApiError::Unreachable));
+    }
+
+    #[test]
+    fn an_address_typed_in_capitals_is_the_same_server_and_as_secure() {
+        let api = Api::at("https://renar.example", None);
+        assert!(api.use_server(" HTTPS://api.example.org/ "));
+        assert_eq!(api.address(), "https://api.example.org");
+        assert!(super::is_secure("HTTPS://api.example.org"));
+        assert!(!super::is_secure("http://https.example.org"));
+        assert!(!super::is_secure("https"));
+    }
 }

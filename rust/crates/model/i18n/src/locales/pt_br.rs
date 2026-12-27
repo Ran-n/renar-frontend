@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 00:27:49.137090
-+ Revised: 	2026/12/27 16:14:51.565316
++ Revised: 	2026/12/27 23:00:17.041251
 */
 
 //! Brazilian Portuguese. Written by `scripts/texts.py`: change `scripts/brazilian.json` and run it again.
@@ -1403,6 +1403,10 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Rename list", "Renomear lista"),
     ("Renar average", "Média do Renar"),
     (
+        "Renar draws its screens with Microsoft Edge WebView2, which this computer doesn't have. Press OK to open Microsoft's download page, install it, then open Renar again.",
+        "O Renar desenha as telas com o Microsoft Edge WebView2, que este computador não tem. Clique em OK para abrir a página de download da Microsoft, instale-o e abra o Renar de novo.",
+    ),
+    (
         "Renar isn't an attested historical word. It's built to sound like one — inspired by the phonology of ancient Gallaecian and Proto-Celtic, the same way many enduring names are: a coherent invented history, not a claim to authenticity.",
         "Renar não é uma palavra historicamente atestada. Foi construída para soar como uma, inspirada na fonologia do galaico antigo e do protocelta, da mesma forma que muitos nomes duradouros: uma história inventada coerente, não uma reivindicação de autenticidade.",
     ),
@@ -1495,6 +1499,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Saved, but could not refresh the live theme",
         "Salvo, mas não foi possível atualizar o tema em uso",
     ),
+    ("Saving and updating…", "Salvando e atualizando…"),
     (
         "Scan a book's barcode",
         "Escaneie o código de barras de um livro",

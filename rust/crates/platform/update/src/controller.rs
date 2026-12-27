@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:26.893323
-+ Revised: 	2026/12/25 14:19:26.893323
++ Revised: 	2026/12/27 23:00:17.945336
 */
 
 //! The updater's state, one per run of the app, so a download goes on when the screen that started it is left and
@@ -15,7 +15,7 @@ mod tests;
 mod work;
 
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -105,6 +105,12 @@ impl Updater {
         matches!(self.0.feed, Feed::Server { .. })
     }
 
+    /// Whether a verified file is being handed to the installer. It begins only under the state's lock, so while that is
+    /// held the answer stays true to it.
+    fn is_handing(&self) -> bool {
+        self.0.handing.load(Ordering::SeqCst)
+    }
+
     /// Changes the state and tells whoever watches.
     fn change(&self, change: impl FnOnce(&mut Held)) {
         let snapshot = {
@@ -140,8 +146,9 @@ impl Updater {
                 }
             },
             Feed::Forges { client } => {
-                let current = self.snapshot().current;
-                forges::check(client, &current, &self.0.keys).await
+                let Snapshot { current, offer, .. } = self.snapshot();
+                let known = offer.as_ref().map(|offer| offer.version.as_str());
+                forges::check(client, &current, known, &self.0.keys).await
             }
         };
         match answer {
@@ -177,8 +184,9 @@ impl Updater {
             held.checked_at = Some(Instant::now());
             held.checked_ok = true;
             held.snapshot.answered = Some(SystemTime::now());
-            if matches!(held.snapshot.state, State::Downloading | State::Installing) {
-                // the download under way is for the release it began with; a later check picks up a newer one
+            let working = matches!(held.snapshot.state, State::Downloading | State::Installing);
+            if working || self.is_handing() {
+                // the work under way is for the release it began with; a later check picks up a newer one
                 kept = Some(held.snapshot.offer.clone());
                 return;
             }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.844793
-+ Revised: 	2026/12/27 20:18:02.654027
++ Revised: 	2026/12/27 23:00:19.095269
 */
 
 //! The banner at the foot of the screen while an update is on offer. Unlike a toast it stays until its ✕: Update
@@ -106,10 +106,10 @@ fn Action() -> Element {
     let lang = use_words().lang();
     let state = updates.snapshot.read().state;
     let label = match ((updates.copy)(), state) {
-        (_, State::Downloading) => {
+        (_, State::Downloading | State::Installing) => {
             return rsx! { span { class: "update-working working", role: "progressbar", dangerous_inner_html: MARK } };
         }
-        (_, State::Installing | State::Idle) => return rsx! {},
+        (_, State::Idle) => return rsx! {},
         (Runs::Computer, State::Ready) => lang.tr("Update and restart"),
         _ => lang.tr("Update"),
     };

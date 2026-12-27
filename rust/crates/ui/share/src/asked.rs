@@ -1,17 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.039079
-+ Revised: 	2026/12/27 06:01:45.039079
++ Revised: 	2026/12/27 07:04:34.199733
 */
 
 //! What is being shared: a title's, an episode's or a season's card, and the words and the address that go with it.
 
+use renar_platform_links::address;
 use renar_share::{Art, Error, SeasonCard, TitleCard, season_card, title_card};
 
 use crate::send::Paths;
-
-/// The address of a title's page, which anyone can see: the server's id follows. The app opens these itself.
-const PAGES: &str = "renar.app/t/";
 
 /// What the sheet has to know of a title beside its card.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -105,11 +103,6 @@ fn title_line(card: &TitleCard) -> String {
         .filter(|part| !part.is_empty())
         .collect();
     parts.join(" · ")
-}
-
-/// The short address of the title `id`, as it is drawn on the picture.
-pub fn address(id: i64) -> String {
-    format!("{PAGES}{id}")
 }
 
 /// The words sent beside the picture: what it is, and its whole address on a line of its own.

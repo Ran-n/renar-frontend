@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/27 06:27:24.663260
++ Revised: 	2026/12/27 07:04:33.746012
 -->
 
 # TODO
@@ -855,9 +855,14 @@ episodes the reader hasn't seen, so nothing is hidden. Left: the owner sees the 
 **[Blocking for 1.0]** · Area: Sharing (Rust app only, `rust/`, branch `rust-slice`; the page needs the server and renar.app)
 
 **Why:** sharing sends one image, always with the header picture, and nothing leads back to Renar. The owner wants to choose what is sent without making sharing slower, and a link so that people find Renar.
-**Done on 2026-12-27** (branch `share-sheet`): the sheet, what it remembers, the card without the header, the address on
-the picture and the text beside it, on Android and Windows (`rust/crates/ui/share/src/`). Not released: the link has no
-page yet. Left: Implementation 2 (links opening the app), 3 and 4, and their tests.
+**Done on 2026-12-27** (branch `combined-1-0`; the page on renar-backend's branch `title-page`): the sheet and what it
+remembers, the card without the header, the address on the picture and beside it, the public page, the website's two
+files (`landing/_redirects`, `landing/.well-known/assetlinks.json`) and, on Android, links opening the app. Nothing of it
+is live. Left, in this order, each with the owner's yes:
+1. Update the server, so that `https://api.renar.app/t/<id>` answers.
+2. Publish the website (`docs/development.md`, "Publish the website") and open `https://renar.app/t/<id>` in a browser.
+3. Release the app; on a phone, `adb shell pm get-app-links app.renar` says `verified` for renar.app, and a link sent in a
+   chat shows the poster and opens the title.
 
 **Goal:** Share opens one small sheet, set as the last time, so one more tap sends it; and the link opens the title for anyone.
 
@@ -873,10 +878,7 @@ page yet. Left: Implementation 2 (links opening the app), 3 and 4, and their tes
 - Comments, reviews and Wrapped keep their own images; they can use the sheet later.
 
 ### Implementation
-1. `rust/crates/ui/share/src/`: the sheet and what it remembers; `rust/crates/platform/share/src/title_cards.rs`: the card without the header picture.
-2. `rust/packaging/android/MainActivity.kt`: the text beside the picture (`EXTRA_TEXT`), and links to renar.app opening the app; the same on Windows as far as it allows.
-3. Server: a public route for the page, with its preview tags, a limit on requests, and the languages the app speaks.
-4. renar.app: the address of the page, and the file that lets Android open the app.
+1. The three steps above.
 
 ### Tests
 - What is remembered and what isn't; the sheet's rules; the card with and without header; the title in each language, and without a translation.

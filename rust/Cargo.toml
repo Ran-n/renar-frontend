@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:10.234474
-#+ Revised: 	2026/12/27 02:11:24.952510
+#+ Revised: 	2026/12/27 07:04:34.063155
 # ------------------------------------------------------------------------------
 
 # Renar's app in Rust, being ported from the Flet one in src/ (BACKLOG B69).
@@ -24,6 +24,7 @@ renar-model-theme = { path = "crates/model/theme" }
 renar-platform-android = { path = "crates/platform/android" }
 renar-platform-api = { path = "crates/platform/api" }
 renar-platform-files = { path = "crates/platform/files" }
+renar-platform-links = { path = "crates/platform/links" }
 renar-platform-pictures = { path = "crates/platform/pictures" }
 renar-platform-settings = { path = "crates/platform/settings" }
 renar-platform-scanner = { path = "crates/platform/scanner" }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.471398
-+ Revised: 	2026/12/27 06:01:45.471398
++ Revised: 	2026/12/27 07:04:34.248025
 */
 
 //! What the sheet is about to send, made again with every choice: the title's name is looked up, the card drawn off
@@ -14,11 +14,12 @@ use base64::engine::general_purpose::STANDARD;
 use dioxus::prelude::*;
 use renar_model_i18n::Lang;
 use renar_platform_api::Api;
+use renar_platform_links::address;
 use renar_share::Art;
 use renar_ui_profile::aside;
 use renar_ui_shared::{Toasts, Words};
 
-use crate::asked::{Asked, Card, address, words_of};
+use crate::asked::{Asked, Card, words_of};
 use crate::choices::{Choices, Picture};
 use crate::send::{art, complain};
 

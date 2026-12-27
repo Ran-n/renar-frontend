@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:21:54.012259
-+ Revised: 	2026/12/27 06:01:47.698216
++ Revised: 	2026/12/27 07:04:34.345633
 */
 
 //! The app's frame: it draws the open screen and the ones kept under it, keeps the tab bar, and runs the session.
 
 mod back;
 mod bars;
+mod links;
 mod returns;
 mod screens;
 mod session;
@@ -91,6 +92,7 @@ pub fn App(children: Element) -> Element {
     };
     let trail = use_signal(|| Trail::new(first));
     let nav = use_context_provider(|| Nav::new(trail));
+    links::use_links();
     let colours = use_memo(move || {
         let theme = theme.read(); // watched even while it isn't shown: picking one ends following the system
         if nav.follows_the_system() {

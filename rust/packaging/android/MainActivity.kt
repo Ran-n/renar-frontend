@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:54:42.368332
-+ Revised: 	2026/12/27 06:01:47.939169
++ Revised: 	2026/12/27 07:04:34.648551
 */
 
 // Renar's activity, copied over the one dx writes (activity.py) before Gradle runs.
@@ -14,7 +14,8 @@
 // What the page can't do itself is asked from Rust: the document picker, "save as" (DocumentSaver.kt) and the
 // share sheet (crates/platform/files), the barcode camera (crates/platform/scanner, ScanActivity.kt), the secrets
 // (crates/platform/vault, SecretVault.kt), the Flet app's saved session (crates/platform/settings, OldSession.kt) and
-// the install of a verified update (crates/platform/update, UpdateInstaller.kt).
+// the install of a verified update (crates/platform/update, UpdateInstaller.kt). It also asks for the link the app was
+// opened with (crates/platform/links, LinkActivity.kt).
 // Whatever waits for the person answers later through `answer` (crates/platform/android/src/request.rs).
 package dev.dioxus.main
 
@@ -308,6 +309,10 @@ class MainActivity : WryActivity() {
         return if (clip.itemCount > 0) clip.getItemAt(0).coerceToText(this)?.toString() else null
     }
 
+    /** The address on renar.app the app was last opened with (LinkActivity.kt), once. */
+    @Keep
+    fun takeOpenedLink(): String? = LinkActivity.take(this)
+
     private var scanning: Long? = null
     private val scanner = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val id = scanning
@@ -332,12 +337,16 @@ class MainActivity : WryActivity() {
     @Keep
     fun installedBuild(): Long = UpdateInstaller.installedBuild(this)
 
-    /** An install question asked for while the reader was in another app opens now, and a missed change of mode shows. */
+    /**
+     * An install question asked for while the reader was in another app opens now, a missed change of mode shows, and the
+     * page hears of an opened link (crates/ui/workspace/src/returns.rs); one that isn't up yet asks by itself.
+     */
     override fun onResume() {
         super.onResume()
         if (!runsApp) return
         LauncherIcon.follow(this, isDark(resources.configuration))
         UpdateInstaller.showWaiting(this)
+        if (LinkActivity.isWaiting(this)) page?.evaluateJavascript(LINK_OPENED, null)
     }
 
     @Keep
@@ -359,6 +368,7 @@ class MainActivity : WryActivity() {
     private companion object {
         const val TAG = "renar"
         const val SHARED_FOLDER = "shared"
+        const val LINK_OPENED = "window.dispatchEvent(new Event('renar-link'))"
         const val BARS_COLOUR = "bars_colour"
         const val BARS_LIGHT = "bars_light"
 

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/27 06:27:24.707572
++ Revised: 	2026/12/27 07:04:33.970626
 -->
 
 # Design decisions
@@ -4194,6 +4194,14 @@ Renar's mark on it, because some apps drop the text of a picture.
 without the header is the default because the title reads better on a plain ground. The link needs a page that anyone
 can see without an account, or it would lead nowhere: **no version with this sheet is released before that page is
 live**.
+
+On Android, with Renar installed, the link opens the title in the app. The system starts `LinkActivity`
+(`rust/packaging/android/LinkActivity.kt`), which shows nothing, keeps the address on the device and opens the app as its
+icon does; the app asks for the address when it opens and each time it comes back. **Why not hand it to the app's own
+activity:** that one can run only once in a process, and Android would start a second one for an address. **Why keep it on
+the device:** the reader may have to sign in first, or the app may open in a new process, and the title still opens
+afterwards. On Windows the link opens the browser: Windows gives a site's addresses only to apps installed as a package,
+and Renar has an installer of its own.
 
 Card colors are a fixed Gruvbox-dark palette (`share_palette.py`'s `_BG`/
 `_FG`/`_ACCENT`), independent of the viewer's own active theme — a shared

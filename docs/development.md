@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/26 23:59:00.352468
++ Revised: 	2026/12/27 07:04:33.892461
 -->
 
 # Development guide
@@ -339,11 +339,12 @@ needs `<host>:cf_access_client_id` and `<host>:cf_access_client_secret`, both or
 Deploy the server first: the app's Update button installs the new app on phones at once, and an app that calls routes
 the server doesn't have yet breaks for everyone who updated.
 
-## Publish the legal pages
+## Publish the website
 
-`renar.app` is the Cloudflare Pages project `renar-site`. It serves only the four legal pages, and `/` redirects to
-`/privacy/`; the marketing page in `landing/index.html` isn't published, because its footer still says
-`[CONTACT EMAIL]`. A deploy replaces the whole site, so copy just those pages, from the release's tag, into an
+`renar.app` is the Cloudflare Pages project `renar-site`. It serves the four legal pages, sends `/` to `/privacy/` and a
+shared title's address (`/t/<id>`) to the server's page of it, and holds the file that lets Android open those addresses
+in the app; the marketing page in `landing/index.html` isn't published, because its footer still says
+`[CONTACT EMAIL]`. A deploy replaces the whole site, so copy just these files, from the release's tag, into an
 empty folder:
 
 ```bash
@@ -351,12 +352,18 @@ mkdir -p <folder>/assets
 cd landing
 cp -r --parents privacy terms es/privacy es/terms <folder>/
 cp assets/favicon.png <folder>/assets/
-printf '/ /privacy/ 302\n' > <folder>/_redirects
+cp -r _redirects .well-known <folder>/
 npx wrangler pages deploy <folder> --project-name renar-site --branch main
 ```
 
 Publish them once the server release they describe is live, then check the "Last updated" date on all four: a page can
 show its old text for a few seconds.
+
+`landing/.well-known/assetlinks.json` names the app and the certificate its APKs are signed with
+(`apksigner verify --print-certs <apk>`). `python rust/packaging/android/links.py <sha256>...` writes it. Google Play
+signs with a certificate of its own, shown in the Play Console under App integrity: add it when the app is there, or
+links open the browser for whoever installed from Play. Android reads the file when the app is installed or updated; on
+a phone, `adb shell pm get-app-links app.renar` says whether it accepted it (`verified`).
 
 ## Tests
 

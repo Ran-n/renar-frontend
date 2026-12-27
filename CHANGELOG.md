@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/27 06:27:24.749303
++ Revised: 	2026/12/27 07:04:33.835139
 -->
 
 # Changelog
@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - "Share" on a title, an episode or a season opens a sheet with a preview: the poster, the poster over the header picture or no picture; a link to the title's page on Renar, beside the picture and written on it; and the title's name in the app's language, the original one or another. It opens as it was last sent, and the preview keeps its room while the picture is drawn
+- A link to a title on renar.app opens the title in Renar on Android, also after signing in first
 - A series' page has "Episode grades": every episode's grade in a grid of seasons and episodes, in its colour, from Renar, TMDB, both together or the reader's own, with a press to open the episode
 
 ### Changed

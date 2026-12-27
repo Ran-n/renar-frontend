@@ -4245,6 +4245,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "renar-platform-links"
+version = "0.31.1"
+dependencies = [
+ "jni 0.21.1",
+ "renar-platform-android",
+ "tracing",
+]
+
+[[package]]
 name = "renar-platform-pictures"
 version = "0.31.1"
 dependencies = [
@@ -4545,6 +4554,7 @@ dependencies = [
  "renar-model-i18n",
  "renar-platform-api",
  "renar-platform-files",
+ "renar-platform-links",
  "renar-platform-settings",
  "renar-share",
  "renar-ui-auth",
@@ -4736,6 +4746,7 @@ dependencies = [
  "renar-model-i18n",
  "renar-platform-android",
  "renar-platform-api",
+ "renar-platform-links",
  "renar-platform-settings",
  "renar-ui-about",
  "renar-ui-auth",
@@ -4757,6 +4768,7 @@ dependencies = [
  "renar-ui-upcoming",
  "renar-ui-update",
  "renar-ui-watch",
+ "serde",
  "tracing",
 ]
 

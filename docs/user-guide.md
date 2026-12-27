@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/27 06:01:48.144705
++ Revised: 	2026/12/27 07:04:34.017252
 -->
 
 # User guide
@@ -70,8 +70,8 @@ Open Library.
 - **Comments and reviews:** everyone can comment, reply and like. Reviews are written by invited reviewers.
 - **Lists:** put the title in any of your lists.
 - **Sharing:** choose the picture (the poster, the poster over the header, or none), the language of the title, and
-  whether a link goes with it. Renar remembers it for the next time. Without Renar, the link opens a page about the
-  title.
+  whether a link goes with it. Renar remembers it for the next time. On Android the link opens the
+  title in Renar when it is installed; anywhere else it opens a page about it.
 
 ## Books
 

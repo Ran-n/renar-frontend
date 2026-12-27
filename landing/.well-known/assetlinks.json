@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.renar",
+      "sha256_cert_fingerprints": [
+        "38:E4:95:82:E0:33:BF:C8:F7:8C:18:DD:76:81:F2:49:98:59:97:65:15:40:AF:88:74:FB:E8:02:A5:CB:5B:15"
+      ]
+    }
+  }
+]

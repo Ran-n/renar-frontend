@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 21:54:42.397607
-Revised: 2026/12/25 14:47:48.447792
+Revised: 2026/12/27 07:04:34.704515
 
 Renar's own Android parts, put into the Gradle project dx writes on every build, before Gradle runs (build.py):
 
@@ -11,6 +11,7 @@ Renar's own Android parts, put into the Gradle project dx writes on every build,
 - the manifest: configuration changes taken in place, the camera, ReopenActivity.kt in a process of its own,
   ScanActivity.kt, and the FileProvider shared pictures go through (authority `<package>.files`);
 - its icon and the entries that show it on the home screen (launcher_icon.py);
+- the links to renar.app it opens (links.py);
 - the libraries the barcode camera uses, and the API level (sdk_level.py).
 
 dx's network config stays as it is: it allows plain HTTP only to 127.0.0.1, and Dioxus sends every page update over
@@ -22,6 +23,7 @@ import shutil
 from pathlib import Path
 
 from launcher_icon import add_launcher
+from links import add_links
 from sdk_level import APP_BUILD, raise_sdk
 
 HERE = Path(__file__).resolve().parent
@@ -115,6 +117,7 @@ def install_activity(project: Path) -> None:
     take_config_changes(manifest)
     extend_manifest(manifest)
     add_launcher(project)
+    add_links(project)
     paths = project / PATHS
     paths.parent.mkdir(parents=True, exist_ok=True)
     paths.write_text(PATHS_XML, encoding="utf-8")

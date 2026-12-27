@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 01:41:24.468932
-+ Revised: 	2026/12/27 05:31:35.839565
++ Revised: 	2026/12/27 07:04:34.303959
 */
 
 //! Which screen is open and the ones kept under it. Screens ask to go somewhere; the workspace draws them.
@@ -232,6 +232,15 @@ impl Trail {
         self.over.pop();
     }
 
+    fn is_inside(&self) -> bool {
+        self.open().place() != Place::Alone
+    }
+
+    fn shows_title(&self, id: i64) -> bool {
+        let shown = self.over.last().map(|(_, screen)| screen);
+        matches!(shown, Some(Screen::Title(title)) if title.title_id == Some(id))
+    }
+
     fn layers(&self) -> Vec<Layer> {
         let tabs = self.tabs.iter().enumerate();
         let tabs = tabs.map(|(at, built)| (built, at == self.tab && self.over.is_empty()));
@@ -286,6 +295,19 @@ impl Nav {
     pub fn is_signed_out(self) -> bool {
         let trail = self.0.read();
         *trail.open() == Screen::SignIn
+    }
+
+    /// Whether somebody is signed in and past the welcome, so a title can open over what is there; the caller is redrawn
+    /// when it changes.
+    #[must_use]
+    pub fn is_inside(self) -> bool {
+        self.0.read().is_inside()
+    }
+
+    /// Whether the open screen is the page of the title `id`. The caller isn't redrawn when another opens.
+    #[must_use]
+    pub fn shows_title(self, id: i64) -> bool {
+        self.0.peek().shows_title(id)
     }
 
     /// Whether the open screen has the system's look: nobody picked a theme on this device yet, and nobody is signed in or
@@ -372,6 +394,27 @@ mod tests {
         assert_eq!(drawn(&trail), (Screen::SignIn, vec![Screen::SignIn]));
         trail.go(Screen::Library);
         assert_eq!(drawn(&trail), (Screen::Library, vec![Screen::Library]));
+    }
+
+    #[test]
+    fn a_link_waits_until_somebody_is_inside() {
+        for alone in [Screen::Starting, Screen::SignIn, Screen::Welcome] {
+            let mut trail = Trail::new(alone);
+            assert!(!trail.is_inside());
+            trail.go(Screen::SignUp);
+            assert!(!trail.is_inside(), "signing up is over it");
+            trail.go(Screen::Home);
+            assert!(trail.is_inside());
+        }
+    }
+
+    #[test]
+    fn the_open_title_is_not_opened_again() {
+        let mut trail = after([title(1), title(2)]);
+        assert!(trail.shows_title(2));
+        assert!(!trail.shows_title(1), "it is under the open one");
+        trail.go(Screen::Stats);
+        assert!(!trail.shows_title(2));
     }
 
     #[test]

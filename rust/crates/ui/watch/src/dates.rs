@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.805371
-+ Revised: 	2026/12/25 02:50:47.805371
++ Revised: 	2026/12/27 16:14:54.000909
 */
 
 //! Days and moments as the reader is shown them.
@@ -54,6 +54,13 @@ pub fn day_text(day: Date, words: Words) -> String {
         ("year", year.as_str()),
     ];
     fill(words.tr("{day} {month} {year}"), &values)
+}
+
+/// "Jan 2010", in the reader's language, for the month `day` is in.
+#[must_use]
+pub fn month_text(day: Date, words: Words) -> String {
+    let month = usize::try_from(day.month() - 1).unwrap_or_default();
+    format!("{} {}", words.tr(MONTHS[month]), day.year())
 }
 
 /// "05 Jan 2010 14:30", on the moment's own clock.

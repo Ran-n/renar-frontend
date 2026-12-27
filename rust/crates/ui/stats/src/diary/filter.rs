@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.226833
-+ Revised: 	2026/12/25 02:50:42.226833
++ Revised: 	2026/12/27 16:14:53.330329
 */
 
 //! What the diary is narrowed to, and keeping it on this device for each account.
@@ -33,6 +33,15 @@ pub struct Filter {
 }
 
 impl Filter {
+    /// Everything on `day`.
+    pub fn only(day: Date) -> Self {
+        Self {
+            since: Some(day),
+            until: Some(day),
+            ..Self::default()
+        }
+    }
+
     /// With another first day. A last day before it moves to it, so the days stay the right way round.
     pub fn starting(self, since: Option<Date>) -> Self {
         let until = self

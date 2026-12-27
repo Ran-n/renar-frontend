@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.265955
-+ Revised: 	2026/12/25 14:19:34.263900
++ Revised: 	2026/12/27 18:24:21.251465
 */
 
 //! Whose answer it is: retries, sessions that end or change under a request, and the server's news.
@@ -177,13 +177,17 @@ async fn heard_on_coming_back(statuses: [u16; 3]) -> Vec<Event> {
     let api = Api::at(&server.uri(), Some("token"));
     let mut heard = Vec::new();
     let coming_back = async {
-        for _ in 0..2 {
+        for tries in 1..=2 {
+            // on a busy computer the line may take longer than any fixed time to be refused
+            while server.received_requests().await.map_or(0, |all| all.len()) < tries {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
             tokio::time::sleep(Duration::from_millis(300)).await;
             api.note_return();
         }
     };
     let both = futures_util::future::join(api.listen(|event| heard.push(event)), coming_back);
-    let ended = tokio::time::timeout(Duration::from_millis(1500), both).await;
+    let ended = tokio::time::timeout(Duration::from_millis(1900), both).await;
     assert!(ended.is_ok(), "it waited its two seconds");
     heard
 }

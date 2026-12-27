@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.909523
-+ Revised: 	2026/12/25 10:20:10.287959
++ Revised: 	2026/12/27 16:14:53.562609
 */
 
 //! The statistics and the place in the ranking, kept above the screens: each of them shows the last ones known at once
@@ -14,6 +14,7 @@ use renar_ui_auth::ended;
 use renar_ui_shared::{Account, Screen};
 
 use crate::clock::minutes_east;
+use crate::streak::StreakNow;
 use crate::use_fresh;
 
 /// Where the reader stands among everyone.
@@ -32,6 +33,7 @@ pub struct Numbers {
     reader: Signal<Option<i64>>,
     pub(crate) stats: Signal<Option<Stats>>,
     pub(crate) standing: Signal<Option<Standing>>,
+    pub(crate) streak: StreakNow,
     /// The last load brought nothing.
     pub(crate) failed: Signal<bool>,
     /// Counts loads: an older one that answers late is dropped.
@@ -46,6 +48,7 @@ impl Numbers {
             reader: Signal::new(None),
             stats: Signal::new(None),
             standing: Signal::new(None),
+            streak: StreakNow::new(),
             failed: Signal::new(false),
             load: Signal::new(0),
         }
@@ -104,6 +107,7 @@ impl Numbers {
             self.reader.set(reader);
             self.stats.set(None);
             self.standing.set(None);
+            self.streak.forget();
         }
     }
 }

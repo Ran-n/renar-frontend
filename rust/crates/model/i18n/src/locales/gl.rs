@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.580311
-+ Revised: 	2026/12/27 06:01:46.870835
++ Revised: 	2026/12/27 16:14:51.123661
 */
 
 //! Galician. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -32,6 +32,7 @@ pub static GL: &[(&str, &str)] = &[
         "1 entrada xa estaba na túa biblioteca",
     ),
     ("1 ep", "1 ep."),
+    ("1 ep · 7d", "1 ep · 7d"),
     (
         "1 ep · 7d · {streak}d streak",
         "1 ep · 7d · {streak}d de racha",
@@ -40,6 +41,10 @@ pub static GL: &[(&str, &str)] = &[
     ("1 follow already in place", "1 seguido xa estaba activo"),
     ("1 follower", "1 seguidor"),
     ("1 following", "1 seguindo"),
+    (
+        "1 more day for the {days}-day badge.",
+        "Fáltache 1 día para a insignia de {days} días.",
+    ),
     ("1 page (your count)", "1 páxina (o meu recuento)"),
     (
         "1 picture couldn't be restored",
@@ -496,6 +501,10 @@ pub static GL: &[(&str, &str)] = &[
         "Non se puido cargar o que xa viches",
     ),
     (
+        "Could not load your streak",
+        "Non se puido cargar a túa racha",
+    ),
+    (
         "Could not mark all earlier episodes — please try again",
         "Non se puideron marcar todos os episodios anteriores — téntao de novo",
     ),
@@ -572,6 +581,7 @@ pub static GL: &[(&str, &str)] = &[
         "Non se puido iniciar o desinstalador da copia antiga, así que non cambiou nada.",
     ),
     ("Countdown pill", "Pílula da conta atrás"),
+    ("Counts for the streak", "Conta para a racha"),
     ("Create account", "Crear conta"),
     ("Creator", "Creador"),
     ("Crime", "Crime"),
@@ -865,6 +875,10 @@ pub static GL: &[(&str, &str)] = &[
     ),
     ("Invite code has expired", "O código de convite caducou"),
     (
+        "It doesn't count for the streak: only what you mark on the day, one at a time, does.",
+        "Non conta para a racha: só conta o que marcas no mesmo día e dun en un.",
+    ),
+    (
         "It names two things at once: the journey itself — the continuous thread of a life, every book, film, city and encounter along it — and the vessel that keeps it, the record without which the journey would leave no trace.",
         "Nomea dúas cousas á vez: a propia viaxe — o fío continuo dunha vida, cada libro, filme, cidade e encontro no seu percorrido — e o recipiente que a garda, o rexistro sen o cal a viaxe non deixaría rastro.",
     ),
@@ -896,6 +910,7 @@ pub static GL: &[(&str, &str)] = &[
         "Se non se definen, derívanse automaticamente da cor base.",
     ),
     ("Legal", "Legal"),
+    ("Less", "Menos"),
     ("Library", "Biblioteca"),
     ("Library entries added", "Elementos engadidos á biblioteca"),
     ("Library page size", "Tamaño de páxina da biblioteca"),
@@ -915,11 +930,20 @@ pub static GL: &[(&str, &str)] = &[
     ("Loading more…", "Cargando máis…"),
     ("Loading…", "Cargando…"),
     ("Log in", "Iniciar sesión"),
+    ("Longest", "A máis longa"),
     ("Longest streak", "Mellor racha"),
     ("Look up", "Buscar"),
     ("Made by Breren", "Feito por Breren"),
     ("Mar", "mar"),
     ("Mark all read", "Marcar todo como lido"),
+    (
+        "Mark an episode, a film or a book today to make it {n}.",
+        "Marca hoxe un episodio, unha película ou un libro e xa serán {n}.",
+    ),
+    (
+        "Mark an episode, a film or a book today to start a streak.",
+        "Marca hoxe un episodio, unha película ou un libro para comezar unha racha.",
+    ),
     ("Mark as read", "Marcar como lido"),
     ("Mark as watched", "Marcar como vista"),
     ("Mark as {status}", "Marcar como {status}"),
@@ -1012,6 +1036,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Newest first", "Máis recentes primeiro"),
     ("News", "Noticias"),
     ("Next", "Seguinte"),
+    ("Next month", "Mes seguinte"),
     ("No account? Register", "Non tes conta? Rexístrate"),
     (
         "No alternate backdrops found",
@@ -1108,6 +1133,7 @@ pub static GL: &[(&str, &str)] = &[
         "As notas poden ter como moito {n} caracteres",
     ),
     ("Nothing in progress", "Nada en curso"),
+    ("Nothing on this day.", "Non hai nada neste día."),
     ("Nothing saved yet", "Aínda non hai nada gardado"),
     (
         "Nothing upcoming.\nShows you track will appear here when new episodes are scheduled.",
@@ -1117,6 +1143,7 @@ pub static GL: &[(&str, &str)] = &[
         "Nothing watched matches these filters",
         "Nada do que viches coincide con estes filtros",
     ),
+    ("Nothing watched this month.", "Non viches nada neste mes."),
     ("Nothing watched yet", "Aínda non viches nada"),
     ("Notifications", "Notificacións"),
     ("Nov", "nov"),
@@ -1258,11 +1285,16 @@ pub static GL: &[(&str, &str)] = &[
     ),
     ("Preparing your export…", "Preparando a túa exportación…"),
     (
+        "Press a day to see what you watched.",
+        "Preme un día para ver o que viches.",
+    ),
+    (
         "Press back again to exit",
         "Preme atrás outra vez para saír",
     ),
     ("Preview", "Vista previa"),
     ("Previous", "Anterior"),
+    ("Previous month", "Mes anterior"),
     ("Primary", "Primaria"),
     (
         "Priority access to free features",
@@ -1471,6 +1503,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Security", "Seguridade"),
     ("See Metagrades", "Ver as metanotas"),
     ("See full library →", "Ver toda a biblioteca →"),
+    ("See the calendar", "Ver o calendario"),
     ("Send code", "Enviar código"),
     ("Sep", "set"),
     ("Series progress color", "Cor do progreso de serie"),
@@ -1538,6 +1571,7 @@ pub static GL: &[(&str, &str)] = &[
     ),
     ("Stone", "Pedra"),
     ("Stop skipping", "Deixar de saltar"),
+    ("Streak calendar", "Calendario da racha"),
     ("Streaming", "Streaming"),
     (
         "Streaming services are unavailable right now",
@@ -1656,6 +1690,10 @@ pub static GL: &[(&str, &str)] = &[
     (
         "The book catalog is unavailable",
         "O catálogo de libros non está dispoñible",
+    ),
+    (
+        "The calendar can't be shown yet.",
+        "Aínda non se pode amosar o calendario.",
     ),
     (
         "The download didn't match its checksum or size, so it wasn't installed. Try again.",
@@ -1895,6 +1933,7 @@ pub static GL: &[(&str, &str)] = &[
     ("To", "Ata"),
     ("Today", "Hoxe"),
     ("Today / tomorrow", "Hoxe / mañá"),
+    ("Today already counts.", "O día de hoxe xa conta."),
     (
         "Too many attempts — please wait a moment and try again",
         "Demasiados intentos — agarda un momento e téntao de novo",
@@ -2190,6 +2229,10 @@ pub static GL: &[(&str, &str)] = &[
         "Saltaches {count} episodio(s) sen ver antes deste. Queres marcalos tamén como vistos?",
     ),
     (
+        "You started something new or repeated something. It counts for the streak.",
+        "Comezaches algo novo ou repetiches algo. Conta para a racha.",
+    ),
+    (
         "You won't see each other's comments, reviews or profile, and you'll stop following each other.",
         "Non veredes os comentarios, as recensións nin o perfil do outro, e deixaredes de seguirvos.",
     ),
@@ -2284,6 +2327,8 @@ pub static GL: &[(&str, &str)] = &[
     ),
     ("bottom {pct}%", "o {pct}% inferior"),
     ("d", "d"),
+    ("day in a row", "día seguido"),
+    ("days in a row", "días seguidos"),
     ("dropped", "abandonou"),
     (
         "e.g. http://192.168.0.50:8000 from your phone",
@@ -2392,7 +2437,12 @@ pub static GL: &[(&str, &str)] = &[
         "{n} follows already in place",
         "{n} seguidos xa estaban activos",
     ),
+    ("{n} in the diary", "{n} no diario"),
     ("{n} min", "{n} min"),
+    (
+        "{n} more days for the {days}-day badge.",
+        "Fáltanche {n} días para a insignia de {days} días.",
+    ),
     (
         "{n} more tap to hide server settings",
         "{n} toque máis para ocultar a configuración do servidor",
@@ -2436,6 +2486,7 @@ pub static GL: &[(&str, &str)] = &[
         "{n} updated with new data",
         "{n} actualizados con novos datos",
     ),
+    ("{n}-day badge", "Insignia de {n} días"),
     ("{n}×", "{n}×"),
     ("{seasons} seasons", "{seasons} tempadas"),
     ("{start}–present", "{start}–presente"),
@@ -2446,6 +2497,7 @@ pub static GL: &[(&str, &str)] = &[
         "{version} · build {build} · {channel}",
         "{version} · compilación {build} · {channel}",
     ),
+    ("{week} eps · 7d", "{week} eps · 7d"),
     (
         "{week} eps · 7d · {streak}d streak",
         "{week} eps · 7d · {streak}d de racha",

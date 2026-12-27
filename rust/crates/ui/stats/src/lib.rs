@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.802470
-+ Revised: 	2026/12/27 15:59:11.625840
++ Revised: 	2026/12/27 16:14:53.467027
 */
 
 //! What the reader's watching adds up to: the statistics, the diary, the ranking and the badges.
@@ -23,6 +23,7 @@ mod ranking;
 mod ratings;
 mod score;
 mod shows;
+mod streak;
 mod through;
 mod wording;
 
@@ -41,6 +42,7 @@ pub use ranking::RankingScreen;
 pub use ratings::StatsRatingsScreen;
 pub use score::{Arc, Chip};
 pub use shows::StatsShowsScreen;
+pub use streak::StreakCalendarScreen;
 pub use through::see_through;
 pub use wording::watch_time;
 

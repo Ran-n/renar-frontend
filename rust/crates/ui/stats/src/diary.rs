@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.132215
-+ Revised: 	2026/12/25 02:50:42.132215
++ Revised: 	2026/12/27 16:14:53.206207
 */
 
 //! The diary: everything the reader watched, the newest first, day by day.
@@ -20,10 +20,11 @@ use crate::fresh::use_fresh;
 use crate::pieces::Page;
 use crate::{Loaded, Scroll, Tail, use_list};
 use days::openings;
-use filter::{Filter, restore, save};
+pub(crate) use filter::Filter;
+use filter::{restore, save};
 use filters::{Days, Kinds};
-use row::Row;
-use source::Watches;
+pub(crate) use row::Row;
+pub(crate) use source::Watches;
 
 /// The diary's screen.
 #[component]

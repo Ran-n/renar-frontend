@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 01:41:24.468932
-+ Revised: 	2026/12/27 15:59:11.375448
++ Revised: 	2026/12/27 16:14:52.310850
 */
 
 //! Which screen is open and the ones kept under it. Screens ask to go somewhere; the workspace draws them.
@@ -81,6 +81,7 @@ pub enum Screen {
     Notifications,
     Ranking,
     StatsActivity,
+    StreakCalendar,
     StatsShows,
     StatsRatings,
     StatsGenres,

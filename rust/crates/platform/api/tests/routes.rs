@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.192671
-+ Revised: 	2026/12/26 00:30:49.278052
++ Revised: 	2026/12/27 16:14:52.199714
 */
 
 //! Every call asks for a route the server has, with a query and a body it takes, and every route the app needs has a
@@ -54,6 +54,18 @@ struct Route {
     query_needed: BTreeSet<String>,
     body: BTreeSet<String>,
     body_needed: BTreeSet<String>,
+}
+
+/// Only the Rust server has it, so the Python server's list doesn't.
+fn streak_days() -> Route {
+    let names = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+    Route {
+        name: "GET /badges/streak/days".to_owned(),
+        query: names(&["from", "to", "utc_offset"]),
+        query_needed: names(&["from", "to"]),
+        body: BTreeSet::new(),
+        body_needed: BTreeSet::new(),
+    }
 }
 
 impl Route {
@@ -394,9 +406,12 @@ async fn every_call_fits_a_route_and_every_route_has_a_call() {
     other_calls(&api).await;
     list_calls(&api).await;
     people_calls(&api).await;
+    let days = (date(2026, 1, 1), date(2026, 1, 31));
+    drop(api.streak_days(days, Some(60)).await);
 
-    let routes: Vec<Route> =
+    let mut routes: Vec<Route> =
         serde_json::from_str(include_str!("routes.json")).expect("wire.py wrote it");
+    routes.push(streak_days());
     let requests = server.received_requests().await.expect("they are recorded");
     let (called, wrong) = compare_all(&requests, &routes);
     let without: Vec<_> = routes

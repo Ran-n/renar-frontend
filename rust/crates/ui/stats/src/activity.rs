@@ -1,10 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.454591
-+ Revised: 	2026/12/25 02:50:36.454591
++ Revised: 	2026/12/27 16:14:52.570622
 */
 
-//! What was watched lately, the days in a row, and the days of the week.
+//! The daily streak, what was watched lately, and the days of the week.
 
 use std::collections::BTreeMap;
 
@@ -13,11 +13,13 @@ use renar_model_api::Stats;
 use renar_model_i18n::{Lang, fill};
 use renar_ui_shared::{Screen, Symbol, use_words};
 
+use crate::fresh::use_fresh;
 use crate::numbers::use_numbers;
 use crate::pieces::{Accent, Bar, Bars, Figure, Page, Waiting};
+use crate::streak::StreakCard;
 
 /// The server's name of each day, and its short one, a text to translate.
-const DAYS: [(&str, &str); 7] = [
+pub const DAYS: [(&str, &str); 7] = [
     ("Monday", "Mon"),
     ("Tuesday", "Tue"),
     ("Wednesday", "Wed"),
@@ -32,9 +34,11 @@ const DAYS: [(&str, &str); 7] = [
 pub fn StatsActivityScreen() -> Element {
     let words = use_words();
     let numbers = use_numbers(Screen::StatsActivity);
+    use_fresh(Screen::StatsActivity, move || numbers.streak.refresh());
     rsx! {
         Page { title: words.tr("Activity"),
             main { class: "page stats-page",
+                StreakCard { streak: numbers.streak }
                 if let Some(stats) = (numbers.stats)() {
                     Activity { stats }
                 } else {
@@ -49,7 +53,6 @@ pub fn StatsActivityScreen() -> Element {
 fn Activity(stats: Stats) -> Element {
     let words = use_words();
     let lang = words.lang();
-    let days = |count: i32| format!("{count}{}", words.tr("d"));
     let busiest = stats.most_active_day.as_deref().unwrap_or_default();
     let busiest = (!busiest.is_empty()).then(|| {
         let text = words.tr("Most active day: {day}");
@@ -62,12 +65,6 @@ fn Activity(stats: Stats) -> Element {
             }
             Figure { symbol: Symbol::Month, accent: Accent::Blue, value: stats.episodes_last_30_days.to_string(),
                 label: "Eps · 30 days",
-            }
-            Figure { symbol: Symbol::Fire, accent: Accent::Orange, value: days(stats.current_streak_days),
-                label: "Current streak",
-            }
-            Figure { symbol: Symbol::Trophy, accent: Accent::Yellow, value: days(stats.longest_streak_days),
-                label: "Longest streak",
             }
         }
         if let Some(busiest) = busiest {

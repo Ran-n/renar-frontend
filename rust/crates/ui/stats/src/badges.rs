@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.498638
-+ Revised: 	2026/12/27 15:59:11.417089
++ Revised: 	2026/12/27 16:14:52.783666
 */
 
 //! The badges somebody earned by watching: their words and drawings, the shelf on a profile, the screen with all of them, one up
@@ -22,3 +22,4 @@ pub use detail::BadgeScreen;
 pub use queue::{BadgeCards, BadgeQueue};
 pub use screen::BadgesScreen;
 pub use shelf::BadgeShelf;
+pub use words::STREAK;

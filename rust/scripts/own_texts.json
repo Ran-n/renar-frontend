@@ -390,5 +390,180 @@
     "pt-BR": "Marcos",
     "es": "Hitos",
     "eo": "Mejloŝtonoj"
+  },
+  "day in a row": {
+    "gl": "día seguido",
+    "pt": "dia seguido",
+    "pt-BR": "dia seguido",
+    "es": "día seguido",
+    "eo": "sinsekva tago"
+  },
+  "days in a row": {
+    "gl": "días seguidos",
+    "pt": "dias seguidos",
+    "pt-BR": "dias seguidos",
+    "es": "días seguidos",
+    "eo": "sinsekvaj tagoj"
+  },
+  "Longest": {
+    "gl": "A máis longa",
+    "pt": "A mais longa",
+    "pt-BR": "A mais longa",
+    "es": "La más larga",
+    "eo": "Plej longa"
+  },
+  "{n}-day badge": {
+    "gl": "Insignia de {n} días",
+    "pt": "Insígnia de {n} dias",
+    "pt-BR": "Insígnia de {n} dias",
+    "es": "Insignia de {n} días",
+    "eo": "Insigno de {n} tagoj"
+  },
+  "1 more day for the {days}-day badge.": {
+    "gl": "Fáltache 1 día para a insignia de {days} días.",
+    "pt": "Falta 1 dia para a insígnia de {days} dias.",
+    "pt-BR": "Falta 1 dia para a insígnia de {days} dias.",
+    "es": "Te falta 1 día para la insignia de {days} días.",
+    "eo": "Ankoraŭ 1 tago ĝis la insigno de {days} tagoj."
+  },
+  "{n} more days for the {days}-day badge.": {
+    "gl": "Fáltanche {n} días para a insignia de {days} días.",
+    "pt": "Faltam {n} dias para a insígnia de {days} dias.",
+    "pt-BR": "Faltam {n} dias para a insígnia de {days} dias.",
+    "es": "Te faltan {n} días para la insignia de {days} días.",
+    "eo": "Ankoraŭ {n} tagoj ĝis la insigno de {days} tagoj."
+  },
+  "Mark an episode, a film or a book today to start a streak.": {
+    "gl": "Marca hoxe un episodio, unha película ou un libro para comezar unha racha.",
+    "pt": "Marque hoje um episódio, um filme ou um livro para começar uma sequência.",
+    "pt-BR": "Marque hoje um episódio, um filme ou um livro para começar uma sequência.",
+    "es": "Marca hoy un episodio, una película o un libro para empezar una racha.",
+    "eo": "Marku hodiaŭ epizodon, filmon aŭ libron por komenci sinsekvon."
+  },
+  "Mark an episode, a film or a book today to make it {n}.": {
+    "gl": "Marca hoxe un episodio, unha película ou un libro e xa serán {n}.",
+    "pt": "Marque hoje um episódio, um filme ou um livro e já serão {n}.",
+    "pt-BR": "Marque hoje um episódio, um filme ou um livro e já serão {n}.",
+    "es": "Marca hoy un episodio, una película o un libro y ya serán {n}.",
+    "eo": "Marku hodiaŭ epizodon, filmon aŭ libron, kaj estos {n}."
+  },
+  "Today already counts.": {
+    "gl": "O día de hoxe xa conta.",
+    "pt": "O dia de hoje já conta.",
+    "pt-BR": "O dia de hoje já conta.",
+    "es": "El día de hoy ya cuenta.",
+    "eo": "La hodiaŭa tago jam kalkuliĝas."
+  },
+  "See the calendar": {
+    "gl": "Ver o calendario",
+    "pt": "Ver o calendário",
+    "pt-BR": "Ver o calendário",
+    "es": "Ver el calendario",
+    "eo": "Vidi la kalendaron"
+  },
+  "Could not load your streak": {
+    "gl": "Non se puido cargar a túa racha",
+    "pt": "Não foi possível carregar a sua sequência",
+    "pt-BR": "Não foi possível carregar sua sequência",
+    "es": "No se pudo cargar tu racha",
+    "eo": "Ne eblis ŝargi vian sinsekvon"
+  },
+  "Streak calendar": {
+    "gl": "Calendario da racha",
+    "pt": "Calendário da sequência",
+    "pt-BR": "Calendário da sequência",
+    "es": "Calendario de la racha",
+    "eo": "Kalendaro de la sinsekvo"
+  },
+  "Previous month": {
+    "gl": "Mes anterior",
+    "pt": "Mês anterior",
+    "pt-BR": "Mês anterior",
+    "es": "Mes anterior",
+    "eo": "Antaŭa monato"
+  },
+  "Next month": {
+    "gl": "Mes seguinte",
+    "pt": "Mês seguinte",
+    "pt-BR": "Próximo mês",
+    "es": "Mes siguiente",
+    "eo": "Sekva monato"
+  },
+  "{n} in the diary": {
+    "gl": "{n} no diario",
+    "pt": "{n} no diário",
+    "pt-BR": "{n} no diário",
+    "es": "{n} en el diario",
+    "eo": "{n} en la taglibro"
+  },
+  "Counts for the streak": {
+    "gl": "Conta para a racha",
+    "pt": "Conta para a sequência",
+    "pt-BR": "Conta para a sequência",
+    "es": "Cuenta para la racha",
+    "eo": "Kalkuliĝas por la sinsekvo"
+  },
+  "Less": {
+    "gl": "Menos",
+    "pt": "Menos",
+    "pt-BR": "Menos",
+    "es": "Menos",
+    "eo": "Malpli"
+  },
+  "Press a day to see what you watched.": {
+    "gl": "Preme un día para ver o que viches.",
+    "pt": "Toque num dia para ver o que viu.",
+    "pt-BR": "Toque em um dia para ver o que você assistiu.",
+    "es": "Pulsa un día para ver lo que viste.",
+    "eo": "Premu tagon por vidi, kion vi spektis."
+  },
+  "Nothing on this day.": {
+    "gl": "Non hai nada neste día.",
+    "pt": "Não há nada neste dia.",
+    "pt-BR": "Não há nada neste dia.",
+    "es": "No hay nada en este día.",
+    "eo": "Estas nenio en ĉi tiu tago."
+  },
+  "Nothing watched this month.": {
+    "gl": "Non viches nada neste mes.",
+    "pt": "Não viu nada neste mês.",
+    "pt-BR": "Você não assistiu a nada neste mês.",
+    "es": "No viste nada en este mes.",
+    "eo": "Vi spektis nenion en ĉi tiu monato."
+  },
+  "You started something new or repeated something. It counts for the streak.": {
+    "gl": "Comezaches algo novo ou repetiches algo. Conta para a racha.",
+    "pt": "Começou algo novo ou repetiu algo. Conta para a sequência.",
+    "pt-BR": "Você começou algo novo ou repetiu algo. Conta para a sequência.",
+    "es": "Empezaste algo nuevo o repetiste algo. Cuenta para la racha.",
+    "eo": "Vi komencis ion novan aŭ ripetis ion. Ĝi kalkuliĝas por la sinsekvo."
+  },
+  "It doesn't count for the streak: only what you mark on the day, one at a time, does.": {
+    "gl": "Non conta para a racha: só conta o que marcas no mesmo día e dun en un.",
+    "pt": "Não conta para a sequência: só conta o que marca no próprio dia e um de cada vez.",
+    "pt-BR": "Não conta para a sequência: só conta o que você marca no próprio dia e um de cada vez.",
+    "es": "No cuenta para la racha: solo cuenta lo que marcas en el mismo día y de uno en uno.",
+    "eo": "Ĝi ne kalkuliĝas por la sinsekvo: kalkuliĝas nur tio, kion vi markas en la sama tago kaj unuope."
+  },
+  "The calendar can't be shown yet.": {
+    "gl": "Aínda non se pode amosar o calendario.",
+    "pt": "Ainda não é possível mostrar o calendário.",
+    "pt-BR": "Ainda não é possível mostrar o calendário.",
+    "es": "Todavía no se puede mostrar el calendario.",
+    "eo": "Ankoraŭ ne eblas montri la kalendaron."
+  },
+  "1 ep · 7d": {
+    "gl": "1 ep · 7d",
+    "pt": "1 ep · 7d",
+    "pt-BR": "1 ep · 7d",
+    "es": "1 ep · 7d",
+    "eo": "1 epizodo · 7t"
+  },
+  "{week} eps · 7d": {
+    "gl": "{week} eps · 7d",
+    "pt": "{week} eps · 7d",
+    "pt-BR": "{week} eps · 7d",
+    "es": "{week} eps · 7d",
+    "eo": "{week} epizodoj · 7t"
   }
 }

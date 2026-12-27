@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.988492
-+ Revised: 	2026/12/25 02:50:47.988492
++ Revised: 	2026/12/27 16:14:54.143215
 */
 
 //! When and where something was watched: the date under a watch, the place beside it, and the list of every watch.
@@ -18,7 +18,7 @@ mod tally;
 
 pub use change::{change, complain, finish};
 pub use date::WatchDate;
-pub use dates::{Moment, air_text, day_text, is_future, moment_text, today};
+pub use dates::{Moment, air_text, day_text, is_future, moment_text, month_text, today};
 pub use events::WatchEvents;
 pub use here::{Here, use_here};
 pub use hold::HoldButton;

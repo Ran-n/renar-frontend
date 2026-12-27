@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.757412
-+ Revised: 	2026/12/27 15:59:11.783228
++ Revised: 	2026/12/27 16:14:54.276302
 */
 
 //! Which component draws each screen.
@@ -24,7 +24,7 @@ use renar_ui_shared::{Loading, Nav, Screen, TabBar, use_return};
 use renar_ui_social::{BlockedScreen, NotificationsScreen, SocialScreen, UserScreen};
 use renar_ui_stats::{
     BadgeCardScreen, BadgeScreen, BadgesScreen, DiaryScreen, RankingScreen, StatsActivityScreen,
-    StatsGenresScreen, StatsRatingsScreen, StatsScreen, StatsShowsScreen,
+    StatsGenresScreen, StatsRatingsScreen, StatsScreen, StatsShowsScreen, StreakCalendarScreen,
 };
 use renar_ui_themes::{
     AppearanceColorsScreen, CustomThemesScreen, PremiumScreen, ThemeBuilderScreen,
@@ -64,6 +64,7 @@ pub fn OneScreen(screen: Screen) -> Element {
         Screen::Grades(title) => rsx! { GradesScreen { title: *title } },
         Screen::Stats => rsx! { Tab { open: "Stats", StatsScreen {} } },
         Screen::StatsActivity => rsx! { StatsActivityScreen {} },
+        Screen::StreakCalendar => rsx! { StreakCalendarScreen {} },
         Screen::StatsShows => rsx! { StatsShowsScreen {} },
         Screen::StatsRatings => rsx! { StatsRatingsScreen {} },
         Screen::StatsGenres => rsx! { StatsGenresScreen {} },

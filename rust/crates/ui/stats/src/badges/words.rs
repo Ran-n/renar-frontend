@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.853240
-+ Revised: 	2026/12/27 17:28:57.240412
++ Revised: 	2026/12/27 16:14:53.017646
 */
 
 //! What each badge is called, its tier and why it was earned, and one place on the shelf for each however many of its

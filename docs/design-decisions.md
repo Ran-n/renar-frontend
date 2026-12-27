@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/27 15:59:11.278660
++ Revised: 	2026/12/27 16:14:50.283532
 -->
 
 # Design decisions
@@ -3540,6 +3540,30 @@ aggressively truncated. Making each slice a separate navigable screen
 lets every view show its full dataset without overwhelming the summary.
 The shared module avoids copy-pasting the same fetch-and-cache pattern and
 card layout across five separate files.
+
+### The streak is the badge's, shown as the way to the next badge (Rust app, decided 2026-12-27)
+
+Activity had the streak and the longest one as two boxes among others. The owner saw no value in two bare numbers and
+chose, from drawings, a card about the next badge with the history as a calendar.
+
+- **One streak in the whole app: the one the badges are given for.** The server has two. The statistics' one counts
+  every dated watch, imports and typed dates too; the badge's counts only days with something marked as it was
+  watched. A sentence about the next badge is only true of the second, and two different "current streaks" would need
+  explaining, so the card, the line under Stats › Activity and the shelf on a profile all show the badge's
+  (`GET /badges/mine`). `Stats.current_streak_days` and `longest_streak_days` are still sent and no screen shows them.
+  Somebody who mostly imports or types dates sees a lower number than before.
+- **The next badge is the first one never earned**, not the first above the current run, since each is given once: with
+  11 days now and 34 as the longest, the 30-day badge is there already and the card aims at 100, as the server's
+  `/badges/progress` does. The milestones are a rule repeated from the server (`streak/road.rs`), because the only route
+  that tells the next one is a premium one.
+- **Three milestones on the line:** 7, 30 and 100, and after those the last one reached and the next two years. Each
+  stretch has a scale of its own; on one scale the first week would be invisible beside a year.
+- **What to do today is said only when it is known.** Whether today counts comes from `GET /badges/streak/days`, which
+  only the Rust server has. An older one answers 404: the card then leaves out that line and the calendar's button.
+- **The calendar's colour is the diary's count, and a flame says that the day counts.** The two are different: a season
+  marked at once fills a day without counting, and a rewatch counts without a line in the diary. Pressing a day says
+  which and lists its part of the diary. The number stands above the colour because no theme's orange, at every
+  strength, lets a text on it be read.
 
 ### Diary is its own page under Stats, loaded a page at a time
 

@@ -1,12 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.758710
-+ Revised: 	2026/12/25 00:06:39.758710
++ Revised: 	2026/12/27 16:14:51.757661
 */
 
 //! Other readers, and badges.
 
-use renar_model_api::{BadgeShelf, Entry, FeedEntry, MyBadge, MyBadgeShelf, PublicUser};
+use jiff::civil::Date;
+use renar_model_api::{
+    BadgeShelf, Entry, FeedEntry, MyBadge, MyBadgeShelf, PublicUser, StreakHistory,
+};
 use reqwest::Method;
 use serde_json::json;
 
@@ -78,6 +81,18 @@ impl Api {
     /// The reader's own badges and streak.
     pub async fn my_badges(&self) -> Result<MyBadgeShelf, ApiError> {
         self.get("/badges/mine").answer().await
+    }
+
+    /// The days behind the reader's streak from `from` to `to`, at most 42, with days as their clock counts them
+    /// (`offset`, minutes east of UTC). A server older than it answers 404.
+    pub async fn streak_days(
+        &self,
+        (from, to): (Date, Date),
+        offset: Option<i32>,
+    ) -> Result<StreakHistory, ApiError> {
+        let call = self.get("/badges/streak/days").with("from", from);
+        let call = call.with("to", to).maybe("utc_offset", offset);
+        call.answer().await
     }
 
     /// The badges whose card is still to be shown, in the order earned.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.405356
-+ Revised: 	2026/12/27 06:01:46.801991
++ Revised: 	2026/12/27 16:14:50.736667
 */
 
 //! Esperanto. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -32,6 +32,7 @@ pub static EO: &[(&str, &str)] = &[
         "1 ero jam estis en via biblioteko",
     ),
     ("1 ep", "1 ep."),
+    ("1 ep · 7d", "1 epizodo · 7t"),
     (
         "1 ep · 7d · {streak}d streak",
         "1 epizodo · 7t · {streak}t seninterrompo",
@@ -40,6 +41,10 @@ pub static EO: &[(&str, &str)] = &[
     ("1 follow already in place", "1 sekvato jam estis aktiva"),
     ("1 follower", "1 sekvanto"),
     ("1 following", "1 sekvata"),
+    (
+        "1 more day for the {days}-day badge.",
+        "Ankoraŭ 1 tago ĝis la insigno de {days} tagoj.",
+    ),
     ("1 page (your count)", "1 paĝo (mia kalkulo)"),
     (
         "1 picture couldn't be restored",
@@ -460,6 +465,10 @@ pub static EO: &[(&str, &str)] = &[
         "Ne eblis ŝargi tion, kion vi jam spektis",
     ),
     (
+        "Could not load your streak",
+        "Ne eblis ŝargi vian sinsekvon",
+    ),
+    (
         "Could not mark all earlier episodes — please try again",
         "Ne eblis marki ĉiujn antaŭajn epizodojn — bonvolu reprovi",
     ),
@@ -533,6 +542,7 @@ pub static EO: &[(&str, &str)] = &[
         "Ne eblis komenci la malinstalilon de la malnova kopio, do nenio ŝanĝiĝis.",
     ),
     ("Countdown pill", "Retrokalkula kapsuleto"),
+    ("Counts for the streak", "Kalkuliĝas por la sinsekvo"),
     ("Create account", "Krei konton"),
     ("Creator", "Kreinto"),
     ("Crime", "Krimo"),
@@ -823,6 +833,10 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("Invite code has expired", "La invitkodo eksvalidiĝis"),
     (
+        "It doesn't count for the streak: only what you mark on the day, one at a time, does.",
+        "Ĝi ne kalkuliĝas por la sinsekvo: kalkuliĝas nur tio, kion vi markas en la sama tago kaj unuope.",
+    ),
+    (
         "It names two things at once: the journey itself — the continuous thread of a life, every book, film, city and encounter along it — and the vessel that keeps it, the record without which the journey would leave no trace.",
         "Ĝi nomas du aferojn samtempe: la vojaĝon mem — la senĉesan fadenon de vivo, ĉiun libron, filmon, urbon kaj renkonton laŭlonge de ĝi — kaj la vazon, kiu tenas ĝin, la registron sen kiu la vojaĝo lasus neniun spuron.",
     ),
@@ -854,6 +868,7 @@ pub static EO: &[(&str, &str)] = &[
         "Se ne agorditaj, ili aŭtomate derivas de la baza koloro.",
     ),
     ("Legal", "Jura"),
+    ("Less", "Malpli"),
     ("Library", "Biblioteko"),
     ("Library entries added", "Bibliotekaj eroj aldonitaj"),
     ("Library page size", "Paĝogrando de la biblioteko"),
@@ -873,11 +888,20 @@ pub static EO: &[(&str, &str)] = &[
     ("Loading more…", "Ŝargante pli…"),
     ("Loading…", "Ŝargante…"),
     ("Log in", "Ensaluti"),
+    ("Longest", "Plej longa"),
     ("Longest streak", "Plej longa sinsekvo"),
     ("Look up", "Serĉi"),
     ("Made by Breren", "Farita de Breren"),
     ("Mar", "mar"),
     ("Mark all read", "Marki ĉion legita"),
+    (
+        "Mark an episode, a film or a book today to make it {n}.",
+        "Marku hodiaŭ epizodon, filmon aŭ libron, kaj estos {n}.",
+    ),
+    (
+        "Mark an episode, a film or a book today to start a streak.",
+        "Marku hodiaŭ epizodon, filmon aŭ libron por komenci sinsekvon.",
+    ),
     ("Mark as read", "Marki legita"),
     ("Mark as watched", "Marki kiel spektita"),
     ("Mark as {status}", "Marki kiel {status}"),
@@ -973,6 +997,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Newest first", "Plej novaj unue"),
     ("News", "Novaĵoj"),
     ("Next", "Sekva"),
+    ("Next month", "Sekva monato"),
     ("No account? Register", "Ĉu sen konto? Registriĝu"),
     (
         "No alternate backdrops found",
@@ -1057,6 +1082,7 @@ pub static EO: &[(&str, &str)] = &[
         "La notoj povas havi maksimume {n} signojn",
     ),
     ("Nothing in progress", "Nenio en progreso"),
+    ("Nothing on this day.", "Estas nenio en ĉi tiu tago."),
     ("Nothing saved yet", "Ankoraŭ nenio konservita"),
     (
         "Nothing upcoming.\nShows you track will appear here when new episodes are scheduled.",
@@ -1065,6 +1091,10 @@ pub static EO: &[(&str, &str)] = &[
     (
         "Nothing watched matches these filters",
         "Nenio spektita kongruas kun ĉi tiuj filtriloj",
+    ),
+    (
+        "Nothing watched this month.",
+        "Vi spektis nenion en ĉi tiu monato.",
     ),
     ("Nothing watched yet", "Ankoraŭ nenio spektita"),
     ("Notifications", "Sciigoj"),
@@ -1200,9 +1230,14 @@ pub static EO: &[(&str, &str)] = &[
         "Premio malŝlosas vian rangon",
     ),
     ("Preparing your export…", "Preparante vian eksporton…"),
+    (
+        "Press a day to see what you watched.",
+        "Premu tagon por vidi, kion vi spektis.",
+    ),
     ("Press back again to exit", "Premu reen denove por eliri"),
     ("Preview", "Antaŭrigardo"),
     ("Previous", "Antaŭa"),
+    ("Previous month", "Antaŭa monato"),
     ("Primary", "Ĉefa"),
     (
         "Priority access to free features",
@@ -1414,6 +1449,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Security", "Sekureco"),
     ("See Metagrades", "Vidi la metanotojn"),
     ("See full library →", "Vidi plenan bibliotekon →"),
+    ("See the calendar", "Vidi la kalendaron"),
     ("Send code", "Sendi kodon"),
     ("Sep", "sep"),
     ("Series progress color", "Koloro de progrezo de serio"),
@@ -1481,6 +1517,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("Stone", "Ŝtono"),
     ("Stop skipping", "Ĉesi preterpasi"),
+    ("Streak calendar", "Kalendaro de la sinsekvo"),
     ("Streaming", "Retfluo"),
     (
         "Streaming services are unavailable right now",
@@ -1605,6 +1642,10 @@ pub static EO: &[(&str, &str)] = &[
     (
         "The book catalog is unavailable",
         "La libro-katalogo ne estas disponebla",
+    ),
+    (
+        "The calendar can't be shown yet.",
+        "Ankoraŭ ne eblas montri la kalendaron.",
     ),
     (
         "The download didn't match its checksum or size, so it wasn't installed. Try again.",
@@ -1847,6 +1888,7 @@ pub static EO: &[(&str, &str)] = &[
     ("To", "Ĝis"),
     ("Today", "Hodiaŭ"),
     ("Today / tomorrow", "Hodiaŭ / morgaŭ"),
+    ("Today already counts.", "La hodiaŭa tago jam kalkuliĝas."),
     (
         "Too many attempts — please wait a moment and try again",
         "Tro da provoj — bonvolu atendi momenton kaj provu denove",
@@ -2115,6 +2157,10 @@ pub static EO: &[(&str, &str)] = &[
         "Vi preterpasis {count} nespektita(j)n epizodo(j)n antaŭ ĉi tiu. Ĉu marki ilin ankaŭ kiel spektitaj?",
     ),
     (
+        "You started something new or repeated something. It counts for the streak.",
+        "Vi komencis ion novan aŭ ripetis ion. Ĝi kalkuliĝas por la sinsekvo.",
+    ),
+    (
         "You won't see each other's comments, reviews or profile, and you'll stop following each other.",
         "Vi ne vidos la komentojn, recenzojn nek profilon unu de la alia, kaj vi ĉesos sekvi unu la alian.",
     ),
@@ -2206,6 +2252,8 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("bottom {pct}%", "lastaj {pct}%"),
     ("d", "t"),
+    ("day in a row", "sinsekva tago"),
+    ("days in a row", "sinsekvaj tagoj"),
     ("dropped", "forlasis"),
     (
         "e.g. http://192.168.0.50:8000 from your phone",
@@ -2311,7 +2359,12 @@ pub static EO: &[(&str, &str)] = &[
         "{n} follows already in place",
         "{n} sekvatoj jam estis aktivaj",
     ),
+    ("{n} in the diary", "{n} en la taglibro"),
     ("{n} min", "{n} min"),
+    (
+        "{n} more days for the {days}-day badge.",
+        "Ankoraŭ {n} tagoj ĝis la insigno de {days} tagoj.",
+    ),
     (
         "{n} more tap to hide server settings",
         "{n} plia tuŝo por kaŝi la servilajn agordojn",
@@ -2352,6 +2405,7 @@ pub static EO: &[(&str, &str)] = &[
         "{n} updated with new data",
         "{n} ĝisdatigitaj kun novaj datumoj",
     ),
+    ("{n}-day badge", "Insigno de {n} tagoj"),
     ("{n}×", "{n}×"),
     ("{seasons} seasons", "{seasons} sezonoj"),
     ("{start}–present", "{start}–nun"),
@@ -2362,6 +2416,7 @@ pub static EO: &[(&str, &str)] = &[
         "{version} · build {build} · {channel}",
         "{version} · konstruo {build} · {channel}",
     ),
+    ("{week} eps · 7d", "{week} epizodoj · 7t"),
     (
         "{week} eps · 7d · {streak}d streak",
         "{week} epizodoj · 7t · {streak}t seninterrompo",

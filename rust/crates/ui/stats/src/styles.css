@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.284590
-+ Revised: 	2026/12/27 17:28:57.296856
++ Revised: 	2026/12/27 17:12:55.138978
 */
 
 /* numbers: the statistics, the diary, the ranking and the badges */
@@ -66,6 +66,64 @@ button.stats-rank::after { content: ""; position: absolute; top: -12px; bottom: 
   place-items: center; border-radius: 50%; background: var(--surface-container-highest); border: 1px solid var(--page); }
 .stats-metrics { overflow-x: auto; margin: 0; }
 .stats-metrics button { min-height: 48px; padding: 12px; justify-content: center; white-space: nowrap; }
+
+/* the daily streak: its card, and its history as a calendar */
+.stats-streak { padding: 18px 16px; border-radius: 16px; background: var(--surface-container-highest); }
+.stats-streak > * + * { margin-top: 14px; }
+.stats-streak > .stats-outlined { width: 100%; min-height: 44px; }
+.stats-run { display: flex; align-items: center; }
+.stats-run > * + * { margin-left: 10px; }
+.stats-run > span { flex: none; line-height: 0; }
+.stats-run strong, .stats-run div span, .stats-run div b { display: block; }
+.stats-run strong { font-size: 44px; line-height: 1; }
+.stats-run div span { color: var(--on-surface-variant); }
+.stats-run .stats-longest { margin-left: auto; text-align: right; }
+.stats-longest b { font-size: 18px; }
+.stats-cold { color: var(--on-surface-variant); }
+.stats-road { position: relative; height: 48px; }
+.stats-road::before, .stats-road i { content: ""; position: absolute; top: 8px; left: 0; height: 8px; border-radius: 4px; }
+.stats-road::before { width: 100%; background: var(--outline-variant); }
+.stats-road i { background: var(--accent-orange); }
+.stats-road ol { margin: 0; padding: 0; list-style: none; }
+.stats-road li { position: absolute; top: 0; width: 48px; margin-left: -24px; font-size: 13px; text-align: center;
+  color: var(--on-surface-variant); }
+.stats-road li span { display: grid; place-items: center; width: 24px; height: 24px; margin: 0 auto 4px;
+  border-radius: 50%; border: 3px solid var(--outline); background: var(--surface-container-highest); }
+.stats-road .stats-behind { color: var(--on-surface); font-weight: 600; }
+.stats-road .stats-behind span { border-color: var(--accent-orange); }
+.stats-next { position: relative; z-index: 0; padding: 10px 12px; }
+.stats-next::before { content: ""; position: absolute; z-index: -1; top: 0; left: 0; width: 100%; height: 100%;
+  border-radius: 10px; background: var(--accent-orange); opacity: .16; }
+.stats-next p { margin: 0; }
+.stats-next p + p { margin-top: 4px; }
+.stats-turner { display: flex; align-items: center; justify-content: space-between; max-width: 480px; }
+.stats-turner h2 { margin: 0; }
+.stats-turner :disabled { opacity: .35; }
+.stats-flipped { transform: rotate(180deg); }
+.stats-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; max-width: 480px; }
+.stats-month[aria-busy="true"] { opacity: .5; }
+.stats-month small { font-size: 12px; text-align: center; color: var(--on-surface-variant); }
+/* the number stands above the colour, not on it: an accent dark or light enough to be read on in every theme isn't
+   there */
+.stats-cell { min-width: 0; height: 54px; padding: 2px; border: 2px solid transparent; border-radius: 10px;
+  color: var(--on-surface); }
+.stats-cell > span { display: flex; align-items: center; justify-content: center; height: 20px; font-size: 13px; }
+.stats-cell .icon { margin-left: 1px; color: var(--accent-orange); }
+.stats-cell[aria-current] { border: 2px dashed var(--on-surface); font-weight: 700; }
+.stats-cell[aria-pressed="true"] { border: 2px solid var(--on-surface); }
+.stats-cell:disabled { opacity: .4; }
+.stats-shade { position: relative; display: block; height: 26px; border-radius: 6px; overflow: hidden;
+  background: var(--surface-container-highest); }
+/* a layer of its own, since only its strength changes */
+.stats-shade::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: var(--accent-orange); opacity: 0; }
+.stats-shade-1::before { opacity: .3; } .stats-shade-2::before { opacity: .55; }
+.stats-shade-3::before { opacity: .78; } .stats-shade-4::before { opacity: 1; }
+.stats-legend { display: flex; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--on-surface-variant); }
+.stats-legend > * + * { margin-left: 4px; }
+.stats-legend .stats-shade { width: 16px; height: 16px; border-radius: 4px; }
+.stats-legend .stats-flame { display: flex; align-items: center; margin-left: 16px; }
+.stats-flame .icon { margin-right: 4px; color: var(--accent-orange); }
 
 .stats-bars { margin: 0; font-size: 12px; }
 .stats-bars div { display: flex; align-items: center; min-height: 20px; }

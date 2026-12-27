@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/27 15:59:11.309349
++ Revised: 	2026/12/27 16:14:50.364722
 -->
 
 # User guide
@@ -94,6 +94,12 @@ Badges are earned by watching: **On air** (an episode within a day of airing), *
 the **Daily streak**, and **All year round** for watching something in every month of a year, which comes when the year
 is over. A card opens when you earn one. Your profile shows the best five, and **Show all** opens the rest, by
 kind and by metal.
+
+**Stats › Activity** shows your daily streak: how many days in a row you've marked something, your longest run, how many
+days are left for the next badge (7, 30 and 100 days, then every year) and whether today counts already. A day counts when
+you mark an episode, a film or a book on it. A whole season marked at once, an import or a date you type don't count.
+**See the calendar** opens your history month by month: the stronger the colour, the more you watched, and a flame marks
+the days that count. Press a day to see what you watched.
 
 ## People
 

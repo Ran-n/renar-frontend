@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 00:27:49.137090
-+ Revised: 	2026/12/27 06:01:46.962597
++ Revised: 	2026/12/27 16:14:51.565316
 */
 
 //! Brazilian Portuguese. Written by `scripts/texts.py`: change `scripts/brazilian.json` and run it again.
@@ -32,6 +32,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "1 já estava na sua biblioteca",
     ),
     ("1 ep", "1 ep."),
+    ("1 ep · 7d", "1 ep · 7d"),
     (
         "1 ep · 7d · {streak}d streak",
         "1 ep · 7d · sequência de {streak}d",
@@ -40,6 +41,10 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("1 follow already in place", "1 pessoa já era seguida"),
     ("1 follower", "1 seguidor"),
     ("1 following", "1 seguindo"),
+    (
+        "1 more day for the {days}-day badge.",
+        "Falta 1 dia para a insígnia de {days} dias.",
+    ),
     ("1 page (your count)", "1 página (sua contagem)"),
     (
         "1 picture couldn't be restored",
@@ -514,6 +519,10 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Não foi possível carregar o que você já assistiu",
     ),
     (
+        "Could not load your streak",
+        "Não foi possível carregar sua sequência",
+    ),
+    (
         "Could not mark all earlier episodes — please try again",
         "Não foi possível marcar todos os episódios anteriores. Tente novamente",
     ),
@@ -599,6 +608,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Não foi possível iniciar o desinstalador da cópia antiga, por isso nada mudou.",
     ),
     ("Countdown pill", "Etiqueta da contagem regressiva"),
+    ("Counts for the streak", "Conta para a sequência"),
     ("Create account", "Criar conta"),
     ("Creator", "Criador"),
     ("Crime", "Crime"),
@@ -892,6 +902,10 @@ pub static PT_BR: &[(&str, &str)] = &[
     ),
     ("Invite code has expired", "O código de convite expirou"),
     (
+        "It doesn't count for the streak: only what you mark on the day, one at a time, does.",
+        "Não conta para a sequência: só conta o que você marca no próprio dia e um de cada vez.",
+    ),
+    (
         "It names two things at once: the journey itself — the continuous thread of a life, every book, film, city and encounter along it — and the vessel that keeps it, the record without which the journey would leave no trace.",
         "Dá nome a duas coisas ao mesmo tempo: a própria jornada, o fio contínuo de uma vida, com cada livro, filme, cidade e encontro ao longo dela; e o vaso que a guarda, o registro sem o qual a jornada não deixaria rastro.",
     ),
@@ -923,6 +937,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Se não forem definidas, elas vêm automaticamente da cor base.",
     ),
     ("Legal", "Legal"),
+    ("Less", "Menos"),
     ("Library", "Biblioteca"),
     ("Library entries added", "Itens adicionados à biblioteca"),
     ("Library page size", "Tamanho da página da biblioteca"),
@@ -942,11 +957,20 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Loading more…", "Carregando mais…"),
     ("Loading…", "Carregando…"),
     ("Log in", "Entrar"),
+    ("Longest", "A mais longa"),
     ("Longest streak", "Maior sequência"),
     ("Look up", "Pesquisar"),
     ("Made by Breren", "Feito por Breren"),
     ("Mar", "mar"),
     ("Mark all read", "Marcar tudo como lido"),
+    (
+        "Mark an episode, a film or a book today to make it {n}.",
+        "Marque hoje um episódio, um filme ou um livro e já serão {n}.",
+    ),
+    (
+        "Mark an episode, a film or a book today to start a streak.",
+        "Marque hoje um episódio, um filme ou um livro para começar uma sequência.",
+    ),
     ("Mark as read", "Marcar como lido"),
     ("Mark as watched", "Marcar como assistido"),
     ("Mark as {status}", "Marcar como {status}"),
@@ -1042,6 +1066,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Newest first", "Mais recentes primeiro"),
     ("News", "Notícias"),
     ("Next", "Próximo"),
+    ("Next month", "Próximo mês"),
     ("No account? Register", "Não tem conta? Cadastre-se"),
     (
         "No alternate backdrops found",
@@ -1132,6 +1157,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "As anotações podem ter no máximo {n} caracteres",
     ),
     ("Nothing in progress", "Nada em andamento"),
+    ("Nothing on this day.", "Não há nada neste dia."),
     ("Nothing saved yet", "Nada salvo ainda"),
     (
         "Nothing upcoming.\nShows you track will appear here when new episodes are scheduled.",
@@ -1140,6 +1166,10 @@ pub static PT_BR: &[(&str, &str)] = &[
     (
         "Nothing watched matches these filters",
         "Nada do que você assistiu corresponde a estes filtros",
+    ),
+    (
+        "Nothing watched this month.",
+        "Você não assistiu a nada neste mês.",
     ),
     ("Nothing watched yet", "Nada assistido ainda"),
     ("Notifications", "Notificações"),
@@ -1282,11 +1312,16 @@ pub static PT_BR: &[(&str, &str)] = &[
     ),
     ("Preparing your export…", "Preparando sua exportação…"),
     (
+        "Press a day to see what you watched.",
+        "Toque em um dia para ver o que você assistiu.",
+    ),
+    (
         "Press back again to exit",
         "Pressione Voltar novamente para sair",
     ),
     ("Preview", "Prévia"),
     ("Previous", "Anterior"),
+    ("Previous month", "Mês anterior"),
     ("Primary", "Primária"),
     (
         "Priority access to free features",
@@ -1498,6 +1533,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Security", "Segurança"),
     ("See Metagrades", "Ver as metanotas"),
     ("See full library →", "Ver a biblioteca completa →"),
+    ("See the calendar", "Ver o calendário"),
     ("Send code", "Enviar código"),
     ("Sep", "set"),
     ("Series progress color", "Cor do progresso da série"),
@@ -1568,6 +1604,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ),
     ("Stone", "Pedra"),
     ("Stop skipping", "Deixar de ignorar"),
+    ("Streak calendar", "Calendário da sequência"),
     ("Streaming", "Streaming"),
     (
         "Streaming services are unavailable right now",
@@ -1686,6 +1723,10 @@ pub static PT_BR: &[(&str, &str)] = &[
     (
         "The book catalog is unavailable",
         "O catálogo de livros está indisponível",
+    ),
+    (
+        "The calendar can't be shown yet.",
+        "Ainda não é possível mostrar o calendário.",
     ),
     (
         "The download didn't match its checksum or size, so it wasn't installed. Try again.",
@@ -1925,6 +1966,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("To", "Até"),
     ("Today", "Hoje"),
     ("Today / tomorrow", "Hoje / amanhã"),
+    ("Today already counts.", "O dia de hoje já conta."),
     (
         "Too many attempts — please wait a moment and try again",
         "Tentativas demais. Aguarde um momento e tente novamente",
@@ -2223,6 +2265,10 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Você pulou {count} episódio(s) não assistido(s) antes deste. Quer marcá-los como assistidos também?",
     ),
     (
+        "You started something new or repeated something. It counts for the streak.",
+        "Você começou algo novo ou repetiu algo. Conta para a sequência.",
+    ),
+    (
         "You won't see each other's comments, reviews or profile, and you'll stop following each other.",
         "Vocês não verão os comentários, as críticas nem o perfil um do outro e deixarão de se seguir.",
     ),
@@ -2314,6 +2360,8 @@ pub static PT_BR: &[(&str, &str)] = &[
     ),
     ("bottom {pct}%", "entre os {pct}% piores"),
     ("d", "d"),
+    ("day in a row", "dia seguido"),
+    ("days in a row", "dias seguidos"),
     ("dropped", "abandonou"),
     (
         "e.g. http://192.168.0.50:8000 from your phone",
@@ -2422,7 +2470,12 @@ pub static PT_BR: &[(&str, &str)] = &[
         "{n} follows already in place",
         "{n} pessoas já eram seguidas",
     ),
+    ("{n} in the diary", "{n} no diário"),
     ("{n} min", "{n} min"),
+    (
+        "{n} more days for the {days}-day badge.",
+        "Faltam {n} dias para a insígnia de {days} dias.",
+    ),
     (
         "{n} more tap to hide server settings",
         "Mais {n} toque para ocultar as configurações do servidor",
@@ -2466,6 +2519,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "{n} updated with new data",
         "{n} atualizados com novos dados",
     ),
+    ("{n}-day badge", "Insígnia de {n} dias"),
     ("{n}×", "{n}×"),
     ("{seasons} seasons", "{seasons} temporadas"),
     ("{start}–present", "{start}–presente"),
@@ -2476,6 +2530,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "{version} · build {build} · {channel}",
         "{version} · compilação {build} · {channel}",
     ),
+    ("{week} eps · 7d", "{week} eps · 7d"),
     (
         "{week} eps · 7d · {streak}d streak",
         "{week} eps · 7d · sequência de {streak}d",

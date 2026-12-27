@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.975819
-+ Revised: 	2026/12/27 05:02:08.214046
++ Revised: 	2026/12/27 16:14:53.695144
 */
 
 //! The tab of statistics: the time spent watching, and the ways into everything else that is counted.
@@ -15,6 +15,7 @@ use crate::Numbers;
 use crate::fresh::use_fresh;
 use crate::numbers::{Standing, use_numbers};
 use crate::pieces::{Accent, Figure, LinkRow, LockedRow, Waiting};
+use crate::streak::{Daily, StreakNow};
 use crate::wording::{shown_rank, standing, watch_time};
 
 /// The statistics, without the tab bar under them.
@@ -23,7 +24,10 @@ pub fn StatsScreen() -> Element {
     let words = use_words();
     let nav = use_context::<Nav>();
     let numbers = use_numbers(Screen::Stats);
-    use_fresh(Screen::Stats, move || numbers.rank());
+    use_fresh(Screen::Stats, move || {
+        numbers.rank();
+        numbers.streak.refresh();
+    });
     rsx! {
         header { class: "bar",
             button { class: "icon-button stats-home", r#type: "button", aria_label: words.tr("Home"), title: words.tr("Home"),
@@ -38,12 +42,13 @@ pub fn StatsScreen() -> Element {
                 h2 { {words.tr("Overview")} }
                 Counts { stats: stats.clone() }
                 h2 { {words.tr("Explore")} }
-                Links { stats }
+                Links { stats, streak: numbers.streak }
             } else {
                 Waiting { numbers,
                     onretry: move |()| {
                         numbers.refresh();
                         numbers.rank();
+                        numbers.streak.refresh();
                     },
                 }
             }
@@ -153,15 +158,16 @@ fn Counts(stats: Stats) -> Element {
     }
 }
 
-/// The last week and the days in a row.
-fn activity(stats: &Stats, words: Words) -> String {
-    let text = if stats.episodes_last_7_days == 1 {
-        words.tr("1 ep · 7d · {streak}d streak")
-    } else {
-        words.tr("{week} eps · 7d · {streak}d streak")
+/// The last week and, once it is known, the daily streak.
+fn activity(week: i32, streak: Option<Daily>, words: Words) -> String {
+    let text = match (week, streak) {
+        (1, Some(_)) => words.tr("1 ep · 7d · {streak}d streak"),
+        (1, None) => words.tr("1 ep · 7d"),
+        (_, Some(_)) => words.tr("{week} eps · 7d · {streak}d streak"),
+        (_, None) => words.tr("{week} eps · 7d"),
     };
-    let week = stats.episodes_last_7_days.to_string();
-    let streak = stats.current_streak_days.to_string();
+    let week = week.to_string();
+    let streak = streak.map_or(0, |streak| streak.current).to_string();
     fill(text, &[("week", &week), ("streak", &streak)])
 }
 
@@ -178,7 +184,7 @@ fn ratings(stats: &Stats, words: Words) -> String {
 
 /// The ways on: the log first, then what is drawn from it.
 #[component]
-fn Links(stats: Stats) -> Element {
+fn Links(stats: Stats, streak: StreakNow) -> Element {
     let words = use_words();
     let nav = use_context::<Nav>();
     let show = stats.most_watched_shows.first();
@@ -190,7 +196,7 @@ fn Links(stats: Stats) -> Element {
             subtitle: words.tr("Everything you watched, day by day"), onclick: move |()| nav.go(Screen::Diary),
         }
         LinkRow { symbol: Symbol::Fire, accent: Accent::Orange, title: words.tr("Activity"),
-            subtitle: activity(&stats, words), onclick: move |()| nav.go(Screen::StatsActivity),
+            subtitle: activity(stats.episodes_last_7_days, (streak.daily)(), words), onclick: move |()| nav.go(Screen::StatsActivity),
         }
         LinkRow { symbol: Symbol::Tv, accent: Accent::Green, title: words.tr("Most watched shows"),
             subtitle: show.to_owned(), onclick: move |()| nav.go(Screen::StatsShows),

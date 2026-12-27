@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:25.572828
-+ Revised: 	2026/12/25 13:52:25.572828
++ Revised: 	2026/12/27 06:01:47.376671
 */
 
 //! The cards drawn for real, from invented words and without pictures: that each has its size, and that the typeface
@@ -66,6 +66,7 @@ fn season() -> SeasonCard {
         extra_meta: words(&["05 Jan 2022 – 23 Feb 2022", "Aired"]),
         season_status: Some(SeasonAir::Aired),
         rating: Some(99),
+        address: Some("renar.app/t/1234567".to_owned()),
     }
 }
 

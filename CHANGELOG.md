@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- "Share" on a title, an episode or a season opens a sheet with a preview: the poster, the poster over the header picture or no picture; a link to the title's page on Renar, beside the picture and written on it; and the title's name in the app's language, the original one or another. It opens as it was last sent
+
 ### Changed
 - Genres read in the app's language on the pages of films, series and books and in Stats. Those of a book that TMDB doesn't have stay as Open Library wrote them
 - Renar looks for a new version two seconds after every start and every hour while it is open, and again 15 minutes after a check that failed. On Windows it waited a minute and then a day; on Android it only looked at the start

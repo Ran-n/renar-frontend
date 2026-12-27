@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.600053
-+ Revised: 	2026/12/27 05:02:08.788147
++ Revised: 	2026/12/27 06:01:46.925012
 */
 
 //! European Portuguese. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -929,6 +929,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Light on or off", "Ligar ou desligar a luz"),
     ("Light theme", "Tema claro"),
     ("Like", "Gosto"),
+    ("Link to Renar", "Ligação ao Renar"),
     ("Link to catalog", "Ligar ao catálogo"),
     ("Linked to \"{title}\"", "Ligado a \"{title}\""),
     ("List", "Lista"),
@@ -982,6 +983,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Mon", "seg"),
     ("Monday", "segunda-feira"),
     ("Monokai", "Monokai"),
+    ("More", "Mais"),
     (
         "More Home progress styles & colors",
         "Mais estilos e cores de progresso no Início",
@@ -1091,6 +1093,7 @@ pub static PT: &[(&str, &str)] = &[
         "No permission to update Renar, so it wasn't changed.",
         "Sem permissão para atualizar o Renar, por isso não foi alterado.",
     ),
+    ("No picture", "Sem imagem"),
     (
         "No ranking metrics configured",
         "Não há métricas de ranking configuradas",
@@ -1160,6 +1163,10 @@ pub static PT: &[(&str, &str)] = &[
     ("Open on Home", "Abrir no Início"),
     ("Open verification", "Abrir verificação"),
     (
+        "Opens the title in the app, or a page about it",
+        "Abre o título na aplicação ou numa página sobre ele",
+    ),
+    (
         "Optional — no obligation to confirm",
         "Opcional, sem obrigação de confirmar",
     ),
@@ -1167,6 +1174,7 @@ pub static PT: &[(&str, &str)] = &[
         "Or enter a custom hex color",
         "Ou introduza uma cor hexadecimal personalizada",
     ),
+    ("Original", "Original"),
     ("Other", "Outro"),
     ("Other languages", "Outros idiomas"),
     ("Overall progress", "Progresso geral"),
@@ -1214,6 +1222,7 @@ pub static PT: &[(&str, &str)] = &[
         "Pick where your export is from below, then upload the file. Renar checks it matches before importing anything, so a wrong guess never overwrites your library.",
         "Indique abaixo a origem da sua exportação e depois carregue o ficheiro. O Renar verifica se corresponde antes de importar qualquer coisa, por isso uma escolha errada nunca substitui a sua biblioteca.",
     ),
+    ("Picture", "Imagem"),
     ("Pictures restored", "Imagens restauradas"),
     ("Pill colors", "Cores das etiquetas"),
     ("Pirated", "Pirata"),
@@ -1231,6 +1240,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Popular", "Popular"),
     ("Position your photo", "Posicione a sua foto"),
     ("Post", "Publicar"),
+    ("Poster", "Cartaz"),
     ("Poster updated", "Cartaz atualizado"),
     ("Premiere night", "Noite de estreia"),
     ("Premium", "Premium"),
@@ -1905,6 +1915,7 @@ pub static PT: &[(&str, &str)] = &[
         "Marque a caixa para aceitar os Termos e confirmar a sua idade",
     ),
     ("Title already in this list", "O título já está nesta lista"),
+    ("Title in", "Título em"),
     ("To", "Até"),
     ("Today", "Hoje"),
     ("Today / tomorrow", "Hoje / amanhã"),
@@ -2138,6 +2149,7 @@ pub static PT: &[(&str, &str)] = &[
         "Which films and series are based on which books comes from Wikidata.",
         "A informação sobre que filmes e séries se baseiam em que livros vem da Wikidata.",
     ),
+    ("With header", "Com cabeçalho"),
     ("Withdraw request", "Retirar pedido"),
     ("Write a comment…", "Escreva um comentário…"),
     ("Write a reply…", "Escreva uma resposta…"),

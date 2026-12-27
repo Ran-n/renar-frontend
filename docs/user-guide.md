@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/27 04:56:20.450391
++ Revised: 	2026/12/27 06:01:48.144705
 -->
 
 # User guide
@@ -65,7 +65,10 @@ Open Library.
 - **Rating:** from 1 to 100. Rate the title, each episode, and a season once you've finished it. A series shows a
   combined grade: the average of your own overall grade and of your episodes.
 - **Comments and reviews:** everyone can comment, reply and like. Reviews are written by invited reviewers.
-- **Lists and sharing:** put the title in one of your lists, or share it as a picture.
+- **Lists:** put the title in any of your lists.
+- **Sharing:** choose the picture (the poster, the poster over the header, or none), the language of the title, and
+  whether a link goes with it. Renar remembers it for the next time. Without Renar, the link opens a page about the
+  title.
 
 ## Books
 

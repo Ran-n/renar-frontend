@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/27 05:02:08.332130
++ Revised: 	2026/12/27 06:01:48.099203
 -->
 
 # Design decisions
@@ -4167,34 +4167,27 @@ disabled for non-whitelisted users), not just rejected server-side with a
 touch points once the backend's whitelist mechanism (flag vs. table, not
 yet decided — see renar-backend's `TODO.md`) lands.
 
-### Share ships as an image card, not a link
+### Titles are shared from one sheet that remembers, with a link
 
-Share (title cards, title page, comment tiles) generates a branded PNG —
-Pillow, composed client-side in the `share_*.py` modules from the poster/still
-already fetchable through `api.poster_src()` plus title/rating or comment
-text — and hands it to `ft.Share.share_files()` (native share sheet),
-falling back to `ft.Clipboard.set_image()` where the sheet isn't available.
-No shareable URL is generated or embedded anywhere in the card.
+"Share" on a title, an episode or a season opens a small sheet (`rust/crates/ui/share/src/sheet.rs`): a preview, the
+picture (the poster, the poster over the header, or none), the language of the title's name, and a link. It opens as it
+was last sent, so sharing as the last time takes two taps. A language picked under More is for that time only. Picture
+and link can't both be off: turning one off turns the other on. The grade grid, comments and reviews are still sent at
+once, as pictures.
 
-**Why:** there's no public web frontend hosted yet (`renar.app` isn't
-deployed — see `BACKLOG.md`'s Publishing section), so a link in a
-shared image would have nowhere real to send the recipient. An image
-travels and reads fine on its own (this is how Letterboxd/TV Time-style
-rating shares work too) without waiting on that infrastructure. Flet has no
-canvas or screenshot API to compose a card from live widgets, hence Pillow
-rather than rendering an off-screen control.
+The link is `https://renar.app/t/<the server's title id>`. It goes as text beside the picture and is written under
+Renar's mark on it, because some apps drop the text of a picture.
+
+**Why:** the owner chose one sheet over several buttons on 2026-12-26: choosing must not make sharing slower. The poster
+without the header is the default because the title reads better on a plain ground. The link needs a page that anyone
+can see without an account, or it would lead nowhere: **no version with this sheet is released before that page is
+live**.
 
 Card colors are a fixed Gruvbox-dark palette (`share_palette.py`'s `_BG`/
 `_FG`/`_ACCENT`), independent of the viewer's own active theme — a shared
 image is seen by people who never opened the app, so it should look the
 same regardless of what theme happened to be active when it was generated,
 not vary session to session.
-
-**How to apply:** once a real public destination exists to redirect to
-(`renar-backend/BACKLOG.md`'s Share entry), share cards should start
-carrying a link — either baked into the image or passed alongside it via
-`share_files(..., text=...)`/`share_text()`. Until then, don't add one:
-a dead link is worse than no link.
 
 Every card gets a file name of its own, and making one deletes the cards older
 than an hour: whatever app a card was shared to has read it long before.

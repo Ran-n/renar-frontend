@@ -4537,6 +4537,7 @@ dependencies = [
 name = "renar-ui-share"
 version = "0.31.1"
 dependencies = [
+ "base64 0.22.1",
  "dioxus",
  "futures-util",
  "jiff",
@@ -4551,6 +4552,8 @@ dependencies = [
  "renar-ui-profile",
  "renar-ui-shared",
  "renar-ui-talk",
+ "serde",
+ "serde_json",
  "tracing",
 ]
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:30.798583
-+ Revised: 	2026/12/25 13:52:30.798583
++ Revised: 	2026/12/27 06:01:47.659154
 */
 
 //! The pictures a title's page shares: the title's own card, a season's, an episode's, and the grid of a series'
@@ -20,7 +20,7 @@ use renar_ui_share::wording::{
     show_status, title_grade,
 };
 use renar_ui_share::{
-    GridCard, Paths, SeasonCard, TitleCard, share_grid, share_season, share_title,
+    About, GridCard, Paths, SeasonCard, TitleCard, share_grid, share_season, share_title,
 };
 use renar_ui_shared::Symbol;
 use renar_ui_watch::today;
@@ -92,6 +92,20 @@ impl Page {
         }
     }
 
+    /// What the share sheet has to know of the title, whose pictures are at `paths`.
+    fn about(self, details: Option<&Details>, paths: Paths) -> About {
+        let entry = self.entry.peek();
+        let own = entry
+            .as_ref()
+            .and_then(|entry| entry.original_title.clone());
+        let original = own.or_else(|| details.and_then(|details| details.original_title.clone()));
+        About {
+            paths,
+            title_id: self.title_id(),
+            original: original.filter(|name| !name.is_empty()),
+        }
+    }
+
     /// Whether the series goes on, as `details` or else the reader's entry says.
     fn status(self, details: Option<&Details>) -> Option<(String, bool)> {
         let entry = self.entry.peek();
@@ -130,7 +144,7 @@ impl Page {
                 ..TitleCard::default()
             };
             let own = clamped(entry.and_then(|entry| entry.rating));
-            share_title(card, self.pictures(), own);
+            share_title(card, self.about(details, self.pictures()), own);
         });
     }
 
@@ -171,8 +185,9 @@ impl Page {
                     .collect(),
                 season_status: run.map(|(_, _, air)| air),
                 rating: self.season_grade(season),
+                ..SeasonCard::default()
             };
-            share_season(card, self.pictures());
+            share_season(card, self.about(details.as_deref(), self.pictures()));
         });
     }
 
@@ -322,13 +337,14 @@ impl Page {
                 ..TitleCard::default()
             };
             let paths = Paths {
-                poster: self
-                    .pictures()
-                    .poster
-                    .or_else(|| details.and_then(|details| details.poster_url.clone())),
+                poster: self.pictures().poster.or_else(|| {
+                    details
+                        .as_ref()
+                        .and_then(|details| details.poster_url.clone())
+                }),
                 backdrop: still.or_else(|| episode.still_url.clone()),
             };
-            share_title(card, paths, own);
+            share_title(card, self.about(details.as_deref(), paths), own);
         });
     }
 }

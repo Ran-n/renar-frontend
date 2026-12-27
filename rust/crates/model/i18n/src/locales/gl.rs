@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.580311
-+ Revised: 	2026/12/27 05:02:08.668078
++ Revised: 	2026/12/27 06:01:46.870835
 */
 
 //! Galician. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -902,6 +902,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Light on or off", "Acender ou apagar a luz"),
     ("Light theme", "Tema claro"),
     ("Like", "Gústame"),
+    ("Link to Renar", "Ligazón a Renar"),
     ("Link to catalog", "Ligar ao catálogo"),
     ("Linked to \"{title}\"", "Ligado a «{title}»"),
     ("List", "Lista"),
@@ -955,6 +956,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Mon", "lun"),
     ("Monday", "luns"),
     ("Monokai", "Monokai"),
+    ("More", "Máis"),
     (
         "More Home progress styles & colors",
         "Máis estilos e cores de progreso en Inicio",
@@ -1064,6 +1066,7 @@ pub static GL: &[(&str, &str)] = &[
         "No permission to update Renar, so it wasn't changed.",
         "Non hai permiso para actualizar Renar, así que non se cambiou.",
     ),
+    ("No picture", "Sen imaxe"),
     (
         "No ranking metrics configured",
         "Non hai medidas de clasificación configuradas",
@@ -1133,6 +1136,10 @@ pub static GL: &[(&str, &str)] = &[
     ("Open on Home", "Abrir en Inicio"),
     ("Open verification", "Abrir verificación"),
     (
+        "Opens the title in the app, or a page about it",
+        "Abre o título na aplicación ou nunha páxina sobre el",
+    ),
+    (
         "Optional — no obligation to confirm",
         "Opcional — sen obriga de confirmar",
     ),
@@ -1140,6 +1147,7 @@ pub static GL: &[(&str, &str)] = &[
         "Or enter a custom hex color",
         "Ou introduce unha cor hexadecimal personalizada",
     ),
+    ("Original", "Orixinal"),
     ("Other", "Outro"),
     ("Other languages", "Outras linguas"),
     ("Overall progress", "Progreso total"),
@@ -1184,6 +1192,7 @@ pub static GL: &[(&str, &str)] = &[
         "Pick where your export is from below, then upload the file. Renar checks it matches before importing anything, so a wrong guess never overwrites your library.",
         "Indica a orixe da exportación abaixo e sobe o ficheiro. Renar compróbao antes de importar nada, así que unha elección incorrecta nunca sobreescribe a túa biblioteca.",
     ),
+    ("Picture", "Imaxe"),
     ("Pictures restored", "Imaxes restauradas"),
     ("Pill colors", "Cores da pílula"),
     ("Pirated", "Pirata"),
@@ -1201,6 +1210,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Popular", "Popular"),
     ("Position your photo", "Coloca a túa foto"),
     ("Post", "Publicar"),
+    ("Poster", "Cartel"),
     ("Poster updated", "Cartel actualizado"),
     ("Premiere night", "Noite de estrea"),
     ("Premium", "Premium"),
@@ -1869,6 +1879,7 @@ pub static GL: &[(&str, &str)] = &[
         "Marca a caixa para aceptar os Termos e confirmar a túa idade",
     ),
     ("Title already in this list", "O título xa está nesta lista"),
+    ("Title in", "Título en"),
     ("To", "Ata"),
     ("Today", "Hoxe"),
     ("Today / tomorrow", "Hoxe / mañá"),
@@ -2099,6 +2110,7 @@ pub static GL: &[(&str, &str)] = &[
         "Which films and series are based on which books comes from Wikidata.",
         "Que filmes e series se basean en que libros vén de Wikidata.",
     ),
+    ("With header", "Con cabeceira"),
     ("Withdraw request", "Retirar solicitude"),
     ("Write a comment…", "Escribe un comentario…"),
     ("Write a reply…", "Escribe unha resposta…"),

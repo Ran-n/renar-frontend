@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:55:24.858401
-+ Revised: 	2026/12/25 14:19:34.620012
++ Revised: 	2026/12/27 06:01:47.073873
 */
 
 //! Platforms without it yet: every call says so.
@@ -34,6 +34,6 @@ pub async fn copied_text() -> Result<Option<String>, FileError> {
     Err(FileError::Unsupported)
 }
 
-pub fn share(_file: &File, _kind: &str) -> Result<(), FileError> {
+pub fn share(_shared: &Shared, _kind: &str) -> Result<(), FileError> {
     Err(FileError::Unsupported)
 }

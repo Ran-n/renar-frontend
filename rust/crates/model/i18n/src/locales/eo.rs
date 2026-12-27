@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.405356
-+ Revised: 	2026/12/27 05:02:08.401465
++ Revised: 	2026/12/27 06:01:46.801991
 */
 
 //! Esperanto. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -860,6 +860,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Light on or off", "Ŝalti aŭ malŝalti la lumon"),
     ("Light theme", "Hela etoso"),
     ("Like", "Ŝati"),
+    ("Link to Renar", "Ligilo al Renar"),
     ("Link to catalog", "Ligi al katalogo"),
     ("Linked to \"{title}\"", "Ligita al \"{title}\""),
     ("List", "Listo"),
@@ -916,6 +917,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Mon", "lun"),
     ("Monday", "lundo"),
     ("Monokai", "Monokai"),
+    ("More", "Pli"),
     (
         "More Home progress styles & colors",
         "Pliaj stiloj kaj koloroj de progreso en Hejmo",
@@ -1016,6 +1018,7 @@ pub static EO: &[(&str, &str)] = &[
         "No permission to update Renar, so it wasn't changed.",
         "Mankas permeso por ĝisdatigi Renar, do ĝi ne estis ŝanĝita.",
     ),
+    ("No picture", "Sen bildo"),
     (
         "No ranking metrics configured",
         "Neniuj rangigaj mezuroj estas agorditaj",
@@ -1079,6 +1082,10 @@ pub static EO: &[(&str, &str)] = &[
     ("Open on Home", "Malfermi ĉe Hejmo"),
     ("Open verification", "Malfermi konfirmon"),
     (
+        "Opens the title in the app, or a page about it",
+        "Malfermas la titolon en la aplikaĵo aŭ paĝon pri ĝi",
+    ),
+    (
         "Optional — no obligation to confirm",
         "Nedeviga — neniu devigo konfirmi",
     ),
@@ -1086,6 +1093,7 @@ pub static EO: &[(&str, &str)] = &[
         "Or enter a custom hex color",
         "Aŭ enigu propran deksesuman koloron",
     ),
+    ("Original", "Originala"),
     ("Other", "Alia"),
     ("Other languages", "Aliaj lingvoj"),
     ("Overall progress", "Ĝenerala progreso"),
@@ -1130,6 +1138,7 @@ pub static EO: &[(&str, &str)] = &[
         "Pick where your export is from below, then upload the file. Renar checks it matches before importing anything, so a wrong guess never overwrites your library.",
         "Indiku sube la fonton de via eksportaĵo, poste alŝutu la dosieron. Renar kontrolas ĉu ĝi kongruas antaŭ importi ion, do malĝusta diveno neniam superskribus vian bibliotekon.",
     ),
+    ("Picture", "Bildo"),
     ("Pictures restored", "Bildoj restarigitaj"),
     ("Pill colors", "Koloroj de la kapsuleto"),
     ("Pirated", "Pirata"),
@@ -1147,6 +1156,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Popular", "Popularaj"),
     ("Position your photo", "Poziciigu vian foton"),
     ("Post", "Sendi"),
+    ("Poster", "Afiŝo"),
     ("Poster updated", "Afiŝo ĝisdatigita"),
     ("Premiere night", "Premiera nokto"),
     ("Premium", "Altkvalita"),
@@ -1821,6 +1831,7 @@ pub static EO: &[(&str, &str)] = &[
         "Title already in this list",
         "La titolo jam estas en ĉi tiu listo",
     ),
+    ("Title in", "Titolo en"),
     ("To", "Ĝis"),
     ("Today", "Hodiaŭ"),
     ("Today / tomorrow", "Hodiaŭ / morgaŭ"),
@@ -2033,6 +2044,7 @@ pub static EO: &[(&str, &str)] = &[
         "Which films and series are based on which books comes from Wikidata.",
         "Kiuj filmoj kaj serialoj baziĝas sur kiuj libroj venas de Wikidata.",
     ),
+    ("With header", "Kun kapbildo"),
     ("Withdraw request", "Retiri peton"),
     ("Write a comment…", "Skribu komenton…"),
     ("Write a reply…", "Skribu respondon…"),

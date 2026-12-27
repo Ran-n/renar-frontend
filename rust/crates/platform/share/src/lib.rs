@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:21.461124
-+ Revised: 	2026/12/25 13:52:21.461124
++ Revised: 	2026/12/27 06:01:47.329478
 */
 
 //! The pictures Renar shares: the card of a title, an episode or a season, the grid of a series' grades, and the card
@@ -42,6 +42,7 @@ pub use comment_layout::CommentCard;
 pub use grid_card::{GridCard, SeasonGrades, grid_card};
 pub use icons::Source;
 pub use marks::Badge;
+pub use pixels::preview;
 pub use rating::{RatingChoice, pick_share_rating};
 pub use title_cards::{EpisodeAir, SeasonAir, SeasonCard, TitleCard, season_card, title_card};
 

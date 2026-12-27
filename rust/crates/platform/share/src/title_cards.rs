@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:28.424649
-+ Revised: 	2026/12/25 13:52:28.424649
++ Revised: 	2026/12/27 06:01:47.477094
 */
 
 //! The title, episode and season cards: what each says and how its facts are coloured. `hero` lays them out.
@@ -60,6 +60,8 @@ pub struct TitleCard {
     pub show_ended: Option<bool>,
     /// An episode: green once out, blue while it is still to come.
     pub episode_status: Option<EpisodeAir>,
+    /// The title's short address, drawn under Renar's mark.
+    pub address: Option<String>,
 }
 
 /// What a season's card shows.
@@ -81,6 +83,8 @@ pub struct SeasonCard {
     pub season_status: Option<SeasonAir>,
     /// The reader's own grade for the season, the only one a season has; without one there is no pill.
     pub rating: Option<i32>,
+    /// The series' short address, drawn under Renar's mark.
+    pub address: Option<String>,
 }
 
 /// One dim line for each of `lead`, then one for each of `extra`: dim too, but for the last when `status` gives its
@@ -134,6 +138,7 @@ impl TitleCard {
                 source: self.rating_source,
             }),
             title_max_lines: 2,
+            address: self.address.clone(),
         }
     }
 }
@@ -159,6 +164,7 @@ impl SeasonCard {
                 source: None,
             }),
             title_max_lines: 2,
+            address: self.address.clone(),
         }
     }
 }

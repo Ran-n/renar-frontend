@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:18.758184
-+ Revised: 	2026/12/25 13:52:18.758184
++ Revised: 	2026/12/27 06:01:47.273186
 */
 
 //! Draws a hero card, back to front: the backdrop and its shade, the poster over its shadow, the grade, the texts,
@@ -11,7 +11,7 @@ use crate::badges::grade_badge;
 use crate::canvas::Canvas;
 use crate::cover::{backdrop, poster_tile, shade};
 use crate::draw_text::{Look, write, write_parts, write_tracked};
-use crate::footer::branding_mark;
+use crate::footer::{addressed_mark, branding_mark};
 use crate::hero::{
     EYEBROW_SIZE, HeroCard, HeroText, META_LINE, META_SIZE, SUBTITLE_SIZE, Subtitle, TITLE_LINE,
     TITLE_SIZE, measure_hero, poster_size,
@@ -107,6 +107,10 @@ pub fn hero_card(card: &HeroCard, art: &Art) -> Result<Vec<u8>, Error> {
         );
     }
     paint_text(&mut canvas, &kit, &text);
-    branding_mark(&mut canvas, &kit, (CARD_W - MARGIN, CARD_H - MARGIN), 1.0);
+    let corner = (CARD_W - MARGIN, CARD_H - MARGIN);
+    match &card.address {
+        Some(address) => addressed_mark(&mut canvas, &kit, corner, address),
+        None => branding_mark(&mut canvas, &kit, corner, 1.0),
+    }
     canvas.png()
 }

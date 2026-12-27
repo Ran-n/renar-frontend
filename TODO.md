@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/27 05:13:48.444005
++ Revised: 	2026/12/27 06:01:48.036132
 -->
 
 # TODO
@@ -1216,6 +1216,10 @@ can't be avoided, the app says ahead of time what the user will see.
 **[Blocking for 1.0]** · Area: Sharing (Rust app only, `rust/`, branch `rust-slice`; the page needs the server and renar.app)
 
 **Why:** sharing sends one image, always with the header picture, and nothing leads back to Renar. The owner wants to choose what is sent without making sharing slower, and a link so that people find Renar.
+**Done on 2026-12-27** (branch `share-sheet`): the sheet, what it remembers, the card without the header, the address on
+the picture and the text beside it, on Android and Windows (`rust/crates/ui/share/src/`). Not released: the link has no
+page yet. Left: Implementation 2 (links opening the app), 3 and 4, and their tests.
+
 **Goal:** Share opens one small sheet, set as the last time, so one more tap sends it; and the link opens the title for anyone.
 
 ### Behaviour

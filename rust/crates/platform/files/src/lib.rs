@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:55:24.782283
-+ Revised: 	2026/12/25 14:19:34.531385
++ Revised: 	2026/12/27 06:01:47.033430
 */
 
 //! Files between Renar and other apps: the system's picker, its "save as", its share sheet, and the text on its
@@ -46,6 +46,15 @@ pub struct File {
     pub bytes: Vec<u8>,
 }
 
+/// What goes to another app: a file, words, or both.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Shared {
+    /// The file. An app that takes both may show the words under it, and one that takes only pictures drops them.
+    pub file: Option<File>,
+    /// The words, an address among them.
+    pub text: Option<String>,
+}
+
 /// How asking where to save a file ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Saved {
@@ -86,11 +95,11 @@ pub async fn save(file: &Path, name: &str, kind: &str) -> Result<Saved, FileErro
     system::save(file, name, kind).await
 }
 
-/// Opens the share sheet on `file`, of the MIME type `kind`. Windows opens it only from the thread its window belongs
+/// Opens the share sheet on `shared`, whose file is of the MIME type `kind`. Windows opens it only from the thread its window belongs
 /// to, the one the screens are drawn on.
 ///
 /// # Errors
 /// [`FileError`] when it can't be written or handed on.
-pub fn share(file: &File, kind: &str) -> Result<(), FileError> {
-    system::share(file, kind)
+pub fn share(shared: &Shared, kind: &str) -> Result<(), FileError> {
+    system::share(shared, kind)
 }

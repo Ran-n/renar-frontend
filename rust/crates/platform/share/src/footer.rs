@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:16.346288
-+ Revised: 	2026/12/25 13:52:16.346288
++ Revised: 	2026/12/27 06:01:47.139371
 */
 
 //! Renar's mark with its name under it, bottom right on every card. No plate behind it: a soft shadow under the mark
@@ -37,12 +37,28 @@ struct Footer {
 
 /// Draws the mark and its name with their right edge at `corner.0` and their foot at `corner.1`.
 pub fn branding_mark(canvas: &mut Canvas, kit: &Kit, corner: (f64, f64), scale: f64) {
+    signature(canvas, kit, corner, (NAME, TRACKING, scale));
+}
+
+/// Draws the mark over `address`, a short one like "renar.app/t/12", which takes the name's place because it holds it.
+/// The right edge and the foot are at `corner`.
+pub fn addressed_mark(canvas: &mut Canvas, kit: &Kit, corner: (f64, f64), address: &str) {
+    signature(canvas, kit, corner, (address, 0.0, 1.0));
+}
+
+/// The mark over `words`, spaced by `tracking`.
+fn signature(
+    canvas: &mut Canvas,
+    kit: &Kit,
+    corner: (f64, f64),
+    (words, tracking, scale): (&str, f64, f64),
+) {
     let mark = (88.0 * scale).round_ties_even();
     let font = kit.font(
         Weight::ExtraBold,
         (24.0 * scale).round_ties_even().max(12.0),
     );
-    let name_wide = tracked_width(&font, NAME, TRACKING);
+    let name_wide = tracked_width(&font, words, tracking);
     let wide = mark.max(name_wide).round_ties_even();
     let footer = Footer {
         x: (corner.0 - wide).round_ties_even(),
@@ -61,7 +77,7 @@ pub fn branding_mark(canvas: &mut Canvas, kit: &Kit, corner: (f64, f64), scale: 
         footer.y + footer.mark + gap + name_tall / 2.0,
     );
     let look = Look::new(font, FG_DIM, Anchor::LEFT_MIDDLE).dark_halo(2.0, 170);
-    write_tracked(canvas, at, NAME, (&look, TRACKING));
+    write_tracked(canvas, at, words, (&look, tracking));
 }
 
 /// The mark in the middle of the footer, over its shadow; left out when it couldn't be read.

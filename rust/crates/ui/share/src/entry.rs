@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:29.246655
-+ Revised: 	2026/12/25 13:52:29.246655
++ Revised: 	2026/12/27 06:01:47.548800
 */
 
 //! The card of a title as the library has it: without the average of Renar's readers, which a library's row doesn't
@@ -12,12 +12,13 @@ use renar_model_i18n::Lang;
 use renar_share::TitleCard;
 use renar_ui_home::wording::media::{kind_label, shown_title};
 
+use crate::asked::About;
 use crate::send::Paths;
 use crate::wording::{show_facts, show_status};
 
-/// What the library's "Share" draws for `entry`, and where its pictures are.
+/// What the library's "Share" draws for `entry`, and what the sheet has to know of it.
 #[must_use]
-pub fn entry_card(entry: &Entry, user: Option<&User>, lang: Lang) -> (TitleCard, Paths) {
+pub fn entry_card(entry: &Entry, user: Option<&User>, lang: Lang) -> (TitleCard, About) {
     // a library's row doesn't know the year a series ended
     let status = show_status(entry.show_status.as_deref(), None, lang);
     let counts = (entry.total_seasons, entry.total_episodes);
@@ -34,5 +35,11 @@ pub fn entry_card(entry: &Entry, user: Option<&User>, lang: Lang) -> (TitleCard,
         poster: entry.poster_url.clone(),
         backdrop: entry.backdrop_url.clone(),
     };
-    (card, paths)
+    let original = entry.original_title.clone();
+    let about = About {
+        paths,
+        title_id: entry.title_id,
+        original: original.filter(|name| !name.is_empty()),
+    };
+    (card, about)
 }

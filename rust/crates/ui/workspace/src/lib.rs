@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:21:54.012259
-+ Revised: 	2026/12/26 19:40:38.254415
++ Revised: 	2026/12/27 06:01:47.698216
 */
 
 //! The app's frame: it draws the open screen and the ones kept under it, keeps the tab bar, and runs the session.
@@ -54,6 +54,7 @@ pub fn styles() -> String {
         renar_ui_data::STYLES,
         renar_ui_social::STYLES,
         renar_ui_update::STYLES,
+        renar_ui_share::STYLES,
     ]
     .concat()
 }
@@ -111,6 +112,7 @@ pub fn App(children: Element) -> Element {
             }
         }
         renar_ui_update::UpdateBanner {}
+        renar_ui_share::ShareSheet {}
         ToastLayer {}
         BackGesture {}
         {children}

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:18.408124
-+ Revised: 	2026/12/25 13:52:18.408124
++ Revised: 	2026/12/27 06:01:47.201634
 */
 
 //! The layout the title, episode and season cards share, the same as the hero card of the app's own Home: the
@@ -41,6 +41,8 @@ pub struct HeroCard {
     /// The grade in the corner; `None` leaves the corner empty.
     pub badge: Option<Grade>,
     pub title_max_lines: usize,
+    /// The address under Renar's mark, in its name's place.
+    pub address: Option<String>,
 }
 
 /// The subtitle as it fits: its name, and its status when the cut left it whole.
@@ -146,6 +148,7 @@ mod tests {
             meta_lines: vec![("2021".to_owned(), FG_DIM)],
             badge: None,
             title_max_lines: 2,
+            address: None,
         }
     }
 

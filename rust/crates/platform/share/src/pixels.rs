@@ -1,16 +1,22 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:26.225228
-+ Revised: 	2026/12/25 13:52:26.225228
++ Revised: 	2026/12/27 06:01:47.425626
 */
 
 //! Pictures that come as files: reading them, cutting them to fill a frame, and shrinking them into one.
 
-use image::RgbaImage;
+use std::io::Cursor;
+
 use image::imageops::{FilterType, crop_imm, resize};
+use image::{ImageFormat, RgbaImage};
 use tiny_skia::{IntSize, Pixmap};
 
+use crate::Error;
 use crate::num::{byte, size};
+
+/// The longest side of a preview: twice the width a phone shows it at.
+const PREVIEW: u32 = 800;
 
 /// The picture in `file`; `None`, with a warning, for anything that isn't one.
 pub fn decode(file: &[u8]) -> Option<RgbaImage> {
@@ -66,11 +72,26 @@ pub fn within(picture: &RgbaImage, side: f64) -> Option<Pixmap> {
     Pixmap::from_vec(fitted.into_raw(), IntSize::from_wh(wide, tall)?)
 }
 
+/// `png`, a card, as a small JPEG to look at before it is sent.
+///
+/// # Errors
+/// [`Error`] when it isn't a picture or the small one can't be written.
+pub fn preview(png: &[u8]) -> Result<Vec<u8>, Error> {
+    let failed = |error: image::ImageError| Error::Png(error.to_string());
+    let small = image::load_from_memory(png).map_err(failed)?;
+    let small = small.thumbnail(PREVIEW, PREVIEW).to_rgb8();
+    let mut file = Cursor::new(Vec::new());
+    small
+        .write_to(&mut file, ImageFormat::Jpeg)
+        .map_err(failed)?;
+    Ok(file.into_inner())
+}
+
 #[cfg(test)]
 mod tests {
     use image::{Rgba, RgbaImage};
 
-    use super::{cover, crop_for, within};
+    use super::{cover, crop_for, preview, within};
 
     #[test]
     fn a_wide_picture_loses_its_sides_and_a_tall_one_its_top_and_bottom() {
@@ -85,6 +106,18 @@ mod tests {
         let fitted = cover(&photo, 8.0, 8.0).expect("a picture");
         assert_eq!((fitted.width(), fitted.height()), (8, 8));
         assert_eq!(fitted.pixel(4, 4).expect("its middle").alpha(), 255);
+    }
+
+    #[test]
+    fn a_preview_is_small_and_keeps_the_shape() {
+        let card = RgbaImage::from_pixel(2160, 1200, Rgba([200, 100, 50, 255]));
+        let mut png = std::io::Cursor::new(Vec::new());
+        card.write_to(&mut png, image::ImageFormat::Png)
+            .expect("written");
+        let small = preview(png.get_ref()).expect("a preview");
+        let small = image::load_from_memory(&small).expect("read");
+        assert_eq!((small.width(), small.height()), (800, 444));
+        assert!(preview(b"no picture").is_err());
     }
 
     #[test]

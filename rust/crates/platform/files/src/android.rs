@@ -1,17 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:55:24.704829
-+ Revised: 	2026/12/25 14:19:34.448217
++ Revised: 	2026/12/27 06:01:46.997310
 */
 
-//! Android, through the activity's `pickFile`, `saveFile`, `shareFile` and `copiedText` (packaging/android/MainActivity.kt).
+//! Android, through the activity's `pickFile`, `saveFile`, `share` and `copiedText` (packaging/android/MainActivity.kt).
 
 use std::path::Path;
 
-use jni::objects::{JString, JValue};
+use jni::objects::{JObject, JString, JValue};
 use renar_platform_android::{Answer, JniError, request, with_activity};
 
-use crate::{File, FileError, Saved};
+use crate::{File, FileError, Saved, Shared};
 
 fn refused(error: &JniError) -> FileError {
     FileError::System(error.0.clone())
@@ -83,19 +83,27 @@ pub async fn copied_text() -> Result<Option<String>, FileError> {
     .map_err(|error| refused(&error))
 }
 
-pub fn share(file: &File, kind: &str) -> Result<(), FileError> {
+pub fn share(shared: &Shared, kind: &str) -> Result<(), FileError> {
     with_activity(|env, activity| {
-        let name = env.new_string(&file.name)?;
         let kind = env.new_string(kind)?;
-        let bytes = env.byte_array_from_slice(&file.bytes)?;
+        let (mut name, mut bytes) = (JObject::null(), JObject::null());
+        if let Some(file) = &shared.file {
+            name = env.new_string(&file.name)?.into();
+            bytes = env.byte_array_from_slice(&file.bytes)?.into();
+        }
+        let text = match &shared.text {
+            Some(text) => env.new_string(text)?.into(),
+            None => JObject::null(),
+        };
         env.call_method(
             activity,
-            "shareFile",
-            "(Ljava/lang/String;Ljava/lang/String;[B)V",
+            "share",
+            "(Ljava/lang/String;Ljava/lang/String;[BLjava/lang/String;)V",
             &[
                 JValue::Object(&name),
                 JValue::Object(&kind),
                 JValue::Object(&bytes),
+                JValue::Object(&text),
             ],
         )?;
         Ok(())

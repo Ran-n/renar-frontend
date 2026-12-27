@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:54:42.368332
-+ Revised: 	2026/12/25 14:47:48.484550
++ Revised: 	2026/12/27 06:01:47.939169
 */
 
 // Renar's activity, copied over the one dx writes (activity.py) before Gradle runs.
@@ -268,11 +268,26 @@ class MainActivity : WryActivity() {
         } ?: uri.lastPathSegment ?: "file"
 
     /**
-     * Opens the share sheet on `bytes` as the file `name`. It lives in the cache folder and is handed on through the
+     * Opens the share sheet on `bytes` as the file `name`, on `text`, or on both. The file lives in the cache folder and is handed on through the
      * app's FileProvider, so it never lands in the gallery. Throws when it can't be written.
      */
     @Keep
-    fun shareFile(name: String, mime: String, bytes: ByteArray) {
+    fun share(name: String?, mime: String, bytes: ByteArray?, text: String?) {
+        val uri = if (name != null && bytes != null) sharedFile(name, bytes) else null
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = if (uri == null) "text/plain" else mime
+            text?.let { putExtra(Intent.EXTRA_TEXT, it) }
+            uri?.let {
+                putExtra(Intent.EXTRA_STREAM, it)
+                clipData = ClipData.newRawUri(name, it)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+        startActivity(Intent.createChooser(send, null))
+    }
+
+    /** Writes `bytes` as the file `name` in the cache folder, and answers the address other apps read it at. */
+    private fun sharedFile(name: String, bytes: ByteArray): Uri {
         val folder = File(cacheDir, SHARED_FOLDER)
         folder.listFiles()?.forEach { it.delete() } // only the latest share is kept
         if (!folder.isDirectory && !folder.mkdirs()) throw IOException("couldn't make $folder")
@@ -283,14 +298,7 @@ class MainActivity : WryActivity() {
             file.delete()
             throw e
         }
-        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = mime
-            putExtra(Intent.EXTRA_STREAM, uri)
-            clipData = ClipData.newRawUri(name, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        startActivity(Intent.createChooser(send, null))
+        return FileProvider.getUriForFile(this, "$packageName.files", file)
     }
 
     /** The text on the clipboard, or null when it holds none. */

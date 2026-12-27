@@ -243,5 +243,75 @@
     "pt-BR": "Faroeste",
     "es": "Western",
     "eo": "Vesterno"
+  },
+  "Poster": {
+    "gl": "Cartel",
+    "pt": "Cartaz",
+    "pt-BR": "Pôster",
+    "es": "Póster",
+    "eo": "Afiŝo"
+  },
+  "With header": {
+    "gl": "Con cabeceira",
+    "pt": "Com cabeçalho",
+    "pt-BR": "Com cabeçalho",
+    "es": "Con cabecera",
+    "eo": "Kun kapbildo"
+  },
+  "No picture": {
+    "gl": "Sen imaxe",
+    "pt": "Sem imagem",
+    "pt-BR": "Sem imagem",
+    "es": "Sin imagen",
+    "eo": "Sen bildo"
+  },
+  "Picture": {
+    "gl": "Imaxe",
+    "pt": "Imagem",
+    "pt-BR": "Imagem",
+    "es": "Imagen",
+    "eo": "Bildo"
+  },
+  "Preview": {
+    "gl": "Vista previa",
+    "pt": "Pré-visualização",
+    "pt-BR": "Prévia",
+    "es": "Vista previa",
+    "eo": "Antaŭrigardo"
+  },
+  "Title in": {
+    "gl": "Título en",
+    "pt": "Título em",
+    "pt-BR": "Título em",
+    "es": "Título en",
+    "eo": "Titolo en"
+  },
+  "Original": {
+    "gl": "Orixinal",
+    "pt": "Original",
+    "pt-BR": "Original",
+    "es": "Original",
+    "eo": "Originala"
+  },
+  "More": {
+    "gl": "Máis",
+    "pt": "Mais",
+    "pt-BR": "Mais",
+    "es": "Más",
+    "eo": "Pli"
+  },
+  "Link to Renar": {
+    "gl": "Ligazón a Renar",
+    "pt": "Ligação ao Renar",
+    "pt-BR": "Link para o Renar",
+    "es": "Enlace a Renar",
+    "eo": "Ligilo al Renar"
+  },
+  "Opens the title in the app, or a page about it": {
+    "gl": "Abre o título na aplicación ou nunha páxina sobre el",
+    "pt": "Abre o título na aplicação ou numa página sobre ele",
+    "pt-BR": "Abre o título no app ou em uma página sobre ele",
+    "es": "Abre el título en la aplicación o en una página sobre él",
+    "eo": "Malfermas la titolon en la aplikaĵo aŭ paĝon pri ĝi"
   }
 }

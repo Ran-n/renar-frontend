@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:30.054085
-+ Revised: 	2026/12/25 13:52:30.054085
++ Revised: 	2026/12/27 06:01:47.622267
 */
 
 //! From a card's words to the share sheet: its pictures are fetched side by side, the card is drawn off the screen's
@@ -10,10 +10,12 @@
 use dioxus::prelude::*;
 use futures_util::future::join;
 use renar_platform_api::{Api, PictureSize, sized};
-use renar_platform_files::{File, share};
+use renar_platform_files::{File, Shared, share};
 use renar_share::{Art, Error};
 use renar_ui_profile::aside;
 use renar_ui_shared::{Toasts, Words};
+
+use crate::made::Ready;
 
 /// The size a backdrop is fetched in: it fills the whole card, and a smaller one would be stretched soft.
 const WHOLE: PictureSize = PictureSize("original");
@@ -45,7 +47,8 @@ pub(crate) async fn art(paths: Paths) -> Art {
     Art { backdrop, poster }
 }
 
-fn complain(text: &'static str) {
+/// Tells the reader `text`, a text to translate.
+pub(crate) fn complain(text: &'static str) {
     let words = consume_context::<Words>();
     consume_context::<Toasts>().complain(words.tr(text));
 }
@@ -68,12 +71,21 @@ pub(crate) async fn hand_over(
         }
         None => return not_made(),
     };
-    let file = File {
+    hand(kind, Some(bytes), None);
+}
+
+/// Opens the system's share sheet on what the reader chose.
+pub(crate) fn send(kind: &'static str, ready: &Ready) {
+    hand(kind, ready.picture.clone(), ready.text.clone());
+}
+
+fn hand(kind: &'static str, picture: Option<Vec<u8>>, text: Option<String>) {
+    let file = picture.map(|bytes| File {
         name: format!("renar-{kind}.png"),
         bytes,
-    };
-    if let Err(error) = share(&file, "image/png") {
-        tracing::warn!(%error, kind, "a share card couldn't be handed to the share sheet");
+    });
+    if let Err(error) = share(&Shared { file, text }, "image/png") {
+        tracing::warn!(%error, kind, "something couldn't be handed to the share sheet");
         complain("Sharing images isn't supported on this device");
     }
 }

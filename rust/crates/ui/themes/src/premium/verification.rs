@@ -1,15 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.995594
-+ Revised: 	2026/12/27 19:43:09.854455
++ Revised: 	2026/12/27 23:47:10.954595
 */
 
 //! Asking for the verified mark.
 
 use dioxus::prelude::*;
 use renar_model_api::User;
-use renar_platform_api::Api;
-use renar_ui_auth::{ended, remember_saved};
+use renar_ui_auth::{ended, save};
 use renar_ui_profile::Verified;
 use renar_ui_shared::{Icon, IconButton, Symbol, Toasts, Words, use_words};
 
@@ -71,13 +70,14 @@ enum Wish {
 }
 
 async fn send(wish: Wish, words: Words) {
-    let api = consume_context::<Api>();
-    let answer = match wish {
-        Wish::Make => api.request_verification().await,
-        Wish::TakeBack => api.withdraw_verification().await,
-    };
-    match answer {
-        Ok(user) => remember_saved(user),
+    let answer = save(move |api| async move {
+        match wish {
+            Wish::Make => api.request_verification().await,
+            Wish::TakeBack => api.withdraw_verification().await,
+        }
+    });
+    match answer.await {
+        Ok(_) => {}
         Err(error) if ended(&error) => {}
         Err(error) => consume_context::<Toasts>().complain(words.error(&error)),
     }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.179724
-+ Revised: 	2026/12/25 14:19:36.154858
++ Revised: 	2026/12/27 23:47:01.562651
 */
 
 //! The reader's lists as the screen has loaded them.
@@ -12,7 +12,7 @@ use renar_platform_api::{Api, ApiError, Page};
 use renar_ui_shared::{Toasts, Words, refill};
 
 use crate::Tail;
-use crate::saving::{Saving, is_over, use_saving};
+use crate::saving::{Saving, is_over, told, use_saving};
 
 /// The question on top of the lists.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,6 +40,8 @@ pub struct Lists {
     pub asking: Signal<Option<Asking>>,
     /// Sends what the reader changes.
     pub saving: Saving,
+    /// Counts what was asked and closed: the answer to a save closes only the question it was sent from.
+    question: CopyValue<u64>,
     /// Counts loads: an older one that answers late is dropped.
     load: CopyValue<u64>,
 }
@@ -52,6 +54,7 @@ pub fn use_lists() -> Lists {
         tail: use_signal(Tail::default),
         asking: use_signal(|| None),
         saving: use_saving(),
+        question: use_hook(|| CopyValue::new(0)),
         load: use_hook(|| CopyValue::new(0)),
     };
     use_hook(|| lists.load());
@@ -155,28 +158,112 @@ impl Lists {
 
     /// Asks something, in place of what was asked.
     pub fn ask(mut self, asking: Asking) {
+        self.question += 1;
         self.asking.set(Some(asking));
     }
 
     /// Closes the question.
     pub fn close(mut self) {
+        self.question += 1;
         self.asking.set(None);
     }
 
-    /// Sends a change, then closes the question that led to it and loads the lists as they are now.
+    /// Sends a change, then closes the question that led to it, if it is still open, and loads the lists as they are now.
     pub fn save<T: 'static>(self, work: impl Future<Output = Result<T, ApiError>> + 'static) {
+        let question = self.question.cloned();
         self.saving.run(work, move |_| {
-            self.close();
+            if self.question.cloned() == question {
+                self.close();
+            }
             self.load();
+        });
+    }
+
+    /// Sends a deletion, whatever else is on its way, and loads the lists as they are then. Its question closed with the
+    /// answer, so it can't be sent twice.
+    pub fn delete(self, work: impl Future<Output = Result<(), ApiError>> + 'static) {
+        let deleted = told(work);
+        self.saving.stay(async move {
+            if deleted.await.is_some() {
+                self.load();
+            }
         });
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use dioxus::prelude::*;
     use renar_model_api::TitleList;
+    use renar_ui_shared::testing::{settle, use_app};
+    use tokio::sync::oneshot;
 
-    use super::add;
+    use super::{Asking, Lists, add, use_lists};
+
+    /// The lists, and the way to answer the save that was sent from the question of a new one.
+    fn saving() -> (VirtualDom, Lists, oneshot::Sender<()>) {
+        fn app() -> Element {
+            use_app();
+            let lists = use_lists();
+            use_context_provider(|| lists);
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        settle(&mut dom);
+        let (answer, answered) = oneshot::channel();
+        let lists = dom.in_scope(ScopeId::APP, || {
+            let lists = consume_context::<Lists>();
+            lists.ask(Asking::New);
+            lists.save(async move {
+                answered.await.expect("an answer");
+                Ok(())
+            });
+            lists
+        });
+        settle(&mut dom);
+        (dom, lists, answer)
+    }
+
+    fn asking(dom: &VirtualDom, lists: Lists) -> Option<Asking> {
+        dom.in_scope(ScopeId::APP, || lists.asking.peek().clone())
+    }
+
+    #[test]
+    fn a_save_closes_the_question_it_was_sent_from() {
+        let (mut dom, lists, answer) = saving();
+        assert_eq!(asking(&dom, lists), Some(Asking::New));
+        answer.send(()).expect("somebody waits");
+        settle(&mut dom);
+        assert_eq!(asking(&dom, lists), None);
+    }
+
+    #[test]
+    fn a_save_leaves_a_question_opened_meanwhile() {
+        let (mut dom, lists, answer) = saving();
+        dom.in_scope(ScopeId::APP, || {
+            lists.close();
+            lists.ask(Asking::New); // even the same one
+        });
+        answer.send(()).expect("somebody waits");
+        settle(&mut dom);
+        assert_eq!(asking(&dom, lists), Some(Asking::New));
+    }
+
+    /// It was dropped without a word.
+    #[test]
+    fn a_list_is_deleted_while_something_else_is_saved() {
+        let (mut dom, lists, _answer) = saving();
+        let (sent, was_sent) = oneshot::channel();
+        dom.in_scope(ScopeId::APP, || {
+            lists.delete(async move {
+                sent.send(()).expect("the test waits");
+                Ok(())
+            });
+        });
+        settle(&mut dom);
+        assert_eq!(was_sent.blocking_recv(), Ok(()));
+    }
 
     #[test]
     fn a_list_on_two_pages_is_shown_once() {

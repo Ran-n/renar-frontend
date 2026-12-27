@@ -1,13 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:10.837570
-+ Revised: 	2026/12/25 02:17:10.837570
++ Revised: 	2026/12/27 23:47:03.673404
 */
 
 //! Who is signed in, as the server last said. `renar-ui-auth` keeps it up to date; screens only read it.
 
+use std::rc::Rc;
+
 use dioxus::prelude::*;
 use renar_model_api::User;
+
+use crate::Turns;
 
 /// The signed-in reader, shared through the context.
 #[derive(Clone, Copy, PartialEq)]
@@ -17,6 +21,11 @@ pub struct Account {
     dismissed: Signal<bool>,
     /// Counts what was saved from here.
     saves: CopyValue<u64>,
+    /// What is saved of the account goes one at a time: each answer is the whole account, so one that came late would
+    /// undo on screen what was saved after it.
+    turns: CopyValue<Turns>,
+    /// Held once more by each language picked here that the server hasn't answered yet.
+    languages: CopyValue<Rc<()>>,
 }
 
 impl Account {
@@ -27,6 +36,8 @@ impl Account {
             user: Signal::new(None),
             dismissed: Signal::new(false),
             saves: CopyValue::new(0),
+            turns: CopyValue::new(Turns::default()),
+            languages: CopyValue::new(Rc::default()),
         }
     }
 
@@ -62,6 +73,24 @@ impl Account {
     /// Something of the account was just saved.
     pub fn note_save(mut self) {
         *self.saves.write() += 1;
+    }
+
+    /// The order in which what is saved of the account is sent.
+    #[must_use]
+    pub fn turns(self) -> Turns {
+        self.turns.cloned()
+    }
+
+    /// The reader picked a language, and the account is about to be told: it is on its way until the answer is let go of.
+    #[must_use]
+    pub fn language_leaves(self) -> Rc<()> {
+        self.languages.cloned()
+    }
+
+    /// Whether a language picked here is still on its way: the one the server says meanwhile is older.
+    #[must_use]
+    pub fn awaits_language(self) -> bool {
+        Rc::strong_count(&*self.languages.peek()) > 1
     }
 
     /// Puts the reminder away until the app is opened again, or another address waits.

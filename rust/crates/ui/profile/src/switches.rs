@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.603738
-+ Revised: 	2026/12/25 02:50:34.603738
++ Revised: 	2026/12/27 23:47:02.298585
 */
 
 //! The settings that are on or off: some the account's, one this device's.
@@ -97,8 +97,9 @@ pub fn AccountSwitch(choice: Choice, user: User) -> Element {
             return toasts.complain(words.tr("Still saving the last change."));
         }
         saving.set(Some(on));
+        let sent = save(choice.change(Some(on)));
         spawn(async move {
-            let answer = save(&choice.change(Some(on))).await;
+            let answer = sent.await;
             saving.set(None);
             match answer {
                 Ok(_) if choice == Choice::OpenOnHome => {}

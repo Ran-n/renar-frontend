@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.580311
-+ Revised: 	2026/12/27 16:14:51.123661
++ Revised: 	2026/12/27 23:47:00.567668
 */
 
 //! Galician. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -45,7 +45,7 @@ pub static GL: &[(&str, &str)] = &[
         "1 more day for the {days}-day badge.",
         "Fáltache 1 día para a insignia de {days} días.",
     ),
-    ("1 page (your count)", "1 páxina (o meu recuento)"),
+    ("1 page (your count)", "1 páxina (o meu reconto)"),
     (
         "1 picture couldn't be restored",
         "1 imaxe non se puido restaurar",
@@ -660,7 +660,7 @@ pub static GL: &[(&str, &str)] = &[
         "Descobre novos filmes e series, navega por xéneros e mira o que está en tendencia.",
     ),
     ("Dislike", "Non me gusta"),
-    ("Dismiss", "Rexeitar"),
+    ("Dismiss", "Pechar"),
     ("Documentary", "Documental"),
     ("Download", "Descargar"),
     ("Download .json", "Descargar .json"),
@@ -1129,7 +1129,7 @@ pub static GL: &[(&str, &str)] = &[
     ),
     (
         "Not {username}? Sign out",
-        "¿Non es {username}? Pechar sesión",
+        "Non es {username}? Pechar sesión",
     ),
     ("Notes", "Notas"),
     (
@@ -1231,7 +1231,7 @@ pub static GL: &[(&str, &str)] = &[
     ),
     (
         "Pick where your export is from below, then upload the file. Renar checks it matches before importing anything, so a wrong guess never overwrites your library.",
-        "Indica a orixe da exportación abaixo e sobe o ficheiro. Renar compróbao antes de importar nada, así que unha elección incorrecta nunca sobreescribe a túa biblioteca.",
+        "Indica a orixe da exportación abaixo e sobe o ficheiro. Renar compróbao antes de importar nada, así que unha elección incorrecta nunca sobrescribe a túa biblioteca.",
     ),
     ("Picture", "Imaxe"),
     ("Pictures restored", "Imaxes restauradas"),
@@ -1381,7 +1381,7 @@ pub static GL: &[(&str, &str)] = &[
     ),
     (
         "Renar uses The Movie Database (TMDB) to fetch posters, titles, and episode data.",
-        "Renar usa The Movie Database (TMDB) para obter cárteis, títulos e datos de episodios.",
+        "Renar usa The Movie Database (TMDB) para obter carteis, títulos e datos de episodios.",
     ),
     (
         "Renar {version} has no build for this system yet.",
@@ -1701,7 +1701,7 @@ pub static GL: &[(&str, &str)] = &[
     ),
     (
         "The download didn't match its checksum or size, so it wasn't installed. Try again.",
-        "A descarga non coincide coa suma de comprobación ni co tamaño, así que non se instalou. Téntao de novo.",
+        "A descarga non coincide coa suma de comprobación nin co tamaño, así que non se instalou. Téntao de novo.",
     ),
     (
         "The download isn't signed with Renar's release key, so it wasn't installed.",
@@ -1910,7 +1910,7 @@ pub static GL: &[(&str, &str)] = &[
     ),
     (
         "This show isn't linked to the catalog, so episodes and poster are unavailable.",
-        "Esta serie non está ligada ao catálogo, así que os episodios e o póster non están dispoñibles.",
+        "Esta serie non está ligada ao catálogo, así que os episodios e o cartel non están dispoñibles.",
     ),
     (
         "This sign-in has expired; sign in again",
@@ -2180,7 +2180,7 @@ pub static GL: &[(&str, &str)] = &[
         "Wrong authenticator code",
         "Código do autenticador incorrecto",
     ),
-    ("Wrong email? Edit", "¿Correo incorrecto? Editar"),
+    ("Wrong email? Edit", "Correo incorrecto? Editar"),
     (
         "You already have a ready export. You can request a new one later.",
         "Xa tes unha exportación lista. Podes pedir outra máis tarde.",
@@ -2465,7 +2465,7 @@ pub static GL: &[(&str, &str)] = &[
     ),
     ("{n} page", "{n} páxina"),
     ("{n} pages", "{n} páxinas"),
-    ("{n} pages (your count)", "{n} páxinas (o meu recuento)"),
+    ("{n} pages (your count)", "{n} páxinas (o meu reconto)"),
     (
         "{n} pictures couldn't be restored",
         "{n} imaxes non se puideron restaurar",

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.731661
-+ Revised: 	2026/12/25 02:50:43.731661
++ Revised: 	2026/12/27 23:47:05.449444
 */
 
 //! What is half written in the discussions, by account and by discussion.
@@ -72,9 +72,16 @@ pub fn clear(draft: &mut Draft, sent: &str) {
     }
 }
 
+/// Closes the reply to `comment` if it still holds what was sent; one written on since stays.
+pub fn clear_reply(draft: &mut Draft, comment: i64, sent: &str) {
+    if draft.replies.get(&comment).is_some_and(|text| text == sent) {
+        draft.replies.remove(&comment);
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Draft, Place, change, clear, take_up};
+    use super::{Draft, Place, change, clear, clear_reply, take_up};
 
     fn place(reader: i64, thread: &str) -> Place {
         Place {
@@ -119,5 +126,15 @@ mod tests {
         assert_eq!((draft.text.as_str(), draft.round), ("one, and more", 0));
         clear(&mut draft, "one, and more");
         assert_eq!((draft.text.as_str(), draft.round), ("", 1));
+    }
+
+    #[test]
+    fn a_reply_written_on_after_sending_stays() {
+        let mut draft = Draft::new(place(1, "1"));
+        draft.replies = [(7, "one, and more".to_owned()), (8, "other".to_owned())].into();
+        clear_reply(&mut draft, 7, "one");
+        assert_eq!(draft.replies.len(), 2);
+        clear_reply(&mut draft, 7, "one, and more");
+        assert_eq!(draft.replies.into_keys().collect::<Vec<_>>(), [8]);
     }
 }

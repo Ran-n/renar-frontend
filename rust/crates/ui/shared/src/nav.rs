@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 01:41:24.468932
-+ Revised: 	2026/12/27 16:14:52.310850
++ Revised: 	2026/12/27 23:47:04.149251
 */
 
 //! Which screen is open and the ones kept under it. Screens ask to go somewhere; the workspace draws them.
@@ -169,6 +169,11 @@ pub struct Layer {
     pub open: bool,
 }
 
+/// Which screen something is drawn in, by its [`Layer::key`]: in the context of everything a screen draws, and of nothing
+/// drawn over them all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Within(pub u64);
+
 /// A screen with its own number, which nothing built before or after it has.
 type Built = (u64, Screen);
 
@@ -242,6 +247,11 @@ impl Trail {
     fn shows_title(&self, id: i64) -> bool {
         let shown = self.over.last().map(|(_, screen)| screen);
         matches!(shown, Some(Screen::Title(title)) if title.title_id == Some(id))
+    }
+
+    /// The number of the screen that is seen.
+    fn top(&self) -> u64 {
+        self.over.last().unwrap_or(&self.tabs[self.tab]).0
     }
 
     fn has(&self, screen: &Screen) -> bool {
@@ -330,6 +340,13 @@ impl Nav {
     pub fn follows_the_system(self) -> bool {
         let before_a_theme = matches!(self.0.read().open(), Screen::SignIn | Screen::Welcome);
         before_a_theme && !Theme::is_picked(&consume_context::<Settings>())
+    }
+
+    /// Whether something drawn `within` a screen is seen: that screen is the open one, or it is over them all. The caller
+    /// is redrawn when another opens.
+    #[must_use]
+    pub fn shows(self, within: Option<Within>) -> bool {
+        within.is_none_or(|Within(screen)| screen == self.0.read().top())
     }
 
     /// Every screen that is built, the lowest first; the caller is redrawn when they change.

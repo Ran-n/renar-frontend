@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.623120
-+ Revised: 	2026/12/25 14:19:38.296289
++ Revised: 	2026/12/27 23:47:10.037936
 */
 
 //! Handing a theme to somebody else, as a code or a file.
@@ -15,6 +15,7 @@ use renar_ui_shared::{Dialog, Icon, Symbol, Toasts, copy, use_words};
 
 use super::fingerprint::{Fingerprint, symbol};
 use crate::share_code::{code, file};
+use crate::store::name_of;
 
 const SHARE: &str = r#"Share "{label}""#;
 
@@ -33,12 +34,12 @@ fn file_name(label: &str) -> String {
 pub fn Share(theme: Custom, onclose: EventHandler) -> Element {
     let words = use_words();
     let shared = use_hook(|| code(&theme));
-    let title = fill(words.tr(SHARE), &[("label", &theme.name)]);
+    let name = name_of(&theme, words);
+    let title = fill(words.tr(SHARE), &[("label", &name)]);
     let mode = match theme.mode {
         Mode::Light => words.tr("Light"),
         Mode::Dark => words.tr("Dark"),
     };
-    let name = theme.name.clone();
     let shown = shared.clone();
     rsx! {
         Dialog { title, onclose,

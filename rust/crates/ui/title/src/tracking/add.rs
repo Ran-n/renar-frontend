@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.007575
-+ Revised: 	2026/12/25 14:19:39.015101
++ Revised: 	2026/12/27 23:47:12.621716
 */
 
 //! Putting a title in the library.
@@ -14,21 +14,24 @@ use renar_ui_shared::{Change, Changes, IconButton, Symbol};
 use renar_ui_watch::{complain, finish};
 
 use super::StatusPicker;
+use crate::facts::startable;
 use crate::page::{Job, Page, use_this_page, words};
 
 /// The status to start with and the button that adds the title.
 #[component]
 pub fn Add() -> Element {
     let page = use_this_page();
-    let mut status = use_signal(|| Status::WantToWatch);
+    let mut picked = use_signal(|| Status::WantToWatch);
+    // the details may say that the series goes on after "Finished" was picked
+    let status = startable(page.kind(), page.show_status().as_deref(), picked());
     let adding = page.is_busy(Job::Add);
     rsx! {
         div { class: "title-actions",
-            StatusPicker { chosen: status(), owned: false, disabled: adding, onpick: move |picked| status.set(picked) }
+            StatusPicker { chosen: status, owned: false, disabled: adding, onpick: move |status| picked.set(status) }
             span { class: "title-add", aria_busy: adding,
                 IconButton {
                     symbol: Symbol::Add, label: "Add to library",
-                    onclick: move |_| page.once(Job::Add, page.add(*status.peek())),
+                    onclick: move |_| page.once(Job::Add, page.add(status)),
                 }
             }
         }

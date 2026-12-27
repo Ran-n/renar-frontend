@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:21:54.012259
-+ Revised: 	2026/12/27 07:04:34.345633
++ Revised: 	2026/12/27 23:47:13.490629
 */
 
 //! The app's frame: it draws the open screen and the ones kept under it, keeps the tab bar, and runs the session.
@@ -111,7 +111,7 @@ pub fn App(children: Element) -> Element {
         }
         for layer in nav.layers() {
             div { key: "{layer.key}", class: if layer.open { "layer" } else { "layer under" },
-                OneScreen { screen: layer.screen }
+                OneScreen { number: layer.key, screen: layer.screen }
             }
         }
         renar_ui_update::UpdateBanner {}

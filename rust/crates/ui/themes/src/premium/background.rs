@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.881388
-+ Revised: 	2026/12/25 02:50:45.881388
++ Revised: 	2026/12/27 23:47:10.356629
 */
 
 //! The picture behind the reader's header.
@@ -60,8 +60,9 @@ impl Change {
             background_crop: part,
             ..ProfileUpdate::default()
         };
+        let sent = save(change);
         spawn(async move {
-            let answer = save(&change).await;
+            let answer = sent.await;
             self.applying.set(false);
             match answer {
                 Ok(_) => self.line.set(Line::Nothing),
@@ -71,14 +72,23 @@ impl Change {
         });
     }
 
+    /// Whether the picture is being changed or taken away; the caller is redrawn when that ends.
+    fn is_busy(self) -> bool {
+        (self.applying)() || (self.removing)()
+    }
+
     fn remove(mut self) {
+        if self.is_busy() {
+            return;
+        }
         self.removing.set(true);
         let change = ProfileUpdate {
             background_b64: Some(String::new()),
             ..ProfileUpdate::default()
         };
+        let sent = save(change);
         spawn(async move {
-            let answer = save(&change).await;
+            let answer = sent.await;
             self.removing.set(false);
             match answer {
                 Ok(_) => self.line.set(Line::Nothing),
@@ -114,7 +124,7 @@ pub fn Background(user: User) -> Element {
                     Icon { symbol: Symbol::UploadArrow, size: 18 }
                     {words.tr("Upload background image")}
                 }
-                button { class: "text", r#type: "button", disabled: !has_one || (change.removing)(),
+                button { class: "text", r#type: "button", disabled: !has_one || change.is_busy(),
                     onclick: move |_| change.remove(),
                     {words.tr("Remove background")}
                 }
@@ -135,5 +145,40 @@ fn Said(line: Line) -> Element {
         Line::Nothing => rsx! {},
         Line::News(line) => rsx! { p { class: "dim", role: "status", {line} } },
         Line::Wrong(why) => rsx! { p { class: "profile-wrong", role: "alert", {why} } },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dioxus::prelude::*;
+    use renar_ui_shared::testing::use_app;
+    use renar_ui_shared::use_words;
+
+    use super::{Change, Line};
+
+    #[test]
+    fn a_picture_is_not_taken_away_while_another_is_applied() {
+        fn app() -> Element {
+            use_app();
+            let words = use_words();
+            use_context_provider(|| Change {
+                line: Signal::new(Line::Nothing),
+                picked: Signal::new(None),
+                applying: Signal::new(true),
+                removing: Signal::new(false),
+                words,
+            });
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let mut change = consume_context::<Change>();
+            change.remove();
+            assert!(!*change.removing.peek());
+            change.applying.set(false);
+            change.remove();
+            assert!(*change.removing.peek());
+        });
     }
 }

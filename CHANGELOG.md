@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/27 20:18:01.868073
++ Revised: 	2026/12/27 23:46:59.886977
 -->
 
 # Changelog
@@ -62,6 +62,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - What a screen was still loading stopped when the screen was left, in titles, Explore, Upcoming and comments. It went on without its screen, which could close the app
 - Holding down a button that can't be pressed did what holding does: an unwatched episode or series opened an empty list of rewatches
 - "Save" can't be pressed for a watch's date that is empty or impossible, nor for a review without text. It did nothing, without a word
+- A dialog on a screen that another one covered no longer answered Escape and Android's back, nor kept the keyboard's focus, from under it. The card of a new badge waited until the open dialog was closed
+- Rating two watches one after the other in the rating history saved both. The second was lost while the first was being saved
+- Deleting a comment, a list or a title of a list was no longer passed over, without a word, while something else was being sent
+- Saving a list closed only the dialog it was sent from, not another one opened meanwhile
+- A page that couldn't be loaded again kept the title's status, dates and buttons, and only said what went wrong
+- A new profile picture, background, name, address, colour or setting was saved also when its screen was left before the server had answered, and a failure was told there too
+- What is saved of the account goes one at a time, in the order it was asked for: two settings or two languages changed quickly could end, or look, as the first one left them. Another save's answer no longer brought back the language from before
+- Words typed on in a reply while it was being sent stayed
+- A new comment or a reply showed also in a discussion of more than a hundred comments
+- What was set in Home's settings, and having seen the welcome tour, counted at the next start, which showed the old look and opened on the library
+- "No picture" was still remembered after sharing a title that has no page
+- The seasons of an open page took the new language's names, and new episodes, without opening the page again
+- A series that turned out to be still airing could no longer be added as "Finished" by what was picked before its details came
+- A row of the diary named the platform something was watched on, instead of "Streaming", also when it had shown another watch before
+- Deleting or opening a notification worked again after one had gone from the list while the server was answering
+- "Remove background" can't be pressed while a new picture is being applied
+- A theme taken in without a name is called "Untitled theme" in the list, and wherever it is named
+- Typing a year in the diary's dates waited for its four digits, instead of jumping to 1900
+- The streak's calendar counted on the right day what was watched after the clocks changed that month
+- Pressing "Share" twice on a comment or a review shared it once
+- In Galician, "reconto", "carteis", "cartel" and "sobrescribe" are written as they should, two questions lost their Spanish opening mark, and the reminder's close button says "Pechar"
 
 ## [0.31.1] - 2026-12-27
 

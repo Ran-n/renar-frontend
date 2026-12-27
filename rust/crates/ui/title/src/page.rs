@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.656749
-+ Revised: 	2026/12/26 20:11:37.262257
++ Revised: 	2026/12/27 23:47:12.052708
 */
 
 //! What a title's page and an episode's page know, and how they keep up with the other screens. What the opener knew is
@@ -24,6 +24,7 @@ use renar_ui_watch::{Here, change, complain, use_here};
 use crate::asks::Ask;
 use crate::given::use_given;
 use crate::history::{History, Spot, Summary};
+use crate::stale::Stale;
 
 /// A part of the page that has to be asked for.
 #[derive(Debug, Clone, PartialEq)]
@@ -134,6 +135,8 @@ pub struct Page {
     /// The watches of a finished film, the newest first; `None` when they aren't shown.
     pub watches: Signal<Option<Vec<WatchEvent>>>,
     pub seasons: Signal<BTreeMap<i32, Answer<EpisodeList>>>,
+    /// Which of `seasons` have to be asked for again.
+    pub stale: CopyValue<Stale>,
     /// The season whose episodes are shown.
     pub season: Signal<Option<i32>>,
     /// The one episode an episode's page shows.
@@ -171,6 +174,7 @@ pub fn use_page(opening: &Opening, only: Option<Spot>) -> Page {
         history: use_signal(|| Answer::Waiting),
         watches: use_signal(|| None),
         seasons: use_signal(BTreeMap::new),
+        stale: use_hook(|| CopyValue::new(Stale::default())),
         season: use_signal(|| only.map(|(season, _)| season)),
         only: use_signal(|| only),
         ask: use_signal(|| None),
@@ -343,7 +347,10 @@ impl Page {
                 // an answer already on its way would bring it back
                 self.load_again();
             }
-            Change::Everything => self.load_again(),
+            Change::Everything => {
+                self.outdate_seasons();
+                self.load_again();
+            }
             Change::Entry(_) | Change::Removed(_) => {}
         }
     }

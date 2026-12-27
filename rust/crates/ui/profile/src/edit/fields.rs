@@ -1,15 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.518373
-+ Revised: 	2026/12/27 19:43:09.571896
++ Revised: 	2026/12/27 23:47:02.114885
 */
 
 //! The name and the address, saved one at a time or together.
 
 use dioxus::prelude::*;
 use renar_model_api::{ProfileUpdate, User};
-use renar_platform_api::ApiError;
-use renar_ui_auth::{code_sent, ended};
+use renar_ui_auth::ended;
 use renar_ui_shared::{
     Account, Field, Holds, IconButton, Nav, Screen, Symbol, Toasts, Words, use_words,
 };
@@ -102,24 +101,17 @@ impl Fields {
         let Some(user) = self.account.now() else {
             return;
         };
-        self.once(async move {
-            save(&change([(Which::Email, user.email)])).await?;
+        self.once(change([(Which::Email, user.email)]), move |_| {
             say(self.words.tr("Email change cancelled"));
-            Ok(())
         });
     }
 
     fn send(self, change: ProfileUpdate, then: Then) {
         let sent = [self.name, self.email].map(|row| row.typed.peek().clone());
-        self.once(async move {
-            let user = save(&change).await?;
+        self.once(change.clone(), move |user| {
             let has_code = waits(&user, change.email.as_ref());
-            if has_code {
-                code_sent(&user); // to the current address, which allows the change first
-            }
             if then == Then::Leave && !has_code {
-                self.leave();
-                return Ok(());
+                return self.leave();
             }
             self.show_saved(sent, &change, &user);
             say(if has_code {
@@ -127,7 +119,6 @@ impl Fields {
             } else {
                 self.words.tr("Saved")
             });
-            Ok(())
         });
     }
 
@@ -141,20 +132,20 @@ impl Fields {
         }
     }
 
-    /// Runs `work` unless something is already being saved.
-    fn once(mut self, work: impl Future<Output = Result<(), ApiError>> + 'static) {
+    /// Saves `change` unless something is already being saved, then runs `done` if the screen is still there.
+    fn once(mut self, change: ProfileUpdate, done: impl FnOnce(User) + 'static) {
         if *self.busy.peek() {
             return;
         }
         self.busy.set(true);
+        let saving = save(change);
         spawn(async move {
-            let done = work.await;
+            let answer = saving.await;
             self.busy.set(false);
-            match done {
-                Err(error) if !ended(&error) => {
-                    consume_context::<Toasts>().complain(self.words.error(&error));
-                }
-                _ => {}
+            match answer {
+                Ok(user) => done(user),
+                Err(error) if ended(&error) => {}
+                Err(error) => consume_context::<Toasts>().complain(self.words.error(&error)),
             }
         });
     }

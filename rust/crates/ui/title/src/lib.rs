@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.980033
-+ Revised: 	2026/12/27 05:31:36.011936
++ Revised: 	2026/12/27 23:47:11.729420
 */
 
 //! The page of a title and of an episode: what it is, what the reader has done with it, and what others say; and the
@@ -28,6 +28,7 @@ mod pictures;
 mod relink;
 mod seasons;
 mod share;
+mod stale;
 mod tracking;
 
 use dioxus::prelude::*;

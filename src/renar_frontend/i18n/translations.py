@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/26 00:25:10.823497
+Revised: 2026/12/27 23:47:13.811743
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -196,7 +196,7 @@ GL = {
     "Resend code ({seconds}s)": "Reenviar código ({seconds}s)",
     "Wait {seconds}s to resend": "Agarda {seconds}s para reenviar",
     "Send code": "Enviar código",
-    "Not {username}? Sign out": "¿Non es {username}? Pechar sesión",
+    "Not {username}? Sign out": "Non es {username}? Pechar sesión",
     "Confirm your email": "Confirma o teu correo",
     "Confirm": "Confirmar",
     "We sent a code to {email}": "Enviámosche un código a {email}",
@@ -206,7 +206,7 @@ GL = {
     "Request a new code below to confirm your email.": (
         "Solicita un novo código a continuación para confirmar o teu correo."
     ),
-    "Wrong email? Edit": "¿Correo incorrecto? Editar",
+    "Wrong email? Edit": "Correo incorrecto? Editar",
     "Edit email address": "Editar enderezo de correo",
     "Enter an email address": "Introduce un enderezo de correo",
     "Your account has been created and you can already log in — but you have {days} days to confirm "
@@ -237,7 +237,7 @@ GL = {
         "Conta programada para eliminación — podes cancelalo en calquera momento antes diso"
     ),
     "Confirm your email address": "Confirma o teu enderezo de correo",
-    "Dismiss": "Rexeitar",
+    "Dismiss": "Pechar",
     "Optional — no obligation to confirm": "Opcional — sen obriga de confirmar",
     "This account is scheduled for permanent deletion.": "Esta conta está programada para eliminación permanente.",
     "This account will be permanently deleted in {days} days.": (
@@ -304,8 +304,8 @@ GL = {
     "No editions listed": "Non hai edicións listadas",
     "Other languages": "Outras linguas",
     "Show more": "Mostrar máis",
-    "{n} pages (your count)": "{n} páxinas (o meu recuento)",
-    "1 page (your count)": "1 páxina (o meu recuento)",
+    "{n} pages (your count)": "{n} páxinas (o meu reconto)",
+    "1 page (your count)": "1 páxina (o meu reconto)",
     "Guessed": "Adiviñada",
     "Scanned": "Escaneada",
     "On screen": "Na pantalla",
@@ -413,7 +413,7 @@ GL = {
     "{n}×": "{n}×",
     "Episodes": "Episodios",
     "This show isn't linked to the catalog, so episodes and poster are unavailable.": (
-        "Esta serie non está ligada ao catálogo, así que os episodios e o póster non están dispoñibles."
+        "Esta serie non está ligada ao catálogo, así que os episodios e o cartel non están dispoñibles."
     ),
     "Link to catalog": "Ligar ao catálogo",
     "Search": "Buscar",
@@ -699,7 +699,7 @@ GL = {
     "Stop skipping": "Deixar de saltar",
     "Updates": "Actualizacións",
     "The download didn't match its checksum or size, so it wasn't installed. Try again.": (
-        "A descarga non coincide coa suma de comprobación ni co tamaño, así que non se instalou. Téntao de novo."
+        "A descarga non coincide coa suma de comprobación nin co tamaño, así que non se instalou. Téntao de novo."
     ),
     "The download isn't signed with Renar's release key, so it wasn't installed.": (
         "A descarga non está asinada coa chave de publicación de Renar, así que non se instalou."
@@ -878,7 +878,7 @@ GL = {
         "your library."
     ): (
         "Indica a orixe da exportación abaixo e sobe o ficheiro. Renar compróbao antes de importar "
-        "nada, así que unha elección incorrecta nunca sobreescribe a túa biblioteca."
+        "nada, así que unha elección incorrecta nunca sobrescribe a túa biblioteca."
     ),
     # premium
     "Premium": "Premium",
@@ -1112,7 +1112,7 @@ GL = {
     "Content data": "Datos de contido",
     "Where Renar's film, TV and book data comes from.": "De onde veñen os datos de filmes, series e libros de Renar.",
     "Renar uses The Movie Database (TMDB) to fetch posters, titles, and episode data.": (
-        "Renar usa The Movie Database (TMDB) para obter cárteis, títulos e datos de episodios."
+        "Renar usa The Movie Database (TMDB) para obter carteis, títulos e datos de episodios."
     ),
     "TheTVDB is used as a fallback when TMDB has no match for a title.": (
         "TheTVDB úsase como alternativa cando TMDB non atopa coincidencia para un título."

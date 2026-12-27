@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.052039
-+ Revised: 	2026/12/25 10:20:10.581322
++ Revised: 	2026/12/27 23:47:08.087834
 */
 
 //! Picking a colour of the account: it shows at once, and goes back when the server refuses it.
@@ -10,8 +10,7 @@ use std::collections::BTreeMap;
 
 use dioxus::prelude::*;
 use renar_model_api::{PremiumStyle, User};
-use renar_platform_api::Api;
-use renar_ui_auth::{ended, remember_saved};
+use renar_ui_auth::{ended, save};
 use renar_ui_shared::{Toasts, Words, use_words};
 
 /// What a colour is for.
@@ -80,10 +79,10 @@ impl Picks {
         }
         let change = what.change(colour.clone());
         self.saving.set(Some((what, colour)));
+        let saving = save(|api| async move { api.update_premium_style(&change).await });
         spawn(async move {
-            let answer = consume_context::<Api>().update_premium_style(&change).await;
-            match answer {
-                Ok(user) => remember_saved(user),
+            match saving.await {
+                Ok(_) => {}
                 Err(error) if ended(&error) => return,
                 Err(error) => consume_context::<Toasts>().complain(self.words.error(&error)),
             }

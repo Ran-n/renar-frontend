@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.898300
-+ Revised: 	2026/12/25 02:50:29.898300
++ Revised: 	2026/12/27 23:47:01.319741
 */
 
 //! The reader's choices on both settings, and their saves. They are the app's, not a screen's: a choice made just
@@ -11,12 +11,13 @@ use dioxus::core::{ScopeId, provide_root_context, try_consume_context};
 use dioxus::prelude::*;
 use renar_model_api::{PremiumStyle, ProfileUpdate, User};
 use renar_platform_api::{Api, ApiError};
+use renar_ui_auth::{in_turn, remember_saved};
 use renar_ui_shared::{Account, Toasts, Words};
 
 use crate::episode_label::EpisodeStyle;
 use crate::newest::Newest;
 use crate::progress::ProgressStyle;
-use crate::session::{completed, is_over, note_saved, spawn_in_app};
+use crate::session::{is_over, spawn_in_app};
 
 /// A reader's own colour; `None` for the theme's.
 pub type Colour = Option<String>;
@@ -155,9 +156,7 @@ impl Choices {
     fn settle(mut self, outcome: Outcome) {
         match outcome.answer {
             Ok(saved) if outcome.newest => {
-                let user = completed(saved, consume_context::<Account>().now().as_ref());
-                self.own.set(Some(user.clone()));
-                note_saved(user);
+                self.own.set(Some(remember_saved(saved)));
             }
             Ok(_) => {}
             Err(error) if is_over(&error) => {}
@@ -186,7 +185,7 @@ fn save<T, F>(
     spawn_in_app(async move {
         let api = consume_context::<Api>();
         while let Some(sent) = next {
-            let answer = send(api.clone(), sent.value.clone()).await;
+            let answer = in_turn(send(api.clone(), sent.value.clone())).await;
             let known = choice.write().answered(&sent, &answer);
             heard(Outcome {
                 answer,

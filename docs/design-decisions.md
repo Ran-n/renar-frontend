@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/27 19:36:01.725734
++ Revised: 	2026/12/27 23:47:00.360576
 -->
 
 # Design decisions
@@ -3300,6 +3300,20 @@ twice.
 scripts and drawing reach the page by different ways. The focus goes to the dialog itself, not to its first field, which
 would open a phone's keyboard; a field that asks for it still gets it.
 
+A dialog belongs to the screen it is drawn on (`Within`, `ui/shared/src/dialog.rs`). Under another screen it stays as it
+was left but owns nothing: Tab, Escape and Back are the open screen's. **Why not close it, or hold what covers it:** a
+link pressed in another app and new recovery codes have to open at once, and what was typed must not be lost. Only a
+badge's card waits for the dialog to be closed, since it is in no hurry. What is drawn over every screen, as the share
+sheet is, always counts.
+
+### What is saved of the account goes in turns (Rust app)
+
+Every save of the account answers the whole account, so two answers that crossed undid one of them on screen, and two
+quick picks could reach the server in the wrong order. `ui/auth/src/saved.rs` (`save`) sends them one after the other,
+to the end when the screen is left, and tells a failure nobody waits for any more. One that waited while somebody else
+signed in is dropped. A slow picture therefore holds back a setting changed after it, though a switch shows it at once.
+The account's language isn't taken over from any answer while one picked here is on its way.
+
 ### New recovery codes belong to the app, not to Security (Rust app)
 
 Making them ends the old ones, and the server never shows them again. `ui/auth/src/fresh.rs` keeps them
@@ -3587,6 +3601,9 @@ chose, from drawings, a card about the next badge with the history as a calendar
   stretch has a scale of its own; on one scale the first week would be invisible beside a year.
 - **What to do today is said only when it is known.** Whether today counts comes from `GET /badges/streak/days`, which
   only the Rust server has. An older one answers 404: the card then leaves out that line and the calendar's button.
+- **A month in which the clocks change takes two requests** (`stretches`, `ui/stats/src/clock.rs`): the server counts the
+  watches that carry no clock of their own on the one a request gives. The day of the change is in both, and the larger
+  count stays, so one of its hours can still be missing or be the next day's.
 - **The calendar's colour is the diary's count, and a flame says that the day counts.** The two are different: a season
   marked at once fills a day without counting, and a rewatch counts without a line in the diary. Pressing a day says
   which and lists its part of the diary. The number stands above the colour because no theme's orange, at every
@@ -4245,7 +4262,7 @@ yet decided — see renar-backend's `TODO.md`) lands.
 
 "Share" on a title, an episode or a season opens a small sheet (`rust/crates/ui/share/src/sheet.rs`): a preview, the
 picture (the poster, the poster over the header, or none), the language of the title's name, and a link. It opens as it
-was last sent, so sharing as the last time takes two taps. A language picked under More is for that time only. Picture
+was last sent (a title without a page changes neither the link nor "No picture", which it doesn't offer), so sharing as the last time takes two taps. A language picked under More is for that time only. Picture
 and link can't both be off: turning one off turns the other on. Comments and reviews are still sent at once, as pictures.
 
 A series' grades are one more picture there, with whose grades under it (`ui/title/src/grades/share.rs`). They are loaded

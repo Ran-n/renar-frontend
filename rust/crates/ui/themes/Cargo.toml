@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/25 02:50:44.977118
-#+ Revised: 	2026/12/25 02:50:44.977118
+#+ Revised: 	2026/12/27 23:47:07.347703
 # ------------------------------------------------------------------------------
 
 [package]
@@ -30,6 +30,9 @@ futures-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+renar-ui-shared = { workspace = true, features = ["testing"] }
 
 [lints]
 workspace = true

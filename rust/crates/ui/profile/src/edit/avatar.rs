@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.457293
-+ Revised: 	2026/12/25 02:50:32.457293
++ Revised: 	2026/12/27 23:47:02.046873
 */
 
 //! The reader's picture, and changing it.
@@ -65,8 +65,9 @@ impl Change {
             avatar_crop: part,
             ..ProfileUpdate::default()
         };
+        let sent = save(change);
         spawn(async move {
-            let answer = save(&change).await;
+            let answer = sent.await;
             self.saving.set(false);
             match answer {
                 Ok(_) => self.line.set(Line::News(self.words.tr("Photo updated ✓"))),

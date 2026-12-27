@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.077243
-+ Revised: 	2026/12/25 02:50:46.077243
++ Revised: 	2026/12/27 23:47:11.571313
 */
 
 //! The themes readers built. They live on this device only: no server knows them.
@@ -9,7 +9,7 @@
 use dioxus::prelude::*;
 use renar_model_theme::{BuiltIn, Custom};
 use renar_platform_settings::Settings;
-use renar_ui_shared::Theme;
+use renar_ui_shared::{Theme, Words};
 
 /// The list, as JSON in a text.
 const LIST: &str = "renar.custom_themes_list";
@@ -39,6 +39,16 @@ pub fn theme(settings: &Settings, id: i64) -> Option<Custom> {
 fn write(settings: &Settings, themes: &[Custom]) -> Result<(), serde_json::Error> {
     settings.set(LIST, &serde_json::to_string(themes)?);
     Ok(())
+}
+
+/// What `theme` is called on screen: one that was taken in may have no name.
+pub fn name_of(theme: &Custom, words: Words) -> String {
+    let name = theme.name.trim();
+    if name.is_empty() {
+        words.tr("Untitled theme").to_owned()
+    } else {
+        name.to_owned()
+    }
 }
 
 /// Keeps `theme`: in the place of the one with its number, or first in the list with a new number.
@@ -101,7 +111,11 @@ mod tests {
     use renar_model_theme::{Custom, Mode};
     use renar_platform_settings::Settings;
 
-    use super::{LIST, delete, keep, theme, themes};
+    use dioxus::prelude::*;
+    use renar_ui_shared::Words;
+    use renar_ui_shared::testing::use_app;
+
+    use super::{LIST, delete, keep, name_of, theme, themes};
 
     fn new(name: &str) -> Custom {
         Custom {
@@ -119,6 +133,21 @@ mod tests {
             .into_iter()
             .map(|theme| theme.name)
             .collect()
+    }
+
+    #[test]
+    fn a_theme_taken_in_without_a_name_is_called_something() {
+        fn app() -> Element {
+            use_app();
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let words = consume_context::<Words>();
+            assert_eq!(name_of(&new("  "), words), "Untitled theme");
+            assert_eq!(name_of(&new("Sea"), words), "Sea");
+        });
     }
 
     #[test]

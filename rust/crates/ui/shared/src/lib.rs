@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.635966
-+ Revised: 	2026/12/27 19:43:09.642687
++ Revised: 	2026/12/27 23:47:04.099197
 */
 
 //! What every screen shares: the look, the icons, pictures, and where the reader is.
@@ -26,7 +26,7 @@ mod refill;
 mod removing;
 mod spoken;
 mod tabs;
-#[cfg(feature = "testing")]
+#[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod theme;
 mod toast;
@@ -42,8 +42,8 @@ pub use form::{Field, Holds, Loading, Problem, Submit};
 pub use home_button::HomeButton;
 pub use icon::{Icon, IconButton, IdleIcon, Symbol};
 pub use languages::{Flag, PickLanguage};
-pub use lasting::{Turns, outlive, spawn_in, use_is_open, use_return};
-pub use nav::{Layer, Nav, Opening, Screen, Trail};
+pub use lasting::{Turns, outlive, outlive_or, spawn_in, use_is_open, use_return};
+pub use nav::{Layer, Nav, Opening, Screen, Trail, Within};
 pub use page::{copy, system_is_light};
 pub use picture::{PICTURES, Picture, symbol_of};
 pub use progress::{PageProgress, PosterProgress, use_status_colours};

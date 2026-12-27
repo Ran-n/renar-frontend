@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:10.209771
-+ Revised: 	2026/12/25 03:01:19.667330
++ Revised: 	2026/12/27 23:57:20.079996
 */
 
 //! The account's authenticator: off, turning it on runs the set-up in place; on, it says how many recovery codes are
@@ -10,11 +10,11 @@
 mod asking;
 
 use dioxus::prelude::*;
-use renar_model_api::{AuthenticatorStatus, User};
+use renar_model_api::AuthenticatorStatus;
 use renar_model_i18n::{Lang, fill};
 use renar_platform_api::{Api, ApiError};
-use renar_ui_auth::{RecoveryCodes, SetUp, ended, fresh};
-use renar_ui_shared::{Account, Icon, IconButton, Loading, Nav, Problem, Symbol, Words, use_words};
+use renar_ui_auth::{RecoveryCodes, SetUp, amend, ended, fresh};
+use renar_ui_shared::{Icon, IconButton, Loading, Nav, Problem, Symbol, Words, use_words};
 
 use crate::sending::send;
 use asking::{AskCode, Wish};
@@ -41,7 +41,7 @@ impl Security {
         self.shows.set(Shows::Loading);
         match consume_context::<Api>().authenticator().await {
             Ok(status) => {
-                note(|user| user.authenticator_enabled = status.enabled);
+                amend(|user| user.authenticator_enabled = status.enabled);
                 self.shows.set(Shows::Status(status));
             }
             Err(error) if ended(&error) => {}
@@ -67,21 +67,12 @@ fn grant(wish: Wish, code: String) -> impl Future<Output = Option<Result<(), Api
             Wish::NewCodes => fresh.show(api.new_recovery_codes(&code).await?),
             Wish::TurnOff => {
                 api.disable_authenticator(&code).await?;
-                note(|user| user.authenticator_enabled = false);
+                amend(|user| user.authenticator_enabled = false);
             }
         }
         Ok(())
     };
     send(work, ended)
-}
-
-/// Tells the rest of the app whether the account has an authenticator: changing the password asks for its code then.
-fn note(change: impl FnOnce(&mut User)) {
-    let account = consume_context::<Account>();
-    if let Some(mut user) = account.now() {
-        change(&mut user);
-        account.set(Some(user));
-    }
 }
 
 /// How many recovery codes are left, in words.

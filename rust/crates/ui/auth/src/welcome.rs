@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:09.645196
-+ Revised: 	2026/12/25 15:42:57.058018
++ Revised: 	2026/12/27 23:47:01.145710
 */
 
 //! The tour a new account sees once: seven steps, and after the first the page goes dark except for a round light over
@@ -17,6 +17,7 @@ use renar_platform_api::{Api, ApiError};
 use renar_ui_shared::{Account, MARK, Nav, Screen, use_words};
 
 use crate::account::ended;
+use crate::saved::save;
 use bars::{TabsCopy, TopCopy};
 use shows::{STEPS, Shows};
 
@@ -62,14 +63,8 @@ impl Tour {
         self.busy.set(true);
         spawn(async move {
             let account = consume_context::<Account>();
-            match say_seen().await {
-                Ok(()) => {
-                    account.note_save();
-                    account.set(account.now().map(|user| User {
-                        has_seen_welcome: true,
-                        ..user
-                    }));
-                }
+            match save(say_seen).await {
+                Ok(_) => {}
                 Err(error) if ended(&error) => return,
                 Err(error) => tracing::warn!(%error, "could not save that the tour was seen"),
             }
@@ -79,15 +74,12 @@ impl Tour {
     }
 }
 
-async fn say_seen() -> Result<(), ApiError> {
+async fn say_seen(api: Api) -> Result<User, ApiError> {
     let change = ProfileUpdate {
         has_seen_welcome: Some(true),
         ..ProfileUpdate::default()
     };
-    consume_context::<Api>()
-        .update_profile(&change)
-        .await
-        .map(drop)
+    api.update_profile(&change).await
 }
 
 /// The tour. It ends on the screen the account starts on.

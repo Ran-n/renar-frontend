@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.588161
-+ Revised: 	2026/12/26 00:30:49.386744
++ Revised: 	2026/12/27 23:57:19.141723
 */
 
 //! What happens when an account comes, changes or goes, wherever that starts.
@@ -111,7 +111,22 @@ pub fn remember(user: &User) -> bool {
         new.save(&settings);
         theme.set(new);
     }
-    speak_like_the_account(&user.language)
+    // a language on its way to the account is newer than the one it still has
+    !account.awaits_language() && speak_like_the_account(&user.language)
+}
+
+/// Changes the signed-in account as the server was just told to, where its answer doesn't bring the account. It is kept
+/// for the next start too.
+pub fn amend(change: impl FnOnce(&mut User)) {
+    let (account, settings) = (consume_context::<Account>(), consume_context::<Settings>());
+    let Some(before) = account.now() else { return };
+    let mut user = before.clone();
+    change(&mut user);
+    if user != before {
+        account.note_save();
+        kept::save(&user, &settings);
+        account.set(Some(user));
+    }
 }
 
 fn had_a_change(before: Option<&User>, user: &User, settings: &Settings) -> bool {

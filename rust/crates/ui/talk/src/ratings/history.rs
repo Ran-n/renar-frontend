@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.403724
-+ Revised: 	2026/12/25 02:50:44.403724
++ Revised: 	2026/12/27 23:47:06.326588
 */
 
 //! The rating of each time something was watched, the newest first, each to be changed.
@@ -9,7 +9,7 @@
 use dioxus::prelude::*;
 use renar_model_api::WatchEvent;
 use renar_platform_api::{Api, Part, Watch};
-use renar_ui_shared::{Dialog, IconButton, Loading, Symbol, Toasts, Words, use_words};
+use renar_ui_shared::{Dialog, IconButton, Loading, Symbol, Toasts, Turns, Words, use_words};
 use renar_ui_watch::{Moment, WatchDate, change, moment_text};
 
 use super::dialog::RatingDialog;
@@ -32,7 +32,10 @@ struct History {
     events: Signal<Events>,
     /// The watch whose rating is being given.
     rating: Signal<Option<WatchEvent>>,
-    saving: Signal<bool>,
+    /// The ratings on their way, one after the other.
+    turns: CopyValue<Turns>,
+    /// Counts loads: an older one that answers late is dropped.
+    load: CopyValue<u32>,
 }
 
 const fn moment(event: &WatchEvent) -> Moment {
@@ -44,9 +47,14 @@ const fn moment(event: &WatchEvent) -> Moment {
 
 impl History {
     async fn load(mut self) {
+        let load = self.load.cloned() + 1;
+        self.load.set(load);
         let answer = consume_context::<Api>()
             .watch_events(self.entry, self.part)
             .await;
+        if self.load.cloned() != load {
+            return;
+        }
         match answer {
             Ok(events) => self.events.set(Events::Loaded(events)),
             Err(error) if is_over(&error) => {}
@@ -57,30 +65,31 @@ impl History {
         }
     }
 
-    /// Rates one watch and reads them all again. One at a time: a second save meanwhile does nothing.
-    fn rate(mut self, event: i64, rating: Option<i32>) {
-        if *self.saving.peek() {
-            return;
-        }
-        self.saving.set(true);
-        let entry = self.entry;
-        let (words, toasts) = (consume_context::<Words>(), consume_context::<Toasts>());
+    /// Rates one watch, after what was rated before it and to the end when the dialog closes, and reads them all again.
+    fn rate(self, event: i64, rating: Option<i32>) {
+        let rated = self.turns.peek().outlive(rate(self.entry, event, rating));
         spawn(async move {
-            let saved = change(entry, move |api| async move {
-                api.rate_watch(entry, event, rating).await
-            })
-            .await;
-            self.saving.set(false);
-            match saved {
-                Ok(_) => self.load().await,
-                Err(error) if is_over(&error) => {}
-                Err(error) => {
-                    tracing::warn!(%error, "a watch couldn't be rated");
-                    toasts.complain(words.tr("Could not save rating — please try again."));
-                }
+            if rated.await == Some(true) {
+                self.load().await;
             }
         });
     }
+}
+
+/// Rates the watch `event` of `entry`; whether that was saved. A failure is told.
+async fn rate(entry: i64, event: i64, rating: Option<i32>) -> bool {
+    let write = move |api: Api| async move { api.rate_watch(entry, event, rating).await };
+    match change(entry, write).await {
+        Ok(_) => return true,
+        Err(error) if is_over(&error) => {}
+        Err(error) => {
+            tracing::warn!(%error, "a watch couldn't be rated");
+            let words = consume_context::<Words>();
+            let failed = words.tr("Could not save rating — please try again.");
+            consume_context::<Toasts>().complain(failed);
+        }
+    }
+    false
 }
 
 /// Every watch of `part` of the entry `entry` with its rating.
@@ -92,7 +101,8 @@ pub fn RatingHistory(entry: i64, part: Part, onclose: EventHandler) -> Element {
         part,
         events: use_signal(|| Events::Loading),
         rating: use_signal(|| None),
-        saving: use_signal(|| false),
+        turns: use_hook(|| CopyValue::new(Turns::default())),
+        load: use_hook(|| CopyValue::new(0)),
     };
     use_future(move || history.load());
     let events = history.events.read();

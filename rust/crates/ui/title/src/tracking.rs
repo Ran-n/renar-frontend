@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.968813
-+ Revised: 	2026/12/25 02:50:46.968813
++ Revised: 	2026/12/27 23:47:12.419513
 */
 
 //! What the reader has done with the title: its status, rewatches, dates and progress; or adding it.
@@ -15,7 +15,7 @@ use renar_ui_shared::{Icon, Symbol, Toasts, use_words};
 use renar_ui_talk::Failure;
 
 use crate::facts::{is_web, statuses};
-use crate::page::use_this_page;
+use crate::page::{Page, use_this_page};
 use add::Add;
 use own::Own;
 pub use own::again_text;
@@ -41,6 +41,17 @@ pub fn Tracking() -> Element {
     }
 }
 
+impl Page {
+    /// The catalog's word for whether the series goes on; the caller is redrawn when it comes.
+    fn show_status(self) -> Option<String> {
+        let (details, entry) = (self.details.read(), self.entry.read());
+        let of_details = details
+            .came()
+            .and_then(|details| details.show_status.clone());
+        of_details.or_else(|| entry.as_ref().and_then(|entry| entry.show_status.clone()))
+    }
+}
+
 /// The statuses the title can be given, with `chosen` picked. Another `round` puts the picker back to `chosen`.
 #[component]
 fn StatusPicker(
@@ -52,13 +63,7 @@ fn StatusPicker(
 ) -> Element {
     let words = use_words();
     let page = use_this_page();
-    let word = {
-        let (details, entry) = (page.details.read(), page.entry.read());
-        let of_details = details
-            .came()
-            .and_then(|details| details.show_status.clone());
-        of_details.or_else(|| entry.as_ref().and_then(|entry| entry.show_status.clone()))
-    };
+    let word = page.show_status();
     let options = statuses(page.kind(), word.as_deref(), owned.then_some(chosen));
     let picked = options.clone();
     let pick = use_callback(move |event: Event<FormData>| {

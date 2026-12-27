@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.468722
-+ Revised: 	2026/12/26 20:11:37.379983
++ Revised: 	2026/12/27 23:47:11.663057
 */
 
 //! What a title is, in words.
@@ -37,6 +37,15 @@ pub fn statuses(kind: Kind, state: Option<&str>, now: Option<Status>) -> Vec<Sta
         _ => true,
     });
     allowed.collect()
+}
+
+/// The status a title is added with once `picked` was chosen: one that is no longer offered gives way to the first.
+pub fn startable(kind: Kind, state: Option<&str>, picked: Status) -> Status {
+    if statuses(kind, state, None).contains(&picked) {
+        picked
+    } else {
+        Status::WantToWatch
+    }
 }
 
 /// Whether a series goes on, in the reader's words, and whether it has ended.
@@ -200,7 +209,7 @@ mod tests {
     use renar_model_i18n::Lang;
     use serde_json::{Value, from_value, json};
 
-    use super::{is_all_marked, is_web, progress, progress_text, statuses};
+    use super::{is_all_marked, is_web, progress, progress_text, startable, statuses};
 
     /// A series with 12 episodes aired of 14, with `fields` laid over it.
     fn series(fields: Value) -> Entry {
@@ -215,6 +224,15 @@ mod tests {
         };
         whole.as_object_mut().expect("an object").extend(fields);
         from_value(whole).expect("a library entry")
+    }
+
+    #[test]
+    fn a_title_is_never_added_with_a_status_no_longer_offered() {
+        let after = |state, picked| startable(Kind::TvShow, state, picked);
+        let going_on = Some("Returning Series");
+        assert_eq!(after(None, Status::Completed), Status::Completed);
+        assert_eq!(after(going_on, Status::Completed), Status::WantToWatch);
+        assert_eq!(after(going_on, Status::Paused), Status::Paused);
     }
 
     fn said(fields: Value) -> Option<String> {

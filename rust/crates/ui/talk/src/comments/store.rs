@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.908498
-+ Revised: 	2026/12/25 14:19:37.535034
++ Revised: 	2026/12/27 23:47:05.787877
 */
 
 //! One discussion on screen: what is loaded of it, and what the reader does to it.
@@ -14,7 +14,7 @@ use renar_ui_shared::{Change, use_changes};
 use super::order;
 use super::rows::{change, rate_mine};
 use super::writing::{Writing, use_writing};
-use crate::home::{Home, use_home};
+use crate::home::{Home, Job, use_home};
 use crate::reactions::Tally;
 use crate::report::Reported;
 
@@ -128,12 +128,14 @@ impl Talk {
             }
             posted
         };
-        self.home.once(work, move |_| self.reload());
+        // every open page: the new one may be on the last, or under a comment of any
+        self.home.once(Job::Post(to), work, move |_| self.refresh());
     }
 
     /// Deletes the reader's comment `id`, with the replies under it.
     pub fn delete(self, id: i64) {
         self.home.once(
+            Job::Delete(id),
             move |api| async move { api.delete_comment(id).await },
             move |()| self.refresh(),
         );

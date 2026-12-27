@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.757412
-+ Revised: 	2026/12/27 16:14:54.276302
++ Revised: 	2026/12/27 23:47:13.631624
 */
 
 //! Which component draws each screen.
@@ -20,7 +20,7 @@ use renar_ui_library::{LibraryScreen, Wanted};
 use renar_ui_lists::{ListScreen, ListsScreen};
 use renar_ui_profile::{EditProfileScreen, ProfileScreen};
 use renar_ui_security::SecurityScreen;
-use renar_ui_shared::{Loading, Nav, Screen, TabBar, use_return};
+use renar_ui_shared::{Loading, Nav, Screen, TabBar, Within, use_return};
 use renar_ui_social::{BlockedScreen, NotificationsScreen, SocialScreen, UserScreen};
 use renar_ui_stats::{
     BadgeCardScreen, BadgeScreen, BadgesScreen, DiaryScreen, RankingScreen, StatsActivityScreen,
@@ -35,8 +35,10 @@ use renar_ui_upcoming::UpcomingScreen;
 use crate::session::catch_up;
 
 /// The screen `screen`; a tab has the bar under it and the reminder to confirm the address above it.
+/// `number` is its layer's key, for what has to know whether its screen is the open one.
 #[component]
-pub fn OneScreen(screen: Screen) -> Element {
+pub fn OneScreen(number: u64, screen: Screen) -> Element {
+    use_context_provider(|| Within(number));
     match screen {
         Screen::Starting => rsx! { div { class: "screen", Loading {} } },
         Screen::SignIn => rsx! { SignInScreen {} },

@@ -1,15 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.944030
-+ Revised: 	2026/12/25 10:20:10.028700
++ Revised: 	2026/12/27 23:47:04.312292
 */
 
 //! What can be done with the notifications.
 
+use dioxus::core::{ScopeId, current_scope_id};
 use dioxus::prelude::*;
 use renar_model_api::{Entry, Notification};
 use renar_platform_api::Api;
-use renar_ui_shared::{Nav, Opening, Screen};
+use renar_ui_shared::{Nav, Opening, Screen, spawn_in};
 use renar_ui_stats::{List, see_through};
 use renar_ui_watch::complain;
 
@@ -43,6 +44,8 @@ pub struct Board {
     pub asking: Signal<bool>,
     /// Whether one is being opened.
     opening: Signal<bool>,
+    /// The screen: a notification that goes from the list ends its row's own tasks.
+    scope: ScopeId,
 }
 
 impl Board {
@@ -53,6 +56,7 @@ impl Board {
             deleting: Signal::new(false),
             asking: Signal::new(false),
             opening: Signal::new(false),
+            scope: current_scope_id(),
         }
     }
 
@@ -67,7 +71,7 @@ impl Board {
     /// Marks one as read.
     pub fn read(self, id: i64) {
         let api = consume_context::<Api>();
-        spawn(async move {
+        spawn_in(self.scope, async move {
             match see_through(async move { api.read_notification(id).await }).await {
                 Ok(()) => self.mark(|notice| notice.id == id),
                 Err(error) => complain(&error, None),
@@ -78,7 +82,7 @@ impl Board {
     /// Marks all as read.
     pub fn read_all(self) {
         let api = consume_context::<Api>();
-        spawn(async move {
+        spawn_in(self.scope, async move {
             match see_through(async move { api.read_all_notifications().await }).await {
                 Ok(()) => {
                     self.mark(|_| true);
@@ -102,7 +106,7 @@ impl Board {
                 None => api.delete_all_notifications().await,
             }
         };
-        spawn(async move {
+        spawn_in(self.scope, async move {
             let answer = see_through(call).await;
             self.deleting.set(false);
             match (answer, id) {
@@ -120,7 +124,7 @@ impl Board {
         }
         self.opening.set(true);
         let api = consume_context::<Api>();
-        spawn(async move {
+        spawn_in(self.scope, async move {
             if !notice.read {
                 self.read_quietly(api, notice.id).await;
             }
@@ -156,3 +160,6 @@ impl Board {
         self.list.refresh();
     }
 }
+
+#[cfg(test)]
+mod tests;

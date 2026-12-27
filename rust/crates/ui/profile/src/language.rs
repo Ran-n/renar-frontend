@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.779197
-+ Revised: 	2026/12/27 04:56:20.796615
++ Revised: 	2026/12/27 23:47:02.229861
 */
 
 //! The app's language, which is also the account's.
@@ -10,7 +10,7 @@ use dioxus::prelude::*;
 use renar_model_i18n::Lang;
 use renar_ui_auth::{ended, language_change};
 use renar_ui_shared::{
-    Change, Changes, Flag, PickLanguage, Symbol, Toasts, Words, pick_language, use_words,
+    Account, Change, Changes, Flag, PickLanguage, Symbol, Toasts, Words, pick_language, use_words,
 };
 
 use crate::account::save;
@@ -23,15 +23,20 @@ fn speak(lang: Lang, words: Words) {
     if lang == before {
         return;
     }
-    let change = language_change(lang);
+    let saving = save(language_change(lang));
     spawn(async move {
-        match save(&change).await {
-            Ok(_) => {}
-            Err(error) if ended(&error) => return,
-            Err(error) => {
-                tracing::warn!(%error, "the account couldn't be told its language");
-                consume_context::<Toasts>().complain(words.tr("Could not save this setting"));
-            }
+        let error = saving.await.err();
+        if error.as_ref().is_some_and(ended) {
+            return;
+        }
+        if let Some(error) = &error {
+            tracing::warn!(%error, "the account couldn't be told its language");
+        }
+        if consume_context::<Account>().awaits_language() {
+            return; // another was picked meanwhile: its answer goes on
+        }
+        if error.is_some() {
+            consume_context::<Toasts>().complain(words.tr("Could not save this setting"));
         }
         consume_context::<Changes>().note(Change::Everything); // titles come in the reader's language
     });

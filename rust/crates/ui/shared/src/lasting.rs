@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.827615
-+ Revised: 	2026/12/25 14:19:36.737273
++ Revised: 	2026/12/27 23:47:04.031487
 */
 
 //! Work that goes on after the screen that asked for it has closed, and screens that hear when they are open again.
@@ -26,10 +26,19 @@ pub fn spawn_in(scope: ScopeId, work: impl Future<Output = ()> + 'static) -> Tas
 pub fn outlive<T: 'static>(
     work: impl Future<Output = T> + 'static,
 ) -> impl Future<Output = Option<T>> {
+    outlive_or(work, drop) // nobody waits for it any more when the screen has closed
+}
+
+/// As [`outlive`], with `unheard` for an answer nobody waits for any more: a failure is told even so.
+pub fn outlive_or<T: 'static>(
+    work: impl Future<Output = T> + 'static,
+    unheard: impl FnOnce(T) + 'static,
+) -> impl Future<Output = Option<T>> {
     let (done, answer) = oneshot::channel();
     spawn_in(app(&Runtime::current()), async move {
-        // nobody waits for it any more when the screen has closed
-        drop(done.send(work.await));
+        if let Err(answer) = done.send(work.await) {
+            unheard(answer);
+        }
     });
     async { answer.await.ok() }
 }
@@ -45,11 +54,26 @@ impl Turns {
         T: 'static,
         W: Future<Output = T> + 'static,
     {
+        self.outlive_or(work, drop)
+    }
+
+    /// Runs `work` as [`outlive_or`] does, once everything asked for before it has ended.
+    pub fn outlive_or<T, W, U>(
+        &self,
+        work: W,
+        unheard: U,
+    ) -> impl Future<Output = Option<T>> + use<T, W, U>
+    where
+        T: 'static,
+        W: Future<Output = T> + 'static,
+        U: FnOnce(T) + 'static,
+    {
         let turns = self.0.clone();
-        outlive(async move {
+        let work = async move {
             let _turn = turns.lock().await;
             work.await
-        })
+        };
+        outlive_or(work, unheard)
     }
 }
 
@@ -93,13 +117,16 @@ pub fn use_return(screen: Screen, mut returned: impl FnMut() + 'static) {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
     use std::rc::Rc;
 
     use dioxus::core::current_scope_id;
     use dioxus::prelude::*;
 
-    use super::spawn_in;
+    use tokio::sync::oneshot;
+
+    use super::{Turns, outlive_or, spawn_in};
+    use crate::testing::{settle, use_app};
 
     /// A section with work that never ends by itself, which holds `alive` meanwhile.
     #[component]
@@ -142,5 +169,57 @@ mod tests {
         });
         dom.render_immediate_to_vec();
         assert!(!alive.get());
+    }
+
+    fn dom() -> VirtualDom {
+        fn app() -> Element {
+            use_app();
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom
+    }
+
+    #[test]
+    fn what_was_asked_for_first_ends_first() {
+        let mut dom = dom();
+        let done = Rc::new(RefCell::new(Vec::new()));
+        let (answer, answered) = oneshot::channel::<()>();
+        dom.in_scope(ScopeId::APP, || {
+            let turns = Turns::default();
+            let (first, second) = (done.clone(), done.clone());
+            drop(turns.outlive(async move {
+                answered.await.expect("an answer");
+                first.borrow_mut().push(1);
+            }));
+            drop(turns.outlive(async move { second.borrow_mut().push(2) }));
+        });
+        settle(&mut dom);
+        assert!(done.borrow().is_empty(), "the second waits for the first");
+        answer.send(()).expect("somebody waits");
+        settle(&mut dom);
+        assert_eq!(*done.borrow(), [1, 2], "also when nobody waits for either");
+    }
+
+    #[test]
+    fn an_answer_is_unheard_only_when_nobody_waits_for_it() {
+        let mut dom = dom();
+        let said = Rc::new(RefCell::new(Vec::new()));
+        let run = |text: &'static str| {
+            let unheard = said.clone();
+            outlive_or(std::future::ready(text), move |text| {
+                unheard.borrow_mut().push(text);
+            })
+        };
+        dom.in_scope(ScopeId::APP, || {
+            drop(run("left"));
+            let heard = run("heard");
+            spawn(async move {
+                assert_eq!(heard.await, Some("heard"));
+            });
+        });
+        settle(&mut dom);
+        assert_eq!(*said.borrow(), ["left"]);
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.582971
-+ Revised: 	2026/12/25 15:42:57.322365
++ Revised: 	2026/12/27 23:47:04.887400
 */
 
 //! The controls over the diary: what kind, and between which days.
@@ -12,7 +12,7 @@ use renar_model_api::DiaryKind;
 use renar_ui_shared::{Icon, IconButton, Symbol, use_words};
 use renar_ui_watch::{day_text, today};
 
-use super::filter::{FIRST_DAY, Filter, picked};
+use super::filter::{FIRST_DAY, Filter, is_half_typed, picked};
 
 /// Everything, films, episodes, books.
 #[component]
@@ -73,7 +73,12 @@ fn Day(
             Icon { symbol, size: 18 }
             span { {shown} }
             input { r#type: "date", aria_label: words.tr(label), min: "{FIRST_DAY}", max: "{today()}", value,
-                onchange: move |event| onpick.call(picked(&event.value(), today())),
+                onchange: move |event| {
+                    let text = event.value();
+                    if !is_half_typed(&text) {
+                        onpick.call(picked(&text, today()));
+                    }
+                },
             }
         }
     }

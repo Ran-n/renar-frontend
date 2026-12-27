@@ -1,15 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.959781
-+ Revised: 	2026/12/25 02:50:45.959781
++ Revised: 	2026/12/27 23:47:10.583465
 */
 
 //! The ring around the reader's photo and the colour of their name.
 
 use dioxus::prelude::*;
 use renar_model_api::{PremiumStyle, User};
-use renar_platform_api::Api;
-use renar_ui_auth::{ended, remember_saved};
+use renar_ui_auth::ended;
 use renar_ui_profile::{Avatar, Face, Username};
 use renar_ui_shared::{Toasts, use_words};
 
@@ -41,11 +40,12 @@ pub fn Style(user: User, colours: Vec<String>) -> Element {
             return consume_context::<Toasts>().complain(line);
         }
         saving.set(true);
+        let sent = renar_ui_auth::save(|api| async move { api.update_premium_style(&style).await });
         spawn(async move {
-            let answer = consume_context::<Api>().update_premium_style(&style).await;
+            let answer = sent.await;
             saving.set(false);
             match answer {
-                Ok(user) => remember_saved(user),
+                Ok(_) => {}
                 Err(error) if ended(&error) => {}
                 Err(error) => consume_context::<Toasts>().complain(words.error(&error)),
             }

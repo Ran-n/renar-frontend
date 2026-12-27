@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.543656
-+ Revised: 	2026/12/25 14:19:38.103011
++ Revised: 	2026/12/27 23:47:09.727256
 */
 
 //! Taking in a theme somebody else built, from its code or its file.
@@ -15,7 +15,7 @@ use renar_ui_shared::{Dialog, Icon, IconButton, Symbol, Toasts, use_words};
 
 use super::fingerprint::Fingerprint;
 use crate::share_code::{from_code, from_file};
-use crate::store::keep;
+use crate::store::{keep, name_of};
 
 /// Files without a type of their own are offered too: many apps don't know a `.json` file's.
 const KINDS: [&str; 3] = ["application/json", "text/plain", "application/octet-stream"];
@@ -112,11 +112,7 @@ fn Code(code: Signal<String>) -> Element {
 #[component]
 fn Found(theme: Custom) -> Element {
     let words = use_words();
-    let name = if theme.name.is_empty() {
-        words.tr("Untitled theme").to_owned()
-    } else {
-        theme.name.clone()
-    };
+    let name = name_of(&theme, words);
     rsx! {
         div { class: "themes-row", role: "status",
             Fingerprint { theme }

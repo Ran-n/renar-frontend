@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.573106
-+ Revised: 	2026/12/27 15:55:39.903382
++ Revised: 	2026/12/27 23:47:03.385649
 */
 
 //! The sheet a title is shared from: a preview, and what goes with it. It opens as it was last sent, so sharing as the
@@ -67,8 +67,8 @@ fn first(asked: &Asked) -> (Choices, Name) {
     (choices, if original { Name::Original } else { Name::Ours })
 }
 
-/// Remembers what was sent. A title without a page or an original name had no say in those, so they stay as they
-/// were; a language picked under More and a grid are for that time only.
+/// Remembers what was sent. A title without a page or an original name had no say in the link, in going without a picture
+/// or in the name, so they stay as they were; a language picked under More and a grid are for that time only.
 fn remember(asked: &Asked, choices: Choices, name: Name) {
     let settings = consume_context::<Settings>();
     let before = settings.get::<Choices>(CHOICES).unwrap_or_default();
@@ -76,6 +76,7 @@ fn remember(asked: &Asked, choices: Choices, name: Name) {
     if asked.about.title_id.is_none() {
         kept = Choices {
             link: before.link,
+            picture: before.picture_after(kept.picture),
             ..kept
         };
     }

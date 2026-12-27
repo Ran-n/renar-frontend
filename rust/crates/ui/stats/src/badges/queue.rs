@@ -1,18 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.722051
-+ Revised: 	2026/12/25 02:50:36.722051
++ Revised: 	2026/12/27 23:47:04.436454
 */
 
 //! The badges whose card is still to be shown. The server says which: after signing in, and when it tells that one was
-//! earned. The card opens over the next screen it may cover, and going on or back from it notes the badge as seen.
+//! earned. The card opens over the next screen it may cover, once no dialog is open on it, and going on or back from it notes the badge as seen.
 
 use std::collections::{BTreeMap, HashSet};
 
 use dioxus::prelude::*;
 use renar_model_api::Badge;
 use renar_platform_api::Api;
-use renar_ui_shared::{Nav, Screen};
+use renar_ui_shared::{Dialogs, Nav, Screen};
 
 use super::words::public;
 use crate::see_through;
@@ -139,7 +139,7 @@ impl BadgeQueue {
 
     /// `open` is the open screen: a card left with Back was seen all the same, and what waited for a screen it may cover
     /// opens now.
-    fn follow(mut self, open: &Screen) {
+    fn follow(mut self, nav: Nav, open: &Screen) {
         let card = *self.card.peek();
         if *open == Screen::BadgeCard {
             if card == Card::Opening {
@@ -157,11 +157,13 @@ impl BadgeQueue {
         }
         // read, not peeked: a badge that comes while this screen is open runs this again
         let first = self.waiting.read().first().cloned();
-        if first.is_some() && may_cover(open) {
+        // a dialog, and what is typed in it, isn't covered: its closing runs this again
+        let is_free = !consume_context::<Dialogs>().any(nav);
+        if first.is_some() && is_free && may_cover(open) {
             self.shown.set(first);
             self.card.set(Card::Opening);
             *self.turn.write() += 1;
-            consume_context::<Nav>().go(Screen::BadgeCard);
+            nav.go(Screen::BadgeCard);
         }
     }
 
@@ -241,7 +243,7 @@ pub fn BadgeCards() -> Element {
     use_effect(move || {
         let open = nav.layers().into_iter().find(|layer| layer.open);
         if let Some(open) = open {
-            queue.follow(&open.screen);
+            queue.follow(nav, &open.screen);
         }
     });
     rsx! {}
@@ -249,9 +251,48 @@ pub fn BadgeCards() -> Element {
 
 #[cfg(test)]
 mod tests {
-    use renar_ui_shared::Screen;
+    use dioxus::prelude::*;
+    use renar_ui_shared::testing::{settle, use_app};
+    use renar_ui_shared::{Dialog, Nav, Screen};
 
-    use super::may_cover;
+    use super::{BadgeCards, BadgeQueue, may_cover};
+
+    /// Its card opened over the dialog, which went on answering Back and Tab from under it.
+    #[test]
+    fn a_card_waits_until_the_open_dialog_is_closed() {
+        fn app() -> Element {
+            use_app();
+            use_context_provider(BadgeQueue::new);
+            let open = use_context_provider(|| Signal::new(true));
+            rsx! {
+                BadgeCards {}
+                if open() {
+                    Dialog { title: "Delete list?", onclose: |()| {}, actions: rsx! {} }
+                }
+            }
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        settle(&mut dom);
+        let has_card = |dom: &VirtualDom| {
+            dom.in_scope(ScopeId::APP, || {
+                consume_context::<Nav>().has(&Screen::BadgeCard)
+            })
+        };
+        let badge = serde_json::from_value(serde_json::json!({
+            "id": 7, "code": "streak", "tier": 1, "count": 7, "earned_at": "2026-12-24T20:00:00Z", "title": null
+        }));
+        dom.in_scope(ScopeId::APP, || {
+            consume_context::<BadgeQueue>().add(vec![badge.expect("a badge")]);
+        });
+        settle(&mut dom);
+        assert!(!has_card(&dom));
+        dom.in_scope(ScopeId::APP, || {
+            consume_context::<Signal<bool>>().set(false);
+        });
+        settle(&mut dom);
+        assert!(has_card(&dom));
+    }
 
     #[test]
     fn a_card_never_covers_signing_in_the_tour_or_another_badge() {

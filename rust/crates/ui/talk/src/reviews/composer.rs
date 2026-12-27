@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.714852
-+ Revised: 	2026/12/25 02:50:44.714852
++ Revised: 	2026/12/27 23:47:06.600715
 */
 
 //! Writing a review: a rating and a text.
@@ -12,6 +12,7 @@ use renar_platform_api::Api;
 use renar_ui_shared::{Dialog, IconButton, Symbol, use_words};
 
 use super::store::{Asking, Shelf};
+use crate::home::Job;
 use crate::ratings::{Gauge, use_grade};
 
 /// Sends the review `written` with `rating`, in the place of `old` when there is one.
@@ -26,7 +27,7 @@ fn send(shelf: Shelf, old: Option<Review>, written: String, rating: i32) {
         }
     };
     // the reviews are loaded again even when the dialog was closed meanwhile
-    shelf.home.once(call, move |_| {
+    shelf.home.once(Job::Review, call, move |_| {
         shelf.answered(&asking);
         shelf.reload();
     });
@@ -59,7 +60,7 @@ pub fn Composer(shelf: Shelf, review: Option<Review>, onclose: EventHandler) -> 
             title: if is_old { words.tr("Edit review") } else { words.tr("Write a review") }, onclose,
             actions: rsx! {
                 IconButton { symbol: Symbol::Clear, label: "Close", onclick: move |_| onclose.call(()) }
-                button { class: "text", r#type: "button", disabled: is_empty || shelf.home.is_busy(), onclick: save,
+                button { class: "text", r#type: "button", disabled: is_empty || shelf.home.is_busy(Job::Review), onclick: save,
                     {words.tr("Save")}
                 }
             },

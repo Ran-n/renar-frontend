@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/25 02:50:32.276234
-#+ Revised: 	2026/12/25 14:19:36.252063
+#+ Revised: 	2026/12/27 23:47:01.631523
 # ------------------------------------------------------------------------------
 
 [package]
@@ -33,6 +33,9 @@ futures-channel.workspace = true
 futures-util.workspace = true
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 tracing.workspace = true
+
+[dev-dependencies]
+renar-ui-shared = { workspace = true, features = ["testing"] }
 
 [lints]
 workspace = true

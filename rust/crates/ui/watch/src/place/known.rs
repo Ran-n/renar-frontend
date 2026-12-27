@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.059909
-+ Revised: 	2026/12/26 00:30:49.936767
++ Revised: 	2026/12/27 23:47:12.990532
 */
 
 //! The platforms, asked for once while the app runs, and the ones this reader has used on this device.
@@ -35,6 +35,10 @@ impl Known {
         self.0.borrow().clone()
     }
 
+    pub fn keep(&self, services: Services) {
+        *self.0.borrow_mut() = Some(services);
+    }
+
     /// The platforms, from the server the first time. A list the server couldn't complete isn't kept, so the next
     /// opening asks again.
     pub async fn ask(&self) -> Result<Services, ApiError> {
@@ -46,7 +50,7 @@ impl Known {
         let platforms = api.platforms(&countries(&device_languages().await)).await?;
         let services = Rc::new(platforms.services);
         if platforms.complete {
-            *self.0.borrow_mut() = Some(services.clone());
+            self.keep(services.clone());
         }
         Ok(services)
     }

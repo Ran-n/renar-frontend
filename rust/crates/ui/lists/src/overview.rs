@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.001144
-+ Revised: 	2026/12/25 14:19:36.063689
++ Revised: 	2026/12/27 23:47:01.504079
 */
 
 //! All the reader's lists: open, make, rename and delete them.
@@ -180,7 +180,7 @@ fn Delete(list: TitleList, lists: Lists) -> Element {
                     onclick: move |_| {
                         let api = consume_context::<Api>();
                         lists.close();
-                        lists.save(async move { api.delete_list(id).await });
+                        lists.delete(async move { api.delete_list(id).await });
                     },
                     {words.tr("Delete")}
                 }

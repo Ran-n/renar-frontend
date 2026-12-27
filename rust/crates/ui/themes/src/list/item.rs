@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.583410
-+ Revised: 	2026/12/25 14:19:38.197486
++ Revised: 	2026/12/27 23:47:09.835150
 */
 
 //! One theme of the list.
@@ -13,7 +13,7 @@ use renar_ui_shared::{Dialog, Icon, IconButton, Nav, Screen, Symbol, Theme, use_
 use super::delete::Delete;
 use super::fingerprint::Fingerprint;
 use super::share::Share;
-use crate::store::apply;
+use crate::store::{apply, name_of};
 
 /// What was opened over the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,7 +36,7 @@ pub fn Item(theme: Custom, active: bool, onchange: EventHandler) -> Element {
             button { class: "themes-apply", r#type: "button", aria_pressed: active, disabled: active,
                 title: (!active).then(|| words.tr("Apply")), onclick: move |_| apply(Theme::Custom(Box::new(pressed.clone()))),
                 Fingerprint { theme: theme.clone() }
-                strong { {theme.name.clone()} }
+                strong { {name_of(&theme, words)} }
                 Icon { symbol: if active { Symbol::Check } else { Symbol::Circle }, size: 20 }
             }
             IconButton { symbol: Symbol::More, label: "More options", onclick: move |_| over.set(Over::Menu) }
@@ -60,7 +60,7 @@ fn Menu(theme: Custom, onpick: EventHandler<Over>) -> Element {
         nav.go(Screen::ThemeBuilder(id));
     };
     rsx! {
-        Dialog { title: theme.name, onclose: move |()| onpick.call(Over::Nothing), actions: rsx! {},
+        Dialog { title: name_of(&theme, words), onclose: move |()| onpick.call(Over::Nothing), actions: rsx! {},
             div { class: "options",
                 button { r#type: "button", onclick: edit,
                     Icon { symbol: Symbol::Edit }

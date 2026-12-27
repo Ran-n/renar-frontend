@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:10.429530
-+ Revised: 	2026/12/25 02:17:10.429530
++ Revised: 	2026/12/27 23:57:20.389713
 */
 
 //! Asking for the account to be deleted. It happens after a wait, and until then the profile offers to cancel it.
@@ -11,7 +11,7 @@ use jiff::Timestamp;
 use renar_model_api::User;
 use renar_model_i18n::fill;
 use renar_platform_api::Api;
-use renar_ui_auth::ended;
+use renar_ui_auth::{amend, ended};
 use renar_ui_shared::{
     Account, Dialog, Icon, IconButton, Nav, Problem, Screen, Symbol, Toasts, Words, use_words,
 };
@@ -67,20 +67,15 @@ impl Deletion {
 
 /// The deletion was asked for: the account waits for it, and the reader is told, also after closing the dialog.
 fn asked(words: Words) {
-    let account = consume_context::<Account>();
-    account.note_save();
-    account.set(account.now().map(leaving));
+    amend(leave);
     let text = "Account scheduled for deletion — you can cancel any time before then";
     consume_context::<Toasts>().say(words.tr(text));
 }
 
-/// `user` with the deletion just asked for. The server's answer doesn't say how long the wait is.
-fn leaving(user: User) -> User {
-    User {
-        deletion_requested_at: Some(Timestamp::now()),
-        deletion_grace_days_remaining: None,
-        ..user
-    }
+/// Writes the deletion just asked for on `user`. The server's answer doesn't say how long the wait is.
+fn leave(user: &mut User) {
+    user.deletion_requested_at = Some(Timestamp::now());
+    user.deletion_grace_days_remaining = None;
 }
 
 /// Explains what is deleted and asks for the username as a confirmation.
@@ -134,14 +129,15 @@ pub(crate) fn Act(symbol: Symbol, name: &'static str, busy: bool, onact: EventHa
 mod tests {
     use renar_model_api::User;
 
-    use super::leaving;
+    use super::leave;
 
     #[test]
     fn an_account_being_deleted_doesn_t_guess_the_days_left() {
-        let user = leaving(User {
+        let mut user = User {
             deletion_grace_days_remaining: Some(3),
             ..User::default()
-        });
+        };
+        leave(&mut user);
         assert!(user.deletion_requested_at.is_some());
         assert_eq!(user.deletion_grace_days_remaining, None);
     }

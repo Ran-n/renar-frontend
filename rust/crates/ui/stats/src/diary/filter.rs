@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.226833
-+ Revised: 	2026/12/27 16:14:53.330329
++ Revised: 	2026/12/27 23:47:04.689703
 */
 
 //! What the diary is narrowed to, and keeping it on this device for each account.
@@ -80,6 +80,12 @@ impl Filter {
     }
 }
 
+/// Whether `text`, from a picker's field, is a day whose year is still being typed: the field gives "0020-01-05" on the way
+/// to 2026.
+pub fn is_half_typed(text: &str) -> bool {
+    text.parse::<Date>().is_ok_and(|day| day.year() < 1000)
+}
+
 /// A day a picker gave: one outside what can be picked becomes the nearest that can.
 pub fn picked(text: &str, today: Date) -> Option<Date> {
     let day: Date = text.parse().ok()?;
@@ -121,7 +127,7 @@ pub fn save(filter: &Filter) {
 mod tests {
     use jiff::civil::{Date, date};
 
-    use super::{FIRST_DAY, Filter, picked};
+    use super::{FIRST_DAY, Filter, is_half_typed, picked};
 
     fn between(since: Date, until: Date) -> Filter {
         Filter {
@@ -151,11 +157,20 @@ mod tests {
     }
 
     #[test]
+    fn a_year_is_waited_for_until_it_is_whole() {
+        for typed in ["0002-01-05", "0020-01-05", "0202-01-05"] {
+            assert!(is_half_typed(typed), "{typed}");
+        }
+        assert!(!is_half_typed("2026-01-05"));
+        assert!(!is_half_typed(""), "the field was emptied");
+    }
+
+    #[test]
     fn only_a_day_from_the_first_film_to_today_is_picked() {
         let today = date(2026, 1, 5);
         assert_eq!(picked("2025-12-31", today), Some(date(2025, 12, 31)));
         assert_eq!(picked("2026-01-06", today), Some(today));
-        assert_eq!(picked("0190-01-06", today), Some(FIRST_DAY));
+        assert_eq!(picked("1890-01-06", today), Some(FIRST_DAY));
         assert_eq!(picked("", today), None);
     }
 }

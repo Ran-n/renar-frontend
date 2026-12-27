@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.993994
-+ Revised: 	2026/12/25 02:50:43.993994
++ Revised: 	2026/12/27 23:47:05.900127
 */
 
 //! What the reader is writing under a title and which threads they opened. It lives above the screens: one that is
@@ -11,7 +11,7 @@ use dioxus::prelude::*;
 use renar_platform_api::Thread;
 use renar_ui_shared::Account;
 
-use super::drafts::{Draft, Place, change, clear, take_up};
+use super::drafts::{Draft, Place, change, clear, clear_reply, take_up};
 use crate::identity::identity;
 
 static DRAFTS: GlobalSignal<Vec<Draft>> = Signal::global(Vec::new);
@@ -47,7 +47,7 @@ impl Posting {
     /// `sent` was posted, as an answer to the comment `to` or to nobody's.
     pub fn done(&self, sent: &str, to: Option<i64>) {
         change(&mut DRAFTS.write(), &self.0, |draft| match to {
-            Some(comment) => drop(draft.replies.remove(&comment)),
+            Some(comment) => clear_reply(draft, comment, sent),
             None => clear(draft, sent),
         });
     }

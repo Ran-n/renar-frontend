@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.659578
-+ Revised: 	2026/12/25 02:50:34.659578
++ Revised: 	2026/12/27 23:47:02.418440
 */
 
 //! Picking one of the app's themes, which the account keeps.
@@ -41,7 +41,7 @@ async fn pick(theme: &'static BuiltIn, words: Words) {
         theme: Some(theme.name.to_owned()),
         ..ProfileUpdate::default()
     };
-    match save(&change).await {
+    match save(change).await {
         Ok(_) => {
             // the account's theme never replaces one made on this device by itself: here the reader asked for it
             let theme = Theme::BuiltIn(theme);

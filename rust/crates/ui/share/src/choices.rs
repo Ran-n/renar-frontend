@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.430242
-+ Revised: 	2026/12/27 15:55:39.755745
++ Revised: 	2026/12/27 23:47:02.707094
 */
 
 //! What a reader shares of a title, and what is remembered of it.
@@ -81,6 +81,17 @@ impl Choices {
         Self { link: true, ..self }
     }
 
+    /// The picture to remember of a title without a page, whose sheet opened on `self` [without the link](Self::without_link)
+    /// and was sent with `picture`: "No picture" isn't offered there, so what stood in for it doesn't replace it.
+    #[must_use]
+    pub fn picture_after(self, picture: Picture) -> Picture {
+        if picture == self.without_link().picture {
+            self.picture
+        } else {
+            picture
+        }
+    }
+
     /// Without the link; a picture goes then, or nothing would be sent.
     #[must_use]
     pub const fn without_link(self) -> Self {
@@ -117,6 +128,16 @@ mod tests {
         assert_eq!((back.picture, back.link), (Picture::Poster, false));
         let kept = back.with_picture(Picture::Header).without_link();
         assert_eq!((kept.picture, kept.link), (Picture::Header, false));
+    }
+
+    #[test]
+    fn no_picture_is_not_forgotten_where_it_is_not_offered() {
+        let alone = Choices::default().with_picture(Picture::Without);
+        assert_eq!(alone.picture_after(Picture::Poster), Picture::Without);
+        assert_eq!(alone.picture_after(Picture::Header), Picture::Header);
+        let header = Choices::default().with_picture(Picture::Header);
+        assert_eq!(header.picture_after(Picture::Header), Picture::Header);
+        assert_eq!(header.picture_after(Picture::Poster), Picture::Poster);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:29.370543
-+ Revised: 	2026/12/27 15:55:39.792171
++ Revised: 	2026/12/27 23:47:02.791243
 */
 
 //! Sharing a picture of what the reader is looking at: a title, an episode, a season, a series' grades, a comment or
@@ -108,14 +108,74 @@ pub fn share_entry(entry: &Entry) {
     share_title(card, about, entry.rating);
 }
 
-/// Shares the card of a comment or a review.
-pub fn share_said(card: ShareCard) {
-    drop(outlive(said::share_said(card)));
+/// The comments and reviews whose pictures are being made.
+#[derive(Clone, Copy)]
+struct Making(CopyValue<Vec<ShareCard>>);
+
+impl Making {
+    /// Shares the card of a comment or a review. A second press while its picture is being made does nothing.
+    fn share(mut self, card: ShareCard) {
+        if self.0.peek().contains(&card) {
+            return;
+        }
+        self.0.write().push(card.clone());
+        drop(outlive(async move {
+            said::share_said(card.clone()).await;
+            self.0.write().retain(|other| *other != card);
+        }));
+    }
 }
 
 /// Makes every "Share" work, for everything under the component that calls it, which draws [`ShareSheet`] too.
 pub fn use_sharer() {
     use_context_provider(Sharing::new);
-    let share = use_callback(share_said);
+    let making = use_hook(|| Making(CopyValue::new(Vec::new())));
+    let share = use_callback(move |card| making.share(card));
     use_context_provider(|| Sharer(share));
+}
+
+#[cfg(test)]
+mod tests {
+    use dioxus::prelude::*;
+    use renar_model_api::{Comment, Kind};
+    use renar_platform_api::{Thread, TitleRef};
+    use renar_ui_shared::testing::use_app;
+    use renar_ui_talk::{Said, ShareCard};
+
+    use super::Making;
+
+    fn comment(id: i64) -> ShareCard {
+        ShareCard {
+            under: Thread {
+                title: TitleRef {
+                    kind: Kind::Film,
+                    id: None,
+                    name: "Winter Meridian".into(),
+                },
+                episode: None,
+            },
+            said: Said::Comment(Box::new(Comment {
+                id,
+                ..Comment::default()
+            })),
+        }
+    }
+
+    #[test]
+    fn a_second_press_does_not_share_a_comment_twice() {
+        fn app() -> Element {
+            use_app();
+            use_context_provider(|| Making(CopyValue::new(Vec::new())));
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let making = consume_context::<Making>();
+            for id in [1, 1, 2] {
+                making.share(comment(id));
+            }
+            assert_eq!(*making.0.peek(), [comment(1), comment(2)]);
+        });
+    }
 }

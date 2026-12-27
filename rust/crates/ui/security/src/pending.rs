@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:10.678933
-+ Revised: 	2026/12/25 02:17:10.678933
++ Revised: 	2026/12/27 23:47:02.539381
 */
 
 //! The notice on the profile of an account that waits to be deleted, with the way to keep it.
@@ -9,7 +9,7 @@
 use dioxus::prelude::*;
 use renar_model_i18n::{Lang, fill};
 use renar_platform_api::Api;
-use renar_ui_auth::{ended, refresh, remember_saved};
+use renar_ui_auth::{ended, refresh, save};
 use renar_ui_shared::{Account, Card, Symbol, Toasts, Tone, use_words};
 
 /// When the deletion takes effect, in words; the server doesn't always say how many `days` are left.
@@ -56,11 +56,12 @@ fn Pending(days: Option<i32>) -> Element {
             return;
         }
         busy.set(true);
+        let cancelling = save(|api| async move { api.cancel_deletion().await });
         spawn(async move {
-            let done = consume_context::<Api>().cancel_deletion().await;
+            let done = cancelling.await;
             busy.set(false);
             match done {
-                Ok(user) => remember_saved(user),
+                Ok(_) => {}
                 Err(error) if ended(&error) => {}
                 Err(error) => consume_context::<Toasts>().complain(words.error(&error)),
             }

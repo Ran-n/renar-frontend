@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.418292
-+ Revised: 	2026/12/25 02:50:45.418292
++ Revised: 	2026/12/27 23:47:08.901035
 */
 
 //! The themes the reader built: putting one on, sharing it, deleting it, and taking in one of somebody else's.
@@ -24,7 +24,7 @@ use renar_ui_shared::{Account, Icon, IconButton, Loading, Nav, Screen, Symbol, u
 
 use crate::locked::Locked;
 use crate::page::Page;
-use crate::store::{switch_back, themes, use_active};
+use crate::store::{name_of, switch_back, themes, use_active};
 use import::Import;
 use item::Item;
 
@@ -84,7 +84,7 @@ fn Open(user: User, built: Vec<Custom>, onchange: EventHandler) -> Element {
     let is_empty = built.is_empty();
     rsx! {
         if let Some(active) = active {
-            Using { name: active.name }
+            Using { name: name_of(&active, words) }
         }
         if !user.is_premium {
             div { class: "themes-part", Locked { line: words.tr("Building new custom themes is a Premium feature. Existing ones still apply.") } }

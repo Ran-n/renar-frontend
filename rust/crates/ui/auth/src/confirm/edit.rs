@@ -1,18 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.993032
-+ Revised: 	2026/12/25 02:17:07.993032
++ Revised: 	2026/12/27 23:57:19.779812
 */
 
 //! Correcting an address that was never confirmed.
 
 use dioxus::prelude::*;
-use renar_model_api::User;
 use renar_platform_api::{Api, ApiError, Credentials};
-use renar_ui_shared::{Account, Dialog, Field, Holds, Problem, Toasts, Words, use_words};
+use renar_ui_shared::{Dialog, Field, Holds, Problem, Toasts, Words, use_words};
 
 use super::actions::Flow;
-use crate::account::ended;
+use crate::account::{amend, ended};
 use crate::typed::{self, address};
 
 /// The server's word for an account whose authenticator must say yes too.
@@ -74,12 +73,8 @@ impl Edit {
 
     fn saved(mut self, email: &str) {
         self.flow.target.write().corrected(email);
-        let account = consume_context::<Account>();
-        if let Some(user) = account.now().filter(|_| self.flow.by_session()) {
-            account.set(Some(User {
-                email: email.to_owned(),
-                ..user
-            }));
+        if self.flow.by_session() {
+            amend(|user| email.clone_into(&mut user.email));
         }
         self.flow.sent_again();
         consume_context::<Toasts>().say(self.words.tr("A new code has been sent"));

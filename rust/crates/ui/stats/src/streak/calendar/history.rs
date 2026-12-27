@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 16:14:46.096184
-+ Revised: 	2026/12/27 17:12:55.510363
++ Revised: 	2026/12/27 23:47:05.124017
 */
 
 //! Which month is open and what is known of its days.
 
 use dioxus::prelude::*;
+use futures_util::future::try_join_all;
 use jiff::civil::Date;
 use renar_model_api::{StreakDay, StreakHistory};
 use renar_platform_api::{Api, ApiError};
@@ -14,7 +15,7 @@ use renar_ui_auth::ended;
 use renar_ui_watch::today;
 
 use super::month::Month;
-use crate::clock::minutes_east;
+use crate::clock::stretches;
 
 /// The open month. The last answer stays until the next one comes, so the arrows don't jump.
 #[derive(Clone, Copy, PartialEq)]
@@ -25,6 +26,32 @@ pub struct History {
     pub problem: Signal<Option<ApiError>>,
     /// Counts loads: an older one that answers late is dropped.
     load: Signal<u64>,
+}
+
+/// What the days of `month` have. The server counts a request's days on one clock, so a month in which the clocks change
+/// takes two.
+async fn days_of(month: Month) -> Result<StreakHistory, ApiError> {
+    let api = consume_context::<Api>();
+    let parts = stretches(month.first(), month.last());
+    let parts = parts
+        .into_iter()
+        .map(|(days, clock)| api.streak_days(days, clock));
+    let parts = try_join_all(parts).await?;
+    Ok(parts.into_iter().reduce(joined).unwrap_or_default())
+}
+
+/// `first` with the days of `rest` after its own. The day in both has what the clock that saw more of it says.
+fn joined(mut first: StreakHistory, rest: StreakHistory) -> StreakHistory {
+    for day in rest.days {
+        match first.days.iter_mut().find(|known| known.day == day.day) {
+            None => first.days.push(day),
+            Some(known) => {
+                known.watched = known.watched.max(day.watched);
+                known.counts |= day.counts;
+            }
+        }
+    }
+    first
 }
 
 impl History {
@@ -49,9 +76,7 @@ impl History {
         self.problem.set(None);
         spawn(async move {
             let month = *self.month.peek();
-            let days = (month.first(), month.last());
-            let clock = minutes_east(Some(month.first()));
-            let answer = consume_context::<Api>().streak_days(days, clock).await;
+            let answer = days_of(month).await;
             if *self.load.peek() == load {
                 self.take(month, answer);
             }
@@ -108,5 +133,39 @@ impl History {
             (true, true) => Some("Nothing watched yet"),
             (true, false) => Some("Nothing watched this month."),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jiff::civil::{Date, date};
+    use renar_model_api::{StreakDay, StreakHistory};
+
+    use super::joined;
+
+    #[test]
+    fn a_day_on_two_clocks_is_there_once() {
+        let change = date(2026, 10, 25);
+        let of = |earlier, days: &[(Date, _, _)]| StreakHistory {
+            earlier,
+            days: days
+                .iter()
+                .map(|&(day, watched, counts)| StreakDay {
+                    day,
+                    watched,
+                    counts,
+                })
+                .collect(),
+        };
+        let month = joined(
+            of(false, &[(date(2026, 10, 3), 1, true), (change, 2, false)]),
+            of(true, &[(change, 3, true), (date(2026, 10, 30), 1, false)]),
+        );
+        let whole = [
+            (date(2026, 10, 3), 1, true),
+            (change, 3, true),
+            (date(2026, 10, 30), 1, false),
+        ];
+        assert_eq!(month, of(false, &whole));
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.586021
-+ Revised: 	2026/12/27 15:55:40.338245
++ Revised: 	2026/12/27 23:47:11.815971
 */
 
 //! Asking for everything on a page at once.
@@ -133,6 +133,11 @@ impl Page {
             Ok(entry) => self.show_entry(entry, before).await,
             Err(ApiError::SessionOver) => {}
             Err(error) if renar_ui_auth::ended(&error) => {}
+            // what the reader did with the title stays in their hands, with what is known of it
+            Err(error) if *self.settled.peek() => {
+                tracing::warn!(%error, "the reader's entry couldn't be read again");
+                self.warn(words().error(&error));
+            }
             Err(error) => self.problem.set(Some(error)),
         }
     }
@@ -272,36 +277,58 @@ impl Page {
         }
     }
 
-    /// Asks for the episodes of `season`, unless they are here or on their way. One that failed is asked for again.
+    /// The seasons that are here may have new episodes, or other names in another language: each is asked for again when
+    /// it is next wanted, and stays on screen until then.
+    pub fn outdate_seasons(mut self) {
+        let seasons = self.seasons.peek();
+        let here = seasons
+            .iter()
+            .filter(|(_, answer)| **answer != Answer::Failed);
+        self.stale.write().mark(here.map(|(season, _)| *season));
+    }
+
+    /// Asks for the episodes of `season`, unless they are here or on their way. One that failed, or is out of date, is asked
+    /// for again.
     pub async fn load_season(mut self, season: i32) {
         let known = matches!(
             self.seasons.peek().get(&season),
             Some(Answer::Waiting | Answer::Came(_))
         );
+        let known = known && !self.stale.write().renew(season);
         if known || self.kind() != Kind::TvShow || self.title_id().is_none() {
             return;
         }
-        let recent = self
-            .title_id()
-            .and_then(|title| consume_context::<Recent>().find((title, words().lang()), season));
-        let first = recent.map_or(Answer::Waiting, Answer::Came);
-        self.seasons.write().insert(season, first);
+        if self.episodes_of(season).is_none() {
+            let recent = self.title_id().and_then(|title| {
+                consume_context::<Recent>().find((title, words().lang()), season)
+            });
+            let first = recent.map_or(Answer::Waiting, Answer::Came);
+            self.seasons.write().insert(season, first);
+        }
         self.fetch_season(season).await;
     }
 
     pub async fn fetch_season(mut self, season: i32) {
         let Some(title) = self.title_id() else { return };
         let lang = words().lang();
+        let number = self.stale.write().ask();
         let answer = consume_context::<Api>().season(title, season, lang).await;
         let answer =
             answer.map(|episodes| Rc::new(episodes.into_iter().map(Rc::new).collect::<Vec<_>>()));
         let Some(answer) = Answer::read(answer, "a season's episodes") else {
             return;
         };
+        if self.stale.peek().is_old(season, number) {
+            return;
+        }
         if let Answer::Came(episodes) = &answer {
+            self.stale.write().take(season, number);
             consume_context::<Recent>().keep((title, lang), season, episodes.clone());
         }
         let stays = answer == Answer::Failed && self.episodes_of(season).is_some();
+        if stays {
+            self.stale.write().mark([season]); // the next time asks again
+        }
         let new = !stays && self.seasons.peek().get(&season) != Some(&answer);
         if new {
             self.seasons.write().insert(season, answer);
@@ -319,11 +346,11 @@ impl Page {
 
     /// Each of `seasons` with its episodes, or without when they couldn't be loaded.
     pub async fn all_of(
-        self,
+        mut self,
         seasons: impl IntoIterator<Item = i32>,
     ) -> Vec<(i32, Option<EpisodeList>)> {
         let loading = seasons.into_iter().map(|season| async move {
-            if self.episodes_of(season).is_none() {
+            if self.stale.write().renew(season) || self.episodes_of(season).is_none() {
                 self.fetch_season(season).await;
             }
             (season, self.episodes_of(season))

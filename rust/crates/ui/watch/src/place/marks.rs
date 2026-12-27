@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.104263
-+ Revised: 	2026/12/25 02:50:48.104263
++ Revised: 	2026/12/27 23:47:13.169284
 */
 
 //! How a place looks: the platform's logo or icon, and the screen's.
@@ -91,20 +91,7 @@ pub fn Marks(
 #[component]
 pub fn PlaceMarks(place: Place) -> Element {
     let words = use_words();
-    let known = use_root_context(Known::default);
-    let mut services = use_signal(|| known.now());
-    use_future(move || {
-        let known = known.clone();
-        async move {
-            if services.peek().is_some() || place.provider.is_none() {
-                return;
-            }
-            match known.ask().await {
-                Ok(came) => services.set(Some(came)),
-                Err(error) => tracing::warn!(%error, "a watch's platform couldn't be named"),
-            }
-        }
-    });
+    let services = use_services(place.provider);
     if place == Place::default() {
         return rsx! {};
     }
@@ -117,5 +104,78 @@ pub fn PlaceMarks(place: Place) -> Element {
         span { class: "watch-marks", role: "img", title: said.clone(), aria_label: said,
             Marks { place, services: services(), size: 18 }
         }
+    }
+}
+
+/// The platforms, brought once there is a `provider` to name among them.
+fn use_services(provider: Option<i64>) -> Signal<Option<Services>> {
+    let known = use_root_context(Known::default);
+    let mut services = use_signal(|| known.now());
+    // a list hands its rows other watches, so another platform is asked for too
+    use_effect(use_reactive((&provider,), move |(provider,)| {
+        if services.peek().is_some() || provider.is_none() {
+            return;
+        }
+        let known = known.clone();
+        spawn(async move {
+            match known.ask().await {
+                Ok(came) => services.set(Some(came)),
+                Err(error) => tracing::warn!(%error, "a watch's platform couldn't be named"),
+            }
+        });
+    }));
+    services
+}
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use dioxus::prelude::*;
+    use renar_model_api::StreamingProvider;
+    use renar_ui_shared::testing::{settle, use_app};
+
+    use super::use_services;
+    use crate::place::known::{Known, Services};
+
+    /// Whose platform the row has.
+    type Provider = Signal<Option<i64>>;
+    type Named = Signal<Option<Signal<Option<Services>>>>;
+
+    #[component]
+    fn Row(provider: Option<i64>) -> Element {
+        let services = use_services(provider);
+        let mut named = use_context::<Named>();
+        use_hook(|| named.set(Some(services)));
+        rsx! {}
+    }
+
+    /// A row drawn for a watch without a platform kept "Streaming" for the next one it was given.
+    #[test]
+    fn a_row_given_another_watch_names_its_platform() {
+        fn app() -> Element {
+            use_app();
+            use_root_context(Known::default);
+            use_context_provider(|| Named::new(None));
+            let provider = use_context_provider(|| Provider::new(None));
+            rsx! { Row { provider: provider() } }
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        settle(&mut dom);
+        dom.in_scope(ScopeId::APP, || {
+            let service = StreamingProvider {
+                id: 8,
+                ..StreamingProvider::default()
+            };
+            consume_context::<Known>().keep(Rc::new(vec![service]));
+            consume_context::<Provider>().set(Some(8));
+        });
+        settle(&mut dom);
+        dom.in_scope(ScopeId::APP, || {
+            let named = consume_context::<Named>();
+            let services = named.peek().expect("the row was drawn");
+            assert!(services.peek().is_some());
+        });
     }
 }

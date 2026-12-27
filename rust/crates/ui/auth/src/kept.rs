@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.622072
-+ Revised: 	2026/12/25 03:01:19.591208
++ Revised: 	2026/12/27 23:47:00.861859
 */
 
 //! The account as the server last answered it, kept for a start the server can't answer. It is personal, so it is in the
@@ -24,6 +24,9 @@ pub fn save(user: &User, settings: &Settings) {
         Ok(text) => text,
         Err(error) => return tracing::warn!(%error, "the account couldn't be written down"),
     };
+    if cfg!(test) {
+        return; // the store is this computer's own
+    }
     if let Err(error) = ACCOUNT.save(&text) {
         tracing::warn!(%error, "could not keep the account for a start without the server");
     }

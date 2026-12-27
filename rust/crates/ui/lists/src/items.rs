@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132926
-+ Revised: 	2026/12/25 14:19:35.965930
++ Revised: 	2026/12/27 23:47:01.447866
 */
 
 //! The titles on one list, and the order the reader puts them in.
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
@@ -67,6 +68,8 @@ pub struct Items {
     put_off: CopyValue<bool>,
     sending: CopyValue<bool>,
     waiting: CopyValue<Waiting>,
+    /// The titles on their way off the list.
+    going: CopyValue<BTreeSet<i64>>,
 }
 
 /// What is on `list`, on its way.
@@ -81,6 +84,7 @@ pub fn use_items(list: i64) -> Items {
         put_off: use_hook(|| CopyValue::new(false)),
         sending: use_hook(|| CopyValue::new(false)),
         waiting: use_hook(|| CopyValue::new(Waiting::default())),
+        going: use_hook(|| CopyValue::new(BTreeSet::new())),
     };
     use_hook(|| items.load());
     use_changes(move |change| {
@@ -147,11 +151,20 @@ impl Items {
         self.load();
     }
 
-    /// Takes a title off the list.
-    pub fn remove(self, item: i64) {
+    /// Takes a title off the list. Several may go at a time, each once.
+    pub fn remove(mut self, item: i64) {
+        if !self.going.write().insert(item) {
+            return;
+        }
         let (api, list) = (consume_context::<Api>(), self.list);
-        let work = async move { api.remove_from_list(list, item).await };
-        self.saving.run(work, move |()| self.load());
+        let removed = told(async move { api.remove_from_list(list, item).await });
+        self.saving.stay(async move {
+            let removed = removed.await;
+            self.going.write().remove(&item);
+            if removed.is_some() {
+                self.load();
+            }
+        });
     }
 
     /// Moves a title one place, at once; the server hears it after.

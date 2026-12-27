@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.621938
-+ Revised: 	2026/12/26 20:11:36.972950
++ Revised: 	2026/12/27 23:47:01.215894
 */
 
 //! What the buttons of a book's page do.
@@ -10,6 +10,7 @@ use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange};
 use renar_platform_api::{Api, ApiError, Part};
 use renar_ui_shared::{Change, Changes, remove_from_library};
+use renar_ui_talk::Job;
 use renar_ui_watch::complain;
 
 use super::Book;
@@ -18,7 +19,7 @@ use crate::facts::new_entry;
 impl Book {
     /// Whether one of the page's buttons is waiting for its answer; the caller is redrawn when it changes.
     pub fn is_busy(self) -> bool {
-        self.home.is_busy()
+        self.home.is_busy(Job::Book)
     }
 
     /// The ISBN that led here, when the reader's edition is another; the caller is redrawn when it changes.
@@ -80,7 +81,7 @@ impl Book {
             );
             Ok::<_, ApiError>(fresh)
         };
-        self.home.once(send, move |fresh| {
+        self.home.once(Job::Book, send, move |fresh| {
             if let Some(entry) = fresh {
                 self.take(entry);
             }
@@ -100,6 +101,7 @@ impl Book {
                 saved.inspect(|entry| changes.note(Change::Entry(Box::new(entry.clone()))))
             }
         };
-        self.home.once(telling, move |entry| self.take(entry));
+        self.home
+            .once(Job::Book, telling, move |entry| self.take(entry));
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.754639
-+ Revised: 	2026/12/25 14:19:37.997014
++ Revised: 	2026/12/27 23:47:06.965669
 */
 
 //! The reviews on screen, and what the reader does to them.
@@ -13,7 +13,7 @@ use renar_ui_shared::{Change, Words, refill, use_changes};
 use renar_ui_watch::complain;
 
 use crate::failure::is_over;
-use crate::home::{Home, use_home};
+use crate::home::{Home, Job, use_home};
 use crate::reactions::Tally;
 use crate::report::Reported;
 
@@ -129,6 +129,7 @@ impl Shelf {
     /// Deletes the reader's review `id`.
     pub fn delete(self, id: i64) {
         self.home.once(
+            Job::Delete(id),
             move |api| async move { api.delete_review(id).await },
             move |()| self.reload(),
         );

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:32:08.138497
-+ Revised: 	2026/12/25 02:17:12.634096
++ Revised: 	2026/12/27 23:47:13.324506
 */
 
 //! Android's back gesture. The activity (packaging/android/MainActivity.kt) asks the page through `window.renarBack()`,
@@ -34,7 +34,7 @@ pub fn BackGesture() -> Element {
     let words = use_words();
     let mut asking = use_signal(|| false);
     use_effect(move || {
-        let can = dialogs.any() || nav.can_go_back();
+        let can = dialogs.any(nav) || nav.can_go_back();
         document::eval(&format!("window.renarCanGoBack = {can}"));
     });
     use_hook(|| {
@@ -42,7 +42,7 @@ pub fn BackGesture() -> Element {
             let mut page = document::eval(ANSWER);
             while let Ok(message) = page.recv::<String>().await {
                 match message.as_str() {
-                    "back" | "escape" if dialogs.close_newest() => {}
+                    "back" | "escape" if dialogs.close_newest(nav) => {}
                     "escape" => {}
                     "back" => nav.back(),
                     message => asking.set(message == "ask"),

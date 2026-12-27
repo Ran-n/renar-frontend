@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.676253
-+ Revised: 	2026/12/25 02:17:11.676253
++ Revised: 	2026/12/27 23:47:04.198103
 */
 
 //! Short news at the foot of the screen, gone after a few seconds.
@@ -50,7 +50,7 @@ impl Toasts {
     }
 
     /// What is on screen.
-    #[cfg(feature = "testing")]
+    #[cfg(any(test, feature = "testing"))]
     #[must_use]
     pub fn now(self) -> Option<String> {
         self.0.peek().as_ref().map(|toast| toast.text.clone())

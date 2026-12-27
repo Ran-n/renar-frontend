@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/27 06:01:48.099203
++ Revised: 	2026/12/27 06:27:24.707572
 -->
 
 # Design decisions
@@ -1445,7 +1445,19 @@ belongs to the release it was started for. Old downloads are only cleaned up
 after a check that succeeded, so starting offline never deletes the verified
 APK waiting to be installed.
 
-### The desktop updater reads the forges and swaps the whole installed folder
+### The Rust app on Windows updates by running its signed installer
+
+**What:** the installed copy downloads the new release's installer, checks it and runs it without a window. A copy for all
+users first starts its own program again with administrator rights (`rust/crates/platform/update/src/install/windows/helper.rs`),
+which reads the installer once, checks its name, its version and its signature again, writes the checked bytes beside the
+program and runs them from there. A portable copy only says that there is a new version.
+
+**Why:** the downloads folder belongs to the user, so any program of theirs could change the file between the check and the
+administrator prompt. The folder of a copy for all users can only be written by an administrator, so nothing can change
+there. The Flet app's updater (next section) swapped the whole folder instead, and a swap that failed halfway left the app
+in a folder with another name.
+
+### The desktop updater reads the forges and swaps the whole installed folder (Flet app)
 
 Windows, Linux and macOS copies (`src/renar_frontend/update/`) check for, verify and install updates from inside
 the app. The Android updater (`app_update*.py`) keeps its own path, unchanged.
@@ -1510,7 +1522,7 @@ the app. The Android updater (`app_update*.py`) keeps its own path, unchanged.
 - **The helper runs on Windows only, so far.** It runs in the interpreter `helper_interpreter.py` ships, and only
   Windows builds ship one (`python.exe`); a Linux or macOS copy's install ends in `START_FAILED`. On macOS the folder a
   replacement swaps is the `.app` bundle (`update/runtime.install_dir_of`). The rest (an interpreter per platform, the
-  bundle's exe path, the macOS zip layout) is TODO 79, which must land before TODO 75 publishes Linux or macOS zips.
+  bundle's exe path, the macOS zip layout) was never built, and no Linux or macOS copy was published.
 - **An older all-users copy can be removed.** The all-users record's `InstallLocation` names another folder, its
   `DisplayVersion` is older, and its `UninstallString` program lies inside that folder: Settings offers "Remove the
   old copy". The uninstaller runs elevated (`elevation.run_elevated_and_wait`, ShellExecuteEx and a wait for its exit
@@ -1527,7 +1539,7 @@ the app. The Android updater (`app_update*.py`) keeps its own path, unchanged.
   listed under `[tool.flet.windows]`, `[tool.flet.macos]` and `[tool.flet.linux]` only (`blake3>=1.0.11`), and the
   shared list and the Android, iOS and web targets never carry it. `uv.lock` gets nothing from it.
 - **Stored choices** (automatic checks on or off, the skipped version) are a small JSON file in the updates folder.
-- **Real-build finding (2026-12-10, TODO 74): the packaged runner never reaches the helper.** On a real Windows build
+- **Real-build finding (2026-12-10): the packaged runner never reaches the helper.** On a real Windows build
   (`build/windows`, `renar-frontend.exe`) the replacement helper started as `<exe> --replace-installed ...` opened a
   visible window and never ran its Python: `renar-update-helper.log` was never created, and the process stayed alive.
   The cause is in the Flet host's `main.dart` (`main(List<String> args)`): any argument on a desktop build sends the

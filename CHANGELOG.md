@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/27 02:11:24.924203
++ Revised: 	2026/12/27 06:27:24.749303
 -->
 
 # Changelog
@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - The user guide says how a Windows copy updates, which it can do since 0.31.0
+- The design decisions say how the Rust app updates itself on Windows, and why the administrator step checks the installer again
 - A long name on the bar of a title's page takes two smaller lines, as it was meant to, instead of being cut
 
 ## [0.31.1] - 2026-12-27

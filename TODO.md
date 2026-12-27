@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/27 06:01:48.036132
++ Revised: 	2026/12/27 06:27:24.663260
 -->
 
 # TODO
@@ -25,7 +25,7 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **23** | **57** |
+| **17** | **57** |
 
 Next item number: 102
 
@@ -33,18 +33,12 @@ Next item number: 102
 
 - [25. Finish the Play Console setup and start the closed test](#25-finish-the-play-console-setup-and-start-the-closed-test)
 - [32. Verify in-app updates end to end on a real phone](#32-verify-in-app-updates-end-to-end-on-a-real-phone)
-- [42. Fail a build that carries the build machine's user name](#42-fail-a-build-that-carries-the-build-machines-user-name)
-- [43. Raise the Android build number with every release](#43-raise-the-android-build-number-with-every-release)
 - [44. Confirm sign-up on a real phone](#44-confirm-sign-up-on-a-real-phone)
 - [54. Check a release signature before installing an APK update](#54-check-a-release-signature-before-installing-an-apk-update)
 - [60. Paint signed-in screens with their theme's background, as the boot screen does](#60-paint-signed-in-screens-with-their-themes-background-as-the-boot-screen-does)
 - [67. Scan a book's barcode to add the exact edition](#67-scan-a-books-barcode-to-add-the-exact-edition)
 - [68. Authenticator code at login, and anyone can turn one on](#68-authenticator-code-at-login-and-anyone-can-turn-one-on)
-- [74. Prove the desktop replacement in a real Windows build](#74-prove-the-desktop-replacement-in-a-real-windows-build)
-- [75. Publish the desktop portable zips with their checksums and signatures](#75-publish-the-desktop-portable-zips-with-their-checksums-and-signatures)
-- [79. Run the desktop updater's helper on Linux and macOS](#79-run-the-desktop-updaters-helper-on-linux-and-macos)
-- [82. Run the elevated update helper from a folder only administrators can write](#82-run-the-elevated-update-helper-from-a-folder-only-administrators-can-write)
-- [86. Move a copy left at `<name>.old-<time>` back to its own folder](#86-move-a-copy-left-at-nameold-time-back-to-its-own-folder)
+- [74. See an all-users Windows copy update through the administrator prompt](#74-see-an-all-users-windows-copy-update-through-the-administrator-prompt)
 - [88. Get the APK update past Google Play Protect](#88-get-the-apk-update-past-google-play-protect)
 - [93. Add the premium badge showcase and tier progress, with a premium prompt](#93-add-the-premium-badge-showcase-and-tier-progress-with-a-premium-prompt)
 - [94. Save another user's list, with a saved-lists section](#94-save-another-users-list-with-a-saved-lists-section)
@@ -238,110 +232,6 @@ the `aab` manifest check.
       screenshots looked at and not kept, they show the owner's phone.)
 - [ ] `aab` manifest has no `REQUEST_INSTALL_PACKAGES`.
 
-## 42. Fail a build that carries the build machine's user name
-
-**[Pending manual review]**
-
-**Done on 2026-11-30:** `build_paths.py`, `RENAR_BUILD_TMP`, the check in `build()` before
-`--publish`/`--tg`, tests (`test_build_paths.py`, `test_launcher_release_build.py`), README and
-`.env.example`. On the APKs built from this checkout it refuses: "carries this machine's user folder
-name in 2238 file(s)". Left for the next release build (memory "Release build"): build from a copy
-outside the user folder with `RENAR_BUILD_TMP` set there too (and `flutter_packages/` inside that copy:
-`flet_apk_installer`'s `direct_url.json` records its path) and see the check pass.
-
-**Why:** every release up to 0.24.1 carried the Windows user folder of the build machine: Python keeps each
-module's source path in its compiled code (`C:\Users\<user>\AppData\Local\Temp\serious_python_temp…`, about 700
-files per APK) and the Flutter library kept the project's path. 0.25.2 has none because it was built by hand from
-a neutral folder with `TMP` and `TEMP` pointing inside it. Nothing makes the next build do the same.
-**Goal:** `uv run build` produces files without the user's name, or fails and says which file has it.
-
-### Behaviour
-- `uv run build <target>` runs with `TMP` and `TEMP` set to the folder named by `RENAR_BUILD_TMP` in `.env`; unset,
-  it stays as today and the check below decides.
-- After the build the output is searched, zips inside zips included, for the user's folder name
-  (`Path.home().name`) in any case. A hit stops the command before `--publish` and `--tg`, naming up to five files
-  and telling to build from a folder outside the user's own with `RENAR_BUILD_TMP` set.
-- A name shorter than four characters is searched only between path separators, so short names don't match
-  ordinary words.
-- The message never prints the name itself.
-
-### Out of scope
-- Cleaning releases already published.
-- Moving the project folder by itself.
-
-### Implementation
-1. New `src/renar_frontend/build_paths.py`: `files_with_name(root, name)` (walks folders and zip members in
-   memory, returns the paths) and `neutral_temp()` (reads `RENAR_BUILD_TMP`, creates the folder). No print.
-2. `src/renar_frontend/launcher.py` `build()`: set `TMP`/`TEMP` before `_run_flet_build()`, and call the check after
-   `_verify_android_dependencies_bundled(...)`, before publishing, on `build/<target>`.
-3. `.env.example`: `RENAR_BUILD_TMP=` with one line on why.
-4. `ruff format` and `ruff check` by hand, `metadata -c` on the new file, `metadata -m` on the rest.
-
-### Tests
-- `tests/test_build_paths.py` (new): a name in a plain file, in a zip, in a zip inside a zip, in another case; no
-  hit; a short name; an unreadable zip counts as a plain file; the message doesn't contain the name.
-- `tests/test_launcher_build_tooling.py`: a hit stops before publishing; `RENAR_BUILD_TMP` reaches the build's
-  environment; unset leaves it alone.
-
-### Docs
-- `docs/development.md` "Build": the variable and the check. Changelog: none (nothing a user sees).
-
-### Done when
-- [ ] A build from the user's own folder fails with the message; one from a neutral folder passes.
-- [ ] The whole suite passes.
-
-## 43. Raise the Android build number with every release
-
-**[Pending manual review]**
-
-**Done on 2026-11-30:** `_android_build_number`/`_with_android_build_number` in `launcher.py`, tests in
-`test_launcher_release_build.py`, README, design decision, changelog. `aapt dump badging` on a
-`uv run build apk --split` of 0.26.0: armeabi-v7a 3600, arm64-v8a 4600, x86_64 6600 (2600 plus
-Flutter's per-ABI offset). Left: on the `generic_phone_api34` emulator, `adb install -r` of the next release's
-x86_64 APK over 0.25.2 works, and 0.25.2 over it is refused.
-
-**Why:** Android tells versions apart by a whole number (versionCode), not by "0.25.2". Nothing sets it: the build
-passes no `--build-number` and `pyproject.toml` has no `tool.flet.build_number`, so every release is build 1 (the
-x86_64 APK of 0.25.2 reports 4001, which is 4 × 1000 for its ABI plus 1). Play Console refuses a second upload with a
-versionCode it has already seen, so the closed test (item 25) could never get an update. A phone also can't tell an
-older APK from a newer one.
-**Goal:** each version has its own, higher versionCode, worked out from the version itself.
-
-### Behaviour
-- Build number = major × 10000 + minor × 100 + patch: 0.25.2 gives 2502, 1.0.0 gives 10000. Higher versions always
-  give higher numbers while minor and patch stay under 100. Every result is above the 1 in use today.
-- With `--split` Flutter adds 1000, 2000 or 4000 per ABI. A phone keeps its ABI, so each ABI's own numbers must
-  rise: they do.
-- Two ABIs of nearby versions can share a number (armeabi-v7a 0.25.2 is 3502, as is arm64-v8a 0.15.2). Only the
-  universal files and the AAB go to Play, so this never meets.
-- A minor or patch of 100 or more stops the build with a message.
-- A `--build-number` given on the command line wins.
-- Windows and web builds are unchanged.
-
-### Out of scope
-- What the in-app updater compares (the version text).
-
-### Implementation
-1. `src/renar_frontend/launcher.py`: `_android_build_number(version: str) -> int` next to `_project_version()`
-   (about line 961), raising `SystemExit` for a part of 100 or more.
-2. Same file, `build()`: for `apk` and `aab` append `--build-number <n>` to the Flet arguments unless already there.
-   flet_cli passes it on (`flet_cli/commands/build.py`, `self.options.build_number`).
-3. `ruff format` and `ruff check` by hand, `metadata -m` on each edited file.
-
-### Tests
-- `tests/test_launcher_build_tooling.py`: the numbers above; rising across 0.25.2, 0.25.3, 0.26.0 and 1.0.0; a part
-  of 100 refused; `apk` and `aab` get the argument, `windows` and `web` don't; a given `--build-number` is kept.
-
-### Docs
-- `docs/development.md` "Build": one line on the number. `docs/design-decisions.md`: why it comes from the version.
-  Changelog (Fixed): "Android builds carry a build number that rises with every version".
-
-### Done when
-- [ ] `aapt dump badging` on a new universal APK shows the expected versionCode, and on each split APK that plus
-      1000, 2000 and 4000.
-- [ ] On the emulator a new APK installs over 0.25.2 with `adb install -r`, and 0.25.2 over it is refused.
-- [ ] The whole suite passes.
-
 ## 44. Confirm sign-up on a real phone
 
 **[Pending manual review]**
@@ -387,63 +277,16 @@ Cloudflare doesn't pass an emulator as a person. So sign-up on 0.25.2 has not be
 
 **Copies for the backup (2026-12-02):** every renar key still waiting for KeePass is also in `~/Desktop/claudeshareme/renar-release-keys/` (admin, backend and frontend minisign keys, the admin keystore and its `.pass.gpg`). After saving them in KeePass, delete that folder as well (`shred -u ~/Desktop/claudeshareme/renar-release-keys/*`, then remove the folder).
 
-**Done on 2026-11-30 (frontend):** `ed25519.py`, `update_signature.py`, `release_sign.py`
-(`uv run renar-sign`), signing in `--publish`, the app's checks in `app_update.py`, tests
-(`test_ed25519.py`, `test_update_signature.py`, `test_app_update_signature.py`,
-`test_release_sign.py`), `docs/development.md` "Release signing" with both public keys. The key pair is in
-`~/.release-keys/` (signing key also as `renar-frontend-release-signing.key.gpg`, checked
-byte-identical). Left:
-1. Owner: save `~/.release-keys/renar-frontend-release-signing.key` and
-   `…-backup.key` in KeePass, then say so; then shred both plain files
-   (`shred -u -z -n 3 <file>`), keeping the `.gpg`.
-2. Backend (renar-backend): accept the `signature` form field on `POST <ADMIN_PATH>/app-releases`,
-   store it, and return it with `blake3` from `GET /app-releases/latest`. Until then the app offers
-   no update (none is signed), so this frontend version must not reach users before that backend
-   is on prod (release gate).
-3. On the test phone: a signed update installs and an unsigned one is not offered.
+**Done:** the app offers only releases signed with the project's key, on Android and Windows, and checks the downloaded
+file against that signature (`rust/crates/platform/update/src/signature/`, with tests for a missing, a changed and a
+stranger's signature). The server stores the signature and hands it out. On 2026-12-27 the signed 0.31.1 was offered to
+0.31.0 on the emulator and installed.
 
-**Why:** `src/renar_frontend/app_update.py` downloads the APK the backend's
-`GET /app-releases/latest` names and checks only its size and SHA-256, both taken from that same
-JSON answer. Anyone who can change that answer (a compromised backend or admin token) can hand out
-any APK with a matching hash; only Android's own check that the APK is signed with the same
-certificate stands in the way. The updater standard (`~/.claude/memory/feedback_in_app_updater.md`,
-section 4) requires a minisign-format signature over the BLAKE3 digest, checked with a public key
-built into the app, before the update is offered.
-**Goal:** the Profile tile and the start-up SnackBar offer only APKs signed with the renar release
-key; an unsigned or wrongly signed one is never offered and the log says why.
-
-### Behaviour
-- `GET /app-releases/latest` also returns `blake3` (it already does: renar-backend
-  `schemas.py` `AppReleaseOut`) and the `.minisig` text (backend half: add a `signature` field,
-  filled from the `.minisig` uploaded with the APK by `uv run build apk --split --publish`).
-- The app verifies the signature over `blake3` with its built-in key before showing the offer,
-  and checks the downloaded file's BLAKE3 against it (SHA-256 is kept as well while older backends
-  answer without `blake3`). Android has no blake3 wheel: use a pure-Python BLAKE3 or have the
-  backend sign the SHA-256 instead; decide by measuring a 40 MB APK on the test phone (under 3 s
-  is acceptable) and record the choice in `docs/design-decisions.md`.
-- No signature, a bad one or a digest mismatch: no offer, a WARNING log line naming the reason.
-
-### Out of scope
-- The backend's own one-click update (renar-backend item 69), though both use the same key format.
-
-### Implementation
-1. renar-backend: store and return the `.minisig` for each uploaded APK (migration, schema field).
-2. `src/renar_frontend/launcher.py`: sign each APK at `--publish` time with the key in
-   `~/.release-keys` and upload the `.minisig`.
-3. `src/renar_frontend/app_update.py`: built-in public key, minisign parsing and Ed25519 check
-   before `AVAILABLE`; digest check after download.
-
-### Tests
-- `tests/test_app_update.py`: good signature offered; missing, tampered and wrong-key ones not
-  offered, each with its log reason; a download whose digest differs is discarded.
-
-### Docs
-- `README.md`: the public key and how to verify an APK by hand. Changelog: "App updates are
-  installed only when they carry the project's release signature".
+**Left, for the owner:** save `~/.release-keys/renar-frontend-release-signing.key` and `…-backup.key` in KeePass, then say
+so; then both plain files are shredded (`shred -u -z -n 3 <file>`), keeping the `.gpg`.
 
 ### Done when
-- [ ] On the test phone, a signed update installs and an unsigned one is not offered.
-- [ ] Both suites pass.
+- [ ] The keys are in KeePass and the plain copies are gone.
 
 ## 60. Paint signed-in screens with their theme's background, as the boot screen does
 
@@ -591,241 +434,34 @@ Today the app signs in on the password alone, which for an admin account opens e
       code, turn off after a current code.)
 - [ ] All locales are complete; the full suite and the rendered tests pass.
 
-## 74. Prove the desktop replacement in a real Windows build
+## 74. See an all-users Windows copy update through the administrator prompt
 
-**Why:** the desktop updater replaces its folder by starting a copy of its own exe as
-`<exe> --replace-installed <install-dir> <download> <blake3>` (`update/helper.py`). Three things are not yet seen in a
-real Flet desktop run: that the runner passes its argv to Python (`main.py` reads it in its `__main__` block), that
-`sys.executable` is the runner exe (the exe name and the install folder come from it), and that no window shows before
-the helper has decided its exit code. The all-users path (elevation through `ShellExecuteW` with `runas`) is also unrun.
+**[Pending manual review]** · Area: Windows updater (`rust/crates/platform/update/src/install/windows/`)
 
-**Goal:** on a real Windows PC, a portable copy and an all-users copy each update from the banner, and the helper
-shows no window.
+**Why:** a copy installed for all users asks Windows for administrator rights before it updates. The code and its tests
+are there, but nobody has answered that prompt on a real update yet; only a person can.
+**Goal:** the prompt accepted installs the new version, and refused leaves the old one running.
 
 ### Behaviour
-- A portable copy in a user folder: "Update and restart" closes Renar, its folder is replaced, Renar starts again, and
-  Settings › Updates shows the new version.
-- An all-users copy under `C:\Program Files`: one UAC prompt, then the same result. Refusing the prompt shows "No
-  permission to update Renar, so it wasn't changed." and the old copy starts again.
-- The helper opens no window. If Flet opens one before the helper exits, the runner must exit earlier (a patch to its
-  `main.dart` in `launcher.py`'s existing patching code).
+- Accepted: Renar closes, the installer runs without a window and the new version opens.
+- Refused: Renar stays open and says that the update needs administrator rights.
 
 ### Out of scope
-- the Windows installer and its registry record (B52).
+- The portable zip, which never updates itself.
 
 ### Implementation
-1. Build a Windows copy (`uv run build windows`) and a second copy with the version bumped, in a throwaway checkout;
-   publish both zips only to a local folder.
-2. Run the helper from a shell (`--replace-installed`) and record, from `%TEMP%\renar-update-helper.log`, the argv,
-   `sys.executable`, the exit code, and whether a window appeared.
-3. If a window appeared, make the runner exit first (`launcher.py`), then repeat step 2.
-4. Repeat for an all-users copy through the UAC prompt on a second account with administrator rights.
-5. Write the observed results into the desktop updater decision in `docs/design-decisions.md`.
+1. Install a published version with `renar-<version>-windows-x86_64-setup.exe` for all users.
+2. When a newer one is out, press the update in Profile and refuse the prompt; press again and accept it.
+3. Fix what doesn't match.
 
 ### Tests
-- `tests/test_desktop_update_helper.py` keeps its unit coverage. Add `tests/integration/test_update_helper.py`: it runs the helper on a fake zip against a temporary folder (no window) and checks exit 0 and the swapped folder.
+- `rust/crates/platform/update/src/install/windows/` has them; add one for anything fixed.
 
 ### Docs
-- `docs/design-decisions.md` (the helper bullet, with the observed results); `docs/user-guide.md` (a note about the UAC prompt for all-users copies).
+- None, unless something is fixed.
 
 ### Done when
-- [ ] A portable Windows copy updates from the banner and shows the new version in Settings › Updates.
-- [ ] An all-users copy updates through one UAC prompt, and refusing it leaves the old copy running.
-- [x] The helper opens no window, as observed and written down. Evidence: `docs/design-decisions.md` (the desktop
-      updater's real-build section): on Windows builds 0.27.5 and 0.27.6 the helper (`python.exe` shipped beside the
-      app) ran with 0 visible top-level windows in every run (exit 0, 1 and 2).
-- [ ] The integration test passes; ruff, the limits test and the full unit suite pass.
-
-Built so far (2026-12-10): the runner route failed on a real build (the Flet host sends any argument into developer
-mode, and the runner's window opens first). The helper now runs in the build's own Python (`python.exe` shipped by
-`helper_interpreter.py`), with the runner's name passed explicitly. Proved on real builds (see the design doc):
-argv reaches Python, the helper copy runs from the temp folder, a successful swap to 0.27.6 with the old copy kept
-aside and a restart, a failed swap restoring the old copy and writing `last-install.json`, and no window. Left: the
-banner click (`FORGES` are fixed HTTPS addresses; a test seam for them would be a redirect path in release builds),
-the all-users UAC prompt (owner), and the last Done-when line (the limits test fails only on the item 77 files in
-`tests/rendered`).
-
-## 75. Publish the desktop portable zips with their checksums and signatures
-
-**Why:** the desktop updater downloads `renar-<version>-<target>-portable.zip` with its `.b3` and `.minisig` from GitHub
-and GitLab. No build writes them yet: `launcher.py` publishes only APKs, and the Windows installer is B52. Until a
-release has them, every desktop copy shows "has no build for this system yet". The zip must hold the install folder's
-files at its root, because the helper unpacks it beside the installed folder.
-
-**Goal:** `uv run build windows|linux|macos` writes `build/dist/renar-<version>-<target>-portable.zip`, its `.b3` and a
-`.minisig` signed with the release key, and `--publish` uploads them with the other release files to GitHub and GitLab.
-
-### Behaviour
-- The zip's entries are the Flet build output folder's files at the root, with no top folder; it contains the runner
-  exe named after the app.
-- The `.b3` is `<blake3>  <file name>`; the `.minisig` is the output of `renar-sign sign` for that file.
-- A build without the signing key stops before the build, as APK publishing does (`signing_key_problem`).
-- Each target builds its own zip; a failed target stops the release.
-
-### Out of scope
-- the Windows installer and its `.minisig` (B52); CI (B27).
-
-### Implementation
-1. In `launcher.py`, after the flet build, add `_portable_zip(target)` that zips the build folder with `zipfile`
-   (deflated) into `build/dist/`.
-2. Write the `.b3` with `release_sign.file_hashes` (BLAKE3 of the zip).
-3. Write the `.minisig` with `release_sign.signature_text` (the function already refuses a name that doesn't start
-   with `renar-<version>-`).
-4. Add `_publish_desktop` beside `_publish_apks`: upload the three files per target to the GitHub and GitLab releases
-   with the existing credentials path.
-
-### Tests
-- `tests/test_launcher_release_build.py`: the zip holds the folder's files at its root; the `.b3` matches the zip; the `.minisig` verifies with `release_sign.verify_asset`; a missing key stops before the build. `tests/test_desktop_update_check.py` gets one case that checks a zip written by this step.
-
-### Docs
-- `docs/development.md` "Release signing" (the portable zip check is already written; add the file list); `docs/design-decisions.md`; `CHANGELOG.md`.
-
-### Done when
-- [ ] A dry run writes the three files per target, and `renar-sign verify` passes for each.
-- [ ] `--publish` uploads them to both forges, and nothing is uploaded without it.
-- [ ] Ruff, the limits test and the full unit suite pass.
-
-## 79. Run the desktop updater's helper on Linux and macOS
-
-**[Blocking for 1.0]** · Area: Desktop updater
-
-**Why:** the helper that swaps the installed folder runs in a Python interpreter shipped beside the app
-(`helper_interpreter.py`), because the Flet runner can't run it. Only Windows builds ship one (`python.exe`,
-`launcher._name_outputs`), and `update/helper.py: start_replacement` always starts `<copy>/app/python.exe`. On Linux and
-macOS that file doesn't exist, so "Update and restart" ends in `START_FAILED` and the next start's banner says the update
-wasn't installed. macOS adds two more gaps: the folder to swap is the `.app` bundle (`update/runtime.py: install_dir_of`
-already returns it, found in the 2026-12-13 sweep), but `run_from_argv` takes the runner's exe as a bare file name while a
-bundle's exe is at `Contents/MacOS/<name>`, and no one has decided what a macOS portable zip holds at its root. Today
-nothing shows the gap because no release carries Linux or macOS zips (item 75); this item must land before 75 publishes
-them.
-
-**Goal:** on Linux and macOS, "Update and restart" replaces the installed copy and starts the new one, as on Windows.
-
-### Behaviour
-- Linux: the helper runs in an interpreter the build ships for it; the folder is replaced and the app restarts.
-- macOS: the whole `<Name>.app` bundle is replaced and reopened; the bundle's signature and quarantine flag are handled
-  as Apple documents for a replaced app (check the current Apple docs before choosing).
-- A copy that can't run the helper (no interpreter shipped) is not offered "Update and restart": it gets the releases
-  page link instead, so no one sees a failure they can't fix.
-
-### Out of scope
-- Publishing the zips (item 75); installers (B52).
-
-### Implementation
-1. `helper_interpreter.py` / `launcher._name_outputs`: ship the build's Python interpreter for `linux` and `macos` too
-   (find where Flet's Linux and macOS builds keep the runtime; record the paths in the design doc), with the name
-   per platform (`python3` on Linux and macOS).
-2. `update/helper.py: start_replacement`: pick the interpreter path per platform; pass the runner exe's path relative to
-   the install folder (`Contents/MacOS/<name>` on macOS) and let `run_from_argv` accept that relative path (still refusing
-   `..` and absolute paths).
-3. Decide the macOS zip layout (the bundle at the zip's root, `Renar.app/...`) and write it into item 75's Behaviour.
-4. `update/check.py` or the view: when the helper's interpreter is missing, offer the releases page instead of the
-   install button.
-
-### Tests
-- `tests/test_desktop_update_helper.py`: the interpreter path per platform; a relative exe path inside the folder is
-  accepted, `..` and absolute ones refused.
-- `tests/test_desktop_update_failure_views.py`: a copy without an interpreter gets the releases link, not the button.
-
-### Docs
-- `docs/design-decisions.md` (desktop updater: helper per platform, macOS layout); `docs/user-guide.md` Updates.
-  Changelog: "Linux and macOS copies install their updates from inside the app."
-
-### Done when
-- [ ] A Linux build and a macOS build each update from the banner and restart on the new version (owner, on those
-      systems).
-- [ ] A copy without the interpreter shows the releases link.
-- [ ] Ruff, the limits test and the full unit suite pass.
-
-## 82. Run the elevated update helper from a folder only administrators can write
-
-**[Blocking for 1.0]** · Area: Desktop updater
-
-**Why:** `update/helper.py` (`_copy_of_install`, `start_replacement`) copies the installed folder into the user's `%TEMP%`
-and starts the copy's `python.exe` elevated through UAC (`update/elevation.py`, `start_elevated`). Only the release zip is
-checked against its BLAKE3 (`install.replace_installed`), never the helper copy. Code running as the same user can swap
-the copy between the copy and the consent, and the elevated run then executes its code with administrator rights.
-
-**Goal:** the elevated step runs only code from a folder the user cannot write, and checks that code there first.
-
-### Behaviour
-- An update that needs administrator rights (`needs_elevation`) starts its helper only from a folder that only
-  administrators can write.
-- The helper's files are compared with the installed folder's hashes before the run; a difference refuses the update,
-  and the banner says why.
-- An update that needs no elevation keeps its current per-user path.
-
-### Out of scope
-- The release zip's BLAKE3 check (done already), the all-users registry record, the Linux and macOS helpers (TODO 79).
-
-### Implementation
-Two options; put the choice to the owner (AskUserQuestion):
-1. **Stage under `%ProgramData%\Breren\Renar\update-helper`.** The elevated step creates that folder itself with an
-   admin-only ACL (inheritance removed; Administrators and SYSTEM only), copies the helper there, re-verifies each file's
-   BLAKE3 against the install folder, and only then runs it. The unelevated side only asks.
-2. **Run from the install folder's own `python.exe`.** The elevated process copies the helper's code and runs it from
-   the install folder's interpreter. The install folder is admin-only whenever `needs_elevation` is true, so nothing is
-   written where the user can write.
-
-**How to choose:** option 2 is the smaller change, but it trusts the install folder's ACL at run time, so it is safe only
-with a check that refuses elevation when the install folder is not admin-only. Option 1 holds whatever the ACL is, at the
-cost of an admin-only folder under ProgramData and its cleanup. No answer: option 1.
-
-### Tests
-- A copy changed between the copy and the consent (a fake `ShellExecuteW` swaps a file first) is refused and never runs.
-- The copy is checked against the install folder; a mismatch refuses with the reason, and nothing runs.
-- The ProgramData folder's ACL is admin-only (Windows only; skipped elsewhere).
-- The per-user update path keeps its current tests.
-
-### Docs
-- `docs/design-decisions.md`: the option chosen, and why.
-
-### Done when
-- [ ] The elevated step runs only code from the admin-only place, shown by the tests above on Windows.
-- [ ] Ruff, the limits test and the full unit suite pass.
-
-## 86. Move a copy left at `<name>.old-<time>` back to its own folder
-
-Area: Desktop updater
-
-**Why:** when a desktop update's second rename fails and the old folder cannot be moved back either (each retried for
-60 s, `update/install.py` `swap` / `_move_back`), the install folder `<name>` is gone and the intact old copy stays at
-`<name>.old-<time>`, unmarked. The helper then starts that copy (`update/helper.py` `_launch_target`), so the app keeps
-working. But nothing ever moves it back: the next update uses `sys.executable`'s folder (`update/runtime.py`
-`install_dir_of`), so it lands under the `.old-` name, and every Start-menu or desktop shortcut to `<name>` stays broken.
-
-**Goal:** after such a failure the app ends up back in `<name>` without the user doing anything, or tells the user what
-to do.
-
-### Behaviour
-- At start, an app running from an unmarked `<name>.old-<digits>` folder whose `<name>` sibling is missing renames its
-  own folder back to `<name>` when it can (not possible while it runs from it on Windows, so: through the same helper
-  copy the updater uses, then restart from `<name>`), and logs both paths.
-- If that fails, a banner says the app is running from a temporary folder and names it, with the Releases link.
-
-### Out of scope
-- The swap itself (already retried), Linux and macOS (TODO 79).
-
-### Implementation
-Put the choice to the owner (AskUserQuestion): (A) move back automatically through the helper at the next start, or
-(B) only show the banner. How to choose: A fixes shortcuts with no user step but adds a second elevated path for
-all-users installs; B is small and honest. No answer: A for per-user installs, B when `needs_elevation`.
-1. `update/runtime.py` `init_desktop`: detect the state (own folder matches `re.fullmatch(name + r"\.old-\d+")`,
-   unmarked, `<name>` missing).
-2. A: start `update/helper.py` with a "move back" job (rename `<aside>` to `<name>` once the app has exited, then start
-   `<name>/<exe>`). B: a banner line in `views/update_desktop_banner.py` with a new key in all four locales.
-
-### Tests
-- Detection: the state is found only for an unmarked, digit-stamped aside with no `<name>` sibling.
-- A: the helper moves the folder back and restarts from `<name>`; a failed move leaves it and logs ERROR.
-- B: the banner shows the folder and the Releases link, in all four locales.
-
-### Docs
-- `docs/design-decisions.md`, desktop updater section: the recovery and why.
-- Changelog: "Fixed: after an update that could not finish, Renar moves itself back to its own folder."
-
-### Done when
-- [ ] The chosen option works in the tests above; ruff, the limits test and the full unit suite pass.
+- [ ] Both answers were given on a real Windows and did what is written above.
 
 ## 88. Get the APK update past Google Play Protect
 
@@ -1175,6 +811,9 @@ can't be avoided, the app says ahead of time what the user will see.
 **[Blocking for 1.0]** · Area: Title page (Rust app only, `rust/`, branch `rust-slice`)
 
 **Why:** the owner wants the whole of a series at a glance, as Series Graph (seriesgraph.com) draws it, with Renar's own colours. Renar has part of it, but hidden: the season header's grid button only shares an image, with a row per season ("Episode grade grid" in `docs/design-decisions.md`).
+**Done on 2026-12-27** (branch `combined-1-0`): the view, the sources and the image. Renar has no rule that hides
+episodes the reader hasn't seen, so nothing is hidden. Left: the owner sees the pictures; then this item goes.
+
 **Goal:** a view in the app, easy to find from the series' page, with a column per season and a row per episode, each cell coloured by its grade; and the same grid as one image to share.
 
 ### Behaviour

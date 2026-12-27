@@ -158,6 +158,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Airing", "En emisión"),
     ("Airs on {date}", "Emítese o {date}"),
     ("All", "Todo"),
+    ("All year round", "Todo o ano"),
     (
         "Allow Renar to install updates, then tap Update again.",
         "Permite que Renar instale actualizacións e despois toca Actualizar de novo.",
@@ -956,6 +957,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Medals & stats", "Medallas e estatísticas"),
     ("Metagrades", "Metanotas"),
     ("Midnight violet", "Violeta medianoite"),
+    ("Milestones", "Fitos"),
     ("Mine", "As miñas"),
     ("Mon", "lun"),
     ("Monday", "luns"),
@@ -2086,6 +2088,10 @@ pub static GL: &[(&str, &str)] = &[
     ("Watched", "Visto"),
     ("Watched next episode", "Vin o seguinte episodio"),
     ("Watched {moment}", "Visto o {moment}"),
+    (
+        "Watching in at least {n} months of the year",
+        "Con algo visto en polo menos {n} meses do ano",
+    ),
     ("Watching now", "Vendo agora"),
     (
         "We sent a code to {email}",

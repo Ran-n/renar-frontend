@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.757412
-+ Revised: 	2026/12/27 05:31:36.166920
++ Revised: 	2026/12/27 15:59:11.783228
 */
 
 //! Which component draws each screen.
@@ -23,7 +23,7 @@ use renar_ui_security::SecurityScreen;
 use renar_ui_shared::{Loading, Nav, Screen, TabBar, use_return};
 use renar_ui_social::{BlockedScreen, NotificationsScreen, SocialScreen, UserScreen};
 use renar_ui_stats::{
-    BadgeCardScreen, BadgeScreen, DiaryScreen, RankingScreen, StatsActivityScreen,
+    BadgeCardScreen, BadgeScreen, BadgesScreen, DiaryScreen, RankingScreen, StatsActivityScreen,
     StatsGenresScreen, StatsRatingsScreen, StatsScreen, StatsShowsScreen,
 };
 use renar_ui_themes::{
@@ -69,6 +69,7 @@ pub fn OneScreen(screen: Screen) -> Element {
         Screen::StatsGenres => rsx! { StatsGenresScreen {} },
         Screen::Diary => rsx! { DiaryScreen {} },
         Screen::Ranking => rsx! { RankingScreen {} },
+        Screen::Badges(user) => rsx! { BadgesScreen { user } },
         Screen::Badge(badge) => rsx! { BadgeScreen { badge } },
         Screen::BadgeCard => rsx! { BadgeCardScreen {} },
         Screen::Social => rsx! { SocialScreen {} },

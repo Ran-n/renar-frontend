@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/27 15:55:39.046536
++ Revised: 	2026/12/27 15:59:11.219176
 -->
 
 # Changelog
@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [0.32.0] - 2026-12-27
 
 ### Added
+- A Badges screen has every badge somebody earned: the last whole year on top, a row for each kind with the best first, and filters by kind and by metal that are remembered
+- The badge of a whole year, All year round, for watching something in at least 10 of its months. Its picture is made of the posters of what was watched most that year
 - "Share" on a title, an episode or a season opens a sheet with a preview: the poster, the poster over the header picture or no picture; a link to the title's page on Renar, beside the picture and written on it; and the title's name in the app's language, the original one or another. It opens as it was last sent, and the preview keeps its room while the picture is drawn
 - A link to a title on renar.app opens the title in Renar on Android, also after signing in first
 - A series' page has "Episode grades": every episode's grade in a grid of seasons and episodes, in its colour: the reader's own, Renar's or the metagrades (the mean of Renar's and TMDB's), with a press to open the episode

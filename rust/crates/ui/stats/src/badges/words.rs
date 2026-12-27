@@ -1,17 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.853240
-+ Revised: 	2026/12/25 02:50:36.853240
++ Revised: 	2026/12/27 15:59:11.589617
 */
 
 //! What each badge is called, its tier and why it was earned, and one place on the shelf for each however many of its
 //! tiers somebody has.
 
-use renar_model_api::{Badge, BadgeTitle, MyBadge, Streak};
+use renar_model_api::{Badge, MyBadge};
 use renar_model_i18n::{Lang, fill};
 
 /// Its tiers are days in a row.
-const STREAK: &str = "daily_streak";
+pub const STREAK: &str = "daily_streak";
+/// Its tier is the year.
+pub const YEAR: &str = "year";
 
 /// `mine` as everybody sees it.
 pub fn public(mine: MyBadge) -> Badge {
@@ -22,6 +24,7 @@ pub fn public(mine: MyBadge) -> Badge {
         count: mine.count,
         earned_at: mine.earned_at,
         title: mine.title,
+        most_watched: mine.most_watched,
     }
 }
 
@@ -33,6 +36,7 @@ pub fn name(badge: &Badge, lang: Lang) -> String {
         "premiere_night" => "Premiere night",
         "finale" => "Finale",
         STREAK => "Daily streak",
+        YEAR => "All year round",
         code => return capitalized(&code.replace('_', " ")),
     };
     lang.tr(known).to_owned()
@@ -45,9 +49,10 @@ fn capitalized(text: &str) -> String {
     first.into_iter().flatten().chain(rest.chars()).collect()
 }
 
-/// The tier its ring shows; `None` for a streak.
+/// Its tier; `None` for a streak and a year, whose number says something else.
 pub fn tier_of(badge: &Badge) -> Option<i32> {
-    (badge.code != STREAK).then_some(badge.tier)
+    let counts_something_else = [STREAK, YEAR].contains(&badge.code.as_str());
+    (!counts_something_else).then_some(badge.tier)
 }
 
 /// Bronze, silver or gold; `None` for a badge without tiers.
@@ -78,6 +83,7 @@ fn sentences(code: &str) -> Option<[&'static str; 2]> {
             "{n} series finales within a day of airing",
         ],
         STREAK => ["{n} day in a row", "{n} days in a row"],
+        YEAR => ["Watching in at least {n} months of the year"; 2],
         _ => return None,
     })
 }
@@ -91,33 +97,21 @@ pub fn reason(badge: &Badge, lang: Lang) -> String {
     fill(lang.tr(text), &[("n", &badge.count.to_string())])
 }
 
-/// The title it was earned with, if it is about one.
-pub fn about(badge: &Badge) -> Option<&str> {
-    let title: Option<&BadgeTitle> = badge.title.as_ref();
-    title.map(|title| title.title.as_str())
+/// The title or the year it was earned with, if it is about one.
+pub fn about(badge: &Badge) -> Option<String> {
+    if badge.code == YEAR {
+        return Some(badge.tier.to_string());
+    }
+    badge.title.as_ref().map(|title| title.title.clone())
 }
 
 /// The line under its name on the shelf: the title, or how much it took.
 pub fn caption(badge: &Badge, lang: Lang) -> String {
-    about(badge).map_or_else(|| reason(badge, lang), str::to_owned)
-}
-
-/// "Daily streak: 3 days · longest 12".
-pub fn streak_line(streak: &Streak, lang: Lang) -> String {
-    let days = if streak.current == 1 {
-        "{n} day"
-    } else {
-        "{n} days"
-    };
-    let days = fill(lang.tr(days), &[("n", &streak.current.to_string())]);
-    fill(
-        lang.tr("Daily streak: {days} · longest {longest}"),
-        &[("days", &days), ("longest", &streak.longest.to_string())],
-    )
+    about(badge).unwrap_or_else(|| reason(badge, lang))
 }
 
 /// The badges as the shelf shows them, in the server's order: the tiers of one badge about one title together, the highest
-/// first. Every milestone of the streak stands on its own.
+/// first. Every milestone of the streak and every year stands on its own.
 pub fn grouped(badges: Vec<Badge>) -> Vec<Vec<Badge>> {
     let subject = |badge: &Badge| match tier_of(badge) {
         None => Some(i64::from(badge.tier)),
@@ -142,10 +136,10 @@ pub fn grouped(badges: Vec<Badge>) -> Vec<Vec<Badge>> {
 
 #[cfg(test)]
 mod tests {
-    use renar_model_api::{Badge, Streak};
+    use renar_model_api::Badge;
     use renar_model_i18n::Lang;
 
-    use super::{caption, grouped, name, reason, streak_line, tier_name};
+    use super::{caption, grouped, name, reason, tier_name};
 
     fn badge(code: &str, tier: i32, title: Option<i64>) -> Badge {
         serde_json::from_value(serde_json::json!({
@@ -181,17 +175,19 @@ mod tests {
     }
 
     #[test]
+    fn a_year_is_no_tier_and_stands_alone() {
+        let years = [2026, 2027].map(|year| badge("year", year, None));
+        let last = &years[1];
+        assert_eq!(tier_name(last, Lang::English), None);
+        assert_eq!(caption(last, Lang::English), "2027");
+        assert_eq!(grouped(years.to_vec()).len(), 2);
+    }
+
+    #[test]
     fn one_and_many_are_said_apart() {
         let said = |tier| reason(&badge("finale", tier, None), Lang::English);
         assert_eq!(said(1), "A series finale within a day of airing");
         assert_eq!(said(3), "3 series finales within a day of airing");
-        let days = |current| Streak {
-            current,
-            longest: 12,
-        };
-        let line = |current| streak_line(&days(current), Lang::English);
-        assert_eq!(line(1), "Daily streak: 1 day · longest 12");
-        assert_eq!(line(3), "Daily streak: 3 days · longest 12");
     }
 
     #[test]

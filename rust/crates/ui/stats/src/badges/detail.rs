@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.672891
-+ Revised: 	2026/12/25 02:50:36.672891
++ Revised: 	2026/12/27 15:59:11.520337
 */
 
 //! One badge up close: its drawing, why it was earned, and the day of each tier.
@@ -44,7 +44,7 @@ pub fn BadgeScreen(badge: String) -> Element {
 #[component]
 fn Best(badge: Badge) -> Element {
     let lang = use_words().lang();
-    let title = about(&badge).map(str::to_owned);
+    let title = about(&badge);
     rsx! {
         Art { badge: badge.clone(), size: 128 }
         strong { {name(&badge, lang)} }

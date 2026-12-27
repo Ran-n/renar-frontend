@@ -1,11 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <defs>
-    <linearGradient id="bg-daily_streak" x1="32" y1="2" x2="32" y2="62" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#475569"/>
-      <stop offset="1" stop-color="#0F172A"/>
-    </linearGradient>
+  <radialGradient id="daily_streak-f" cx=".5" cy=".7" r=".8">
+  <stop offset="0" stop-color="#ff7a1a"/>
+  <stop offset=".5" stop-color="#8f1d10"/>
+  <stop offset="1" stop-color="#1c0710"/>
+  </radialGradient>
+  <linearGradient id="daily_streak-g" x1="0" y1="1" x2="0" y2="0">
+  <stop offset="0" stop-color="#fff2a0"/>
+  <stop offset=".5" stop-color="#ffa51f"/>
+  <stop offset="1" stop-color="#ff4a12"/>
+  </linearGradient>
   </defs>
-  <circle cx="32" cy="32" r="30" fill="url(#bg-daily_streak)"/>
-  <path fill="#F97316" d="M33.5 9 C36 18 48 23.5 48 37 C48 46.5 41 54 32 54 C23 54 16 46.5 16 37.5 C16 31 19.5 26 23 22.5 C23.5 26 25 28.5 27.5 29.5 C27 21.5 28.5 14 33.5 9 Z"/>
-  <path fill="#FDE047" d="M33 29 C34 34 40 36.5 40 43 C40 48 36.5 51.5 32 51.5 C27.5 51.5 24 48 24 43.5 C24 40 26 37.5 28 35.5 C28.5 37.5 29.5 38.5 31 39 C30.5 35 31 31.5 33 29 Z"/>
+  <rect width="100" height="100" fill="url(#daily_streak-f)"/>
+  <g fill="#ffcf6b">
+  <circle cx="20" cy="40" r="1.5"/>
+  <circle cx="80" cy="34" r="1.7"/>
+  <circle cx="28" cy="20" r="1"/>
+  <circle cx="72" cy="16" r="1.2"/>
+  <circle cx="86" cy="58" r="1"/>
+  </g>
+  <path d="M52 6C54 24 74 34 74 60a24 24 0 0 1-48 0c0-12 6-20 12-26 0 8 4 12 8 12C54 40 46 24 52 6z" fill="url(#daily_streak-g)" transform="translate(-1 -1)"/>
 </svg>

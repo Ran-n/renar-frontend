@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.639800
-+ Revised: 	2026/12/25 02:50:36.639800
++ Revised: 	2026/12/27 15:59:11.483024
 */
 
 //! The card that celebrates a badge just earned, over the whole screen.
@@ -44,7 +44,7 @@ pub fn BadgeCardScreen() -> Element {
 fn Celebration(badge: Badge) -> Element {
     let words = use_words();
     let lang = words.lang();
-    let title = about(&badge).map(str::to_owned);
+    let title = about(&badge);
     rsx! {
         p { class: "stats-earned", {words.tr("You earned a badge")} }
         Art { badge: badge.clone(), size: 168 }

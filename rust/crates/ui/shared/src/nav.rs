@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 01:41:24.468932
-+ Revised: 	2026/12/27 07:04:34.303959
++ Revised: 	2026/12/27 15:59:11.375448
 */
 
 //! Which screen is open and the ones kept under it. Screens ask to go somewhere; the workspace draws them.
@@ -101,6 +101,8 @@ pub enum Screen {
     License,
     Licenses,
     Blocked,
+    /// Every badge of the reader with this id, or of the signed-in one.
+    Badges(Option<i64>),
     /// What one badge means, by its key.
     Badge(String),
     /// The card that celebrates new badges.

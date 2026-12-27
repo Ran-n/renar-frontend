@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/27 15:55:39.272014
++ Revised: 	2026/12/27 15:59:11.248896
 -->
 
 # TODO
@@ -541,8 +541,8 @@ can't be avoided, the app says ahead of time what the user will see.
 ### Behaviour
 - Showcase at `/profile/showcase` (new `views/profile/badge_showcase_view.py`), reached from the Badges row of Profile. It lists every earned badge in its saved order. "Move up" and "Move down" (existing keys, as the list screen uses them in `views/library/lists_view.py`) reorder; each move saves at once, with no Save button. The first row's "Move up" and the last row's "Move down" are greyed out.
 - A failed save puts the order back and shows the error through `make_notifier` (`views/ui.py`). A second move while a save runs is ignored (latest click wins).
-- The profile shelf (item 91) shows badges in the saved order. The server returns the order it wants shown, including the default order once premium has lapsed; the app renders what it gets.
-- Progress at `/badges` (new `views/profile/badges_view.py`), opened from the Badges row. Every badge kind is listed, earned or not. Each row: name, current tier, a `ft.ProgressBar` fraction, and the text "{n} more to {tier}" (for example "13 more to silver"). Streak milestones read "{n} days to the {days}-day badge", and after a reset the count returns from 0 toward the next milestone.
+- The profile shows its best five (`few` in `rust/crates/ui/stats/src/badges/kinds.rs`); with a saved order it shows the first five of that instead. The server returns the order it wants shown, including the default order once premium has lapsed; the app renders what it gets.
+- Progress on the Badges screen (`rust/crates/ui/stats/src/badges/screen.rs`), which today lists the earned ones. Every badge kind is listed, earned or not. Each row: name, current tier, a `ft.ProgressBar` fraction, and the text "{n} more to {tier}" (for example "13 more to silver"). Streak milestones read "{n} days to the {days}-day badge", and after a reset the count returns from 0 toward the next milestone.
 - Free users: the showcase and the progress numbers are shown dimmed (opacity 0.4) and do not respond to taps. A line, "Premium shows your badge order and how close you are to the next one.", with `locked_premium_icon()` (`branding/__init__.py`), opens `/premium` when tapped. No dialog (inline-first rule). The server answers 403 on the write and on the progress call; the app mirrors that.
 - A premium account whose premium lapses sees the locked state; its saved order stays stored.
 - Both screens load off the UI thread with `loading_row(page)`. A failed load shows `failure_with_retry`.
@@ -787,10 +787,10 @@ can't be avoided, the app says ahead of time what the user will see.
 ### Behaviour
 - The Book Was Better, Actually the Movie Was Better and Why Not Both? are original drawings that refer to the meme, never a copied meme image. The Book Was Better: a smug open book wearing a small crown, side-eyeing a film clapperboard. Actually the Movie Was Better: the same drawing flipped, the clapperboard wears the crown. Why Not Both?: they share one crown.
 - Their names keep the joke in every language, not a literal rendering. The reason names the book, the adaptation and the two grades, from the server's facts.
-- The other five get a drawing in the same style as the live ones: a filled medal that works on light and dark.
+- The other five look like the live ones (`rust/crates/ui/stats/src/badges/art.rs`): the poster of their title in the hexagon, or a drawing when they aren't about one, and a sign of their own.
 
 ### Implementation
-1. `src/renar_frontend/assets/award_<code>.svg`, one per badge (64 x 64, a filled circle of radius 30, no text), and the code in `DRAWN` (`branding/badge_art.py`).
+1. `src/renar_frontend/assets/award_<code>.svg`, one per badge not about one title (100 x 100, filled to the edges, nothing that matters in the corners the hexagon cuts nor in the lowest quarter, where the sign is; no text), and the code in `DRAWN` (`branding/badge_art.py`).
 2. `src/renar_frontend/badges.py`: `NAMES` and `_REASONS`; the grades of the book badges need the fields item 96 adds to the answer.
 3. `src/renar_frontend/i18n/translations.py`: every new name and sentence in GL, PT, ES and EO, then the locale size snapshot.
 

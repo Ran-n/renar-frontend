@@ -1,13 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <defs>
-    <linearGradient id="bg-premiere_night" x1="32" y1="2" x2="32" y2="62" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#6366F1"/>
-      <stop offset="1" stop-color="#312E81"/>
-    </linearGradient>
+  <radialGradient id="premiere_night-a" cx=".5" cy="1" r="1.1">
+  <stop offset="0" stop-color="#ff9e5e"/>
+  <stop offset=".45" stop-color="#8a2be2"/>
+  <stop offset="1" stop-color="#150a3a"/>
+  </radialGradient>
+  <linearGradient id="premiere_night-b" x1="0" y1="1" x2="0" y2="0">
+  <stop offset="0" stop-color="#fff3b0" stop-opacity=".95"/>
+  <stop offset="1" stop-color="#fff3b0" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="premiere_night-c" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#ff4d5e"/>
+  <stop offset="1" stop-color="#8f0d2a"/>
+  </linearGradient>
   </defs>
-  <circle cx="32" cy="32" r="30" fill="url(#bg-premiere_night)"/>
-  <path fill="#C7D2FE" fill-opacity="0.75" d="M13.5 49 L31 9 L51.5 17 L18.5 52.5 Z"/>
-  <path fill="#E0E7FF" fill-opacity="0.75" d="M50.5 49 L33 9 L12.5 17 L45.5 52.5 Z"/>
-  <path fill="#FDE047" d="M32 17 L35.6 25.4 L44.7 26.2 L37.8 32.1 L39.9 41 L32 36.3 L24.1 41 L26.2 32.1 L19.3 26.2 L28.4 25.4 Z"/>
-  <path fill="#EEF2FF" d="M13 45.5 L22 51.5 L18.5 55.5 L11.5 50.5 Z M51 45.5 L42 51.5 L45.5 55.5 L52.5 50.5 Z"/>
+  <rect width="100" height="100" fill="url(#premiere_night-a)"/>
+  <path d="M14 78L-8-4h26zM86 78L108-4H82zM30 74L34-6h22zM70 74L66-6H44z" fill="url(#premiere_night-b)" opacity=".7"/>
+  <g fill="#fff">
+  <circle cx="22" cy="16" r="1"/>
+  <circle cx="50" cy="8" r="1.3"/>
+  <circle cx="80" cy="18" r="1"/>
+  <circle cx="64" cy="26" r=".8"/>
+  <circle cx="36" cy="28" r=".9"/>
+  </g>
+  <path d="M24 34h52v44H24z" fill="#2a1250"/>
+  <path d="M19 32h62v17H19z" fill="#fff6dc"/>
+  <path d="M19 32h62v17H19z" fill="none" stroke="#ffb72b" stroke-width="2.6" stroke-dasharray="1 4" stroke-linecap="round"/>
+  <path fill="#c0163a" d="M50 34.5l1.8 3.9 4.2.5-3.1 2.9.8 4.2-3.7-2.1-3.7 2.1.8-4.2-3.1-2.9 4.2-.5z"/>
+  <path fill="#8f0d2a" d="M34 40.5l1.1 2.3 2.5.3-1.8 1.7.4 2.5-2.2-1.2-2.2 1.2.4-2.5-1.8-1.7 2.5-.3zM66 40.5l1.1 2.3 2.5.3-1.8 1.7.4 2.5-2.2-1.2-2.2 1.2.4-2.5-1.8-1.7 2.5-.3z" transform="translate(0 -3.5)"/>
+  <path d="M31 54h12v24H31zM57 54h12v24H57z" fill="#ffcf5c"/>
+  <path d="M45 54h10v24H45z" fill="#ffe9a8"/>
+  <path d="M44 76h12l22 26H22z" fill="url(#premiere_night-c)"/>
+  <path d="M30 80v12M70 80v12M20 88v14M80 88v14" stroke="#ffd15c" stroke-width="2.4"/>
+  <path d="M30 81q-4 9-10 8M70 81q4 9 10 8" stroke="#c0163a" stroke-width="2" fill="none"/>
 </svg>

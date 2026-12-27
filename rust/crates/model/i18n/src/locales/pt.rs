@@ -161,6 +161,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Airing", "Em exibição"),
     ("Airs on {date}", "Estreia a {date}"),
     ("All", "Tudo"),
+    ("All year round", "O ano inteiro"),
     (
         "Allow Renar to install updates, then tap Update again.",
         "Permita que o Renar instale atualizações e depois toque em Atualizar novamente.",
@@ -983,6 +984,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Medals & stats", "Medalhas e estatísticas"),
     ("Metagrades", "Metanotas"),
     ("Midnight violet", "Violeta meia-noite"),
+    ("Milestones", "Marcos"),
     ("Mine", "As minhas"),
     ("Mon", "seg"),
     ("Monday", "segunda-feira"),
@@ -2125,6 +2127,10 @@ pub static PT: &[(&str, &str)] = &[
     ("Watched", "Visto"),
     ("Watched next episode", "Vi o próximo episódio"),
     ("Watched {moment}", "Visto a {moment}"),
+    (
+        "Watching in at least {n} months of the year",
+        "Com algo visto em pelo menos {n} meses do ano",
+    ),
     ("Watching now", "A ver agora"),
     (
         "We sent a code to {email}",

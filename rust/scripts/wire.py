@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 23:23:03.804934
-Revised: 2026/12/26 19:40:38.286948
+Revised: 2026/12/27 15:59:11.819191
 
 Writes what the app and the server send each other as Rust types (crates/model/api/src/wire.rs), from the schema the
 backend publishes, and its routes (crates/platform/api/tests/routes.json), which the client's calls are tested against.
@@ -64,6 +64,9 @@ PATCHES = ("LibraryEntryUpdate", "PremiumStyleUpdate")
 # Fields a server from before them doesn't send: optional here even where a newer one always has them, so that the whole
 # answer isn't refused for lack of one.
 LATE = {("MediaKeyOut", field) for field in ("entry_id", "status")}
+# Fields only the Rust server sends: the schema is the Python one's.
+MOST_WATCHED = {"most_watched": {"type": "array", "items": {"type": "integer"}, "default": []}}
+RUST_SERVER = {"BadgeOut": MOST_WATCHED, "MyBadgeOut": MOST_WATCHED}
 # Fields named with a word Rust keeps for itself.
 WORDS_OF_RUST = {"type": "kind", "match": "fit"}
 BIG = re.compile(r"(^|_)ids?$|_bytes$")
@@ -113,6 +116,8 @@ def rust_name(name: str) -> str:
 class Writer:
     def __init__(self, spec: dict) -> None:
         self.schemas = spec["components"]["schemas"]
+        for name, fields in RUST_SERVER.items():
+            self.schemas[name]["properties"] |= fields
         routes = [ops for path, ops in spec["paths"].items() if not path.startswith(NOT_THE_APP)]
         operations = [op for ops in routes for op in ops.values()]
         sent = set().union(*(named(op.get("requestBody", {})) for op in operations))

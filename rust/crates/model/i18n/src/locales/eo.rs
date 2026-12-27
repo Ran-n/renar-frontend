@@ -158,6 +158,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Airing", "Elsendata"),
     ("Airs on {date}", "Elsendiĝos la {date}"),
     ("All", "Ĉio"),
+    ("All year round", "La tutan jaron"),
     (
         "Allow Renar to install updates, then tap Update again.",
         "Permesu al Renar instali ĝisdatigojn, poste tuŝu Ĝisdatigi denove.",
@@ -917,6 +918,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Medals & stats", "Medaloj kaj statistikoj"),
     ("Metagrades", "Metanotoj"),
     ("Midnight violet", "Noktomeza violo"),
+    ("Milestones", "Mejloŝtonoj"),
     ("Mine", "Miaj"),
     ("Mon", "lun"),
     ("Monday", "lundo"),
@@ -2023,6 +2025,10 @@ pub static EO: &[(&str, &str)] = &[
     ("Watched", "Spektita"),
     ("Watched next episode", "Spektis la sekvan epizodon"),
     ("Watched {moment}", "Spektita je {moment}"),
+    (
+        "Watching in at least {n} months of the year",
+        "Kun io spektita en almenaŭ {n} monatoj de la jaro",
+    ),
     ("Watching now", "Nun spektataj"),
     ("We sent a code to {email}", "Ni sendis kodon al {email}"),
     (

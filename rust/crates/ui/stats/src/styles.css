@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.284590
-+ Revised: 	2026/12/25 02:50:43.284590
++ Revised: 	2026/12/27 15:59:11.659396
 */
 
 /* numbers: the statistics, the diary, the ranking and the badges */
@@ -59,7 +59,8 @@ button.stats-rank::after { content: ""; position: absolute; top: -12px; bottom: 
   background: var(--surface-container-highest); text-align: left; }
 .stats-link > * + * { margin-left: 12px; }
 .stats-link > .icon { color: var(--on-surface-variant); }
-.stats-link:active, .stats-watch:active, .stats-tile:active { background: var(--primary-container); }
+.stats-link:active, .stats-watch:active, .stats-tile:active, .stats-few button:active,
+.stats-kind:active { background: var(--primary-container); }
 .stats-locked { position: relative; color: var(--on-surface-variant); }
 .stats-locked > span { position: absolute; right: -2px; bottom: -2px; width: 13px; height: 13px; display: grid;
   place-items: center; border-radius: 50%; background: var(--surface-container-highest); border: 1px solid var(--page); }
@@ -125,23 +126,77 @@ button.stats-tail { color: var(--text-primary); font-size: 14px; }
 .stats-arc b { position: absolute; top: 19px; left: 0; right: 0; font-size: 13px; line-height: 1.2; text-align: center;
   color: var(--text-primary); }
 
-/* badges: the rings are the metals themselves */
-.stats-badge { display: grid; place-items: center; flex: none; border-radius: 50%; border: 0 solid transparent;
-  color: var(--primary); }
-.stats-badge img { display: block; width: 100%; height: 100%; }
-.stats-bronze { border-color: #b87333; } .stats-silver { border-color: #aeb6c1; } .stats-gold { border-color: #e5b530; }
+/* badges: hexagons whose rims are the metals themselves, the same in every theme. The sign hangs over the lower point */
+.stats-badge { --sign: #57606a; --ground: var(--surface-container-highest); position: relative; display: block; flex: none;
+  width: var(--size); height: var(--size); margin-bottom: calc(var(--size) * .1); }
+.stats-rim, .stats-face { display: block; width: 100%; height: 100%;
+  clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); }
+.stats-rim { padding: calc(var(--size) * .065); background: var(--metal, var(--outline)); }
+.stats-face { position: relative; display: grid; place-items: center; overflow: hidden; background: var(--surface-container-highest); }
+/* the light on the glass */
+.stats-face::after { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: linear-gradient(135deg, rgb(255 255 255 / .28), rgb(255 255 255 / 0) 38%); }
+.stats-face > img { display: block; width: 100%; height: 100%; }
+.stats-face .picture img { object-position: 50% 22%; }
+.stats-face > b { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-weight: 800; color: #7a1a04;
+  font-size: calc(var(--size) * .24); line-height: 1.2; }
+.stats-face > .stats-long { top: 44%; font-size: calc(var(--size) * .17); }
+.stats-sign { position: absolute; left: 50%; bottom: calc(var(--size) * -.1); display: grid; place-items: center;
+  width: calc(var(--size) * .32); height: calc(var(--size) * .32); margin-left: calc(var(--size) * -.16);
+  border-radius: 50%; background: var(--sign); box-shadow: 0 0 0 calc(var(--size) * .025) var(--ground); }
+.stats-sign svg { width: 62%; height: 62%; fill: #fff; }
+.stats-bronze { --sign: #8c4d27;
+  --metal: conic-gradient(from 20deg, #7a4322, #f0b48a, #a65f33, #6b3819, #e39a68, #8c4d27, #f3c09b, #7a4322); }
+.stats-silver { --sign: #69727a;
+  --metal: conic-gradient(from 20deg, #7d858c, #fbfdff, #a9b2b9, #6d757c, #eef3f6, #8f989f, #fff, #7d858c); }
+.stats-gold { --sign: #966400;
+  --metal: conic-gradient(from 20deg, #9a6a08, #fff0a8, #d9a21b, #8a5c04, #ffe27a, #b8820f, #fff6c9, #9a6a08); }
+.stats-ember { --sign: #b83a0c;
+  --metal: conic-gradient(from 20deg, #8a1f06, #ffcf8a, #e2571a, #7a1a04, #ffb35c, #b83a0c, #ffe0b0, #8a1f06); }
+.stats-rainbow { --sign: #6a2fb5;
+  --metal: conic-gradient(from 20deg, #6a2fb5, #ff9ad5, #ffb86b, #fff0a8, #5fe0c8, #4d8dff, #b57bff, #6a2fb5); }
+.stats-posters { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: grid;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); }
+.stats-posters > span { position: relative; overflow: hidden; }
+.stats-rainbow .stats-face { background: #3b1a5e; }
+.stats-rainbow .stats-face > b { top: 34%; color: #fff; font-size: calc(var(--size) * .25); line-height: 1.25;
+  background: linear-gradient(90deg, #5d25a6, #c22e68, #b0500f); }
 .stats-shelf { padding: 14px; border-radius: 12px; background: var(--surface-container-highest); }
-.page .stats-shelf h2 { margin: 0 0 10px; font-size: 16px; }
+.stats-shelf header { display: flex; align-items: center; justify-content: space-between; min-height: 40px; margin: -6px 0 8px; }
+.page .stats-shelf h2 { margin: 0; font-size: 16px; }
+.stats-shelf .stats-text { display: flex; align-items: center; margin-right: -10px; }
 .stats-shelf .loading { min-height: 60px; }
 .stats-shelf .dim:last-child { margin-bottom: 0; }
-.stats-tiles { display: flex; flex-wrap: wrap; margin: 0 -4px; }
-.stats-tile { display: flex; flex-direction: column; align-items: center; width: 92px; margin: 0 4px 12px; padding: 4px;
-  border-radius: 10px; text-align: center; }
-.stats-tile > * + * { margin-top: 3px; }
-.stats-tile b, .stats-tile small { max-width: 100%; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical; overflow: hidden; }
-.stats-tile b { font-size: 12px; font-weight: 600; }
+.stats-few { display: flex; justify-content: space-between; max-width: 420px; }
+.stats-few button { padding: 2px; border-radius: 12px; }
+/* the screen with all of them */
+.page.stats-badges { padding-top: 4px; }
+.stats-badges .stats-badge { --ground: var(--page); }
+.stats-metals { display: flex; flex: none; padding: 0 8px 6px; }
+.stats-metals button { display: flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: 18px;
+  font-size: 13px; color: var(--on-surface-variant); }
+.stats-metals i { flex: none; width: 12px; height: 12px; margin-right: 7px; border-radius: 50%; background: var(--metal); }
+.stats-metals .stats-on { background: var(--surface-container-highest); color: var(--on-surface); font-weight: 600; }
+.stats-year { display: flex; align-items: center; width: 100%; padding: 16px; border-radius: 16px; text-align: left;
+  color: #fff; background: linear-gradient(100deg, #4a2a6b, #7a2f55); }
+.stats-year > * + * { margin-left: 18px; }
+.stats-badges .stats-year .stats-badge { --ground: #55295f; }
+.stats-year strong { display: block; font-size: 26px; line-height: 1.25; }
+.stats-year b { font-size: 16px; font-weight: 600; }
+.stats-year small { font-size: 13px; color: #f0e4ee; }
+.stats-kind { display: flex; align-items: center; width: 100%; min-height: 48px; margin-top: 8px; border-radius: 8px;
+  color: var(--on-surface-variant); text-align: left; }
+.page .stats-kind h2 { flex: 1; margin: 0; font-size: 16px; color: var(--on-surface); }
+.stats-row { display: flex; margin: 0 -14px; padding: 0 8px 4px; overflow-x: auto; }
+.stats-row .stats-tile { flex: none; width: 92px; }
+.stats-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); grid-gap: 10px 4px; padding-top: 6px; }
+.stats-tile { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 6px 4px;
+  border-radius: 12px; font-size: 12px; line-height: 1.3; text-align: center; }
+.stats-tile > * + * { margin-top: 4px; }
+.stats-tile > span:not(.stats-badge), .stats-tile small { max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .stats-tile small { font-size: 11px; color: var(--on-surface-variant); }
+
 .stats-best { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .stats-best > * { flex: none; }
 .stats-best > * + * { margin-top: 8px; margin-bottom: 0; }

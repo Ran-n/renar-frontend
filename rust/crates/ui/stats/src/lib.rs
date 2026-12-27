@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.802470
-+ Revised: 	2026/12/25 02:50:42.802470
++ Revised: 	2026/12/27 15:59:11.625840
 */
 
 //! What the reader's watching adds up to: the statistics, the diary, the ranking and the badges.
@@ -27,7 +27,7 @@ mod through;
 mod wording;
 
 pub use activity::StatsActivityScreen;
-pub use badges::{BadgeCardScreen, BadgeCards, BadgeQueue, BadgeScreen, BadgeShelf};
+pub use badges::{BadgeCardScreen, BadgeCards, BadgeQueue, BadgeScreen, BadgeShelf, BadgesScreen};
 pub use clock::day_of;
 pub use diary::DiaryScreen;
 pub use fresh::use_fresh;

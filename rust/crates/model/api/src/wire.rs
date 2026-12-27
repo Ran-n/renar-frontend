@@ -138,6 +138,8 @@ pub struct Badge {
     pub count: i32,
     pub earned_at: Timestamp,
     pub title: Option<BadgeTitle>,
+    #[serde(default)]
+    pub most_watched: Vec<i32>,
 }
 
 /// The server's `BadgeKindOut`.
@@ -937,6 +939,8 @@ pub struct MyBadge {
     pub earned_at: Timestamp,
     pub title: Option<BadgeTitle>,
     pub seen: bool,
+    #[serde(default)]
+    pub most_watched: Vec<i32>,
 }
 
 /// The server's `MyBadgeShelfOut`.

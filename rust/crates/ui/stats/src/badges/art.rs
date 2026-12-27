@@ -1,25 +1,50 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.543778
-+ Revised: 	2026/12/25 02:50:36.543778
++ Revised: 	2026/12/27 15:59:11.448853
 */
 
-//! The drawing of each badge, in the ring of its tier.
+//! What each badge looks like: a hexagon in the metal of its tier, with the poster of its series or a drawing in it, and
+//! a small sign that says which badge it is.
 
 use dioxus::prelude::*;
 use renar_model_api::Badge;
-use renar_ui_shared::{Icon, Symbol};
+use renar_ui_shared::{Icon, Picture, Symbol};
 
-use super::words::tier_of;
+use super::kinds::Metal;
+use super::words::{STREAK, YEAR};
 
-/// The drawing of the badge `code`; `None` for one newer than this version.
+/// The posters in the picture of a year.
+const IN_A_YEAR: usize = 6;
+/// From this size on a poster is asked for larger.
+const LARGE: u32 = 90;
+
+/// The sign of each badge, drawn on 24 by 24.
+const ON_AIR: &str = "M12 9a3 3 0 0 0-1.2 5.75V21h2.4v-6.25A3 3 0 0 0 12 9zM7.1 7.1a7 7 0 0 0 0 9.8l1.4-1.4a5 5 0 0 1 0-7zM16.9 7.1l-1.4 1.4a5 5 0 0 1 0 7l1.4 1.4a7 7 0 0 0 0-9.8zM4.2 4.2a11 11 0 0 0 0 15.6l1.4-1.4a9 9 0 0 1 0-12.8zM19.8 4.2l-1.4 1.4a9 9 0 0 1 0 12.8l1.4 1.4a11 11 0 0 0 0-15.6z";
+const BINGE: &str = "M5 11h14l-2 10.5H7zM8 5a3 3 0 0 0-2.9 4.5h13.9A2.8 2.8 0 0 0 16.3 5.4 3.5 3.5 0 0 0 10.2 5.9 3 3 0 0 0 8 5z";
+const PREMIERE: &str = "M12 2l3 6.6 7 .8-5.2 4.8 1.4 7L12 17.7 5.8 21.2l1.4-7L2 9.4l7-.8z";
+const FINALE: &str = "M3 3h18v3H3zM4 7h7c0 6-2 9-5 10v4H4zM20 7h-7c0 6 2 9 5 10v4h2z";
+const FLAME: &str = "M13.5.7s.700 2.6.7 4.8c0 2-1.3 3.7-3.4 3.7S7.2 7.5 7.2 5.5C5.2 7.5 4 10.6 4 14a8 8 0 0 0 16 0c0-5.4-2.6-10.2-6.5-13.3z";
+const CUP: &str = "M5 4h14v3h3c0 4-1.5 6-4.3 6.3A6 6 0 0 1 13.3 16v2.5H17V21H7v-2.5h3.7V16a6 6 0 0 1-4.4-2.7C3.5 13 2 11 2 7h3z";
+
+fn sign(code: &str) -> Option<&'static str> {
+    Some(match code {
+        "on_air" => ON_AIR,
+        "binge" => BINGE,
+        "premiere_night" => PREMIERE,
+        "finale" => FINALE,
+        STREAK => FLAME,
+        YEAR => CUP,
+        _ => return None,
+    })
+}
+
+/// The drawing of a badge that isn't about one series; `None` for one newer than this version.
 fn drawing(code: &str) -> Option<&'static str> {
     Some(match code {
-        "on_air" => include_str!("../art/on_air.svg"),
-        "binge" => include_str!("../art/binge.svg"),
         "premiere_night" => include_str!("../art/premiere_night.svg"),
         "finale" => include_str!("../art/finale.svg"),
-        "daily_streak" => include_str!("../art/daily_streak.svg"),
+        STREAK => include_str!("../art/daily_streak.svg"),
         _ => return None,
     })
 }
@@ -33,35 +58,75 @@ fn address(svg: &str) -> String {
     format!("data:image/svg+xml,{svg}")
 }
 
-const fn ring(tier: Option<i32>) -> &'static str {
-    match tier {
-        Some(1) => "stats-badge stats-bronze",
-        Some(2) => "stats-badge stats-silver",
-        Some(3) => "stats-badge stats-gold",
+fn poster(title: i64, size: u32) -> String {
+    let width = if size > LARGE { "w342" } else { "w185" };
+    format!("/images/titles/{title}/poster?size={width}")
+}
+
+fn metal(badge: &Badge) -> &'static str {
+    match (badge.code.as_str(), Metal::of(badge)) {
+        (STREAK, _) => "stats-badge stats-ember",
+        (YEAR, _) => "stats-badge stats-rainbow",
+        (_, Some(Metal::Bronze)) => "stats-badge stats-bronze",
+        (_, Some(Metal::Silver)) => "stats-badge stats-silver",
+        (_, Some(Metal::Gold)) => "stats-badge stats-gold",
         _ => "stats-badge",
     }
 }
 
-/// The drawing of `badge`, `size` pixels across. One without a drawing shows a medal.
+/// `badge`, `size` pixels across.
 #[component]
 pub fn Art(badge: Badge, size: u32) -> Element {
-    let width = ((size + 8) / 16).max(2);
-    let gap = (width / 2).max(1);
     rsx! {
-        span { class: ring(tier_of(&badge)),
-            style: "width: {size}px; height: {size}px; border-width: {width}px; padding: {gap}px",
-            if let Some(svg) = drawing(&badge.code) {
-                img { src: address(svg), alt: "", draggable: false }
-            } else {
-                Icon { symbol: Symbol::Medal, size: size - 2 * (width + gap) }
+        span { class: metal(&badge), style: "--size: {size}px", aria_hidden: true,
+            span { class: "stats-rim",
+                span { class: "stats-face", Face { badge: badge.clone(), size } }
+            }
+            if let Some(sign) = sign(&badge.code) {
+                span { class: "stats-sign", svg { view_box: "0 0 24 24", path { d: sign } } }
             }
         }
     }
 }
 
+/// What the hexagon has in it. A badge newer than this version shows a medal.
+#[component]
+fn Face(badge: Badge, size: u32) -> Element {
+    if badge.code == YEAR {
+        return rsx! { YearFace { year: badge.tier, titles: badge.most_watched, size } };
+    }
+    if let Some(title) = &badge.title {
+        return rsx! { Picture { path: poster(title.id, size), fallback: Symbol::Tv } };
+    }
+    let Some(svg) = drawing(&badge.code) else {
+        return rsx! { Icon { symbol: Symbol::Medal, size: size / 2 } };
+    };
+    rsx! {
+        img { src: address(svg), alt: "", draggable: false }
+        if badge.code == STREAK {
+            b { class: if badge.tier > 999 { "stats-long" }, "{badge.tier}" }
+        }
+    }
+}
+
+/// The posters of what was watched most in `year`, with the year across them. Fewer than the picture has room for come
+/// again.
+#[component]
+fn YearFace(year: i32, titles: Vec<i32>, size: u32) -> Element {
+    let every = titles.iter().cycle().take(IN_A_YEAR).copied();
+    rsx! {
+        span { class: "stats-posters",
+            for (place, title) in every.enumerate() {
+                span { key: "{place}", Picture { path: poster(title.into(), size), fallback: Symbol::Tv } }
+            }
+        }
+        b { "{year}" }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{address, drawing};
+    use super::{address, drawing, sign};
 
     #[test]
     fn a_drawing_s_colours_are_not_read_as_the_end_of_its_address() {
@@ -73,8 +138,8 @@ mod tests {
     }
 
     #[test]
-    fn only_the_badges_of_this_version_have_a_drawing() {
-        assert!(drawing("binge").is_some());
-        assert!(drawing("night_owl").is_none());
+    fn only_the_badges_of_this_version_have_a_sign_and_a_drawing() {
+        assert!(sign("binge").is_some() && drawing("finale").is_some());
+        assert!(sign("night_owl").is_none() && drawing("night_owl").is_none());
     }
 }

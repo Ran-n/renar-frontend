@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/27 15:55:39.381649
++ Revised: 	2026/12/27 15:59:11.278660
 -->
 
 # Design decisions
@@ -3175,10 +3175,18 @@ rating short of overwriting it with a different number.
 
 ### Earned badges: one tile per badge, and a card that waits for its moment
 
-The rules are renar-backend's; the words are in `badges.py`, the drawings in `branding/badge_art.py`.
+The rules are renar-backend's; in the Rust app all of it is in `rust/crates/ui/stats/src/badges/`.
 
 - **The shelf shows the best tier once**, and the badge screen lists the day of every tier. A tile per tier would show
   the same drawing three times. Streak milestones are a tile each: they are different feats, not levels of one.
+- **A badge is a hexagon with a picture in it** (chosen by the owner on 2026-12-27 over a round medal and a card): the
+  poster of the series it was earned with, or a drawing when it isn't about one. The rim is the metal of the tier, and the
+  small sign says which badge it is. The first drawings were the same for every series, so a shelf of sixty said nothing.
+- **The badge of a year is made of the posters of what was watched most in it**, so each person's is their own. The
+  server names the titles (`most_watched`). It doesn't wait for Wrapped, which can come later.
+- **The profile shows the best five, and the Badges screen has them all**: the last year on top, a row for each kind, and
+  filters by kind and by metal, which are remembered. Sixty tiles in the profile pushed the rest of it out of sight. A
+  filter that would show nothing, as on somebody else's profile, lets go of what doesn't fit.
 - **The shelf loads by itself** (`BadgeShelf`), so a failure leaves a retry inside it and the profile stays.
 - **The app never decides who sees a shelf or which badge has a card.** A 404 or 410 hides the shelf, and
   `GET /badges/unseen` lists the cards.
@@ -3188,7 +3196,8 @@ The rules are renar-backend's; the words are in `badges.py`, the drawings in `br
   (`badge_queue.py`). If marking it seen fails, the next start shows it again.
 - **The screen under a card is kept, not rebuilt**, so nothing being typed is lost. Leaving a card with Back counts as
   closing it. The card's address without a badge (the browser's Back) shows the screen before it.
-- **The drawings are filled medals**, so one file works on light and dark. The ring is the tier and is drawn by the app.
+- **The drawings and the metals are the same in every theme**, as the posters beside them are. A drawing has no words: they
+  would be in one language.
 
 ### Rating badges are source-keyed and extensible
 

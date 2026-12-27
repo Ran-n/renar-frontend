@@ -369,5 +369,26 @@
     "pt-BR": "Notas",
     "es": "Notas",
     "eo": "Notoj"
+  },
+  "All year round": {
+    "gl": "Todo o ano",
+    "pt": "O ano inteiro",
+    "pt-BR": "O ano inteiro",
+    "es": "Todo el año",
+    "eo": "La tutan jaron"
+  },
+  "Watching in at least {n} months of the year": {
+    "gl": "Con algo visto en polo menos {n} meses do ano",
+    "pt": "Com algo visto em pelo menos {n} meses do ano",
+    "pt-BR": "Com algo assistido em pelo menos {n} meses do ano",
+    "es": "Con algo visto en al menos {n} meses del año",
+    "eo": "Kun io spektita en almenaŭ {n} monatoj de la jaro"
+  },
+  "Milestones": {
+    "gl": "Fitos",
+    "pt": "Marcos",
+    "pt-BR": "Marcos",
+    "es": "Hitos",
+    "eo": "Mejloŝtonoj"
   }
 }

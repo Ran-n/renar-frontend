@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/27 15:55:39.481642
++ Revised: 	2026/12/27 15:59:11.309349
 -->
 
 # User guide
@@ -90,8 +90,10 @@ see what aired lately.
 **Stats** starts with your total watch time, then opens into activity and streaks, genres, ratings, your most watched
 shows and the **Diary**, which lists everything by day. The ranking against other people is part of Premium.
 
-Badges are earned by watching: **On air** (an episode within a day of airing), **Binge**, **Premiere night**, **Finale**
-and the **Daily streak**. A card opens when you earn one, and your profile keeps them all.
+Badges are earned by watching: **On air** (an episode within a day of airing), **Binge**, **Premiere night**, **Finale**,
+the **Daily streak**, and **All year round** for watching something in at least 10 months of a year, which comes when
+the year is over. A card opens when you earn one. Your profile shows the best five, and **Show all** opens the rest, by
+kind and by metal.
 
 ## People
 

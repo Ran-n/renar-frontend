@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/26 19:40:37.110402
++ Revised: 	2026/12/27 04:56:20.450391
 -->
 
 # User guide
@@ -127,13 +127,16 @@ an episode's number, and the rankings. It isn't on sale yet; whoever runs the se
 
 ## Updates
 
+Renar looks for a new version two seconds after every start, and every hour while it stays open.
+
 - **Android, downloaded from a forge:** a notice appears when a new version is out. It downloads the update, checks its
   signature and opens Android's installer. **Profile › App version** does the same whenever you want.
 - **Android, from Google Play:** updates come through Play. Google signs that copy with its own key, so changing between
   the two copies means uninstalling first.
-- **Windows:** **Profile › Updates** checks for new versions, but can't install them until releases carry the file it
-  needs, and says there is no build for your system yet. Until then, download the new zip, unpack it and delete the old
-  folder.
+- **Windows, with the installer:** the same notice. Renar closes, installs the new version and opens again. **Profile ›
+  Updates** checks whenever you want, and can turn the automatic checks off.
+- **Windows, the portable zip:** the notice leads to the releases' page. Download the new zip, unpack it and delete the
+  old folder.
 
 ## Troubleshooting
 

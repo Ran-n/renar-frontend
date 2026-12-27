@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.528088
-+ Revised: 	2026/12/26 00:30:49.462068
++ Revised: 	2026/12/27 04:56:20.706785
 */
 
 //! What the screens before the first one share: the frame, the language's button and the way to another server.
@@ -147,9 +147,10 @@ fn Language() -> Element {
     let mut open = use_signal(|| false);
     let lang = words.lang();
     rsx! {
-        button { class: "text language", r#type: "button", onclick: move |_| open.set(true),
+        button {
+            class: "icon-button language", r#type: "button", aria_haspopup: "dialog",
+            aria_label: "{words.tr(\"Language\")}: {lang.native_name()}", onclick: move |_| open.set(true),
             Flag { lang }
-            {lang.native_name()}
         }
         if open() {
             PickLanguage {

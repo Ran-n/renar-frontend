@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.779197
-+ Revised: 	2026/12/26 00:30:49.742180
++ Revised: 	2026/12/27 04:56:20.796615
 */
 
 //! The app's language, which is also the account's.
@@ -44,7 +44,7 @@ pub fn LanguageTile() -> Element {
     let lang = words.lang();
     let mut open = use_signal(|| false);
     rsx! {
-        Tile { lead: Symbol::Translate, title: words.tr("Language"), about: lang.native_name(), chevron: false,
+        Tile { lead: Symbol::Translate, title: words.tr("Language"), about: lang.native_name(),
             onclick: move |()| open.set(true),
             Flag { lang }
         }

@@ -12,6 +12,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Renar looks for a new version two seconds after every start and every hour while it is open, and again 15 minutes after a check that failed. On Windows it waited a minute and then a day; on Android it only looked at the start
+- Before signing in, the language is a flag alone in the corner, and its row in Profile has an arrow. The flags are sharp drawings with an edge, instead of small pictures
+
+### Fixed
+- The user guide says how a Windows copy updates, which it can do since 0.31.0
+
 ## [0.31.1] - 2026-12-27
 
 ### Fixed

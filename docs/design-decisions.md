@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/26 23:49:29.531187
++ Revised: 	2026/12/27 05:02:08.332130
 -->
 
 # Design decisions
@@ -1713,8 +1713,8 @@ that never reached the desktop read as a bug.
 Decided by the owner on 2026-12-23: Renar's desktop app is an exception to the owner's app-wide hidden-mode standard
 (tray icon, hide button, close to tray, start at logon, `--minimized`, single instance).
 
-**Why:** the standard is for apps that work in the background. All Renar does while nobody looks is ask once a day
-whether there is an update (`update/schedule.py`), which the next start does as well. A tray icon and a start at logon
+**Why:** the standard is for apps that work in the background. All Renar does while nobody looks is ask once an hour
+whether there is an update, which the next start does as well. A tray icon and a start at logon
 would take the user's space for nothing. New background work (reminders of new episodes, say) reopens this.
 
 ### A bypassed account's email verification is offered, never enforced

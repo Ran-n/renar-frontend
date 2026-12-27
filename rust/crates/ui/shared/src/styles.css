@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.855943
-+ Revised: 	2026/12/26 19:40:37.941020
++ Revised: 	2026/12/27 04:56:21.032171
 */
 
 /* The colours are the theme's (theme.rs), under Material's names for them.
@@ -54,9 +54,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
 .signed-out h1 { font-size: 32px; line-height: 1.2; margin: 14px 0 12px; text-align: center; }
 .signed-out h2 { font-size: 24px; line-height: 1.2; margin: 0 0 8px; }
 .signed-out p { margin: 0 0 20px; }
-.signed-out .language { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; }
+.signed-out .language { position: absolute; top: 8px; right: 8px; }
+.signed-out .language .flag { margin: 0; }
 .sent-to { text-align: center; margin: 12px 0 0 !important; }
-.flag { width: 27px; height: 18px; object-fit: cover; border-radius: 3px; margin-right: 8px; }
+/* the line gives a white flag an edge on a light page */
+.flag { width: 27px; height: 18px; border-radius: 3px; border: 1px solid var(--outline-variant); margin-right: 8px; }
 .field { width: 100%; height: 48px; margin-top: 14px; position: relative; display: flex; align-items: center;
   border: 1px solid var(--outline); border-radius: 4px; }
 .field:focus-within { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }

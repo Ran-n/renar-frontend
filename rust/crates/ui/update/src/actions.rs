@@ -1,32 +1,62 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.805519
-+ Revised: 	2026/12/25 14:19:28.805519
++ Revised: 	2026/12/27 04:56:21.102991
 */
 
 //! What starts a check and what an Update press does. Each wait runs beside the screens, and goes on when the
 //! screen that asked is left.
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use dioxus::prelude::*;
 use renar_platform_api::Api;
 use renar_platform_settings::Settings;
 use renar_platform_update::install::can_install;
-use renar_platform_update::{Handed, Outcome, State, Updater};
+use renar_platform_update::{Handed, Notice, Outcome, State, Updater};
 use renar_ui_shared::{Toasts, Words, outlive};
 
 use crate::state::{ANNOUNCED, AUTOMATIC, Runs, SKIPPED, Updates};
 use crate::wording::{clock, failure_text, handed_text, setup_failed_text};
 
-/// A computer's first check waits this long, so it doesn't compete with the start.
-const FIRST_CHECK: Duration = Duration::from_mins(1);
-const AFTER_AN_ANSWER: Duration = Duration::from_hours(24);
-const AFTER_A_FAILURE: Duration = Duration::from_hours(1);
+/// Every start checks, however recent the last check was: this long after it, so the window comes first.
+const FIRST_CHECK: Duration = Duration::from_secs(2);
+const AFTER_AN_ANSWER: Duration = Duration::from_hours(1);
+/// Also when a release has no file for this system yet: it may still be going up.
+const AFTER_A_FAILURE: Duration = Duration::from_mins(15);
+/// How often the clock is looked at while waiting: a phone that slept checks this soon after it wakes.
+const LOOK: Duration = Duration::from_secs(15);
+
+/// How long to wait after a check that left `notice`.
+fn wait_after(notice: Option<Notice>) -> Duration {
+    match notice {
+        Some(Notice::CheckFailed | Notice::NoBuild) => AFTER_A_FAILURE,
+        _ => AFTER_AN_ANSWER,
+    }
+}
+
+/// How much of `wait` is left since `asked`, by the clock on the wall: the one timers use stands still while a phone
+/// sleeps. A clock that was set back ends the wait.
+fn left(wait: Duration, asked: SystemTime, now: SystemTime) -> Duration {
+    now.duration_since(asked)
+        .map_or(Duration::ZERO, |gone| wait.saturating_sub(gone))
+}
+
+/// Waits `wait`, a time asleep included.
+async fn pass(wait: Duration) {
+    let asked = SystemTime::now();
+    loop {
+        let left = left(wait, asked, SystemTime::now());
+        if left.is_zero() {
+            return;
+        }
+        tokio::time::sleep(left.min(LOOK)).await;
+    }
+}
 
 impl Updates {
-    /// Finds this copy's updater and starts its checks: a phone asks at once, a computer a minute later and then
-    /// once a day. Call it once, from the app's own component, whoever is or isn't signed in.
+    /// Finds this copy's updater and starts its checks: two seconds after the start and then every hour, sooner after
+    /// a failure. Call it once, from the app's own component, whoever is or isn't signed in.
     pub fn start(mut self) {
         spawn(async move {
             self.build.set(renar_platform_update::installed_build());
@@ -38,7 +68,7 @@ impl Updates {
             spawn(self.follow(updater.clone()));
             if updater.is_phone() {
                 self.copy.set(Runs::Phone);
-                self.announce(&updater).await;
+                self.keep_announcing(&updater).await;
             } else {
                 self.copy.set(Runs::Computer);
                 let stopped = updater.stopped_setup().await;
@@ -62,9 +92,18 @@ impl Updates {
         }
     }
 
-    /// A phone's check at the start: older downloads go, and the banner shows unless this version's was closed.
+    /// A phone's checks, for as long as the app runs.
+    async fn keep_announcing(self, updater: &Updater) {
+        pass(FIRST_CHECK).await;
+        loop {
+            self.announce(updater).await;
+            pass(wait_after(updater.snapshot().notice)).await;
+        }
+    }
+
+    /// One check of a phone: older downloads go, and the banner shows unless this version's was closed.
     async fn announce(mut self, updater: &Updater) {
-        let offer = updater.check().await;
+        let offer = updater.check_now().await;
         updater.cleanup();
         let Some(offer) = offer else {
             return;
@@ -76,15 +115,15 @@ impl Updates {
     }
 
     /// A computer's checks, for as long as the app runs. While they are turned off nothing is asked, and the
-    /// setting is read again in an hour.
+    /// setting is read again a quarter of an hour later.
     async fn keep_checking(mut self, updater: &Updater) {
         let settings = consume_context::<Settings>();
         self.skipped.set(settings.get(SKIPPED));
         self.automatic.set(settings.get(AUTOMATIC).unwrap_or(true));
-        tokio::time::sleep(FIRST_CHECK).await;
+        pass(FIRST_CHECK).await;
         loop {
             let wait = self.check_for_the_wait(updater).await;
-            tokio::time::sleep(wait).await;
+            pass(wait).await;
         }
     }
 
@@ -95,11 +134,7 @@ impl Updates {
             return AFTER_A_FAILURE;
         }
         updater.check_now().await;
-        if updater.snapshot().notice == Some(renar_platform_update::Notice::CheckFailed) {
-            AFTER_A_FAILURE
-        } else {
-            AFTER_AN_ANSWER
-        }
+        wait_after(updater.snapshot().notice)
     }
 
     /// The version row came into view: a phone asks again, at most once in ten minutes.
@@ -202,5 +237,29 @@ fn tell_failure(outcome: Option<Outcome>) {
     let lang = consume_context::<Words>().lang();
     if let Some(text) = outcome.and_then(|outcome| failure_text(outcome, lang)) {
         consume_context::<Toasts>().complain(text);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failure_and_a_release_still_going_up_are_asked_again_sooner() {
+        assert_eq!(wait_after(None), Duration::from_hours(1));
+        assert_eq!(wait_after(Some(Notice::Unsigned)), Duration::from_hours(1));
+        for soon in [Notice::CheckFailed, Notice::NoBuild] {
+            assert_eq!(wait_after(Some(soon)), Duration::from_mins(15));
+        }
+    }
+
+    #[test]
+    fn a_time_asleep_counts_and_a_clock_set_back_doesnt_wait_forever() {
+        let asked = SystemTime::now();
+        let hour = Duration::from_hours(1);
+        assert_eq!(left(hour, asked, asked), hour);
+        assert_eq!(left(hour, asked, asked + hour / 4), hour * 3 / 4);
+        assert_eq!(left(hour, asked, asked + hour * 9), Duration::ZERO);
+        assert_eq!(left(hour, asked, asked - hour), Duration::ZERO);
     }
 }

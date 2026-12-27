@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:10.857861
-#+ Revised: 	2026/12/27 20:18:01.972139
+#+ Revised: 	2026/12/27 23:00:16.178457
 # ------------------------------------------------------------------------------
 
 [package]
@@ -31,7 +31,11 @@ tracing.workspace = true
 
 # the in-app update's administrator step, and the mark the installer knows a running copy by
 [target.'cfg(windows)'.dependencies]
+renar-model-i18n.workspace = true
 renar-platform-update.workspace = true
+# the box that says WebView2 is missing, and its page: both already come with dioxus-desktop and platform/files
+rfd = { version = "0.17.2", default-features = false }
+webbrowser = "1"
 # the log of a release, which has no terminal
 tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt"] }
 

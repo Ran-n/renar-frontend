@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:42:17.608059
-+ Revised: 	2026/12/25 14:19:33.392766
++ Revised: 	2026/12/27 23:00:16.477446
 */
 
 //! What the whole app stands on besides its server and settings: the pictures.
@@ -17,6 +17,10 @@ use crate::icon::WindowIcon;
 use dioxus::desktop::{use_asset_handler, wry::http::Response};
 #[cfg(feature = "mobile")]
 use dioxus::mobile::{use_asset_handler, wry::http::Response};
+
+/// The least time between two rounds of asking again for the pictures that didn't come.
+#[cfg(any(feature = "desktop", feature = "mobile"))]
+const PAUSE: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// The app, with its pictures served.
 #[component]
@@ -36,7 +40,7 @@ fn WindowIcon() -> Element {
     rsx! {}
 }
 
-/// Shows again the pictures at `paths`, which the page asked for before they were there.
+/// Has the page load the pictures at `paths` again, where it still shows them.
 #[cfg(any(feature = "desktop", feature = "mobile"))]
 fn show_again(paths: &[String]) {
     let paths = serde_json::to_string(paths).expect("texts are plain data");
@@ -45,6 +49,20 @@ fn show_again(paths: &[String]) {
          for (const picture of document.images)
              if (came.has(picture.dataset.path)) picture.src = picture.src;"
     ));
+}
+
+/// Has the page ask again for the pictures it couldn't have, each time the server may answer again. A server that keeps
+/// failing is asked at most once each [`PAUSE`].
+#[cfg(any(feature = "desktop", feature = "mobile"))]
+async fn ask_again(api: Api, pictures: Pictures) {
+    loop {
+        api.worth_asking_again().await;
+        let failed = pictures.take_failed();
+        if !failed.is_empty() {
+            show_again(&failed);
+        }
+        tokio::time::sleep(PAUSE).await;
+    }
 }
 
 /// The picture itself, or "not yet".
@@ -70,7 +88,11 @@ fn serve_pictures(api: Api) {
     use renar_platform_settings::cache_folder;
     use renar_ui_shared::PICTURES;
 
-    let pictures = use_hook(|| Pictures::new(api, cache_folder()));
+    let pictures = use_hook(|| {
+        let pictures = Pictures::new(api.clone(), cache_folder());
+        spawn(ask_again(api, pictures.clone()));
+        pictures
+    });
     let runtime = use_hook(tokio::runtime::Handle::current);
     let came = use_hook(|| {
         let (came, arrivals) = futures_channel::mpsc::unbounded::<String>();

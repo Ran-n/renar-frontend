@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.584433
-+ Revised: 	2026/12/27 20:18:02.210794
++ Revised: 	2026/12/27 23:00:17.873147
 */
 
 //! The store: a small JSON file, read once and written whole.
@@ -21,10 +21,19 @@ use crate::data_folder;
 use crate::flet::Old;
 
 const FILE: &str = "settings.json";
+/// A copy of a file whose text couldn't be understood, for its owner to recover by hand.
+const DAMAGED: &str = "settings.damaged.json";
 const RETRIES: u32 = 3;
 const PAUSE: Duration = Duration::from_millis(50);
 
 type Values = BTreeMap<String, Value>;
+
+#[derive(Default)]
+struct Kept {
+    values: Values,
+    /// The file doesn't have them all yet.
+    changed: bool,
+}
 
 /// What the app remembers on this device. Cheap to clone.
 #[derive(Clone, Default)]
@@ -32,7 +41,7 @@ pub struct Settings(Arc<Inner>);
 
 #[derive(Default)]
 struct Inner {
-    values: Mutex<Values>,
+    kept: Mutex<Kept>,
     /// Held while the file is written, so two changes never mix.
     file: Mutex<Option<PathBuf>>,
 }
@@ -59,10 +68,18 @@ impl Settings {
     }
 
     /// The settings kept in `folder`; without any, what the Flet app left as `old`, once: the file written here is
-    /// what says it was done. Its session goes first, so a start cut short takes both again and never only one.
+    /// what says it was done. Its session goes first, so a start cut short takes both again and never only one. When
+    /// either is there and the system doesn't give it, nothing is written or deleted: the next start tries again.
     pub(crate) fn taking_over(folder: &Path, old: &Old) -> Self {
         let file = folder.join(FILE);
-        let found = match read(&file) {
+        let found = read(&file).and_then(|own| match own {
+            Some(values) => Ok((values, false)),
+            None => Ok(match old.settings()? {
+                Some(values) => (values, true),
+                None => (Values::default(), old.has_session()),
+            }),
+        });
+        let (values, changed) = match found {
             Ok(found) => found,
             Err(error) => {
                 // writing now would replace what can perhaps be read the next time
@@ -70,18 +87,11 @@ impl Settings {
                 return Self::default();
             }
         };
-        let (values, taken_over) = match found {
-            Some(values) => (values, false),
-            None => old.settings().map_or_else(
-                || (Values::default(), old.has_session()),
-                |values| (values, true),
-            ),
-        };
         let settings = Self(Arc::new(Inner {
-            values: Mutex::new(values),
+            kept: Mutex::new(Kept { values, changed }),
             file: Mutex::new(Some(file)),
         }));
-        if taken_over {
+        if changed {
             old.hand_over_session();
             if settings.write().is_ok() {
                 old.remove_leftovers();
@@ -93,7 +103,7 @@ impl Settings {
     /// The value of `key`, or `None` when there is none or it isn't a `T`.
     #[must_use]
     pub fn get<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
-        let value = self.values().get(key)?.clone();
+        let value = self.kept().values.get(key)?.clone();
         serde_json::from_value(value)
             .inspect_err(|error| tracing::warn!(%error, key, "a saved setting can't be read"))
             .ok()
@@ -105,60 +115,105 @@ impl Settings {
     /// When `value` can't be written as JSON (a map without text keys).
     pub fn set(&self, key: &str, value: &impl Serialize) {
         let value = serde_json::to_value(value).expect("a setting is plain data");
-        let before = self.values().insert(key.to_owned(), value.clone());
+        let mut kept = self.kept();
+        let before = kept.values.insert(key.to_owned(), value.clone());
         if before.as_ref() != Some(&value) {
-            self.write_soon();
+            self.write_soon(kept);
         }
     }
 
     /// Forgets `key`.
     pub fn remove(&self, key: &str) {
-        if self.values().remove(key).is_some() {
-            self.write_soon();
+        let mut kept = self.kept();
+        if kept.values.remove(key).is_some() {
+            self.write_soon(kept);
         }
     }
 
-    fn values(&self) -> MutexGuard<'_, Values> {
-        self.0.values.lock().unwrap_or_else(PoisonError::into_inner)
+    /// Has every change in the file before it returns, unless that fails (logged). Call it before the app ends: what is
+    /// written in the background ends with it.
+    pub fn flush(&self) {
+        drop(self.write());
     }
 
-    fn write_soon(&self) {
+    fn kept(&self) -> MutexGuard<'_, Kept> {
+        self.0.kept.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn write_soon(&self, mut kept: MutexGuard<'_, Kept>) {
+        kept.changed = true;
+        drop(kept);
         let settings = self.clone();
         std::thread::spawn(move || settings.write());
     }
 
-    /// Writes the values as they are now, so the last writer leaves the newest ones whatever the order.
+    /// Writes the values as they are now, unless the file has them: the last writer leaves the newest ones whatever the
+    /// order. One already writing is waited for.
     fn write(&self) -> io::Result<()> {
         let file = self.0.file.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(file) = file.as_ref() else {
             return Ok(());
         };
-        let text = serde_json::to_vec_pretty(&*self.values())?;
-        replace(file, &text)
-            .inspect_err(|error| tracing::error!(%error, "the settings couldn't be saved"))
+        let text = {
+            let mut kept = self.kept();
+            if !kept.changed {
+                return Ok(());
+            }
+            kept.changed = false;
+            serde_json::to_vec_pretty(&kept.values)?
+        };
+        replace(file, &text).inspect_err(|error| {
+            self.kept().changed = true;
+            tracing::error!(%error, "the settings couldn't be saved");
+        })
     }
 }
 
-/// The values in `file`, or `None` when there is no file. One whose text is damaged counts as empty.
+/// The values in `file`, or `None` when there is no file. One whose text is damaged counts as empty, once a copy of it is
+/// kept.
 ///
 /// # Errors
-/// When the file is there and the system doesn't give it, after a few tries: an antivirus may hold it for a moment.
+/// When the file is there and the system doesn't give it, or a damaged one can't be copied.
 fn read(file: &Path) -> io::Result<Option<Values>> {
+    let Some(text) = contents(file)? else {
+        return Ok(None);
+    };
+    let values = match serde_json::from_slice(&text) {
+        Ok(values) => values,
+        Err(error) => {
+            tracing::error!(%error, "the settings are damaged; starting without them");
+            keep_damaged(file)?;
+            Values::default()
+        }
+    };
+    Ok(Some(values))
+}
+
+/// Copies `file` beside itself. A copy that is there already stays: the first one had what the reader chose, a later one
+/// only what came after it was lost.
+fn keep_damaged(file: &Path) -> io::Result<()> {
+    let copy = file.with_file_name(DAMAGED);
+    if !copy.try_exists()? {
+        fs::copy(file, copy)?;
+    }
+    Ok(())
+}
+
+/// What `file` holds, or `None` when there is none.
+///
+/// # Errors
+/// When it is there and the system doesn't give it, after a few tries: an antivirus may hold it for a moment.
+pub(crate) fn contents(file: &Path) -> io::Result<Option<Vec<u8>>> {
     let mut tries = 0;
-    let text = loop {
+    loop {
         match fs::read(file) {
-            Ok(text) => break text,
+            Ok(text) => return Ok(Some(text)),
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) if tries == RETRIES => return Err(error),
             Err(_) => tries += 1,
         }
         std::thread::sleep(PAUSE);
-    };
-    let values = serde_json::from_slice(&text).unwrap_or_else(|error| {
-        tracing::error!(%error, "the settings are damaged; starting without them");
-        Values::default()
-    });
-    Ok(Some(values))
+    }
 }
 
 /// Puts `text` in `file` in one step: a phone that dies half way keeps the old file.
@@ -175,7 +230,7 @@ fn replace(file: &Path, text: &[u8]) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{FILE, Settings};
+    use super::{DAMAGED, FILE, Settings};
 
     #[test]
     fn what_is_set_is_there_after_a_restart() {
@@ -192,13 +247,48 @@ mod tests {
     }
 
     #[test]
-    fn a_damaged_file_starts_empty_and_is_replaced() {
+    fn a_damaged_file_starts_empty_and_is_replaced_and_its_first_copy_stays() {
         let folder = tempfile::tempdir().expect("a folder");
         std::fs::write(folder.path().join(FILE), "{\"half").expect("written");
         let settings = Settings::at(folder.path());
         assert_eq!(settings.get::<String>("renar.theme"), None);
         settings.set("renar.theme", &"nord");
         settings.write().expect("written");
+        assert_eq!(
+            Settings::at(folder.path()).get("renar.theme"),
+            Some("nord".to_owned())
+        );
+        let copy = || std::fs::read_to_string(folder.path().join(DAMAGED)).expect("a copy");
+        assert_eq!(copy(), "{\"half");
+        std::fs::write(folder.path().join(FILE), "again").expect("written");
+        drop(Settings::at(folder.path()));
+        assert_eq!(copy(), "{\"half");
+    }
+
+    #[test]
+    fn a_flush_leaves_every_change_in_the_file_and_makes_none_without_any() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let settings = Settings::at(folder.path());
+        settings.flush();
+        assert!(!folder.path().join(FILE).exists());
+        for number in 0..20 {
+            settings.set("number", &number);
+            settings.flush();
+            let text = std::fs::read_to_string(folder.path().join(FILE)).expect("written");
+            assert!(text.contains(&format!("\"number\": {number}")), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_change_that_could_not_be_saved_is_saved_by_the_next_try() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let settings = Settings::at(folder.path());
+        let in_the_way = folder.path().join("settings.new");
+        std::fs::create_dir(&in_the_way).expect("a folder where the file is written first");
+        settings.set("renar.theme", &"nord");
+        assert!(settings.write().is_err());
+        std::fs::remove_dir(&in_the_way).expect("gone");
+        settings.flush();
         assert_eq!(
             Settings::at(folder.path()).get("renar.theme"),
             Some("nord".to_owned())

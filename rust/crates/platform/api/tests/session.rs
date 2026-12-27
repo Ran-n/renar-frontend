@@ -1,12 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.265955
-+ Revised: 	2026/12/27 18:24:21.251465
++ Revised: 	2026/12/27 23:00:17.424117
 */
 
 //! Whose answer it is: retries, sessions that end or change under a request, and the server's news.
 
-use std::time::Duration;
+use std::io::Read;
+use std::net::TcpListener;
+use std::time::{Duration, Instant};
 
 use renar_model_api::PasswordChange;
 use renar_platform_api::{Api, ApiError, Credentials, Event};
@@ -155,10 +157,14 @@ async fn the_news_is_heard_until_the_server_refuses_the_session() {
         .await;
     let api = Api::at(&server.uri(), Some("token"));
     let mut all = Vec::new();
+    let started = Instant::now();
     let listening = api.listen(|event| all.push(event));
     tokio::time::timeout(Duration::from_secs(10), listening)
         .await
         .expect("it stops when the session is refused");
+    // half of two seconds, then half of four: a line that closes at once doesn't start the waits over
+    assert!(started.elapsed() >= Duration::from_secs(3));
+    api.worth_asking_again().await;
     let once = [Event::Library, Event::Badge];
     let again = [Event::Reconnected, Event::Library, Event::Badge];
     assert_eq!(all, [&once[..], &again].concat());
@@ -202,4 +208,58 @@ async fn a_reader_who_comes_back_does_not_wait_for_the_next_try() {
 async fn a_reader_who_comes_back_is_answered_when_no_line_opens() {
     let heard = heard_on_coming_back([503, 503, 401]).await;
     assert_eq!(heard, [Event::Unheard]);
+}
+
+/// How often a server that drops every line at once is asked by `ask`.
+async fn asked_when_dropped<T>(ask: impl AsyncFnOnce(Api) -> Result<T, ApiError>) -> usize {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let address = listener.local_addr().expect("its address");
+    let (asked, asks) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for line in listener.incoming() {
+            let read = line.and_then(|mut line| line.read(&mut [0; 1024]));
+            if asked.send(read.is_ok()).is_err() {
+                return;
+            }
+        }
+    });
+    let answer = ask(Api::at(&format!("http://{address}"), Some("token"))).await;
+    assert!(matches!(answer, Err(ApiError::Unreachable)));
+    asks.try_iter().count()
+}
+
+#[tokio::test]
+async fn a_read_is_tried_three_times_and_a_file_once() {
+    let read = asked_when_dropped(async |api| api.unread().await).await;
+    let file = asked_when_dropped(async |api| api.download_export().await).await;
+    assert_eq!((read, file), (3, 1));
+}
+
+#[tokio::test]
+async fn a_return_makes_what_failed_worth_asking_for_again() {
+    let api = Api::at("http://127.0.0.1:1", None);
+    let soon = || tokio::time::timeout(Duration::from_millis(50), api.worth_asking_again());
+    assert!(soon().await.is_err());
+    api.note_return();
+    assert!(soon().await.is_ok());
+    assert!(soon().await.is_err(), "one return is one time");
+}
+
+#[tokio::test]
+async fn closing_waits_for_a_write_but_not_forever() {
+    let server = MockServer::start().await;
+    Mock::given(method("DELETE"))
+        .respond_with(ResponseTemplate::new(204).set_delay(Duration::from_millis(400)))
+        .mount(&server)
+        .await;
+    let api = Api::at(&server.uri(), Some("token"));
+    let closing = async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        api.finish_writes(Duration::from_millis(100)).await;
+        let given_up = api.writes_under_way();
+        api.finish_writes(Duration::from_secs(10)).await;
+        (given_up, api.writes_under_way())
+    };
+    let (removed, left) = futures_util::future::join(api.remove_entry(7), closing).await;
+    assert_eq!((removed, left), (Ok(()), (1, 0)));
 }

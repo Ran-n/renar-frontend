@@ -2,12 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:45:50.217789
-Revised: 2026/12/26 19:59:18.148185
+Revised: 2026/12/27 23:00:19.874321
 
 The Windows installer's rules that need no build: one name for the target everywhere, and what renar.iss is given.
 """
 
+import os
 import re
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -126,6 +129,47 @@ def test_every_message_is_in_every_language_of_the_installer() -> None:
     for message in re.findall(r"CustomMessage\('(\w+)'\)", CODE):
         for language in languages:
             assert f"\n{language}.{message}=" in SCRIPT, f"{language}.{message}"
+
+
+def test_the_script_compiles(tmp_path: Path) -> None:
+    try:
+        iscc = build_installer.find_iscc()
+    except SystemExit:
+        pytest.skip("Inno Setup is not installed")
+    staged = stage(tmp_path / "app")
+    build_installer.license_for_inno(staged)
+    command = build_installer.compile_command(iscc, build_installer.defines("0.31.0", staged, tmp_path))
+    subprocess.run(command, check=True, capture_output=True)
+    assert (tmp_path / f"{build_installer.setup_base('0.31.0')}.exe").is_file()
+
+
+def test_the_folder_of_a_copy_for_all_users_is_closed_before_any_file_is_copied() -> None:
+    assert "if (CurStep = ssInstall) and IsAdminInstallMode then\n    KeepToAdministrators(" in CODE
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows' own rights")
+def test_the_rights_setup_gives_leave_others_reading_and_nothing_more(tmp_path: Path) -> None:
+    folder = tmp_path / "Renar"
+    (folder / "assets").mkdir(parents=True)
+    old = folder / "assets" / "old.txt"
+    old.write_text("made-up", encoding="utf-8")
+    icacls = Path(os.environ["SYSTEMROOT"]) / "System32" / "icacls.exe"
+
+    def rights(path: Path, *change: str) -> str:
+        done = subprocess.run([icacls, path, *change], check=True, capture_output=True, text=True, errors="replace")
+        return done.stdout
+
+    rights(folder, "/grant", "*S-1-1-0:(OI)(CI)M")  # everybody writes, as on the root of a second drive
+    assert "(M)" in rights(old)
+    (last,) = re.findall(r"'(/inheritance:r [^']+)'", CODE)
+    try:
+        rights(folder, "/reset")
+        rights(folder, *last.split())
+        for path in (folder, old):
+            given = re.findall(r":((?:\(\w+\))+)", rights(path))
+            assert sorted(entry.rsplit("(", 1)[1] for entry in given) == ["F)", "F)", "RX)"], path
+    finally:
+        rights(folder, "/reset")  # the owner may still give them back, so the test can delete its folder
 
 
 def test_setup_knows_the_galician_file_by_windows_own_number_for_it() -> None:

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.805519
-+ Revised: 	2026/12/27 04:56:21.102991
++ Revised: 	2026/12/27 23:00:18.927302
 */
 
 //! What starts a check and what an Update press does. Each wait runs beside the screens, and goes on when the
@@ -16,7 +16,7 @@ use renar_platform_update::install::can_install;
 use renar_platform_update::{Handed, Notice, Outcome, State, Updater};
 use renar_ui_shared::{Toasts, Words, outlive};
 
-use crate::state::{ANNOUNCED, AUTOMATIC, Runs, SKIPPED, Updates};
+use crate::state::{ANNOUNCED, AUTOMATIC, Closed, Runs, SKIPPED, Updates};
 use crate::wording::{clock, failure_text, handed_text, setup_failed_text};
 
 /// Every start checks, however recent the last check was: this long after it, so the window comes first.
@@ -26,6 +26,9 @@ const AFTER_AN_ANSWER: Duration = Duration::from_hours(1);
 const AFTER_A_FAILURE: Duration = Duration::from_mins(15);
 /// How often the clock is looked at while waiting: a phone that slept checks this soon after it wakes.
 const LOOK: Duration = Duration::from_secs(15);
+/// How long the app that closes to be updated waits for what is being saved. The setup waits for the app a minute
+/// (`QUIT_WAIT` in crates/platform/update/src/install/windows/setup.rs).
+const LAST_WRITES: Duration = Duration::from_secs(30);
 
 /// How long to wait after a check that left `notice`.
 fn wait_after(notice: Option<Notice>) -> Duration {
@@ -101,15 +104,21 @@ impl Updates {
         }
     }
 
-    /// One check of a phone: older downloads go, and the banner shows unless this version's was closed.
+    /// One check of a phone: older downloads go, and the banner shows unless this version's was closed. Signed out, only
+    /// a banner closed in this run counts: without the profile there is no other way to update.
     async fn announce(mut self, updater: &Updater) {
         let offer = updater.check_now().await;
         updater.cleanup();
         let Some(offer) = offer else {
             return;
         };
-        let closed: Option<String> = consume_context::<Settings>().get(ANNOUNCED);
-        if closed.as_deref() != Some(offer.version.as_str()) {
+        let signed_in = consume_context::<Api>().has_session();
+        let kept = signed_in.then(|| consume_context::<Settings>().get(ANNOUNCED));
+        let closed = Closed {
+            now: self.closed.peek().clone(),
+            kept: kept.flatten(),
+        };
+        if !closed.has(&offer.version) {
             self.announced.set(true);
         }
     }
@@ -191,18 +200,16 @@ impl Updates {
             if !downloaded(&updater).await || !(was_ready || updater.is_phone()) {
                 return;
             }
-            let handed = updater.install().await;
-            self.tell_handed(&handed);
+            match updater.install().await {
+                Handed::Closing => leave().await,
+                handed => self.tell_handed(&handed),
+            }
         }));
     }
 
     fn tell_handed(self, handed: &Handed) {
         let lang = consume_context::<Words>().lang();
         let toasts = consume_context::<Toasts>();
-        if *handed == Handed::Closing {
-            // the setup waits for this copy to end, and opens the app again when it is done
-            std::process::exit(0);
-        }
         if *self.copy.peek() == Runs::Computer && matches!(handed, Handed::Error(_)) {
             toasts.complain(setup_failed_text(lang));
             return;
@@ -220,6 +227,14 @@ impl Updates {
             updater.cancel();
         }
     }
+}
+
+/// Ends the app once what is being saved is: the setup waits for that, and opens the app again when it is done.
+async fn leave() {
+    let (api, settings) = (consume_context::<Api>(), consume_context::<Settings>());
+    api.finish_writes(LAST_WRITES).await;
+    settings.flush();
+    std::process::exit(0);
 }
 
 /// Whether a verified download is there to install: one already is, or it was fetched now. A failed fetch is

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.946161
-+ Revised: 	2026/12/27 20:18:02.550624
++ Revised: 	2026/12/27 23:00:18.674153
 */
 
 //! The mark of a running copy: named mutexes the installer looks for (`MarkName` in packaging/windows/update.iss). An
@@ -58,7 +58,7 @@ fn mark_name(home: &Path) -> String {
     unsafe_code,
     reason = "a named mutex open to every session: the standard library has none"
 )]
-fn create(name: &str) -> io::Result<()> {
+pub(super) fn create(name: &str) -> io::Result<()> {
     let (name, rights) = (wide(name), wide(EVERYBODY_SEES));
     let mut descriptor = std::ptr::null_mut();
     // SAFETY: the text ends in a zero; the block the call allocates is freed below

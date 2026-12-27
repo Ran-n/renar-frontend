@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:29.018483
-+ Revised: 	2026/12/25 14:19:29.018483
++ Revised: 	2026/12/27 23:00:19.193035
 */
 
 //! The update as the screens share it: the updater's state copied into signals, and what the reader chose.
 
 use dioxus::prelude::*;
+use renar_platform_api::Api;
 use renar_platform_settings::Settings;
 use renar_platform_update::{Snapshot, State, Updater};
 
@@ -29,6 +30,25 @@ pub enum Runs {
     Computer,
 }
 
+/// The versions whose banner a phone's reader closed.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Closed {
+    /// In this run.
+    pub now: Option<String>,
+    /// For good.
+    pub kept: Option<String>,
+}
+
+impl Closed {
+    /// Whether the banner of `version` was closed.
+    #[must_use]
+    pub fn has(&self, version: &str) -> bool {
+        [&self.now, &self.kept]
+            .into_iter()
+            .any(|closed| closed.as_deref() == Some(version))
+    }
+}
+
 /// What decides whether the banner shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Shown<'a> {
@@ -40,7 +60,7 @@ pub struct Shown<'a> {
     pub version: Option<&'a str>,
     /// A phone: the check at the start found a version whose banner wasn't closed yet.
     pub announced: bool,
-    /// A computer: the version whose banner was closed in this run.
+    /// The version whose banner was closed in this run.
     pub closed: Option<&'a str>,
     /// A computer: the version the reader skips.
     pub skipped: Option<&'a str>,
@@ -147,8 +167,8 @@ impl Updates {
         self.stopped.set(None);
     }
 
-    /// The banner's ✕. A phone remembers the version, so its banner comes back only for a newer one; a computer
-    /// hides it until the app next starts.
+    /// The banner's ✕. A signed-in phone remembers the version, so its banner comes back only for a newer one. A
+    /// computer, and a phone that is signed out and has no other way to update, hide it until the app next starts.
     pub fn close(mut self) {
         let Some(version) = self
             .snapshot
@@ -159,12 +179,11 @@ impl Updates {
         else {
             return;
         };
-        if *self.copy.peek() == Runs::Phone {
-            self.announced.set(false);
+        self.announced.set(false);
+        if *self.copy.peek() == Runs::Phone && consume_context::<Api>().has_session() {
             consume_context::<Settings>().set(ANNOUNCED, &version);
-        } else {
-            self.closed.set(Some(version));
         }
+        self.closed.set(Some(version));
     }
 
     /// Skips the offered version: no banner for it until [`Self::stop_skipping`].

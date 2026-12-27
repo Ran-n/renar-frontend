@@ -1,7 +1,7 @@
 ; ------------------------------------------------------------------------------
 ;+ Authors: 	Ran# <ran.hash@proton.me>
 ;+ Created: 	2026/12/25 13:45:14.654310
-;+ Revised: 	2026/12/26 00:30:50.086259
+;+ Revised: 	2026/12/27 23:00:19.998650
 ; ------------------------------------------------------------------------------
 
 ; Renar's Windows installer (Inno Setup 6), built by packaging/windows/build_installer.py, which passes every define
@@ -86,6 +86,8 @@ Type: files; Name: "{app}\renar-update-setup*"
 Type: files; Name: "{app}\renar-setup.pid"
 Type: files; Name: "{app}\renar-update.reason"
 Type: filesandordirs; Name: "{app}\renar-update-temp"
+; Setup may have made the folder before its own list of what to undo began (KeepToAdministrators in update.iss)
+Type: dirifempty; Name: "{app}"
 
 [CustomMessages]
 english.StillRunning=Renar is running, here or in another person's session. Close it, then click OK to go on, or Cancel to stop.
@@ -98,6 +100,11 @@ galician.Elsewhere=Renar está aberto na sesión doutra persoa neste computador.
 spanish.Elsewhere=Renar está abierto en la sesión de otra persona en este ordenador. Ciérralo allí y vuelve a intentarlo.
 portuguese.Elsewhere=O Renar está aberto na sessão de outra pessoa neste computador. Feche-o lá e tente novamente.
 brazilian.Elsewhere=O Renar está aberto na sessão de outra pessoa neste computador. Feche-o nela e tente novamente.
+english.NoWebView=Renar needs Microsoft Edge WebView2, which this computer doesn't seem to have. Renar can be installed now, but it won't open without it.%n%nOpen Microsoft's download page?
+galician.NoWebView=Renar precisa Microsoft Edge WebView2, e parece que este computador non o ten. Podes instalar Renar agora, pero sen el non se abrirá.%n%nQueres abrir a páxina de descarga de Microsoft?
+spanish.NoWebView=Renar necesita Microsoft Edge WebView2 y parece que este ordenador no lo tiene. Puedes instalar Renar ahora, pero sin él no se abrirá.%n%n¿Quieres abrir la página de descarga de Microsoft?
+portuguese.NoWebView=O Renar precisa do Microsoft Edge WebView2 e este computador parece não o ter. Pode instalar o Renar agora, mas sem ele não abrirá.%n%nQuer abrir a página de transferência da Microsoft?
+brazilian.NoWebView=O Renar precisa do Microsoft Edge WebView2, e este computador parece não tê-lo. Você pode instalar o Renar agora, mas sem ele o programa não abrirá.%n%nDeseja abrir a página de download da Microsoft?
 
 ; its [Code] section
 #include "update.iss"

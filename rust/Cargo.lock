@@ -4331,6 +4331,7 @@ dependencies = [
  "dioxus",
  "futures-channel",
  "futures-util",
+ "renar-model-i18n",
  "renar-platform-api",
  "renar-platform-pictures",
  "renar-platform-settings",
@@ -4339,12 +4340,14 @@ dependencies = [
  "renar-ui-auth",
  "renar-ui-shared",
  "renar-ui-workspace",
+ "rfd",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "webbrowser",
 ]
 
 [[package]]

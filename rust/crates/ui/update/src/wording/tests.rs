@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:29.188076
-+ Revised: 	2026/12/25 14:19:29.188076
++ Revised: 	2026/12/27 23:00:19.624368
 */
 
 //! What the version row and the banner say.
@@ -207,10 +207,7 @@ fn a_computers_status_line_follows_the_download_and_a_missing_build() {
         "Ready to install"
     );
     let closing = status(&snapshot(State::Installing, Some("0.31.0")), checked);
-    assert_eq!(
-        closing,
-        "Renar 0.31.0 is installed. It starts when you close Renar."
-    );
+    assert_eq!(closing, "Saving and updating…");
     let unbuilt = Snapshot {
         notice: Some(Notice::NoBuild),
         newest: Some("0.31.0".into()),

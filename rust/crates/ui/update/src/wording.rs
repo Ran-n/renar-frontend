@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:29.146281
-+ Revised: 	2026/12/25 14:19:29.146281
++ Revised: 	2026/12/27 23:00:19.548386
 */
 
 //! The updater's words: the version row, the banner's line, and what each failure is called.
@@ -232,9 +232,7 @@ pub fn status_text(snapshot: &Snapshot, desk: Desk, lang: Lang) -> String {
     let version = snapshot.offer.as_ref().map(|offer| offer.version.as_str());
     let version = version.or(snapshot.newest.as_deref()).unwrap_or_default();
     let line = match snapshot.state {
-        State::Installing => {
-            lang.tr("Renar {version} is installed. It starts when you close Renar.")
-        }
+        State::Installing => return lang.tr("Saving and updating…").to_owned(),
         State::Downloading => return downloading_text(snapshot.percent, lang),
         State::Ready => lang.tr("Ready to install"),
         State::Available if desk.skipped == Some(version) => lang.tr("Renar {version} is skipped."),

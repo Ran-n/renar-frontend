@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.018923
-+ Revised: 	2026/12/25 14:19:27.018923
++ Revised: 	2026/12/27 23:00:18.136629
 */
 
 //! The updater's state through a check, a download and what is kept on disk.
@@ -180,4 +180,23 @@ async fn old_downloads_go_only_after_a_check_was_answered() {
         "the offered release's unfinished download is kept"
     );
     assert!(note.exists(), "the next start reads it");
+}
+
+#[tokio::test]
+async fn nothing_is_changed_or_deleted_under_a_file_being_handed_over() {
+    let folder = scratch();
+    let (offer, key) = offer_of(FILE);
+    let updater = updater(folder.path(), vec![key]);
+    updater.record(found(&offer)).await;
+    updater.download_from(&Sends(FILE), QUICK).await;
+    assert!(updater.begin_handing());
+    assert!(!updater.begin_handing(), "one at a time");
+    // meanwhile the release was taken back
+    assert_eq!(
+        updater.record(Checked::default()).await,
+        Some(offer.clone())
+    );
+    updater.cleanup();
+    assert!(updater.file_of(&offer).exists());
+    assert_eq!(updater.snapshot().state, State::Ready);
 }

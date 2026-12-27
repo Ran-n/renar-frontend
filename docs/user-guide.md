@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/27 16:14:50.364722
++ Revised: 	2026/12/27 23:00:16.111273
 -->
 
 # User guide
@@ -152,6 +152,9 @@ Renar looks for a new version two seconds after every start, and every hour whil
 - **Windows, the portable zip:** the notice leads to the releases' page. Download the new zip, unpack it and delete the
   old folder.
 
+Closing the notice hides it until the next start. On Android, when you're signed in, it stays away until a newer version
+is out; **Profile** still has the update.
+
 ## Troubleshooting
 
 | What you see | What to do |
@@ -162,6 +165,7 @@ Renar looks for a new version two seconds after every start, and every hour whil
 | Google Play Protect stops the install or an update | Open **More details**, then **Install anyway** |
 | "App not installed" on Android | You have the other copy (Play's or the downloaded one): uninstall it first, then sign in again |
 | Windows says it "protected your PC" | **More info › Run anyway**: Renar is not code-signed for Windows |
+| "Renar draws its screens with Microsoft Edge WebView2, which this computer doesn't have" | Press **OK**, install it from Microsoft's page, then open Renar again |
 | In the browser, pictures stay blank | Turn on hardware acceleration in the browser's settings and restart it. On your own server, also add the web address to its `CORS_ORIGINS` |
 | The camera won't scan a book | Allow the camera for Renar in Android's settings, or tap **Type the ISBN** |
 | An import couldn't match some titles | Add those from **Explore**; importing the same file again is safe |

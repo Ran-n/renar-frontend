@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.405356
-+ Revised: 	2026/12/27 16:14:50.736667
++ Revised: 	2026/12/27 23:00:16.667687
 */
 
 //! Esperanto. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -1319,6 +1319,10 @@ pub static EO: &[(&str, &str)] = &[
     ("Rename list", "Alinomi liston"),
     ("Renar average", "Mezumo de Renar"),
     (
+        "Renar draws its screens with Microsoft Edge WebView2, which this computer doesn't have. Press OK to open Microsoft's download page, install it, then open Renar again.",
+        "Renar montras siajn ekranojn per Microsoft Edge WebView2, kiun ĉi tiu komputilo ne havas. Premu OK por malfermi la elŝutpaĝon de Microsoft, instalu ĝin kaj malfermu Renar denove.",
+    ),
+    (
         "Renar isn't an attested historical word. It's built to sound like one — inspired by the phonology of ancient Gallaecian and Proto-Celtic, the same way many enduring names are: a coherent invented history, not a claim to authenticity.",
         "Renar ne estas atestita historia vorto. Ĝi estas konstruita por soni kiel unu — inspirita de la fonologio de antikva Galekia kaj proto-kelta, samkiel multaj daŭraj nomoj: kohera elpensita historio, ne aserto pri aŭtenteco.",
     ),
@@ -1414,6 +1418,7 @@ pub static EO: &[(&str, &str)] = &[
         "Saved, but could not refresh the live theme",
         "Konservita, sed ne eblis aktualigi la vivan etoson",
     ),
+    ("Saving and updating…", "Konservado kaj ĝisdatigo…"),
     ("Scan a book's barcode", "Skanu la strekkodon de libro"),
     ("Scan barcode", "Skani strekkodon"),
     (

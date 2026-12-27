@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.580311
-+ Revised: 	2026/12/27 16:14:51.123661
++ Revised: 	2026/12/27 23:00:16.902088
 */
 
 //! Galician. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -1376,6 +1376,10 @@ pub static GL: &[(&str, &str)] = &[
     ("Rename list", "Renomear lista"),
     ("Renar average", "Media de Renar"),
     (
+        "Renar draws its screens with Microsoft Edge WebView2, which this computer doesn't have. Press OK to open Microsoft's download page, install it, then open Renar again.",
+        "Renar debuxa as súas pantallas con Microsoft Edge WebView2, que este computador non ten. Preme Aceptar para abrir a páxina de descarga de Microsoft, instálao e volve abrir Renar.",
+    ),
+    (
         "Renar isn't an attested historical word. It's built to sound like one — inspired by the phonology of ancient Gallaecian and Proto-Celtic, the same way many enduring names are: a coherent invented history, not a claim to authenticity.",
         "Renar non é unha palabra historicamente atestada. Está construída para soar coma tal — inspirada na fonoloxía do galaico antigo e do protocelta, do mesmo xeito que moitos nomes perdurables: unha historia inventada coherente, non unha reivindicación de autenticidade.",
     ),
@@ -1465,6 +1469,7 @@ pub static GL: &[(&str, &str)] = &[
         "Saved, but could not refresh the live theme",
         "Gardado, pero non se puido actualizar o tema en vivo",
     ),
+    ("Saving and updating…", "Gardando e actualizando…"),
     (
         "Scan a book's barcode",
         "Escanea o código de barras dun libro",

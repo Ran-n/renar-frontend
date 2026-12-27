@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:29.066142
-+ Revised: 	2026/12/25 14:19:29.066142
++ Revised: 	2026/12/27 23:00:19.451199
 */
 
 //! When the banner shows, and what it tells.
@@ -77,4 +77,56 @@ fn a_copy_that_does_not_update_itself_never_shows_one() {
         announced: true,
         ..shown(Runs::Other)
     }));
+}
+
+/// What a phone's closed banner leaves behind, with the session `token`.
+fn after_closing(token: Option<&'static str>) -> (Option<String>, Option<String>) {
+    fn app() -> Element {
+        use_context_provider(Updates::new);
+        rsx! {}
+    }
+    let settings = Settings::default();
+    let mut dom = VirtualDom::new(app)
+        .with_root_context(settings.clone())
+        .with_root_context(Api::at("nowhere", token));
+    dom.rebuild_in_place();
+    let now = dom.in_scope(ScopeId::APP, || {
+        let mut updates = consume_context::<Updates>();
+        updates.copy.set(Runs::Phone);
+        updates.snapshot.set(Snapshot {
+            state: State::Available,
+            offer: Some(offer()),
+            ..Snapshot::default()
+        });
+        updates.announced.set(true);
+        updates.close();
+        assert!(!updates.banner());
+        updates.closed.peek().clone()
+    });
+    (now, settings.get(ANNOUNCED))
+}
+
+fn offer() -> renar_platform_update::Offer {
+    renar_platform_update::Offer {
+        version: "0.33.0".into(),
+        file: String::new(),
+        size: None,
+        sha256: None,
+        blake3: String::new(),
+        signature: String::new(),
+        address: String::new(),
+        notes: None,
+    }
+}
+
+#[test]
+fn a_banner_closed_while_signed_out_is_closed_only_for_this_run() {
+    let version = || Some("0.33.0".to_owned());
+    assert_eq!(after_closing(None), (version(), None));
+    assert_eq!(after_closing(Some("token")), (version(), version()));
+    let closed = Closed {
+        now: version(),
+        kept: Some("0.32.0".into()),
+    };
+    assert!(closed.has("0.33.0") && closed.has("0.32.0") && !closed.has("0.34.0"));
 }

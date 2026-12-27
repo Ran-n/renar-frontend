@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.696725
-+ Revised: 	2026/12/25 14:19:33.485779
++ Revised: 	2026/12/27 23:00:17.110422
 */
 
 //! One request being put together, and its answer.
@@ -18,6 +18,9 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::{Api, ApiError, Challenge, error};
+
+/// The longest a file may take, either way, in place of the time every other answer gets.
+pub(crate) const FILE: Duration = Duration::from_mins(30);
 
 /// Who a request speaks for.
 pub(crate) enum Bearer<'a> {
@@ -81,9 +84,14 @@ impl<'a> Call<'a> {
         self.map(|request| request.form(body))
     }
 
-    /// A file to upload, which may take minutes.
+    /// A file goes along or comes back, which may take many minutes. It is asked for once.
+    pub(crate) fn file(self) -> Self {
+        self.map(|request| request.timeout(FILE))
+    }
+
+    /// A file to upload.
     pub(crate) fn upload(self, form: Form) -> Self {
-        self.map(|request| request.multipart(form).timeout(Duration::from_mins(5)))
+        self.map(|request| request.multipart(form)).file()
     }
 
     pub(crate) fn bearer(self, bearer: Bearer<'a>) -> Self {

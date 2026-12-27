@@ -572,5 +572,19 @@
     "pt-BR": "Toque e segure para ver o histórico de avaliações",
     "es": "Mantén pulsado para ver el historial de valoraciones",
     "eo": "Premu longe por vidi la taksohistorion"
+  },
+  "Saving and updating…": {
+    "gl": "Gardando e actualizando…",
+    "pt": "A guardar e a atualizar…",
+    "pt-BR": "Salvando e atualizando…",
+    "es": "Guardando y actualizando…",
+    "eo": "Konservado kaj ĝisdatigo…"
+  },
+  "Renar draws its screens with Microsoft Edge WebView2, which this computer doesn't have. Press OK to open Microsoft's download page, install it, then open Renar again.": {
+    "gl": "Renar debuxa as súas pantallas con Microsoft Edge WebView2, que este computador non ten. Preme Aceptar para abrir a páxina de descarga de Microsoft, instálao e volve abrir Renar.",
+    "pt": "O Renar desenha os seus ecrãs com o Microsoft Edge WebView2, que este computador não tem. Clique em OK para abrir a página de transferência da Microsoft, instale-o e volte a abrir o Renar.",
+    "pt-BR": "O Renar desenha as telas com o Microsoft Edge WebView2, que este computador não tem. Clique em OK para abrir a página de download da Microsoft, instale-o e abra o Renar de novo.",
+    "es": "Renar dibuja sus pantallas con Microsoft Edge WebView2, que este ordenador no tiene. Pulsa Aceptar para abrir la página de descarga de Microsoft, instálalo y vuelve a abrir Renar.",
+    "eo": "Renar montras siajn ekranojn per Microsoft Edge WebView2, kiun ĉi tiu komputilo ne havas. Premu OK por malfermi la elŝutpaĝon de Microsoft, instalu ĝin kaj malfermu Renar denove."
   }
 }

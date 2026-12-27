@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/27 19:36:01.725734
++ Revised: 	2026/12/27 23:00:15.826351
 -->
 
 # Design decisions
@@ -1454,8 +1454,48 @@ program and runs them from there. A portable copy only says that there is a new 
 
 **Why:** the downloads folder belongs to the user, so any program of theirs could change the file between the check and the
 administrator prompt. The folder of a copy for all users can only be written by an administrator, so nothing can change
-there. The Flet app's updater (next section) swapped the whole folder instead, and a swap that failed halfway left the app
+there. Program Files is such a folder; in one anywhere else, which would take the drive's rights, the installer takes
+everybody else's right to write away before it copies a file (`KeepToAdministrators` in
+`rust/packaging/windows/update.iss`). It does so at each update too, so a copy installed by 0.31 is put right by its next
+one. It leaves a folder that isn't called Renar and holds other things alone, since those may be somebody else's, and the
+administrator step doesn't refuse a folder others can write in: that would shut existing copies out of every update. What
+somebody put in the folder before its rights changed stays there. The Flet app's updater (next section) swapped the whole folder instead, and a swap that failed halfway left the app
 in a folder with another name.
+
+**A check that half fails:** the forges are asked for the release, then for its hash and its signature. When any of that
+can't be read, the version already on offer stays, with its download, unless one as new was found. While a file is being
+handed over, no check changes the offer or deletes a download.
+
+**Closing:** the installer waits a minute for the app to end. The app takes at most 30 seconds of it for the writes under
+way, then writes its settings and ends. A window that is closed by hand hides at once and goes on for at most 4 seconds,
+less than a new start waits for it.
+
+### WebView2 is asked for, never fetched (Rust app)
+
+On a computer without Microsoft's WebView2 runtime no window can open. The installer looks for it where
+[Microsoft says](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution), and the app, the portable
+one too, asks its window library at each start. Both say what is missing and open Microsoft's page if the reader agrees.
+
+**Why:** the runtime can be installed silently, but Windows 11 has it and nearly every Windows 10, and a program that
+downloads and runs another without a word is what this one promises not to be. The installer goes on without it, and an
+update that runs without a window only logs it.
+
+### A crash is logged without what it was about (Rust app)
+
+`rust/crates/app/renar/src/crash.rs` logs each panic with its place and its backtrace, then lets it go on as before. A
+message is cut where it starts to quote: an error's own text can hold the address of a search, and a text cut in the wrong
+place is quoted whole, which may be a comment. A release has no names in its backtrace, so the address of one known
+function goes along.
+
+### Nothing of the app goes to Google's backup (Rust app)
+
+`rust/packaging/android/activity.py` sets `android:allowBackup="false"`. The session and the account are in Android's
+no-backup folder, which no backup takes; the settings are a plain file, and Android would copy them to the owner's Google
+account by default.
+
+**Why:** the privacy page says that the settings stay on the device, and home-made themes are that device's by design. The
+price is that a new phone starts without them; a theme can be exported and imported. Some phones still copy them when one
+is set up from the other by cable or Wi-Fi: Android leaves that to the maker.
 
 ### The desktop updater reads the forges and swaps the whole installed folder (Flet app)
 

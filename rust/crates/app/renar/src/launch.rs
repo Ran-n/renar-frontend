@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:10.989073
-+ Revised: 	2026/12/27 20:18:02.020004
++ Revised: 	2026/12/27 23:00:16.248213
 */
 
 //! Opening the app on each platform. The stylesheet and the theme are in the page itself, so its first frame already
@@ -139,6 +139,10 @@ pub fn launch(app: fn() -> Element) {
     }
     #[cfg(all(feature = "desktop", not(feature = "mobile")))]
     {
+        #[cfg(windows)]
+        if crate::web_view::is_missing() {
+            return crate::web_view::tell(renar_ui_shared::saved_language(&settings));
+        }
         dioxus::LaunchBuilder::desktop()
             .with_cfg(desktop(&api, &settings))
             .with_context(api)

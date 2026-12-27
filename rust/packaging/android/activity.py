@@ -2,14 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 21:54:42.397607
-Revised: 2026/12/27 07:04:34.704515
+Revised: 2026/12/27 23:00:19.723151
 
 Renar's own Android parts, put into the Gradle project dx writes on every build, before Gradle runs (build.py):
 
 - every Kotlin file of this folder, beside dx's; MainActivity.kt replaces the one dx wrote, and WryActivity.kt lets an
   activity run no app (tao starts once in a process);
-- the manifest: configuration changes taken in place, the camera, ReopenActivity.kt in a process of its own,
-  ScanActivity.kt, and the FileProvider shared pictures go through (authority `<package>.files`);
+- the manifest: no backup in the cloud, configuration changes taken in place, the camera, ReopenActivity.kt in a process
+  of its own, ScanActivity.kt, and the FileProvider shared pictures go through (authority `<package>.files`);
 - its icon and the entries that show it on the home screen (launcher_icon.py);
 - the links to renar.app it opens (links.py);
 - the libraries the barcode camera uses, and the API level (sdk_level.py).
@@ -48,6 +48,10 @@ USES = """    <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 """
+
+# Android would copy the app's folder to the owner's Google account: the settings are this device's alone, and the rest
+# is in the no-backup folder already (docs/design-decisions.md, "Nothing of the app goes to Google's backup")
+NO_BACKUP = 'android:allowBackup="false"'
 
 IN_APPLICATION = """
         <provider android:name="androidx.core.content.FileProvider"
@@ -152,13 +156,15 @@ def take_config_changes(manifest: Path) -> None:
 
 
 def extend_manifest(manifest: Path) -> None:
-    """The camera, and what `IN_APPLICATION` declares, in `manifest`, once."""
+    """The camera, no backup, and what `IN_APPLICATION` declares, in `manifest`, once."""
     text = manifest.read_text(encoding="utf-8")
     if "dev.dioxus.main.ScanActivity" in text:
         return
     if text.count("<application") != 1 or text.count("</application>") != 1:
         raise SystemExit(f"{manifest}: expected one <application>, dx changed its manifest")
-    text = text.replace("<application", f"{USES.strip()}\n    <application")
+    if "android:allowBackup" in text:
+        raise SystemExit(f"{manifest}: dx writes allowBackup itself now")
+    text = text.replace("<application", f"{USES.strip()}\n    <application {NO_BACKUP}")
     text = text.replace("</application>", f"{IN_APPLICATION.lstrip(chr(10))}</application>")
     manifest.write_text(text, encoding="utf-8")
 

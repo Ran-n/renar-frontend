@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.481279
-+ Revised: 	2026/12/27 16:14:50.892579
++ Revised: 	2026/12/27 23:00:16.773047
 */
 
 //! Spanish. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -1403,6 +1403,10 @@ pub static ES: &[(&str, &str)] = &[
     ("Rename list", "Renombrar lista"),
     ("Renar average", "Media de Renar"),
     (
+        "Renar draws its screens with Microsoft Edge WebView2, which this computer doesn't have. Press OK to open Microsoft's download page, install it, then open Renar again.",
+        "Renar dibuja sus pantallas con Microsoft Edge WebView2, que este ordenador no tiene. Pulsa Aceptar para abrir la página de descarga de Microsoft, instálalo y vuelve a abrir Renar.",
+    ),
+    (
         "Renar isn't an attested historical word. It's built to sound like one — inspired by the phonology of ancient Gallaecian and Proto-Celtic, the same way many enduring names are: a coherent invented history, not a claim to authenticity.",
         "Renar no es una palabra históricamente atestiguada. Está construida para sonar como tal — inspirada en la fonología del galaico antiguo y del protocelta, igual que muchos nombres perdurables: una historia inventada coherente, no una pretensión de autenticidad.",
     ),
@@ -1495,6 +1499,7 @@ pub static ES: &[(&str, &str)] = &[
         "Saved, but could not refresh the live theme",
         "Guardado, pero no se pudo actualizar el tema activo",
     ),
+    ("Saving and updating…", "Guardando y actualizando…"),
     (
         "Scan a book's barcode",
         "Escanea el código de barras de un libro",

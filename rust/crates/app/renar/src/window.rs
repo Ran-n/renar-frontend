@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:57:07.845970
-+ Revised: 	2026/12/27 20:18:02.109395
++ Revised: 	2026/12/27 23:00:16.567765
 */
 
 //! The window's size and place, remembered between runs under the Flet app's key. It opens where it was as long as a
@@ -13,8 +13,9 @@ use dioxus::core::Task;
 use dioxus::desktop::tao::dpi::{LogicalSize, PhysicalPosition};
 use dioxus::desktop::tao::event::{Event, WindowEvent};
 use dioxus::desktop::tao::window::Window;
-use dioxus::desktop::{use_wry_event_handler, window};
+use dioxus::desktop::{WindowCloseBehaviour, use_wry_event_handler, window};
 use dioxus::prelude::*;
+use renar_platform_api::Api;
 use renar_platform_settings::Settings;
 use serde::{Deserialize, Serialize};
 
@@ -29,6 +30,9 @@ const LARGEST: f64 = 10_000.0;
 const STRIP: f64 = 100.0;
 /// A drag sends many events: the place is saved once the window has been still this long.
 const STILL: Duration = Duration::from_millis(500);
+/// How long a closed app goes on, out of sight, for what it is saving. Less than a new start waits for it (`PATIENCE` in
+/// crates/platform/update/src/install/windows/single.rs).
+const LAST_WRITES: Duration = Duration::from_secs(4);
 
 /// Where the window was: its page's size in the page's own pixels, and its corner in the screen's.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -123,9 +127,10 @@ pub fn restore(window: &Window, settings: &Settings) {
     }
 }
 
-/// Saves where the window is each time it has been moved or resized, and when it closes.
+/// Saves where the window is each time it has been moved or resized, and when it closes. Closing loses nothing that is
+/// being saved.
 pub fn use_remembered() {
-    let settings = use_context::<Settings>();
+    let (settings, api) = (use_context::<Settings>(), use_context::<Api>());
     let mut waiting: Option<Task> = None;
     use_wry_event_handler(move |event, _| {
         let Event::WindowEvent { event, .. } = event else {
@@ -142,10 +147,25 @@ pub fn use_remembered() {
                     remember(&window(), &settings);
                 }));
             }
-            WindowEvent::CloseRequested => remember(&window(), &settings),
+            WindowEvent::CloseRequested => {
+                remember(&window(), &settings);
+                settings.flush();
+                if api.writes_under_way() > 0 {
+                    window().set_close_behavior(WindowCloseBehaviour::WindowHides);
+                    spawn(close_when_saved(api.clone(), settings.clone()));
+                }
+            }
             _ => {}
         }
     });
+}
+
+/// Closes the hidden window for good once the writes under way have ended.
+async fn close_when_saved(api: Api, settings: Settings) {
+    api.finish_writes(LAST_WRITES).await;
+    settings.flush();
+    window().set_close_behavior(WindowCloseBehaviour::WindowCloses);
+    window().close();
 }
 
 fn remember(window: &Window, settings: &Settings) {

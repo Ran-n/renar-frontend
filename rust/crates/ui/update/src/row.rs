@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.970907
-+ Revised: 	2026/12/25 14:19:28.970907
++ Revised: 	2026/12/27 20:18:02.802527
 */
 
 //! The profile's version row: which version runs, its build and where it came from, and, on a copy that updates
@@ -13,6 +13,7 @@ use renar_platform_update::target::{VERSION, build_id, channel};
 use renar_platform_update::{Snapshot, State};
 use renar_ui_shared::{MARK, Screen, use_return, use_words};
 
+use crate::go::Go;
 use crate::state::{Runs, Updates};
 use crate::wording::{Desk, Stamp, clock, phone_line, source_text, status_text, version_label};
 
@@ -84,7 +85,7 @@ pub fn VersionRow() -> Element {
                 }
             }
             if let Some(label) = go_label(copy, &snapshot, lang) {
-                button { class: "update-go", r#type: "button", onclick: move |_| updates.update(), {label} }
+                Go { label }
             }
         }
     }

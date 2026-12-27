@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:32:07.970020
-+ Revised: 	2026/12/27 19:43:09.481463
++ Revised: 	2026/12/27 20:18:02.603907
 */
 
 //! The system's own store for secrets (Android's keystore, Windows Credential Manager), so the session never sits in a
@@ -32,10 +32,14 @@ pub fn is_trial() -> bool {
 fn is_local(address: Option<&str>) -> bool {
     let host = |address: &str| {
         let rest = address.split_once("://").map_or(address, |(_, rest)| rest);
+        if rest.starts_with("[::1]") {
+            return "[::1]".to_owned();
+        }
         let end = rest.find([':', '/']).unwrap_or(rest.len());
         rest[..end].to_owned()
     };
-    address.is_none_or(|address| ["localhost", "127.0.0.1"].contains(&host(address).as_str()))
+    address
+        .is_none_or(|address| ["localhost", "127.0.0.1", "[::1]"].contains(&host(address).as_str()))
 }
 
 /// Why the store couldn't keep or give a secret.
@@ -89,6 +93,7 @@ mod tests {
             None,
             Some("http://127.0.0.1:8677"),
             Some("https://localhost:8443"),
+            Some("http://[::1]:8000"),
         ];
         assert!(trials.into_iter().all(is_local));
         assert!(!is_local(Some("https://api.renar.app")));

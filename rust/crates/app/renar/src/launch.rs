@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:10.989073
-+ Revised: 	2026/12/25 14:19:33.203176
++ Revised: 	2026/12/27 20:18:02.020004
 */
 
 //! Opening the app on each platform. The stylesheet and the theme are in the page itself, so its first frame already
@@ -85,13 +85,23 @@ window.addEventListener("contextmenu", event => {
 }, true);
 "#;
 
+/// The window's title, by which a second start finds the first one's.
+#[cfg(all(feature = "desktop", not(feature = "mobile")))]
+pub fn title() -> &'static str {
+    if renar_platform_vault::is_trial() {
+        "Renar trial"
+    } else {
+        "Renar"
+    }
+}
+
 /// The window and the page in it.
 #[cfg(all(feature = "desktop", not(feature = "mobile")))]
 fn desktop(api: &Api, settings: &Settings) -> dioxus::desktop::Config {
     use dioxus::desktop::{Config, WindowBuilder};
 
     let window = WindowBuilder::new()
-        .with_title("Renar")
+        .with_title(title())
         .with_inner_size(crate::window::FIRST);
     let icon = if follows_the_system(api, settings) {
         None

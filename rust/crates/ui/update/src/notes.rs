@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.927193
-+ Revised: 	2026/12/25 14:19:28.927193
++ Revised: 	2026/12/27 20:18:02.754014
 */
 
 //! What a release says about itself, in a dialog the banner opens.
@@ -10,6 +10,7 @@ use dioxus::prelude::*;
 use renar_platform_update::State;
 use renar_ui_shared::{Dialog, use_words};
 
+use crate::go::Go;
 use crate::state::Updates;
 use crate::wording::available_text;
 
@@ -30,7 +31,7 @@ pub fn Notes() -> Element {
             actions: rsx! {
                 button { class: "text", r#type: "button", onclick: move |_| open.set(false), {lang.tr("Later")} }
                 if waiting {
-                    button { class: "text", r#type: "button", onclick: move |_| updates.update(), {lang.tr("Update")} }
+                    Go { class: "text", label: lang.tr("Update") }
                 }
             },
             div { class: "update-notes",

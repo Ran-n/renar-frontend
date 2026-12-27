@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:33.075715
-Revised: 2026/12/26 23:59:00.567120
+Revised: 2026/12/27 20:32:08.272410
 
 What every release build has compiled in, and the one place its version comes from.
 
@@ -27,9 +27,12 @@ import sys
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 API_URL_ENV = "RENAR_BUILD_API_URL"
+# is_local in crates/platform/vault/src/lib.rs takes an app built for one of these for a trial copy
+LOOPBACK = ("localhost", "127.0.0.1", "::1")
 # Flutter's --split-per-abi offsets, which every released APK carries: Android only installs a higher number
 OFFSET = {"arm64-v8a": 2000, "x86_64": 4000}
 # 0.30.0, the last Flet release: a lower or equal number can't install over it
@@ -73,6 +76,8 @@ def api_url(env: Mapping[str, str]) -> str:
     url = env.get(API_URL_ENV, "").strip()
     if not url.lower().startswith("https://"):
         raise SystemExit(f"a release needs {API_URL_ENV} set to an https:// server address; got {url!r}")
+    if urlsplit(url).hostname in LOOPBACK:
+        raise SystemExit(f"{API_URL_ENV} is this computer ({url!r}): the app would take itself for a trial copy")
     if env.get("RENAR_EXTRA_CA"):
         raise SystemExit("RENAR_EXTRA_CA is set: a release trusts the public authorities only")
     return url.rstrip("/")

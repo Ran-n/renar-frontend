@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.844793
-+ Revised: 	2026/12/25 14:19:28.844793
++ Revised: 	2026/12/27 20:18:02.654027
 */
 
 //! The banner at the foot of the screen while an update is on offer. Unlike a toast it stays until its ✕: Update
@@ -11,6 +11,7 @@ use dioxus::prelude::*;
 use renar_platform_update::State;
 use renar_ui_shared::{IconButton, MARK, Symbol, use_words};
 
+use crate::go::Go;
 use crate::notes::Notes;
 use crate::state::{Runs, Updates};
 use crate::wording::{
@@ -113,6 +114,6 @@ fn Action() -> Element {
         _ => lang.tr("Update"),
     };
     rsx! {
-        button { class: "update-go", r#type: "button", onclick: move |_| updates.update(), {label} }
+        Go { label }
     }
 }

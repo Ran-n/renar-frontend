@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:32:08.216002
-+ Revised: 	2026/12/24 23:00:22.882497
++ Revised: 	2026/12/27 20:18:02.854368
 */
 
 // Renar's secrets on Android, copied beside MainActivity.kt by build.py. Each is encrypted with an AES/GCM key that never
@@ -13,6 +13,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -30,7 +31,11 @@ class SecretVault(private val context: Context) {
         file.parentFile?.mkdirs()
         val temporary = File(file.parentFile, "${file.name}.tmp")
         try {
-            temporary.writeBytes(sealed)
+            // on the disk before it takes the old one's place: a phone that dies then keeps one of the two whole
+            FileOutputStream(temporary).use { out ->
+                out.write(sealed)
+                out.fd.sync()
+            }
             if (!temporary.renameTo(file)) throw IOException("the secret $name couldn't be replaced")
         } finally {
             temporary.delete() // gone already once it was renamed; a failed write leaves nothing behind

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.672030
-+ Revised: 	2026/12/25 14:19:27.672030
++ Revised: 	2026/12/27 20:18:02.486089
 */
 
 //! Windows: an installed copy updates through its setup (packaging/windows/renar.iss), so the shortcuts, the
@@ -21,6 +21,7 @@ mod note;
 mod process;
 mod record;
 mod setup;
+mod single;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -30,6 +31,7 @@ use windows_sys::Win32::Foundation::ERROR_CANCELLED;
 pub use helper::{INSTALL_FLAG, answer as answer_as_helper};
 pub use mark::hold as mark_as_running;
 pub use record::{APP_ID, InstalledFor, this_copy};
+pub use single::may_open;
 
 use super::{Handed, LOG, PENDING_NOTE, SIGNATURE};
 use crate::release::Offer;

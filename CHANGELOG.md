@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/27 19:46:51.865782
++ Revised: 	2026/12/27 20:18:01.868073
 -->
 
 # Changelog
@@ -34,10 +34,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 - The app closed when a button was pressed that had only just become available: saving a new username or e-mail, taking a title out right after adding it in Explore, withdrawing a verification request, following someone, sharing a comment or a series' grades
 - A copy built to try the app against a server on the same computer keeps its own folder and session, instead of the installed app's
+- On Windows, opening Renar twice brings the open window forward. Two windows wrote over each other's settings, and the second one stopped an update without a word
+- An update that was downloaded whole, but not installed, no longer fails at every later try with "Check your connection"
+- Settings that can't be read for a moment, as when an antivirus holds them, are no longer replaced by empty ones
+- "Update" on the portable copy leads to the releases' page, as the user guide says, instead of showing an error
+- A Windows release keeps a log, `renar.log` in the app's folder, with its level set by `LOG_LEVEL`
+- A window that was maximised opens maximised again
+- On Android the saved session survives a phone that dies while it is written
+- A release can't be built for a server on the same computer
 - The flame icon's right side was drawn out of its place
 - The user guide says how a Windows copy updates, which it can do since 0.31.0
 - The design decisions say how the Rust app updates itself on Windows, and why the administrator step checks the installer again
 - A long name on the bar of a title's page takes two smaller lines, as it was meant to, instead of being cut
+- Choosing where something was watched kept working after the first choice. When the choices were closed before the server had answered, nothing chosen later on that page was saved
+- A setting saved while Home or a settings screen was loading no longer went back to its old value
+- New recovery codes were shown even when Security was left before they came, and stayed there until "I saved them" was pressed. The old codes had stopped working by then, and the new ones were lost
+- Changing the password, asking for the account's deletion and turning off the authenticator told how they ended also after their form was closed, and "Cancel" waited while they were being sent
+- Notes and page numbers typed on a book's page were saved when Android's back left it with the cursor still in the field
+- Dialogs took the keyboard's focus when they opened, kept Tab inside, and gave the focus back to where it was when they closed
+- The welcome tour no longer went back to its first step when the server answered for the first time
+- What is done by holding a button down (another rewatch, the list of rewatches, the rating history) can be done with the keyboard, with Shift+Enter or the context-menu key. The rating's button says that it has a history
+- An import whose sources had to be asked for with "Try again" showed its progress to the end, instead of stopping at the first step
+- The grid of episode grades got all its seasons also when something changed on another device while it was loading. Only the first one came
+- A link to a title that couldn't be loaded was tried again on coming back to the app or signing in, instead of being forgotten, and no longer showed an error when the session had ended
+- "Save" can't be pressed for a watch's date that is empty or impossible, nor for a review without text. It did nothing, without a word
 
 ## [0.31.1] - 2026-12-27
 

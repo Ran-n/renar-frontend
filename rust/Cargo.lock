@@ -4335,13 +4335,16 @@ dependencies = [
  "renar-platform-pictures",
  "renar-platform-settings",
  "renar-platform-update",
+ "renar-platform-vault",
  "renar-ui-auth",
  "renar-ui-shared",
  "renar-ui-workspace",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

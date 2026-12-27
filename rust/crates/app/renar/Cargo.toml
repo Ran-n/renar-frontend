@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:10.857861
-#+ Revised: 	2026/12/25 14:19:33.109425
+#+ Revised: 	2026/12/27 20:18:01.972139
 # ------------------------------------------------------------------------------
 
 [package]
@@ -18,6 +18,7 @@ renar-ui-auth.workspace = true
 renar-platform-api.workspace = true
 renar-platform-pictures.workspace = true
 renar-platform-settings.workspace = true
+renar-platform-vault.workspace = true
 renar-ui-shared.workspace = true
 renar-ui-workspace.workspace = true
 futures-channel.workspace = true
@@ -31,6 +32,11 @@ tracing.workspace = true
 # the in-app update's administrator step, and the mark the installer knows a running copy by
 [target.'cfg(windows)'.dependencies]
 renar-platform-update.workspace = true
+# the log of a release, which has no terminal
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+tempfile = "3"
 
 [features]
 default = []

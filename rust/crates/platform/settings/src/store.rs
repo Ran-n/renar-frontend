@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.584433
-+ Revised: 	2026/12/25 14:19:34.998020
++ Revised: 	2026/12/27 20:18:02.210794
 */
 
 //! The store: a small JSON file, read once and written whole.
@@ -11,6 +11,7 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -20,6 +21,8 @@ use crate::data_folder;
 use crate::flet::Old;
 
 const FILE: &str = "settings.json";
+const RETRIES: u32 = 3;
+const PAUSE: Duration = Duration::from_millis(50);
 
 type Values = BTreeMap<String, Value>;
 
@@ -59,7 +62,15 @@ impl Settings {
     /// what says it was done. Its session goes first, so a start cut short takes both again and never only one.
     pub(crate) fn taking_over(folder: &Path, old: &Old) -> Self {
         let file = folder.join(FILE);
-        let (values, taken_over) = match read(&file) {
+        let found = match read(&file) {
+            Ok(found) => found,
+            Err(error) => {
+                // writing now would replace what can perhaps be read the next time
+                tracing::error!(%error, "the settings can't be read: changes last until the app closes");
+                return Self::default();
+            }
+        };
+        let (values, taken_over) = match found {
             Some(values) => (values, false),
             None => old.settings().map_or_else(
                 || (Values::default(), old.has_session()),
@@ -128,17 +139,26 @@ impl Settings {
     }
 }
 
-/// The values in `file`, or `None` when there is no file. One that can't be read counts as empty.
-fn read(file: &Path) -> Option<Values> {
-    let text = match fs::read(file) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
-        text => text,
+/// The values in `file`, or `None` when there is no file. One whose text is damaged counts as empty.
+///
+/// # Errors
+/// When the file is there and the system doesn't give it, after a few tries: an antivirus may hold it for a moment.
+fn read(file: &Path) -> io::Result<Option<Values>> {
+    let mut tries = 0;
+    let text = loop {
+        match fs::read(file) {
+            Ok(text) => break text,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) if tries == RETRIES => return Err(error),
+            Err(_) => tries += 1,
+        }
+        std::thread::sleep(PAUSE);
     };
-    let values = text.and_then(|text| Ok(serde_json::from_slice(&text)?));
-    Some(values.unwrap_or_else(|error| {
-        tracing::error!(%error, "the settings can't be read; starting without them");
+    let values = serde_json::from_slice(&text).unwrap_or_else(|error| {
+        tracing::error!(%error, "the settings are damaged; starting without them");
         Values::default()
-    }))
+    });
+    Ok(Some(values))
 }
 
 /// Puts `text` in `file` in one step: a phone that dies half way keeps the old file.
@@ -183,6 +203,19 @@ mod tests {
             Settings::at(folder.path()).get("renar.theme"),
             Some("nord".to_owned())
         );
+    }
+
+    #[test]
+    fn what_the_system_does_not_give_is_never_written_over() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let in_the_way = folder.path().join(FILE);
+        std::fs::create_dir(&in_the_way).expect("a folder, which can't be read as a file");
+        let settings = Settings::at(folder.path());
+        settings.set("renar.theme", &"nord");
+        settings.write().expect("nothing is written");
+        assert_eq!(settings.get("renar.theme"), Some("nord".to_owned()));
+        assert!(in_the_way.is_dir());
+        assert!(!in_the_way.with_extension("new").exists());
     }
 
     #[test]

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:33.075582
-Revised: 2026/12/26 23:59:30.095426
+Revised: 2026/12/27 20:18:03.015301
 
 The release's rules that need no build: numbers, names, stamps, the notes and what may be uploaded where.
 """
@@ -42,6 +42,12 @@ def test_a_version_android_would_not_take_as_an_update_is_refused() -> None:
 @pytest.mark.parametrize("url", ["", "http://api.example.com", "ftp://x", "127.0.0.1:8000"])
 def test_a_release_is_only_built_against_an_https_server(url: str) -> None:
     with pytest.raises(SystemExit, match="https://"):
+        stamps.api_url({stamps.API_URL_ENV: url})
+
+
+@pytest.mark.parametrize("url", ["https://localhost:8443", "https://127.0.0.1", "https://[::1]:8000/"])
+def test_a_release_is_never_built_for_this_computer(url: str) -> None:
+    with pytest.raises(SystemExit, match="this computer"):
         stamps.api_url({stamps.API_URL_ENV: url})
 
 

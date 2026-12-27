@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:57:07.845970
-+ Revised: 	2026/12/25 13:57:07.845970
++ Revised: 	2026/12/27 20:18:02.109395
 */
 
 //! The window's size and place, remembered between runs under the Flet app's key. It opens where it was as long as a
@@ -37,6 +37,9 @@ struct Place {
     height: f64,
     left: f64,
     top: f64,
+    /// Whether it filled the screen; the rest is what it goes back to.
+    #[serde(default)]
+    maximized: bool,
 }
 
 /// A rectangle in the screens' pixels.
@@ -68,6 +71,18 @@ impl Place {
         let fits = (NARROWEST..=LARGEST).contains(&place.width)
             && (LOWEST..=LARGEST).contains(&place.height);
         fits.then_some(place)
+    }
+
+    fn filling_the_screen(self) -> Self {
+        Self {
+            maximized: true,
+            ..self
+        }
+    }
+
+    fn save(self, settings: &Settings) {
+        let text = serde_json::to_string(&self).expect("numbers are plain data");
+        settings.set(KEY, &text);
     }
 
     /// Whether it would be seen on `screen`, whose pixels are `scale` times the page's.
@@ -103,6 +118,9 @@ pub fn restore(window: &Window, settings: &Settings) {
     }
     // after moving: the screen it is on now says how large the page's pixels are
     window.set_inner_size(LogicalSize::new(place.width, place.height));
+    if place.maximized {
+        window.set_maximized(true);
+    }
 }
 
 /// Saves where the window is each time it has been moved or resized, and when it closes.
@@ -134,6 +152,13 @@ fn remember(window: &Window, settings: &Settings) {
     if window.is_minimized() {
         return; // Windows keeps it far off every screen meanwhile
     }
+    if window.is_maximized() {
+        let known = settings.get::<String>(KEY);
+        if let Some(place) = known.as_deref().and_then(Place::read) {
+            place.filling_the_screen().save(settings);
+        }
+        return;
+    }
     let corner = match window.outer_position() {
         Ok(corner) => corner,
         Err(error) => return tracing::warn!(%error, "the window's place isn't known"),
@@ -144,14 +169,16 @@ fn remember(window: &Window, settings: &Settings) {
         height: size.height,
         left: corner.x.into(),
         top: corner.y.into(),
+        maximized: false,
     };
-    let text = serde_json::to_string(&place).expect("four numbers are plain data");
-    settings.set(KEY, &text);
+    place.save(settings);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Area, Place};
+    use renar_platform_settings::Settings;
+
+    use super::{Area, KEY, Place};
 
     const SCREEN: Area = Area {
         left: 0.0,
@@ -166,6 +193,7 @@ mod tests {
             height: 850.0,
             left,
             top,
+            maximized: false,
         }
     }
 
@@ -173,6 +201,17 @@ mod tests {
     fn what_the_flet_app_saved_is_read() {
         let text = r#"{"width": 480.0, "height": 850, "left": -8, "top": 12.0}"#;
         assert_eq!(Place::read(text), Some(at(-8.0, 12.0)));
+    }
+
+    #[test]
+    fn a_window_that_filled_the_screen_is_known_to_with_the_size_it_had_before() {
+        let settings = Settings::default();
+        at(10.0, 20.0).filling_the_screen().save(&settings);
+        let saved = settings.get::<String>(KEY).expect("saved");
+        assert_eq!(
+            Place::read(&saved),
+            Some(at(10.0, 20.0).filling_the_screen())
+        );
     }
 
     #[test]

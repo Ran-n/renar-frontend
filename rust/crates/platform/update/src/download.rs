@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.120826
-+ Revised: 	2026/12/25 14:19:27.120826
++ Revised: 	2026/12/27 20:18:02.309967
 */
 
 //! Streams a release's file into its `.part` file. A dropped connection goes on from the bytes already on disk (an
@@ -79,6 +79,8 @@ pub enum Sent {
     Rest,
     /// The whole file again, whatever byte was asked for.
     Whole,
+    /// Nothing: no byte comes after those kept (416), so they are the whole file or not this file at all.
+    Nothing,
 }
 
 /// A file arriving.
@@ -141,11 +143,11 @@ pub fn next_byte(on_disk: u64, expected: Option<u64>) -> Option<u64> {
     }
 }
 
-/// Whether an answer goes after the kept bytes: only when some were kept and the server sends the rest alone. A
+/// Whether an answer goes after the kept bytes: only when some were kept and the server sends the rest alone, or nothing. A
 /// server that ignores the range sends everything again, and the file starts over.
 #[must_use]
 pub const fn goes_on(kept: u64, sent: Sent) -> bool {
-    kept > 0 && matches!(sent, Sent::Rest)
+    kept > 0 && matches!(sent, Sent::Rest | Sent::Nothing)
 }
 
 /// How far a download is, never 100 before it is verified.

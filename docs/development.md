@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/27 07:04:33.892461
++ Revised: 	2026/12/27 20:18:01.922544
 -->
 
 # Development guide
@@ -123,7 +123,11 @@ RENAR_API_URL=http://127.0.0.1:8000 cargo run -p renar-rust --features desktop
 ```
 
 `RENAR_API_URL` is read when the app is compiled, not when it starts. A release build refuses any address that isn't
-`https://`.
+`https://`. A copy built for this computer's own server is a trial: its window is called "Renar trial", and it keeps
+its settings in `%LOCALAPPDATA%\Renar trial` and its session under `renar-trial/`, apart from the installed app's.
+
+**The log:** a Windows release writes `renar.log` in `%LOCALAPPDATA%\Renar` (1 MB, and the one before it in
+`renar.old.log`). `LOG_LEVEL=debug` tells more. Other builds write to the terminal, and Android to its own log.
 
 **A test APK** for one CPU, signed with Android's debug key, under its own id (`app.renar.rust`) so it installs
 beside the released app:

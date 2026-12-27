@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.403666
-+ Revised: 	2026/12/26 00:30:49.312752
++ Revised: 	2026/12/27 20:18:02.158246
 */
 
 //! What the Flet app left on the device: Android updates it in place, so its files are still there. On Windows it
@@ -20,6 +20,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use renar_platform_vault::is_trial;
 use serde_json::Value;
 
 use xml::{attribute, plain};
@@ -60,9 +61,11 @@ impl Old {
         Self { phone, desktop }
     }
 
-    /// What lies beside `folder`, and on Windows the old program's own folder.
+    /// What lies beside `folder`, and on Windows the old program's own folder. That one holds a real session, which a
+    /// copy built for a trial leaves alone.
     pub fn on_this_device(folder: &Path) -> Self {
-        let (phone, desktop) = (folder.to_owned(), desktop::Old::installed());
+        let old = (!is_trial()).then(desktop::Old::installed).flatten();
+        let (phone, desktop) = (folder.to_owned(), old);
         Self { phone, desktop }
     }
 

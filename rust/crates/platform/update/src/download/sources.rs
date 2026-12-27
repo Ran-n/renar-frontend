@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.174879
-+ Revised: 	2026/12/25 14:19:27.174879
++ Revised: 	2026/12/27 20:18:02.362887
 */
 
 //! The two places a release's file comes from: the reader's own server (a phone), or an https address (a computer).
@@ -53,9 +53,17 @@ fn unsent(error: &reqwest::Error) -> OpenError {
     OpenError::Broken(Broken(what.into()))
 }
 
-/// The file in an answer: only a 200 or a 206 carries it.
-fn body_of(answer: Response) -> Result<Body, OpenError> {
+/// The file in an answer to a request for its bytes from `from` on: only a 200 or a 206 carries it. A 416 says there
+/// are none, as when the last byte came just before the app closed.
+fn body_of(answer: Response, from: u64) -> Result<Body, OpenError> {
     let status = answer.status();
+    if status == StatusCode::RANGE_NOT_SATISFIABLE && from > 0 {
+        return Ok(Body {
+            sent: Sent::Nothing,
+            length: Some(0),
+            chunks: futures_util::stream::empty().boxed(),
+        });
+    }
     if !status.is_success() {
         let refused = format!("the server answered {}", status.as_u16());
         return Err(OpenError::Stop(Stop::Failed(refused)));
@@ -88,7 +96,7 @@ impl Source for ServerFile {
             return Err(not_https());
         }
         let answer = self.api.release_file(&address, from).await;
-        body_of(answer.map_err(|error| unsent(&error))?)
+        body_of(answer.map_err(|error| unsent(&error))?, from)
     }
 }
 
@@ -103,6 +111,6 @@ impl Source for WebFile {
             request = request.header(RANGE, format!("bytes={from}-"));
         }
         let answer = request.send().await;
-        body_of(answer.map_err(|error| unsent(&error))?)
+        body_of(answer.map_err(|error| unsent(&error))?, from)
     }
 }

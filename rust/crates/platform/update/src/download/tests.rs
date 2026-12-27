@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.266697
-+ Revised: 	2026/12/25 14:19:27.266697
++ Revised: 	2026/12/27 20:18:02.423804
 */
 
 //! A download goes on from where it stopped, and starts over when the server sends everything again.
@@ -55,6 +55,13 @@ impl Source for Server {
     async fn open(&self, from: u64) -> Result<Body, OpenError> {
         self.asked_from.lock().expect("not poisoned").push(from);
         let partial = self.honours_range && from > 0;
+        if partial && from >= FILE.len() as u64 {
+            return Ok(Body {
+                sent: Sent::Nothing,
+                length: Some(0),
+                chunks: stream::empty().boxed(),
+            });
+        }
         let start = if partial {
             usize::try_from(from).expect("small")
         } else {
@@ -124,6 +131,7 @@ fn only_a_partial_answer_to_kept_bytes_goes_after_them() {
     assert!(goes_on(10, Sent::Rest));
     assert!(!goes_on(10, Sent::Whole));
     assert!(!goes_on(0, Sent::Rest));
+    assert!(goes_on(10, Sent::Nothing));
 }
 
 #[test]
@@ -189,6 +197,25 @@ async fn a_file_already_whole_asks_for_nothing() {
     let (ended, _) = download(&server, &part, &AtomicBool::new(false)).await;
     assert_eq!(ended, Ok(()));
     assert!(server.asked_from().is_empty());
+}
+
+/// Forges don't say how long a file is, so only the server can tell that nothing is missing.
+#[tokio::test]
+async fn a_file_already_whole_is_kept_when_its_size_is_not_known() {
+    let (_folder, part) = scratch();
+    std::fs::create_dir_all(part.parent().expect("in a folder")).expect("made");
+    std::fs::write(&part, FILE).expect("written");
+    let server = Server::new(0);
+    let cancel = AtomicBool::new(false);
+    let run = Run {
+        part: &part,
+        expected: None,
+        cancel: &cancel,
+        limits: QUICK,
+    };
+    assert_eq!(fetch(&server, &run, &mut |_| ()).await, Ok(()));
+    assert_eq!(std::fs::read(&part).expect("kept"), FILE);
+    assert_eq!(server.asked_from(), [36]);
 }
 
 #[tokio::test]

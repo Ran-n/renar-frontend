@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.946161
-+ Revised: 	2026/12/25 14:19:27.946161
++ Revised: 	2026/12/27 20:18:02.550624
 */
 
 //! The mark of a running copy: named mutexes the installer looks for (`MarkName` in packaging/windows/update.iss). An
 //! update waits until the closing copy lets go of it, and the uninstaller asks for a running copy to be closed. It is
-//! named after the copy's folder, so a copy elsewhere never holds an install up. It keeps nobody from opening Renar
-//! twice.
+//! named after the copy's folder, so a copy elsewhere never holds an install up. Keeping Renar open only
+//! once is `single`'s.
 
 use std::io;
 use std::path::Path;

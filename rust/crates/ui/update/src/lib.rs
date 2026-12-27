@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.887038
-+ Revised: 	2026/12/25 14:19:28.887038
++ Revised: 	2026/12/27 20:18:02.701937
 */
 
 //! The update on screen: the banner above every screen ([`UpdateBanner`]), the release notes it opens, and what the
@@ -9,6 +9,7 @@
 
 mod actions;
 mod banner;
+mod go;
 mod notes;
 mod row;
 mod state;

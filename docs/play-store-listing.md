@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/09/09
-+ Revised: 	2026/12/28 05:34:28.026438
++ Revised: 	2026/12/28 08:18:31.750014
 -->
 
 # Play Store listing draft
@@ -37,7 +37,7 @@ WHAT YOU CAN TRACK
 • A diary of everything you've watched, day by day
 • Your own rating for anything you've finished, sitting right next to the
   community's average
-• Custom lists — build your own shelves beyond "watching" and "watched"
+• Custom lists: build your own shelves beyond "watching" and "watched"
 
 FOLLOW THE PEOPLE WHO WATCH LIKE YOU
 See what friends and other trackers are logging, comment and review without
@@ -45,9 +45,9 @@ leaving the app, and keep an activity feed of the community around your
 taste.
 
 KNOW YOUR OWN STATS
-Renar turns your history into real numbers — hours watched,
+Renar turns your history into real numbers (hours watched,
 genres you actually gravitate to, and how your ratings compare to the
-crowd's — not just a list of titles.
+crowd's), not just a list of titles.
 
 STAY ON TOP OF WHAT'S COMING
 An upcoming screen tracks release dates for the shows and films you're
@@ -57,11 +57,11 @@ MAKE IT YOURS
 Custom themes, accent colors, and profile styling (Renar Premium) let your
 profile and your stats look like yours, not a template.
 
-Renar is in active development — new features ship regularly. Feedback and
+Renar is in active development: new features ship regularly. Feedback and
 bug reports are always welcome.
 ```
 
-(Fill in with a real support email/contact before publishing — currently
+(Fill in with a real support email/contact before publishing: currently it
 uses the app's public identity only, no contact details.)
 
 ## Icon
@@ -88,14 +88,14 @@ Rust app on the emulator, with a made-up account on a test server, at
 private data before it goes up. The older ones, captured 2026-09-16, are in
 `branding-tools/logo_out/play_screenshots/`:
 
-- `01-home.png` — Home hero card
-- `02-library.png` — Library grid (6 titles)
-- `03-title-detail.png` — Title detail (The Dark Knight)
-- `04-stats.png` — Stats overview
-- `05-explore.png` — Explore/trending grid
-- `06-profile.png` — Profile/settings
+- `01-home.png`: Home hero card
+- `02-library.png`: Library grid (6 titles)
+- `03-title-detail.png`: Title detail (The Dark Knight)
+- `04-stats.png`: Stats overview
+- `05-explore.png`: Explore/trending grid
+- `06-profile.png`: Profile/settings
 
-## Content rating questionnaire — draft answers
+## Content rating questionnaire: draft answers
 
 Google's questionnaire (via IARC) is filled out interactively in Play
 Console and differs slightly by region, but based on what Renar actually
@@ -103,26 +103,26 @@ does, the answers should be:
 
 - **Violence**: None.
 - **Sexuality**: None (app doesn't generate or curate explicit content;
-  user-entered reviews/comments could theoretically contain anything —
+  user-entered reviews/comments could theoretically contain anything:
   see "User-generated content" below).
 - **Language**: None built into the app itself; user-generated text (see
   below) isn't moderated/filtered today.
 - **Controlled substances**: None.
-- **Gambling**: None — no real-money or simulated gambling mechanics.
-- **User-generated content**: **Yes** — comments and reviews
+- **Gambling**: None, no real-money or simulated gambling mechanics.
+- **User-generated content**: **Yes**. Comments and reviews
   (`rust/crates/ui/talk/`) are free-text and visible to
   other users; declare this. There's no profanity/content filter today, so
   don't under-declare this to get a lower age rating.
 - **Shares location**: No.
 - **Digital purchases**: **Yes**, once Paddle billing ships (see backlog's
-  Payment processor entry) — premium subscription. If submitting before
+  Payment processor entry): premium subscription. If submitting before
   that ships, answer No and revisit the questionnaire when payments land
   (Play requires accurate answers at submission time, not preemptively).
-- **Ads**: No (see backlog's "Ads for non-premium users" entry — parked,
+- **Ads**: No (see backlog's "Ads for non-premium users" entry: parked,
   not implemented).
 
 Given the unmoderated user-generated text, expect this to land around a
-**Teen** rating in most regions rather than "Everyone" — that's a Play/IARC
+**Teen** rating in most regions rather than "Everyone": that's a Play/IARC
 outcome of the UGC answer, not something to work around by mis-declaring.
 
 **As submitted (2026-12-22):** category "Social o comunicación" → Social.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.600053
-+ Revised: 	2026/12/28 07:30:12.437175
++ Revised: 	2026/12/28 08:18:33.144300
 */
 
 //! European Portuguese. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -1854,6 +1854,10 @@ pub static PT: &[(&str, &str)] = &[
         "O significado da espiral e as cores em que é desenhada.",
     ),
     (
+        "The time to confirm your email is over: if you sign out, you can't log in again until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days.",
+        "O prazo para confirmar o seu email terminou: se terminar a sessão, não poderá iniciá-la de novo até o confirmar. As contas não confirmadas são eliminadas após {cleanup_days} dias.",
+    ),
+    (
         "The update is already being installed.",
         "A atualização já está a ser instalada.",
     ),
@@ -2300,6 +2304,10 @@ pub static PT: &[(&str, &str)] = &[
         "Não se pode seguir a si próprio",
     ),
     ("You earned a badge", "Ganhou uma insígnia"),
+    (
+        "You have less than a day left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days.",
+        "Resta-lhe menos de um dia para confirmar o seu email; depois disso, não poderá iniciar sessão. As contas não confirmadas são eliminadas após {cleanup_days} dias.",
+    ),
     (
         "You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days.",
         "Restam-lhe {days} dias para confirmar o seu email; depois disso, não poderá iniciar sessão. As contas não confirmadas são eliminadas após {cleanup_days} dias.",

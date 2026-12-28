@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.117154
-+ Revised: 	2026/12/28 06:59:46.437084
++ Revised: 	2026/12/28 08:18:32.051829
 */
 
 //! The confirmation screen as it is drawn.
@@ -9,7 +9,7 @@
 use std::time::Duration;
 
 use dioxus::prelude::*;
-use renar_model_i18n::fill;
+use renar_model_i18n::{Lang, fill};
 use renar_ui_shared::{
     Card, Confirming, Field, Holds, IconButton, MARK, Nav, Problem, Submit, Symbol, Tone, Why,
     Words, use_words,
@@ -60,18 +60,31 @@ pub fn ConfirmEmailScreen(who: Confirming) -> Element {
 
 /// Why the screen is open, and what happens to an account that never confirms.
 fn reason(who: &Confirming, words: Words) -> String {
-    let days = who
-        .days_left
-        .map_or_else(|| GRACE_DAYS.to_owned(), |days| days.to_string());
-    let days = [("days", days.as_str()), ("cleanup_days", CLEANUP_DAYS)];
+    let days = [("days", GRACE_DAYS), ("cleanup_days", CLEANUP_DAYS)];
     match (who.why, &who.pending) {
         (Why::SignedUp, _) => fill(words.tr("Your account has been created and you can already log in, but you have {days} days to confirm your email. After that you won't be able to log in until you confirm, and an unconfirmed account is deleted after {cleanup_days} days."), &days),
         (Why::Refused, _) => fill(words.tr("Your account exists, but the {days}-day grace period to confirm your email has passed, so you can't log in until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days."), &days),
         // a confirmed account that changes its address has no deadline
         (Why::Reminded, Some(pending)) if who.days_left.is_none() => fill(words.tr("Your email change to {email} isn't confirmed yet. Until then you keep using your current one."), &[("email", pending)]),
-        (Why::Reminded, _) => fill(words.tr("You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days."), &days),
+        (Why::Reminded, _) => remaining(who.days_left, words.lang()),
         (Why::Offered, _) => words.tr("Your email doesn't have to be confirmed. You can verify it here anytime, but there's no obligation to.").to_owned(),
     }
+}
+
+/// How long an account that isn't confirmed can still sign in. The server counts the days begun, so 1 is
+/// less than a whole one; at 0 it refuses a new sign-in,
+/// though the session that is open goes on.
+fn remaining(days: Option<i32>, lang: Lang) -> String {
+    let text = match days {
+        Some(..=0) => lang.tr("The time to confirm your email is over: if you sign out, you can't log in again until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days."),
+        Some(1) => lang.tr("You have less than a day left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days."),
+        _ => lang.tr("You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days."),
+    };
+    let days = days.map_or_else(|| GRACE_DAYS.to_owned(), |days| days.to_string());
+    fill(
+        text,
+        &[("days", days.as_str()), ("cleanup_days", CLEANUP_DAYS)],
+    )
 }
 
 /// The address the code went to: a wrong one is worth a second look.
@@ -206,5 +219,26 @@ fn AskForCode(flow: Flow, pause: u64) -> Element {
                 p { class: "dim", {label} }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_last_day_and_the_days_after_it_have_words_of_their_own() {
+        for lang in Lang::ALL {
+            let [many, last, over] = [3, 1, 0].map(|days| remaining(Some(days), lang));
+            assert!(many.contains('3') && many.contains(CLEANUP_DAYS), "{many}");
+            for text in [&last, &over] {
+                assert!(text.contains(CLEANUP_DAYS), "{text}");
+                let rest = text.replace(CLEANUP_DAYS, "");
+                assert!(!rest.contains(['0', '1', '{']), "{text}");
+            }
+            assert_ne!(last, over);
+            assert_eq!(remaining(Some(-2), lang), over);
+        }
+        assert!(remaining(None, Lang::English).starts_with("You have 7 days left"));
     }
 }

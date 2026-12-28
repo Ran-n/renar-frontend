@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 00:27:49.137090
-+ Revised: 	2026/12/28 07:30:12.496494
++ Revised: 	2026/12/28 08:18:33.204708
 */
 
 //! Brazilian Portuguese. Written by `scripts/texts.py`: change `scripts/brazilian.json` and run it again.
@@ -1851,6 +1851,10 @@ pub static PT_BR: &[(&str, &str)] = &[
         "O significado da espiral e as cores em que é desenhada.",
     ),
     (
+        "The time to confirm your email is over: if you sign out, you can't log in again until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days.",
+        "O prazo para confirmar seu e-mail acabou: se você sair, não poderá entrar de novo até confirmá-lo. Contas não confirmadas são excluídas após {cleanup_days} dias.",
+    ),
+    (
         "The update is already being installed.",
         "A atualização já está sendo instalada.",
     ),
@@ -2297,6 +2301,10 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Você não pode seguir a si mesmo",
     ),
     ("You earned a badge", "Você ganhou uma insígnia"),
+    (
+        "You have less than a day left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days.",
+        "Você tem menos de um dia para confirmar seu e-mail; depois disso, não poderá entrar. Contas não confirmadas são excluídas após {cleanup_days} dias.",
+    ),
     (
         "You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days.",
         "Você tem {days} dias para confirmar seu e-mail; depois disso, não poderá entrar. Contas não confirmadas são excluídas após {cleanup_days} dias.",

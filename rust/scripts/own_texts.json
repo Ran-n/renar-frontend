@@ -705,5 +705,19 @@
     "pt-BR": "Branco",
     "es": "Blanco",
     "eo": "Blanka"
+  },
+  "You have less than a day left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days.": {
+    "gl": "Quédache menos dun día para confirmar o teu correo, ou non poderás iniciar sesión. As contas sen confirmar elimínanse pasados {cleanup_days} días.",
+    "pt": "Resta-lhe menos de um dia para confirmar o seu email; depois disso, não poderá iniciar sessão. As contas não confirmadas são eliminadas após {cleanup_days} dias.",
+    "pt-BR": "Você tem menos de um dia para confirmar seu e-mail; depois disso, não poderá entrar. Contas não confirmadas são excluídas após {cleanup_days} dias.",
+    "es": "Te queda menos de un día para confirmar tu correo, o no podrás iniciar sesión. Las cuentas sin confirmar se eliminan pasados {cleanup_days} días.",
+    "eo": "Restas al vi malpli ol unu tago por konfirmi vian retpoŝton, alie vi ne povos ensaluti. Nekonfirmitaj kontoj estas forigitaj post {cleanup_days} tagoj."
+  },
+  "The time to confirm your email is over: if you sign out, you can't log in again until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days.": {
+    "gl": "O prazo para confirmar o teu correo rematou: se pechas a sesión, non poderás iniciala de novo ata que o confirmes. As contas sen confirmar elimínanse pasados {cleanup_days} días.",
+    "pt": "O prazo para confirmar o seu email terminou: se terminar a sessão, não poderá iniciá-la de novo até o confirmar. As contas não confirmadas são eliminadas após {cleanup_days} dias.",
+    "pt-BR": "O prazo para confirmar seu e-mail acabou: se você sair, não poderá entrar de novo até confirmá-lo. Contas não confirmadas são excluídas após {cleanup_days} dias.",
+    "es": "El plazo para confirmar tu correo ha terminado: si cierras sesión, no podrás volver a iniciarla hasta que lo confirmes. Las cuentas sin confirmar se eliminan pasados {cleanup_days} días.",
+    "eo": "La tempo por konfirmi vian retpoŝton finiĝis: se vi elsalutos, vi ne povos denove ensaluti, ĝis vi konfirmos ĝin. Nekonfirmitaj kontoj estas forigitaj post {cleanup_days} tagoj."
   }
 }

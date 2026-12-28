@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:31.264803
-Revised: 2026/12/26 23:59:00.504907
+Revised: 2026/12/28 08:18:32.435616
 
 dx's Gradle project during a release build: where it is, the libraries Gradle packs, the id and numbers it writes, and
 running Gradle itself. What is built, and in which order, is release.py's.
@@ -20,7 +20,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import release_env  # packaging/, found through the path above
 import stamps
-from build import ROOT, environment, take_the_place_of_the_release
+from build import ROOT, environment, stop_daemon, take_the_place_of_the_release
+from libraries import gradlew
 from sdk_level import APP_BUILD
 
 # no 32-bit ARM: Dioxus stops its build ("Only 64-bit Android targets are supported")
@@ -100,13 +101,6 @@ def set_version(project: Path, number: int, version: str) -> None:
     gradle_file.write_text(text, encoding="utf-8")
 
 
-def gradlew(project: Path) -> list[str]:
-    """The project's Gradle wrapper; off Windows through `sh`: dx writes it without the execute permission."""
-    if os.name == "nt":
-        return [str(project / "gradlew.bat")]
-    return ["sh", str(project / "gradlew")]
-
-
 def gradle(build: Build, task: str) -> Path:
     """Runs `task` and returns the unsigned file it made."""
     outputs = build.project / "app" / "build" / "outputs"
@@ -121,6 +115,4 @@ def gradle(build: Build, task: str) -> Path:
 
 def stop_gradle(build: Build) -> None:
     """Stops this build's Gradle daemon, if the project was made."""
-    command = gradlew(build.project)
-    if Path(command[-1]).exists():
-        subprocess.run([*command, "--stop", "--quiet"], cwd=build.project, check=False, env=build.env)
+    stop_daemon(build.project, build.env)

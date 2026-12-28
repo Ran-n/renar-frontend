@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/28 05:36:11.015927
++ Revised: 	2026/12/28 08:18:31.676268
 -->
 
 # Development guide
@@ -269,7 +269,7 @@ The Windows files (`renar-<version>-windows-x86_64-setup.exe` and `-portable.zip
 keys. On Windows the app looks for the newest release on GitHub or GitLab and checks the `.minisig` statement before it
 downloads; after the download it checks the file against the statement and the signature, and only then runs it.
 
-The signing key is kept encrypted, and the backup key apart from it. Where: see the owner's private notes.
+The signing key is kept encrypted, and the backup key apart from it.
 `rust/packaging/release_files.py` writes the `.b3` and, with the signing key, the `.minisig` of each file, then checks
 each against the keys built into the app. It never looks for the key: `--key`, `--release-key` on the build scripts, or
 `RENAR_RELEASE_KEY` names the GPG-encrypted file, which is decrypted straight into the signing tool and never written
@@ -384,8 +384,8 @@ show its old text for a few seconds.
 
 `landing/.well-known/assetlinks.json` names the app and the certificate its APKs are signed with
 (`apksigner verify --print-certs <apk>`). `python rust/packaging/android/links.py <sha256>...` writes it. Google Play
-signs with a certificate of its own, shown in the Play Console under App integrity: add it when the app is there, or
-links open the browser for whoever installed from Play. Android reads the file when the app is installed or updated; on
+signs with a certificate of its own, which has to be added too, or links open the browser for whoever installed from
+Play: `TODO.md`, item 25, says where it is shown. Android reads the file when the app is installed or updated; on
 a phone, `adb shell pm get-app-links app.renar` says whether it accepted it (`verified`).
 
 ### What the home page waits for

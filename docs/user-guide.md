@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/27 23:00:16.111273
++ Revised: 	2026/12/28 08:18:31.812499
 -->
 
 # User guide
@@ -23,7 +23,7 @@ How to use Renar, screen by screen. New here? Start with [Your account](#your-ac
 - **Profile › Edit profile** changes your name, e-mail, photo and background; **Change password** is beside it.
 - **Profile › Security** turns on an authenticator: from then on, signing in also asks for the code your authenticator
   app shows. Save the ten recovery codes; they are shown once and each works once.
-- **Delete account** closes the account after a grace period. Signing in again before it ends stops it.
+- **Delete account…**, at the foot of **Edit profile**, closes the account after a grace period. Signing in again before it ends stops it.
 
 After your first sign-in a short tour shows what each tab is for. It doesn't come back on your other devices.
 
@@ -144,11 +144,13 @@ an episode's number, and the rankings. It isn't on sale yet; whoever runs the se
 Renar looks for a new version two seconds after every start, and every hour while it stays open.
 
 - **Android, downloaded from a forge:** a notice appears when a new version is out. It downloads the update, checks its
-  signature and opens Android's installer. **Profile › App version** does the same whenever you want.
+  signature and opens Android's installer. **Check now**, on the row **Renar** of **Profile › About**, looks whenever you
+  want.
 - **Android, from Google Play:** updates come through Play. Google signs that copy with its own key, so changing between
   the two copies means uninstalling first.
-- **Windows, with the installer:** the same notice. Renar closes, installs the new version and opens again. **Profile ›
-  Updates** checks whenever you want, and can turn the automatic checks off.
+- **Windows, with the installer:** the same notice. Renar closes, installs the new version and opens again. The row **Renar**
+  of **Profile › About** has **Check now**, **Skip this version** when there is one, and under it a switch for the automatic checks. While
+  you're signed out Renar checks all the same and shows a version you skipped, since that row can't be reached.
 - **Windows, the portable zip:** the notice leads to the releases' page. Download the new zip, unpack it and delete the
   old folder.
 
@@ -174,5 +176,5 @@ is out; **Profile** still has the update.
 
 Open an issue on [GitHub](https://github.com/Ran-n/renar-frontend/issues) or
 [GitLab](https://gitlab.com/Ran-n/renar-frontend/-/issues), or use **Profile › Report a problem**. Say which version
-you have (**Profile › App version**), which device, and what you did just before;
+you have (the row **Renar** in **Profile › About**), which device, and what you did just before;
 [CONTRIBUTING.md](../CONTRIBUTING.md#reporting-bugs) lists what helps.

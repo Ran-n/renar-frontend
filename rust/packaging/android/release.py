@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:31.332015
-Revised: 2026/12/28 05:34:29.180590
+Revised: 2026/12/28 08:18:32.495539
 
 Builds every Android release file in one command: an APK per CPU, the universal APK and the Google Play bundle, each
 signed with the upload key, searched for build-machine paths, and given a BLAKE3 checksum; the APKs also get the
@@ -43,6 +43,7 @@ import release_env  # packaging/, found through the path above
 import stamps
 from activity import MANIFEST, clear_activity, install_activity
 from build import ROOT, theme_window
+from libraries import packed, refuse_unlisted
 from links import plain, published_certificates
 from ndk_link import newest_ndk
 from play import asks_to_install, without_installs
@@ -174,6 +175,7 @@ def main() -> None:
         build_libraries(build, server)
         theme_window(build.project)
         install_activity(build.project)
+        refuse_unlisted(packed(build.project, build.env))
         made = [make(build, artifact, key, server) for artifact in ARTIFACTS]
     finally:
         stop_gradle(build)

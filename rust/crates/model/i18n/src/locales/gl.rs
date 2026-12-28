@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.580311
-+ Revised: 	2026/12/28 07:30:12.378121
++ Revised: 	2026/12/28 08:18:32.955148
 */
 
 //! Galician. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -1824,6 +1824,10 @@ pub static GL: &[(&str, &str)] = &[
         "O significado da espiral, e as cores coas que está debuxada.",
     ),
     (
+        "The time to confirm your email is over: if you sign out, you can't log in again until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days.",
+        "O prazo para confirmar o teu correo rematou: se pechas a sesión, non poderás iniciala de novo ata que o confirmes. As contas sen confirmar elimínanse pasados {cleanup_days} días.",
+    ),
+    (
         "The update is already being installed.",
         "A actualización xa se está instalando.",
     ),
@@ -2044,7 +2048,7 @@ pub static GL: &[(&str, &str)] = &[
         "Unknown confirmation purpose",
         "Motivo de confirmación descoñecido",
     ),
-    ("Unlike", "Xa non me gusta"),
+    ("Unlike", "Quitar gústame"),
     (
         "Unlock custom colors with Premium",
         "Desbloquea cores personalizadas con Premium",
@@ -2267,6 +2271,10 @@ pub static GL: &[(&str, &str)] = &[
         "Non te podes seguir a ti mesmo",
     ),
     ("You earned a badge", "Conseguiches unha insignia"),
+    (
+        "You have less than a day left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days.",
+        "Quédache menos dun día para confirmar o teu correo, ou non poderás iniciar sesión. As contas sen confirmar elimínanse pasados {cleanup_days} días.",
+    ),
     (
         "You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days.",
         "Quédanche {days} días para confirmar o teu correo, ou non poderás iniciar sesión. As contas sen confirmar elimínanse pasados {cleanup_days} días.",

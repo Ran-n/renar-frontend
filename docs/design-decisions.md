@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/28 07:30:12.182779
++ Revised: 	2026/12/28 08:18:31.570444
 -->
 
 # Design decisions
@@ -841,8 +841,7 @@ process and its own parent), and `taskkill /T /F`s whatever's left.
 **Why:** `flet run`'s file-watcher supervisor never verifies its own child
 app process actually started, and never exits itself when the visible window
 is closed by anything other than Flet's own graceful shutdown — killing
-`flet.exe` alone leaves the underlying `python.exe` server running (see
-[[flet-snackbar-quirks]] / [[feedback_frontend_restart_required]]: this is
+`flet.exe` alone leaves the underlying `python.exe` server running (this is
 why a "restart" can silently keep serving stale code). A supervisor whose
 child died on launch (e.g. the port already in use) or whose window got
 closed the blunt way is left orphaned indefinitely — still "watching" files,
@@ -940,8 +939,7 @@ anywhere in the working tree — same "empty = disabled" convention as
 `brevo_api_key`/OneSignal's REST key.
 
 **Done, outside this patch's scope:** the upload keystore is generated
-(`keytool -genkeypair`, never inside a working tree; where: see the
-owner's private notes) and
+(`keytool -genkeypair`, never inside a working tree) and
 `uv run build aab` — not the raw `flet build aab`, which skips
 `_patch_android_signing_config()` entirely and silently produces a
 debug-signed bundle — has been confirmed to produce a correctly
@@ -1510,6 +1508,25 @@ handed over, no check changes the offer or deletes a download.
 way, then writes its settings and ends. A window that is closed by hand hides at once and goes on for at most 4 seconds,
 less than a new start waits for it.
 
+### Signed out, nothing stands between the reader and an update (Rust app)
+
+On Windows a skipped version and turned-off checks count only while somebody is signed in. Signed out, the notice shows a
+skipped version and the app asks for new ones (`banner_shows` and `asks_by_itself` in `rust/crates/ui/update/src/state.rs`);
+the notice's ✕ hides it for that run alone. After signing in the choices count again: neither is erased.
+
+**Why:** the row that checks, offers a skipped version again and turns the checks on is in Profile. Somebody whose version
+can no longer sign in would have had no way to the one that can.
+
+### The Android app's libraries are a checked-in list, which Gradle must agree with (Rust app)
+
+`rust/packaging/android/libraries.json` names every library with a file in the release app's runtime classpath, with the
+license its POM names. `rust/scripts/gradle_licenses.py` makes the reader's list from it, so an ordinary build needs neither
+Gradle nor a network. `libraries.py` writes it, and the two packaging scripts resolve the classpath again and stop when
+it differs, versions included.
+
+**Why:** the list used to name what the app asks for by hand, while dx asks for three more and each brings others along:
+64 in all. CameraX also holds Google's libyuv, whose BSD license wants its own text shown.
+
 ### WebView2 is asked for, never fetched (Rust app)
 
 On a computer without Microsoft's WebView2 runtime no window can open. The installer looks for it where
@@ -1885,8 +1902,7 @@ pre-Android-12 `launch_background.xml` path and exercises none of this. Any
 future check of this needs API 31+ hardware or an emulator.
 
 **The shipped loading screen is the design; this spec is the reference.**
-It was originally built from a mockup hosted as a Claude artifact, and that
-link is dead — the artifact no longer exists, so for a while the backlog
+It was originally built from a mockup on a web page that no longer exists, so for a while the backlog
 carried a "doesn't match the design" item measured against something nobody
 could open. Owner confirmed (2026-08-13) the current look is what's wanted, so
 the spec lives here instead of behind a URL that can rot:
@@ -4397,7 +4413,7 @@ ruff, `# Size reason: over the limits until BACKLOG Bnn splits it.` above the `d
 lines keeps its `# File-size reason:`. Both checks report a park on something within the limits (`RUF100` an unused
 `noqa`, the checker a stale reason), so a split must remove its parks, and `grep -rn "BACKLOG Bnn"` lists what an item
 has left. The view splits (B36-B45, B60-B62), the test modules (B63) and the remaining modules (B67) held them
-all. B33 and B36-B45 were dropped on 2026-12-28, since the Flet app gets no more releases: the marks that name them stay
+all. B33, B36-B45, B60-B65 and B67 were dropped on 2026-12-28, since the Flet app gets no more releases: the marks that name them stay
 as the reason their code is long (the share cards were brought within the limits the same day, every card image byte-identical); a new function within the limits needs no marker, and a new one over them fails.
 
 **When a split makes a parameter keyword-only:** the unit tests won't notice a caller that still passes it
@@ -5419,8 +5435,8 @@ first read is the only one that waits for the read to end.
 
 Phase 2 check, on that build: 40 cold starts (default, Gruvbox hard, Midnight and a light custom theme, 5 each in OS dark
 and OS light) with every page-margin frame off the theme's background: none, after the launcher and the Android splash.
-Two starts (default dark 3 and Gruvbox hard light 2) each had one black frame, while another session's emulator was
-running on the same host; both were re-run and the re-runs were clean. The first runs are kept in the scratch folder. A clean-install first launch (no saved theme) shows the signed-out look
+Two starts (default dark 3 and Gruvbox hard light 2) each had one black frame, while another emulator was
+running on the same host; both were re-run and the re-runs were clean. A clean-install first launch (no saved theme) shows the signed-out look
 for the OS, Gruvbox light on a light OS, with no off-theme frame.
 
 Still open (TODO 60 (a)): the light-to-light status-bar switch was not captured with the app in front; the owner's
@@ -5471,8 +5487,7 @@ Talked through on 2026-12-15; nothing is built and nothing is planned in TODO.md
   the same status chips; a plan's page is a show's page (Status, Rate, Restart for Rewatch, cycles as seasons,
   sessions as the episode grid); a session's page is an episode's page (check, Rate as "how it felt", date ✎,
   Where? as the gym) with its sets typed in place, the only new editor. On a training day the plan is the Continue
-  card with "Log session". The mock-up is the "Renar with everything" artifact
-  (https://claude.ai/artifact/MqPSj4YrXVrawCQnhihf2G). Today `MediaType` is only film, tv_show and book, so this needs
+  card with "Log session". Today `MediaType` is only film, tv_show and book, so this needs
   a new type and backend tables.
 - **Sign in with Renar.** If separate apps ever share the account, the Renar backend acts as the OAuth/OIDC identity
   provider; splitting auth into its own service is not needed for that.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:29.146281
-+ Revised: 	2026/12/27 23:00:19.548386
++ Revised: 	2026/12/28 09:31:14.236331
 */
 
 //! The updater's words: the version row, the banner's line, and what each failure is called.
@@ -50,6 +50,10 @@ pub fn handed_text(handed: &Handed, lang: Lang) -> Option<(&'static str, bool)> 
             true,
         )),
         Handed::Busy => Some((lang.tr("The update is already being installed."), false)),
+        Handed::Gone => Some((
+            lang.tr("No downloaded update is ready to install. Tap Update first."),
+            true,
+        )),
         Handed::Started | Handed::Closing => None,
     }
 }

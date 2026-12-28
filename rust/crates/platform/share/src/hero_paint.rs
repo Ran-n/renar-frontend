@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:18.758184
-+ Revised: 	2026/12/27 06:01:47.273186
++ Revised: 	2026/12/28 09:31:12.521976
 */
 
 //! Draws a hero card, back to front: the backdrop and its shade, the poster over its shadow, the grade, the texts,
@@ -91,26 +91,25 @@ fn paint_text(canvas: &mut Canvas, kit: &Kit, text: &HeroText) {
 /// Draws `card` over `art` and answers the PNG.
 ///
 /// # Errors
-/// [`Error`] when the fonts can't be read or the picture can't be made.
-pub fn hero_card(card: &HeroCard, art: &Art) -> Result<Vec<u8>, Error> {
-    let kit = Kit::load()?;
-    let mut canvas = backdrop(art.backdrop.as_deref(), &kit, (CARD_W, CARD_H))?;
+/// [`Error`] when the picture can't be made.
+pub fn hero_card(kit: &Kit, card: &HeroCard, art: &Art) -> Result<Vec<u8>, Error> {
+    let mut canvas = backdrop(art.backdrop.as_deref(), kit, (CARD_W, CARD_H))?;
     shade(&mut canvas);
     let text = measure_hero(&kit.fonts, card);
     paste_poster(&mut canvas, art.poster.as_deref(), text.text_top);
     if let Some(grade) = card.badge {
         grade_badge(
             &mut canvas,
-            &kit,
+            kit,
             (CARD_W - MARGIN, MARGIN),
             (grade, BADGE_R),
         );
     }
-    paint_text(&mut canvas, &kit, &text);
+    paint_text(&mut canvas, kit, &text);
     let corner = (CARD_W - MARGIN, CARD_H - MARGIN);
     match &card.address {
-        Some(address) => addressed_mark(&mut canvas, &kit, corner, address),
-        None => branding_mark(&mut canvas, &kit, corner, 1.0),
+        Some(address) => addressed_mark(&mut canvas, kit, corner, address),
+        None => branding_mark(&mut canvas, kit, corner, 1.0),
     }
     canvas.png()
 }

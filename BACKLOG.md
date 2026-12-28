@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/28 08:18:31.219214
++ Revised: 	2026/12/28 09:31:11.865363
 -->
 
 # Backlog
@@ -14,9 +14,9 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **17** | **35** |
+| **17** | **36** |
 
-Next backlog number: 70
+Next backlog number: 71
 
 ## Index
 
@@ -55,6 +55,7 @@ Next backlog number: 70
 - [B58. Load posters straight from TMDB](#b58-load-posters-straight-from-tmdb)
 - [B59. Loading rings keep the other look's frames after a light/dark switch](#b59-loading-rings-keep-the-other-looks-frames-after-a-lightdark-switch)
 - [B68. Send the browser's UTC offset from the web app](#b68-send-the-browsers-utc-offset-from-the-web-app)
+- [B70. Write Arabic, Hebrew, Hindi and Thai on the pictures to share](#b70-write-arabic-hebrew-hindi-and-thai-on-the-pictures-to-share)
 
 ## Using the backlog
 
@@ -816,3 +817,20 @@ it on the previous day; the native apps send `X-UTC-Offset` and are right. Found
 - The browser knows its offset (`new Date().getTimezoneOffset()`); Flet's page may expose it, or a small client
   hook can send it once per session. The backend already takes `X-UTC-Offset` and `utc_offset` (stats).
 - Once done, revert the UTC expectation in `test_activity_drilldown_renders_streak_bar` to the local day.
+
+## B70. Write Arabic, Hebrew, Hindi and Thai on the pictures to share
+
+**Added:** 2026-12-28 · Area: Sharing
+**Why:** the share cards place one letter after the other from left to right (`rust/crates/platform/share/src/font.rs`).
+Arabic and Hebrew run the other way, and in Arabic, the scripts of India, Thai, Khmer, Burmese and others the letters
+change or move with their neighbours. So these are treated as letters no font has: a title takes the app's own name for
+it, and a comment loses them, or reads "…" when nothing else is left.
+**Goal:** such a title or comment is written on the card as the app's own screens show it.
+
+### Notes
+- `needs_shaping` in `letters.rs` lists the scripts. The device's fonts for them exist on Windows (Segoe UI, Nirmala UI,
+  Leelawadee UI) and Android (Noto); Poppins itself has Devanagari.
+- Measured on 2026-12-28 in a small program built as the app is: `rustybuzz` 0.20.1 and `unicode-bidi` 0.3.18 add
+  0.52 MB. Check first which shaping crate is kept up.
+- Widths, ink and outlines would go by runs of shaped letters instead of single ones, each line put in order after it is
+  broken, and Thai broken by a dictionary or between letter groups.

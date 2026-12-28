@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:16.002369
-+ Revised: 	2026/12/25 13:52:16.002369
++ Revised: 	2026/12/28 09:31:12.258706
 */
 
 //! Draws a comment's card: the sheet, the header with the poster, the author's row, the quote, its day, and the
@@ -238,13 +238,29 @@ fn paint_rule_and_foot(canvas: &mut Canvas, kit: &Kit, card: &CommentCard, layou
 /// # Errors
 /// [`Error`] when the picture can't be made.
 pub fn comment_card(card: &CommentCard, art: &CommentArt) -> Result<Vec<u8>, Error> {
-    let kit = Kit::load()?;
+    comment_card_with(&Kit::load()?, card.clone(), art)
+}
+
+/// The same, written with the fonts of `kit`.
+pub(crate) fn comment_card_with(
+    kit: &Kit,
+    mut card: CommentCard,
+    art: &CommentArt,
+) -> Result<Vec<u8>, Error> {
+    let mut none = String::new();
+    kit.fonts.settle([
+        &mut card.title,
+        card.show_title.as_mut().unwrap_or(&mut none),
+        &mut card.comment_text,
+        &mut card.author_name,
+    ]);
+    let card = &card;
     let layout = measure_comment(&kit.fonts, card);
     let mut canvas = Canvas::new(layout.metrics.panel_w, layout.panel_h, BG)?;
     paint_panel(&mut canvas, &layout);
-    paint_header(&mut canvas, &kit, &layout, art.poster.as_deref());
-    paint_author(&mut canvas, &kit, (card, &layout), art.avatar.as_deref());
-    paint_quote(&mut canvas, &kit, card, &layout);
-    paint_rule_and_foot(&mut canvas, &kit, card, &layout);
+    paint_header(&mut canvas, kit, &layout, art.poster.as_deref());
+    paint_author(&mut canvas, kit, (card, &layout), art.avatar.as_deref());
+    paint_quote(&mut canvas, kit, card, &layout);
+    paint_rule_and_foot(&mut canvas, kit, card, &layout);
     canvas.png()
 }

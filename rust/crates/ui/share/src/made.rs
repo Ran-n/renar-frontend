@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.471398
-+ Revised: 	2026/12/28 08:39:24.330484
++ Revised: 	2026/12/28 09:43:48.647147
 */
 
 //! What the sheet is about to send, made again with every choice: the title's name is looked up, the card drawn off
@@ -307,7 +307,8 @@ async fn make(
             text,
         });
     }
-    let (picture, preview) = drawn(card, art).await?;
+    let translated = asked.about.translated.clone();
+    let (picture, preview) = drawn(card, translated, art).await?;
     Some(Ready {
         kind,
         picture: Some(picture),
@@ -338,10 +339,10 @@ async fn look_up(asked: &Asked, which: Name) -> Option<String> {
     }
 }
 
-/// The card as a PNG, and a small one for the sheet.
-async fn drawn(card: Card, art: Art) -> Option<(Vec<u8>, String)> {
+/// The card as a PNG, and a small one for the sheet. A name that can't be written gives way to the `translated` one.
+async fn drawn(card: Card, translated: String, art: Art) -> Option<(Vec<u8>, String)> {
     let made = aside(move || {
-        let picture = card.draw(&art)?;
+        let picture = card.written(translated, renar_share::writes).draw(&art)?;
         let small = STANDARD.encode(renar_share::preview(&picture)?);
         let preview = format!("data:image/jpeg;base64,{small}");
         Ok::<_, renar_share::Error>((picture, preview))

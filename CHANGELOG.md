@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 09:03:21.083420
++ Revised: 	2026/12/28 09:31:11.925738
 -->
 
 # Changelog
@@ -46,6 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Whoever is signed out can always update on Windows: the notice shows a skipped version too, and the app looks for new ones even with the automatic checks turned off. Without the profile there was no other way to update. Both choices count again after signing in
 - Closing the update's notice while signed out hides it until the next start, not for good
 - An update that was downloaded whole, but not installed, no longer fails at every later try with "Check your connection"
+- An update whose downloaded file was deleted while the app is open can be downloaded again at once, and the app says so. Every press failed with "Couldn't start the installer." until the next check
 - A check for updates that only half succeeded keeps the update that is ready. It dropped the offer and deleted the download, and could delete it while the administrator step was reading it
 - Cancelling an update stops it at once also while the server says nothing, and a server that takes the request and never answers is given up after a minute
 - "Update" on the portable copy leads to the releases' page, as the user guide says, instead of showing an error
@@ -102,6 +103,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A new comment or a reply shows also in a discussion of more than a hundred comments
 - A like that another refresh had brought already no longer shows as taken back, with a wrong count
 - Pressing "Share" twice on a comment or a review shares it once
+- A picture to share has every letter of Esperanto, as in "Finiĝinta", and titles, names and comments in Russian, Greek, Japanese, Korean, Chinese and more, written with the device's own fonts. Each of those letters was an empty box
+- An emoji that can't be drawn on a picture to share is left out, without a box or a double space. A title in Arabic, Hebrew, Hindi or Thai goes by its name in the app there, and as it was picked in the words beside the picture
+- A Japanese or Chinese text on a picture to share fills its lines and ends in "…" when it is too long. It was cut after one line, without a sign
 - Unblocking somebody and leaving at once brings their comments back on every screen, and says it if it failed
 - A review half written is there when its dialog is opened again, and so is a theme that wasn't saved. Closing them threw everything away
 - An import whose sources had to be asked for with "Try again" shows its progress to the end, instead of stopping at the first step

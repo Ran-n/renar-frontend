@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/28 08:39:22.837823
++ Revised: 	2026/12/28 09:43:49.001139
 -->
 
 # Design decisions
@@ -4568,6 +4568,32 @@ place that touches the bundled files — any new card element should go
 through it rather than reaching for `ImageFont` directly, so a future
 font swap stays a one-function change. Keep `assets/fonts/OFL.txt`
 alongside the `.ttf` files; it's the license, not incidental clutter.
+
+### Share cards take what Poppins lacks from its own letters and from the device's fonts (Rust app)
+
+Poppins has neither Esperanto's ĉ ĝ ĥ ĵ ŝ nor any Cyrillic, Greek, Japanese, Korean or Chinese, and the cards drew an
+empty box for each. Now (`rust/crates/platform/share/src/`):
+
+- **Esperanto's letters are made of Poppins' own letters and its own circumflex** (`accents.rs`), placed where the
+  typeface puts the mark of a like letter (č, š, ğ, Ê); the j loses its dot. **Why not a second font in the app:** made
+  so they have the exact weight and shape of the letters beside them, on every device, add no file and need no licence.
+- **Other scripts come from the device's fonts** (`device.rs`): Segoe UI, Yu Gothic, Malgun Gothic and Microsoft YaHei
+  on Windows, Roboto and Noto Sans CJK on Android, bold for the bold weights where there is one. Until Android 14, Noto
+  Sans CJK has one weight, so a Japanese title is thinner there. **Why not in the app:** one such font has 10 to 20 MB.
+  A file is opened only for a letter that needs it and is mapped into memory, not read, until the card is drawn.
+- **Chinese characters take Japan's shapes** when the card has kana, or a character that only Japan writes; Korea's beside
+  hangul; else China's. The server doesn't say a title's language, so "東京物語" alone gets the Chinese shapes.
+- **What no font has is left out** (`legible.rs`), with its space. On Android that is most emoji, whose font has pictures
+  and no outlines; Windows has outlines, drawn in the text's colour. The skin colour of an emoji, flags and the
+  further parts of a joined one are left out everywhere. A text of which nothing is left reads "…".
+- **A title's name that can't be written whole gives way to its name in the app's language on the picture.** The words sent beside
+  it keep the name that was picked, since any app shows them. "Original" stays on offer: knowing beforehand would mean
+  opening fonts each time the sheet opens.
+- **Arabic, Hebrew, the scripts of India, Thai and others that aren't written one letter after the other count as what
+  no font has.** One by one, from left to right, their letters would be wrong. Shaping them needs two more crates and
+  about 0.5 MB (BACKLOG.md, B70).
+
+Chinese and Japanese lines break between letters, never before a closing mark or after an opening one.
 
 ### Share cards: match home_view.py's hero card, not a new lookalike layout
 

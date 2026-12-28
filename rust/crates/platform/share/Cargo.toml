@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/25 13:52:15.612358
-#+ Revised: 	2026/12/25 13:52:15.612358
+#+ Revised: 	2026/12/28 09:31:12.111553
 # ------------------------------------------------------------------------------
 
 [package]
@@ -16,11 +16,17 @@ publish.workspace = true
 
 [dependencies]
 renar-model-theme.workspace = true
+icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+memmap2 = "0.9"
 thiserror.workspace = true
 tiny-skia = { version = "0.11.4", default-features = false, features = ["std", "simd"] }
 tracing.workspace = true
-ttf-parser = { version = "0.25.1", default-features = false, features = ["std"] }
+ttf-parser = { version = "0.25.1", default-features = false, features = ["std", "gvar-alloc", "variable-fonts"] }
+
+[dev-dependencies]
+renar-model-i18n.workspace = true
+tempfile = "3"
 
 [lints]
 workspace = true

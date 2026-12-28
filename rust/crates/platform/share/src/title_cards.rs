@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:28.424649
-+ Revised: 	2026/12/27 06:01:47.477094
++ Revised: 	2026/12/28 09:31:13.848085
 */
 
 //! The title, episode and season cards: what each says and how its facts are coloured. `hero` lays them out.
@@ -10,6 +10,7 @@ use crate::badges::Grade;
 use crate::hero::HeroCard;
 use crate::hero_paint::hero_card;
 use crate::icons::Source;
+use crate::kit::Kit;
 use crate::palette::{AQUA, BLUE, FG_DIM, GREEN, RED, Rgb};
 use crate::{Art, Error};
 
@@ -174,7 +175,15 @@ impl SeasonCard {
 /// # Errors
 /// [`Error`] when the picture can't be made.
 pub fn title_card(card: &TitleCard, art: &Art) -> Result<Vec<u8>, Error> {
-    hero_card(&card.hero(), art)
+    title_card_with(&Kit::load()?, card.clone(), art)
+}
+
+/// The same, written with the fonts of `kit`.
+pub(crate) fn title_card_with(kit: &Kit, mut card: TitleCard, art: &Art) -> Result<Vec<u8>, Error> {
+    let mut nobody = String::new();
+    let show = card.show_name.as_mut().unwrap_or(&mut nobody);
+    kit.fonts.settle([&mut card.title, show]);
+    hero_card(kit, &card.hero(), art)
 }
 
 /// The card of a season, as a PNG. `art` holds the series' backdrop, and the season's poster or else the series'.
@@ -182,7 +191,10 @@ pub fn title_card(card: &TitleCard, art: &Art) -> Result<Vec<u8>, Error> {
 /// # Errors
 /// [`Error`] when the picture can't be made.
 pub fn season_card(card: &SeasonCard, art: &Art) -> Result<Vec<u8>, Error> {
-    hero_card(&card.hero(), art)
+    let (kit, mut card) = (Kit::load()?, card.clone());
+    kit.fonts
+        .settle([&mut card.show_title, &mut card.season_title]);
+    hero_card(&kit, &card.hero(), art)
 }
 
 #[cfg(test)]

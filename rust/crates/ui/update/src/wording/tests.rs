@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:29.188076
-+ Revised: 	2026/12/27 23:00:19.624368
++ Revised: 	2026/12/28 09:31:14.298987
 */
 
 //! What the version row and the banner say.
@@ -134,6 +134,8 @@ fn the_installers_answer_is_told_only_when_the_reader_must_act() {
     assert!(refused.1);
     let busy = handed_text(&Handed::Busy, ENGLISH).expect("told");
     assert!(!busy.1);
+    let gone = handed_text(&Handed::Gone, ENGLISH).expect("told");
+    assert!(gone.0.ends_with("Tap Update first.") && gone.1);
     let permission = handed_text(&Handed::NeedsPermission, ENGLISH).expect("told");
     assert!(!permission.1);
     assert_eq!(

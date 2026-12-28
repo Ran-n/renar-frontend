@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.039079
-+ Revised: 	2026/12/27 15:55:39.625508
++ Revised: 	2026/12/28 09:43:48.590436
 */
 
 //! What is being shared: a title's, an episode's or a season's card, and the words and the address that go with it.
@@ -22,6 +22,8 @@ pub struct About {
     /// The server's id of the title, or of the series of an episode or a season. One typed by hand has none, and then
     /// there is no link and no name in another language.
     pub title_id: Option<i64>,
+    /// Its name in the app's language, also for a reader who sees the original ones.
+    pub translated: String,
     /// Its name in its own language, when it is known.
     pub original: Option<String>,
 }
@@ -64,22 +66,34 @@ impl Card {
 
     /// The card with the title, or the series of an episode or a season, called `name`, and with `address` under
     /// Renar's mark.
-    pub fn ready(mut self, name: String, address: Option<String>) -> Self {
+    pub fn ready(self, name: String, address: Option<String>) -> Self {
+        let mut card = self.called(name);
+        match &mut card {
+            Self::Title(card) => card.address = address,
+            Self::Season(card) => card.address = address,
+            Self::Grades(card, _) => card.address = address,
+        }
+        card
+    }
+
+    fn called(mut self, name: String) -> Self {
         match &mut self {
-            Self::Title(card) => {
-                *card.show_name.as_mut().unwrap_or(&mut card.title) = name;
-                card.address = address;
-            }
-            Self::Season(card) => {
-                card.show_title = name;
-                card.address = address;
-            }
-            Self::Grades(card, _) => {
-                card.show_title = name;
-                card.address = address;
-            }
+            Self::Title(card) => *card.show_name.as_mut().unwrap_or(&mut card.title) = name,
+            Self::Season(card) => card.show_title = name,
+            Self::Grades(card, _) => card.show_title = name,
         }
         self
+    }
+
+    /// The card to draw: called `translated` when `writes` says that its name can't be written. The words sent beside the picture keep the name that was picked, which any app shows.
+    pub fn written(self, translated: String, writes: impl Fn(&str) -> bool) -> Self {
+        if translated.is_empty() || writes(self.name()) {
+            return self;
+        }
+        tracing::info!(
+            "a title's name can't be written on its card, which takes the translated one"
+        );
+        self.called(translated)
     }
 
     /// The name of the title, or of the series of an episode or a season.
@@ -176,6 +190,15 @@ mod tests {
         });
         let season = season.ready("Meridiano".to_owned(), Some("renar.app/t/1".to_owned()));
         assert_eq!(season.line(), "Meridiano · Season 2");
+    }
+
+    #[test]
+    fn a_name_that_can_t_be_written_gives_way_to_the_app_s_on_the_picture_only() {
+        let card = Card::Title(film()).ready("جدایی".to_owned(), None);
+        let ours = || "Winter Meridian".to_owned();
+        assert_eq!(card.clone().written(ours(), |_| true).name(), "جدایی");
+        assert_eq!(card.clone().written(ours(), |_| false).name(), ours());
+        assert!(words_of(&card, 12).starts_with("جدایی (2021)"));
     }
 
     #[test]

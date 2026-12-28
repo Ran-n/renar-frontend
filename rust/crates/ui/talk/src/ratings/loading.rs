@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.440783
-+ Revised: 	2026/12/25 14:19:37.810839
++ Revised: 	2026/12/28 09:28:27.333596
 */
 
 //! Loading what something is rated. A part that doesn't come leaves its place as it was.
@@ -9,6 +9,7 @@
 use dioxus::prelude::*;
 use renar_model_api::{Episode, Kind};
 use renar_platform_api::{Api, ApiError, EpisodeRef, Thread};
+use renar_ui_shared::newest;
 
 use super::given::Mine;
 use super::store::Rated;
@@ -21,9 +22,17 @@ fn note_failure(error: &ApiError) {
     }
 }
 
+/// The number of a load that starts now, counted in `loads`.
+fn next(mut loads: CopyValue<u32>) -> u32 {
+    let load = loads.cloned() + 1;
+    loads.set(load);
+    load
+}
+
 impl Rated {
     /// What Renar's readers give it.
     pub(super) fn load_renar(mut self) {
+        let load = next(self.renar_load);
         self.home.run(async move {
             let (api, Thread { title, episode }) = (consume_context::<Api>(), self.of.cloned());
             let answer = match (episode, title.id) {
@@ -38,6 +47,9 @@ impl Rated {
                 }
                 (Some(_), None) => return, // an episode of a series the catalog doesn't know has none
             };
+            if self.renar_load.cloned() != load {
+                return;
+            }
             match answer {
                 Ok(ratings) => self.renar.set(ratings),
                 Err(error) => note_failure(&error),
@@ -95,19 +107,28 @@ impl Rated {
     pub(super) fn first_mine(self) {
         let known = self.given.filter(|_| self.entry.peek().is_some());
         match known.and_then(|given| given.mine.call(self.at())) {
-            Some(mine) => self.take_mine(mine),
+            Some(mine) => {
+                next(self.mine_load);
+                self.take_mine(mine);
+            }
             None => self.load_mine(),
         }
     }
 
-    /// Reads again what the reader watched and gave.
+    /// Reads again what the reader watched and gave, and once more when something is written to it meanwhile.
     pub fn load_mine(mut self) {
+        let load = next(self.mine_load);
         let Some(entry) = *self.entry.peek() else {
             self.again.set(None);
             return;
         };
         self.home.run(async move {
-            match consume_context::<Api>().watched(entry).await {
+            let is_old = || self.mine_load.cloned() != load;
+            let ask = || async move { consume_context::<Api>().watched(entry).await };
+            let Some(answer) = newest(entry, is_old, ask).await else {
+                return;
+            };
+            match answer {
                 Ok(watched) => self.take_mine(Mine::of(&watched, self.at())),
                 Err(error) => note_failure(&error),
             }
@@ -127,3 +148,6 @@ impl Rated {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

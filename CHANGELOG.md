@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 08:39:22.742607
++ Revised: 	2026/12/28 09:28:26.964664
 -->
 
 # Changelog
@@ -137,6 +137,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Home and the Library no longer go on offering an episode that was marked when the answer after it was lost
 - "Share" on a title, an episode, a season and a series' grades shows that it is working, opens the sheet once however often it is pressed, and not over another screen
 - The download of "Export your data" goes on when its screen is left, and how it ended is told wherever the reader is, unless they signed out. Leaving stopped it without a word
+- "+10" and "+25" on Home's book card, pressed right after typing a page, go on from the typed page. They went on from the one before, and the typed page was lost
+- A series' episodes show also when the app couldn't find out whether it is in the library, instead of loading forever
+- "Mark season watched" becomes "Unmark season as watched" once every episode that is out is marked, also in a season still airing, and can't be pressed before the first one is out. It stayed as it was and did nothing
+- The diary, notifications, the feed, other people's libraries and a discussion's comments no longer skip rows in the middle when they are loaded again while the next page is on its way, and that page comes without scrolling away and back, in the Library and the lists too
+- Marking or deleting a notification no longer hides one that comes at that moment
+- The question about marking or unmarking other episodes no longer closes a dialog that was opened meanwhile
+- The first Enter on a button after holding it down has opened a dialog works. It did nothing
+- What was watched, the ratings and the lists of rewatches no longer go back to an older answer when something is changed while they load
 - In Galician, "reconto", "carteis", "cartel", "sobrescribe" and "mantén premido" are written as they should, two questions lost their Spanish opening mark, and the reminder's close button says "Pechar"
 - Taking back a like is "Forigi ŝaton" in Esperanto, which had the word for disliking. Galician and Spanish say "Quitar gústame" and "Quitar me gusta", no longer so near to "Non me gusta" and "No me gusta"
 - Profile, Third-party licenses, names on Android every library that Gradle packs in the app, 64 with those that CameraX, AppCompat and Material bring, and the libyuv in CameraX with its own license. It named none of them. Packaging the app stops when the list and Gradle differ

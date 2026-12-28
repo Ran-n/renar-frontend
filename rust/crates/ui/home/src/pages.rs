@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.587399
-+ Revised: 	2026/12/25 02:50:29.587399
++ Revised: 	2026/12/28 09:28:27.051445
 */
 
 //! The page a book is at, moved by quick taps before the server knows. Several taps go out as one save.
@@ -47,10 +47,14 @@ impl Pages {
         self.total.is_some_and(|total| self.shown >= total)
     }
 
+    /// The reader is at `page` before the server knows: one they typed. Never past the end.
+    pub fn go_to(&mut self, page: i32) {
+        self.shown = self.total.map_or(page, |total| page.min(total));
+    }
+
     /// Moves `pages` on, never past the end, and answers the tap's number.
     pub fn tap(&mut self, pages: i32) -> u64 {
-        let moved = self.shown.saturating_add(pages);
-        self.shown = self.total.map_or(moved, |total| moved.min(total));
+        self.go_to(self.shown.saturating_add(pages));
         self.taps += 1;
         self.taps
     }

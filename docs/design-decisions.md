@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/28 08:39:22.837823
++ Revised: 	2026/12/28 09:28:26.994015
 -->
 
 # Design decisions
@@ -3526,10 +3526,12 @@ Marks, grades, pages and status of one entry go one after the other, whichever s
 read again, once for several in a row. So has one that failed, unless the entry or the session is gone: marking the next
 episode takes two or three requests, and the first may have been done. Entries don't wait for each other.
 
-A read of an entry can be older than a write and answer after it, and would undo it on screen. `AsOf` notes the moment of
-the question and says whether the answer still holds: nothing was written to that entry since, from any screen, nor is on
-its way. A title's page then waits for the write and asks again.
-**Why no limit of rounds:** each one takes another write of the reader's, so it ends when they stop.
+A read of an entry can be older than a write and answer after it, and would undo it on screen. `newest` notes the moment
+of the question (`AsOf`) and whether the answer still holds: nothing was written to that entry since, from any screen, nor
+is on its way. If it doesn't, it waits for the write and asks again.
+**Why no limit of rounds:** each one takes another write of the reader's, so it ends when they stop. **Why it asks by
+itself, and doesn't leave it to the write:** one that fails because the entry is gone tells no screen, and the read after a
+write can fail too. The ratings do the same.
 
 ### An import belongs to the app, not to its screen (Rust app)
 
@@ -3555,6 +3557,10 @@ the other lists by the page load what is above the end of the screen and a page 
 is below comes again by scrolling. The Library does it only while it is open, else on return, and a premium reader's in
 pages of 240 whatever their page size. A newer load cancels the one before. The diary, the notifications and the blocked
 people ask only for the first page when they are opened again and nothing changed here.
+
+A next page asked for during a load waits until the load ends, and one on its way when a load begins is asked for again
+after it. **Why not let both run:** the load may bring fewer rows than there were, and the page would follow a gap.
+Changing the rows here (a notification read or deleted) ends a load that began before the change, and begins it again.
 
 ### A half-typed comment outlives a rebuilt screen
 
@@ -5027,6 +5033,14 @@ season. It is enabled once every aired episode of the season is watched
 (the backend refuses a grade before that), opens the same rating gauge as
 a title, and shows the grade once given. Marking the last episode watched
 enables it without a reload. The season share card carries the grade.
+
+### The season's button counts the episodes that can be marked (Rust app)
+
+"Mark season watched" turns into "Unmark season as watched" when every episode that can be marked is: those that are out,
+and those without a day, which the server takes too. As the whole show's button, it doesn't wait for what is to come. It
+used to, so in a season still airing it offered to mark what was marked already and did nothing. Before the
+first episode is out the button can't be pressed. Unmarking takes the mark off every episode of the season, also off one
+whose day was moved to later after it was marked; the server passes over those that have none.
 
 ### Library page size is a premium preference kept on the device
 

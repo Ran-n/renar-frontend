@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.857652
-+ Revised: 	2026/12/28 05:51:22.584348
++ Revised: 	2026/12/28 09:28:27.276146
 */
 
 //! Lists that come by the page: the first at once, the next ones as the reader scrolls to them.
 
 use std::collections::HashSet;
 
-use dioxus::core::Task;
+use dioxus::core::{Runtime, Task};
 use dioxus::prelude::*;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use renar_platform_api::{ApiError, Page};
@@ -50,7 +50,7 @@ pub struct List<S: Source> {
     asked: Signal<usize>,
     /// Whether there is a next page.
     pub(crate) more: Signal<bool>,
-    /// Whether it is on its way.
+    /// Whether the reader waits for it. During a load it is asked for only afterwards: where it starts isn't known before.
     pub(crate) fetching: Signal<bool>,
     /// Counts loads and changes: an answer from before the last one is dropped.
     turn: Signal<u64>,
@@ -62,6 +62,8 @@ pub struct List<S: Source> {
 struct Now {
     /// What loads, which the next load or change ends.
     task: Option<Task>,
+    /// It loads the rows again, not the next page.
+    is_loading: bool,
     /// How many rows the reader has come to.
     sight: usize,
 }
@@ -121,13 +123,16 @@ impl<S: Source> List<S> {
 
     /// Ends what is still on its way: its answer would be a late one.
     fn begin(mut self) -> u64 {
-        let overtaken = self.now.write().task.take();
+        let overtaken = {
+            let mut now = self.now.write();
+            now.is_loading = false;
+            now.task.take()
+        };
         if let Some(overtaken) = overtaken {
             overtaken.cancel();
         }
         let turn = *self.turn.peek() + 1;
         self.turn.set(turn);
-        self.fetching.set(false);
         turn
     }
 
@@ -140,6 +145,7 @@ impl<S: Source> List<S> {
     /// Forgets the rows, as before the first load.
     pub fn forget(mut self) {
         self.begin();
+        self.fetching.set(false);
         self.rows.set(None);
         self.asked.set(0);
         self.now.write().sight = 0;
@@ -149,10 +155,11 @@ impl<S: Source> List<S> {
 
     /// Forgets all but the first page.
     pub fn fold(mut self) {
+        self.begin();
+        self.fetching.set(false);
         if *self.asked.peek() <= S::SIZE {
             return;
         }
-        self.begin();
         if let Some(rows) = self.rows.write().as_mut() {
             rows.truncate(S::SIZE);
         }
@@ -206,13 +213,19 @@ impl<S: Source> List<S> {
             if *self.turn.peek() != turn {
                 return;
             }
+            self.now.write().is_loading = false;
             match answer {
                 Ok(Some(all)) => self.show(all),
                 Ok(None) => {}
                 Err(error) => self.fail(error),
             }
+            if *self.fetching.peek() {
+                self.fetch_next();
+            }
         });
-        self.now.write().task = Some(task);
+        let mut now = self.now.write();
+        now.task = Some(task);
+        now.is_loading = true;
     }
 
     async fn open_pages(self) -> Result<Joined<S::Row>, ApiError> {
@@ -243,13 +256,25 @@ impl<S: Source> List<S> {
         }
     }
 
-    /// Loads the next page, when there is one and it isn't on its way.
+    /// Loads the next page, when there is one and it isn't on its way. One asked for while the list is loaded again comes
+    /// after that, from where the list ends then.
     pub fn load_more(mut self) {
         if !*self.more.peek() || *self.fetching.peek() {
             return;
         }
         self.fetching.set(true);
         self.stuck.set(None);
+        if !self.now.peek().is_loading {
+            self.fetch_next();
+        }
+    }
+
+    /// Asks for the page after the rows there are, which the reader waits for.
+    fn fetch_next(mut self) {
+        if !*self.more.peek() {
+            self.fetching.set(false);
+            return;
+        }
         let turn = *self.turn.peek();
         let task = spawn(async move {
             let from = *self.asked.peek();
@@ -279,169 +304,38 @@ impl<S: Source> List<S> {
         rows.extend(fresh::<S>(page.rows, &mut known));
     }
 
-    /// Changes the rows that are loaded.
+    /// Changes the rows that are loaded. What was on its way is from before the change, so it is asked for again.
     pub fn edit(mut self, change: impl FnOnce(&mut Vec<S::Row>)) {
+        let was_loading = self.now.peek().is_loading;
         self.begin();
         if let Some(rows) = self.rows.write().as_mut() {
             change(rows);
         }
+        // in the list's own scope: the row that asks may go with the change
+        Runtime::current().in_scope(self.rows.origin_scope(), || {
+            if was_loading {
+                self.refresh();
+            } else if *self.fetching.peek() {
+                self.fetch_next();
+            }
+        });
     }
 
     /// Takes out the row with `id`, which the server no longer has: the next page starts one earlier.
     pub fn remove(mut self, id: i64) {
-        self.edit(|rows| rows.retain(|row| S::id(row) != Some(id)));
         let asked = self.asked.peek().saturating_sub(1);
         self.asked.set(asked);
+        self.edit(|rows| rows.retain(|row| S::id(row) != Some(id)));
     }
 
     /// Takes out every row: the server has none left.
     pub fn clear(mut self) {
-        self.edit(Vec::clear);
         self.asked.set(0);
         self.more.set(false);
         self.stuck.set(None);
+        self.edit(Vec::clear);
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use std::cell::RefCell;
-
-    use dioxus::prelude::*;
-    use renar_platform_api::{ApiError, Page};
-    use renar_ui_shared::testing::{settle, use_app};
-
-    use super::{List, Source, joined};
-
-    thread_local! {
-        /// Where the pages asked for start.
-        static ASKED: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
-        /// The newest row.
-        static NEWEST: RefCell<i64> = const { RefCell::new(1000) };
-    }
-
-    /// A thousand rows, the newest first.
-    #[derive(Clone, Copy, PartialEq)]
-    struct Long;
-
-    impl Source for Long {
-        type Row = i64;
-        const SIZE: usize = 10;
-
-        async fn page(self, from: usize) -> Result<Page<i64>, ApiError> {
-            ASKED.with_borrow_mut(|asked| asked.push(from));
-            let first = NEWEST.with_borrow(|newest| *newest) - i64::try_from(from).expect("small");
-            Ok(Page {
-                rows: (0..10).map(|row| first - row).collect(),
-                more: true,
-            })
-        }
-
-        fn id(row: &i64) -> Option<i64> {
-            Some(*row)
-        }
-    }
-
-    /// The pages asked for since the last time.
-    fn asked(dom: &mut VirtualDom) -> Vec<usize> {
-        settle(dom);
-        ASKED.take()
-    }
-
-    #[test]
-    fn a_list_loads_again_only_what_changed_and_only_as_far_as_the_reader_is() {
-        fn app() -> Element {
-            use_app();
-            use_context_provider(|| List::new(Long));
-            rsx! {}
-        }
-        let mut dom = VirtualDom::new(app);
-        dom.rebuild_in_place();
-        let run = |dom: &VirtualDom, act: fn(List<Long>)| {
-            dom.in_scope(ScopeId::APP, || act(consume_context()));
-        };
-        run(&dom, List::check);
-        assert_eq!(asked(&mut dom), [0], "nothing was there");
-        for _ in 0..4 {
-            run(&dom, List::load_more);
-            settle(&mut dom);
-        }
-        assert_eq!(ASKED.take(), [10, 20, 30, 40]);
-        run(&dom, List::check);
-        assert_eq!(asked(&mut dom), [0], "the first page is as it was");
-        run(&dom, |mut list| list.now.write().sight = 12);
-        run(&dom, List::refresh);
-        assert_eq!(asked(&mut dom), [0, 10, 20], "a page past the reader");
-        NEWEST.set(1001);
-        run(&dom, List::check);
-        assert_eq!(asked(&mut dom), [0, 0, 10, 20], "a new row came");
-    }
-
-    #[test]
-    fn a_load_that_was_overtaken_asks_for_nothing_more() {
-        fn app() -> Element {
-            use_app();
-            use_context_provider(|| List::new(Long));
-            rsx! {}
-        }
-        let mut dom = VirtualDom::new(app);
-        dom.rebuild_in_place();
-        dom.in_scope(ScopeId::APP, || {
-            let list = consume_context::<List<Long>>();
-            list.refresh();
-            list.refresh();
-            list.refresh();
-        });
-        assert_eq!(asked(&mut dom), [0]);
-    }
-
-    #[derive(Clone, Copy, PartialEq)]
-    struct Named;
-    #[derive(Clone, Copy, PartialEq)]
-    struct Unnamed;
-
-    impl Source for Named {
-        type Row = i64;
-        const SIZE: usize = 3;
-
-        async fn page(self, _: usize) -> Result<Page<i64>, ApiError> {
-            Err(ApiError::Unreachable)
-        }
-
-        fn id(row: &i64) -> Option<i64> {
-            Some(*row)
-        }
-    }
-
-    impl Source for Unnamed {
-        type Row = i64;
-        const SIZE: usize = 3;
-
-        async fn page(self, _: usize) -> Result<Page<i64>, ApiError> {
-            Err(ApiError::Unreachable)
-        }
-
-        fn id(_: &i64) -> Option<i64> {
-            None
-        }
-    }
-
-    fn pages() -> Vec<Page<i64>> {
-        let page = |rows, more| Page { rows, more };
-        vec![page(vec![5, 4, 3], true), page(vec![3, 2], false)]
-    }
-
-    #[test]
-    fn a_row_that_moved_between_two_pages_is_shown_once_and_still_counted() {
-        let all = joined::<Named>(pages());
-        assert_eq!(
-            (all.rows, all.asked, all.more),
-            (vec![5, 4, 3, 2], 5, false)
-        );
-    }
-
-    #[test]
-    fn rows_nobody_can_tell_apart_are_all_shown() {
-        assert_eq!(joined::<Unnamed>(pages()).rows, [5, 4, 3, 3, 2]);
-    }
-}
+mod tests;

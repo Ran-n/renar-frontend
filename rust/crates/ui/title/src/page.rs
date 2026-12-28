@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.656749
-+ Revised: 	2026/12/28 08:39:26.621660
++ Revised: 	2026/12/28 09:28:27.502396
 */
 
 //! What a title's page and an episode's page know, and how they keep up with the other screens. What the opener knew is
@@ -13,12 +13,15 @@ use std::rc::Rc;
 
 use dioxus::core::{ScopeId, current_scope_id};
 use dioxus::prelude::*;
+use futures_util::future::join;
 use renar_model_api::{
     Adaptation, Credits, Details, Entry, Episode, Kind, RatingsSummary, WatchEvent,
 };
 use renar_model_i18n::Lang;
 use renar_platform_api::{Api, ApiError, TitleRef};
-use renar_ui_shared::{AsOf, Change, Opening, Toasts, Words, spawn_in, unsent, use_changes};
+use renar_ui_shared::{
+    Change, Dialogs, Nav, Opening, Toasts, Words, spawn_in, unsent, use_changes,
+};
 use renar_ui_watch::{Here, change, complain, use_here};
 
 use crate::asks::Ask;
@@ -141,6 +144,8 @@ pub struct Page {
     pub stale: CopyValue<Stale>,
     /// The season whose episodes are shown.
     pub season: Signal<Option<i32>>,
+    /// That season stands in for the reader's, which couldn't be found out.
+    pub(crate) is_makeshift: CopyValue<bool>,
     /// The one episode an episode's page shows.
     pub only: Signal<Option<Spot>>,
     /// The question or list open on top.
@@ -176,6 +181,7 @@ pub fn use_page(opening: &Opening, only: Option<Spot>) -> Page {
         seasons: use_signal(BTreeMap::new),
         stale: use_hook(|| CopyValue::new(Stale::default())),
         season: use_signal(|| only.map(|(season, _)| season)),
+        is_makeshift: use_hook(|| CopyValue::new(false)),
         only: use_signal(|| only),
         ask: use_signal(|| None),
         here: use_here(),
@@ -254,6 +260,16 @@ impl Page {
     pub fn open(mut self, ask: Ask) {
         if self.here.is_open() {
             self.ask.set(Some(ask));
+        }
+    }
+
+    /// Opens a question the reader didn't ask for, unless they have a dialog open by now, the page's or any other: that one
+    /// stays, and the question isn't asked.
+    pub fn offer(self, ask: Ask) {
+        let is_free = self.ask.peek().is_none()
+            && !consume_context::<Dialogs>().any(consume_context::<Nav>());
+        if is_free {
+            self.open(ask);
         }
     }
 
@@ -392,17 +408,17 @@ impl Page {
         }
     }
 
-    /// Reads again what the reader has watched. Dropped when something is written meanwhile, on any screen: that write
-    /// asks again.
+    /// Reads again what the reader has watched, and once more when something is written meanwhile, on any screen. A load
+    /// that starts brings it by itself.
     pub async fn read_again(mut self) {
         let Some(entry) = self.entry_id() else { return };
-        let asked = AsOf::now(entry);
-        let api = consume_context::<Api>();
-        let (watched, film) =
-            futures_util::future::join(api.watched(entry), self.ask_watches()).await;
-        if !asked.holds() || self.entry_id() != Some(entry) {
+        let load = *self.load.peek();
+        let ask = move || async move {
+            join(consume_context::<Api>().watched(entry), self.ask_watches()).await
+        };
+        let Some((watched, film)) = self.newest((entry, load), ask).await else {
             return;
-        }
+        };
         self.show_watches(film);
         match watched {
             Ok(watched) => {
@@ -411,6 +427,8 @@ impl Page {
                     self.history.set(history);
                 }
             }
+            // another device removed it
+            Err(error) if error.is_missing() => return self.load_entry(load).await,
             Err(error) => {
                 tracing::warn!(%error, "what was watched couldn't be read again");
                 self.stale();

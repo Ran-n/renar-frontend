@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.586021
-+ Revised: 	2026/12/28 08:39:26.430867
++ Revised: 	2026/12/28 09:28:27.446062
 */
 
 //! Asking for everything on a page at once.
@@ -13,7 +13,7 @@ use futures_util::StreamExt;
 use futures_util::future::{join, join3, join5};
 use renar_model_api::{Entry, Kind, Status, WatchEvent};
 use renar_platform_api::{Api, ApiError, Part};
-use renar_ui_shared::{AsOf, written};
+use renar_ui_shared::newest;
 
 use crate::history::History;
 use crate::page::{Answer, EpisodeList, Loads, Page, Recent, words};
@@ -103,26 +103,18 @@ impl Page {
         *self.load.peek() != load
     }
 
-    /// What `ask` answers about `entry`, asked again when something was written to it meanwhile: an answer from before a
-    /// write would undo it on screen. Each new round takes another write, so it ends. `None` once `load` is no longer the
+    /// The newest that `ask` answers about `entry`, whatever is written to it meanwhile. `None` once `load` is no longer the
     /// last one, or the page has another entry.
-    async fn newest<T, F>(self, (entry, load): (i64, u32), ask: impl Fn() -> F) -> Option<T>
+    pub(crate) async fn newest<T, F>(
+        self,
+        (entry, load): (i64, u32),
+        ask: impl Fn() -> F,
+    ) -> Option<T>
     where
         F: Future<Output = T>,
     {
-        while !self.is_old(load) {
-            let asked = AsOf::now(entry);
-            let answer = Box::pin(ask()).await;
-            if self.is_old(load) || self.entry_id() != Some(entry) {
-                return None;
-            }
-            if asked.holds() {
-                return Some(answer);
-            }
-            tracing::debug!("the entry was changed while it was being read: it is read again");
-            written(entry).await;
-        }
-        None
+        let is_old = || self.is_old(load) || self.entry_id() != Some(entry);
+        newest(entry, is_old, ask).await
     }
 
     /// Loads the reader's entry, or finds it. One that another device removed may be there again as a new one, or not at
@@ -195,7 +187,10 @@ impl Page {
                 tracing::warn!(%error, "the reader's entry couldn't be read again");
                 self.warn(words().error(&error));
             }
-            Err(error) => self.problem.set(Some(error)),
+            Err(error) => {
+                self.problem.set(Some(error));
+                self.pick_season(); // the episodes can be read all the same
+            }
         }
     }
 
@@ -293,10 +288,12 @@ impl Page {
         }
     }
 
-    /// Opens the season the reader is at, once both the seasons and what they watched are known. A season they chose
-    /// stays.
+    /// Opens the season the reader is at, once both the seasons and what they watched are known. When it couldn't be found
+    /// out whether they have the series the first one opens, until that is known. A season they chose stays.
     pub fn pick_season(mut self) {
-        if self.season.peek().is_some() || !*self.settled.peek() {
+        let is_known = *self.settled.peek();
+        let is_picked = self.season.peek().is_some() && !self.is_makeshift.cloned();
+        if is_picked || !(is_known || self.problem.peek().is_some()) {
             return;
         }
         let waiting = self.entry_id().is_some() && *self.history.peek() == Answer::Waiting;
@@ -309,6 +306,7 @@ impl Page {
             default_season(seasons.unwrap_or_default(), history.came())
         };
         if let Some(season) = season.filter(|_| !waiting) {
+            self.is_makeshift.set(!is_known);
             self.season.set(Some(season));
             self.run(self.load_season(season));
         }
@@ -316,6 +314,7 @@ impl Page {
 
     /// Shows `season`, from its first page when it was seen before.
     pub fn open_season(mut self, season: i32) {
+        self.is_makeshift.set(false);
         self.season.set(Some(season));
         self.run(self.load_season(season));
         if *self.history.peek() == Answer::Failed {

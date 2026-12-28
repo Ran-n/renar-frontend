@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.622323
-+ Revised: 	2026/12/28 08:39:26.528775
++ Revised: 	2026/12/28 09:28:27.474410
 */
 
 //! Marking episodes as watched, and everything that hangs on it: rewatches, grades, and catching up with what was skipped.
@@ -349,7 +349,7 @@ impl Page {
                 .tr("Could not load seasons {seasons} to check earlier episodes. Try again.");
             self.warn(fill(text, &[("seasons", &listed(unreadable))]));
         } else if count(&lots) > 0 {
-            self.open(Ask::Earlier(lots));
+            self.offer(Ask::Earlier(lots));
         }
     }
 
@@ -362,7 +362,7 @@ impl Page {
             .map(|history| history.after(here))
             .unwrap_or_default();
         if !later.is_empty() && self.is_about(here) {
-            self.open(Ask::Later(later));
+            self.offer(Ask::Later(later));
         }
     }
 

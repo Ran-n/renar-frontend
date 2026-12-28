@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.179724
-+ Revised: 	2026/12/27 23:47:01.562651
++ Revised: 	2026/12/28 09:32:47.036995
 */
 
 //! The reader's lists as the screen has loaded them.
@@ -44,6 +44,10 @@ pub struct Lists {
     question: CopyValue<u64>,
     /// Counts loads: an older one that answers late is dropped.
     load: CopyValue<u64>,
+    /// The newest load hasn't answered.
+    loading: CopyValue<bool>,
+    /// The reader reached the end while a load was on its way: the next page follows it.
+    at_the_end: CopyValue<bool>,
 }
 
 /// The lists, on their way.
@@ -56,6 +60,8 @@ pub fn use_lists() -> Lists {
         saving: use_saving(),
         question: use_hook(|| CopyValue::new(0)),
         load: use_hook(|| CopyValue::new(0)),
+        loading: use_hook(|| CopyValue::new(false)),
+        at_the_end: use_hook(|| CopyValue::new(false)),
     };
     use_hook(|| lists.load());
     lists
@@ -86,6 +92,10 @@ impl Lists {
     pub fn load(mut self) {
         let load = self.load.cloned() + 1;
         self.load.set(load);
+        self.loading.set(true);
+        if *self.tail.peek() == Tail::Loading {
+            self.at_the_end.set(true); // it takes the place of the next page
+        }
         let open = self.rows.peek().as_ref().map_or(0, Vec::len);
         let work = pages(consume_context::<Api>(), open);
         self.saving.stay(async move {
@@ -93,6 +103,8 @@ impl Lists {
             if self.load.cloned() != load {
                 return;
             }
+            self.loading.set(false);
+            let has_next = self.at_the_end.replace(false) && page.is_ok();
             match page {
                 Ok(page) => {
                     self.failed.set(false);
@@ -104,6 +116,9 @@ impl Lists {
                     tracing::warn!(%error, "could not load the lists");
                     self.not_loaded();
                 }
+            }
+            if has_next {
+                self.load_more();
             }
         });
     }
@@ -131,6 +146,10 @@ impl Lists {
     /// Loads the next page, if there is one to ask for.
     pub fn load_more(mut self) {
         if !self.tail.peek().can_load() {
+            return;
+        }
+        if self.loading.cloned() {
+            self.at_the_end.set(true);
             return;
         }
         self.tail.set(Tail::Loading);
@@ -198,7 +217,7 @@ mod tests {
     use renar_ui_shared::testing::{settle, use_app};
     use tokio::sync::oneshot;
 
-    use super::{Asking, Lists, add, use_lists};
+    use super::{Asking, Lists, Tail, add, use_lists};
 
     /// The lists, and the way to answer the save that was sent from the question of a new one.
     fn saving() -> (VirtualDom, Lists, oneshot::Sender<()>) {
@@ -225,17 +244,17 @@ mod tests {
         (dom, lists, answer)
     }
 
-    fn asking(dom: &VirtualDom, lists: Lists) -> Option<Asking> {
+    fn asking(dom: &VirtualDom, lists: &Lists) -> Option<Asking> {
         dom.in_scope(ScopeId::APP, || lists.asking.peek().clone())
     }
 
     #[test]
     fn a_save_closes_the_question_it_was_sent_from() {
         let (mut dom, lists, answer) = saving();
-        assert_eq!(asking(&dom, lists), Some(Asking::New));
+        assert_eq!(asking(&dom, &lists), Some(Asking::New));
         answer.send(()).expect("somebody waits");
         settle(&mut dom);
-        assert_eq!(asking(&dom, lists), None);
+        assert_eq!(asking(&dom, &lists), None);
     }
 
     #[test]
@@ -247,7 +266,7 @@ mod tests {
         });
         answer.send(()).expect("somebody waits");
         settle(&mut dom);
-        assert_eq!(asking(&dom, lists), Some(Asking::New));
+        assert_eq!(asking(&dom, &lists), Some(Asking::New));
     }
 
     /// It was dropped without a word.
@@ -263,6 +282,24 @@ mod tests {
         });
         settle(&mut dom);
         assert_eq!(was_sent.blocking_recv(), Ok(()));
+    }
+
+    /// A next page asked for from the lists that are being loaded again could leave a gap.
+    #[test]
+    fn the_next_page_waits_for_a_load_and_follows_it() {
+        let (dom, mut lists, _answer) = saving();
+        dom.in_scope(ScopeId::APP, || {
+            lists.tail.set(Tail::More);
+            lists.load_more();
+            assert_eq!(*lists.tail.peek(), Tail::Loading);
+            lists.load();
+            assert!(lists.at_the_end.cloned(), "it took the page's place");
+            lists.at_the_end.set(false);
+            lists.tail.set(Tail::More);
+            lists.load_more();
+            assert!(lists.at_the_end.cloned());
+            assert_eq!(*lists.tail.peek(), Tail::More, "nothing was asked yet");
+        });
     }
 
     #[test]

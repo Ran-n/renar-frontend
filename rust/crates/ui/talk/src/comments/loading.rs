@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.774305
-+ Revised: 	2026/12/27 23:47:05.660820
++ Revised: 	2026/12/28 09:28:27.303797
 */
 
 //! Loading a discussion, page by page.
@@ -132,20 +132,21 @@ impl Talk {
 
     /// Loads the page after the ones on screen. A failure leaves the button to ask again.
     pub fn load_more(mut self) {
-        if *self.paging.peek() {
+        if *self.paging.peek() || !*self.more.peek() {
             return;
         }
         self.paging.set(true);
-        let load = self.load.cloned();
+        let (load, from) = (self.load.cloned(), self.counted.cloned());
         self.home.run(async move {
             let (api, thread, order) =
                 (consume_context::<Api>(), self.thread(), self.order.cloned());
-            let answer = api.comments_by(&thread, order, self.counted.cloned()).await;
+            let answer = api.comments_by(&thread, order, from).await;
             self.paging.set(false);
+            let is_next = self.load.cloned() == load && self.counted.cloned() == from;
             match answer {
                 Err(error) => complain(&error, None),
-                Ok(_) if self.load.cloned() != load => {} // a reload took the pages' place meanwhile
-                Ok(page) => self.append(page),
+                Ok(page) if is_next => self.append(page),
+                Ok(_) => self.load_more(), // a load brought other pages meanwhile: the one after those
             }
         });
     }
@@ -157,3 +158,6 @@ impl Talk {
         self.rows.set(Some(joined(shown, page.rows)));
     }
 }
+
+#[cfg(test)]
+mod tests;

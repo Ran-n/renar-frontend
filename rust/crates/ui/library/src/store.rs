@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.786035
-+ Revised: 	2026/12/28 05:51:20.387907
++ Revised: 	2026/12/28 09:28:27.136446
 */
 
 //! What the library screen has loaded. It lives above the screen.
@@ -190,11 +190,11 @@ impl Library {
             is_this.then(|| rows.clone())
         });
         self.rows.set(seen);
-        self.at_the_end.set(false);
         self.sight.set(0);
-        self.tail.set(Tail::Loading);
         *self.shelf.write() += 1;
         self.load();
+        self.at_the_end.set(false); // what was asked for belonged to the shelf before
+        self.tail.set(Tail::Loading);
     }
 
     /// Loads again what the reader has come to, and the unread count. What is on screen stays until all of it is there,
@@ -235,6 +235,10 @@ impl Library {
     pub(crate) fn load(mut self) {
         let load = self.load.cloned() + 1;
         self.load.set(load);
+        let takes_a_page_s_place = !self.loading.cloned() && *self.tail.peek() == Tail::Loading;
+        if takes_a_page_s_place && self.rows.peek().is_some() {
+            self.at_the_end.set(true);
+        }
         self.loading.set(true);
         self.stale.set(false);
         if self.problem.peek().is_some() {
@@ -350,11 +354,40 @@ mod tests {
     use renar_ui_shared::testing::{settle, use_app};
     use renar_ui_shared::{Change, Nav, Screen};
 
-    use super::Library;
+    use super::{Library, Tail};
 
     /// How often the shelf was asked for.
     fn loads(dom: &VirtualDom) -> u64 {
         dom.in_scope(ScopeId::APP, || consume_context::<Library>().load.cloned())
+    }
+
+    /// The next page was dropped for the load, and the reader at the end had to scroll away and back.
+    #[test]
+    fn a_page_on_its_way_follows_the_load_that_takes_its_place() {
+        fn app() -> Element {
+            use_app();
+            use_context_provider(Settings::default);
+            use_context_provider(Library::new);
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let mut library = consume_context::<Library>();
+            library.rows.set(Some(Vec::new()));
+            library.tail.set(Tail::More);
+            library.load();
+            assert!(!library.at_the_end.cloned());
+            library.loading.set(false);
+            library.load_more();
+            library.load();
+            assert!(library.at_the_end.cloned());
+            library.start();
+            assert!(
+                !library.at_the_end.cloned(),
+                "another shelf begins at its top"
+            );
+        });
     }
 
     #[test]

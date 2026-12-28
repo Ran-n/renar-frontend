@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 05:51:10.428759
-+ Revised: 	2026/12/28 05:51:10.428759
++ Revised: 	2026/12/28 09:28:27.108084
 */
 
 //! What a book's card keeps back when it goes, or when the app is about to close. No request reaches the server here, so
@@ -18,7 +18,7 @@ use super::{Reading, use_reading};
 fn book() -> Entry {
     serde_json::from_value(serde_json::json!({
         "id": 1, "media_type": "book", "title": "Winter Meridian", "display_title": "Winter Meridian",
-        "status": "watching", "episodes_watched": 0, "is_favorite": false, "pages_read": 42,
+        "status": "watching", "episodes_watched": 0, "is_favorite": false, "pages_read": 42, "pages_total": 300,
         "created_at": "2026-12-24T20:00:00Z", "updated_at": "2026-12-24T20:00:00Z"
     }))
     .expect("a library entry")
@@ -100,4 +100,49 @@ async fn nothing_is_sent_for_a_reader_who_signed_out() {
         go();
     };
     assert!(!is_sent(&after(tap, signed_out)));
+}
+
+/// The page on the card, and the text of its field.
+fn shown(dom: &VirtualDom) -> (i32, String) {
+    dom.in_scope(ScopeId::APP, || {
+        let card = *consume_context::<Signal<Option<Reading>>>().peek();
+        let card = card.expect("a card");
+        (card.pages().shown(), card.text())
+    })
+}
+
+/// The tap moved on from the page before, and the typed one was lost.
+#[tokio::test]
+async fn a_tap_right_after_typing_a_page_moves_on_from_that_page() {
+    let at_once = after(
+        |card| {
+            card.typing("100".into());
+            card.submit(); // the press takes the cursor out of the field
+            card.tap(10);
+        },
+        nothing,
+    );
+    assert_eq!(shown(&at_once), (110, "110".into()));
+    let typed = |card: &Reading| {
+        card.typing("295".into());
+        card.submit();
+    };
+    let dom = after(typed, || {
+        let card = *consume_context::<Signal<Option<Reading>>>().peek();
+        tap(card.as_ref().expect("a card"));
+    });
+    assert_eq!(shown(&dom), (300, "300".into()), "the last page");
+}
+
+#[tokio::test]
+async fn a_tap_over_something_that_is_no_page_moves_on_from_the_shown_one() {
+    let dom = after(
+        |card| {
+            card.typing("abc".into());
+            card.submit();
+            card.tap(10);
+        },
+        nothing,
+    );
+    assert_eq!(shown(&dom), (52, "52".into()));
 }

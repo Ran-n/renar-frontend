@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.265955
-+ Revised: 	2026/12/28 00:25:38.539991
++ Revised: 	2026/12/28 05:36:12.558456
 */
 
 //! Whose answer it is: retries, sessions that end or change under a request, and the server's news.
@@ -87,10 +87,7 @@ async fn an_answer_that_comes_after_signing_out_is_dropped() {
 async fn a_request_refused_because_the_password_changed_meanwhile_is_sent_again() {
     let server = MockServer::start().await;
     Mock::given(path("/auth/change_password"))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_json(json!({ "access_token": "new", "token_type": "bearer" })),
-        )
+        .respond_with(new_token())
         .mount(&server)
         .await;
     Mock::given(path("/notifications/unread_count"))
@@ -108,6 +105,85 @@ async fn a_request_refused_because_the_password_changed_meanwhile_is_sent_again(
     let (answer, changed) =
         futures_util::future::join(api.unread(), api.change_password(&change)).await;
     assert_eq!((answer, changed), (Ok(5), Ok(())));
+}
+
+/// A server where the password is being changed: it refuses the old token at once, and answers the change with
+/// `changed` only later.
+async fn changing_the_password(changed: ResponseTemplate) -> MockServer {
+    let server = MockServer::start().await;
+    Mock::given(path("/auth/change_password"))
+        .respond_with(changed.set_delay(Duration::from_millis(300)))
+        .mount(&server)
+        .await;
+    Mock::given(header("authorization", "Bearer old"))
+        .respond_with(ResponseTemplate::new(401))
+        .mount(&server)
+        .await;
+    server
+}
+
+fn new_token() -> ResponseTemplate {
+    ResponseTemplate::new(200)
+        .set_body_json(json!({ "access_token": "new", "token_type": "bearer" }))
+}
+
+/// The change of the password on `server`, and what a request sent just after it answers.
+async fn changed_and_read(server: &MockServer) -> (Result<(), ApiError>, Result<i32, ApiError>) {
+    let api = Api::at(&server.uri(), Some("old"));
+    let change = PasswordChange::default();
+    let both = futures_util::future::join(api.change_password(&change), api.unread());
+    tokio::time::timeout(Duration::from_secs(5), both)
+        .await
+        .expect("neither waits for the other forever")
+}
+
+#[tokio::test]
+async fn a_request_refused_before_the_new_token_is_here_waits_for_it() {
+    let server = changing_the_password(new_token()).await;
+    Mock::given(path("/notifications/unread_count"))
+        .and(header("authorization", "Bearer new"))
+        .respond_with(unread(5))
+        .mount(&server)
+        .await;
+    assert_eq!(changed_and_read(&server).await, (Ok(()), Ok(5)));
+}
+
+#[tokio::test]
+async fn a_change_the_server_refuses_leaves_other_refusals_as_they_were() {
+    let detail = json!({ "detail": "Current password is incorrect" });
+    let mistyped = ResponseTemplate::new(401).set_body_json(detail);
+    let server = changing_the_password(mistyped).await;
+    let refused = |detail: &str| ApiError::Refused {
+        status: 401,
+        detail: detail.into(),
+    };
+    let (changed, read) = changed_and_read(&server).await;
+    assert_eq!(changed, Err(refused("Current password is incorrect")));
+    assert_eq!(read, Err(refused("")));
+}
+
+#[tokio::test]
+async fn the_news_go_on_with_the_token_of_a_password_change() {
+    let server = changing_the_password(new_token()).await;
+    let news = ResponseTemplate::new(200).set_body_string("event: badge_earned\ndata: {}\n\n");
+    for answer in [news, ResponseTemplate::new(401)] {
+        Mock::given(path("/events"))
+            .and(header("authorization", "Bearer new"))
+            .respond_with(answer)
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+    }
+    let api = Api::at(&server.uri(), Some("old"));
+    let (change, mut heard) = (PasswordChange::default(), Vec::new());
+    let both = futures_util::future::join(
+        api.change_password(&change),
+        api.listen(|event| heard.push(event)),
+    );
+    let (changed, ()) = tokio::time::timeout(Duration::from_secs(10), both)
+        .await
+        .expect("it stops when the new token is refused");
+    assert_eq!((changed, heard), (Ok(()), vec![Event::Badge]));
 }
 
 #[tokio::test]

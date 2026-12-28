@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.403666
-+ Revised: 	2026/12/27 23:00:17.664042
++ Revised: 	2026/12/28 05:36:12.809415
 */
 
 //! What the Flet app left on the device: Android updates it in place, so its files are still there. On Windows it
@@ -86,12 +86,17 @@ impl Old {
         phone::has_session(&self.phone)
     }
 
-    /// Its saved session goes to the app's own secret store.
-    pub fn hand_over_session(&self) {
-        phone::hand_over(&self.phone, &phone::ThisPhone);
-        if let Some(desktop) = &self.desktop {
-            desktop.hand_over_session();
-        }
+    /// Its saved session goes to the app's own secret store, unless that has one. Answers whether nothing is left to
+    /// try: also when there was no session.
+    pub fn hand_over_session(&self) -> bool {
+        let phone = phone::hand_over(&self.phone, &phone::ThisPhone);
+        let desktop = self.desktop.as_ref();
+        phone && desktop.is_none_or(desktop::Old::hand_over_session)
+    }
+
+    /// Deletes a phone's session that won't be taken over, once this app has its own. Answers whether none is left.
+    pub fn forget_session(&self) -> bool {
+        phone::forget(&self.phone, &phone::ThisPhone)
     }
 
     /// Deletes what nothing reads any more. The Windows program's files stay: it can still be opened.

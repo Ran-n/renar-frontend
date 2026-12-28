@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 18:59:30.256336
-+ Revised: 	2026/12/26 18:59:30.256336
++ Revised: 	2026/12/28 05:36:15.040988
 */
 
 //! The bar that says how far the reader is in a title, and the colour of each status. The colour alone never says it: a
@@ -33,7 +33,7 @@ const fn accent(status: Status) -> &'static str {
     match status {
         Status::WantToWatch => "accent_blue",
         Status::Watching => "accent_yellow",
-        Status::Paused => "accent_gray",
+        Status::Paused | Status::Unknown => "accent_gray",
         Status::Completed => "accent_green",
         Status::Dropped => "accent_red",
     }
@@ -44,7 +44,8 @@ impl StatusColours {
         let premium = user.filter(|user| user.is_premium);
         let own = premium.and_then(|user| user.status_colors.as_ref());
         let trough = look.get("surface_container_highest");
-        let paints = Status::FILTERS.map(|status| {
+        let every = Status::ALL.into_iter().chain([Status::Unknown]);
+        let paints = every.map(|status| {
             let own: Option<Hex> = own
                 .and_then(|colours| colours.get(status.wire()))
                 .and_then(|colour| colour.parse().ok());
@@ -55,7 +56,7 @@ impl StatusColours {
             };
             (status, paint)
         });
-        Self(paints.into())
+        Self(paints.collect())
     }
 
     fn of(&self, standing: Standing) -> Paint {
@@ -180,7 +181,7 @@ mod tests {
             let look = Look::from(theme);
             let colours = StatusColours::new(Some(&premium()), &look);
             let trough = look.get("surface_container_highest");
-            for status in Status::ALL {
+            for status in Status::ALL.into_iter().chain([Status::Unknown]) {
                 let bar = colours.of(Standing::At(status)).on_page;
                 assert!(bar.contrast(trough) >= 4.5, "{} {status:?}", theme.name);
             }

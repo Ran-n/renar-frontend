@@ -1,22 +1,41 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 23:00:12.965967
-+ Revised: 	2026/12/27 23:00:12.965967
++ Revised: 	2026/12/28 05:36:11.134432
 */
 
-//! A crash in the log: a release has no terminal, and without this one leaves no trace.
+//! A crash in the log: a release has no terminal, and without this one leaves no trace. On Android what is printed is in
+//! the phone's log too, so a release prints no more than it logs.
 
 use std::any::Any;
 use std::backtrace::Backtrace;
+use std::io::{Write, stderr};
 use std::panic;
 
 /// Where the message of a panic starts to quote what it was about, which can be the reader's: an error's own text, the
 /// two sides of a comparison, the text that was cut.
 const QUOTES: [&str; 5] = [": ", "\n", ";", " of `", " slicing `"];
 
-/// Logs every panic from now on, and then does with it what was done before.
+/// What is printed of a panic.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Print {
+    /// All of it, as Rust does.
+    Whole,
+    /// Nothing it quotes.
+    Cut,
+}
+
+/// Logs every panic from now on, and prints it. What then becomes of the program isn't decided here.
 pub fn log_each() {
-    let before = panic::take_hook();
+    follow(if cfg!(debug_assertions) {
+        Print::Whole
+    } else {
+        Print::Cut
+    });
+}
+
+fn follow(print: Print) {
+    let whole = panic::take_hook();
     panic::set_hook(Box::new(move |crash| {
         let place = crash.location().map(ToString::to_string);
         let place = place.unwrap_or_default();
@@ -25,7 +44,11 @@ pub fn log_each() {
         let trace = Backtrace::force_capture();
         let what = message_of(crash.payload());
         tracing::error!(what, place, log_each = ?known, "crashed\n{trace:#}");
-        before(crash);
+        match print {
+            Print::Whole => whole(crash),
+            // without a terminal there is nowhere to print
+            Print::Cut => drop(writeln!(stderr(), "crashed at {place}: {what}")),
+        }
     }));
 }
 
@@ -46,12 +69,35 @@ mod tests {
     use std::hint::black_box;
     use std::panic::catch_unwind;
 
-    use super::message_of;
+    use super::{Print, follow, message_of};
+
+    /// Set in the copy of the test that crashes.
+    const CRASHES: &str = "RENAR_TEST_CRASHES";
 
     /// What is logged of a panic of `code`.
     fn told(code: fn()) -> String {
         let payload = catch_unwind(code).expect_err("it panics");
         message_of(&*payload).to_owned()
+    }
+
+    #[test]
+    fn a_release_prints_nothing_a_crash_was_about_and_still_fails() {
+        if std::env::var_os(CRASHES).is_some() {
+            follow(Print::Cut);
+            black_box(Err::<(), _>("segreda")).expect("the server answers");
+        }
+        let program = std::env::current_exe().expect("this program");
+        let name = "a_release_prints_nothing_a_crash_was_about_and_still_fails";
+        let crashed = std::process::Command::new(program)
+            .args([name, "--nocapture"])
+            .env(CRASHES, "1")
+            .output()
+            .expect("it ran");
+        let printed = [crashed.stdout, crashed.stderr].concat();
+        let printed = String::from_utf8_lossy(&printed);
+        assert!(printed.contains("the server answers"), "{printed}");
+        assert!(!printed.contains("segreda"), "{printed}");
+        assert!(!crashed.status.success());
     }
 
     #[test]

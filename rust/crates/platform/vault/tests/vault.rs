@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:32:08.100327
-+ Revised: 	2026/12/24 23:00:21.877795
++ Revised: 	2026/12/28 05:36:13.651036
 */
 
 //! Windows Credential Manager, against a name only this test uses and removes at the end.
@@ -34,7 +34,9 @@ fn round_trip(secret: Secret) -> Result<(), VaultError> {
         Some("sec\u{f3}nd"),
         "saving again replaces it"
     );
-    secret.forget()?;
+    secret.save("")?;
+    assert_eq!(secret.load()?, None, "an emptied one is none");
+    secret.erase()?;
     assert_eq!(secret.load()?, None);
     Ok(())
 }

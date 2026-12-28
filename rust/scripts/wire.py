@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 23:23:03.804934
-Revised: 2026/12/27 15:59:11.819191
+Revised: 2026/12/28 05:39:28.634143
 
 Writes what the app and the server send each other as Rust types (crates/model/api/src/wire.rs), from the schema the
 backend publishes, and its routes (crates/platform/api/tests/routes.json), which the client's calls are tested against.
@@ -59,6 +59,10 @@ NAMES = {
 }
 # The enums the schema writes inside a field.
 FIELD_ENUMS = {("UsernameAvailability", "reason"): "NameProblem", ("DiaryEntryOut", "type"): "DiaryKind"}
+# Enums a newer server may say more of, in fields that always have one: a word this app doesn't know is `Unknown`, which
+# is in no list of choices, and the rest of the answer is read. The server refuses it if it ever comes back to it. In a
+# field that may be empty it is none.
+GROWS = ("AdaptationMatch", "CatalogType", "DiaryKind", "MediaType", "WatchStatus")
 # Bodies where null clears a field and a missing one leaves it: Option<Option<_>>.
 PATCHES = ("LibraryEntryUpdate", "PremiumStyleUpdate")
 # Fields a server from before them doesn't send: optional here even where a newer one always has them, so that the whole
@@ -162,6 +166,12 @@ class Writer:
             raise ValueError(f"more than one type: {node}")
         return options[0], "anyOf" in node
 
+    def may_be_unknown(self, owner: str, field: str, node: dict) -> bool:
+        """Whether an answer's optional `field` holds an enum with no word for one it doesn't know."""
+        name = named(node)
+        enum = "enum" in node or any("enum" in self.schemas[each] for each in name)
+        return enum and node.get("type") != "array" and owner not in self.sent and not name & set(GROWS)
+
     def field(self, owner: str, field: str, node: dict) -> str:
         inner, nullable = self.split(node)
         kind = self.kind(owner, field, inner)
@@ -174,6 +184,8 @@ class Writer:
             kind = f"Option<{kind}>"
             if owner in self.sent:
                 notes.append('skip_serializing_if = "Option::is_none"')
+            elif self.may_be_unknown(owner, field, inner):
+                notes += ["default", 'deserialize_with = "known"']
         elif not required and node.get("default") in ZERO:
             notes.append("default")
         serde = f"#[serde({', '.join(notes)})]\n" if notes else ""
@@ -197,15 +209,19 @@ pub struct {rust_name(name)} {{ {fields} }}
 
     @staticmethod
     def enum(name: str, source: str, words: list[str]) -> str:
+        grows = name in [NAMES.get(each, each) for each in GROWS]
         variants = "\n".join(f'#[serde(rename = "{word}")] {variant(word)},' for word in words)
         arms = "\n".join(f'Self::{variant(word)} => "{word}",' for word in words)
+        if grows:
+            variants += "\n/// One a newer server has.\n#[serde(other)] Unknown,"
+            arms += '\nSelf::Unknown => "unknown",'
         every = ", ".join(f"Self::{variant(word)}" for word in words)
         return f"""/// {source}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum {name} {{ {variants} }}
 
 impl {name} {{
-    /// All of them, in the server's order.
+    /// All of them{" this app knows" if grows else ""}, in the server's order.
     pub const ALL: [Self; {len(words)}] = [{every}];
 
     /// The server's word for it.
@@ -234,11 +250,19 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use serde::de::value::Error as Unread;
+use serde::de::{DeserializeOwned, IntoDeserializer};
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Tells a field sent as null, `Some(None)`, from one that wasn't sent.
 fn sent<'de, D: Deserializer<'de>, T: Deserialize<'de>>(field: D) -> Result<Option<Option<T>>, D::Error> {
     Option::deserialize(field).map(Some)
+}
+
+/// The word of a field that may be empty; one that a newer server has and this app doesn't is none.
+fn known<'de, D: Deserializer<'de>, T: DeserializeOwned>(field: D) -> Result<Option<T>, D::Error> {
+    let word: Option<String> = Option::deserialize(field)?;
+    Ok(word.and_then(|word| T::deserialize(IntoDeserializer::<Unread>::into_deserializer(word)).ok()))
 }
 
 """

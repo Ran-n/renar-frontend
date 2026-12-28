@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.135751
-+ Revised: 	2026/12/25 00:06:39.135751
++ Revised: 	2026/12/28 05:36:11.796171
 */
 
 //! The signed-in account, its profile and what premium adds to it.
@@ -9,6 +9,7 @@
 use renar_model_api::{Palette, PasswordChange, PremiumStyle, ProfileUpdate, Token, User};
 use reqwest::Method;
 
+use crate::call::Bearer;
 use crate::{Api, ApiError};
 
 const VERIFICATION: &str = "/premium/verification-request";
@@ -27,8 +28,10 @@ impl Api {
 
     /// Changes the password. Every other session of the account ends; this one goes on.
     pub async fn change_password(&self, change: &PasswordChange) -> Result<(), ApiError> {
+        let _renewal = self.memory().renewal().await;
         let call = self.call(Method::POST, "/auth/change_password");
-        let token: Token = call.json(change).answer().await?;
+        let call = call.json(change).bearer(Bearer::Renewal);
+        let token: Token = call.answer().await?;
         self.renew(token.access_token);
         Ok(())
     }

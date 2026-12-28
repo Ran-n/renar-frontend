@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.301614
-+ Revised: 	2026/12/25 15:42:57.085515
++ Revised: 	2026/12/28 05:36:14.183359
 */
 
 //! The large card: what was watched last, over its backdrop. The setting's preview draws this same card without
@@ -153,7 +153,7 @@ fn WatchButton(kind: Kind, colours: ProgressColours, actions: Option<Actions>) -
     let ProgressColours {
         status, on_status, ..
     } = colours;
-    let text = if kind == Kind::Film {
+    let text = if matches!(kind, Kind::Film | Kind::Unknown) {
         words.tr("Mark as watched")
     } else {
         words.tr("Mark next episode watched")

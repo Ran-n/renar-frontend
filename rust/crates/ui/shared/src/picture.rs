@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.757617
-+ Revised: 	2026/12/25 01:41:27.825892
++ Revised: 	2026/12/28 05:36:14.979506
 */
 
 //! A picture from the server over the icon that stands in for it.
@@ -21,6 +21,7 @@ pub const fn symbol_of(kind: Kind) -> Symbol {
         Kind::Film => Symbol::Film,
         Kind::TvShow => Symbol::Tv,
         Kind::Book => Symbol::Book,
+        Kind::Unknown => Symbol::Image,
     }
 }
 

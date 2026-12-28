@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.584433
-+ Revised: 	2026/12/27 23:00:17.873147
++ Revised: 	2026/12/28 05:36:13.497659
 */
 
 //! The store: a small JSON file, read once and written whole.
@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use renar_platform_vault::settle;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -25,6 +26,11 @@ const FILE: &str = "settings.json";
 const DAMAGED: &str = "settings.damaged.json";
 const RETRIES: u32 = 3;
 const PAUSE: Duration = Duration::from_millis(50);
+
+/// How often taking over the Flet app's session was tried, from the first failure until it works or isn't wanted.
+const TRIES: &str = "renar.old_session_tries";
+/// After so many, on as many starts, it isn't tried again.
+const MOST_TRIES: u32 = 3;
 
 type Values = BTreeMap<String, Value>;
 
@@ -69,7 +75,8 @@ impl Settings {
 
     /// The settings kept in `folder`; without any, what the Flet app left as `old`, once: the file written here is
     /// what says it was done. Its session goes first, so a start cut short takes both again and never only one. When
-    /// either is there and the system doesn't give it, nothing is written or deleted: the next start tries again.
+    /// the settings are there and the system doesn't give them, nothing is written or deleted: the next start tries
+    /// again. So it does with a session that couldn't be taken, [`MOST_TRIES`] times in all.
     pub(crate) fn taking_over(folder: &Path, old: &Old) -> Self {
         let file = folder.join(FILE);
         let found = read(&file).and_then(|own| match own {
@@ -92,12 +99,48 @@ impl Settings {
             file: Mutex::new(Some(file)),
         }));
         if changed {
-            old.hand_over_session();
-            if settings.write().is_ok() {
-                old.remove_leftovers();
-            }
+            settings.take_over_first(old);
+        } else {
+            settings.go_on_taking_over(old);
         }
         settings
+    }
+
+    fn take_over_first(&self, old: &Old) {
+        if !old.hand_over_session() {
+            self.kept().values.insert(TRIES.to_owned(), 1.into());
+        }
+        if self.write().is_ok() {
+            old.remove_leftovers();
+        }
+    }
+
+    /// Tries again to take over a session that couldn't be. Once that is given up, or had nothing to take, what is left
+    /// of it goes as soon as the app has a session of its own.
+    fn go_on_taking_over(&self, old: &Old) {
+        let tries = match self.get(TRIES) {
+            Some(tries) => tries,
+            None if old.has_session() => MOST_TRIES,
+            None => return,
+        };
+        let done = if tries < MOST_TRIES {
+            // counted first: one that ends the app isn't tried forever
+            self.set(TRIES, &(tries + 1));
+            self.flush();
+            old.hand_over_session()
+        } else {
+            old.forget_session()
+        };
+        if done {
+            self.remove(TRIES);
+        }
+    }
+
+    /// Somebody signed in: the Flet app's session isn't taken over any more, or signing out would bring it back.
+    pub fn note_sign_in(&self) {
+        if self.get(TRIES).is_some_and(|tries: u32| tries < MOST_TRIES) {
+            self.set(TRIES, &MOST_TRIES);
+        }
     }
 
     /// The value of `key`, or `None` when there is none or it isn't a `T`.
@@ -130,10 +173,11 @@ impl Settings {
         }
     }
 
-    /// Has every change in the file before it returns, unless that fails (logged). Call it before the app ends: what is
-    /// written in the background ends with it.
+    /// Has every change in the file before it returns, unless that fails (logged), and every secret in the system's
+    /// store. Call it before the app ends: what is written in the background ends with it.
     pub fn flush(&self) {
         drop(self.write());
+        settle();
     }
 
     fn kept(&self) -> MutexGuard<'_, Kept> {

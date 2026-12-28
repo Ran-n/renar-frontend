@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:54:42.368332
-+ Revised: 	2026/12/27 07:04:34.648551
++ Revised: 	2026/12/28 05:36:15.690538
 */
 
 // Renar's activity, copied over the one dx writes (activity.py) before Gradle runs.
@@ -263,10 +263,18 @@ class MainActivity : WryActivity() {
         return out.toByteArray()
     }
 
-    private fun displayName(uri: Uri): String =
-        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        } ?: uri.lastPathSegment ?: "file"
+    /** The file's name, or one made up when its provider doesn't tell it. */
+    private fun displayName(uri: Uri): String {
+        val told = try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        } catch (e: Exception) { // a provider is another app: it can throw anything
+            Log.w(TAG, "the picked file's name isn't known", e)
+            null
+        }
+        return told ?: uri.lastPathSegment ?: "file"
+    }
 
     /**
      * Opens the share sheet on `bytes` as the file `name`, on `text`, or on both. The file lives in the cache folder and is handed on through the

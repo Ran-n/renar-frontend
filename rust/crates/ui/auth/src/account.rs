@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.588161
-+ Revised: 	2026/12/27 23:57:19.141723
++ Revised: 	2026/12/28 05:36:13.836104
 */
 
 //! What happens when an account comes, changes or goes, wherever that starts.
@@ -24,6 +24,7 @@ use crate::welcome::landing;
 /// # Errors
 /// [`ApiError`] when the account can't be read; the session is there, so trying again needs only this.
 pub async fn go_in(api: &Api) -> Result<(), ApiError> {
+    consume_context::<Settings>().note_sign_in();
     let user = match api.me().await {
         // the server took the password and then not the session: nobody is signed in
         Err(error) if error.is_signed_out() => {

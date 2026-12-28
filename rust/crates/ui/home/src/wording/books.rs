@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.405447
-+ Revised: 	2026/12/26 19:40:37.625776
++ Revised: 	2026/12/28 05:36:14.594266
 */
 
 //! The words for reading: a book's statuses and the page the reader is at.
@@ -27,6 +27,7 @@ pub const fn status_verb(status: Status) -> &'static str {
         Status::Paused => "paused",
         Status::Completed => "finished reading",
         Status::Dropped => "dropped",
+        Status::Unknown => status.label(),
     }
 }
 

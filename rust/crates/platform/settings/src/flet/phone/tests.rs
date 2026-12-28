@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:42:18.141756
-+ Revised: 	2026/12/25 13:43:04.266274
++ Revised: 	2026/12/28 05:36:13.195255
 */
 
 //! Handing the session over, with a made-up phone in place of the Keystore and the secret store.
@@ -9,7 +9,7 @@
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 
-use super::{KEYS, Phone, VALUES, hand_over, has_session};
+use super::{KEYS, Phone, VALUES, forget, hand_over, has_session};
 
 /// As Android writes them: the plugin's base64 ends in a new line, and other secrets lie beside the token.
 const SAVED: &str = r#"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
@@ -78,8 +78,9 @@ fn old_app(scratch: &Path, values: &str) -> PathBuf {
 fn old_copy_stays(phone: &MadeUp, values: &str) -> bool {
     let scratch = tempfile::tempdir().expect("a folder");
     let files = old_app(scratch.path(), values);
-    hand_over(&files, phone);
+    let done = hand_over(&files, phone);
     let kept = has_session(&files);
+    assert!(done || kept, "what is tried again is still there");
     assert_eq!(
         scratch.path().join("shared_prefs").join(KEYS).exists(),
         kept
@@ -142,16 +143,29 @@ fn a_missing_key_file_gives_no_session() {
     let files = old_app(scratch.path(), SAVED);
     std::fs::remove_file(scratch.path().join("shared_prefs").join(KEYS)).expect("removed");
     let phone = MadeUp::default();
-    hand_over(&files, &phone);
+    assert!(!hand_over(&files, &phone), "it is tried again");
     assert!(has_session(&files));
     assert_eq!(phone.session.take(), None);
+}
+
+#[test]
+fn a_session_given_up_goes_once_the_app_has_its_own_and_is_never_taken() {
+    let scratch = tempfile::tempdir().expect("a folder");
+    let files = old_app(scratch.path(), SAVED);
+    let phone = MadeUp::default();
+    assert!(!forget(&files, &phone));
+    assert!(has_session(&files), "nobody has signed in yet");
+    assert_eq!(phone.session.replace(Some("own".to_owned())), None);
+    assert!(forget(&files, &phone));
+    assert!(!has_session(&files) && phone.keys_forgotten.get());
+    assert_eq!(phone.session.take().as_deref(), Some("own"));
 }
 
 #[test]
 fn without_the_old_app_the_phone_is_not_asked() {
     let scratch = tempfile::tempdir().expect("a folder");
     let phone = MadeUp::default();
-    hand_over(&scratch.path().join("files"), &phone);
+    assert!(hand_over(&scratch.path().join("files"), &phone));
     assert!(!phone.keys_forgotten.get());
     assert_eq!(phone.session.take(), None);
 }

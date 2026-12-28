@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.468722
-+ Revised: 	2026/12/27 23:47:11.663057
++ Revised: 	2026/12/28 05:36:15.444973
 */
 
 //! What a title is, in words.
@@ -31,7 +31,8 @@ pub fn statuses(kind: Kind, state: Option<&str>, now: Option<Status>) -> Vec<Sta
         Status::Dropped,
     ];
     let airing = is_airing(kind, state);
-    let allowed = all.into_iter().filter(|status| match status {
+    let own = now.filter(|now| *now == Status::Unknown);
+    let allowed = all.into_iter().chain(own).filter(|status| match status {
         Status::Completed => !airing || now == Some(Status::Completed),
         Status::Dropped => now.is_some(), // nobody adds what they dropped
         _ => true,
@@ -113,7 +114,7 @@ pub fn upcoming(details: Option<&Details>, entry: Option<&Entry>, words: Words) 
 /// "148 min", or "~45 min/ep" for a series.
 pub fn length(kind: Kind, minutes: Option<i32>, words: Words) -> Option<String> {
     let minutes = minutes.filter(|&minutes| minutes > 0)?.to_string();
-    let text = if kind == Kind::Film {
+    let text = if matches!(kind, Kind::Film | Kind::Unknown) {
         words.tr("{n} min")
     } else {
         words.tr("~{n} min/ep")
@@ -314,6 +315,9 @@ mod tests {
     #[test]
     fn nothing_is_added_as_dropped() {
         assert!(!statuses(Kind::Film, None, None).contains(&Status::Dropped));
+        let newer = Status::Unknown;
+        assert!(statuses(Kind::Film, None, Some(newer)).contains(&newer));
+        assert!(!statuses(Kind::Film, None, Some(Status::Paused)).contains(&newer));
         assert!(statuses(Kind::Film, None, Some(Status::Paused)).contains(&Status::Dropped));
     }
 

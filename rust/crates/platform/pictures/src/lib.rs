@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:42:17.369653
-+ Revised: 	2026/12/27 23:00:17.550849
++ Revised: 	2026/12/28 05:36:12.676341
 */
 
 //! The pictures the app has shown, kept on the device: a poster is fetched once, and is there at the next start and
@@ -13,8 +13,9 @@
 //! is worth another try ([`Pictures::take_failed`]).
 
 mod folder;
+mod unsaved;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -22,6 +23,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use folder::Folder;
 use renar_platform_api::Api;
 use tokio::sync::Semaphore;
+use unsaved::Unsaved;
 
 /// About 5,000 posters.
 const LIMIT: u64 = 200 * 1024 * 1024;
@@ -49,7 +51,7 @@ struct Waiting {
     /// They couldn't be had, and another time they may.
     failed: HashSet<String>,
     /// Fetched, but the device has no room: handed out once from here.
-    unsaved: HashMap<String, Picture>,
+    unsaved: Unsaved,
 }
 
 /// A picture.
@@ -86,7 +88,7 @@ impl Pictures {
     /// The picture at `path`, the server's own path with its query, or `None` when it has to be fetched.
     #[must_use]
     pub fn kept(&self, path: &str) -> Option<Picture> {
-        if let Some(picture) = self.waiting().unsaved.remove(path) {
+        if let Some(picture) = self.waiting().unsaved.take(path) {
             return Some(picture);
         }
         Picture::new(self.0.folder.as_ref()?.load(path)?)
@@ -142,7 +144,7 @@ impl Pictures {
             .map(|folder| folder.save(path, &picture.bytes));
         if !matches!(saved, Some(Ok(()))) {
             tracing::warn!(?saved, "a picture couldn't be kept");
-            self.waiting().unsaved.insert(path.to_owned(), picture);
+            self.waiting().unsaved.add(path, picture);
             return;
         }
         let saved = self.0.saved.fetch_add(1, Ordering::Relaxed) + 1;

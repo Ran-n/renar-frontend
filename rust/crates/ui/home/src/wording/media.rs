@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.571019
-+ Revised: 	2026/12/25 02:50:30.571019
++ Revised: 	2026/12/28 05:36:14.679854
 */
 
 //! The words for statuses, kinds and whether a show goes on.
@@ -38,6 +38,7 @@ pub const fn kind_label(kind: Kind) -> &'static str {
         Kind::Film => "Film",
         Kind::TvShow => "TV Show",
         Kind::Book => "Book",
+        Kind::Unknown => "Other",
     }
 }
 
@@ -46,7 +47,7 @@ pub const fn kind_label(kind: Kind) -> &'static str {
 pub const fn status_label(status: Status, kind: Kind) -> &'static str {
     match kind {
         Kind::Book => books::status_label(status),
-        Kind::Film | Kind::TvShow => status.label(),
+        Kind::Film | Kind::TvShow | Kind::Unknown => status.label(),
     }
 }
 
@@ -62,6 +63,7 @@ pub const fn status_verb(status: Status, kind: Kind) -> &'static str {
         Status::Paused => "paused",
         Status::Completed => "finished",
         Status::Dropped => "dropped",
+        Status::Unknown => status.label(),
     }
 }
 
@@ -72,7 +74,7 @@ pub const fn next_statuses(status: Status) -> &'static [Status] {
         Status::WantToWatch => &[Status::Watching, Status::Dropped],
         Status::Watching => &[Status::Paused, Status::Completed, Status::Dropped],
         Status::Paused => &[Status::Completed, Status::Dropped],
-        Status::Completed | Status::Dropped => &[],
+        Status::Completed | Status::Dropped | Status::Unknown => &[],
     }
 }
 

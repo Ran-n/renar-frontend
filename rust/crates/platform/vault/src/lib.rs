@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:32:07.970020
-+ Revised: 	2026/12/28 04:18:26.421048
++ Revised: 	2026/12/28 05:36:13.584022
 */
 
 //! The system's own store for secrets (Android's keystore, Windows Credential Manager), so the session never sits in a
@@ -9,11 +9,14 @@
 
 #[cfg(target_os = "android")]
 mod android;
+mod queue;
 pub mod rehearsal;
 #[cfg(not(any(windows, target_os = "android")))]
 mod unsupported;
 #[cfg(windows)]
 mod windows;
+
+use std::time::Duration;
 
 #[cfg(target_os = "android")]
 use android as store;
@@ -21,6 +24,11 @@ use android as store;
 use unsupported as store;
 #[cfg(windows)]
 use windows as store;
+
+pub use queue::{later, settle};
+
+/// Between two tries to delete a secret.
+const PAUSE: Duration = Duration::from_millis(100);
 
 /// Whether this copy was built for a server on this computer, or a test gave it one. It keeps its session and its
 /// files apart from the installed app's, which would otherwise be signed out by a trial.
@@ -59,12 +67,12 @@ pub enum VaultError {
 pub struct Secret<'a>(pub &'a str);
 
 impl Secret<'_> {
-    /// The stored value, or `None` when nothing is stored.
+    /// The stored value, or `None` when nothing is stored. An empty one is nothing: [`Self::erase`] may leave it.
     ///
     /// # Errors
     /// [`VaultError`] when the store refuses or the value can't be read.
     pub fn load(self) -> Result<Option<String>, VaultError> {
-        store::load(self.0)
+        Ok(store::load(self.0)?.filter(|value| !value.is_empty()))
     }
 
     /// Stores `value`, replacing any stored one.
@@ -82,11 +90,63 @@ impl Secret<'_> {
     pub fn forget(self) -> Result<(), VaultError> {
         store::forget(self.0)
     }
+
+    /// Removes the value for good, also from a store that refuses to: it is asked again after a moment, and then has
+    /// the value replaced by an empty one, which [`Self::load`] takes for none. It may wait, so do it in
+    /// [`later`].
+    ///
+    /// # Errors
+    /// [`VaultError`] when the store refuses all of it: the value is still there.
+    pub fn erase(self) -> Result<(), VaultError> {
+        erase(|| self.forget(), || self.save(""))
+    }
+}
+
+fn erase(
+    forget: impl Fn() -> Result<(), VaultError>,
+    empty: impl FnOnce() -> Result<(), VaultError>,
+) -> Result<(), VaultError> {
+    forget()
+        .or_else(|_| {
+            std::thread::sleep(PAUSE);
+            forget()
+        })
+        .or_else(|_| empty())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::is_local;
+    use std::cell::Cell;
+
+    use super::{VaultError, erase, is_local};
+
+    /// Whether a store that refuses to delete `refusals` times was asked to empty the secret, and whether that ended
+    /// well when it `saves` or not.
+    fn erased(refusals: u32, saves: Result<(), VaultError>) -> (bool, bool) {
+        let (asked, emptied) = (Cell::new(0), Cell::new(false));
+        let forget = || {
+            asked.set(asked.get() + 1);
+            if asked.get() > refusals {
+                Ok(())
+            } else {
+                Err(VaultError::Unsupported)
+            }
+        };
+        let empty = || {
+            emptied.set(true);
+            saves
+        };
+        let ended = erase(forget, empty).is_ok();
+        (emptied.get(), ended)
+    }
+
+    #[test]
+    fn a_secret_that_is_not_deleted_at_once_is_deleted_later_or_emptied() {
+        assert_eq!(erased(0, Ok(())), (false, true));
+        assert_eq!(erased(1, Ok(())), (false, true));
+        assert_eq!(erased(2, Ok(())), (true, true));
+        assert_eq!(erased(2, Err(VaultError::Unsupported)), (true, false));
+    }
 
     #[test]
     fn only_a_copy_for_this_computer_s_server_is_a_trial() {

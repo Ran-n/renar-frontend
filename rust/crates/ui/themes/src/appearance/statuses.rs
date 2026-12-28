@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.130132
-+ Revised: 	2026/12/25 15:42:57.466753
++ Revised: 	2026/12/28 05:36:15.343497
 */
 
 //! A colour for each status.
@@ -21,7 +21,7 @@ const fn accent(status: Status) -> &'static str {
     match status {
         Status::WantToWatch => "var(--accent-blue)",
         Status::Watching => "var(--accent-yellow)",
-        Status::Paused => "var(--accent-gray)",
+        Status::Paused | Status::Unknown => "var(--accent-gray)",
         Status::Completed => "var(--accent-green)",
         Status::Dropped => "var(--accent-red)",
     }

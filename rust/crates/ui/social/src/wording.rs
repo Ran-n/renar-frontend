@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.746736
-+ Revised: 	2026/12/26 19:45:05.042532
++ Revised: 	2026/12/28 05:36:15.121616
 */
 
 //! What the screens about people say.
@@ -74,7 +74,7 @@ pub fn saved_line(entry: &Entry, lang: Lang) -> String {
             let announced = (entry.episodes_watched, entry.total_episodes);
             episodes(entry.aired(), announced, lang)
         }
-        Kind::Film | Kind::Book => None,
+        Kind::Film | Kind::Book | Kind::Unknown => None,
     };
     let status = Some(status_text(entry, lang).to_owned());
     let parts = [status, year.map(|year| year.to_string()), watched];

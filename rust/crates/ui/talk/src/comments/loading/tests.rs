@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 09:27:31.648014
-+ Revised: 	2026/12/28 09:27:31.648014
++ Revised: 	2026/12/28 10:15:58.213902
 */
 
 //! Pages of a discussion whose answers cross.
@@ -109,4 +109,38 @@ async fn a_page_asked_for_before_the_discussion_was_turned_round_leaves_no_gap()
     live(&mut dom, |dom| ids(dom, &talk).len() == 200).await;
     assert_eq!(ids(&dom, &talk), (1..=200).collect::<Vec<_>>());
     slow.change(|kept| assert_eq!(kept.asked.last().map(String::as_str), Some("100 false")));
+}
+
+/// The refresh showed only the pages that were open when it began.
+#[tokio::test]
+async fn a_page_opened_while_the_discussion_is_refreshed_stays() {
+    let slow = Slow::default();
+    let answers = slow.clone();
+    let server = serve(move |asked| answers.answer(asked));
+    let mut dom = VirtualDom::new_with_props(Discussion, DiscussionProps { server });
+    dom.rebuild_in_place();
+    let talk = dom.in_scope(ScopeId::APP, consume_context::<Talk>);
+    live(&mut dom, |dom| ids(dom, &talk).len() == 100).await;
+    dom.in_scope(ScopeId::APP, || talk.load_more());
+    live(&mut dom, |dom| ids(dom, &talk).len() == 200).await;
+    slow.change(|kept| {
+        kept.held = Some("100 true".into());
+        kept.asked.clear();
+    });
+    dom.in_scope(ScopeId::APP, || talk.refresh());
+    let is_asked =
+        |question: &str| slow.change(|kept| kept.asked.iter().any(|one| one == question));
+    live(&mut dom, |_| is_asked("100 true")).await;
+    dom.in_scope(ScopeId::APP, || talk.load_more());
+    live(&mut dom, |dom| ids(dom, &talk).len() == 300).await;
+    slow.change(|kept| {
+        kept.held = None;
+        kept.asked.clear();
+    });
+    live(&mut dom, |dom| {
+        assert_eq!(ids(dom, &talk).len(), 300);
+        is_asked("200 true")
+    })
+    .await;
+    assert_eq!(ids(&dom, &talk), (51..=350).rev().collect::<Vec<_>>());
 }

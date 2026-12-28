@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.774305
-+ Revised: 	2026/12/28 09:28:27.303797
++ Revised: 	2026/12/28 10:15:58.185752
 */
 
 //! Loading a discussion, page by page.
@@ -68,13 +68,15 @@ impl Talk {
         self.home.run(async move {
             let (api, thread, order) =
                 (consume_context::<Api>(), self.thread(), self.order.cloned());
+            let counted = self.counted.cloned();
             // when every page was open, a comment added after the last one is brought too
-            let open = self.counted.cloned() + usize::from(!*self.more.peek());
+            let open = counted + usize::from(!*self.more.peek());
             let answer = pages(&api, (&thread, order), open).await;
             if self.load.cloned() != load {
                 return;
             }
             match answer {
+                Ok(_) if self.counted.cloned() > counted => self.refresh(), // the reader opened another page meanwhile
                 Ok(pages) => self.show_all(pages, order),
                 Err(error) => self.failed(error),
             }

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 09:31:11.925738
++ Revised: 	2026/12/28 10:15:58.242311
 -->
 
 # Changelog
@@ -101,6 +101,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Moving a title of a list while another is being removed keeps the new order, instead of undoing it with an error
 - Words typed on in a reply while it is being sent stay
 - A new comment or a reply shows also in a discussion of more than a hundred comments
+- A page of comments opened with "Load more comments" while the discussion is being refreshed stays. It disappeared, and the button came back
 - A like that another refresh had brought already no longer shows as taken back, with a wrong count
 - Pressing "Share" twice on a comment or a review shares it once
 - A picture to share has every letter of Esperanto, as in "Finiĝinta", and titles, names and comments in Russian, Greek, Japanese, Korean, Chinese and more, written with the device's own fonts. Each of those letters was an empty box

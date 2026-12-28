@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.235919
-+ Revised: 	2026/12/25 14:19:38.566626
++ Revised: 	2026/12/28 07:30:17.515086
 */
 
 //! The bar on top: back, the title's name, and what can be done with it as a whole.
@@ -21,7 +21,7 @@ const SHORT: usize = 14;
 #[component]
 pub fn BarName(name: String) -> Element {
     let long = name.chars().count() > SHORT;
-    rsx! { h1 { class: if long { "title-long" }, {name} } }
+    rsx! { h1 { class: if long { "title-long" }, dir: "auto", {name} } }
 }
 
 /// The bar of a title's page.
@@ -54,6 +54,7 @@ fn Favourite(favourite: bool) -> Element {
         span { class: if favourite { "title-loved" },
             IconButton {
                 symbol: if favourite { Symbol::Heart } else { Symbol::HeartOutline }, label: "Favorite",
+                pressed: favourite,
                 onclick: move |_| {
                     let change = change.clone();
                     page.once(Job::Favourite, async move { page.change_entry(change).await; });

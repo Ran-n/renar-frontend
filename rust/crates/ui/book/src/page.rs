@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.443392
-+ Revised: 	2026/12/27 05:02:07.985549
++ Revised: 	2026/12/28 07:30:12.887184
 */
 
 //! The page itself, from the cover down to the discussions.
@@ -57,13 +57,13 @@ fn Cover(book: Book) -> Element {
         div { class: "book-head",
             div { class: "book-cover", Picture { path: facts.cover, fallback: Symbol::Book } }
             div { class: "book-facts",
-                h2 { {facts.title} }
+                h2 { dir: "auto", {facts.title} }
                 p { class: "book-kind", {words.tr("Book")} }
                 if let Some(year) = facts.year {
                     p { "{year}" }
                 }
                 if !facts.authors.is_empty() {
-                    p { class: "book-authors", {facts.authors} }
+                    p { class: "book-authors", dir: "auto", {facts.authors} }
                 }
                 if let Some(pages) = facts.pages {
                     p { {pages_text(pages, words.lang())} }
@@ -84,7 +84,7 @@ fn About(book: Book) -> Element {
     let overview = details.overview.clone().filter(|text| !text.is_empty());
     rsx! {
         if let Some(overview) = overview {
-            p { class: "book-about", {overview} }
+            p { class: "book-about", dir: "auto", {overview} }
         }
         if !details.genres.is_empty() {
             div { class: "book-genres",

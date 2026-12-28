@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.952956
-+ Revised: 	2026/12/25 02:50:43.952956
++ Revised: 	2026/12/28 07:30:16.341789
 */
 
 //! One comment, with what can be done to it and the replies under it.
@@ -10,7 +10,7 @@ use dioxus::prelude::*;
 use renar_model_api::Comment;
 use renar_model_i18n::fill;
 use renar_platform_api::Post;
-use renar_ui_shared::{Icon, Symbol, use_words};
+use renar_ui_shared::{Icon, Symbol, said_of, use_words};
 
 use super::store::{Asking, Talk};
 use crate::author::{Author, Face, Name};
@@ -48,17 +48,19 @@ pub fn Tile(talk: Talk, comment: Comment, reply: bool) -> Element {
 #[component]
 fn Message(talk: Talk, comment: Comment) -> Element {
     let words = use_words();
-    let id = comment.id;
+    let (id, name) = (comment.id, comment.username.clone().unwrap_or_default());
     let is_answered = use_memo(move || talk.writing.reply(id).is_some());
     rsx! {
         div { class: "talk-head",
             Name { author: Author::from(&comment) }
             span { class: "talk-when", {written_on(comment.created_at, words)} }
         }
-        p { class: "talk-text", {comment.text.clone()} }
+        p { class: "talk-text", dir: "auto", {comment.text.clone()} }
         div { class: "talk-actions",
-            Reactions { post: Post::Comment(id), tally: (&comment).into(), onmark: move |mark| talk.mark(id, mark) }
-            button { class: "talk-reply", r#type: "button", aria_expanded: is_answered(), onclick: move |_| talk.writing.toggle_reply(id),
+            Reactions { post: Post::Comment(id), of: name.clone(), tally: (&comment).into(), onmark: move |mark| talk.mark(id, mark) }
+            button {
+                class: "talk-reply", r#type: "button", aria_label: said_of(words.tr("Reply"), &name),
+                aria_expanded: is_answered(), onclick: move |_| talk.writing.toggle_reply(id),
                 Icon { symbol: Symbol::Reply, size: 15 }
                 {words.tr("Reply")}
             }
@@ -84,10 +86,10 @@ fn Rest(talk: Talk, comment: Comment) -> Element {
     rsx! {
         Share { card }
         if mine {
-            SmallButton { symbol: Symbol::Delete, label: "Delete", bad: true, onclick: move |()| talk.ask(Asking::Delete(id)) }
+            SmallButton { symbol: Symbol::Delete, label: "Delete", of: name, bad: true, onclick: move |()| talk.ask(Asking::Delete(id)) }
         } else {
             SmallButton {
-                symbol: Symbol::More, label: "More options", bad: reported,
+                symbol: Symbol::More, label: "More options", of: name.clone(), bad: reported,
                 onclick: move |()| talk.ask(Asking::More { comment: id, author, name: name.clone() }),
             }
         }
@@ -109,7 +111,7 @@ fn Answer(talk: Talk, to: i64) -> Element {
                 talk.send_reply(to);
             },
             input {
-                class: "talk-box", r#type: "text", placeholder: hint, aria_label: hint, "enterkeyhint": "send", initial_value: start,
+                class: "talk-box", r#type: "text", dir: "auto", placeholder: hint, aria_label: hint, "enterkeyhint": "send", initial_value: start,
                 oninput: move |event| talk.writing.type_reply(to, event.value()),
                 onmounted: move |field| async move {
                     if is_new {

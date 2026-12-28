@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.083397
-+ Revised: 	2026/12/25 10:20:10.056645
++ Revised: 	2026/12/28 07:30:15.658294
 */
 
 //! Finding people by name.
@@ -98,7 +98,7 @@ pub fn FindPeople(find: Find) -> Element {
             },
             label {
                 Icon { symbol: Symbol::Search, size: 20 }
-                input { r#type: "text", enterkeyhint: "search", autocomplete: "off", value: "{typed}",
+                input { r#type: "text", dir: "auto", enterkeyhint: "search", autocomplete: "off", value: "{typed}",
                     placeholder: words.tr("Find people"), aria_label: words.tr("Find people"),
                     oninput: move |event| typed.set(event.value()),
                 }

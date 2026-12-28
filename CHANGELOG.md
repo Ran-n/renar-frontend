@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 06:06:53.199790
++ Revised: 	2026/12/28 07:41:40.615764
 -->
 
 # Changelog
@@ -139,6 +139,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A pressed notification shows at once that it is being opened, and the last one pressed is the one that opens
 - A library or a diary scrolled far down no longer loads everything again after a change: only as far as the reader is, and the library only when it is open
 - A large picture no longer stops the app for a moment when it is picked or saved
+- Countdowns, ratings, percentages and pressed reactions, which stand on a thin layer of their own colour, had too little contrast in several themes and in custom ones with a light or a dark colour of their own; they read in all of them now, and so do the error messages, the bell's number and the "right" line under a field
+- The percentages on Home's large card could hardly be read in light themes; they have a dark ground there, as the rings do
+- On a narrow phone the dialog that places a photo no longer scrolls sideways
+- Grades in Explore and in the diary had see-through colours that were hard to read on yellow and orange in dark themes; they have the solid colours of the grid of episode grades
+- Comments, reviews, notes, titles, names and what is typed in Arabic or Hebrew follow their own direction, with the punctuation on the right side
+- A screen reader hears what a button acts on where a list repeats it ("Delete: Quiet ones", "Mark watched: 3. The Quiet Bell"), which of the two fields is the date and which the time, and the name of each colour to pick ("Orange #ff9800")
+- A screen reader hears whether "Favorite" and "Show favorites only" are on, which titles are favourites, how far the season and the series are on Home, and how far an update's download is
+- A photo can be placed with the arrow keys, not only by dragging it
+- Small buttons (a poster's menu, "Add" in Explore, the faces and reactions of comments, the place of a watch, the metals of the badges, the arrows of a list, the circles of colours) are 44 pixels for a finger; only the circles, the arrows and the place of a watch stand a little further apart on a phone
+- The ISBN field opens Android's whole keyboard, so an ISBN that ends in X can be typed
 
 ## [0.31.1] - 2026-12-27
 

@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.585564
-+ Revised: 	2026/12/27 19:43:09.606562
++ Revised: 	2026/12/28 07:30:14.879455
 */
 
 //! The icons, Google's Material Symbols (Apache 2.0) as the Flet app draws them.
 
 use dioxus::prelude::*;
 
-use crate::use_words;
+use crate::{said_of, use_words};
 
 /// An icon by what it means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -648,21 +648,31 @@ impl Symbol {
 
 /// An icon, `size` pixels square, in the text's colour.
 #[component]
-pub fn Icon(symbol: Symbol, #[props(default = 24)] size: u32) -> Element {
+pub fn Icon(
+    symbol: Symbol,
+    #[props(default = 24)] size: u32,
+    /// What it says by itself, for a screen reader. Without it the icon is only a drawing beside a text that says it.
+    #[props(default)]
+    name: Option<&'static str>,
+) -> Element {
     rsx! {
-        svg { class: "icon", width: size, height: size, view_box: "0 0 24 24", "aria-hidden": "true",
+        svg {
+            class: "icon", width: size, height: size, view_box: "0 0 24 24", role: name.is_some().then_some("img"),
+            "aria-label": name, "aria-hidden": name.is_none().then_some("true"),
             path { d: symbol.path(), fill: "currentColor" }
         }
     }
 }
 
-/// A round button with an icon; `label`, a text to translate, names it for a screen reader. One with nothing to do now is an
-/// [`IdleIcon`]. `onclick` isn't optional: Dioxus drops a handler that comes to a button drawn without one, and the press
+/// A round button with an icon; `label`, a text to translate, names it for a screen reader, with `of` when others do the
+/// same to other things. A switch has `pressed`, and keeps its name. One with nothing to do now is an [`IdleIcon`]. `onclick` isn't optional: Dioxus drops a handler that comes to a button drawn without one, and the press
 /// then ends the app.
 #[component]
 pub fn IconButton(
     symbol: Symbol,
     label: &'static str,
+    #[props(default)] of: String,
+    #[props(default)] pressed: Option<bool>,
     #[props(default)] disabled: bool,
     onclick: EventHandler<MouseEvent>,
 ) -> Element {
@@ -671,7 +681,8 @@ pub fn IconButton(
         button {
             class: "icon-button",
             r#type: "button",
-            aria_label: words.tr(label),
+            aria_label: said_of(words.tr(label), &of),
+            aria_pressed: pressed,
             disabled,
             onclick: move |event| {
                 event.stop_propagation();
@@ -684,10 +695,12 @@ pub fn IconButton(
 
 /// An [`IconButton`] that can't be pressed now.
 #[component]
-pub fn IdleIcon(symbol: Symbol, label: &'static str) -> Element {
+pub fn IdleIcon(symbol: Symbol, label: &'static str, #[props(default)] of: String) -> Element {
     let words = use_words();
     rsx! {
-        button { class: "icon-button", r#type: "button", aria_label: words.tr(label), disabled: true, Icon { symbol } }
+        button { class: "icon-button", r#type: "button", aria_label: said_of(words.tr(label), &of), disabled: true,
+            Icon { symbol }
+        }
     }
 }
 

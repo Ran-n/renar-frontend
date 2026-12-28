@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.842262
-+ Revised: 	2026/12/25 02:50:47.842262
++ Revised: 	2026/12/28 07:30:18.573328
 */
 
 //! The list of an entry's or an episode's rewatches: each with its date to change, and a button that removes it.
@@ -9,10 +9,10 @@
 use dioxus::prelude::*;
 use renar_model_api::{RatingsSummary, WatchEvent};
 use renar_platform_api::{Api, ApiError, Part, Watch, When};
-use renar_ui_shared::{Dialog, Icon, IconButton, Loading, Symbol, Words, use_words};
+use renar_ui_shared::{Dialog, Icon, IconButton, Loading, Symbol, Words, said_of, use_words};
 
 use crate::date::{DateLine, NOT_CHANGED};
-use crate::{Moment, change, complain};
+use crate::{Moment, change, complain, moment_text};
 
 #[derive(Clone, Copy, PartialEq)]
 struct History {
@@ -125,20 +125,21 @@ pub fn WatchEvents(
 fn Rewatch(history: History, id: i64, when: Moment) -> Element {
     let words = use_words();
     let mut asking = use_signal(|| false);
+    let said = moment_text(when, words);
     rsx! {
         div { class: "watch-event",
             if asking() {
                 span { class: "watch-grow", {words.tr("Remove this rewatch?")} }
                 IconButton { symbol: Symbol::Clear, label: "Cancel", onclick: move |_| asking.set(false) }
                 button { class: "icon-button watch-danger", r#type: "button", title: words.tr("Remove"),
-                    aria_label: words.tr("Remove"), onclick: move |_| history.remove(id),
+                    aria_label: said_of(words.tr("Remove"), &said), onclick: move |_| history.remove(id),
                     Icon { symbol: Symbol::Delete }
                 }
             } else {
                 div { class: "watch-grow",
                     DateLine { when, compact: true, saving: (history.saving)(), onpick: move |when| history.redate(id, when) }
                 }
-                IconButton { symbol: Symbol::Delete, label: "Remove this rewatch", onclick: move |_| asking.set(true) }
+                IconButton { symbol: Symbol::Delete, label: "Remove this rewatch", of: said, onclick: move |_| asking.set(true) }
             }
         }
     }

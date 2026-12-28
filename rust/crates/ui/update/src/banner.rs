@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.844793
-+ Revised: 	2026/12/27 23:00:19.095269
++ Revised: 	2026/12/28 07:30:18.330262
 */
 
 //! The banner at the foot of the screen while an update is on offer. Unlike a toast it stays until its ✕: Update
@@ -9,7 +9,7 @@
 
 use dioxus::prelude::*;
 use renar_platform_update::State;
-use renar_ui_shared::{IconButton, MARK, Symbol, use_words};
+use renar_ui_shared::{IconButton, Symbol, use_words};
 
 use crate::go::Go;
 use crate::notes::Notes;
@@ -18,6 +18,7 @@ use crate::wording::{
     Desk, RELEASES_PAGE, available_text, clock, downloading_text, ready_text, status_text,
     stopped_text, stopped_title,
 };
+use crate::working::Working;
 
 /// The banner, drawn above every screen, the signed-out ones too: a reader who can't sign in can still update.
 #[component]
@@ -107,7 +108,7 @@ fn Action() -> Element {
     let state = updates.snapshot.read().state;
     let label = match ((updates.copy)(), state) {
         (_, State::Downloading | State::Installing) => {
-            return rsx! { span { class: "update-working working", role: "progressbar", dangerous_inner_html: MARK } };
+            return rsx! { Working {} };
         }
         (_, State::Idle) => return rsx! {},
         (Runs::Computer, State::Ready) => lang.tr("Update and restart"),

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.044169
-+ Revised: 	2026/12/25 02:50:35.044169
++ Revised: 	2026/12/28 07:30:15.597443
 */
 
 //! What the people the reader follows did last.
@@ -47,7 +47,7 @@ fn Item(entry: FeedEntry) -> Element {
     let social = use_context::<Social>();
     let lang = use_words().lang();
     let face = face_in(&entry);
-    let did = format!("{} {}", verb(&entry, lang), entry.title);
+    let did = verb(&entry, lang).to_owned();
     let poster = entry.poster_url.clone();
     let (id, name) = (entry.user_id, entry.username.clone());
     rsx! {
@@ -57,7 +57,10 @@ fn Item(entry: FeedEntry) -> Element {
             span { class: "stats-grow",
                 span { class: "social-did",
                     Username { face, size: 14 }
-                    span { {did} }
+                    span {
+                        "{did} "
+                        bdi { {entry.title.clone()} }
+                    }
                 }
                 Subtitle { entry }
             }

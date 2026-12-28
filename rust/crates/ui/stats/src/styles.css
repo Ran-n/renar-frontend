@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.284590
-+ Revised: 	2026/12/27 17:12:55.138978
++ Revised: 	2026/12/28 07:30:16.151773
 */
 
 /* numbers: the statistics, the diary, the ranking and the badges */
@@ -34,8 +34,8 @@
 .stats-hero > * + * { margin-top: 6px; }
 .stats-hero strong { font-size: 40px; line-height: 1.15; }
 .stats-hero .stats-huge { font-size: 48px; }
-.stats-hero .dim { margin-bottom: 0; }
-.stats-total { position: relative; font-size: 12px; color: var(--on-surface-variant); }
+.stats-hero .dim { margin-bottom: 0; color: inherit; }
+.stats-total { position: relative; font-size: 12px; }
 .stats-total .stats-rank { position: absolute; left: 100%; top: 50%; margin-left: 6px; transform: translateY(-50%); }
 .stats-rank { display: flex; align-items: center; min-height: 20px; padding: 2px 8px; border-radius: 20px;
   background: var(--surface-container-highest); color: var(--on-surface-variant); font-size: 11px; font-weight: 600;
@@ -168,16 +168,9 @@ button.stats-tail { color: var(--text-primary); font-size: 14px; }
 .stats-turning .mark { width: 20px; height: 20px; animation: pulse 1.2s ease-in-out infinite alternate; }
 @media (prefers-reduced-motion: reduce) { .stats-turning .mark { animation: none; } }
 
-/* a rating: its colours say how good it is, and are the same in every theme */
+/* a rating, on the colour of its band (`grade-*` in the shared sheet) */
 .stats-chip { width: 32px; height: 20px; display: grid; place-items: center; flex: none; border-radius: 10px;
-  font-size: 11px; font-weight: 700; color: var(--on-surface); }
-.stats-garnet { background: rgb(110 11 20 / .55); } .stats-bad { background: rgb(244 67 54 / .55); }
-.stats-poor { background: rgb(255 152 0 / .55); } .stats-fair { background: rgb(251 192 45 / .55); }
-.stats-good { background: rgb(76 175 80 / .55); } .stats-great { background: rgb(33 150 243 / .55); }
-.stats-superb { background: rgb(156 39 176 / .55); }
-.stats-tyrian { background: rgb(102 2 60 / .95); color: #fff; }
-.stats-perfect { background: linear-gradient(90deg, rgb(244 67 54 / .55), rgb(255 152 0 / .55), rgb(255 235 59 / .55),
-  rgb(76 175 80 / .55), rgb(33 150 243 / .55), rgb(63 81 181 / .55), rgb(156 39 176 / .55)); }
+  font-size: 11px; font-weight: 700; }
 .stats-arc { position: relative; display: inline-block; width: 60px; height: 40px; flex: none; }
 .stats-arc path { fill: none; stroke: var(--outline-variant); stroke-width: 5; stroke-linecap: round; }
 .stats-arc path + path { stroke: var(--primary); }
@@ -231,8 +224,9 @@ button.stats-tail { color: var(--text-primary); font-size: 14px; }
 .page.stats-badges { padding-top: 4px; }
 .stats-badges .stats-badge { --ground: var(--page); }
 .stats-metals { display: flex; flex: none; padding: 0 8px 6px; }
-.stats-metals button { display: flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: 18px;
+.stats-metals button { position: relative; display: flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: 18px;
   font-size: 13px; color: var(--on-surface-variant); }
+.stats-metals button::after { content: ""; position: absolute; top: -4px; right: 0; bottom: -4px; left: 0; }
 .stats-metals i { flex: none; width: 12px; height: 12px; margin-right: 7px; border-radius: 50%; background: var(--metal); }
 .stats-metals .stats-on { background: var(--surface-container-highest); color: var(--on-surface); font-weight: 600; }
 .stats-year { display: flex; align-items: center; width: 100%; padding: 16px; border-radius: 16px; text-align: left;

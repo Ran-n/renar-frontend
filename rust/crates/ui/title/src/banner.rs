@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.199123
-+ Revised: 	2026/12/25 02:50:46.199123
++ Revised: 	2026/12/28 07:30:17.412171
 */
 
 //! The top of the page: the backdrop with the poster and the name over it.
@@ -126,5 +126,5 @@ fn Name() -> Element {
     let year = own.or_else(|| page.details.read().came().and_then(|details| details.year));
     let year = year.map(|year| format!(" ({year})")).unwrap_or_default();
     let name = page.shown_name();
-    rsx! { h2 { class: "title-name", "{name}{year}" } }
+    rsx! { h2 { class: "title-name", dir: "auto", "{name}{year}" } }
 }

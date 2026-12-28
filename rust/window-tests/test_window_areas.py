@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:26.418091
-Revised: 2026/12/28 05:34:30.230080
+Revised: 2026/12/28 07:30:19.381834
 
 The real Windows program, pressed as a reader presses it, before every push and release (docs/development.md, "Tests").
 Each area is a test; the last ones say whether any write or screen of the app was left out. `RENAR_SHOW_TEST_WINDOW=1`
@@ -23,9 +23,7 @@ pytestmark = [pytest.mark.window]
 UNSENT = {
     "PUT /media/*/rewatch-events/*/place": "no screen asks where a rewatch was watched, only where the first watch was",
 }
-UNSEEN = {
-    "Starting": "nothing in the app opens it: the saved session's first screen is chosen without waiting",
-}
+UNSEEN: dict[str, str] = {}
 # a write the server has and the app has no use for
 _UNUSED = {"PUT /badges/showcase"}
 

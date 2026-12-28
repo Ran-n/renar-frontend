@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:19:06.516293
-+ Revised: 	2026/12/25 02:50:49.455127
++ Revised: 	2026/12/28 07:30:12.634422
 */
 
 //! Every colour a theme paints, by name.
@@ -18,8 +18,13 @@ use crate::built_in::{BACKDROP_DARK, BACKDROP_LIGHT, PAGE_DARK, PAGE_LIGHT};
 use crate::hex::Pole;
 use crate::{BuiltIn, Custom, Hex, Mode, ROLES};
 
+/// How much of a colour lies behind the text of a small mark, as the stylesheets draw it: the least and the most. Either
+/// can be the harder one to read on, since a dark colour takes light from its ground and a light one gives it some.
+const TINTS: [f64; 2] = [0.12, 0.16];
+
 /// The colours of a theme: `page`, Material's roles (`primary`, `on_surface`…), `accent_<colour>` for fills and
-/// `text_<colour>` for the same as text, `text_primary` and `text_error`, and `banner` with `on_banner`.
+/// `text_<colour>` for the same as text, `text_primary` and `text_error`, `tinted_<role>` for the text of a mark thinly
+/// filled with that role, `text_on_error`, and `banner` with `on_banner`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Look {
     /// Whether it is dark on light.
@@ -142,6 +147,20 @@ impl Look {
         self.colours[name]
     }
 
+    /// `colour` as the text of a mark thinly filled with that same colour.
+    #[must_use]
+    pub fn tinted(&self, colour: Hex) -> Hex {
+        self.on_tint(colour, colour)
+    }
+
+    /// `text` moved until it reads on the grounds such a mark has: `fill`, thin, over a card.
+    fn on_tint(&self, text: Hex, fill: Hex) -> Hex {
+        let card = self.get("surface_container_highest");
+        TINTS.into_iter().fold(text, |text, share| {
+            text.readable_on(card.mixed_with(fill, share))
+        })
+    }
+
     /// The theme as CSS declarations: every colour as a variable (`--on-surface: #ebdbb2;`), and which of the mark's two
     /// drawings and of the system's own controls go with it.
     #[must_use]
@@ -204,6 +223,18 @@ impl Look {
             let shade = text.get(role).copied().unwrap_or_else(|| self.get(role));
             self.set(&format!("text_{role}"), shade);
         }
+        let marks = [
+            ("primary", "text_primary"),
+            ("secondary", "secondary"),
+            ("error", "text_error"),
+            ("on_surface_variant", "on_surface_variant"),
+        ];
+        for (fill, text) in marks {
+            let shade = self.on_tint(self.get(text), self.get(fill));
+            self.set(&format!("tinted_{fill}"), shade);
+        }
+        let on_error = self.get("on_error").readable_on(self.get("error"));
+        self.set("text_on_error", on_error);
     }
 
     /// The hardest surface its text has to read on.

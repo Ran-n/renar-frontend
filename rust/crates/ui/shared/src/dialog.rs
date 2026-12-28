@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.130133
-+ Revised: 	2026/12/27 23:47:03.805793
++ Revised: 	2026/12/28 07:30:14.741412
 */
 
 //! Questions on top of a screen. The back gesture closes the newest one before it leaves the screen, and the keyboard
@@ -101,7 +101,7 @@ pub fn Dialog(
             div {
                 class: "dialog", role: "dialog", aria_modal: "true", aria_label: "{title}", tabindex: "-1",
                 onmousedown: move |event| event.stop_propagation(),
-                h2 { "{title}" }
+                h2 { dir: "auto", "{title}" }
                 {children}
                 div { class: "choices", {actions} }
             }

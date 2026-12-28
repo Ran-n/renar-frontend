@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.116953
-+ Revised: 	2026/12/27 19:43:09.681726
++ Revised: 	2026/12/28 07:30:15.715329
 */
 
 //! The button that follows someone, or stops following them.
@@ -53,7 +53,7 @@ pub fn FollowButton(
     ongone: Option<EventHandler>,
 ) -> Element {
     let mut sending = use_signal(|| false);
-    let (id, follows) = (user.id, user.is_following);
+    let (id, follows, name) = (user.id, user.is_following, user.username);
     let press = use_callback(move |_: MouseEvent| {
         if sending() {
             return;
@@ -72,9 +72,9 @@ pub fn FollowButton(
     });
     rsx! {
         if follows {
-            IconButton { symbol: Symbol::Check, label: "Unfollow", disabled: sending(), onclick: press }
+            IconButton { symbol: Symbol::Check, label: "Unfollow", of: name, disabled: sending(), onclick: press }
         } else {
-            IconButton { symbol: Symbol::AddOutline, label: "Follow", disabled: sending(), onclick: press }
+            IconButton { symbol: Symbol::AddOutline, label: "Follow", of: name, disabled: sending(), onclick: press }
         }
     }
 }

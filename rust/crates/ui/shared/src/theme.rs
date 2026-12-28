@@ -1,14 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:42:17.434086
-+ Revised: 	2026/12/25 14:19:37.130620
++ Revised: 	2026/12/28 07:30:15.281722
 */
 
 //! The colours the screens are painted in.
 
 use renar_model_api::User;
-use renar_model_theme::{BuiltIn, Custom, Look};
+use renar_model_theme::{BuiltIn, Custom, Hex, Look};
 use renar_platform_settings::Settings;
+
+use crate::Words;
 
 /// Flet's keys: the built-in theme's name, and the custom one's JSON, which wins.
 const NAME: &str = "renar.theme";
@@ -88,6 +90,15 @@ impl Theme {
     }
 }
 
+/// What a screen reader calls a colour to pick: "Orange #ff9800". `colour` is a hex colour; anything else is said as it is.
+#[must_use]
+pub fn colour_name(colour: &str, words: Words) -> String {
+    colour.parse::<Hex>().map_or_else(
+        |_| colour.to_owned(),
+        |hex| format!("{} {colour}", words.tr(hex.name())),
+    )
+}
+
 /// The theme's colours as the page's variables.
 #[must_use]
 pub fn painted(theme: &Theme) -> String {
@@ -104,11 +115,15 @@ pub fn painted_as_the_system() -> String {
 
 #[cfg(test)]
 mod tests {
+    use dioxus::prelude::*;
     use renar_model_api::User;
-    use renar_model_theme::BuiltIn;
+    use renar_model_i18n::Lang;
+    use renar_model_theme::{BuiltIn, Hex};
     use renar_platform_settings::Settings;
 
-    use super::{CUSTOM, NAME, Theme, painted_as_the_system};
+    use crate::Words;
+
+    use super::{CUSTOM, NAME, Theme, colour_name, painted_as_the_system};
 
     fn built_in(name: &str) -> Theme {
         Theme::BuiltIn(BuiltIn::named(name).expect("a theme"))
@@ -162,6 +177,27 @@ mod tests {
             serde_json::from_str(r##"{"name": "Sea", "mode": "dark", "seed_color": "#336699"}"##);
         let own = Theme::Custom(Box::new(own.expect("a theme")));
         assert_eq!(own.of_account(&user("nord", true)), None);
+    }
+
+    #[component]
+    fn Named() -> Element {
+        let words = Words::new(use_signal(|| Lang::Galician));
+        assert_eq!(colour_name("#ff9800", words), "Laranxa #ff9800");
+        assert_eq!(colour_name("no colour", words), "no colour");
+        rsx! {}
+    }
+
+    #[test]
+    fn a_colour_to_pick_is_called_by_its_name_in_the_reader_s_language() {
+        VirtualDom::new(Named).rebuild_in_place();
+        let table = Lang::Galician.table();
+        for colour in (0..=0xff_u8).flat_map(|at| {
+            let hue = Hex::of_hue(f64::from(at) * 360.0 / 256.0);
+            [hue, Hex([at; 3]), Hex([at, at / 2, 0])]
+        }) {
+            let name = colour.name();
+            assert!(table.iter().any(|(english, _)| *english == name), "{name}");
+        }
     }
 
     #[test]

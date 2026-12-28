@@ -1,20 +1,21 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.223132
-+ Revised: 	2026/12/25 10:20:09.495755
++ Revised: 	2026/12/28 07:30:13.394270
 */
 
 //! The colours of a series' progress: the reader's own with premium, else the theme's.
 
 use renar_model_api::User;
-use renar_model_theme::{Hex, Look};
+use renar_model_theme::{Hex, Look, Mode, readable_in_app};
 
-/// The hardest surface text has to read on, on dark themes and on light ones (the theme crate's own numbers).
-const BACKDROPS: (Hex, Hex) = (Hex([0x39; 3]), Hex([0xda; 3]));
 /// Under this saturation a colour is black, white or grey to the eye, and so it is outside these lightnesses.
 const LEAST_SATURATION: f64 = 0.15;
 const DARKEST: f64 = 0.15;
 const LIGHTEST: f64 = 0.9;
+
+/// How much of a figure's colour lies behind its text.
+const SOFT: f64 = 0.16;
 
 /// Whether `colour` could vanish on a surface, being nearly black, white or grey: it is drawn with an edge or a glow.
 #[must_use]
@@ -35,13 +36,6 @@ pub fn faded(colour: Hex, opacity: f64) -> String {
     format!("rgb({r} {g} {b} / {opacity})")
 }
 
-/// `colour` as text on this look's surfaces: moved in lightness only when it wouldn't read.
-#[must_use]
-pub fn as_text(colour: Hex, look: &Look) -> Hex {
-    let (dark, light) = BACKDROPS;
-    colour.readable_on(if look.light { light } else { dark })
-}
-
 /// One figure's colour, in every form it is drawn in; all are CSS.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tint {
@@ -51,6 +45,8 @@ pub struct Tint {
     pub soft: String,
     /// The same as text.
     pub text: String,
+    /// The same as text on a picture, whose ground is dark in every theme.
+    pub over_picture: String,
     /// The colour of the edge a neutral one needs.
     pub rim: Option<String>,
     /// The colour of the glow its text needs when neutral.
@@ -61,11 +57,12 @@ impl Tint {
     /// `colour` on the surfaces of `look`.
     #[must_use]
     pub fn new(colour: Hex, look: &Look) -> Self {
-        let (text, edge) = (as_text(colour, look), look.get("on_surface"));
+        let (text, edge) = (look.tinted(colour), look.get("on_surface"));
         Self {
             fill: colour.to_string(),
-            soft: faded(colour, 0.16),
+            soft: faded(colour, SOFT),
             text: text.to_string(),
+            over_picture: readable_in_app(colour, Mode::Dark).to_string(),
             rim: is_neutral(colour).then(|| faded(edge, 0.4)),
             glow: is_neutral(text).then(|| faded(edge, 0.5)),
         }
@@ -119,7 +116,7 @@ mod tests {
     use renar_model_api::User;
     use renar_model_theme::{BUILT_IN, BuiltIn, Hex, Look};
 
-    use super::{BACKDROPS, ProgressColours, Tint, as_text, is_neutral};
+    use super::{ProgressColours, SOFT, Tint, is_neutral};
 
     #[test]
     fn black_white_and_grey_are_neutral_and_a_plain_colour_is_not() {
@@ -156,13 +153,14 @@ mod tests {
     }
 
     #[test]
-    fn every_accent_reads_as_text_in_every_theme() {
+    fn every_accent_reads_on_its_own_tint_in_every_theme() {
         for theme in BUILT_IN {
             let look = Look::from(theme);
-            let backdrop = if look.light { BACKDROPS.1 } else { BACKDROPS.0 };
-            for name in ["accent_yellow", "accent_blue"] {
-                let text = as_text(look.get(name), &look);
-                assert!(text.contrast(backdrop) >= 4.5, "{} {name}", theme.name);
+            let card = look.get("surface_container_highest");
+            for colour in ["accent_yellow", "accent_blue"].map(|name| look.get(name)) {
+                let text: Hex = Tint::new(colour, &look).text.parse().expect("a colour");
+                let ground = card.mixed_with(colour, SOFT);
+                assert!(text.contrast(ground) >= 4.5, "{} {colour}", theme.name);
             }
         }
     }

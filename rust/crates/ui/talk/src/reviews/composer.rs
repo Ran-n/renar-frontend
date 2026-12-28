@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.714852
-+ Revised: 	2026/12/28 05:51:23.188614
++ Revised: 	2026/12/28 07:30:16.531179
 */
 
 //! Writing a review: a rating and a text. What is half written stays for the next time when the dialog is closed.
@@ -99,7 +99,7 @@ pub fn Composer(shelf: Shelf, review: Option<Review>, onclose: EventHandler) -> 
             },
             Gauge { grade }
             textarea {
-                class: "talk-box talk-review", rows: "6", placeholder: hint, aria_label: hint, initial_value: start.text.clone(),
+                class: "talk-box talk-review", dir: "auto", rows: "6", placeholder: hint, aria_label: hint, initial_value: start.text.clone(),
                 oninput: move |event| text.set(event.value()),
             }
         }

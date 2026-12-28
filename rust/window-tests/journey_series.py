@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:24.270383
-Revised: 2026/12/28 05:51:24.436974
+Revised: 2026/12/28 07:30:19.108510
 
 Following a series: adding it, marking its episodes one by one and many at once, grades, rewatches, dates and places.
 """
@@ -13,7 +13,7 @@ from window_reader import Reader
 from window_stage import Stage
 
 SERIES = "Larkhollow (fixture series)"
-_LOG_REWATCH = "Tap to log a rewatch · long-press to see/remove past rewatches"
+_LOG_REWATCH = "Tap to log a rewatch · long-press to see/remove past rewatches…"
 _WATCHED = "Tap to un…"
 
 
@@ -44,10 +44,10 @@ class _Followed:
 
 
 def _marks(reader: Reader, series: _Followed) -> None:
-    reader.wrote("PUT", "/media/*/episodes/*/*", lambda: reader.press("Mark watched"))
+    reader.wrote("PUT", "/media/*/episodes/*/*", lambda: reader.press("Mark watched: 1. …"))
     reader.holds(lambda: (1, 1) in series.episodes, "the first episode watched")
     # the fourth: the two before it are asked about
-    reader.press("Mark watched", nth=2)
+    reader.press("Mark watched: 4. …")
     reader.wrote("POST", "/media/*/episodes/bulk", lambda: reader.press("Mark them too"))
     reader.holds(lambda: len(series.episodes) == 4, "four episodes watched")
     reader.press(_WATCHED, nth=1)
@@ -56,7 +56,7 @@ def _marks(reader: Reader, series: _Followed) -> None:
 
 
 def _grade_an_episode(reader: Reader, series: _Followed) -> None:
-    reader.press("Rate", nth=1)
+    reader.press("Rate: 1. …")
     reader.type("Your rating", "85")
     reader.press("Save")
     reader.holds(lambda: series.episodes[1, 1]["rating"] == 85, "the episode's grade")
@@ -73,8 +73,8 @@ def _rewatches(reader: Reader, series: _Followed) -> None:
     reader.holds(
         lambda: series.rewatches(season=1, episode=1)[0]["watched_at"].startswith("2026-11-0"), "the rewatch's date"
     )
-    reader.press("Remove this rewatch")
-    reader.wrote("DELETE", "/media/*/rewatch-events/*", lambda: reader.press("Remove"))
+    reader.press("Remove this rewatch…")
+    reader.wrote("DELETE", "/media/*/rewatch-events/*", lambda: reader.press("Remove: …"))
     reader.press("Close")
     reader.holds(lambda: not series.rewatches(season=1, episode=1), "no rewatch of the episode")
 
@@ -85,6 +85,7 @@ def _one_episode(reader: Reader, series: _Followed) -> None:
     reader.sees_screen("Episode")
     reader.press_on(reader.page.locator("button.watch-date:visible"))
     reader.wrote("PATCH", "/media/*/watch-date", lambda: reader.set_date("2026-10-05"))
+    reader.fits_a_finger(".watch-date", ".watch-chip")
     reader.press("Where you watched it")
     reader.wrote("PUT", "/media/*/watch-place", lambda: reader.press("Tablet"))
     reader.press("Fixture Video Hub")
@@ -94,7 +95,7 @@ def _one_episode(reader: Reader, series: _Followed) -> None:
     # only what was watched twice has a rating history, and only then the button says so
     reader.sees_button("Your rating: 85/100 · Long-press to see the rating history")
     reader.hold("Your rating: 85…")
-    reader.press("Rate")
+    reader.press("Rate: …")
     reader.type("Your rating", "91")
     reader.wrote("PATCH", "/media/*/rewatch-events/*", lambda: reader.press("Save"))
     reader.press("Close")

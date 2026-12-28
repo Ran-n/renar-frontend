@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132958
-+ Revised: 	2026/12/27 22:25:30.293041
++ Revised: 	2026/12/28 07:30:14.056549
 */
 
 /* Runs on Chrome 83 and takes its colours from the theme, as the shared sheet does. */
@@ -10,7 +10,7 @@
 .library-bell { position: relative; flex: none; }
 .library-rings { color: var(--primary); }
 .library-count { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px;
-  border-radius: 8px; background: var(--error); color: var(--on-error); font-size: 11px; line-height: 16px;
+  border-radius: 8px; background: var(--error); color: var(--text-on-error); font-size: 11px; line-height: 16px;
   text-align: center; pointer-events: none; }
 .library-liked { color: var(--text-error); }
 
@@ -50,6 +50,8 @@
 .library-heart { position: absolute; top: 6px; left: 6px; color: var(--error); pointer-events: none; }
 .library-more { position: absolute; top: 0; right: 0; width: 32px; height: 32px; display: grid; place-items: center;
   color: #fff; background: radial-gradient(circle, rgb(0 0 0 / .45) 12px, transparent 13px); }
+/* as big as a finger, in the corner of the poster */
+.library-more::after { content: ""; position: absolute; top: 0; right: 0; width: 44px; height: 44px; }
 .library-elsewhere { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px;
   position: relative; border: 1.5px solid var(--accent-yellow); font-size: 12px; font-weight: 600; text-align: center;
   color: var(--text-yellow); }

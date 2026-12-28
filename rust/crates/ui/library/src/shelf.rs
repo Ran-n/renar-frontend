@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.746579
-+ Revised: 	2026/12/28 05:51:20.237840
++ Revised: 	2026/12/28 07:30:13.977314
 */
 
 //! The posters.
@@ -12,7 +12,7 @@ use renar_model_i18n::fill;
 use renar_platform_api::{PictureSize, sized};
 use renar_ui_lists::{Tail, TailRow, is_near_the_end};
 use renar_ui_shared::{
-    Icon, Nav, Opening, Picture, PosterProgress, Screen, Symbol, symbol_of, use_words,
+    Icon, Nav, Opening, Picture, PosterProgress, Screen, Symbol, said_of, symbol_of, use_words,
 };
 
 use crate::label::place;
@@ -123,6 +123,7 @@ fn Tile(row: Row) -> Element {
         entry: Some(Box::new(Entry::clone(&row))),
         isbn: None,
     };
+    let more = said_of(words.tr("More options"), &name);
     let bar = row.progress();
     let is_favorite = row.is_favorite;
     rsx! {
@@ -132,16 +133,16 @@ fn Tile(row: Row) -> Element {
                 class: if bar.is_some() { "library-open library-over-bar" } else { "library-open" }, r#type: "button",
                 onclick: move |_| nav.go(Screen::Title(Box::new(opened.clone()))),
                 small { {place(&row, manner.style, words.lang())} }
-                b { {name} }
+                b { dir: "auto", {name} }
             }
             if is_favorite {
-                span { class: "library-heart", Icon { symbol: Symbol::Heart, size: 18 } }
+                span { class: "library-heart", Icon { symbol: Symbol::Heart, size: 18, name: words.tr("Favorite") } }
             }
             if let Some(progress) = bar {
                 PosterProgress { progress, kind: row.media_type }
             }
             button {
-                class: "library-more", r#type: "button", aria_label: words.tr("More options"),
+                class: "library-more", r#type: "button", aria_label: more,
                 onclick: move |_| library.asking.set(Some(Asking::Menu(row.clone()))),
                 Icon { symbol: Symbol::More, size: 16 }
             }

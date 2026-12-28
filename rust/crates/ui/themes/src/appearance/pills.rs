@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.093478
-+ Revised: 	2026/12/25 15:42:57.437949
++ Revised: 	2026/12/28 07:30:16.844655
 */
 
 //! A colour for each countdown.
@@ -9,21 +9,20 @@
 use dioxus::prelude::*;
 use renar_model_api::User;
 use renar_model_i18n::fill;
-use renar_model_theme::{Hex, readable_in_app};
+use renar_model_theme::Hex;
 use renar_ui_home::ColourPicker;
-use renar_ui_profile::mode_of;
 use renar_ui_shared::{Theme, Words, use_words};
 
 use super::picks::{For, Picks};
 use crate::locked::Locked;
 use crate::premium::Part;
 
-/// How far an episode is: the server's word, and the theme's colour for it.
+/// How far an episode is: the server's word, and the role that gives it its colour in the theme.
 const TIERS: [(&str, &str); 4] = [
-    ("urgent", "var(--primary)"),
-    ("soon", "var(--secondary)"),
-    ("later", "var(--on-surface-variant)"),
-    ("past", "var(--on-surface-variant)"),
+    ("urgent", "primary"),
+    ("soon", "secondary"),
+    ("later", "on-surface-variant"),
+    ("past", "on-surface-variant"),
 ];
 
 /// A countdown of each tier as Upcoming says it, and what the tier is.
@@ -66,8 +65,8 @@ pub fn Pills(user: User, colours: Vec<String>, picks: Picks) -> Element {
         Part { label: "Countdown pill",
             Examples { colours: current.to_vec() }
             if has {
-                for (((tier , theme) , name) , current) in tiers {
-                    ColourPicker { key: "{tier}", name, palette: colours.clone(), current, fallback: theme,
+                for (((tier , role) , name) , current) in tiers {
+                    ColourPicker { key: "{tier}", name, palette: colours.clone(), current, fallback: "var(--{role})",
                         onpick: move |colour: Option<String>| picks.pick(For::Countdown(tier), colour),
                     }
                 }
@@ -84,9 +83,9 @@ fn Examples(colours: Vec<Option<String>>) -> Element {
     let examples = examples(words).into_iter().zip(TIERS).zip(colours);
     rsx! {
         div { class: "themes-examples",
-            for (((text , about) , (tier , theme)) , colour) in examples {
+            for (((text , about) , (tier , role)) , colour) in examples {
                 span { key: "{tier}",
-                    Pill { text, colour, theme }
+                    Pill { text, colour, role }
                     small { {about} }
                 }
             }
@@ -96,12 +95,13 @@ fn Examples(colours: Vec<Option<String>>) -> Element {
 
 /// A countdown as Upcoming draws it: a colour of the reader's is a tint behind a shade of it that reads.
 #[component]
-fn Pill(text: String, colour: Option<String>, theme: &'static str) -> Element {
+fn Pill(text: String, colour: Option<String>, role: &'static str) -> Element {
     let painted = use_context::<Signal<Theme>>();
     let own = colour.and_then(|colour| colour.parse::<Hex>().ok());
-    let shade = own.map(|own| readable_in_app(own, mode_of(&painted.read())));
-    let fill = own.map_or_else(|| theme.to_owned(), |own| own.to_string());
-    let shade = shade.map_or_else(|| theme.to_owned(), |shade| shade.to_string());
+    let [fill, shade] = own.map_or_else(
+        || [format!("var(--{role})"), format!("var(--tinted-{role})")],
+        |own| [own, painted.read().look().tinted(own)].map(|colour| colour.to_string()),
+    );
     rsx! {
         b { class: "themes-pill", style: "color: {shade};",
             i { style: "background-color: {fill};" }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.322251
-+ Revised: 	2026/12/25 14:19:38.657077
++ Revised: 	2026/12/28 07:30:17.697725
 */
 
 //! One episode's page: its picture, what the reader did with it, what it tells, its guests, and what others say.
@@ -130,7 +130,7 @@ fn Whole(episode: Rc<Episode>) -> Element {
         Ratings { title: title.clone(), entry: page.entry.read().clone(), episode: place }
         if !episode.overview.is_empty() {
             h2 { {words.tr("Overview")} }
-            p { class: "title-text", {episode.overview.clone()} }
+            p { class: "title-text", dir: "auto", {episode.overview.clone()} }
         }
         Guests { guests: episode.guest_stars.clone() }
         h2 { {words.tr("Comments")} }
@@ -165,7 +165,7 @@ fn Still(episode: Rc<Episode>) -> Element {
     let still = own.or_else(|| episode.still_url.clone());
     let owned = page.entry.read().is_some();
     let name = rsx! {
-        h2 { class: "title-name", {episode.name.clone()} }
+        h2 { class: "title-name", dir: "auto", {episode.name.clone()} }
         AirLine { day: episode.air_date.clone() }
     };
     if still.is_none() && !owned {

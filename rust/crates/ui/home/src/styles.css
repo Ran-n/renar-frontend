@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.246274
-+ Revised: 	2026/12/25 02:50:30.246274
++ Revised: 	2026/12/28 07:30:13.788417
 */
 
 /* Home, and the settings of how it looks. Its cards keep the heights progress.rs counts with: 216 for the large one, 76
@@ -87,6 +87,7 @@
 .home-percents { display: flex; }
 .home-percents span { display: flex; align-items: center; padding: 4px 9px; border-radius: 12px; font-size: 10px;
   line-height: 12px; font-weight: 800; }
+.home-percents.over span { background: rgb(0 0 0 / .55); }
 .home-row .home-percents span { padding: 1px 8px; }
 .home-percents span + span { margin-left: 6px; }
 .home-percents i { width: 6px; height: 6px; margin-right: 5px; border-radius: 3px; }
@@ -152,6 +153,7 @@
 /* larger than what it shows, for a finger */
 .home-corner { position: absolute; top: 0; right: 0; width: 34px; height: 34px; padding: 3px 3px 0 0; display: flex;
   justify-content: flex-end; color: var(--on-surface-variant); }
+.home-corner::after { content: ""; position: absolute; top: 0; right: 0; width: 44px; height: 44px; }
 .home-corner.default { color: var(--primary); }
 .home-preview > * + * { margin-top: 10px; }
 .home-colours { padding: 14px; border-radius: 12px; background: var(--surface-container-highest); }
@@ -165,6 +167,7 @@
 .home-swatches { display: flex; flex-wrap: wrap; align-items: center; margin: -4px; }
 .home-swatches > * { margin: 4px; }
 .home-swatch { position: relative; width: 32px; height: 32px; flex: none; }
+.home-swatch::after { content: ""; position: absolute; top: -4px; right: -4px; bottom: -4px; left: -4px; }
 .home-swatch i { display: block; width: 100%; height: 100%; border: 1px solid var(--outline); border-radius: 50%; }
 .home-swatch.typed i { border: 2px solid var(--primary); }
 .home-swatch.picked i { border: 3px solid var(--on-surface); }
@@ -182,5 +185,12 @@
 .home-hex input { flex: 1; width: 0; min-width: 0; height: 100%; outline: none; user-select: text;
   -webkit-user-select: text; }
 .home-hex .icon-button { width: 32px; height: 34px; }
+.home-hex .icon-button::after { content: ""; position: absolute; top: -5px; right: -12px; bottom: -5px; left: 0; }
 .home-hex .icon-button .icon { width: 16px; height: 16px; }
 .home-hex .home-problem { width: 100%; margin-top: 4px; font-size: 12px; }
+/* the circles share out the room between them; a finger needs a little more of it */
+@media (pointer: coarse) {
+  .home-swatches { margin: -6px; }
+  .home-swatches > * { margin: 6px; }
+  .home-swatch::after { top: -6px; right: -6px; bottom: -6px; left: -6px; }
+}

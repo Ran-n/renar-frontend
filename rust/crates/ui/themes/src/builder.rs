@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.179189
-+ Revised: 	2026/12/28 05:51:23.407233
++ Revised: 	2026/12/28 07:30:16.912789
 */
 
 //! Building a theme: one colour that everything comes from, and any other the reader wants of their own.
@@ -80,7 +80,7 @@ fn Name(draft: Draft) -> Element {
     rsx! {
         label { class: "field themes-name",
             span { {words.tr("Name")} }
-            input { r#type: "text", maxlength: "40", autocomplete: "off", initial_value: start,
+            input { r#type: "text", dir: "auto", maxlength: "40", autocomplete: "off", initial_value: start,
                 oninput: move |event| name.set(event.value()),
                 onmounted: move |field| async move {
                     if is_new {

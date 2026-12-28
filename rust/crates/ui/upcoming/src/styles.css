@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.643842
-+ Revised: 	2026/12/25 02:50:47.643842
++ Revised: 	2026/12/28 07:30:18.198079
 */
 
 /* Upcoming. Chrome 83 runs it: see the shared styles. */
@@ -28,9 +28,10 @@
   font-size: 12px; font-weight: 700; white-space: nowrap; }
 .upcoming-pill::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: .12;
   background: var(--tint); }
-.upcoming-pill.urgent { --tint: var(--primary); color: var(--text-primary); }
-.upcoming-pill.soon { --tint: var(--secondary); color: var(--secondary); }
-.upcoming-pill.later, .upcoming-pill.past { --tint: var(--on-surface-variant); color: var(--on-surface-variant); }
+.upcoming-pill.urgent { --tint: var(--primary); color: var(--tinted-primary); }
+.upcoming-pill.soon { --tint: var(--secondary); color: var(--tinted-secondary); }
+.upcoming-pill.later, .upcoming-pill.past { --tint: var(--on-surface-variant);
+  color: var(--tinted-on-surface-variant); }
 
 .upcoming-divider { display: flex; align-items: center; margin: 4px 0 16px; font-size: 11px; font-weight: 500;
   color: var(--on-surface-variant); }

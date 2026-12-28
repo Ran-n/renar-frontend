@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.405356
-+ Revised: 	2026/12/28 05:51:16.273501
++ Revised: 	2026/12/28 07:30:12.250776
 */
 
 //! Esperanto. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -266,11 +266,13 @@ pub static EO: &[(&str, &str)] = &[
     ("Based on the book", "Bazita sur la libro"),
     ("Based on the full work", "Bazita sur la tuta verko"),
     ("Binge", "Maratono"),
+    ("Black", "Nigra"),
     ("Block", "Bloki"),
     ("Block author", "Bloki aŭtoron"),
     ("Block {username}?", "Ĉu bloki {username}?"),
     ("Blocked users", "Blokitaj uzantoj"),
     ("Blocks restored", "Blokoj restarigitaj"),
+    ("Blue", "Blua"),
     ("Book", "Libro"),
     ("Books", "Libroj"),
     ("Books read", "Legitaj libroj"),
@@ -279,6 +281,7 @@ pub static EO: &[(&str, &str)] = &[
         "Libroj, iliaj eldonoj kaj kovriloj venas de Open Library, de Internet Archive.",
     ),
     ("Bronze", "Bronzo"),
+    ("Brown", "Bruna"),
     (
         "Build your own theme with Premium",
         "Kreu vian propran etoson per Premium",
@@ -595,6 +598,7 @@ pub static EO: &[(&str, &str)] = &[
         "Data sources, privacy policy and terms",
         "Datumfontoj, privateca politiko kaj kondiĉoj",
     ),
+    ("Date", "Dato"),
     ("Dec", "dec"),
     ("Default", "Defaŭlta"),
     ("Default theme", "Defaŭlta etoso"),
@@ -778,6 +782,8 @@ pub static EO: &[(&str, &str)] = &[
         "Granite and weathered bronze rather than terracotta and cream — colors worn by permanence, not warmed by nostalgia.",
         "Granito kaj eluzita bronzo anstataŭ terakoto kaj kremo — koloroj eluzitaj de daŭreco, ne varmigitaj de nostalgio.",
     ),
+    ("Gray", "Griza"),
+    ("Green", "Verda"),
     ("Gruvbox hard", "Gruvbox malmola"),
     ("Gruvbox light", "Gruvbox hela"),
     ("Gruvbox soft", "Gruvbox milda"),
@@ -1137,6 +1143,7 @@ pub static EO: &[(&str, &str)] = &[
         "Or enter a custom hex color",
         "Aŭ enigu propran deksesuman koloron",
     ),
+    ("Orange", "Oranĝa"),
     ("Original", "Originala"),
     ("Other", "Alia"),
     ("Other languages", "Aliaj lingvoj"),
@@ -1185,6 +1192,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Picture", "Bildo"),
     ("Pictures restored", "Bildoj restarigitaj"),
     ("Pill colors", "Koloroj de la kapsuleto"),
+    ("Pink", "Rozkolora"),
     ("Pirated", "Pirata"),
     ("Planned", "Planita"),
     ("Platform", "Platformo"),
@@ -1263,6 +1271,7 @@ pub static EO: &[(&str, &str)] = &[
         "Provide title_id, or media_type and title",
         "Donu titolon aŭ ĝian identigilon, aŭ la specon de amaskomunikilo kaj la titolon",
     ),
+    ("Purple", "Purpura"),
     ("Queued…", "Envice…"),
     ("Quick picks", "Rapidaj elektoj"),
     (
@@ -1299,6 +1308,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Reality", "Realeca televido"),
     ("Recent activity", "Lastatempa aktiveco"),
     ("Recovery codes", "Restaŭraj kodoj"),
+    ("Red", "Ruĝa"),
     ("Refresh", "Reŝargi"),
     ("Register", "Registriĝi"),
     (
@@ -1451,6 +1461,7 @@ pub static EO: &[(&str, &str)] = &[
         "Season premieres of {n} shows within a day of airing",
         "Sezonaj premieroj de {n} serioj en la tago de sia elsendo aŭ la sekva",
     ),
+    ("Season progress", "Progreso de la sezono"),
     ("Season progress color", "Koloro de progrezo de sezono"),
     ("Season rating: {n}", "Takso de la sezono: {n}"),
     ("Season {n}", "Sezono {n}"),
@@ -1461,6 +1472,7 @@ pub static EO: &[(&str, &str)] = &[
     ("See the calendar", "Vidi la kalendaron"),
     ("Send code", "Sendi kodon"),
     ("Sep", "sep"),
+    ("Series progress", "Progreso de la serio"),
     ("Series progress color", "Koloro de progrezo de serio"),
     ("Server", "Servilo"),
     ("Server version", "Versio de la servilo"),
@@ -1889,6 +1901,7 @@ pub static EO: &[(&str, &str)] = &[
         "Tick the box to accept the Terms and confirm your age",
         "Marku la skatolon por akcepti la Kondiĉojn kaj konfirmi vian aĝon",
     ),
+    ("Time", "Horo"),
     (
         "Title already in this list",
         "La titolo jam estas en ĉi tiu listo",
@@ -1944,6 +1957,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Turn off", "Malŝalti"),
     ("Turn on", "Ŝalti"),
     ("Turnstile is not configured", "Turnstile ne estas agordita"),
+    ("Turquoise", "Turkisa"),
     (
         "Type \"{username}\" to confirm",
         "Tajpu \"{username}\" por konfirmi",
@@ -2111,6 +2125,7 @@ pub static EO: &[(&str, &str)] = &[
         "Which films and series are based on which books comes from Wikidata.",
         "Kiuj filmoj kaj serialoj baziĝas sur kiuj libroj venas de Wikidata.",
     ),
+    ("White", "Blanka"),
     ("Whose grades", "Kies notoj"),
     ("With header", "Kun kapbildo"),
     ("Withdraw request", "Retiri peton"),
@@ -2120,6 +2135,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Write your review…", "Skribu vian recenzon…"),
     ("Wrong authenticator code", "Malĝusta aŭtentiga kodo"),
     ("Wrong email? Edit", "Malĝusta retpoŝto? Redakti"),
+    ("Yellow", "Flava"),
     (
         "You already have a ready export. You can request a new one later.",
         "Vi jam havas pretan eksporton. Vi povas peti novan poste.",

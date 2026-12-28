@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.532645
-+ Revised: 	2026/12/28 05:51:18.811883
++ Revised: 	2026/12/28 07:30:13.018607
 */
 
 //! One title: its poster, its name on up to two lines, and a foot with the year, the grade and the button that adds it
@@ -46,10 +46,10 @@ pub fn TitleCard(found: Found) -> Element {
         div { class: if is_book { "explore-card book" } else { "explore-card" },
             button { class: "explore-open", onclick: move |_| nav.go(Screen::Title(Box::new(opening(&opened)))),
                 div { class: "explore-poster", Picture { path: poster, fallback: symbol_of(kind) } }
-                b { {found.title.clone()} }
+                b { dir: "auto", {found.title.clone()} }
                 div { class: "explore-foot",
                     div { class: "explore-facts",
-                        if let Some(author) = author { span { {author} } }
+                        if let Some(author) = author { span { dir: "auto", {author} } }
                         if let Some(year) = found.year { span { "{year}" } }
                     }
                     Grade { title: found.id, catalog: found.vote_average, votes: found.vote_count }
@@ -100,21 +100,21 @@ fn LibraryButton(found: Found) -> Element {
                 Mark::Unknown => rsx! {},
                 Mark::Addable => rsx! {
                     IconButton {
-                        symbol: Symbol::AddCircle, label: "Add to library",
+                        symbol: Symbol::AddCircle, label: "Add to library", of: found.title.clone(),
                         onclick: move |_| explore.owned.add(found.clone()),
                     }
                 },
-                Mark::Adding => rsx! { IdleIcon { symbol: Symbol::Hourglass, label: "Add to library" } },
+                Mark::Adding => rsx! { IdleIcon { symbol: Symbol::Hourglass, label: "Add to library", of: found.title.clone() } },
                 Mark::Added(held) => match held.entry {
                     Some(entry) => rsx! {
                         IconButton {
-                            symbol: Symbol::Tick, label: "Remove from library",
+                            symbol: Symbol::Tick, label: "Remove from library", of: found.title.clone(),
                             onclick: move |_| explore.removing.set(Some(Leaving {
                                 entry, name: found.title.clone(), loses_marks: held.has_marks,
                             })),
                         }
                     },
-                    None => rsx! { IdleIcon { symbol: Symbol::Tick, label: "Already in your library" } },
+                    None => rsx! { IdleIcon { symbol: Symbol::Tick, label: "Already in your library", of: found.title.clone() } },
                 },
             }
         }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.722051
-+ Revised: 	2026/12/27 23:47:04.436454
++ Revised: 	2026/12/28 07:30:15.903343
 */
 
 //! The badges whose card is still to be shown. The server says which: after signing in, and when it tells that one was
@@ -56,8 +56,7 @@ pub struct BadgeQueue {
 const fn may_cover(screen: &Screen) -> bool {
     !matches!(
         screen,
-        Screen::Starting
-            | Screen::SignIn
+        Screen::SignIn
             | Screen::SignUp
             | Screen::ConfirmEmail(_)
             | Screen::Authenticator(_)

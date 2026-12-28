@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.791441
-+ Revised: 	2026/12/25 02:50:44.791441
++ Revised: 	2026/12/28 07:30:16.591506
 */
 
 //! One review.
@@ -32,9 +32,9 @@ pub fn Tile(shelf: Shelf, review: Review) -> Element {
                     span { class: "talk-when", {written_on(review.created_at, words)} }
                     Menu { shelf, review: review.clone() }
                 }
-                p { class: "talk-text", {review.text.clone()} }
+                p { class: "talk-text", dir: "auto", {review.text.clone()} }
                 div { class: "talk-actions",
-                    Reactions { post: Post::Review(id), tally: (&review).into(), onmark: move |mark| shelf.mark(id, mark) }
+                    Reactions { post: Post::Review(id), of: review.username.clone(), tally: (&review).into(), onmark: move |mark| shelf.mark(id, mark) }
                     span { class: "talk-space" }
                     Share { card: ShareCard::of_review(shelf.title(), review) }
                 }
@@ -47,19 +47,19 @@ pub fn Tile(shelf: Shelf, review: Review) -> Element {
 #[component]
 fn Menu(shelf: Shelf, review: Review) -> Element {
     let (id, author, bad) = (review.id, review.user_id, review.reported_by_me);
+    let name = review.username.clone();
     if review.mine {
         return rsx! {
             SmallButton {
-                symbol: Symbol::Edit, label: "Edit",
+                symbol: Symbol::Edit, label: "Edit", of: name.clone(),
                 onclick: move |()| shelf.ask(Asking::Write(Some(Box::new(review.clone())))),
             }
-            SmallButton { symbol: Symbol::Delete, label: "Delete", bad: true, onclick: move |()| shelf.ask(Asking::Delete(id)) }
+            SmallButton { symbol: Symbol::Delete, label: "Delete", of: name, bad: true, onclick: move |()| shelf.ask(Asking::Delete(id)) }
         };
     }
-    let name = review.username;
     rsx! {
         SmallButton {
-            symbol: Symbol::More, label: "More options", bad,
+            symbol: Symbol::More, label: "More options", of: name.clone(), bad,
             onclick: move |()| shelf.ask(Asking::More { review: id, author, name: name.clone() }),
         }
     }

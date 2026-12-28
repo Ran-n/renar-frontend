@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.226381
-+ Revised: 	2026/12/25 02:50:32.226381
++ Revised: 	2026/12/28 07:30:14.343567
 */
 
 /* Runs on Chrome 83 and takes its colours from the theme, as the shared sheet does. */
@@ -23,8 +23,14 @@
 .lists-poster { position: relative; flex: none; width: 44px; height: 66px; border-radius: 6px; overflow: hidden; }
 .lists-name { flex: 1; min-width: 0; margin: 0 8px; overflow-wrap: anywhere; }
 .lists-moves { flex: none; }
-.lists-moves button { width: 40px; height: 33px; display: grid; place-items: center; }
+.lists-moves button { position: relative; width: 40px; height: 33px; display: grid; place-items: center; }
 .lists-moves button:disabled { opacity: .38; }
+/* a finger needs 44px for each, which one above the other they only have with a little more between the rows */
+@media (pointer: coarse) {
+  .lists-item { padding: 9px 0; }
+  .lists-moves button::after { content: ""; position: absolute; top: -11px; right: 0; bottom: 0; left: -4px; }
+  .lists-moves button + button::after { top: 0; bottom: -11px; }
+}
 
 /* what the Library uses too */
 .lists-tail { display: flex; align-items: center; justify-content: center; padding: 16px 0; font-size: 12px;

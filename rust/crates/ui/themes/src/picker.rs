@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.784749
-+ Revised: 	2026/12/25 15:42:57.584541
++ Revised: 	2026/12/28 07:30:17.216957
 */
 
 //! Picking a colour: from the ones offered, or by its six digits.
 
 use dioxus::prelude::*;
 use renar_model_theme::Hex;
-use renar_ui_shared::{Icon, IconButton, Symbol, use_words};
+use renar_ui_shared::{Icon, IconButton, Symbol, colour_name, use_words};
 
 /// One round colour to press. Without a `colour` it is "none of its own".
 #[component]
@@ -20,9 +20,10 @@ pub fn Swatch(
 ) -> Element {
     let words = use_words();
     let fill = colour.clone().unwrap_or_else(|| "transparent".to_owned());
-    let name = colour
-        .clone()
-        .unwrap_or_else(|| words.tr("Default").to_owned());
+    let name = colour.as_deref().map_or_else(
+        || words.tr("Default").to_owned(),
+        |colour| colour_name(colour, words),
+    );
     let picked = colour.clone();
     rsx! {
         button { r#type: "button", aria_label: name.clone(), title: name, aria_pressed: selected,
@@ -102,7 +103,7 @@ pub fn HexField(
                         },
                     }
                 }
-                IconButton { symbol: Symbol::Clear, label: "Clear",
+                IconButton { symbol: Symbol::Clear, label: "Clear", of: name.clone(),
                     onclick: move |_| {
                         digits.set(String::new());
                         round += 1;
@@ -117,16 +118,17 @@ pub fn HexField(
     }
 }
 
-/// The colours of `palette`, after "none of its own".
+/// The colours of `palette`, after "none of its own", for what `name` says.
 #[component]
 pub fn Swatches(
+    name: String,
     palette: Vec<String>,
     current: Option<String>,
     size: u32,
     onpick: EventHandler<Option<String>>,
 ) -> Element {
     rsx! {
-        div { class: "themes-swatches",
+        div { class: "themes-swatches", role: "group", aria_label: name,
             Swatch { selected: current.is_none(), size, onpick }
             for colour in palette {
                 Swatch { key: "{colour}", selected: current.as_ref().is_some_and(|current| is_same(current, &colour)),

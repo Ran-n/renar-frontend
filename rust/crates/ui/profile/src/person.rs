@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:33.141781
-+ Revised: 	2026/12/25 15:42:57.228787
++ Revised: 	2026/12/28 07:30:14.433130
 */
 
 //! How a person is shown: the picture with its ring, the name in its colour, the badges, and the header over a picture
@@ -120,7 +120,7 @@ pub fn Username(face: Face, size: u32, #[props(default)] on_picture: bool) -> El
     let badge = (size * 9 / 11).max(14);
     rsx! {
         span { class: "profile-name", style: "font-size: {size}px;",
-            b { class: halo(own), style: shown, {face.name.clone()} }
+            b { class: halo(own), style: shown, dir: "auto", {face.name.clone()} }
             Badges { face, size: badge }
         }
     }

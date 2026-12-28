@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.301614
-+ Revised: 	2026/12/28 05:36:14.183359
++ Revised: 	2026/12/28 07:30:13.451236
 */
 
 //! The large card: what was watched last, over its backdrop. The setting's preview draws this same card without
@@ -10,7 +10,7 @@
 use dioxus::prelude::*;
 use renar_model_api::Kind;
 use renar_platform_api::{PictureSize, sized};
-use renar_ui_shared::{Icon, Picture, Symbol, symbol_of, use_words};
+use renar_ui_shared::{Icon, Picture, Symbol, said_of, symbol_of, use_words};
 
 use crate::colours::ProgressColours;
 use crate::indicator::Indicator;
@@ -116,7 +116,7 @@ pub fn Hero(face: Face, colours: ProgressColours, actions: Option<Actions>) -> E
             }
             Labels { is_favorite: face.is_favorite, colours: colours.clone() }
             div { class: "home-hero-words",
-                strong { {face.title.clone()} }
+                strong { dir: "auto", {face.title.clone()} }
                 if !face.meta.is_empty() {
                     small { {face.meta.clone()} }
                 }
@@ -125,7 +125,7 @@ pub fn Hero(face: Face, colours: ProgressColours, actions: Option<Actions>) -> E
                         {indicator}
                     }
                 }
-                WatchButton { kind: face.kind, colours, actions }
+                WatchButton { kind: face.kind, title: face.title, colours, actions }
             }
         }
     }
@@ -140,7 +140,7 @@ fn Labels(is_favorite: bool, colours: ProgressColours) -> Element {
     rsx! {
         div { class: "home-labels",
             if is_favorite {
-                Icon { symbol: Symbol::Heart, size: 16 }
+                Icon { symbol: Symbol::Heart, size: 16, name: words.tr("Favorite") }
             }
             span { style: "background-color: {status}; color: {on_status}", {words.tr("CONTINUE")} }
         }
@@ -148,7 +148,12 @@ fn Labels(is_favorite: bool, colours: ProgressColours) -> Element {
 }
 
 #[component]
-fn WatchButton(kind: Kind, colours: ProgressColours, actions: Option<Actions>) -> Element {
+fn WatchButton(
+    kind: Kind,
+    title: String,
+    colours: ProgressColours,
+    actions: Option<Actions>,
+) -> Element {
     let words = use_words();
     let ProgressColours {
         status, on_status, ..
@@ -161,7 +166,7 @@ fn WatchButton(kind: Kind, colours: ProgressColours, actions: Option<Actions>) -
     let is_busy = actions.is_some_and(|actions| actions.is_busy);
     rsx! {
         button {
-            class: "home-watch", r#type: "button", style: "background-color: {status}; color: {on_status}",
+            class: "home-watch", r#type: "button", aria_label: said_of(text, &title), style: "background-color: {status}; color: {on_status}",
             aria_busy: is_busy, disabled: is_busy || actions.is_none(),
             onclick: move |_| if let Some(actions) = actions { actions.onwatch.call(()) },
             Icon { symbol: Symbol::Tick, size: 14 }

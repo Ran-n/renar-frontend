@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.185349
-+ Revised: 	2026/12/25 02:50:29.185349
++ Revised: 	2026/12/28 07:30:13.326074
 */
 
 //! A book being read: its cover, the page it is at, a field to type another one, and quick taps to move on.
@@ -39,9 +39,11 @@ pub fn BookCard(entry: Entry) -> Element {
         article { class: "home-book",
             div { class: "home-cover", Picture { path: cover(&entry), fallback: symbol_of(entry.media_type) } }
             div { class: "home-book-words",
-                button { class: "home-book-title", r#type: "button", onclick: move |_| nav.go(page.clone()), {title} }
+                button { class: "home-book-title", r#type: "button", dir: "auto",
+                    onclick: move |_| nav.go(page.clone()), {title}
+                }
                 if let Some(author) = author {
-                    small { {author} }
+                    small { dir: "auto", {author} }
                 }
                 p { {progress_line(pages.shown(), pages.total(), words.lang())} }
                 if let Some(title) = linked {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.693160
-+ Revised: 	2026/12/28 05:36:15.539239
++ Revised: 	2026/12/28 07:30:17.933716
 */
 
 //! Rows of people and of linked titles.
@@ -62,9 +62,9 @@ pub fn People(people: Vec<Someone>) -> Element {
                             span { class: "title-letter", {someone.name.chars().take(1).collect::<String>()} }
                         }
                     }
-                    span { class: "title-two-lines", {someone.name.clone()} }
+                    span { class: "title-two-lines", dir: "auto", {someone.name.clone()} }
                     if !someone.role.is_empty() {
-                        small { {someone.role} }
+                        small { dir: "auto", {someone.role} }
                     }
                 }
             }
@@ -149,7 +149,7 @@ fn Linked(link: Adaptation) -> Element {
         button { class: "title-link", r#type: "button",
             onclick: move |_| nav.go(Screen::Title(Box::new(opening.clone()))),
             div { class: "title-link-poster", Picture { path: link.poster_url.clone(), fallback: symbol_of(link.kind.into()) } }
-            span { class: "title-two-lines", {link.title.clone()} }
+            span { class: "title-two-lines", dir: "auto", {link.title.clone()} }
             if let Some(year) = link.year {
                 small { "{year}" }
             }

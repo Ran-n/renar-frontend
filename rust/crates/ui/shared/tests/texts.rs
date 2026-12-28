@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:42:17.551586
-+ Revised: 	2026/12/25 14:19:37.241372
++ Revised: 	2026/12/28 07:30:15.465954
 */
 
 //! Every text a screen shows is one of the app's, so it has its words in every language.
@@ -15,7 +15,7 @@ use renar_model_i18n::Lang;
 const BEFORE: [&str; 4] = [".tr(\"", "label: \"", "Failed(\"", "Symbol, \""];
 /// The made-up titles of the previews, and the server's and the catalog's own words, which the app reads and never
 /// shows.
-const NOT_OURS: [&str; 9] = [
+const NOT_OURS: [&str; 10] = [
     "Breaking Bad",
     "Say My Name",
     "Better Call Saul",
@@ -25,6 +25,7 @@ const NOT_OURS: [&str; 9] = [
     "New episode: ",
     "Episode ",
     "Shift+Enter ContextMenu",
+    "ArrowLeft ArrowRight ArrowUp ArrowDown",
 ];
 
 fn sources(folder: &Path, found: &mut Vec<PathBuf>) {

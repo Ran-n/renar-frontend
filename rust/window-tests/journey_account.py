@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:19.728537
-Revised: 2026/12/28 04:18:27.357382
+Revised: 2026/12/28 07:30:18.924167
 
 The reader's own account: name, address, photo, language, switches and the size of a page. The name is saved three ways,
 because its dialog outlives the screen it was opened from: that once closed the program.
@@ -64,6 +64,23 @@ def _address(reader: Reader, backend: Backend, me: Account) -> None:
     reader.sees_screen("ConfirmEmail")
 
 
+def _with_the_keyboard(reader: Reader) -> None:
+    """The arrow keys move the picture as a finger does, and stop at its edge."""
+
+    def left() -> float:
+        return reader.page.evaluate("JSON.parse(document.getElementById('profile-dragged').dataset.left)[0]")
+
+    reader.here.locator(".profile-frame").focus()
+    before = left()
+    reader.key("ArrowLeft")
+    if left() != before + 10:
+        raise AssertionError(f"an arrow key moved the picture from {before} to {left()}")
+    for _ in range(30):
+        reader.key("ArrowRight")
+    if left() != 0:
+        raise AssertionError(f"the picture went {left()} past its edge")
+
+
 def _photo(reader: Reader, me: Account) -> None:
     _edit(reader)
     reader.app.pick("me.png", picture())
@@ -75,6 +92,11 @@ def _photo(reader: Reader, me: Account) -> None:
     reader.page.mouse.down()
     reader.page.mouse.move(middle[0] + 40, middle[1], steps=4)
     reader.page.mouse.up()
+    _with_the_keyboard(reader)
+    with reader.on_a_phone():
+        beyond = reader.here.evaluate("dialog => dialog.scrollWidth - dialog.clientWidth")
+    if beyond > 0:
+        raise AssertionError(f"on a phone the photo's dialog is {beyond} pixels too wide")
     reader.press("Save")
     reader.holds(lambda: me.me["avatar"], "the photo")
     reader.back()

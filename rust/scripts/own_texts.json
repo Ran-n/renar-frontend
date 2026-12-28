@@ -593,5 +593,117 @@
     "pt-BR": "Sua conta foi criada. Você já pode entrar.",
     "es": "Tu cuenta está creada. Ya puedes iniciar sesión.",
     "eo": "Via konto estas kreita. Vi jam povas ensaluti."
+  },
+  "Season progress": {
+    "gl": "Progreso da tempada",
+    "pt": "Progresso da temporada",
+    "pt-BR": "Progresso da temporada",
+    "es": "Progreso de la temporada",
+    "eo": "Progreso de la sezono"
+  },
+  "Series progress": {
+    "gl": "Progreso da serie",
+    "pt": "Progresso da série",
+    "pt-BR": "Progresso da série",
+    "es": "Progreso de la serie",
+    "eo": "Progreso de la serio"
+  },
+  "Date": {
+    "gl": "Data",
+    "pt": "Data",
+    "pt-BR": "Data",
+    "es": "Fecha",
+    "eo": "Dato"
+  },
+  "Time": {
+    "gl": "Hora",
+    "pt": "Hora",
+    "pt-BR": "Hora",
+    "es": "Hora",
+    "eo": "Horo"
+  },
+  "Red": {
+    "gl": "Vermello",
+    "pt": "Vermelho",
+    "pt-BR": "Vermelho",
+    "es": "Rojo",
+    "eo": "Ruĝa"
+  },
+  "Orange": {
+    "gl": "Laranxa",
+    "pt": "Laranja",
+    "pt-BR": "Laranja",
+    "es": "Naranja",
+    "eo": "Oranĝa"
+  },
+  "Brown": {
+    "gl": "Marrón",
+    "pt": "Castanho",
+    "pt-BR": "Marrom",
+    "es": "Marrón",
+    "eo": "Bruna"
+  },
+  "Yellow": {
+    "gl": "Amarelo",
+    "pt": "Amarelo",
+    "pt-BR": "Amarelo",
+    "es": "Amarillo",
+    "eo": "Flava"
+  },
+  "Green": {
+    "gl": "Verde",
+    "pt": "Verde",
+    "pt-BR": "Verde",
+    "es": "Verde",
+    "eo": "Verda"
+  },
+  "Turquoise": {
+    "gl": "Turquesa",
+    "pt": "Turquesa",
+    "pt-BR": "Turquesa",
+    "es": "Turquesa",
+    "eo": "Turkisa"
+  },
+  "Blue": {
+    "gl": "Azul",
+    "pt": "Azul",
+    "pt-BR": "Azul",
+    "es": "Azul",
+    "eo": "Blua"
+  },
+  "Purple": {
+    "gl": "Morado",
+    "pt": "Roxo",
+    "pt-BR": "Roxo",
+    "es": "Morado",
+    "eo": "Purpura"
+  },
+  "Pink": {
+    "gl": "Rosa",
+    "pt": "Rosa",
+    "pt-BR": "Rosa",
+    "es": "Rosa",
+    "eo": "Rozkolora"
+  },
+  "Gray": {
+    "gl": "Gris",
+    "pt": "Cinzento",
+    "pt-BR": "Cinza",
+    "es": "Gris",
+    "eo": "Griza"
+  },
+  "Black": {
+    "gl": "Negro",
+    "pt": "Preto",
+    "pt-BR": "Preto",
+    "es": "Negro",
+    "eo": "Nigra"
+  },
+  "White": {
+    "gl": "Branco",
+    "pt": "Branco",
+    "pt-BR": "Branco",
+    "es": "Blanco",
+    "eo": "Blanka"
   }
 }

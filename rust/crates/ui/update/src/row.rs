@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.970907
-+ Revised: 	2026/12/27 20:18:02.802527
++ Revised: 	2026/12/28 07:30:18.447108
 */
 
 //! The profile's version row: which version runs, its build and where it came from, and, on a copy that updates
@@ -11,11 +11,12 @@ use dioxus::prelude::*;
 use renar_model_i18n::Lang;
 use renar_platform_update::target::{VERSION, build_id, channel};
 use renar_platform_update::{Snapshot, State};
-use renar_ui_shared::{MARK, Screen, use_return, use_words};
+use renar_ui_shared::{Screen, use_return, use_words};
 
 use crate::go::Go;
 use crate::state::{Runs, Updates};
 use crate::wording::{Desk, Stamp, clock, phone_line, source_text, status_text, version_label};
+use crate::working::Working;
 
 /// The version row's second line, redrawn as the update moves.
 #[must_use]
@@ -64,7 +65,7 @@ pub fn VersionRow() -> Element {
     rsx! {
         span { class: "update-row-actions",
             if snapshot.state == State::Downloading {
-                span { class: "update-working working", role: "progressbar", dangerous_inner_html: MARK }
+                Working {}
                 if copy == Runs::Computer {
                     button { class: "text", r#type: "button", onclick: move |_| updates.cancel(), {lang.tr("Cancel")} }
                 }

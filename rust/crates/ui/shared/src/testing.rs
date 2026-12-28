@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 20:41:41.080768
-+ Revised: 	2026/12/27 20:41:41.080768
++ Revised: 	2026/12/28 07:30:15.221693
 */
 
 //! What the tests of the screens' crates drive a part of the app with: everything it finds in the context, no window,
@@ -10,6 +10,7 @@
 use std::pin::pin;
 use std::task::{Context, Waker};
 
+use dioxus::core::{AttributeValue, Mutation, Mutations};
 use dioxus::prelude::*;
 use renar_model_i18n::Lang;
 use renar_platform_api::Api;
@@ -31,6 +32,25 @@ pub fn use_app() {
     use_context_provider(Toasts::new);
     let trail = use_signal(|| Trail::new(Screen::Library));
     use_context_provider(|| Nav::new(trail));
+}
+
+/// The values the attribute `name` got in `drawn`, in the order it is drawn. Not those that are written out in the markup
+/// itself, which never change.
+#[must_use]
+pub fn told(drawn: &Mutations, name: &str) -> Vec<String> {
+    let attributes = drawn.edits.iter().filter_map(|edit| match edit {
+        Mutation::SetAttribute {
+            name: told, value, ..
+        } if *told == name => Some(value),
+        _ => None,
+    });
+    let texts = attributes.filter_map(|value| match value {
+        AttributeValue::Text(text) => Some(text.clone()),
+        AttributeValue::Bool(is_so) => Some(is_so.to_string()),
+        AttributeValue::Int(number) => Some(number.to_string()),
+        _ => None,
+    });
+    texts.collect()
 }
 
 /// Draws `dom` and runs its tasks until nothing moves any more.

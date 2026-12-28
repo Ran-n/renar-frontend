@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.559412
-+ Revised: 	2026/12/25 02:50:34.559412
++ Revised: 	2026/12/28 07:30:14.585890
 */
 
 /* the profile and what its other screens share */
@@ -94,8 +94,11 @@ button.profile-tile:active, a.profile-tile:active { background: var(--primary-co
 .profile-delete .icon { margin-right: 8px; }
 
 /* placing a picture */
-.profile-frame { position: relative; margin: 12px auto 0; overflow: hidden; border-radius: 8px; touch-action: none;
+/* the frame is 280px wide, more than a narrow phone's dialog leaves: this takes the dialog's sides too */
+.profile-placing { display: flex; justify-content: center; margin: 8px -22px 0; padding: 4px 0; overflow: hidden; }
+.profile-frame { position: relative; flex: none; overflow: hidden; border-radius: 8px; touch-action: none;
   background: var(--surface-container-highest); cursor: grab; }
+.profile-frame:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .profile-frame img { display: block; max-width: none; }
 .profile-hole { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 2px solid #fff;
   border-radius: 50%; box-shadow: 0 0 0 999px rgb(0 0 0 / .55); pointer-events: none; }

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/28 06:06:53.239601
++ Revised: 	2026/12/28 07:30:12.182779
 -->
 
 # Design decisions
@@ -2610,6 +2610,15 @@ How it is built:
   backgrounds, text against each surface it is drawn on (page, tonal containers, primary and secondary fills).
   `tests/test_text_colour_sources.py` fails when a Text or TextStyle takes its colour from a fill-only role.
 
+**A mark on its own colour (Rust app).** A countdown, a rating, a percentage and a pressed reaction are filled with 12 to
+16% of the colour their text has. That layer takes contrast away: `text_primary` fell to 4.0:1 on it in Gruvbox light, and
+a yellow secondary of a custom light theme to 1.1:1. So `Look` (`model/theme/src/look.rs`) has a `tinted_<role>` for the
+text of such a mark, measured on the thinnest and the thickest layer over a card, and `Look::tinted` does the same for a colour the reader
+picked. On the picture of Home's large card a percentage stands on black at 55%, as the rings do, in the shade a dark theme
+would give it, because the picture is dark in a light theme too. `text_on_error` is there because Flutter's own `on_error` is only 3.8:1 on Gruvbox's red.
+`model/theme/tests/looks.rs` measures them in every built-in theme and in custom ones of every hue;
+`ui/shared/tests/styles.rs` fails when a rule gives a text the colour of a fill.
+
 A text shade is read when a view is built, so every theme switch (built-in, custom, or the OS light/dark on the signed-out
 screens) runs `branding/text_follow.py`: it snapshots the shades before the switch, and afterwards sets each Text on the
 open views and overlays that still holds an old shade to the new one. Nothing is rebuilt, so scroll position and typed
@@ -3388,6 +3397,25 @@ inventing a second gesture for the same shape of problem.
 Shift+Enter and the context-menu key do what a long press does (`ui/watch/src/hold.rs`), and `aria-keyshortcuts` names
 them. They are read from `keydown`: the `contextmenu` event also comes from Android's own long press, and would run it
 twice.
+
+### A button in a list says what it acts on (Rust app)
+
+Its name for a screen reader is the action, a colon and the thing: "Delete: Quiet ones" (`said_of` in
+`ui/shared/src/words.rs`; `of` on `IconButton`, `SmallButton` and `HoldButton`). The action comes first, so it can still be
+called by what it shows, and no language needs a sentence of its own for each pair. What the mouse is shown (`title`) stays
+the action alone. A switch keeps its name and says whether it is on with `aria-pressed`.
+
+### A finger gets 44 pixels, and the drawing stays as small as it was (Rust app)
+
+A small button has an `::after` that is larger than it is. Two of them never share a place: where neighbours stand closer
+than 44 pixels (the circles of colours, the arrows of a list, the date and the place of a watch), the room between them
+grows, only for a finger (`@media (pointer: coarse)`). `Reader.fits_a_finger` in the window tests presses around each of them.
+
+### What a reader wrote runs the way its language does (Rust app)
+
+`dir: "auto"` stands on the element that holds the text alone, never on a row with other things in it, which would turn
+round; a name inside a sentence is a `bdi`. Text in a button stays on the left, beside its picture. `ui/shared/tests/styles.rs`
+fails when a text field or an element that draws a title, a name or a reader's text has neither.
 
 ### The keyboard's place in a dialog is kept by the page (Rust app)
 
@@ -4979,7 +5007,8 @@ change to them. It never changes by itself, or the reader would take one source'
 before (62, 63…), which would leave a staircase of empty rows. A cell's own label has the real number.
 
 **The colours** are the grade bands of every other coloured grade in the app, the same in every theme, each with the text
-that reads on it (at least 4.5:1, checked by `ui/shared/tests/styles.rs`). In a picture `clearest_on` picks the text.
+that reads on it (at least 4.5:1, checked by `ui/shared/tests/styles.rs`): `grade-<band>` in the shared stylesheet, which
+Explore and the diary use too. In a picture `clearest_on` picks the text.
 
 **The picture's size:** 2160x1200, and the cells shrink to fit until they are 40 pixels high. From there the picture
 grows instead (30 seasons still fit; 100 episodes make it about 4,900 pixels tall), so a grade is always written in its

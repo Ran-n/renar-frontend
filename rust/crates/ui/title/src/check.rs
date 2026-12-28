@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.274636
-+ Revised: 	2026/12/25 02:50:46.274636
++ Revised: 	2026/12/28 07:30:17.608248
 */
 
 //! The check of an episode and the buttons beside it.
@@ -43,6 +43,11 @@ fn check_text(episode: &Episode, watch: Option<&WatchedEpisode>, words: Words) -
     text.to_owned()
 }
 
+/// What a screen reader calls an episode among the others of its season: "3. The Quiet Bell".
+fn numbered(episode: &Episode) -> String {
+    format!("{}. {}", episode.episode, episode.name)
+}
+
 /// Marks the episode or takes it back; held down, it counts a rewatch.
 #[component]
 pub fn Check(episode: Rc<Episode>, watch: Option<WatchedEpisode>) -> Element {
@@ -56,7 +61,7 @@ pub fn Check(episode: Rc<Episode>, watch: Option<WatchedEpisode>) -> Element {
     let is_watched = watch.is_some();
     rsx! {
         HoldButton {
-            label, class: if is_watched { "title-check on" } else { "title-check" }, disabled,
+            label, of: numbered(&episode), class: if is_watched { "title-check on" } else { "title-check" }, disabled,
             onclick: move |()| page.once(Job::Episode(at), page.check(episode.clone())),
             onhold: is_watched.then_some(hold),
             Icon { symbol: if is_watched { Symbol::Check } else { Symbol::Circle } }
@@ -81,7 +86,7 @@ pub fn Grade(episode: Rc<Episode>, watch: Option<WatchedEpisode>) -> Element {
     let hold = use_callback(move |()| page.open(Ask::Grades(of.clone())));
     rsx! {
         HoldButton {
-            label: rating_label(rating, again, words), class: "title-mark", disabled: watch.is_none(),
+            label: rating_label(rating, again, words), of: numbered(&episode), class: "title-mark", disabled: watch.is_none(),
             onclick: move |()| page.open(Ask::RateEpisode(episode.clone())),
             onhold: (again > 0).then_some(hold),
             RatingArc { rating }
@@ -107,7 +112,7 @@ pub fn Rewatch(
     };
     rsx! {
         HoldButton {
-            label, class: if named { "title-labelled" } else { "title-mark" }, disabled: watch.is_none(),
+            label, of: numbered(&episode), class: if named { "title-labelled" } else { "title-mark" }, disabled: watch.is_none(),
             onclick: move |()| page.once(Job::Episode(at), page.watch_again(at)),
             onhold: move |()| page.open(Ask::Rewatches(Some(episode.clone()))),
             Tally { count: again }

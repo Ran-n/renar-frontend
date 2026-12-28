@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.125134
-+ Revised: 	2026/12/26 00:30:49.563366
++ Revised: 	2026/12/28 07:30:12.952491
 */
 
 //! What an import brought in.
@@ -126,7 +126,7 @@ fn Unmatched(titles: Vec<String>) -> Element {
                 p { {words.tr("These may not be in the catalog yet, or the title didn't match closely enough. Try re-running the import later.")} }
                 div { class: "data-titles",
                     for (at , title) in titles.into_iter().enumerate() {
-                        span { key: "{at}", {title} }
+                        span { key: "{at}", dir: "auto", {title} }
                     }
                 }
             }

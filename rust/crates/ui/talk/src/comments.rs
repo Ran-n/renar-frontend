@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.637808
-+ Revised: 	2026/12/25 02:50:43.637808
++ Revised: 	2026/12/28 07:30:16.277584
 */
 
 //! The discussion under a title or an episode: a box to write in, and threads of comments that can be answered, liked,
@@ -77,8 +77,8 @@ fn Writer(talk: Talk) -> Element {
             },
             for round in [round()] {
                 input {
-                    key: "{round}", class: "talk-box", r#type: "text", placeholder: hint, aria_label: hint, "enterkeyhint": "send",
-                    initial_value: writing.text(), oninput: move |event| writing.type_text(event.value()),
+                    key: "{round}", class: "talk-box", r#type: "text", dir: "auto", placeholder: hint, aria_label: hint,
+                    "enterkeyhint": "send", initial_value: writing.text(), oninput: move |event| writing.type_text(event.value()),
                 }
             }
             button { class: "talk-small", r#type: "button", title: words.tr(label), aria_label: words.tr(label), onclick: move |_| talk.turn(),

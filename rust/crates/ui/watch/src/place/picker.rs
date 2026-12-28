@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.146526
-+ Revised: 	2026/12/25 02:50:48.146526
++ Revised: 	2026/12/28 07:30:18.701414
 */
 
 //! The platforms to choose from: a search over those used before, the streaming services in the server's order, and what
@@ -53,7 +53,7 @@ pub fn Platforms(choosing: Choosing) -> Element {
             h3 { {words.tr("Platform")} }
             label {
                 Icon { symbol: Symbol::Search, size: 18 }
-                input { r#type: "text", placeholder: words.tr("Search platforms"), aria_label: words.tr("Search platforms"),
+                input { r#type: "text", dir: "auto", placeholder: words.tr("Search platforms"), aria_label: words.tr("Search platforms"),
                     autocomplete: "off", spellcheck: "false", initial_value: "",
                     oninput: move |event| {
                         search.set(event.value());

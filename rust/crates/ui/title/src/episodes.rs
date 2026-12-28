@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.890862
-+ Revised: 	2026/12/25 02:50:48.890862
++ Revised: 	2026/12/28 07:30:17.768467
 */
 
 //! A series' seasons and episodes, which can be read whether or not it is in the library.
@@ -160,7 +160,7 @@ fn Row(episode: Rc<Episode>, watch: Option<WatchedEpisode>, markable: bool) -> E
             span { class: "number", "{number}" }
             button { class: "name", r#type: "button",
                 onclick: move |_| nav.go(Screen::Episode { title: Box::new(page.as_opening()), season, episode: number }),
-                span { class: "title-one-line", {episode.name.clone()} }
+                span { class: "title-one-line", dir: "auto", {episode.name.clone()} }
                 AirLine { day: episode.air_date.clone() }
             }
             if markable {

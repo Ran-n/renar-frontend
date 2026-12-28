@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/25 14:19:26.824384
-#+ Revised: 	2026/12/28 05:34:25.678919
+#+ Revised: 	2026/12/28 09:03:20.910835
 # ------------------------------------------------------------------------------
 
 name: ci
@@ -29,10 +29,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           persist-credentials: false
-      - name: the Rust toolchain, with the Android target the lint builds for
+      - name: the Rust toolchain, the version the project names, with the Android target the lint builds for
         run: |
-          rustup toolchain install stable --profile minimal --component rustfmt,clippy
-          rustup default stable
+          version="$(sed -n 's/^rust-version = "\(.*\)".*/\1/p' rust/Cargo.toml)"
+          rustup toolchain install "$version" --profile minimal --component rustfmt,clippy
+          rustup default "$version"
           rustup target add x86_64-linux-android
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2
         with:

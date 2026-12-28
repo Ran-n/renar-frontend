@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/26 23:59:00.322195
++ Revised: 	2026/12/28 09:03:20.969878
 -->
 
 <div align="center">
@@ -120,10 +120,6 @@ The app tells you when a new version is out and installs it when you say so, ove
 session, settings and themes. If you had the zip of an older Renar on Windows, install the new one and delete the old
 folder; the new program picks up your session and settings the first time it opens. Your library is on your account, so
 it survives updates, uninstalling and a new phone.
-
-> [!NOTE]
-> Pre-release: Renar works and is in daily use, but things may still change before 1.0, and it isn't open to everyone on
-> Google Play yet. What's planned: [TODO.md](TODO.md). What changed: [CHANGELOG.md](CHANGELOG.md).
 
 <details>
 <summary><b>Check that a download is genuine</b></summary>

@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/25 14:19:26.813523
-#+ Revised: 	2026/12/28 05:34:25.872231
+#+ Revised: 	2026/12/28 09:03:20.940332
 # ------------------------------------------------------------------------------
 
 # A tag vX.Y.Z builds the Windows installer and portable zip and drafts the release "Renar X.Y.Z" with them,
@@ -52,10 +52,11 @@ jobs:
           tag="$GITHUB_REF_NAME"
           [[ "$GITHUB_EVENT_NAME" == push ]] || tag="v$(uv run --no-project python rust/packaging/stamps.py version)"
           uv run --no-project python rust/packaging/release_notes.py "$tag" notes.md
-      - name: the Rust toolchain
+      - name: the Rust toolchain, the version the project names
         run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
+          version="$(sed -n 's/^rust-version = "\(.*\)".*/\1/p' rust/Cargo.toml)"
+          rustup toolchain install "$version" --profile minimal
+          rustup default "$version"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2
         with:
           workspaces: rust
@@ -116,10 +117,11 @@ jobs:
         with:
           version: "0.10.9"
           python-version: "3.14"
-      - name: the Rust toolchain
+      - name: the Rust toolchain, the version the project names
         run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
+          version="$(sed -n 's/^rust-version = "\(.*\)".*/\1/p' rust/Cargo.toml)"
+          rustup toolchain install "$version" --profile minimal
+          rustup default "$version"
       - name: the released installer, checked by its attestation and its release signature
         env:
           GH_TOKEN: ${{ github.token }}

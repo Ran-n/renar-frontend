@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 08:39:22.742607
++ Revised: 	2026/12/28 09:03:21.083420
 -->
 
 # Changelog
@@ -143,6 +143,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A release can't be built for any server but Renar's own, one on the same computer included, and each finished file is searched for that address before it is signed and before it is published
 - An Android release signed with another certificate than the released app's stops by itself. The check had to be asked for
 - Publishing a release can be run again after an upload that was cut off, and checks every signature once more before anything is sent
+- The checks and the Windows build on GitHub use the Rust version that the project names, the one it is tested with. They took the newest, whose new warnings no pull request could pass
 - The development guide publishes the server first, and says which step reaches whom
 - The user guide says how a Windows copy updates, which it can do since 0.31.0, and names Profile's rows as the app does
 - The design decisions say how the Rust app updates itself on Windows, and why the administrator step checks the installer again

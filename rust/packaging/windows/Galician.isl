@@ -234,7 +234,7 @@ InstallingLabel=Agarda mentres se instala [name] no teu computador.
 ; *** "Setup Completed" wizard page
 FinishedHeadingLabel=Rematou a instalación de [name]
 FinishedLabelNoIcons=O instalador rematou de instalar [name] no teu computador.
-FinishedLabel=O instalador rematou de instalar [name] no teu computador. Podes abrir a aplicación cos atallos instalados.
+FinishedLabel=O instalador rematou de instalar [name] no teu computador. Podes abrir a app cos atallos instalados.
 ClickFinish=Preme Rematar para saír da instalación.
 FinishedRestartLabel=Para completar a instalación de [name], o instalador ten que reiniciar o teu computador. Queres reiniciar agora?
 FinishedRestartMessage=Para completar a instalación de [name], o instalador ten que reiniciar o teu computador.%n%nQueres reiniciar agora?

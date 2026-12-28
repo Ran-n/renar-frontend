@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.606249
-+ Revised: 	2026/12/26 20:11:37.152125
++ Revised: 	2026/12/28 05:51:19.888799
 */
 
 //! What the reader does to a title from the shelf, and what other screens did to one.
@@ -10,7 +10,7 @@ use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange, Status};
 use renar_platform_api::{Api, ApiError};
 use renar_ui_lists::is_over;
-use renar_ui_shared::{Change, Changes, Toasts, Words, remove_from_library};
+use renar_ui_shared::{Change, Toasts, Words, remove_from_library, write_entry};
 
 use crate::Library;
 use crate::next::{is_caught_up, mark_next_episode};
@@ -30,7 +30,7 @@ impl Library {
         match change {
             Change::Entry(entry) => self.take(&Row::from(*entry)),
             Change::Removed(id) => self.forget(id),
-            Change::Everything => self.refresh(),
+            Change::Everything => self.load_when_open(),
         }
     }
 
@@ -40,7 +40,7 @@ impl Library {
         }
         // an answer still on its way may have been written before the change
         if self.place(row) == Put::Unplaced || self.loading.cloned() {
-            self.load();
+            self.load_when_open();
         }
     }
 
@@ -66,7 +66,7 @@ impl Library {
             rows.retain(|row| row.id != id);
         }
         if self.loading.cloned() {
-            self.load();
+            self.load_when_open();
         }
     }
 
@@ -88,11 +88,13 @@ impl Library {
         self.place(&Row::from(guess));
         let id = row.id;
         self.go(async move {
-            let answer = consume_context::<Api>().change_entry(id, &change).await;
+            let answer = change_entry(id, change).await;
             if let (Err(_), Some(undo)) = (&answer, undo) {
                 self.put_back(undo);
             }
-            tell(answer);
+            if let Err(error) = answer {
+                complain(&error);
+            }
         });
     }
 
@@ -103,7 +105,7 @@ impl Library {
 
     fn put_back(mut self, undo: Undo) {
         if self.load.cloned() != undo.load {
-            self.load();
+            self.load_when_open();
             return;
         }
         let at = self.position(undo.before.id);
@@ -123,7 +125,9 @@ impl Library {
         };
         let id = row.id;
         self.go(async move {
-            tell(consume_context::<Api>().change_entry(id, &change).await);
+            if let Err(error) = change_entry(id, change).await {
+                complain(&error);
+            }
         });
     }
 
@@ -135,14 +139,19 @@ impl Library {
         self.marking.write().push(row.id);
         let row = row.clone();
         self.go(async move {
-            let answer = mark_next_episode(&consume_context::<Api>(), &row).await;
-            self.marking.write().retain(|id| *id != row.id);
-            if answer.as_ref().is_ok_and(is_caught_up) {
-                let words = consume_context::<Words>();
-                let news = words.tr("That was the last episode known so far");
-                consume_context::<Toasts>().say(news);
+            let (id, api) = (row.id, consume_context::<Api>());
+            let marking = async move { mark_next_episode(&api, &row).await };
+            let answer = write_entry(id, marking, |marked| Some(marked)).await;
+            self.marking.write().retain(|other| *other != id);
+            match answer {
+                Ok(entry) if is_caught_up(&entry) => {
+                    let words = consume_context::<Words>();
+                    let news = words.tr("That was the last episode known so far");
+                    consume_context::<Toasts>().say(news);
+                }
+                Ok(_) => {}
+                Err(error) => complain(&error),
             }
-            tell(answer);
         });
     }
 
@@ -152,12 +161,11 @@ impl Library {
     }
 }
 
-/// Tells every screen, this one too, what the server answered; or the reader, why it refused.
-fn tell(answer: Result<Entry, ApiError>) {
-    match answer {
-        Ok(entry) => consume_context::<Changes>().note(Change::Entry(Box::new(entry))),
-        Err(error) => complain(&error),
-    }
+/// Changes the entry `id`, and tells every screen, this one too, what the server answered.
+async fn change_entry(id: i64, change: EntryChange) -> Result<Entry, ApiError> {
+    let api = consume_context::<Api>();
+    let changing = async move { api.change_entry(id, &change).await };
+    write_entry(id, changing, |saved| Some(saved)).await
 }
 
 fn complain(error: &ApiError) {

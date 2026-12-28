@@ -1,15 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.621938
-+ Revised: 	2026/12/27 23:47:01.215894
++ Revised: 	2026/12/28 06:03:36.789343
 */
 
 //! What the buttons of a book's page do.
 
 use dioxus::prelude::*;
-use renar_model_api::{Entry, EntryChange};
+use renar_model_api::EntryChange;
 use renar_platform_api::{Api, ApiError, Part};
-use renar_ui_shared::{Change, Changes, remove_from_library};
+use renar_ui_shared::{Change, Changes, remove_from_library, write_entry};
 use renar_ui_talk::Job;
 use renar_ui_watch::complain;
 
@@ -41,7 +41,13 @@ impl Book {
             self.details.peek().as_ref(),
             self.words.lang(),
         );
-        self.once(move |api| async move { api.add_entry(&new).await });
+        let changes = consume_context::<Changes>();
+        let send = move |api: Api| async move {
+            let added = api.add_entry(&new).await;
+            added.inspect(|entry| changes.note(Change::Entry(Box::new(entry.clone()))))
+        };
+        self.home
+            .once(Job::Book, send, move |entry| self.take(entry));
     }
 
     /// Takes the book out of the library. The page stays, and offers to add it.
@@ -62,7 +68,12 @@ impl Book {
             isbn: Some(self.opening.read().isbn.clone()),
             ..EntryChange::default()
         };
-        self.once(move |api| async move { api.change_entry(entry, &change).await });
+        let send = move |api: Api| {
+            let changing = async move { api.change_entry(entry, &change).await };
+            write_entry(entry, changing, |saved| Some(saved))
+        };
+        self.home
+            .once(Job::Book, send, move |entry| self.take(entry));
     }
 
     /// Starts the finished book anew.
@@ -70,38 +81,17 @@ impl Book {
         let Some(entry) = self.entry_id() else {
             return;
         };
-        let changes = consume_context::<Changes>();
-        let send = move |api: Api| async move {
-            api.rewatch(entry, Part::Whole).await?;
-            let fresh = api.entry(entry).await.ok();
-            changes.note(
-                fresh
-                    .clone()
-                    .map_or(Change::Everything, |entry| Change::Entry(Box::new(entry))),
-            );
-            Ok::<_, ApiError>(fresh)
+        let send = move |api: Api| {
+            let starting = async move {
+                api.rewatch(entry, Part::Whole).await?;
+                Ok::<_, ApiError>(api.entry(entry).await.ok())
+            };
+            write_entry(entry, starting, Option::as_ref)
         };
         self.home.once(Job::Book, send, move |fresh| {
             if let Some(entry) = fresh {
                 self.take(entry);
             }
         });
-    }
-
-    /// Sends what one of the page's buttons asks for, one at a time, and tells every screen of the entry it answers.
-    fn once<F>(self, send: impl FnOnce(Api) -> F)
-    where
-        F: Future<Output = Result<Entry, ApiError>> + 'static,
-    {
-        let changes = consume_context::<Changes>();
-        let telling = move |api| {
-            let sending = send(api);
-            async move {
-                let saved = sending.await;
-                saved.inspect(|entry| changes.note(Change::Entry(Box::new(entry.clone()))))
-            }
-        };
-        self.home
-            .once(Job::Book, telling, move |entry| self.take(entry));
     }
 }

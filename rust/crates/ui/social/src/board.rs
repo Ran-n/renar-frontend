@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.944030
-+ Revised: 	2026/12/27 23:47:04.312292
++ Revised: 	2026/12/28 05:51:21.919115
 */
 
 //! What can be done with the notifications.
 
-use dioxus::core::{ScopeId, current_scope_id};
+use dioxus::core::{ScopeId, Task, current_scope_id};
 use dioxus::prelude::*;
 use renar_model_api::{Entry, Notification};
 use renar_platform_api::Api;
@@ -42,8 +42,10 @@ pub struct Board {
     pub deleting: Signal<bool>,
     /// Whether the reader is asked about deleting them all.
     pub asking: Signal<bool>,
-    /// Whether one is being opened.
-    opening: Signal<bool>,
+    /// The one being opened, by its id.
+    pub opening: Signal<Option<i64>>,
+    /// What opens it.
+    going: CopyValue<Option<Task>>,
     /// The screen: a notification that goes from the list ends its row's own tasks.
     scope: ScopeId,
 }
@@ -55,7 +57,8 @@ impl Board {
             list,
             deleting: Signal::new(false),
             asking: Signal::new(false),
-            opening: Signal::new(false),
+            opening: Signal::new(None),
+            going: CopyValue::new(None),
             scope: current_scope_id(),
         }
     }
@@ -117,20 +120,25 @@ impl Board {
         });
     }
 
-    /// Marks `notice` as read and goes to what it is about, even when marking it fails.
+    /// Goes to what `notice` is about, and marks it as read beside that. The one pressed last is the one that opens.
     pub fn open(mut self, notice: Notification) {
-        if *self.opening.peek() {
+        if *self.opening.peek() == Some(notice.id) {
             return;
         }
-        self.opening.set(true);
-        let api = consume_context::<Api>();
-        spawn_in(self.scope, async move {
-            if !notice.read {
-                self.read_quietly(api, notice.id).await;
-            }
+        if let Some(older) = self.going.take() {
+            older.cancel();
+        }
+        self.opening.set(Some(notice.id));
+        if !notice.read {
+            let api = consume_context::<Api>();
+            spawn_in(self.scope, self.read_quietly(api, notice.id));
+        }
+        let going = spawn_in(self.scope, async move {
             self.go_to(&notice).await;
-            self.opening.set(false);
+            self.opening.set(None);
+            self.going.set(None);
         });
+        self.going.set(Some(going));
     }
 
     /// Tells the server that the notification `id` was read. When that fails it stays unread, and only the log hears.
@@ -145,7 +153,8 @@ impl Board {
         let nav = consume_context::<Nav>();
         if let Some(entry) = notice.media_item_id {
             match consume_context::<Api>().entry(entry).await {
-                Ok(entry) => nav.go(title_of(entry)),
+                Ok(entry) if nav.is_open(&Screen::Notifications) => nav.go(title_of(entry)),
+                Ok(_) => {} // the reader went elsewhere meanwhile
                 Err(error) => complain(&error, None),
             }
             return;

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 00:27:49.137090
-+ Revised: 	2026/12/27 23:00:17.041251
++ Revised: 	2026/12/28 05:51:16.767284
 */
 
 //! Brazilian Portuguese. Written by `scripts/texts.py`: change `scripts/brazilian.json` and run it again.
@@ -2292,6 +2292,10 @@ pub static PT_BR: &[(&str, &str)] = &[
     (
         "Your account has been created and you can already log in — but you have {days} days to confirm your email. After that you won't be able to log in until you confirm, and an unconfirmed account is deleted after {cleanup_days} days.",
         "Sua conta foi criada e você já pode entrar, mas tem {days} dias para confirmar seu e-mail. Depois disso, você não poderá entrar até confirmá-lo, e uma conta não confirmada é excluída após {cleanup_days} dias.",
+    ),
+    (
+        "Your account has been created. You can log in now.",
+        "Sua conta foi criada. Você já pode entrar.",
     ),
     ("Your account is verified", "Sua conta está verificada"),
     (

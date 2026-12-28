@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 05:31:36.282098
-+ Revised: 	2026/12/27 15:55:40.004413
++ Revised: 	2026/12/28 05:51:23.962800
 */
 
 //! What the grid of a series' grades knows: its columns, whose grades it shows, and what is still on its way.
@@ -38,6 +38,7 @@ pub fn columns(seasons: &[Season], loaded: &BTreeMap<i32, Answer<EpisodeList>>) 
                 episodes.sort_by_key(|episode| episode.episode);
                 episodes.into_iter().map(Some).collect()
             }
+            Some(Answer::Nothing) => Vec::new(), // the catalog counts a season it knows nothing of
             _ => vec![None; usize::try_from(season.episode_count).unwrap_or(0)],
         };
         Column {
@@ -50,6 +51,11 @@ pub fn columns(seasons: &[Season], loaded: &BTreeMap<i32, Answer<EpisodeList>>) 
     columns
         .filter(|column| !column.episodes.is_empty())
         .collect()
+}
+
+/// Whether episodes are missing that trying again may bring. A season the catalog has nothing on isn't that.
+fn lacks_episodes(seasons: &BTreeMap<i32, Answer<EpisodeList>>) -> bool {
+    seasons.values().any(|answer| *answer == Answer::Failed)
 }
 
 /// The grid's state, shared with everything on its screen.
@@ -157,10 +163,8 @@ impl Grid {
 
     /// Whether something the grid needs couldn't be loaded, and what the reader is told.
     pub fn problem(self) -> Option<&'static str> {
-        let failed =
-            |answer: &Answer<EpisodeList>| matches!(answer, Answer::Failed | Answer::Nothing);
         let no_seasons = matches!(*self.page.details.read(), Answer::Failed | Answer::Nothing);
-        if no_seasons || self.page.seasons.read().values().any(failed) {
+        if no_seasons || lacks_episodes(&self.page.seasons.read()) {
             return Some("Could not load episodes");
         }
         let no_grades = matches!(*self.grades.read(), Answer::Failed | Answer::Nothing);
@@ -210,8 +214,17 @@ mod tests {
 
     use renar_model_api::{Episode, Season};
 
-    use super::columns;
+    use super::{columns, lacks_episodes};
     use crate::page::Answer;
+
+    #[test]
+    fn a_season_the_catalog_has_nothing_on_leaves_the_others_their_grid() {
+        let came = Answer::Came(Rc::new(Vec::new()));
+        let mut seasons = BTreeMap::from([(1, came), (2, Answer::Nothing)]);
+        assert!(!lacks_episodes(&seasons));
+        seasons.insert(3, Answer::Failed);
+        assert!(lacks_episodes(&seasons));
+    }
 
     #[test]
     fn a_column_has_its_episodes_in_order_or_the_room_for_them() {
@@ -231,8 +244,15 @@ mod tests {
             (1, Answer::Came(Rc::new(vec![episode(63), episode(62)]))),
             (2, Answer::Waiting),
             (4, Answer::Came(Rc::new(Vec::new()))),
+            (5, Answer::Nothing),
         ]);
-        let seasons = [season(1, 9), season(2, 3), season(3, 0), season(4, 5)];
+        let seasons = [
+            season(1, 9),
+            season(2, 3),
+            season(3, 0),
+            season(4, 5),
+            season(5, 6),
+        ];
         let columns = columns(&seasons, &loaded);
         let shape: Vec<_> = columns
             .iter()

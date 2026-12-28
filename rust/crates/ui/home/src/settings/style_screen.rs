@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.092322
-+ Revised: 	2026/12/25 02:50:30.092322
++ Revised: 	2026/12/28 05:51:19.477249
 */
 
 //! How progress is drawn on Home, and in which colours: a preview of Home's own two cards follows every choice.
@@ -10,6 +10,7 @@ use dioxus::prelude::*;
 use futures_util::future::join;
 use renar_model_api::Kind;
 use renar_platform_api::{Api, ApiError};
+use renar_ui_auth::Asked;
 use renar_ui_shared::{Account, Icon, Loading, Nav, Screen, Symbol, Theme, use_words};
 
 use super::choices::{Choices, Figure, use_choices};
@@ -20,7 +21,7 @@ use crate::colours::ProgressColours;
 use crate::hero::{Face, Hero};
 use crate::progress::ProgressStyle;
 use crate::row::Row;
-use crate::session::{Asked, is_over};
+use crate::session::{is_over, take_over};
 
 /// The sample's figures: neither bar looks empty or full.
 const SEASON: f64 = 0.5;
@@ -41,7 +42,7 @@ async fn load() -> Result<Vec<String>, ApiError> {
         (api.me().await?, None)
     };
     let has_premium = user.is_premium;
-    asked.take(user);
+    take_over(asked, &user);
     match palette {
         _ if !has_premium => Ok(Vec::new()),
         Some(palette) => palette,

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.288050
-+ Revised: 	2026/12/25 10:20:09.108297
++ Revised: 	2026/12/28 05:51:18.065805
 */
 
 //! The two numbers a reader types about a book: the page they are at, and how many pages their edition has.
@@ -11,7 +11,7 @@ mod kind;
 use dioxus::prelude::*;
 use renar_model_api::Entry;
 use renar_platform_api::ApiError;
-use renar_ui_shared::{Words, use_words};
+use renar_ui_shared::{Words, use_unsent, use_words};
 use renar_ui_talk::is_over;
 
 use crate::saves::{After, Saves, use_leaving, use_saves};
@@ -103,6 +103,7 @@ impl NumberState {
 #[component]
 pub fn NumberField(book: Book, number: Number) -> Element {
     let field = use_number(book, number);
+    use_unsent(move |()| field.save());
     use_leaving(
         &field.saves,
         move || field.left(),

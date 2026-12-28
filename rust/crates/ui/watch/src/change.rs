@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.731716
-+ Revised: 	2026/12/25 10:20:10.878939
++ Revised: 	2026/12/28 05:51:24.247973
 */
 
 //! Writing to an entry of the library so that nothing is lost and every screen learns of it.
@@ -10,7 +10,7 @@ use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 use futures_channel::oneshot;
 use renar_platform_api::{Api, ApiError};
-use renar_ui_shared::{Change, Changes, Toasts, Words};
+use renar_ui_shared::{Toasts, Words, write_entry};
 
 use crate::Here;
 
@@ -22,8 +22,8 @@ pub async fn finish<T: 'static>(job: impl Future<Output = T> + 'static) -> Optio
     answer.await.ok()
 }
 
-/// Runs `write` on the entry `entry` and answers what the server said. The write ends even when the reader leaves the
-/// screen meanwhile, and every other screen is then told how the entry is now.
+/// Runs `write` on the entry `entry`, after what was asked of it before, and answers what the server said. The write ends
+/// even when the reader leaves the screen meanwhile, and every other screen is then told how the entry is now.
 ///
 /// # Errors
 /// What `write` failed with.
@@ -32,28 +32,9 @@ where
     T: 'static,
     F: Future<Output = Result<T, ApiError>> + 'static,
 {
-    let (api, changes) = (consume_context::<Api>(), consume_context::<Changes>());
-    let writing = write(api.clone());
-    let (answered, answer) = oneshot::channel();
-    spawn_forever(async move {
-        let done = writing.await;
-        let saved = done.is_ok();
-        drop(answered.send(done)); // nobody waits any more when the screen is gone
-        if saved {
-            tell(&api, changes, entry).await;
-        }
-    });
-    answer.await.unwrap_or(Err(ApiError::SessionOver))
-}
-
-/// A write answers a summary, and the other screens show the entry whole: it is read again for them.
-async fn tell(api: &Api, changes: Changes, entry: i64) {
-    match api.entry(entry).await {
-        Ok(entry) => changes.note(Change::Entry(Box::new(entry))),
-        Err(error) => {
-            tracing::warn!(%error, "the changed entry couldn't be read for the other screens");
-        }
-    }
+    let writing = write(consume_context::<Api>());
+    // a write answers a summary, and the other screens show the entry whole
+    write_entry(entry, writing, |_| None).await
 }
 
 /// Says why something failed, unless the session ended, which leads to signing in, or the reader has left the screen.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.700674
-+ Revised: 	2026/12/25 02:50:48.700674
++ Revised: 	2026/12/28 05:51:20.156066
 */
 
 //! The library: a shelf of posters, filtered by kind, status, favourites and a search.
@@ -87,7 +87,7 @@ pub fn LibraryScreen(
     use_hook(|| library.open());
     use_effect(move || library.follow(account.user().as_ref(), words.lang()));
     use_changes(move |change| library.heard(change));
-    use_return(Screen::Library, move || library.count_unread());
+    use_return(Screen::Library, move || library.returned());
     rsx! {
         Header {}
         SearchBox {}

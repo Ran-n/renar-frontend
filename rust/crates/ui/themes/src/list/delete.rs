@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.461548
-+ Revised: 	2026/12/27 23:47:09.487198
++ Revised: 	2026/12/28 05:51:23.685442
 */
 
 //! Deleting a theme.
@@ -11,6 +11,7 @@ use renar_model_theme::Custom;
 use renar_platform_settings::Settings;
 use renar_ui_shared::{Dialog, Toasts, use_words};
 
+use crate::builder::forget;
 use crate::store::{delete, name_of, switch_back};
 
 /// Asks first. When the theme is on, the app returns to its own.
@@ -31,6 +32,7 @@ pub fn Delete(
             let line = words.tr("Could not delete this theme");
             return consume_context::<Toasts>().complain(line);
         }
+        forget(id);
         if active {
             switch_back();
         }

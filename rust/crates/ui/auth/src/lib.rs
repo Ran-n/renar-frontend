@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:21:53.979056
-+ Revised: 	2026/12/27 23:57:19.358079
++ Revised: 	2026/12/28 05:51:17.691242
 */
 
 //! Signing up, signing in and what comes with it: confirming the address, the authenticator, and the welcome tour.
@@ -27,7 +27,7 @@ mod username;
 mod welcome;
 
 pub use account::{
-    amend, ended, first_screen, go_in, language_change, refresh, remember, sign_out,
+    Asked, amend, ended, first_screen, go_in, language_change, leave, refresh, remember, sign_out,
 };
 pub use authenticator::AuthenticatorScreen;
 pub use confirm::ConfirmEmailScreen;

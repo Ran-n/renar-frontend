@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.827615
-+ Revised: 	2026/12/28 00:25:38.605992
++ Revised: 	2026/12/28 05:51:21.543463
 */
 
 //! Work that goes on after the screen that asked for it has closed, and screens that hear when they are open again.
@@ -12,7 +12,7 @@ use dioxus::core::{Runtime, ScopeId, Task};
 use dioxus::prelude::*;
 use tokio::sync::{Mutex, oneshot};
 
-use crate::{Nav, Screen};
+use crate::{Nav, Screen, unsent};
 
 /// Runs `work` for as long as the component `scope` is there, also when the part of it that asks goes earlier.
 /// `Runtime::spawn` alone doesn't end it with the component: it would go on over signals that are gone.
@@ -45,7 +45,8 @@ pub fn outlive_or<T: 'static>(
     async { answer.await.ok() }
 }
 
-/// Work that [outlives](outlive) the screen, one piece at a time in the order it was asked for.
+/// Work that [outlives](outlive) the screen, one piece at a time in the order it was asked for. The app and the session
+/// wait for it before they end ([`crate::Unsent`]).
 #[derive(Clone, Default)]
 pub struct Turns(Rc<Mutex<()>>);
 
@@ -70,9 +71,10 @@ impl Turns {
         W: Future<Output = T> + 'static,
         U: FnOnce(T) + 'static,
     {
-        let turns = self.0.clone();
+        let (turns, held) = (self.0.clone(), unsent().hold());
         let work = Box::pin(work);
         let work = async move {
+            let _held = held;
             let _turn = turns.lock().await;
             work.await
         };

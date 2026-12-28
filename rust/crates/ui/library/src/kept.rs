@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.690852
-+ Revised: 	2026/12/25 02:50:30.690852
++ Revised: 	2026/12/28 05:51:20.067757
 */
 
 //! What this device keeps of the Library for each account, under the Flet app's keys: the filters, and how many titles
@@ -60,6 +60,14 @@ pub fn page_size(settings: &Settings, user: Option<&User>) -> usize {
         .and_then(|picked| picked.parse().ok())
         .filter(|size| PAGE_SIZES.contains(size))
         .unwrap_or(DEFAULT_PAGE_SIZE)
+}
+
+/// The most titles the server gives `user` at a time.
+pub const fn most(user: Option<&User>) -> usize {
+    match user {
+        Some(user) if user.is_premium => PAGE_SIZES[3],
+        _ => DEFAULT_PAGE_SIZE,
+    }
 }
 
 /// Keeps how many titles `user` wants at a time.

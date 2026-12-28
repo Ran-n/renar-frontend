@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.117154
-+ Revised: 	2026/12/25 02:50:49.722775
++ Revised: 	2026/12/28 05:51:17.515971
 */
 
 //! The confirmation screen as it is drawn.
@@ -18,7 +18,7 @@ use renar_ui_shared::{
 use super::actions::{Flow, use_flow};
 use super::edit::EditEmail;
 use super::stamp::now;
-use crate::account::sign_out;
+use crate::account::leave;
 
 /// The server's rules for an address nobody confirmed: days to sign in without it, and until the account is deleted.
 const GRACE_DAYS: &str = "7";
@@ -44,7 +44,7 @@ pub fn ConfirmEmailScreen(who: Confirming) -> Element {
                 span { {reason(&who, words)} }
             }
             if who.why.has_session() {
-                button { class: "text", r#type: "button", onclick: move |_| sign_out(),
+                button { class: "text", r#type: "button", onclick: move |_| leave(),
                     {fill(words.tr("Not {username}? Sign out"), &[("username", &who.username)])}
                 }
             }
@@ -82,7 +82,6 @@ fn SentTo(flow: Flow) -> Element {
     let target = flow.target.read();
     // a change is edited in the profile, and so is an address that counts as confirmed: the server refuses both here
     let can_edit = who.pending.is_none() && !target.second && who.why != Why::Offered;
-    let mut editing = flow.editing;
     rsx! {
         p { class: "sent-to",
             if let Some(address) = target.address() {
@@ -96,7 +95,7 @@ fn SentTo(flow: Flow) -> Element {
             }
         }
         if can_edit {
-            button { class: "text", r#type: "button", disabled: (flow.busy)(), onclick: move |_| editing.set(true),
+            button { class: "text", r#type: "button", disabled: (flow.busy)(), onclick: move |_| flow.edit(),
                 {words.tr("Wrong email? Edit")}
             }
         }

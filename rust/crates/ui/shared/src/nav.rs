@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 01:41:24.468932
-+ Revised: 	2026/12/28 04:18:26.588367
++ Revised: 	2026/12/28 05:51:21.729023
 */
 
 //! Which screen is open and the ones kept under it. Screens ask to go somewhere; the workspace draws them.
@@ -267,6 +267,11 @@ impl Trail {
         built.any(|(_, other)| other == screen)
     }
 
+    fn is_open(&self, screen: &Screen) -> bool {
+        let (_, open) = self.over.last().unwrap_or(&self.tabs[self.tab]);
+        open == screen
+    }
+
     fn layers(&self) -> Vec<Layer> {
         let tabs = self.tabs.iter().enumerate();
         let tabs = tabs.map(|(at, built)| (built, at == self.tab && self.over.is_empty()));
@@ -342,6 +347,12 @@ impl Nav {
         self.0.peek().has(screen)
     }
 
+    /// Whether `screen` is what the reader sees now. It redraws nobody.
+    #[must_use]
+    pub fn is_open(self, screen: &Screen) -> bool {
+        self.0.peek().is_open(screen)
+    }
+
     /// Whether the open screen has the system's look: nobody picked a theme on this device yet, and nobody is signed in or
     /// the account is new. The caller is redrawn when another screen opens, but has to watch the theme itself.
     #[must_use]
@@ -395,6 +406,7 @@ mod tests {
         let open: Vec<_> = layers.iter().filter(|layer| layer.open).collect();
         assert_eq!(open.len(), 1, "one screen is open: {layers:?}");
         let open = open[0].screen.clone();
+        assert!(trail.is_open(&open));
         (open, layers.into_iter().map(|layer| layer.screen).collect())
     }
 

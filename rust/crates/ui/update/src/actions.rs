@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.805519
-+ Revised: 	2026/12/27 23:00:18.927302
++ Revised: 	2026/12/28 05:51:24.153265
 */
 
 //! What starts a check and what an Update press does. Each wait runs beside the screens, and goes on when the
@@ -14,7 +14,7 @@ use renar_platform_api::Api;
 use renar_platform_settings::Settings;
 use renar_platform_update::install::can_install;
 use renar_platform_update::{Handed, Notice, Outcome, State, Updater};
-use renar_ui_shared::{Toasts, Words, outlive};
+use renar_ui_shared::{Toasts, Words, outlive, unsent};
 
 use crate::state::{ANNOUNCED, AUTOMATIC, Closed, Runs, SKIPPED, Updates};
 use crate::wording::{clock, failure_text, handed_text, setup_failed_text};
@@ -229,10 +229,11 @@ impl Updates {
     }
 }
 
-/// Ends the app once what is being saved is: the setup waits for that, and opens the app again when it is done.
+/// Ends the app once what the reader did is saved, a tap or a text not sent yet too: the setup waits for that, and opens
+/// the app again when it is done.
 async fn leave() {
     let (api, settings) = (consume_context::<Api>(), consume_context::<Settings>());
-    api.finish_writes(LAST_WRITES).await;
+    unsent().settle(&api, LAST_WRITES).await;
     settings.flush();
     std::process::exit(0);
 }

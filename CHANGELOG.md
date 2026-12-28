@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 03:38:49.444225
++ Revised: 	2026/12/28 05:51:15.805007
 -->
 
 # Changelog
@@ -100,6 +100,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Damaged settings are kept once as `settings.damaged.json` before new ones take their place
 - A server's address typed as `HTTPS://` keeps the app to https like any other
 - On Android the app's settings, home-made themes included, no longer go to Google's backup
+- Going back, or closing the window, while an authenticator that the account must have was being turned on left the account open without its recovery codes ever shown. It now asks to sign in again
+- A corrected e-mail address counted, and "A new code has been sent" was said, also when its dialog was closed before the server had answered. The screen went on naming the old address
+- Pages just tapped on Home, and notes or a page number still in their field, are saved when the window closes, an update is installed or the reader signs out. They were lost
+- "+" in Explore adds the title also when the app is closed right after pressing it
+- Dragging the mouse on an episode's page selects text. It opened the next episode or the one before; a finger still does, except in a text field
+- "Open on Home", and the rest of the account changed on another device, count at the next start also when Home was what learned of them
+- A review half written is there when its dialog is opened again, and so is a theme that wasn't saved. Closing them threw everything away
+- An import goes on when its screen is left, and how it ended is told wherever the reader is. Leaving stopped the upload, and a result that came meanwhile was never shown
+- "Export your data" opened without a connection offers "Try again", which finds a copy that is ready. It offered to ask for another, which the server refuses
+- "Delete all" notifications can't be pressed while another is being deleted. It closed its question and deleted nothing
+- Unblocking somebody and leaving at once brings their comments back on every screen, and says it if it failed
+- The share sheet waits only for the pictures it shows, with a sign that it is working. Sharing a link alone waited for the largest one
+- Two marks or grades given quickly to a title end as the last one, on every screen and on the server
+- Moving a title of a list while another was being removed kept the new order, instead of undoing it with an error
+- A like that another refresh had brought already no longer showed as taken back, with a wrong count
+- Going back while an account was being made, or a code checked, no longer drops the answer: a new account is announced, and what went wrong is said
+- A season the catalog knows nothing of no longer keeps the whole grid of episode grades from showing
+- Explore shows "+" only once it knows what is in the library, and asks again when it couldn't. Titles that were there already looked as if they weren't
+- A damaged list of custom themes says that it couldn't be loaded, instead of "No custom themes yet"
+- A pressed notification shows at once that it is being opened, and the last one pressed is the one that opens
+- A library or a diary scrolled far down no longer loads everything again after a change: only as far as the reader is, and the library only when it is open
+- A large picture no longer stops the app for a moment when it is picked or saved
 
 ## [0.31.1] - 2026-12-27
 

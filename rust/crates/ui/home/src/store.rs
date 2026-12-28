@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.130263
-+ Revised: 	2026/12/25 03:01:19.763484
++ Revised: 	2026/12/28 05:51:19.616054
 */
 
 //! What Home has loaded. It lives as long as its screen, which stays built while the reader is elsewhere.
@@ -16,6 +16,7 @@ use dioxus::prelude::*;
 use futures_util::future::join;
 use renar_model_api::{Entry, Status, User};
 use renar_platform_api::{Api, ApiError, LibraryFilter, Span};
+use renar_ui_auth::Asked;
 use renar_ui_shared::{
     Account, Change, Nav, Screen, Theme, Toasts, Words, spawn_in, use_changes, use_words,
 };
@@ -23,7 +24,7 @@ use renar_ui_shared::{
 use crate::colours::ProgressColours;
 use crate::merge::merged;
 use crate::progress::{MOST, USUAL_HEIGHT};
-use crate::session::{Asked, is_over};
+use crate::session::{is_over, take_over};
 
 /// Waits before the first load is tried again, while there is nothing to show.
 const RETRIES: [Duration; 3] = [
@@ -137,7 +138,7 @@ impl Home {
             }
             let error = match answer {
                 Ok((user, rows)) => {
-                    asked.take(user);
+                    take_over(asked, &user);
                     return self.show(rows);
                 }
                 Err(error) => error,

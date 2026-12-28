@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132926
-+ Revised: 	2026/12/27 23:47:01.447866
++ Revised: 	2026/12/28 05:51:20.557901
 */
 
 //! The titles on one list, and the order the reader puts them in.
@@ -13,9 +13,9 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use renar_model_api::ListItem;
 use renar_platform_api::{Api, ApiError};
-use renar_ui_shared::{Change, Toasts, Words, refill, use_changes};
+use renar_ui_shared::{Change, Toasts, Turns, Words, refill, use_changes};
 
-use crate::saving::{Saving, is_over, told, use_saving};
+use crate::saving::{Saving, is_over, told_in_turn, use_saving};
 
 /// Which way a title is moved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,16 +38,37 @@ fn moved(items: &mut [ListItem], id: i64, way: Move) -> bool {
     to.inspect(|to| items.swap(at, *to)).is_some()
 }
 
-/// The newest order that hasn't been sent.
-type Waiting = Rc<RefCell<Option<Vec<i64>>>>;
+/// What is sent of the list, one request at a time: the server refuses an order that has other titles than the list.
+#[derive(Clone, Default)]
+struct Sending {
+    turns: Turns,
+    /// The newest order that hasn't been sent.
+    order: Rc<RefCell<Option<Vec<i64>>>>,
+    /// The titles the server took off the list, which an order made before that may still have.
+    gone: Rc<RefCell<BTreeSet<i64>>>,
+}
 
-/// Sends the order waiting, and the ones that take its place meanwhile, one request at a time.
-async fn send(api: Api, list: i64, waiting: Waiting) -> Result<(), ApiError> {
-    loop {
-        let Some(order) = waiting.take() else {
-            return Ok(());
-        };
-        api.reorder_list(list, &order).await?;
+impl Sending {
+    /// The order to send now, if there is one, without the titles that went since it was made.
+    fn next(&self) -> Option<Vec<i64>> {
+        let mut order = self.order.take()?;
+        let gone = self.gone.borrow();
+        order.retain(|item| !gone.contains(item));
+        Some(order)
+    }
+
+    /// Sends the order waiting, and the ones that take its place meanwhile.
+    async fn send(self, api: Api, list: i64) -> Result<(), ApiError> {
+        while let Some(order) = self.next() {
+            api.reorder_list(list, &order).await?;
+        }
+        Ok(())
+    }
+
+    async fn remove(self, api: Api, list: i64, item: i64) -> Result<(), ApiError> {
+        api.remove_from_list(list, item).await?;
+        self.gone.borrow_mut().insert(item);
+        Ok(())
     }
 }
 
@@ -67,7 +88,7 @@ pub struct Items {
     /// A load was put off until the order is sent: the server's would undo what the reader just moved.
     put_off: CopyValue<bool>,
     sending: CopyValue<bool>,
-    waiting: CopyValue<Waiting>,
+    line: CopyValue<Sending>,
     /// The titles on their way off the list.
     going: CopyValue<BTreeSet<i64>>,
 }
@@ -83,7 +104,7 @@ pub fn use_items(list: i64) -> Items {
         loading: use_hook(|| CopyValue::new(false)),
         put_off: use_hook(|| CopyValue::new(false)),
         sending: use_hook(|| CopyValue::new(false)),
-        waiting: use_hook(|| CopyValue::new(Waiting::default())),
+        line: use_hook(|| CopyValue::new(Sending::default())),
         going: use_hook(|| CopyValue::new(BTreeSet::new())),
     };
     use_hook(|| items.load());
@@ -156,8 +177,9 @@ impl Items {
         if !self.going.write().insert(item) {
             return;
         }
-        let (api, list) = (consume_context::<Api>(), self.list);
-        let removed = told(async move { api.remove_from_list(list, item).await });
+        let line = self.line.cloned();
+        let removing = line.clone().remove(consume_context(), self.list, item);
+        let removed = told_in_turn(&line.turns, removing);
         self.saving.stay(async move {
             let removed = removed.await;
             self.going.write().remove(&item);
@@ -176,7 +198,7 @@ impl Items {
         let order = rows.iter().map(|item| item.id).collect();
         self.put_off_load();
         self.rows.set(Some(rows));
-        self.waiting.peek().replace(Some(order));
+        self.line.peek().order.replace(Some(order));
         self.send_order();
     }
 
@@ -186,16 +208,16 @@ impl Items {
             return;
         }
         self.sending.set(true);
-        let work = send(consume_context::<Api>(), self.list, self.waiting.cloned());
-        let sent = told(work);
+        let line = self.line.cloned();
+        let sent = told_in_turn(&line.turns, line.clone().send(consume_context(), self.list));
         self.saving.stay(async move {
             let sent = sent.await;
             self.sending.set(false);
             if sent.is_none() {
-                self.waiting.peek().take();
+                self.line.peek().order.take();
                 self.put_off.set(false);
                 self.load(); // back to the order the server has
-            } else if self.waiting.peek().borrow().is_some() {
+            } else if self.line.peek().order.borrow().is_some() {
                 self.send_order();
             } else if self.put_off.replace(false) {
                 self.load();
@@ -208,7 +230,16 @@ impl Items {
 mod tests {
     use renar_model_api::{Kind, ListItem};
 
-    use super::{Move, moved};
+    use super::{Move, Sending, moved};
+
+    #[test]
+    fn an_order_leaves_out_what_was_removed_since() {
+        let line = Sending::default();
+        line.order.replace(Some(vec![2, 1, 3]));
+        line.gone.borrow_mut().insert(1);
+        assert_eq!(line.next(), Some(vec![2, 3]));
+        assert_eq!(line.next(), None);
+    }
 
     fn after(id: i64, way: Move) -> (bool, Vec<i64>) {
         let item = |id| ListItem {

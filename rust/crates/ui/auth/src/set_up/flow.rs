@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:09.069956
-+ Revised: 	2026/12/25 02:17:09.069956
++ Revised: 	2026/12/28 05:51:17.776619
 */
 
 //! What the set-up does: ask for a secret, send its first code.
@@ -9,9 +9,9 @@
 use dioxus::prelude::*;
 use renar_model_api::AuthenticatorSecret;
 use renar_platform_api::{Api, ApiError, Challenge, Proof};
-use renar_ui_shared::{Words, outlive, use_words};
+use renar_ui_shared::{Words, outlive_or, use_words};
 
-use crate::account::ended;
+use crate::account::{end_half_session, ended};
 use crate::fresh::fresh;
 use crate::qr::Qr;
 use crate::saved::type_again;
@@ -130,7 +130,7 @@ impl Flow {
     }
 
     /// Sends the first code; the right one turns the authenticator on. A signed-in reader's recovery codes come also after
-    /// leaving Security, which then opens again.
+    /// leaving Security, which then opens again; who leaves a sign-in is signed out, as nobody saw the codes.
     pub fn confirm(mut self) {
         let code = typed::code(&self.code.peek());
         if *self.busy.peek() {
@@ -143,12 +143,18 @@ impl Flow {
         self.start();
         let challenge = self.challenge.peek().clone();
         let (api, fresh) = (consume_context::<Api>(), fresh());
-        let answer = outlive(async move {
+        let signing_in = challenge.is_some();
+        let work = async move {
             let codes = api.confirm_authenticator(challenge.as_ref(), &code).await?;
             if challenge.is_none() {
                 fresh.show(codes.clone());
             }
             Ok(codes)
+        };
+        let answer = outlive_or(work, move |codes| {
+            if signing_in {
+                unheard(&codes);
+            }
         });
         spawn(async move {
             let Some(codes) = answer.await else { return };
@@ -175,12 +181,41 @@ impl Flow {
     }
 }
 
+/// The sign-in was left before its recovery codes came.
+fn unheard(codes: &Result<Vec<String>, ApiError>) {
+    if codes.is_ok() {
+        end_half_session();
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use dioxus::prelude::*;
     use renar_model_api::AuthenticatorSecret;
-    use renar_platform_api::ApiError;
+    use renar_platform_api::{Api, ApiError};
+    use renar_ui_shared::testing::use_app;
 
-    use super::{Key, grouped};
+    use super::{Key, grouped, unheard};
+
+    /// Whether somebody is still signed in after `codes` came to a sign-in that was left.
+    fn stays(codes: &Result<Vec<String>, ApiError>) -> bool {
+        fn app() -> Element {
+            use_app();
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            unheard(codes);
+            consume_context::<Api>().has_session()
+        })
+    }
+
+    #[test]
+    fn codes_nobody_saw_leave_nobody_signed_in() {
+        assert!(!stays(&Ok(vec!["code".to_owned()])));
+        assert!(stays(&Err(ApiError::Malformed)));
+    }
 
     #[test]
     fn a_key_is_shown_in_groups_of_four() {

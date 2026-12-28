@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.857916
-+ Revised: 	2026/12/25 14:19:35.685842
++ Revised: 	2026/12/28 05:51:18.431613
 */
 
 //! Where the copy is, and what can be done about it.
@@ -63,7 +63,7 @@ impl Job {
                 self.follow().await;
             }
             Ok(_) => {}
-            Err(error) => self.fail(&error),
+            Err(error) => self.lose_sight(&error),
         }
     }
 
@@ -77,6 +77,24 @@ impl Job {
         }
         self.renewable.set(action == Some(Action::Download));
         action.is_none()
+    }
+
+    /// The server doesn't say how far the copy is: asking for another could be refused while one waits to be downloaded.
+    fn lose_sight(mut self, error: &ApiError) {
+        self.action.set(Action::Look);
+        self.renewable.set(false);
+        self.fail(error);
+    }
+
+    /// Asks the server again how far the copy is.
+    pub fn look(mut self) {
+        self.shown.set(Shown::Loading);
+        spawn(self.open());
+    }
+
+    /// Whether the main button can do something: not before the server has said how far the copy is.
+    pub fn can_act(self) -> bool {
+        !(self.busy)() && !(self.downloading)() && *self.shown.read() != Shown::Loading
     }
 
     fn fail(mut self, error: &ApiError) {
@@ -102,7 +120,7 @@ impl Job {
                     self.shown.set(Shown::At(Stage::Processing, line));
                     patience.rest().await;
                 }
-                Err(error) => return self.fail(&error),
+                Err(error) => return self.lose_sight(&error),
             }
         }
     }
@@ -150,5 +168,34 @@ impl Job {
             bytes: copy.bytes,
         };
         save_file(file, KIND, self.words).await.err()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dioxus::prelude::*;
+    use renar_ui_shared::testing::{settle, use_app};
+
+    use super::super::state::Action;
+    use super::{Job, use_job};
+
+    #[test]
+    fn a_copy_the_server_cannot_tell_about_is_asked_about_again() {
+        fn app() -> Element {
+            use_app();
+            let job = use_job();
+            use_context_provider(|| job);
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let job = dom.in_scope(ScopeId::APP, consume_context::<Job>);
+        let state =
+            |dom: &VirtualDom| dom.in_scope(ScopeId::APP, || (job.can_act(), *job.action.peek()));
+        assert!(!state(&dom).0, "nothing can be asked for before the answer");
+        settle(&mut dom);
+        assert_eq!(state(&dom), (true, Action::Look));
+        dom.in_scope(ScopeId::APP, || job.look());
+        assert!(!state(&dom).0);
     }
 }

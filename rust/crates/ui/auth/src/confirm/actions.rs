@@ -1,17 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.898799
-+ Revised: 	2026/12/25 14:19:35.214113
++ Revised: 	2026/12/28 05:51:17.331445
 */
 
 //! What the confirmation screen does: enter a code, ask for another, sign in once the address is confirmed.
 
+use dioxus::core::current_scope_id;
 use dioxus::prelude::*;
 use renar_platform_api::{Api, ApiError, Credentials};
 use renar_platform_settings::Settings;
-use renar_ui_shared::{Confirming, Nav, Screen, Toasts, Words, use_words};
+use renar_ui_shared::{Confirming, Nav, Screen, Toasts, Words, outlive_or, spawn_in, use_words};
 
 use super::Target;
+use super::left::Left;
 use super::stamp::{self, Waiting};
 use crate::account::{ended, go_in, refresh};
 use crate::draft::draft;
@@ -19,7 +21,7 @@ use crate::draft::draft;
 /// The server's words for a code that no try can use any more.
 const SPENT: [&str; 2] = ["too many attempts", "no confirmation is pending"];
 /// The answer of a first step: the next code went to the new address.
-const NEXT_STEP: &str = "change_pending_new_email";
+pub(super) const NEXT_STEP: &str = "change_pending_new_email";
 
 /// The screen's state.
 #[derive(Clone, Copy, PartialEq)]
@@ -35,8 +37,14 @@ pub(super) struct Flow {
     accepted: Signal<bool>,
     pub problem: Signal<String>,
     pub editing: Signal<bool>,
+    /// A corrected address is on its way, also once its dialog is closed.
+    pub correcting: Signal<bool>,
+    /// Why it wasn't taken.
+    pub not_corrected: Signal<String>,
     /// The account has an authenticator, so correcting the address needs its code too.
     pub asks_code: Signal<bool>,
+    /// The screen, which stays when its dialog closes.
+    scope: ScopeId,
     words: Words,
 }
 
@@ -55,7 +63,10 @@ pub(super) fn use_flow(who: Confirming) -> Flow {
             accepted: Signal::new(false),
             problem: Signal::new(String::new()),
             editing: Signal::new(false),
+            correcting: Signal::new(false),
+            not_corrected: Signal::new(String::new()),
             asks_code: Signal::new(false),
+            scope: current_scope_id(),
             words,
         }
     })
@@ -71,6 +82,31 @@ impl Flow {
     pub fn login(self) -> Option<(String, String)> {
         let password = self.who.read().password.clone()?;
         Some((self.target.peek().username.clone(), password.0))
+    }
+
+    /// Opens the dialog that corrects the address.
+    pub fn edit(mut self) {
+        self.not_corrected.set(String::new());
+        self.editing.set(true);
+    }
+
+    /// Runs `work` for as long as the screen is there.
+    pub fn run(self, work: impl Future<Output = ()> + 'static) {
+        spawn_in(self.scope, work);
+    }
+
+    /// Runs `work` to its end; `unheard` takes an answer that comes when the screen has closed.
+    pub async fn lasting<T: 'static>(
+        self,
+        work: impl Future<Output = Result<T, ApiError>> + 'static,
+        unheard: fn(Left, Result<T, ApiError>),
+    ) -> Result<T, ApiError> {
+        let left = Left {
+            target: self.target.peek().clone(),
+            by_session: self.by_session(),
+        };
+        let answer = outlive_or(work, move |answer| unheard(left, answer)).await;
+        answer.unwrap_or(Err(ApiError::SessionOver))
     }
 
     /// Another try is being typed.
@@ -91,7 +127,7 @@ impl Flow {
         }
         self.busy.set(true);
         self.problem.set(String::new());
-        spawn(async move {
+        self.run(async move {
             let done = work.await;
             self.busy.set(false);
             if let Err(error) = done {
@@ -123,8 +159,9 @@ impl Flow {
     /// Whether `code` was the last one; else the second step has begun.
     async fn accepts(mut self, code: &str) -> Result<bool, ApiError> {
         let (api, settings) = (consume_context::<Api>(), consume_context::<Settings>());
-        let login = self.login();
-        let answer = api.confirm_email(credentials(login.as_ref()), code).await?;
+        let (login, code) = (self.login(), code.to_owned());
+        let asking = async move { api.confirm_email(credentials(login.as_ref()), &code).await };
+        let answer = self.lasting(asking, Left::confirmed).await?;
         if answer.status != NEXT_STEP {
             stamp::forget(&settings);
             return Ok(true);
@@ -185,7 +222,9 @@ impl Flow {
             async move {
                 let api = consume_context::<Api>();
                 let login = self.login();
-                api.resend_confirmation(credentials(login.as_ref())).await?;
+                let asking =
+                    async move { api.resend_confirmation(credentials(login.as_ref())).await };
+                self.lasting(asking, Left::resent).await?;
                 self.sent_again();
                 let news = self.words.tr("A new code has been sent");
                 consume_context::<Toasts>().say(news);

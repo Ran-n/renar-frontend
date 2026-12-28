@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.077243
-+ Revised: 	2026/12/27 23:47:11.571313
++ Revised: 	2026/12/28 05:51:23.778781
 */
 
 //! The themes readers built. They live on this device only: no server knows them.
@@ -22,18 +22,18 @@ fn read(settings: &Settings) -> Result<Vec<Custom>, serde_json::Error> {
     text.map_or_else(|| Ok(Vec::new()), |text| serde_json::from_str(&text))
 }
 
-/// Every theme built, the newest first; none when the list can't be read.
-pub fn themes(settings: &Settings) -> Vec<Custom> {
-    read(settings).unwrap_or_else(|error| {
-        tracing::warn!(%error, "the list of custom themes can't be read");
-        Vec::new()
-    })
+/// Every theme built, the newest first; `None` when the list can't be read.
+pub fn themes(settings: &Settings) -> Option<Vec<Custom>> {
+    let themes = read(settings);
+    themes
+        .inspect_err(|error| tracing::warn!(%error, "the list of custom themes can't be read"))
+        .ok()
 }
 
 /// The theme numbered `id`.
 pub fn theme(settings: &Settings, id: i64) -> Option<Custom> {
-    let mut themes = themes(settings).into_iter();
-    themes.find(|theme| theme.id == Some(id))
+    let themes = themes(settings)?;
+    themes.into_iter().find(|theme| theme.id == Some(id))
 }
 
 fn write(settings: &Settings, themes: &[Custom]) -> Result<(), serde_json::Error> {
@@ -129,10 +129,8 @@ mod tests {
     }
 
     fn names(settings: &Settings) -> Vec<String> {
-        themes(settings)
-            .into_iter()
-            .map(|theme| theme.name)
-            .collect()
+        let themes = themes(settings).expect("a list");
+        themes.into_iter().map(|theme| theme.name).collect()
     }
 
     #[test]
@@ -178,6 +176,10 @@ mod tests {
         assert!(keep(&settings, new("Sea")).is_err());
         assert!(delete(&settings, 1).is_err());
         assert_eq!(settings.get::<String>(LIST).as_deref(), Some("[damaged"));
-        assert!(names(&settings).is_empty());
+        assert_eq!(
+            themes(&settings),
+            None,
+            "the reader is told, not shown an empty list"
+        );
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.663777
-+ Revised: 	2026/12/25 02:50:29.663777
++ Revised: 	2026/12/28 05:51:19.093772
 */
 
 //! The saves of one book card: the quick taps, the typed page, and "Mark as read".
@@ -14,12 +14,15 @@ use std::time::Duration;
 use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange};
 use renar_platform_api::{Api, ApiError};
-use renar_ui_shared::{Change, Changes, Toasts, Words, spawn_in, use_words};
+use renar_ui_shared::{
+    Toasts, Words, outlive, spawn_in, unsent, use_unsent, use_words, write_entry,
+};
 use tokio::sync::Mutex;
 
 use crate::next_episode::finished;
 use crate::pages::Pages;
 use crate::session::is_over;
+use crate::wording::books::typed_page;
 
 /// How long the taps must rest before their total is sent.
 const REST: Duration = Duration::from_millis(600);
@@ -36,6 +39,8 @@ pub struct Reading {
     problem: Signal<String>,
     /// The typed page is on its way.
     sending: Signal<bool>,
+    /// The page the server is being told now.
+    under_way: CopyValue<Option<i32>>,
     finishing: Signal<bool>,
     /// Held during a save, so the server gets them in order.
     turn: Signal<Rc<Mutex<()>>>,
@@ -53,6 +58,7 @@ pub fn use_reading(entry: &Entry) -> Reading {
         round: use_signal(|| 0),
         problem: use_signal(String::new),
         sending: use_signal(|| false),
+        under_way: use_hook(|| CopyValue::new(None)),
         finishing: use_signal(|| false),
         turn: use_signal(Rc::default),
         words,
@@ -60,6 +66,8 @@ pub fn use_reading(entry: &Entry) -> Reading {
     use_effect(use_reactive(&(saved, total), move |(saved, total)| {
         reading.reload(saved, total);
     }));
+    use_unsent(move |()| reading.send_now());
+    use_drop(move || reading.leave());
     reading
 }
 
@@ -70,9 +78,11 @@ fn change(pages: i32) -> EntryChange {
     }
 }
 
-/// Tells every screen, Home too, which loads its list again.
-fn tell(entry: Entry) {
-    consume_context::<Changes>().note(Change::Entry(Box::new(entry)));
+/// Saves `change` of `entry`, to the end when its card goes, and tells every screen, Home too.
+fn save(entry: i64, change: EntryChange) -> impl Future<Output = Result<Entry, ApiError>> + use<> {
+    let api = consume_context::<Api>();
+    let saving = async move { api.change_entry(entry, &change).await };
+    write_entry(entry, saving, |saved| Some(saved))
 }
 
 impl Reading {
@@ -133,9 +143,47 @@ impl Reading {
         spawn_in(self.pages.origin_scope(), work);
     }
 
-    async fn save(self, pages: i32) -> Result<Entry, ApiError> {
-        let api = consume_context::<Api>();
-        api.change_entry(self.entry, &change(pages)).await
+    async fn save(mut self, pages: i32) -> Result<Entry, ApiError> {
+        self.under_way.set(Some(pages));
+        let answer = save(self.entry, change(pages)).await;
+        self.under_way.set(None);
+        answer
+    }
+
+    /// The app or the session is about to end: what the taps and the field still keep back goes out now.
+    fn send_now(self) {
+        let (held, tap) = (unsent().hold(), self.pages.peek().newest_tap());
+        self.run(async move {
+            let _held = held;
+            self.send_taps(tap).await;
+        });
+        self.submit();
+    }
+
+    /// The card goes, from the rows or with the whole screen: what it kept back is sent without it.
+    fn leave(self) {
+        let Some(pages) = self.kept_back() else {
+            return;
+        };
+        if *self.under_way.peek() == Some(pages) || !consume_context::<Api>().has_session() {
+            return;
+        }
+        let saving = save(self.entry, change(pages));
+        drop(outlive(async move {
+            if let Err(error) = saving.await
+                && !is_over(&error)
+            {
+                let words = consume_context::<Words>();
+                consume_context::<Toasts>().complain(words.error(&error));
+            }
+        }));
+    }
+
+    /// The page typed or tapped that the server hasn't been told.
+    fn kept_back(self) -> Option<i32> {
+        let pages = *self.pages.peek();
+        let typed = typed_page(&self.typed.peek()).filter(|typed| *typed != pages.shown());
+        typed.or_else(|| pages.to_send(pages.newest_tap()))
     }
 
     /// Moves on by `step` at once; one save carries the total once the taps rest.
@@ -158,7 +206,6 @@ impl Reading {
             Ok(entry) => {
                 if self.pages.write().took(tap, entry.pages_read) {
                     self.repaint();
-                    tell(entry);
                 }
             }
             Err(error) if is_over(&error) => {}
@@ -178,14 +225,16 @@ impl Reading {
         }
         self.finishing.set(true);
         self.run(async move {
-            let api = consume_context::<Api>();
-            let answer = api.change_entry(self.entry, &finished()).await;
+            let answer = save(self.entry, finished()).await;
             self.finishing.set(false);
             match answer {
-                Ok(entry) => tell(entry),
+                Ok(_) => {}
                 Err(error) if is_over(&error) => {}
                 Err(error) => consume_context::<Toasts>().complain(self.words.error(&error)),
             }
         });
     }
 }
+
+#[cfg(test)]
+mod tests;

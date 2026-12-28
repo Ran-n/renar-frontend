@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.503035
-+ Revised: 	2026/12/25 02:50:34.503035
++ Revised: 	2026/12/28 05:51:21.065961
 */
 
 //! Premium, other readers, and leaving.
@@ -49,7 +49,7 @@ pub fn SessionTile() -> Element {
     rsx! {
         Section { label: "Session",
             Tile { lead: Symbol::SignOut, title: words.tr("Sign out"), chevron: false,
-                onclick: move |()| renar_ui_auth::sign_out(),
+                onclick: move |()| renar_ui_auth::leave(),
             }
         }
     }

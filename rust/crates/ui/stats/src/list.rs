@@ -1,17 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.857652
-+ Revised: 	2026/12/25 10:20:10.258529
++ Revised: 	2026/12/28 05:51:22.584348
 */
 
 //! Lists that come by the page: the first at once, the next ones as the reader scrolls to them.
 
 use std::collections::HashSet;
 
+use dioxus::core::Task;
 use dioxus::prelude::*;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use renar_platform_api::{ApiError, Page};
 use renar_ui_auth::ended;
+use renar_ui_shared::{rows_seen, rows_wanted};
 use renar_ui_watch::complain;
 
 /// Pages asked for together when several are open.
@@ -52,6 +54,16 @@ pub struct List<S: Source> {
     pub(crate) fetching: Signal<bool>,
     /// Counts loads and changes: an answer from before the last one is dropped.
     turn: Signal<u64>,
+    now: CopyValue<Now>,
+}
+
+/// What nobody is redrawn for.
+#[derive(Default)]
+struct Now {
+    /// What loads, which the next load or change ends.
+    task: Option<Task>,
+    /// How many rows the reader has come to.
+    sight: usize,
 }
 
 impl<S: Source> PartialEq for List<S> {
@@ -103,11 +115,16 @@ impl<S: Source> List<S> {
             more: Signal::new(false),
             fetching: Signal::new(false),
             turn: Signal::new(0),
+            now: CopyValue::new(Now::default()),
         }
     }
 
-    /// Makes every answer still on its way a late one.
+    /// Ends what is still on its way: its answer would be a late one.
     fn begin(mut self) -> u64 {
+        let overtaken = self.now.write().task.take();
+        if let Some(overtaken) = overtaken {
+            overtaken.cancel();
+        }
         let turn = *self.turn.peek() + 1;
         self.turn.set(turn);
         self.fetching.set(false);
@@ -125,6 +142,7 @@ impl<S: Source> List<S> {
         self.begin();
         self.rows.set(None);
         self.asked.set(0);
+        self.now.write().sight = 0;
         self.more.set(false);
         self.stuck.set(None);
     }
@@ -142,24 +160,64 @@ impl<S: Source> List<S> {
         self.more.set(true);
     }
 
-    /// Loads every open page again. What is on screen stays until all of it is there, so nobody loses their place.
-    pub fn refresh(mut self) {
-        let turn = self.begin();
-        self.problem.set(None);
-        spawn(async move {
-            let answer = self.open_pages().await;
-            if *self.turn.peek() != turn {
-                return;
-            }
-            match answer {
-                Ok(all) => self.show(all),
-                Err(error) => self.fail(error),
+    /// The reader scrolled it.
+    pub(crate) fn saw(mut self, scrolled: &Event<ScrollData>) {
+        self.now.write().sight = rows_seen(*self.asked.peek(), scrolled);
+    }
+
+    /// Loads again every page the reader has come to. What is on screen stays until all of it is there, so nobody loses
+    /// their place.
+    pub fn refresh(self) {
+        self.load(async move { self.open_pages().await.map(Some) });
+    }
+
+    /// Loads it again only if its first page is another by now: nothing is known to have changed.
+    pub fn check(self) {
+        self.load(async move {
+            let first = joined::<S>(vec![self.source.page(0).await?]);
+            if self.begins_with(&first) {
+                Ok(None)
+            } else if *self.asked.peek() <= S::SIZE {
+                Ok(Some(first))
+            } else {
+                self.open_pages().await.map(Some)
             }
         });
     }
 
+    fn begins_with(self, first: &Joined<S::Row>) -> bool {
+        let rows = self.rows.peek();
+        let Some(rows) = rows.as_ref() else {
+            return false;
+        };
+        let is_all = first.rows.len() == rows.len();
+        rows.starts_with(&first.rows) && (is_all || first.more)
+    }
+
+    /// Shows what `loading` brings, if it is anything new.
+    fn load(
+        mut self,
+        loading: impl Future<Output = Result<Option<Joined<S::Row>>, ApiError>> + 'static,
+    ) {
+        let turn = self.begin();
+        self.problem.set(None);
+        let task = spawn(async move {
+            let answer = loading.await;
+            if *self.turn.peek() != turn {
+                return;
+            }
+            match answer {
+                Ok(Some(all)) => self.show(all),
+                Ok(None) => {}
+                Err(error) => self.fail(error),
+            }
+        });
+        self.now.write().task = Some(task);
+    }
+
     async fn open_pages(self) -> Result<Joined<S::Row>, ApiError> {
-        let starts = (0..(*self.asked.peek()).max(1)).step_by(S::SIZE);
+        let wanted = rows_wanted(*self.asked.peek(), self.now.peek().sight, S::SIZE);
+        let starts = (0..wanted.max(1)).step_by(S::SIZE);
         let pages: Vec<_> = stream::iter(starts.map(|from| self.source.page(from)))
             .buffered(AT_ONCE)
             .try_collect()
@@ -193,7 +251,7 @@ impl<S: Source> List<S> {
         self.fetching.set(true);
         self.stuck.set(None);
         let turn = *self.turn.peek();
-        spawn(async move {
+        let task = spawn(async move {
             let from = *self.asked.peek();
             let answer = self.source.page(from).await;
             if *self.turn.peek() != turn {
@@ -209,6 +267,7 @@ impl<S: Source> List<S> {
                 }
             }
         });
+        self.now.write().task = Some(task);
     }
 
     fn append(mut self, page: Page<S::Row>) {
@@ -246,9 +305,95 @@ impl<S: Source> List<S> {
 
 #[cfg(test)]
 mod tests {
-    use renar_platform_api::{ApiError, Page};
+    use std::cell::RefCell;
 
-    use super::{Source, joined};
+    use dioxus::prelude::*;
+    use renar_platform_api::{ApiError, Page};
+    use renar_ui_shared::testing::{settle, use_app};
+
+    use super::{List, Source, joined};
+
+    thread_local! {
+        /// Where the pages asked for start.
+        static ASKED: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+        /// The newest row.
+        static NEWEST: RefCell<i64> = const { RefCell::new(1000) };
+    }
+
+    /// A thousand rows, the newest first.
+    #[derive(Clone, Copy, PartialEq)]
+    struct Long;
+
+    impl Source for Long {
+        type Row = i64;
+        const SIZE: usize = 10;
+
+        async fn page(self, from: usize) -> Result<Page<i64>, ApiError> {
+            ASKED.with_borrow_mut(|asked| asked.push(from));
+            let first = NEWEST.with_borrow(|newest| *newest) - i64::try_from(from).expect("small");
+            Ok(Page {
+                rows: (0..10).map(|row| first - row).collect(),
+                more: true,
+            })
+        }
+
+        fn id(row: &i64) -> Option<i64> {
+            Some(*row)
+        }
+    }
+
+    /// The pages asked for since the last time.
+    fn asked(dom: &mut VirtualDom) -> Vec<usize> {
+        settle(dom);
+        ASKED.take()
+    }
+
+    #[test]
+    fn a_list_loads_again_only_what_changed_and_only_as_far_as_the_reader_is() {
+        fn app() -> Element {
+            use_app();
+            use_context_provider(|| List::new(Long));
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let run = |dom: &VirtualDom, act: fn(List<Long>)| {
+            dom.in_scope(ScopeId::APP, || act(consume_context()));
+        };
+        run(&dom, List::check);
+        assert_eq!(asked(&mut dom), [0], "nothing was there");
+        for _ in 0..4 {
+            run(&dom, List::load_more);
+            settle(&mut dom);
+        }
+        assert_eq!(ASKED.take(), [10, 20, 30, 40]);
+        run(&dom, List::check);
+        assert_eq!(asked(&mut dom), [0], "the first page is as it was");
+        run(&dom, |mut list| list.now.write().sight = 12);
+        run(&dom, List::refresh);
+        assert_eq!(asked(&mut dom), [0, 10, 20], "a page past the reader");
+        NEWEST.set(1001);
+        run(&dom, List::check);
+        assert_eq!(asked(&mut dom), [0, 0, 10, 20], "a new row came");
+    }
+
+    #[test]
+    fn a_load_that_was_overtaken_asks_for_nothing_more() {
+        fn app() -> Element {
+            use_app();
+            use_context_provider(|| List::new(Long));
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let list = consume_context::<List<Long>>();
+            list.refresh();
+            list.refresh();
+            list.refresh();
+        });
+        assert_eq!(asked(&mut dom), [0]);
+    }
 
     #[derive(Clone, Copy, PartialEq)]
     struct Named;

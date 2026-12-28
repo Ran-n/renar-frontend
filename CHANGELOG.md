@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 16:33:09.601168
++ Revised: 	2026/12/28 19:08:47.645800
 -->
 
 # Changelog
@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Upcoming, lists, the feed, someone else's library and the library's names in Explore ask for titles in the app's language, for the servers that can answer in it. Changing the language no longer shows Upcoming's kept lists in the old one
 - No text has a long dash in the middle of a sentence any more, in any language, nor do the legal pages, the home page and the text for Google Play
 - Galician uses one word for each thing: "filme", "cartel", "valoración", "separador", "app" and "estrea", with "Téntao de novo" after every error. Slips in Spanish, Portuguese and Esperanto are corrected too
+- The website's privacy policy and terms, in both languages, say the same as server 0.35.0's, dated 28 December 2026
 
 ### Fixed
 - A series added in the first moments of its page shows its episodes at once, and a title added that early shows as in the library. The episodes came only when the page was opened again

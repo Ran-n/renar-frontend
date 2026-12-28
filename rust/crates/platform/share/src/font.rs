@@ -1,20 +1,29 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:16.235869
-+ Revised: 	2026/12/25 13:52:16.235869
++ Revised: 	2026/12/28 09:43:48.480346
 */
 
-//! The cards' typeface, Poppins in four weights: how wide and tall a text is in it, and its letters' outlines.
+//! The cards' typeface, Poppins in four weights, and the letters of a text one after the other: how wide and tall they
+//! are, and their outlines. A letter Poppins lacks is made of its own (`accents`) or comes from a font of the device
+//! (`device`), and each is measured and drawn by the face it is from. One that no face has takes no room and draws
+//! nothing; `legible` takes those out of a text beforehand.
 //!
 //! The numbers follow what the cards were first drawn with: a line's height is the typeface's own, rounded up to
 //! whole pixels, and a text's ink is measured from its own letters.
 
+use std::cell::Cell;
+
 use tiny_skia::{Path, PathBuilder};
-use ttf_parser::{Face, GlyphId, OutlineBuilder};
+use ttf_parser::{Face, GlyphId, Rect};
 
 use crate::Error;
+use crate::accents::{Accented, accented, mark};
+use crate::device::{Device, DeviceGlyph, Heft};
+use crate::letters::{Han, is_mark, is_unseen, needs_shaping};
 use crate::measure::{Across, Anchor, Faces, Measure, Upright, Weight};
 use crate::num::f;
+use crate::pen::Pen;
 
 const FILES: [&[u8]; 4] = [
     include_bytes!("../assets/fonts/Poppins-Regular.ttf"),
@@ -23,38 +32,139 @@ const FILES: [&[u8]; 4] = [
     include_bytes!("../assets/fonts/Poppins-ExtraBold.ttf"),
 ];
 
-/// The four weights, read once for a card.
-pub struct Fonts([Face<'static>; 4]);
+/// The four weights, read once for a card, and the device's fonts, opened when a letter needs one.
+pub struct Fonts {
+    own: [Face<'static>; 4],
+    device: Device,
+    /// Whose shapes the Chinese characters of this card take.
+    han: Cell<Han>,
+}
+
+/// Where a letter's outline is.
+#[derive(Clone, Copy)]
+enum Shape {
+    Own(GlyphId),
+    Accented(&'static Accented),
+    Device(DeviceGlyph),
+}
+
+/// A letter in the units of the face it is from: `per_em` of them are the size of the text.
+#[derive(Clone, Copy)]
+struct Letter {
+    shape: Shape,
+    advance: u16,
+    per_em: u16,
+    /// `None` for a space.
+    bounds: Option<Rect>,
+}
+
+impl Letter {
+    fn scale(&self, size: f64) -> f64 {
+        size / f64::from(self.per_em)
+    }
+}
 
 impl Fonts {
-    /// Reads the weights that come with the app.
+    /// Reads the weights that come with the app. The device's fonts wait until they are needed.
     ///
     /// # Errors
     /// [`Error::Font`] when one of them isn't a font.
     pub fn bundled() -> Result<Self, Error> {
+        Self::with(Device::here())
+    }
+
+    /// The same, with the fonts of `device`.
+    pub(crate) fn with(device: Device) -> Result<Self, Error> {
         let read = |file: &'static [u8]| Face::parse(file, 0).map_err(|_| Error::Font);
         let [regular, medium, semibold, extrabold] = FILES;
-        Ok(Self([
+        let own = [
             read(regular)?,
             read(medium)?,
             read(semibold)?,
             read(extrabold)?,
-        ]))
+        ];
+        Ok(Self {
+            own,
+            device,
+            han: Cell::default(),
+        })
+    }
+
+    /// Chinese characters take the shapes of `han` from now on.
+    pub(crate) fn set_han(&self, han: Han) {
+        self.han.set(han);
+    }
+
+    /// Whether the typeface has `letter`, or it is made of its letters.
+    pub(crate) fn has_own(&self, letter: char) -> bool {
+        !is_unseen(letter)
+            && !is_mark(letter)
+            && !needs_shaping(letter)
+            && self.own_letter(letter, Weight::Regular).is_some()
+    }
+
+    /// Whether some face has `letter`.
+    pub(crate) fn has(&self, letter: char) -> bool {
+        self.letter(letter, Weight::Regular).is_some()
+    }
+
+    fn letter(&self, letter: char, weight: Weight) -> Option<Letter> {
+        // Poppins draws lines for its joiners, and has the letters of Devanagari, which one by one aren't its words
+        // and a mark by itself would stand beside its letter
+        if is_unseen(letter) || is_mark(letter) || needs_shaping(letter) {
+            return None;
+        }
+        let own = self.own_letter(letter, weight);
+        own.or_else(|| self.device_letter(letter, weight))
+    }
+
+    fn own_letter(&self, letter: char, weight: Weight) -> Option<Letter> {
+        let face = &self.own[weight as usize];
+        let of = |shape, id, bounds| Letter {
+            shape,
+            advance: face.glyph_hor_advance(id).unwrap_or(0),
+            per_em: face.units_per_em(),
+            bounds,
+        };
+        if let Some(id) = face.glyph_index(letter) {
+            return Some(of(Shape::Own(id), id, face.glyph_bounding_box(id)));
+        }
+        let accented = accented(letter)?;
+        let bounds = accented.bounds(face, weight as usize)?;
+        Some(of(
+            Shape::Accented(accented),
+            accented.base(face)?,
+            Some(bounds),
+        ))
+    }
+
+    fn device_letter(&self, letter: char, weight: Weight) -> Option<Letter> {
+        let heft = match weight {
+            Weight::Regular | Weight::Medium => Heft::Usual,
+            Weight::SemiBold | Weight::ExtraBold => Heft::Bold,
+        };
+        let glyph = self.device.letter(letter, heft, self.han.get())?;
+        Some(Letter {
+            shape: Shape::Device(glyph),
+            advance: glyph.advance,
+            per_em: glyph.per_em,
+            bounds: Some(glyph.bounds),
+        })
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn device(&self) -> &Device {
+        &self.device
     }
 }
 
 impl Faces for Fonts {
-    type Face = Font<'static>;
+    type Face<'a> = Font<'a>;
 
-    fn face(&self, weight: Weight, size: f64) -> Font<'static> {
-        let face = match weight {
-            Weight::Regular => &self.0[0],
-            Weight::Medium => &self.0[1],
-            Weight::SemiBold => &self.0[2],
-            Weight::ExtraBold => &self.0[3],
-        };
+    fn face(&self, weight: Weight, size: f64) -> Font<'_> {
         Font {
-            face: face.clone(),
+            fonts: self,
+            weight,
             size,
         }
     }
@@ -72,44 +182,51 @@ pub struct Ink {
 }
 
 /// One weight at one size.
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 pub struct Font<'a> {
-    face: Face<'a>,
+    fonts: &'a Fonts,
+    weight: Weight,
     size: f64,
 }
 
 impl Font<'_> {
+    /// Poppins itself at this weight, which gives every line its height.
+    fn face(&self) -> &Face<'static> {
+        &self.fonts.own[self.weight as usize]
+    }
+
     fn scale(&self) -> f64 {
-        self.size / f64::from(self.face.units_per_em())
+        self.size / f64::from(self.face().units_per_em())
     }
 
-    /// A letter the typeface lacks is drawn as its empty box.
-    fn glyph(&self, letter: char) -> GlyphId {
-        self.face.glyph_index(letter).unwrap_or(GlyphId(0))
+    fn letter(&self, letter: char) -> Option<Letter> {
+        self.fonts.letter(letter, self.weight)
     }
 
-    fn advance(&self, letter: char) -> f64 {
-        let units = self.face.glyph_hor_advance(self.glyph(letter));
-        f64::from(units.unwrap_or(0)) * self.scale()
+    fn advance(&self, letter: Option<Letter>) -> f64 {
+        letter.map_or(0.0, |letter| {
+            f64::from(letter.advance) * letter.scale(self.size)
+        })
     }
 
     /// From the line up to the top of the typeface's tallest letters.
     pub fn ascent(&self) -> f64 {
-        (f64::from(self.face.tables().hhea.ascender) * self.scale()).ceil()
+        (f64::from(self.face().tables().hhea.ascender) * self.scale()).ceil()
     }
 
     /// From the line down to the foot of its deepest letters.
     pub fn descent(&self) -> f64 {
-        (-f64::from(self.face.tables().hhea.descender) * self.scale()).ceil()
+        (-f64::from(self.face().tables().hhea.descender) * self.scale()).ceil()
     }
 
     /// The room `text`'s own letters take.
     pub fn ink(&self, text: &str) -> Ink {
-        let scale = self.scale();
         let (mut pen, mut right) = (0.0_f64, 0.0_f64);
         let mut tall: Option<(f64, f64)> = None;
-        for letter in text.chars() {
-            if let Some(bounds) = self.face.glyph_bounding_box(self.glyph(letter)) {
+        for letter in text.chars().map(|letter| self.letter(letter)) {
+            if let Some((letter, bounds)) = letter.and_then(|letter| Some((letter, letter.bounds?)))
+            {
+                let scale = letter.scale(self.size);
                 let (top, below) = (f64::from(bounds.y_max), -f64::from(bounds.y_min));
                 let (top, below) = (top * scale, below * scale);
                 let (highest, deepest) = tall.unwrap_or((top, below));
@@ -144,65 +261,48 @@ impl Font<'_> {
     /// The outlines of `text`'s letters, starting at `origin` on its line, with `tracking` more pixels between them.
     /// `None` for a text without ink.
     pub fn outline(&self, text: &str, origin: (f64, f64), tracking: f64) -> Option<Path> {
-        let mut pen = Pen {
-            path: PathBuilder::new(),
-            x: 0.0,
-            y: f(origin.1),
-            scale: f(self.scale()),
-        };
+        let mut path = PathBuilder::new();
         let mut x = origin.0;
-        for letter in text.chars() {
-            pen.x = f(x);
-            self.face.outline_glyph(self.glyph(letter), &mut pen);
+        for letter in text.chars().map(|letter| self.letter(letter)) {
+            if let Some(letter) = letter {
+                self.draw(&mut path, letter, (x, origin.1));
+            }
             x += self.advance(letter) + tracking;
         }
-        pen.path.finish()
+        path.finish()
+    }
+
+    /// Adds the outline of `letter` to `path`, with its start on the line at `at`.
+    fn draw(&self, path: &mut PathBuilder, letter: Letter, at: (f64, f64)) {
+        let scale = letter.scale(self.size);
+        let mut pen = Pen {
+            path,
+            x: f(at.0),
+            y: f(at.1),
+            scale: f(scale),
+        };
+        match letter.shape {
+            Shape::Own(id) => {
+                self.face().outline_glyph(id, &mut pen);
+            }
+            Shape::Accented(accented) => {
+                accented.outline(self.face(), &mut pen);
+                let (right, up) = accented.moved(self.weight as usize);
+                pen.x = f(at.0 + f64::from(right) * scale);
+                pen.y = f(at.1 - f64::from(up) * scale);
+                if let Some(mark) = mark(self.face()) {
+                    self.face().outline_glyph(mark, &mut pen);
+                }
+            }
+            Shape::Device(glyph) => self.fonts.device.outline(&glyph, &mut pen),
+        }
     }
 }
 
 impl Measure for Font<'_> {
     fn width(&self, text: &str) -> f64 {
-        text.chars().map(|letter| self.advance(letter)).sum()
-    }
-}
-
-/// Copies a letter's outline to where it is drawn; a font's own y grows upwards.
-struct Pen {
-    path: PathBuilder,
-    x: f32,
-    y: f32,
-    scale: f32,
-}
-
-impl Pen {
-    fn place(&self, x: f32, y: f32) -> (f32, f32) {
-        (self.x + x * self.scale, self.y - y * self.scale)
-    }
-}
-
-impl OutlineBuilder for Pen {
-    fn move_to(&mut self, x: f32, y: f32) {
-        let (x, y) = self.place(x, y);
-        self.path.move_to(x, y);
-    }
-
-    fn line_to(&mut self, x: f32, y: f32) {
-        let (x, y) = self.place(x, y);
-        self.path.line_to(x, y);
-    }
-
-    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
-        let ((x1, y1), (x, y)) = (self.place(x1, y1), self.place(x, y));
-        self.path.quad_to(x1, y1, x, y);
-    }
-
-    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
-        let ((x1, y1), (x2, y2)) = (self.place(x1, y1), self.place(x2, y2));
-        let (x, y) = self.place(x, y);
-        self.path.cubic_to(x1, y1, x2, y2, x, y);
-    }
-
-    fn close(&mut self) {
-        self.path.close();
+        text.chars()
+            .map(|letter| self.advance(self.letter(letter)))
+            .sum()
     }
 }

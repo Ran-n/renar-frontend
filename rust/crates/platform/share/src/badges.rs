@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:15.777546
-+ Revised: 	2026/12/25 13:52:15.777546
++ Revised: 	2026/12/28 09:31:12.199778
 */
 
 //! The grade pills: the big one in a card's corner, with the mark of whose grade it is under it, and the small one
@@ -46,7 +46,7 @@ pub fn pill_size(font: &Font<'_>, text: &str, r: f64) -> (f64, f64) {
 }
 
 /// The size of a pill's digits.
-pub fn pill_font(kit: &Kit, r: f64) -> Font<'static> {
+pub fn pill_font(kit: &Kit, r: f64) -> Font<'_> {
     kit.font(Weight::ExtraBold, (r * 0.6).round_ties_even().max(18.0))
 }
 
@@ -81,7 +81,7 @@ struct Pill {
 
 /// Draws the capsule on whole pixels, then `text` in its middle. The capsule is ground enough for the digits: they
 /// get no halo.
-fn pill(canvas: &mut Canvas, value: Option<i32>, text: (&str, Font<'static>), at: Pill) {
+fn pill(canvas: &mut Canvas, value: Option<i32>, text: (&str, Font<'_>), at: Pill) {
     let area = Area::new(
         (at.cx - at.wide / 2.0).round_ties_even(),
         (at.cy - at.tall / 2.0).round_ties_even(),

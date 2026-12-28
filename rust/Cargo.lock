@@ -4355,8 +4355,12 @@ dependencies = [
 name = "renar-share"
 version = "0.32.0"
 dependencies = [
+ "icu_normalizer",
  "image",
+ "memmap2",
+ "renar-model-i18n",
  "renar-model-theme",
+ "tempfile",
  "thiserror 2.0.24",
  "tiny-skia",
  "tracing",

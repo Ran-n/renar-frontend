@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:22.841297
-+ Revised: 	2026/12/25 13:52:22.841297
++ Revised: 	2026/12/28 09:31:12.726604
 */
 
 //! How wide a text is, which is all that fitting it needs: the layouts are worked out against this, so they can be
@@ -25,10 +25,12 @@ pub trait Measure {
 /// Where a typeface comes from, at any weight and size.
 pub trait Faces {
     /// One weight at one size.
-    type Face: Measure;
+    type Face<'a>: Measure
+    where
+        Self: 'a;
 
     /// The typeface at `weight`, `size` pixels tall.
-    fn face(&self, weight: Weight, size: f64) -> Self::Face;
+    fn face(&self, weight: Weight, size: f64) -> Self::Face<'_>;
 }
 
 /// The point a text is placed by, across: its left edge, or its middle.
@@ -76,7 +78,7 @@ pub mod fake {
     pub struct EvenFaces;
 
     impl Faces for EvenFaces {
-        type Face = Even;
+        type Face<'a> = Even;
 
         fn face(&self, _weight: Weight, size: f64) -> Even {
             Even(size)

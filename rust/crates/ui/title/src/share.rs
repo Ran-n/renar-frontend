@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:30.798583
-+ Revised: 	2026/12/28 08:39:26.906440
++ Revised: 	2026/12/28 09:43:48.929385
 */
 
 //! The pictures a title's page shares: the title's own card, a season's and an episode's. Each says what the page says,
@@ -72,6 +72,7 @@ impl Page {
         About {
             paths,
             title_id: self.title_id(),
+            translated: self.shown_name(),
             original: original.filter(|name| !name.is_empty()),
         }
     }

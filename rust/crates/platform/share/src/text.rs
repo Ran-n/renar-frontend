@@ -1,12 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:27.555487
-+ Revised: 	2026/12/25 13:52:27.555487
++ Revised: 	2026/12/28 09:31:13.783310
 */
 
 //! Fitting text: breaking it into lines by the real width of its letters, cutting what doesn't fit, and the width of
 //! a line whose letters are spaced out.
 
+use crate::letters::may_break;
 use crate::measure::Measure;
 use crate::num::count;
 
@@ -26,13 +27,45 @@ impl LineFit {
     }
 }
 
-/// Puts as many words on each line as fit. Answers the lines and how many words went into them.
-fn wrap_words(face: &impl Measure, words: &[&str], fit: LineFit) -> (Vec<String>, usize) {
+/// A stretch of a text that stays on one line, and whether a space parts it from the one before.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Piece<'a> {
+    text: &'a str,
+    is_spaced: bool,
+}
+
+/// The words of `text`; those of Chinese and Japanese, which are written without spaces, break between letters too.
+fn pieces(text: &str) -> Vec<Piece<'_>> {
+    let mut pieces = Vec::new();
+    for word in text.split_whitespace() {
+        let (mut start, mut before) = (0, None);
+        let mut push = |start, end| {
+            pieces.push(Piece {
+                text: &word[start..end],
+                is_spaced: start == 0,
+            });
+        };
+        for (at, letter) in word.char_indices() {
+            if before.is_some_and(|before| may_break(before, letter)) {
+                push(start, at);
+                start = at;
+            }
+            before = Some(letter);
+        }
+        push(start, word.len());
+    }
+    pieces
+}
+
+/// Puts as many pieces on each line as fit. Answers the lines and how many pieces went into them.
+fn wrap_pieces(face: &impl Measure, pieces: &[Piece<'_>], fit: LineFit) -> (Vec<String>, usize) {
     let mut lines = Vec::new();
     let mut current = String::new();
     let mut used = 0;
-    while used < words.len() && lines.len() < fit.max_lines {
-        let candidate = format!("{current} {}", words[used]);
+    while used < pieces.len() && lines.len() < fit.max_lines {
+        let Piece { text, is_spaced } = pieces[used];
+        let space = if is_spaced { " " } else { "" };
+        let candidate = format!("{current}{space}{text}");
         let candidate = candidate.trim();
         if current.is_empty() || face.width(candidate) <= fit.max_width {
             candidate.clone_into(&mut current);
@@ -66,16 +99,16 @@ fn shorten_with_ellipsis(face: &impl Measure, mut text: String, max_width: f64) 
 /// `text` on at most `fit.max_lines` lines, none wider than `fit.max_width`. What is left over is cut, and the last
 /// line then ends in "…". A text without a word comes back as it is.
 pub fn wrap(face: &impl Measure, text: &str, fit: LineFit) -> Vec<String> {
-    let words: Vec<&str> = text.split_whitespace().collect();
-    if words.is_empty() {
+    let pieces = pieces(text);
+    if pieces.is_empty() {
         return vec![text.to_owned()];
     }
-    let (lines, used) = wrap_words(face, &words, fit);
+    let (lines, used) = wrap_pieces(face, &pieces, fit);
     let kept = lines.into_iter().take(fit.max_lines);
     let mut fitted: Vec<String> = kept
         .map(|line| shorten(face, line, fit.max_width))
         .collect();
-    if used < words.len()
+    if used < pieces.len()
         && let Some(last) = fitted.pop()
     {
         fitted.push(shorten_with_ellipsis(face, last, fit.max_width));
@@ -154,6 +187,25 @@ mod tests {
             one_line(&FACE, "Supercalifragilistic expialidocious", 30.0),
             "Supe…"
         );
+    }
+
+    #[test]
+    fn a_text_without_spaces_breaks_between_its_letters_and_ends_in_an_ellipsis() {
+        let title = "千と千尋の神隠し"; // eight letters of 6 pixels
+        assert_eq!(
+            wrap(&FACE, title, LineFit::new(30.0, 2)),
+            ["千と千尋の", "神隠し"]
+        );
+        assert_eq!(wrap(&FACE, title, LineFit::new(24.0, 1)), ["千と千…"]);
+        assert_eq!(one_line(&FACE, "第2話 春", 300.0), "第2話 春");
+    }
+
+    #[test]
+    fn a_line_never_starts_with_what_closes_the_one_before() {
+        let fit = LineFit::new(24.0, 3);
+        assert_eq!(wrap(&FACE, "君の名は。", fit), ["君の名", "は。"]);
+        assert_eq!(wrap(&FACE, "あの「夏」へ", fit), ["あの", "「夏」へ"]);
+        assert_eq!(wrap(&FACE, "Re:ゼロから", fit), ["Re:ゼ", "ロから"]);
     }
 
     #[test]

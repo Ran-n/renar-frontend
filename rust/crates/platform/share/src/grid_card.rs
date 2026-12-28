@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:17.849849
-+ Revised: 	2026/12/27 15:55:39.531120
++ Revised: 	2026/12/28 09:31:12.454690
 */
 
 //! The card of a whole series' grades: its name, whose grades they are and its poster down the left, and the grid over
@@ -213,7 +213,8 @@ fn draw_grid(canvas: &mut Canvas, kit: &Kit, seasons: &[SeasonGrades], grid: Gri
 /// # Errors
 /// [`Error`] when the picture can't be made.
 pub fn grid_card(card: &GridCard, seasons: &[SeasonGrades], art: &Art) -> Result<Vec<u8>, Error> {
-    let kit = Kit::load()?;
+    let (kit, mut card) = (Kit::load()?, card.clone());
+    kit.fonts.settle([&mut card.show_title]);
     let (columns, rows) = shape(seasons);
     let usual = grid_room();
     let room = grown(usual, columns, rows);
@@ -222,7 +223,7 @@ pub fn grid_card(card: &GridCard, seasons: &[SeasonGrades], art: &Art) -> Result
     let mut canvas = backdrop(art.backdrop.as_deref(), &kit, (wide, tall))?;
     let whole = rounded(Area::new(0.0, 0.0, wide, tall), 0.0);
     canvas.fill(whole.as_ref(), sheer([20, 20, 20], 205));
-    let text_end = side_column(&mut canvas, &kit, card);
+    let text_end = side_column(&mut canvas, &kit, &card);
     paste_poster(&mut canvas, art.poster.as_deref(), text_end);
     if let Some(grid) = grid_layout(room, columns, rows) {
         numbers(&mut canvas, &kit, grid, (seasons, rows, card.letters));

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:29.644161
-+ Revised: 	2026/12/28 06:59:48.014644
++ Revised: 	2026/12/28 09:43:48.850171
 */
 
 //! The card of a comment or a review. The discussion knows only which title or episode it is under, so the poster and
@@ -161,6 +161,18 @@ fn name(
     Some(card)
 }
 
+/// The card with the `translated` name of an episode's series when `writes` says that the one it has can't be written.
+fn written(
+    mut card: CommentCard,
+    translated: Option<String>,
+    writes: impl Fn(&str) -> bool,
+) -> CommentCard {
+    if card.show_title.as_deref().is_some_and(|name| !writes(name)) && translated.is_some() {
+        card.show_title = translated;
+    }
+    card
+}
+
 /// Makes the picture of what somebody wrote and opens the share sheet on it.
 pub(crate) async fn share_said(shared: ShareCard) {
     let lang = consume_context::<Words>().lang();
@@ -183,7 +195,36 @@ pub(crate) async fn share_said(shared: ShareCard) {
             .as_ref()
             .and_then(|details| details.poster_url.clone())
     });
+    let translated = under
+        .entry
+        .as_ref()
+        .map(|entry| shown_title(entry, None).to_owned());
     let (poster, avatar) = futures_util::future::join(picture(poster), picture(avatar)).await;
     let art = CommentArt { poster, avatar };
-    hand_over("comment", move || comment_card(&card, &art)).await;
+    hand_over("comment", move || {
+        comment_card(&written(card, translated, renar_share::writes), &art)
+    })
+    .await;
+}
+
+#[cfg(test)]
+mod tests {
+    use renar_share::CommentCard;
+
+    use super::written;
+
+    #[test]
+    fn a_series_whose_name_can_t_be_written_goes_by_the_translated_one() {
+        let card = CommentCard {
+            show_title: Some("جدایی".to_owned()),
+            ..CommentCard::default()
+        };
+        let named = |translated: Option<&str>, writes: bool| {
+            let card = written(card.clone(), translated.map(str::to_owned), |_| writes);
+            card.show_title.expect("a name")
+        };
+        assert_eq!(named(Some("A Separation"), false), "A Separation");
+        assert_eq!(named(Some("A Separation"), true), "جدایی");
+        assert_eq!(named(None, false), "جدایی");
+    }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:29.246655
-+ Revised: 	2026/12/27 06:01:47.548800
++ Revised: 	2026/12/28 09:43:48.720548
 */
 
 //! The card of a title as the library has it: without the average of Renar's readers, which a library's row doesn't
@@ -39,6 +39,7 @@ pub fn entry_card(entry: &Entry, user: Option<&User>, lang: Lang) -> (TitleCard,
     let about = About {
         paths,
         title_id: entry.title_id,
+        translated: shown_title(entry, None).to_owned(),
         original: original.filter(|name| !name.is_empty()),
     };
     (card, about)

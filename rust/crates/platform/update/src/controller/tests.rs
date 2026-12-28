@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.018923
-+ Revised: 	2026/12/27 23:00:18.136629
++ Revised: 	2026/12/28 09:31:13.908997
 */
 
 //! The updater's state through a check, a download and what is kept on disk.
@@ -15,6 +15,7 @@ use reqwest::Client;
 use tempfile::TempDir;
 
 use super::*;
+use crate::Handed;
 use crate::download::{Body, Limits, OpenError, Outcome, Sent, Source};
 use crate::verify::tests::{FILE, offer_of};
 
@@ -198,5 +199,26 @@ async fn nothing_is_changed_or_deleted_under_a_file_being_handed_over() {
     );
     updater.cleanup();
     assert!(updater.file_of(&offer).exists());
+    assert_eq!(updater.snapshot().state, State::Ready);
+}
+
+/// Each press failed with "Couldn't start the installer." until the next check.
+#[tokio::test]
+async fn a_download_deleted_while_the_app_is_open_is_on_offer_and_downloaded_again() {
+    let folder = scratch();
+    let (offer, key) = offer_of(FILE);
+    let updater = updater(folder.path(), vec![key]);
+    updater.record(found(&offer)).await;
+    updater.download_from(&Sends(FILE), QUICK).await;
+    std::fs::remove_file(updater.file_of(&offer)).expect("deleted");
+    assert_eq!(updater.install().await, Handed::Gone);
+    let snapshot = updater.snapshot();
+    assert_eq!(
+        (snapshot.state, snapshot.percent, snapshot.file),
+        (State::Available, 0, None)
+    );
+    assert_eq!(snapshot.offer, Some(offer));
+    let again = updater.download_from(&Sends(FILE), QUICK).await;
+    assert_eq!(again, Some(Outcome::Ok));
     assert_eq!(updater.snapshot().state, State::Ready);
 }

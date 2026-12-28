@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:16.176266
-+ Revised: 	2026/12/25 13:52:16.176266
++ Revised: 	2026/12/28 09:31:12.321560
 */
 
 //! Writing on a card: a line of text, one with its letters spaced out, and one whose parts differ in colour. Over a
@@ -21,16 +21,16 @@ pub struct Halo {
 
 /// How a text is set.
 #[derive(Clone)]
-pub struct Look {
-    pub font: Font<'static>,
+pub struct Look<'a> {
+    pub font: Font<'a>,
     pub fill: Colour,
     pub anchor: Anchor,
     pub halo: Option<Halo>,
 }
 
-impl Look {
+impl<'a> Look<'a> {
     /// A text in `fill`, without a halo.
-    pub fn new(font: Font<'static>, fill: Rgb, anchor: Anchor) -> Self {
+    pub fn new(font: Font<'a>, fill: Rgb, anchor: Anchor) -> Self {
         Self {
             font,
             fill: solid(fill),
@@ -58,13 +58,13 @@ impl Look {
 }
 
 /// Writes `text` with its anchor at `at`.
-pub fn write(canvas: &mut Canvas, at: (f64, f64), text: &str, look: &Look) {
+pub fn write(canvas: &mut Canvas, at: (f64, f64), text: &str, look: &Look<'_>) {
     write_tracked(canvas, at, text, (look, 0.0));
 }
 
 /// Writes `text` with its anchor at `at` and `tracking` more pixels between its letters. The halo of every letter
 /// is drawn before any letter, so none covers its neighbour.
-pub fn write_tracked(canvas: &mut Canvas, at: (f64, f64), text: &str, set: (&Look, f64)) {
+pub fn write_tracked(canvas: &mut Canvas, at: (f64, f64), text: &str, set: (&Look<'_>, f64)) {
     let (look, tracking) = set;
     let origin = look.font.origin(text, at, look.anchor);
     let path = look.font.outline(text, origin, tracking);
@@ -75,7 +75,7 @@ pub fn write_tracked(canvas: &mut Canvas, at: (f64, f64), text: &str, set: (&Loo
 }
 
 /// Writes `parts` one after the other on one line, each in its own colour, under one halo.
-pub fn write_parts(canvas: &mut Canvas, at: (f64, f64), parts: &[(&str, Rgb)], look: &Look) {
+pub fn write_parts(canvas: &mut Canvas, at: (f64, f64), parts: &[(&str, Rgb)], look: &Look<'_>) {
     let whole: String = parts.iter().map(|(text, _)| *text).collect();
     let (mut x, line) = look.font.origin(&whole, at, look.anchor);
     let mut drawn = Vec::new();

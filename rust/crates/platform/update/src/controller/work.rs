@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.063115
-+ Revised: 	2026/12/27 23:00:18.226533
++ Revised: 	2026/12/28 09:31:13.979073
 */
 
 //! What an Update press sets off: the download, its end, and the hand-over to the system's installer.
@@ -79,16 +79,21 @@ impl Updater {
             Err(stop) => stopped(&offer, &stop),
         };
         if outcome != Outcome::Ok {
-            self.change(|held| {
-                held.snapshot = Snapshot {
-                    state: State::Available,
-                    percent: 0,
-                    file: None,
-                    ..held.snapshot.clone()
-                };
-            });
+            self.offer_again();
         }
         Some(outcome)
+    }
+
+    /// Back to where the next Update downloads the release: there is no file of it to install.
+    fn offer_again(&self) {
+        self.change(|held| {
+            held.snapshot = Snapshot {
+                state: State::Available,
+                percent: 0,
+                file: None,
+                ..held.snapshot.clone()
+            };
+        });
     }
 
     fn set_percent(&self, percent: u8) {
@@ -172,6 +177,11 @@ impl Updater {
         else {
             return Handed::Error("no verified update is waiting".into());
         };
+        if matches!(file.try_exists(), Ok(false)) {
+            tracing::warn!(version = %offer.version, "the downloaded update was deleted: it is on offer again");
+            self.offer_again();
+            return Handed::Gone;
+        }
         let handed = install::hand_over(file, offer).await;
         if handed == Handed::Closing {
             self.change(|held| held.snapshot.state = State::Installing);

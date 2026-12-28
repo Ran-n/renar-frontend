@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.570989
-+ Revised: 	2026/12/25 14:19:27.570989
++ Revised: 	2026/12/28 09:31:14.045577
 */
 
 //! Handing a verified file to the system: Android's installer on a phone, the setup on Windows.
@@ -35,6 +35,8 @@ pub enum Handed {
     Declined,
     /// An earlier press is still handing it over.
     Busy,
+    /// The verified file was deleted since: the update is on offer again, to be downloaded once more.
+    Gone,
     /// It couldn't be handed over, in words for the log.
     Error(String),
 }

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/25 09:39:40.439340
-Revised: 2026/12/13 22:45:16.317806
+Revised: 2026/12/28 06:59:52.230239
 
 The dialog that lists one title's (or episode's) watch-throughs, shared by the
 rewatch history and the rating history: it opens at once with a spinner, loads
@@ -125,7 +125,7 @@ def redate_handler(dialog: WatchEventsDialog, api: ApiClient, item_id: int, even
     def redate(moment: datetime) -> None:
         dialog.change(
             lambda: api.set_watch_event_date(item_id, event["id"], moment),
-            tr(dialog.page)("Could not change the date — please try again."),
+            tr(dialog.page)("Could not change the date. Please try again."),
         )
 
     return redate

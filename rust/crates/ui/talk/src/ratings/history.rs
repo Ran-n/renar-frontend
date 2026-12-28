@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.403724
-+ Revised: 	2026/12/27 23:47:06.326588
++ Revised: 	2026/12/28 06:59:49.078142
 */
 
 //! The rating of each time something was watched, the newest first, each to be changed.
@@ -85,7 +85,7 @@ async fn rate(entry: i64, event: i64, rating: Option<i32>) -> bool {
         Err(error) => {
             tracing::warn!(%error, "a watch couldn't be rated");
             let words = consume_context::<Words>();
-            let failed = words.tr("Could not save rating — please try again.");
+            let failed = words.tr("Could not save rating. Please try again.");
             consume_context::<Toasts>().complain(failed);
         }
     }

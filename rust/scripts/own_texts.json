@@ -21,7 +21,7 @@
     "eo": "Ŝanĝi la foton"
   },
   "Remove from library": {
-    "gl": "Retirar da biblioteca",
+    "gl": "Eliminar da biblioteca",
     "pt": "Remover da biblioteca",
     "pt-BR": "Remover da biblioteca",
     "es": "Quitar de la biblioteca",
@@ -308,10 +308,10 @@
     "eo": "Ligilo al Renar"
   },
   "Opens the title in the app, or a page about it": {
-    "gl": "Abre o título na aplicación ou nunha páxina sobre el",
-    "pt": "Abre o título na aplicação ou numa página sobre ele",
+    "gl": "Abre o título na app ou nunha páxina sobre el",
+    "pt": "Abre o título na app ou numa página sobre ele",
     "pt-BR": "Abre o título no app ou em uma página sobre ele",
-    "es": "Abre el título en la aplicación o en una página sobre él",
+    "es": "Abre el título en la app o en una página sobre él",
     "eo": "Malfermas la titolon en la aplikaĵo aŭ paĝon pri ĝi"
   },
   "Episode grades": {
@@ -434,14 +434,14 @@
     "eo": "Ankoraŭ {n} tagoj ĝis la insigno de {days} tagoj."
   },
   "Mark an episode, a film or a book today to start a streak.": {
-    "gl": "Marca hoxe un episodio, unha película ou un libro para comezar unha racha.",
+    "gl": "Marca hoxe un episodio, un filme ou un libro para comezar unha racha.",
     "pt": "Marque hoje um episódio, um filme ou um livro para começar uma sequência.",
     "pt-BR": "Marque hoje um episódio, um filme ou um livro para começar uma sequência.",
     "es": "Marca hoy un episodio, una película o un libro para empezar una racha.",
     "eo": "Marku hodiaŭ epizodon, filmon aŭ libron por komenci sinsekvon."
   },
   "Mark an episode, a film or a book today to make it {n}.": {
-    "gl": "Marca hoxe un episodio, unha película ou un libro e xa serán {n}.",
+    "gl": "Marca hoxe un episodio, un filme ou un libro e xa serán {n}.",
     "pt": "Marque hoje um episódio, um filme ou um livro e já serão {n}.",
     "pt-BR": "Marque hoje um episódio, um filme ou um livro e já serão {n}.",
     "es": "Marca hoy un episodio, una película o un libro y ya serán {n}.",
@@ -553,18 +553,18 @@
     "eo": "Ankoraŭ ne eblas montri la kalendaron."
   },
   "1 ep · 7d": {
-    "gl": "1 ep · 7d",
-    "pt": "1 ep · 7d",
-    "pt-BR": "1 ep · 7d",
-    "es": "1 ep · 7d",
-    "eo": "1 epizodo · 7t"
+    "gl": "1 ep. · 7d",
+    "pt": "1 ep. · 7d",
+    "pt-BR": "1 ep. · 7d",
+    "es": "1 ep. · 7d",
+    "eo": "1 ep. · 7t"
   },
   "{week} eps · 7d": {
-    "gl": "{week} eps · 7d",
-    "pt": "{week} eps · 7d",
-    "pt-BR": "{week} eps · 7d",
-    "es": "{week} eps · 7d",
-    "eo": "{week} epizodoj · 7t"
+    "gl": "{week} ep. · 7d",
+    "pt": "{week} ep. · 7d",
+    "pt-BR": "{week} ep. · 7d",
+    "es": "{week} ep. · 7d",
+    "eo": "{week} ep. · 7t"
   },
   "Long-press to see the rating history": {
     "gl": "Mantén premido para ver o historial de valoracións",
@@ -578,7 +578,7 @@
     "pt": "A guardar e a atualizar…",
     "pt-BR": "Salvando e atualizando…",
     "es": "Guardando y actualizando…",
-    "eo": "Konservado kaj ĝisdatigo…"
+    "eo": "Konservante kaj ĝisdatigante…"
   },
   "Renar draws its screens with Microsoft Edge WebView2, which this computer doesn't have. Press OK to open Microsoft's download page, install it, then open Renar again.": {
     "gl": "Renar debuxa as súas pantallas con Microsoft Edge WebView2, que este computador non ten. Preme Aceptar para abrir a páxina de descarga de Microsoft, instálao e volve abrir Renar.",
@@ -589,7 +589,7 @@
   },
   "Your account has been created. You can log in now.": {
     "gl": "A túa conta está creada. Xa podes iniciar sesión.",
-    "pt": "A tua conta foi criada. Já podes iniciar sessão.",
+    "pt": "A sua conta foi criada. Já pode iniciar sessão.",
     "pt-BR": "Sua conta foi criada. Você já pode entrar.",
     "es": "Tu cuenta está creada. Ya puedes iniciar sesión.",
     "eo": "Via konto estas kreita. Vi jam povas ensaluti."

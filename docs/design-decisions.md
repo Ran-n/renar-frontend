@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/28 06:06:53.239601
++ Revised: 	2026/12/28 06:59:45.434968
 -->
 
 # Design decisions
@@ -2434,6 +2434,51 @@ every string on top of the English text itself — the English string *is*
 the key, so adding a new UI string never requires touching the translation
 tables, and a missing translation degrades gracefully instead of showing a
 raw key like `library.title` to the user.
+
+### No text for a reader has a dash for punctuation
+
+No key and no translation has "—" in it. Only "—" alone is used, for "no
+value", and "–" between two years or days. The server's own errors have some: `server_details.py` gives each of those an
+alias without it, keyed by the words the server really sends.
+
+**Why:** a comma, a colon or a full stop reads better in all six languages. `rust/crates/model/i18n/tests/texts.rs` and
+`tests/test_translations.py` refuse new ones.
+
+### The Galician words are settled, one for each thing
+
+The RAG's and DRAG's norm, never Spanish adapted. When two words are correct, the app uses this one:
+
+| Thing | Word | Not |
+|---|---|---|
+| film | filme | película |
+| poster | cartel, carteis | póster, cartaz |
+| rating, to rate | valoración, valorar | puntuación, puntuar |
+| première | estrea, estreas | estreo |
+| tab, of the app and of a browser | separador | pestana, lapela |
+| app | app | aplicación |
+| computer | computador | ordenador |
+| to show, to hide | amosar, agochar | mostrar, ocultar |
+| try again | Téntao de novo | Inténtao, reintentar |
+| default | predeterminado | por defecto |
+| an episode's picture | imaxe de episodio | fotograma |
+| rewatch | repetición | revisionado |
+| what a reader asks of Renar (verification, an export) | solicitude, solicitar | pedido |
+| a request between the app and the server | petición | pedido |
+| settings | configuración | axustes |
+| banned | expulsada | suspendida (that is "suspended") |
+
+An instruction speaks to the reader as "ti": "Introduce o código", not the infinitive. Quotation marks are "".
+
+**Why:** the tables grew screen by screen, and the same thing had two or three names. A new text takes its words from
+here.
+
+### One place says what a status, a day or an episode is called
+
+`renar-ui-home`'s `wording` (statuses and their verbs, a show's state and counts, days, what is out) with its
+`episode_label` and `next_episode` is what every other screen uses; `renar-ui-watch`'s days and `renar-ui-share`'s facts
+only fit them to their own types. Work that goes on after its screen closed runs through `renar-ui-shared`'s `outlive`.
+
+**Why:** upcoming, library, share, title, watch and social each had a copy, and a change to one left the others behind.
 
 ### Genres are translated in the app, and only TMDB's
 

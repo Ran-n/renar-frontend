@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.045666
-+ Revised: 	2026/12/25 10:20:09.762141
++ Revised: 	2026/12/28 06:59:47.575841
 */
 
 //! Pieces the lists and the Library are both drawn with: the end of a list that loads by page, a failed load, and the
@@ -65,7 +65,7 @@ pub fn TailRow(tail: Tail, onretry: EventHandler) -> Element {
             div { class: "lists-tail",
                 button { class: "lists-retry", r#type: "button", onclick: move |_| onretry.call(()),
                     Icon { symbol: Symbol::Refresh, size: 18 }
-                    span { {words.tr("Couldn't load more — tap to retry")} }
+                    span { {words.tr("Couldn't load more. Tap to retry")} }
                 }
             }
         },

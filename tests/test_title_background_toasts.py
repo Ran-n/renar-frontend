@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/14 02:35:00.000000
-Revised: 2026/12/14 01:48:25.012416
+Revised: 2026/12/28 06:59:52.712729
 
 The title screen's background toasts (`views/title/title_view.py`) are not shown once the reader has left the title:
 a failed watch-history load shows nothing over another screen, and the season-finished cue is kept off it too. The
@@ -58,5 +58,5 @@ def test_the_season_finished_cue_is_not_toasted_once_the_reader_has_left():
         if isinstance(c, ft.IconButton) and c.icon == ft.Icons.RADIO_BUTTON_UNCHECKED
     )
     check.on_click(None)
-    assert not _notified(notify, "Season finished — you can rate it now")
+    assert not _notified(notify, "Season finished. You can rate it now")
     assert title_tests._rate_holder(view).visible is True

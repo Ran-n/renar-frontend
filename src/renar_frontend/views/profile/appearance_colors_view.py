@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/05 13:21:18.423341
-Revised: 2026/12/14 18:49:46.568796
+Revised: 2026/12/28 06:59:51.545832
 
 Appearance colors: Library's per-status accent colors and the Upcoming
 screen's countdown pill color, switched between via an in-page tab bar.
@@ -448,7 +448,7 @@ def appearance_colors_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C
 
         def render_pill():
             pill_hint = _(
-                "Choose a color for each countdown tier on Upcoming — today/tomorrow, this week, later, and past."
+                "Choose a color for each countdown tier on Upcoming: today/tomorrow, this week, later, and past."
             )
             pill_content.controls = [
                 ft.Text(pill_hint, size=12, color=ft.Colors.ON_SURFACE_VARIANT),

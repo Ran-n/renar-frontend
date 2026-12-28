@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.417457
-+ Revised: 	2026/12/25 02:50:34.417457
++ Revised: 	2026/12/28 06:59:47.885650
 */
 
 //! What the account is and holds.
@@ -36,7 +36,7 @@ pub fn AccountTiles(user: User) -> Element {
             }
             if let Some(user) = offered {
                 Tile { lead: Symbol::Read, title: words.tr("Verify email"),
-                    about: words.tr("Optional — no obligation to confirm"),
+                    about: words.tr("Optional, with no obligation to confirm"),
                     onclick: move |()| nav.go(Screen::ConfirmEmail(Box::new(confirming(&user, Why::Offered)))),
                 }
             }

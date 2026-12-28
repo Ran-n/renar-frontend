@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:33.004383
-+ Revised: 	2026/12/25 10:20:09.883350
++ Revised: 	2026/12/28 06:59:47.764912
 */
 
 //! What the profile asks the server for: the account again, the numbers under the name, and the server's version.
@@ -12,9 +12,9 @@ use renar_model_api::{PublicUser, Stats, User};
 use renar_platform_api::{Api, ApiError};
 use renar_ui_auth::ended;
 use renar_ui_shared::{Account, use_words};
+use renar_ui_stats::watch_time;
 
 use crate::account::refresh;
-use crate::wording::watch_time;
 
 /// What the server said of its version.
 #[derive(Debug, Clone, PartialEq, Eq)]

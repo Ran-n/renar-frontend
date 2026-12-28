@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/12/14 18:36:43.904114
+Revised: 2026/12/28 06:59:52.392260
 
 What a user is shown for a failed API call (views/ui.py: api_error_message,
 run_action) and the accent text style built on halo_style. A server detail
@@ -110,9 +110,9 @@ def test_run_action_shows_a_transport_failure_as_the_callers_line():
         api,
         MagicMock(side_effect=httpx.ConnectError("refused")),
         on_error=shown.append,
-        unreachable_msg="Cannot reach server — is the backend running?",
+        unreachable_msg="Cannot reach server. Is the backend running?",
     )
-    assert shown == ["Cannot reach server — is the backend running?"]
+    assert shown == ["Cannot reach server. Is the backend running?"]
 
 
 def test_run_action_shows_any_other_exception_as_something_went_wrong(caplog):

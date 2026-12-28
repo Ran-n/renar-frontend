@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 18:59:30.321940
-+ Revised: 	2026/12/26 20:11:36.744234
++ Revised: 	2026/12/28 06:59:48.146563
 */
 
 //! Taking a title out of the library, wherever its button is: the question before it, and telling every screen.
@@ -39,7 +39,7 @@ pub fn AskToRemove(
             },
             if loses_marks {
                 p { class: "warns",
-                    {words.tr("This will also erase its logged progress and rating — this can't be undone.")}
+                    {words.tr("This will also erase its logged progress and rating. It can't be undone.")}
                 }
             }
         }

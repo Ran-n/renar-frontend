@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 06:06:53.199790
++ Revised: 	2026/12/28 07:20:20.125546
 -->
 
 # Changelog
@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - "Share" on a title, an episode or a season opens a sheet with a preview: the poster, the poster over the header picture or no picture; a link to the title's page on Renar, beside the picture and written on it; and the title's name in the app's language, the original one or another. It opens as it was last sent, and the preview keeps its room while the picture is drawn
 - A link to a title on renar.app opens the title in Renar on Android, also after signing in first
 - A series' page has "Episode grades": every episode's grade in a grid of seasons and episodes, in its colour: the reader's own, Renar's or the metagrades (the mean of Renar's and TMDB's), with a press to open the episode
+- An import that is refused because the file has too many titles or comments, or that the server stops because it took too long, says so in the app's language. Too many titles or comments used to read as "That file is too large to import"
 
 ### Changed
 - The streak on Stats and Activity is the one the badges are given for, as on the profile: it counts the days something was marked as it was watched, and no longer imports or dates typed by hand
@@ -33,6 +34,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A series' grades are shared from the same sheet as the series, as one more picture: the sheet asks whose grades, and the link goes along. The picture numbers the episodes too, and grows for long series so that every grade can be read
 - A picture to share is drawn two to four times as fast, and looks the same
 - A library of thousands of titles scrolls as smoothly at its end as at its start: the posters are laid out in blocks, and a page that comes no longer lays out all the ones above it
+- Upcoming, lists, the feed, someone else's library and the library's names in Explore ask for titles in the app's language, for the servers that can answer in it. Changing the language no longer shows Upcoming's kept lists in the old one
+- No text has a long dash in the middle of a sentence any more, in any language
+- Galician uses one word for each thing: "filme", "cartel", "valoración", "separador", "app" and "estrea", with "Téntao de novo" after every error. Slips in Spanish, Portuguese and Esperanto are corrected too
 
 ### Fixed
 - A series added in the first moments of its page showed no episodes until it was opened again, and any title added that early could look as if it wasn't in the library
@@ -139,6 +143,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A pressed notification shows at once that it is being opened, and the last one pressed is the one that opens
 - A library or a diary scrolled far down no longer loads everything again after a change: only as far as the reader is, and the library only when it is open
 - A large picture no longer stops the app for a moment when it is picked or saved
+- Profile, Third-party licenses, names CameraX and ZXing on Android, the two libraries that read barcodes
 
 ## [0.31.1] - 2026-12-27
 

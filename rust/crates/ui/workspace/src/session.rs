@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.830927
-+ Revised: 	2026/12/25 14:19:39.576612
++ Revised: 	2026/12/28 06:59:50.459918
 */
 
 //! The signed-in reader's session, for as long as its screens are open: checked while the first screen already loads,
@@ -158,10 +158,10 @@ fn notice(error: &ApiError, open: Option<&Screen>) -> Option<&'static str> {
             (open != Some(&Screen::Library)).then_some("Cannot reach server")
         }
         ApiError::Refused { status: 429, .. } => {
-            Some("Too many attempts — please wait a moment and try again")
+            Some("Too many attempts. Please wait a moment and try again")
         }
         ApiError::Refused { status: 403, .. } => {
-            Some("Access blocked — contact support if this persists")
+            Some("Access blocked. Contact support if this persists")
         }
         _ => None,
     }

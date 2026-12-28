@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/24 12:40:01.902083
-Revised: 2026/12/14 18:31:59.662737
+Revised: 2026/12/28 06:59:51.419005
 
 Custom lists: "My Lists" overview (create/rename/delete) and a single
 list's browse screen (remove item, reorder via up/down). Independent of
@@ -205,7 +205,7 @@ def lists_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0915
         def do_delete(e):
             words = Confirmation(
                 _("Delete list?"),
-                _('This removes "{name}" — the titles in it stay in your library.').format(name=lst["name"]),
+                _('This removes "{name}". The titles in it stay in your library.').format(name=lst["name"]),
                 _("Delete"),
             )
             open_confirm_dialog(page, words, lambda: saving.run(lambda: api.delete_list(lst["id"]), load))

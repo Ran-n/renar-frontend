@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.487221
-+ Revised: 	2026/12/25 02:50:47.487221
++ Revised: 	2026/12/28 06:59:49.824227
 */
 
 //! Upcoming's questions to the server: what is to come, and what came out before it.
@@ -23,7 +23,8 @@ const MOST: usize = 500;
 
 impl Upcoming {
     pub(crate) async fn load_items(mut self, filter: UpcomingFilter, load: u64) {
-        let answer = consume_context::<Api>().upcoming(filter).await;
+        let lang = consume_context::<Words>().lang();
+        let answer = consume_context::<Api>().upcoming(filter, lang).await;
         let over = answer.as_ref().is_err_and(is_over);
         if over || *self.load.peek() != load {
             return;
@@ -61,8 +62,9 @@ impl Upcoming {
         }
         let list = *self.list.peek();
         self.fetching.set(true);
+        let lang = consume_context::<Words>().lang();
         let answer = consume_context::<Api>()
-            .already_out(filter, None, WINDOW)
+            .already_out(filter, lang, (None, WINDOW))
             .await;
         let over = answer.as_ref().is_err_and(is_over);
         if over || *self.list.peek() != list {
@@ -106,10 +108,11 @@ impl Upcoming {
         self.fetching.set(true);
         let (list, filter) = (*self.list.peek(), *self.filter.peek());
         self.run(async move {
-            let api = consume_context::<Api>();
+            let (api, lang) = (consume_context::<Api>(), consume_context::<Words>().lang());
             let mut pages = self.pages.peek().clone();
             let ask = async |before: Option<String>| {
-                api.already_out(filter, before.as_deref(), PAGE).await
+                api.already_out(filter, lang, (before.as_deref(), PAGE))
+                    .await
             };
             let answer = pages.older(ask).await;
             let over = answer.as_ref().is_err_and(is_over);

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:32.216015
-Revised: 2026/12/14 00:12:39.017595
+Revised: 2026/12/28 06:59:51.293165
 
 Chunked list rendering: rows (and their posters) load on demand.
 
@@ -255,7 +255,7 @@ def _default_end_tile(page: ft.Page, *, grid: bool = False) -> ft.Control:
     """
     _ = tr(page)
     return ft.Container(
-        ft.Text(_("— End of the list —"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+        ft.Text(_("End of the list"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
         alignment=ft.Alignment.TOP_CENTER if grid else ft.Alignment.CENTER,
         padding=ft.Padding.symmetric(vertical=16),
     )
@@ -375,7 +375,7 @@ def _retry_tile(page: ft.Page, on_retry) -> ft.Control:
     _ = tr(page)
     return ft.Container(
         ft.TextButton(
-            _("Couldn't load more — tap to retry"),
+            _("Couldn't load more. Tap to retry"),
             icon=ft.Icons.REFRESH,
             on_click=lambda e: on_retry(),
         ),

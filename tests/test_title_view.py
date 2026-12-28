@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 15:10:31.365310
-Revised: 2026/12/20 17:57:09.627350
+Revised: 2026/12/28 06:59:52.839913
 
 Unit tests for views/title/title_view.py — covers view construction (route,
 appbar, fav_button visibility), load() API wiring for both tracked and untracked
@@ -3375,7 +3375,7 @@ class TestSeasonRating:
         api.set_episode.return_value = _SUMMARY | {"season_completed": True}
         self._check_button(view, ft.Icons.RADIO_BUTTON_UNCHECKED).on_click(None)
         assert _rate_holder(view).visible is True
-        notify.assert_any_call("Season finished — you can rate it now")
+        notify.assert_any_call("Season finished. You can rate it now")
 
     def test_watching_without_finishing_changes_nothing(self):
         view, _page, api, notify = _build_show({"completed_seasons": [], "season_ratings": []})

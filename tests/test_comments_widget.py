@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 20:30:00.000000
-Revised: 2026/12/23 18:53:47.224790
+Revised: 2026/12/28 06:59:52.457289
 
 Unit tests for the own-comment "more" menu in views/title/comments_widget.py
 — covers the rework from a single-item PopupMenuButton into a direct delete
@@ -354,7 +354,7 @@ class TestBlockAuthor:
         api.block_user.assert_called_once_with(7)
         assert api.comments.call_count == 2
         assert social.snackbar_texts(page) == ["bob blocked"]
-        assert "No comments yet — be the first!" in _all_text_values(section)
+        assert "No comments yet. Be the first!" in _all_text_values(section)
 
     def test_cancel_blocks_nobody_and_reloads_nothing(self):
         section, api, page = build_with_dialogs(make_comment(mine=False, user_id=7))

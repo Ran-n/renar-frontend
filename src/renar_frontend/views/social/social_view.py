@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.091201
-Revised: 2026/12/14 19:31:47.799805
+Revised: 2026/12/28 06:59:51.795980
 
 Social view: activity feed of followed users, user search, following list.
 """
@@ -142,7 +142,7 @@ def social_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR091
             feed_tile,
             load_more=feed_pages(entries).load_more,
             empty_state=ft.Container(
-                content=ft.Text(_("Your feed is empty — follow people in Find!"), color=ft.Colors.ON_SURFACE_VARIANT),
+                content=ft.Text(_("Your feed is empty. Follow people in Find!"), color=ft.Colors.ON_SURFACE_VARIANT),
                 padding=30,
                 alignment=ft.Alignment.CENTER,
             ),

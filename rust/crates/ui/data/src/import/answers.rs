@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.977719
-+ Revised: 	2026/12/25 10:20:09.379360
++ Revised: 	2026/12/28 06:59:46.690830
 */
 
 //! What the server's answers mean.
@@ -16,9 +16,16 @@ pub fn is_wrapping_up(status: &ImportStatus) -> bool {
     !status.finished && ["Done", "Failed"].contains(&status.stage.as_str())
 }
 
+/// What the server says when a file has too much in it, which is refused with the same number as one too large.
+const TOO_MANY: [&str; 2] = [
+    "This file has too many titles to import: 100,000 is the most.",
+    "This file has too many comments to import: 20,000 is the most.",
+];
+
 /// What the reader is told when the server doesn't take the file. A proxy's refusals come without words of their own.
 pub fn refusal(error: &ApiError, lang: Lang) -> String {
     match error {
+        ApiError::Refused { detail, .. } if TOO_MANY.contains(&detail.as_str()) => error.text(lang),
         ApiError::Refused { status: 413, .. } => {
             lang.tr("That file is too large to import.").to_owned()
         }
@@ -38,7 +45,7 @@ mod tests {
     use renar_model_i18n::Lang;
     use renar_platform_api::ApiError;
 
-    use super::{is_wrapping_up, refusal};
+    use super::{TOO_MANY, is_wrapping_up, refusal};
 
     /// An import the server hasn't called finished.
     fn at(stage: &str) -> ImportStatus {
@@ -63,6 +70,22 @@ mod tests {
         };
         assert!(!is_wrapping_up(&finished));
         assert!(!is_wrapping_up(&at("Importing library")));
+    }
+
+    #[test]
+    fn a_file_with_too_much_in_it_is_refused_in_the_server_s_words() {
+        for detail in TOO_MANY {
+            let error = ApiError::Refused {
+                status: 413,
+                detail: detail.into(),
+            };
+            assert_eq!(refusal(&error, Lang::English), detail);
+            for lang in Lang::ALL.into_iter().filter(|lang| *lang != Lang::English) {
+                let said = refusal(&error, lang);
+                assert_eq!(said, lang.tr(detail));
+                assert_ne!(said, detail, "{lang:?}");
+            }
+        }
     }
 
     #[test]

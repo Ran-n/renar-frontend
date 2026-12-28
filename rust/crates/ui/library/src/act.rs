@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.606249
-+ Revised: 	2026/12/28 05:51:19.888799
++ Revised: 	2026/12/28 06:59:47.060868
 */
 
 //! What the reader does to a title from the shelf, and what other screens did to one.
@@ -9,11 +9,11 @@
 use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange, Status};
 use renar_platform_api::{Api, ApiError};
+use renar_ui_home::next_episode::{is_caught_up, mark_next};
 use renar_ui_lists::is_over;
 use renar_ui_shared::{Change, Toasts, Words, remove_from_library, write_entry};
 
 use crate::Library;
-use crate::next::{is_caught_up, mark_next_episode};
 use crate::rows::{Put, Row, put};
 
 /// How to take back a change that was shown before the server had it.
@@ -140,7 +140,7 @@ impl Library {
         let row = row.clone();
         self.go(async move {
             let (id, api) = (row.id, consume_context::<Api>());
-            let marking = async move { mark_next_episode(&api, &row).await };
+            let marking = async move { mark_next(&api, &row).await };
             let answer = write_entry(id, marking, |marked| Some(marked)).await;
             self.marking.write().retain(|other| *other != id);
             match answer {

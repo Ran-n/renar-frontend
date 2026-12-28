@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.671147
-+ Revised: 	2026/12/26 00:30:49.241872
++ Revised: 	2026/12/28 06:59:46.065886
 */
 
 //! What the reader's watching adds up to, and what comes next.
@@ -85,11 +85,16 @@ impl Api {
     }
 
     /// Everything in the library still to come, the soonest first.
-    pub async fn upcoming(&self, filter: UpcomingFilter) -> Result<Vec<UpcomingItem>, ApiError> {
+    pub async fn upcoming(
+        &self,
+        filter: UpcomingFilter,
+        lang: Lang,
+    ) -> Result<Vec<UpcomingItem>, ApiError> {
         let mut all = Vec::new();
         loop {
             let call = self
                 .get("/upcoming")
+                .with("lang", lang.server_code())
                 .maybe("status_filter", filter.status.map(Status::wire))
                 .maybe("media_type", filter.kind.map(Kind::wire));
             let page: Vec<_> = call.page(UPCOMING, all.len()).answer().await?;
@@ -101,15 +106,16 @@ impl Api {
         }
     }
 
-    /// What came out before `before` (today when it is `None`), the newest first.
+    /// The last `size` releases before the day `before` (today when it is `None`), the newest first.
     pub async fn already_out(
         &self,
         filter: UpcomingFilter,
-        before: Option<&str>,
-        size: usize,
+        lang: Lang,
+        (before, size): (Option<&str>, usize),
     ) -> Result<Vec<UpcomingItem>, ApiError> {
         self.get("/upcoming/history")
             .with("limit", size)
+            .with("lang", lang.server_code())
             .maybe("status_filter", filter.status.map(Status::wire))
             .maybe("media_type", filter.kind.map(Kind::wire))
             .maybe("before", before)

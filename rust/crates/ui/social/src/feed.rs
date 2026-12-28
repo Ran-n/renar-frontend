@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.044169
-+ Revised: 	2026/12/25 02:50:35.044169
++ Revised: 	2026/12/28 06:59:48.262124
 */
 
 //! What the people the reader follows did last.
@@ -24,7 +24,7 @@ pub fn FeedList() -> Element {
     let list = use_context::<Social>().feed;
     let rows = list.rows.read().clone().unwrap_or_default();
     let empty = rsx! {
-        p { class: "stats-nothing", {words.tr("Your feed is empty — follow people in Find!")} }
+        p { class: "stats-nothing", {words.tr("Your feed is empty. Follow people in Find!")} }
     };
     rsx! {
         Scroll { list,

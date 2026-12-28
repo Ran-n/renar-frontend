@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/01 20:05:00.000000
-Revised: 2026/12/14 01:30:32.543490
+Revised: 2026/12/28 06:59:51.606792
 
 Build a custom theme: one seed color (fed to Flet/Material's own scheme
 derivation, same as Nord/Dracula/etc. — see branding.themes.
@@ -561,7 +561,7 @@ def custom_theme_builder_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa
                         spacing=6,
                     ),
                     ft.Text(
-                        _("Sets the whole look — every other color in the app is derived from this one."),
+                        _("Sets the whole look: every other color in the app is derived from this one."),
                         size=11,
                         color=ft.Colors.ON_SURFACE_VARIANT,
                     ),

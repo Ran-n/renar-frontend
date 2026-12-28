@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.769255
-+ Revised: 	2026/12/25 02:50:47.769255
++ Revised: 	2026/12/28 06:59:50.141954
 */
 
 //! The date of a watch, with the pencil that changes it.
@@ -19,7 +19,7 @@ use crate::{Moment, change, complain, moment_text};
 /// Nothing was watched before there were films; the server refuses it too.
 const FIRST_DAY: Date = date(1900, 1, 1);
 /// What a date that couldn't be saved says.
-pub const NOT_CHANGED: &str = "Could not change the date — please try again.";
+pub const NOT_CHANGED: &str = "Could not change the date. Please try again.";
 
 /// When `watch` of the entry `entry` happened, under its check. `None` is a finished film nobody dated.
 #[component]

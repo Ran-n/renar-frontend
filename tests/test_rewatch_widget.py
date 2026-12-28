@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/18 18:06:30.242926
-Revised: 2026/12/01 10:32:42.102233
+Revised: 2026/12/28 06:59:52.651077
 
 Tests for the pure helpers in views/title/rewatch_widget.py: the tally-mark
 icon's outline/filled color switch. Also covers
@@ -236,7 +236,7 @@ class TestRedating:
         page, dialog, api, on_changed = _open(events=[self.EVENT])
         api.set_watch_event_date.side_effect = ApiError(422, "a rewatch can't be before its first watch")
         self._pick(page, dialog)
-        assert page._dialogs[-1].content.value == "Could not change the date — please try again."
+        assert page._dialogs[-1].content.value == "Could not change the date. Please try again."
         on_changed.assert_not_called()
 
     def test_a_second_save_while_one_is_on_its_way_is_ignored(self):

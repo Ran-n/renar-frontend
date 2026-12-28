@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.616765
-+ Revised: 	2026/12/25 02:50:35.616765
++ Revised: 	2026/12/28 06:59:48.320995
 */
 
 //! Where the lists of people, news and titles are read from.
@@ -9,7 +9,7 @@
 use dioxus::prelude::*;
 use renar_model_api::{Entry, FeedEntry, Notification, PublicUser};
 use renar_platform_api::{Api, ApiError, Page};
-use renar_ui_shared::Account;
+use renar_ui_shared::{Account, Words};
 use renar_ui_stats::Source;
 
 /// What the people the reader follows did last.
@@ -21,7 +21,8 @@ impl Source for Feed {
     const SIZE: usize = 50;
 
     async fn page(self, from: usize) -> Result<Page<FeedEntry>, ApiError> {
-        consume_context::<Api>().feed(from).await
+        let lang = consume_context::<Words>().lang();
+        consume_context::<Api>().feed(lang, from).await
     }
 
     fn id(row: &FeedEntry) -> Option<i64> {
@@ -92,7 +93,9 @@ impl Source for Saved {
 
     async fn page(self, from: usize) -> Result<Page<Entry>, ApiError> {
         let user = self.0.peek().ok_or(ApiError::Malformed)?;
-        consume_context::<Api>().user_library(user, from).await
+        let lang = consume_context::<Words>().lang();
+        let api = consume_context::<Api>();
+        api.user_library(user, lang, from).await
     }
 
     fn id(row: &Entry) -> Option<i64> {

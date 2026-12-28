@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.533416
-Revised: 2026/12/23 18:53:43.417939
+Revised: 2026/12/28 06:59:50.916095
 
 Renar frontend — Flet app (desktop, web and mobile).
 """
@@ -432,9 +432,9 @@ async def _drop_refused_session(page: ft.Page, storage: fss.SecureStorage, err: 
         # valid, so don't clear it; the user just needs to wait it out.
         _log.info("could not restore saved session — %s: %s", err.status_code, err.detail)
         make_notifier(page)(
-            tr(page)("Too many attempts — please wait a moment and try again")
+            tr(page)("Too many attempts. Please wait a moment and try again")
             if err.status_code == 429
-            else tr(page)("Access blocked — contact support if this persists"),
+            else tr(page)("Access blocked. Contact support if this persists"),
             error=True,
         )
     else:

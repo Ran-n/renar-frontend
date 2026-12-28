@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.216656
-+ Revised: 	2026/12/25 15:42:57.496022
++ Revised: 	2026/12/28 06:59:49.321168
 */
 
 //! The colour everything comes from, and whether the theme is dark or light.
@@ -26,7 +26,7 @@ pub fn Base(draft: Draft, colours: Vec<String>) -> Element {
     rsx! {
         section { class: "themes-part",
             h3 { Icon { symbol: Symbol::PaletteOutline, size: 16 } {words.tr("Base color")} }
-            p { class: "dim", {words.tr("Sets the whole look — every other color in the app is derived from this one.")} }
+            p { class: "dim", {words.tr("Sets the whole look: every other color in the app is derived from this one.")} }
             div { class: "themes-modes",
                 ModeButton { draft, mode: Mode::Dark }
                 ModeButton { draft, mode: Mode::Light }

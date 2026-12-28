@@ -2,6 +2,42 @@
 
 /// A technical detail, and the text shown for it.
 pub static ALIASES: &[(&str, &str)] = &[
+    (
+        "Email already confirmed — use the profile email-change flow instead",
+        "Your email is already confirmed. Change it from your profile",
+    ),
+    (
+        "Session expired — reload the register page",
+        "Session expired. Reload the register page",
+    ),
+    (
+        "That title was just linked by another request — refresh and try again",
+        "That title was just linked by another request. Refresh and try again",
+    ),
+    (
+        "You already reviewed this title — edit your existing review instead",
+        "You already reviewed this title. Edit your existing review instead",
+    ),
+    (
+        "Human verification failed — please try again",
+        "We couldn't verify that you're human. Please try again",
+    ),
+    (
+        "Code has expired — request a new one",
+        "That code has expired. Request a new one",
+    ),
+    (
+        "Too many attempts — request a new code",
+        "Too many attempts. Request a new code",
+    ),
+    (
+        "This account has been banned.",
+        "This account has been banned",
+    ),
+    (
+        "Import was interrupted by a server restart. Please re-run it.",
+        "The server restarted during the import. Please start it again.",
+    ),
     ("Not Found", "Not found"),
     (
         "Too many requests",

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.847700
-+ Revised: 	2026/12/25 14:19:36.442997
++ Revised: 	2026/12/28 06:59:47.701933
 */
 
 //! The reader's own profile: who they are, their numbers, and every setting. The other settings' screens (themes, about,
@@ -25,7 +25,6 @@ mod sections;
 mod switches;
 mod theme_picker;
 mod tiles;
-mod wording;
 
 pub use account::{refresh, save};
 pub use edit::EditProfileScreen;
@@ -39,7 +38,6 @@ pub use retry::Retry;
 pub use screen::ProfileScreen;
 pub use switches::own_rating;
 pub use tiles::{Lead, Section, SwitchRow, Tile};
-pub use wording::watch_time;
 
 /// What these screens look like.
 pub const STYLES: &str = include_str!("styles.css");

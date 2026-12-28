@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/19 00:00:00.000000
-Revised: 2026/12/13 22:25:39.436197
+Revised: 2026/12/28 06:59:51.104072
 
 Cloudflare Turnstile widget for register_view(). Styled as one more outlined
 field (same border/radius as the TextFields around it) wrapping a WebView
@@ -218,7 +218,7 @@ class TurnstileField:
         self.token = token
         self.resolved = True
         if self._slot.controls and isinstance(self._slot.controls[0], WebView):
-            self._status_text.value = _("Verified — you're human")
+            self._status_text.value = _("Verified: you're human")
         else:
             # Desktop: the widget lived in a separate browser tab we no
             # longer control (closed or not) — show our own success state,

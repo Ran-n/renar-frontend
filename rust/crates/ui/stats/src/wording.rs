@@ -1,10 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.383058
-+ Revised: 	2026/12/25 02:50:43.383058
++ Revised: 	2026/12/28 06:59:48.699672
 */
 
-//! How a time, a place in the ranking and an episode are said.
+//! How a time and a place in the ranking are said.
 
 use renar_model_i18n::{Lang, fill};
 
@@ -55,21 +55,11 @@ pub fn standing(rank: i32, total: i32, lang: Lang) -> Option<String> {
     Some(fill(lang.tr(text), &[("pct", &share)]))
 }
 
-/// "1 episode", "12 episodes".
-pub fn episodes(count: i32, lang: Lang) -> String {
-    let text = if count == 1 {
-        "1 episode"
-    } else {
-        "{n} episodes"
-    };
-    fill(lang.tr(text), &[("n", &count.to_string())])
-}
-
 #[cfg(test)]
 mod tests {
     use renar_model_i18n::Lang;
 
-    use super::{episodes, shown_rank, standing, watch_time};
+    use super::{shown_rank, standing, watch_time};
 
     #[test]
     fn a_long_time_keeps_its_three_largest_parts() {
@@ -95,11 +85,5 @@ mod tests {
         assert_eq!(said(51, 100).as_deref(), Some("bottom 50.0%"));
         assert_eq!(said(101, 100).as_deref(), Some("bottom 1.0%"));
         assert_eq!(said(1, 1), None);
-    }
-
-    #[test]
-    fn one_episode_is_said_in_the_singular() {
-        assert_eq!(episodes(1, Lang::English), "1 episode");
-        assert_eq!(episodes(2, Lang::English), "2 episodes");
     }
 }

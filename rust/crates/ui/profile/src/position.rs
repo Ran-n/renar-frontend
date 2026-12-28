@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:33.221735
-+ Revised: 	2026/12/28 05:51:20.965627
++ Revised: 	2026/12/28 06:59:47.828142
 */
 
 //! Choosing which part of a picture shows, by dragging it inside its frame. The page moves it by itself; the app only
@@ -39,7 +39,7 @@ impl Behind {
         match self {
             Self::Circle => words.tr("Drag to choose what part is visible"),
             Self::Avatar => words
-                .tr("Your profile photo sits in the circle — drag to choose what shows behind it"),
+                .tr("Your profile photo sits in the circle. Drag to choose what shows behind it"),
         }
     }
 }

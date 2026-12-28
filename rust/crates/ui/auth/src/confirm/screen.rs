@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.117154
-+ Revised: 	2026/12/28 05:51:17.515971
++ Revised: 	2026/12/28 06:59:46.437084
 */
 
 //! The confirmation screen as it is drawn.
@@ -65,12 +65,12 @@ fn reason(who: &Confirming, words: Words) -> String {
         .map_or_else(|| GRACE_DAYS.to_owned(), |days| days.to_string());
     let days = [("days", days.as_str()), ("cleanup_days", CLEANUP_DAYS)];
     match (who.why, &who.pending) {
-        (Why::SignedUp, _) => fill(words.tr("Your account has been created and you can already log in — but you have {days} days to confirm your email. After that you won't be able to log in until you confirm, and an unconfirmed account is deleted after {cleanup_days} days."), &days),
+        (Why::SignedUp, _) => fill(words.tr("Your account has been created and you can already log in, but you have {days} days to confirm your email. After that you won't be able to log in until you confirm, and an unconfirmed account is deleted after {cleanup_days} days."), &days),
         (Why::Refused, _) => fill(words.tr("Your account exists, but the {days}-day grace period to confirm your email has passed, so you can't log in until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days."), &days),
         // a confirmed account that changes its address has no deadline
         (Why::Reminded, Some(pending)) if who.days_left.is_none() => fill(words.tr("Your email change to {email} isn't confirmed yet. Until then you keep using your current one."), &[("email", pending)]),
         (Why::Reminded, _) => fill(words.tr("You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days."), &days),
-        (Why::Offered, _) => words.tr("Your email isn't required to be confirmed — you can verify it here anytime, but there's no obligation to.").to_owned(),
+        (Why::Offered, _) => words.tr("Your email doesn't have to be confirmed. You can verify it here anytime, but there's no obligation to.").to_owned(),
     }
 }
 

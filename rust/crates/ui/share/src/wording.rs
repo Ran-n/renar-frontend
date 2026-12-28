@@ -1,40 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:30.641263
-+ Revised: 	2026/12/25 13:52:30.641263
++ Revised: 	2026/12/28 06:59:48.075483
 */
 
-//! What a card says of a series, a season or an episode, in the reader's language, and which grade it carries. The same
-//! words as the title's page, so a card never says something else than the screen it was shared from.
+//! What a card says of a series, a season or an episode, in the reader's language, and which grade it carries. The words
+//! themselves are Home's, which every screen uses, so a card never says something else than the screen it was shared from.
 
 use std::collections::BTreeMap;
 
 use jiff::civil::Date;
-use renar_model_i18n::{Lang, fill};
+use renar_model_i18n::Lang;
 use renar_share::{EpisodeAir, Grade, SeasonAir, SeasonGrades, Source};
-
-/// The catalog's words for a series that will have no new episodes.
-const ENDED: [&str; 2] = ["Ended", "Canceled"];
-/// Each is a text to translate.
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
-/// "05 Jan 2010" for the catalog's "2010-01-05"; a day that can't be read stays as it is.
-#[must_use]
-pub fn day_text(day: &str, lang: Lang) -> String {
-    let Ok(date) = day.parse::<Date>() else {
-        return day.to_owned();
-    };
-    let month = usize::try_from(date.month() - 1).unwrap_or_default();
-    let (number, year) = (format!("{:02}", date.day()), date.year().to_string());
-    let values = [
-        ("day", number.as_str()),
-        ("month", lang.tr(MONTHS[month])),
-        ("year", year.as_str()),
-    ];
-    fill(lang.tr("{day} {month} {year}"), &values)
-}
+use renar_ui_home::wording::airing::{self, Airs};
+use renar_ui_home::wording::facts::ShowFacts;
 
 /// Whether a series goes on, in words ("Airing", "Ended (2019)"), and whether it has ended. `None` for a film and
 /// for a series the catalog says nothing of. A word of the catalog's that isn't known is shown as it is.
@@ -44,39 +23,13 @@ pub fn show_status(
     last_year: Option<i32>,
     lang: Lang,
 ) -> Option<(String, bool)> {
-    let state = state.filter(|state| !state.is_empty())?;
-    let ended = ENDED.contains(&state);
-    let text = match state {
-        "Returning Series" => lang.tr("Airing"),
-        "Ended" => lang.tr("Ended"),
-        "Canceled" => lang.tr("Canceled"),
-        "In Production" | "Planned" | "Pilot" => lang.tr("In production"),
-        other => lang.tr(other),
+    let facts = ShowFacts {
+        status: state,
+        last_year,
+        ..ShowFacts::default()
     };
-    let year = last_year.filter(|&year| ended && year != 0);
-    let text = year.map_or_else(|| text.to_owned(), |year| format!("{text} ({year})"));
-    Some((text, ended))
-}
-
-/// "8 episodes".
-#[must_use]
-pub fn episodes_text(count: i32, lang: Lang) -> String {
-    if count == 1 {
-        lang.tr("1 episode").to_owned()
-    } else {
-        fill(lang.tr("{n} episodes"), &[("n", &count.to_string())])
-    }
-}
-
-fn seasons_text(count: i32, lang: Lang) -> String {
-    if count == 1 {
-        lang.tr("1 season").to_owned()
-    } else {
-        fill(
-            lang.tr("{seasons} seasons"),
-            &[("seasons", &count.to_string())],
-        )
-    }
+    let fact = facts.status_fact(lang)?;
+    Some((fact.text, fact.ended))
 }
 
 /// The facts under a title's name: "3 seasons · 24 episodes", then its status. The second answer is whether the series
@@ -87,15 +40,12 @@ pub fn show_facts(
     status: Option<(String, bool)>,
     lang: Lang,
 ) -> (Vec<String>, Option<bool>) {
-    let mut facts = Vec::new();
-    if let Some(seasons) = counts.0.filter(|&seasons| seasons != 0) {
-        let mut parts = vec![seasons_text(seasons, lang)];
-        // the catalog now and then knows the seasons before the episodes
-        if let Some(episodes) = counts.1.filter(|&episodes| episodes != 0) {
-            parts.push(episodes_text(episodes, lang));
-        }
-        facts.push(parts.join(" · "));
-    }
+    let known = ShowFacts {
+        seasons: counts.0,
+        episodes: counts.1,
+        ..ShowFacts::default()
+    };
+    let mut facts: Vec<_> = known.counts(lang).into_iter().collect();
     let ended = status.as_ref().map(|(_, ended)| *ended);
     facts.extend(status.map(|(text, _)| text));
     (facts, ended)
@@ -110,35 +60,24 @@ pub fn season_run<'a>(
     today: Date,
     lang: Lang,
 ) -> Option<(String, String, SeasonAir)> {
-    let known = days.into_iter().flatten().filter(|day| !day.is_empty());
-    let mut days: Vec<&str> = known.collect();
-    days.sort_unstable();
-    let (first, last) = (*days.first()?, *days.last()?);
-    let range = if first == last {
-        day_text(first, lang)
-    } else {
-        format!("{} – {}", day_text(first, lang), day_text(last, lang))
+    let (range, airs) = airing::season_run(days.into_iter().flatten(), today, lang)?;
+    let air = match airs {
+        Airs::Unaired => SeasonAir::Unaired,
+        Airs::Airing => SeasonAir::Airing,
+        Airs::Aired => SeasonAir::Aired,
     };
-    let today = today.to_string();
-    let (text, air) = if first > today.as_str() {
-        (lang.tr("Unaired"), SeasonAir::Unaired)
-    } else if last <= today.as_str() {
-        (lang.tr("Aired"), SeasonAir::Aired)
-    } else {
-        (lang.tr("Airing"), SeasonAir::Airing)
-    };
-    Some((range, text.to_owned(), air))
+    Some((range, lang.tr(airs.label()).to_owned(), air))
 }
 
 /// Whether an episode is out, in words and as the card colours it. `None` without a day to judge by.
 #[must_use]
 pub fn episode_air(day: Option<&str>, today: Date, lang: Lang) -> Option<(String, EpisodeAir)> {
-    let day = day.filter(|day| !day.is_empty())?;
-    Some(if day <= today.to_string().as_str() {
-        (lang.tr("Aired").to_owned(), EpisodeAir::Aired)
-    } else {
-        (lang.tr("Unaired").to_owned(), EpisodeAir::Unaired)
-    })
+    let airs = Airs::of_episode(day, today)?;
+    let air = match airs {
+        Airs::Aired => EpisodeAir::Aired,
+        Airs::Unaired | Airs::Airing => EpisodeAir::Unaired,
+    };
+    Some((lang.tr(airs.label()).to_owned(), air))
 }
 
 /// The grade of a title's card: the average of Renar's readers, or else the catalog's. A zero is no grade.
@@ -205,8 +144,7 @@ mod tests {
     use renar_share::{EpisodeAir, Grade, SeasonAir, Source};
 
     use super::{
-        day_text, episode_air, episode_grade, grades_grid, season_run, show_facts, show_status,
-        title_grade,
+        episode_air, episode_grade, grades_grid, season_run, show_facts, show_status, title_grade,
     };
 
     const EN: Lang = Lang::English;
@@ -275,12 +213,6 @@ mod tests {
         let unaired = Some(("Unaired".to_owned(), EpisodeAir::Unaired));
         assert_eq!(episode_air(Some("2010-01-06"), today, EN), unaired);
         assert_eq!(episode_air(None, today, EN), None);
-    }
-
-    #[test]
-    fn a_day_that_can_t_be_read_stays_as_it_is() {
-        assert_eq!(day_text("2010-01-05", EN), "05 Jan 2010");
-        assert_eq!(day_text("soon", EN), "soon");
     }
 
     #[test]

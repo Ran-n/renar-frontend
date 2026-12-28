@@ -1,38 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132942
-+ Revised: 	2026/12/28 05:36:14.883945
++ Revised: 	2026/12/28 06:59:47.321969
 */
 
 //! What the menu of a title may do: the statuses it can go to, and what asks before it is done.
 
 use renar_model_api::{Entry, Kind, Status};
-
-/// The catalog's words for a series that gets no more episodes.
-const OVER: [&str; 2] = ["Ended", "Canceled"];
-
-/// Whether a series gets no more episodes, as far as the catalog knows.
-pub fn is_over(entry: &Entry) -> bool {
-    let status = entry.show_status.as_deref();
-    status.is_some_and(|status| OVER.contains(&status))
-}
-
-/// Whether more episodes are to come. Such a series is never finished.
-fn goes_on(entry: &Entry) -> bool {
-    let known = entry.show_status.as_deref().is_some_and(|s| !s.is_empty());
-    entry.media_type == Kind::TvShow && known && !is_over(entry)
-}
+use renar_ui_home::wording::media;
 
 /// The statuses the menu offers. Nothing leaves a finished or a dropped title from here.
 pub fn next_statuses(entry: &Entry) -> Vec<Status> {
-    let next: &[Status] = match entry.status {
-        Status::WantToWatch => &[Status::Watching, Status::Dropped],
-        Status::Watching => &[Status::Paused, Status::Completed, Status::Dropped],
-        Status::Paused => &[Status::Completed, Status::Dropped],
-        Status::Completed | Status::Dropped | Status::Unknown => &[],
-    };
-    let offered = |status: &Status| *status != Status::Completed || !goes_on(entry);
-    next.iter().copied().filter(offered).collect()
+    let next = media::next_statuses(entry.status);
+    media::allowed(entry.media_type, entry.show_status.as_deref(), next)
 }
 
 /// Whether the menu offers to mark the next episode.

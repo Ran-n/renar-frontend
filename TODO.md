@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/28 05:34:26.855075
++ Revised: 	2026/12/28 06:59:45.374016
 -->
 
 # TODO
@@ -277,8 +277,8 @@ notes.
 
 **Why:** scanning, typing the ISBN and picking the edition are in the app on Android, and typing it on Windows. The
 camera has only read a barcode on the emulator's wall, never a printed book. The app's list of third-party licences
-leaves out the two libraries the camera brings, CameraX and ZXing, because `rust/scripts/licenses.py` only reads Rust
-packages.
+names CameraX and ZXing on Android, but not the smaller libraries that Gradle brings along for them (`camera-core` and
+other AndroidX parts, Kotlin's and Guava's).
 **Goal:** a printed book opens with its own edition, and the list names every library in the app.
 
 ### Behaviour
@@ -288,19 +288,20 @@ packages.
 - Scanning several books in a row.
 
 ### Implementation
-1. `rust/scripts/licenses.py`: for Android, also what `LIBRARIES` in `rust/packaging/android/activity.py` names and what
-   those bring, each with its licence's text.
+1. `rust/scripts/licenses.py`: for Android, also what the libraries of `LIBRARIES` bring, as Gradle resolves them
+   (`gradlew app:dependencies`), each with its licence's text. `GRADLE` there says who holds each group.
 2. On a real phone: scan a book, use the light, close the camera, and refuse the camera once.
 
 ### Tests
-- `rust/packaging/tests/`: every library of `LIBRARIES` is in the Android list, and in no other system's.
+- `rust/packaging/tests/test_packaging_licenses.py`: what Gradle resolves is in the Android list, and in no other
+  system's. It checks only the ones of `LIBRARIES` so far.
 
 ### Docs
 - `docs/user-guide.md` only if the phone behaves differently.
 
 ### Done when
 - [ ] A printed book opened with the right edition and page count, the light worked, and the camera went off after it.
-- [ ] Profile, Third-party licenses, names CameraX and ZXing on Android.
+- [ ] Profile, Third-party licenses, names on Android every library in the app, also those CameraX brings.
 
 ## 68. Authenticator code at login, and anyone can turn one on
 

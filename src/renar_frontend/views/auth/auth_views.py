@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:29.955760
-Revised: 2026/12/23 13:04:38.016325
+Revised: 2026/12/28 06:59:50.977949
 
 Login and registration views.
 """
@@ -304,9 +304,9 @@ def _ignore_while_busy(handler, busy_overlay: ft.Control):
 def _login_refusal(err: ApiError, _) -> str:
     """The line under the login form for a refused sign-in."""
     if err.status_code == 429:
-        return _("Too many attempts — please wait a moment and try again")
+        return _("Too many attempts. Please wait a moment and try again")
     if err.status_code == 403:
-        return _("Access blocked — contact support if this persists")
+        return _("Access blocked. Contact support if this persists")
     return api_error_message(err, _)
 
 
@@ -374,11 +374,11 @@ def login_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             else:
                 set_field_error(page, error_text, _login_refusal(err, _))
         except Exception as err:
-            unreachable = _("Cannot reach server — is the backend running?")
+            unreachable = _("Cannot reach server. Is the backend running?")
             if server_field.visible:
                 # debug mode already revealed (secret tap) — the user can see
                 # and edit the server address, so the url is fair to show
-                unreachable = _("Cannot reach {url} — check the server address").format(url=api.base_url)
+                unreachable = _("Cannot reach {url}. Check the server address").format(url=api.base_url)
             set_field_error(page, error_text, api_error_message(err, _, unreachable))
         else:
             await _finish_sign_in(page, api, error_text)
@@ -561,7 +561,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
             set_field_error(page, error_text, _("Fill in all fields"))
             return
         if not turnstile.resolved:
-            set_field_error(page, error_text, _("Verification not complete — try again"))
+            set_field_error(page, error_text, _("Verification not complete. Try again"))
             return
         if not consent.accepted:
             set_field_error(page, error_text, _("Tick the box to accept the Terms and confirm your age"))
@@ -598,7 +598,7 @@ def register_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0
                 await asyncio.to_thread(api.login, username.value.strip(), password.value)
                 await complete_login(page, api)
         except Exception as err:
-            unreachable = _("Cannot reach server — is the backend running?")
+            unreachable = _("Cannot reach server. Is the backend running?")
             set_field_error(page, error_text, api_error_message(err, _, unreachable))
             await turnstile.renew()
         finally:

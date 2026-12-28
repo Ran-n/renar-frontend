@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.093478
-+ Revised: 	2026/12/25 15:42:57.437949
++ Revised: 	2026/12/28 06:59:49.261210
 */
 
 //! A colour for each countdown.
@@ -61,7 +61,7 @@ pub fn Pills(user: User, colours: Vec<String>, picks: Picks) -> Element {
     let tiers = TIERS.into_iter().zip(names(words)).zip(current.clone());
     rsx! {
         p { class: "dim",
-            {words.tr("Choose a color for each countdown tier on Upcoming — today/tomorrow, this week, later, and past.")}
+            {words.tr("Choose a color for each countdown tier on Upcoming: today/tomorrow, this week, later, and past.")}
         }
         Part { label: "Countdown pill",
             Examples { colours: current.to_vec() }

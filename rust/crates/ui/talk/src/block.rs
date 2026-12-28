@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.592108
-+ Revised: 	2026/12/25 02:50:43.592108
++ Revised: 	2026/12/28 06:59:48.825092
 */
 
 //! Blocking a reader. It is asked first: it ends the follows both ways, and undoing it doesn't bring them back.
@@ -9,15 +9,14 @@
 use dioxus::prelude::*;
 use renar_model_i18n::fill;
 use renar_platform_api::Api;
-use renar_ui_shared::{Dialog, Toasts, use_words};
+use renar_ui_shared::{Dialog, Toasts, outlive, use_words};
 
 use crate::failure::complain_of_post;
-use crate::home::see_through;
 
 /// Blocks `user` and says `done`. Whether it did.
 async fn block(user: i64, done: String) -> bool {
     let api = consume_context::<Api>();
-    match see_through(async move { api.block(user).await }).await {
+    match outlive(async move { api.block(user).await }).await {
         Some(Ok(())) => {
             consume_context::<Toasts>().say(done);
             true

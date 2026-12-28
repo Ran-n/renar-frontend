@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.605464
-+ Revised: 	2026/12/25 02:50:47.605464
++ Revised: 	2026/12/28 06:59:49.950294
 */
 
 //! What Upcoming shows and how it gets it. It lives as long as the screen, which stays built until the reader signs out.
@@ -12,14 +12,15 @@ use futures_util::future::join;
 use jiff::ZonedDateTime;
 use jiff::civil::Date;
 use renar_model_api::UpcomingItem;
+use renar_model_i18n::Lang;
 use renar_platform_api::{ApiError, UpcomingFilter};
 use renar_platform_settings::Settings;
-use renar_ui_shared::{Account, Change, Nav, Screen, spawn_in, use_changes};
+use renar_ui_shared::{Account, Change, Nav, Screen, Words, spawn_in, use_changes};
 
 use crate::filters::{self, AT_FIRST};
 use crate::history::Pages;
 
-/// What came for a filter, kept to show at once when it is picked again the same day.
+/// What came for a filter, kept to show at once when it is picked again the same day in the same language.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Kept {
     /// The filter it is of.
@@ -29,6 +30,9 @@ pub struct Kept {
     /// The newest of what is out, as the server lists it: the newest first.
     pub window: Option<Vec<UpcomingItem>>,
 }
+
+/// What makes a kept list an old one: every countdown is of a day, and every title in a language.
+type Setting = (Date, Lang);
 
 /// The state of the screen, shared with its parts through the context.
 #[derive(Clone, Copy, PartialEq)]
@@ -56,7 +60,7 @@ pub struct Upcoming {
     /// Counts the loads: an older one that answers late is dropped.
     pub(crate) load: CopyValue<u64>,
     /// What the list on screen is of.
-    pub(crate) shown: CopyValue<Option<(UpcomingFilter, Date)>>,
+    pub(crate) shown: CopyValue<Option<(UpcomingFilter, Setting)>>,
     pub(crate) is_open: Memo<bool>,
     /// Whose filter this is, once it is known.
     reader: CopyValue<Option<i64>>,
@@ -161,12 +165,13 @@ impl Upcoming {
         let load = *self.load.peek() + 1;
         self.load.set(load);
         self.problem.set(None);
-        let (before, today) = (*self.shown.peek(), ZonedDateTime::now().date());
-        if before.is_none_or(|(_, day)| day != today) {
-            self.kept.write().clear(); // every countdown in it is a day off
+        let lang = consume_context::<Words>().lang();
+        let (before, now) = (*self.shown.peek(), (ZonedDateTime::now().date(), lang));
+        if before.is_none_or(|(_, then)| then != now) {
+            self.kept.write().clear();
         }
-        if before != Some((filter, today)) {
-            self.shown.set(Some((filter, today)));
+        if before != Some((filter, now)) {
+            self.shown.set(Some((filter, now)));
             self.start(filter);
         }
         self.run(async move {
@@ -220,5 +225,54 @@ impl Upcoming {
         if self.past.peek().iter().any(is_of) {
             self.past.write().retain(|item| !is_of(item));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dioxus::prelude::*;
+    use renar_model_api::UpcomingItem;
+    use renar_model_i18n::Lang;
+    use renar_platform_settings::Settings;
+    use renar_ui_shared::Words;
+    use renar_ui_shared::testing::{settle, use_app};
+
+    use super::{AT_FIRST, Kept, Upcoming, use_upcoming};
+
+    /// Keeps a list and shows it, as a load that was answered does.
+    fn answer(mut upcoming: Upcoming) {
+        let items = Some(vec![UpcomingItem::default()]);
+        upcoming.items.set(items.clone());
+        upcoming.kept.write().push(Kept {
+            filter: AT_FIRST,
+            items,
+            window: None,
+        });
+    }
+
+    #[test]
+    fn titles_in_another_language_are_not_shown_again() {
+        fn app() -> Element {
+            use_app();
+            use_context_provider(Settings::default);
+            use_upcoming();
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let shows = |dom: &mut VirtualDom| {
+            dom.in_scope(ScopeId::APP, || consume_context::<Upcoming>().retry());
+            settle(dom);
+            dom.in_scope(ScopeId::APP, || {
+                consume_context::<Upcoming>().items.peek().is_some()
+            })
+        };
+        assert!(!shows(&mut dom));
+        dom.in_scope(ScopeId::APP, || answer(consume_context()));
+        assert!(shows(&mut dom), "a refresh that fails keeps it");
+        dom.in_scope(ScopeId::APP, || {
+            consume_context::<Words>().speak(Lang::Galician);
+        });
+        assert!(!shows(&mut dom));
     }
 }

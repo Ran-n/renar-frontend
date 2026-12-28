@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:21.891371
-Revised: 2026/12/28 04:18:27.447019
+Revised: 2026/12/28 06:59:50.724897
 
 Coming in: a wrong password, signing up with the check for people, the tour, the ways to confirm or correct an address,
 and signing out.
@@ -49,7 +49,7 @@ def _sign_up(stage: Stage) -> None:
     reader.type("Username", "door_reader")
     reader.type("Email", "door_reader@example.org")
     reader.type("Password (min 8 chars)", PASSWORD)
-    reader.sees("Verified — you're human")
+    reader.sees("Verified: you're human")
     reader.press_on(reader.here.locator(".consent input"))
     code = backend.code_of(lambda: reader.press("Register"))
     reader.sees_screen("ConfirmEmail")

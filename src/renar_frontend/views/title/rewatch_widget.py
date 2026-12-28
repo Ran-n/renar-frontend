@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/03 00:00:00.000000
-Revised: 2026/12/07 17:22:57.434626
+Revised: 2026/12/28 06:59:52.043310
 
 Rewatch icon button and history dialog — a canvas-drawn tally-mark glyph
 ("bold & chunky" variant: two thick verticals struck through) instead of the
@@ -124,7 +124,7 @@ def open_rewatch_history_dialog(
     def remove(event_id: int):
         dialog.change(
             lambda: api.delete_rewatch_event(item_id, event_id),
-            _("Could not remove that rewatch — please try again."),
+            _("Could not remove that rewatch. Please try again."),
         )
 
     dialog.load_failed = _("Could not load rewatches")

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.758710
-+ Revised: 	2026/12/27 16:14:51.757661
++ Revised: 	2026/12/28 06:59:46.125789
 */
 
 //! Other readers, and badges.
@@ -10,6 +10,7 @@ use jiff::civil::Date;
 use renar_model_api::{
     BadgeShelf, Entry, FeedEntry, MyBadge, MyBadgeShelf, PublicUser, StreakHistory,
 };
+use renar_model_i18n::Lang;
 use reqwest::Method;
 use serde_json::json;
 
@@ -30,15 +31,21 @@ impl Api {
         self.get(&format!("/users/{user}")).answer().await
     }
 
-    /// Some of a reader's library, from `from`.
-    pub async fn user_library(&self, user: i64, from: usize) -> Result<Page<Entry>, ApiError> {
-        self.rows(&format!("/users/{user}/media"), SHELF, from)
+    /// Some of a reader's library, from `from`, its titles named in `lang`.
+    pub async fn user_library(
+        &self,
+        user: i64,
+        lang: Lang,
+        from: usize,
+    ) -> Result<Page<Entry>, ApiError> {
+        self.titled_rows(&format!("/users/{user}/media"), lang, (SHELF, from))
             .await
     }
 
-    /// Some of what the people the reader follows did, from `from`, the newest first.
-    pub async fn feed(&self, from: usize) -> Result<Page<FeedEntry>, ApiError> {
-        self.rows("/feed", FEED, from).await
+    /// Some of what the people the reader follows did, from `from`, the newest first, with the titles
+    /// named in `lang`.
+    pub async fn feed(&self, lang: Lang, from: usize) -> Result<Page<FeedEntry>, ApiError> {
+        self.titled_rows("/feed", lang, (FEED, from)).await
     }
 
     /// Some of those a reader follows, from `from`.

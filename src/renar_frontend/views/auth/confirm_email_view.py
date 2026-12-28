@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/20 13:20:00.000000
-Revised: 2026/12/22 11:31:53.790725
+Revised: 2026/12/28 06:59:51.041169
 
 Email confirmation code entry — reached from register_view (right after
 account creation), from login_view (when /auth/login 403s with
@@ -344,9 +344,9 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
     account_state_color = ft.Colors.PRIMARY
     if confirm_reason == "register":
         account_state_text = _(
-            "Your account has been created and you can already log in — but you have {days} days to confirm "
-            "your email. After that you won't be able to log in until you confirm, and an unconfirmed account "
-            "is deleted after {cleanup_days} days."
+            "Your account has been created and you can already log in, but you have {days} days to confirm your "
+            "email. After that you won't be able to log in until you confirm, and an unconfirmed account is deleted "
+            "after {cleanup_days} days."
         ).format(days=_GRACE_DAYS, cleanup_days=_CLEANUP_DAYS)
     elif confirm_reason == "login_reminder" and pending_email and draft.get("grace_days_remaining") is None:
         # a confirmed account changing its address: no deadline applies, unlike
@@ -380,7 +380,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
         # Nothing is gated on it, so this framing must read as an offer, not
         # the grace/cleanup warnings above.
         account_state_text = _(
-            "Your email isn't required to be confirmed — you can verify it here anytime, but there's no obligation to."
+            "Your email doesn't have to be confirmed. You can verify it here anytime, but there's no obligation to."
         )
     account_state_control = _notice_card(account_state_icon, account_state_color, account_state_text or "")
     account_state_control.visible = account_state_text is not None
@@ -439,7 +439,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
                     set_field_error(page, dialog_error, api_error_message(err, _))
             except Exception as err:
                 set_field_error(
-                    page, dialog_error, api_error_message(err, _, _("Cannot reach server — is the backend running?"))
+                    page, dialog_error, api_error_message(err, _, _("Cannot reach server. Is the backend running?"))
                 )
             finally:
                 saving["now"] = False
@@ -546,7 +546,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
             show_refusal(err)
         except Exception as err:
             set_field_error(
-                page, error_text, api_error_message(err, _, _("Cannot reach server — is the backend running?"))
+                page, error_text, api_error_message(err, _, _("Cannot reach server. Is the backend running?"))
             )
         finally:
             set_busy(False)
@@ -568,7 +568,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
             if not session_ended(err):
                 notify(api_error_message(err, _), error=True)
         except Exception as err:
-            notify(api_error_message(err, _, _("Cannot reach server — is the backend running?")), error=True)
+            notify(api_error_message(err, _, _("Cannot reach server. Is the backend running?")), error=True)
         finally:
             set_busy(False)
 
@@ -592,7 +592,7 @@ def confirm_email_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901,
                 set_field_error(page, error_text, api_error_message(err, _))
         except Exception as err:
             set_field_error(
-                page, error_text, api_error_message(err, _, _("Cannot reach server — is the backend running?"))
+                page, error_text, api_error_message(err, _, _("Cannot reach server. Is the backend running?"))
             )
         finally:
             back_button.disabled = False

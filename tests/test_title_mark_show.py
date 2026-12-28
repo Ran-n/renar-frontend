@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/12/14 00:16:36.427133
+Revised: 2026/12/28 06:59:52.776963
 
 The whole-show button on a title's season view follows the show's counters as
 they change: marking the last episode of a show turns it into "Unmark whole
@@ -65,5 +65,5 @@ class TestSeasonFailureNotice:
         def identity(text: str) -> str:
             return text
 
-        assert _season_failure_text(True, identity) == "Could not mark season(s) {seasons} — please try again"
-        assert _season_failure_text(False, identity) == "Could not unmark season(s) {seasons} — please try again"
+        assert _season_failure_text(True, identity) == "Could not mark season(s) {seasons}. Please try again"
+        assert _season_failure_text(False, identity) == "Could not unmark season(s) {seasons}. Please try again"

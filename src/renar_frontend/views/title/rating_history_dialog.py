@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/21 21:43:47.125358
-Revised: 2026/12/13 23:13:43.912556
+Revised: 2026/12/28 06:59:51.985503
 
 Per-rewatch rating history dialog.
 
@@ -49,7 +49,7 @@ def open_rating_history_dialog(
     def rate(event_id: int, value: int | None):
         dialog.change(
             lambda: api.rate_watch_event(item_id, event_id, value),
-            _("Could not save rating — please try again."),
+            _("Could not save rating. Please try again."),
         )
 
     dialog.load_failed = _("Could not load rating history")

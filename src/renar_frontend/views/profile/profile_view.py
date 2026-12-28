@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.950835
-Revised: 2026/12/23 16:26:56.361998
+Revised: 2026/12/28 06:59:51.731581
 
 Profile view: identity header, quick numbers, and grouped settings list.
 """
@@ -827,7 +827,7 @@ def profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
                     ft.Icons.MARK_EMAIL_READ_OUTLINED,
                     _("Verify email"),
                     go_verify_email,
-                    subtitle=_("Optional — no obligation to confirm"),
+                    subtitle=_("Optional, with no obligation to confirm"),
                 )
             )
         account_tiles += [

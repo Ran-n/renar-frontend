@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:45:13.678931
-Revised: 2026/12/20 23:11:36.661438
+Revised: 2026/12/28 06:59:52.301837
 
 Where something was watched (renar-backend item 66), chosen in the page.
 
@@ -198,7 +198,7 @@ class WatchPlaceChip:
             self._send(following)
 
     def _say_failed(self, message: str | None) -> None:
-        text = message or tr(self._page)("Could not save where you watched it — please try again.")
+        text = message or tr(self._page)("Could not save where you watched it. Please try again.")
         make_notifier(self._page)(text, error=True)
 
 

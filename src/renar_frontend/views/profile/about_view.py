@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/18 00:00:00.000000
-Revised: 2026/12/14 18:31:26.703133
+Revised: 2026/12/28 06:59:51.480184
 
 About view: the story behind the name, the mark, and the palette.
 """
@@ -194,22 +194,21 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
                 _('Where "Renar" comes from, and how it\'s said.'),
                 body(
                     _(
-                        '"Renar" is built from ren — journey, the course of a life — and '
-                        "-ar — vessel, the thing that holds and endures."
+                        '"Renar" is built from ren (journey, the course of a life) and -ar (vessel, the thing that '
+                        "holds and endures)."
                     )
                 ),
                 body(
                     _(
-                        "It names two things at once: the journey itself — the continuous "
-                        "thread of a life, every book, film, city and encounter along it — "
-                        "and the vessel that keeps it, the record without which the journey "
-                        "would leave no trace."
+                        "It names two things at once: the journey itself, the continuous thread of a life, with "
+                        "every book, film, city and encounter along it; and the vessel that keeps it, the record "
+                        "without which the journey would leave no trace."
                     )
                 ),
                 section_divider(),
                 section_head(_("Etymology")),
                 pair(
-                    _("ren — journey"),
+                    _("ren: journey"),
                     _(
                         "From a root for flowing and running its course, the same one behind "
                         "old Celtic river names such as the Rhine (Gaulish Rēnos): a life, "
@@ -217,7 +216,7 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
                     ),
                 ),
                 pair(
-                    _("-ar — vessel"),
+                    _("-ar: vessel"),
                     _(
                         "A Latin suffix still alive in Galician, the one in pomar (orchard, "
                         '"place of apples") and fogar (hearth, "place of fire"): a small '
@@ -225,14 +224,13 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
                     ),
                 ),
                 section_divider(),
-                pair(_("Pronunciation"), _("REN-ar — /ˈre.nar/, with a rolled r, as in Galician.")),
+                pair(_("Pronunciation"), _("REN-ar, /ˈre.nar/, with a rolled r, as in Galician.")),
                 section_divider(),
                 aside(
                     _(
-                        "Renar isn't an attested historical word. It's built to sound like "
-                        "one — inspired by the phonology of ancient Gallaecian and "
-                        "Proto-Celtic, the same way many enduring names are: a coherent "
-                        "invented history, not a claim to authenticity."
+                        "Renar isn't an attested historical word. It's built to sound like one, inspired by the "
+                        "phonology of ancient Gallaecian and Proto-Celtic, the same way many enduring names are: a "
+                        "coherent invented history, not a claim to authenticity."
                     )
                 ),
             ),
@@ -264,7 +262,7 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
                     spacing=16,
                 ),
                 pair(
-                    _("The point — the start"),
+                    _("The point: the start"),
                     _(
                         "You, at birth. It's also the vessel: it goes with you and carries "
                         "your record, whether that's an app, a diary or only memory. It can "
@@ -273,7 +271,7 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
                     ),
                 ),
                 pair(
-                    _("The line — ren"),
+                    _("The line: ren"),
                     _(
                         "Your life. It thins as it goes, like a crayon wearing down, because "
                         "time is being spent; how thick it starts and how fast it thins "
@@ -283,7 +281,7 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
                     ),
                 ),
                 pair(
-                    _("The rings — the end"),
+                    _("The rings: the end"),
                     _(
                         "Reaching the inner ring is when the end is marked. The gap after it "
                         "is extra time, like stoppage time in a match: some lives end right "
@@ -311,8 +309,8 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
                 section_head(_("The palette")),
                 body(
                     _(
-                        "Granite and weathered bronze rather than terracotta and cream — colors "
-                        "worn by permanence, not warmed by nostalgia."
+                        "Granite and weathered bronze rather than terracotta and cream: colors worn by permanence, "
+                        "not warmed by nostalgia."
                     )
                 ),
                 ft.Column(
@@ -327,7 +325,7 @@ def about_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901 until BA
             ),
             ft.Container(
                 content=ft.Text(
-                    _("ren — journey · -ar — vessel"),
+                    _("ren: journey · -ar: vessel"),
                     size=11,
                     color=ft.Colors.ON_SURFACE_VARIANT,
                     text_align=ft.TextAlign.CENTER,

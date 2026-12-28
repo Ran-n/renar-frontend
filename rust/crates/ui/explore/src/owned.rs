@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.942426
-+ Revised: 	2026/12/28 05:59:30.840028
++ Revised: 	2026/12/28 06:59:46.817763
 */
 
 //! Which titles are in the reader's library, adding more, and taking them out.
@@ -89,7 +89,8 @@ impl Owned {
         }
         self.told.write().clear();
         let round = *self.round.peek();
-        match api.library_keys().await {
+        let lang = consume_context::<Words>().lang();
+        match api.library_keys(lang).await {
             Ok(keys) => {
                 let mut titles = Titles::from(keys);
                 for told in self.told.peek().iter() {

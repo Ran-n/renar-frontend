@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.369515
-Revised: 2026/12/20 17:57:08.195047
+Revised: 2026/12/28 06:59:52.111712
 
 Unified title page: identical for every film/show, whether tracked or not.
 
@@ -153,8 +153,8 @@ async def save_activity_tab(index: int, user_id: int | None) -> None:
 def _season_failure_text(watched_value: bool, _: Callable[[str], str]) -> str:
     """The notice for seasons that did not take a whole-show mark (or unmark); the caller fills in `{seasons}`."""
     if watched_value:
-        return _("Could not mark season(s) {seasons} — please try again")
-    return _("Could not unmark season(s) {seasons} — please try again")
+        return _("Could not mark season(s) {seasons}. Please try again")
+    return _("Could not unmark season(s) {seasons}. Please try again")
 
 
 async def load_activity_tab(user_id: int | None) -> int | None:
@@ -699,7 +699,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
             if summary.get("season_completed"):
                 season_grades["completed"].add(season_num)
                 if season_num not in season_grades["ratings"] and on_title_route(page):
-                    notify(_("Season finished — you can rate it now"))  # not over another screen once the reader left
+                    notify(_("Season finished. You can rate it now"))  # not over another screen once the reader left
             elif unwatched_aired:
                 season_grades["completed"].discard(season_num)
             render_season_rate()
@@ -1005,7 +1005,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                             reload_season()
                             refresh_item_status()
                             if errors:
-                                notify(_("Could not mark all earlier episodes — please try again"), error=True)
+                                notify(_("Could not mark all earlier episodes. Please try again"), error=True)
 
                         run_action(
                             page,
@@ -1053,7 +1053,7 @@ def title_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR0914
                             reload_season()
                             refresh_item_status()
                             if errors:
-                                notify(_("Could not unmark all later episodes — please try again"), error=True)
+                                notify(_("Could not unmark all later episodes. Please try again"), error=True)
 
                         run_action(
                             page,

@@ -1,30 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.089869
-+ Revised: 	2026/12/28 05:51:22.835912
++ Revised: 	2026/12/28 06:59:48.949212
 */
 
 //! Work that belongs to a whole section and not to the button that started it.
 
 use std::collections::BTreeSet;
 
-use dioxus::core::{ScopeId, Task, current_scope_id, spawn_forever};
+use dioxus::core::{ScopeId, Task, current_scope_id};
 use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange};
 use renar_platform_api::{Api, ApiError};
-use renar_ui_shared::{spawn_in, write_entry};
+use renar_ui_shared::{outlive, spawn_in, write_entry};
 use renar_ui_watch::complain;
-use tokio::sync::oneshot;
-
-/// Runs `work` to its end even when the screen that waits for it closes meanwhile: what the reader sent is sent.
-/// `None` only when the app itself is closing.
-pub async fn see_through<T: 'static>(work: impl Future<Output = T> + 'static) -> Option<T> {
-    let (done, answer) = oneshot::channel();
-    spawn_forever(async move {
-        drop(done.send(work.await)); // nobody waits any more when the screen is gone
-    });
-    answer.await.ok()
-}
 
 /// Something the reader sends, which goes once at a time: two different ones don't wait for each other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -79,7 +68,7 @@ impl Home {
         }
         let sending = send(consume_context::<Api>());
         self.run(async move {
-            let answer = see_through(sending).await;
+            let answer = outlive(sending).await;
             self.busy.write().remove(&job);
             match answer {
                 Some(Ok(answer)) => then(answer),

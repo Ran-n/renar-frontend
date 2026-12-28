@@ -4491,6 +4491,7 @@ dependencies = [
  "renar-model-i18n",
  "renar-platform-api",
  "renar-platform-settings",
+ "renar-ui-home",
  "renar-ui-lists",
  "renar-ui-shared",
  "serde_json",
@@ -4602,6 +4603,7 @@ dependencies = [
  "renar-platform-api",
  "renar-platform-settings",
  "renar-ui-auth",
+ "renar-ui-home",
  "renar-ui-profile",
  "renar-ui-shared",
  "renar-ui-stats",
@@ -4616,7 +4618,6 @@ name = "renar-ui-stats"
 version = "0.32.0"
 dependencies = [
  "dioxus",
- "futures-channel",
  "futures-util",
  "jiff",
  "renar-model-api",
@@ -4645,7 +4646,6 @@ dependencies = [
  "renar-ui-auth",
  "renar-ui-shared",
  "renar-ui-watch",
- "tokio",
  "tracing",
 ]
 
@@ -4709,6 +4709,7 @@ dependencies = [
  "renar-platform-api",
  "renar-platform-settings",
  "renar-ui-auth",
+ "renar-ui-home",
  "renar-ui-shared",
  "tracing",
 ]
@@ -4732,13 +4733,13 @@ name = "renar-ui-watch"
 version = "0.32.0"
 dependencies = [
  "dioxus",
- "futures-channel",
  "jiff",
  "renar-model-api",
  "renar-model-i18n",
  "renar-platform-api",
  "renar-platform-settings",
  "renar-ui-auth",
+ "renar-ui-home",
  "renar-ui-shared",
  "serde_json",
  "tokio",

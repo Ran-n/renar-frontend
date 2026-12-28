@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.397034
-+ Revised: 	2026/12/25 14:19:39.107806
++ Revised: 	2026/12/28 06:59:49.703861
 */
 
 //! Upcoming: the next episodes and premieres of what is in the library, how long until each, and what came out lately
@@ -9,8 +9,6 @@
 
 mod controls;
 mod countdown;
-mod day;
-mod episode;
 mod filters;
 mod history;
 mod list;
@@ -24,8 +22,6 @@ use renar_ui_shared::{HomeButton, use_words};
 
 use controls::{Chips, Tabs};
 pub use countdown::{Pill, Pills, use_pills};
-pub use day::written;
-pub use episode::{Style, episode_label};
 use list::Body;
 use store::use_upcoming;
 

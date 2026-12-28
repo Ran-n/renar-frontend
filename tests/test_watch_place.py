@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:49:16.342937
-Revised: 2026/12/20 23:11:36.696967
+Revised: 2026/12/28 06:59:53.093304
 
 Unit tests for views/title/watch_place.py and watch_place_platforms.py (item 53):
 the chip's look, the screens and platforms opening in the page, both set one
@@ -277,7 +277,7 @@ class TestSaving:
             WatchPlaceKey("tv"), save=MagicMock(side_effect=ApiError(422, "Unknown streaming service"))
         )
         tap(chip, "screen", "cinema")
-        assert page._dialogs[-1].content.value == "Could not save where you watched it — please try again."
+        assert page._dialogs[-1].content.value == "Could not save where you watched it. Please try again."
         assert chip_label(chip) == "TV"
         assert chosen(chip) == [("screen", "tv")]
 

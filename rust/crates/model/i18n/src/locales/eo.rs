@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.405356
-+ Revised: 	2026/12/28 05:51:16.273501
++ Revised: 	2026/12/28 06:59:45.528984
 */
 
 //! Esperanto. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -9,8 +9,8 @@
 /// Sorted by the English wording.
 pub static EO: &[(&str, &str)] = &[
     (
-        "\"Renar\" is built from ren — journey, the course of a life — and -ar — vessel, the thing that holds and endures.",
-        "\"Renar\" konsistas el ren — vojaĝo, la kurso de vivo — kaj -ar — vazo, tio, kio tenas kaj daŭras.",
+        "\"Renar\" is built from ren (journey, the course of a life) and -ar (vessel, the thing that holds and endures).",
+        "\"Renar\" konsistas el ren (vojaĝo, la kurso de vivo) kaj -ar (vazo, tio, kio tenas kaj daŭras).",
     ),
     ("#{rank}", "#{rank}"),
     ("#{rank} of {total}", "#{rank} el {total}"),
@@ -20,7 +20,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("+10", "+10"),
     ("+25", "+25"),
-    ("-ar — vessel", "-ar — vazo"),
+    ("-ar: vessel", "-ar: vazo"),
     ("1 DAY", "1 TAGO"),
     ("1 DAY AGO", "ANTAŬ 1 TAGO"),
     (
@@ -32,10 +32,10 @@ pub static EO: &[(&str, &str)] = &[
         "1 ero jam estis en via biblioteko",
     ),
     ("1 ep", "1 ep."),
-    ("1 ep · 7d", "1 epizodo · 7t"),
+    ("1 ep · 7d", "1 ep. · 7t"),
     (
         "1 ep · 7d · {streak}d streak",
-        "1 epizodo · 7t · {streak}t seninterrompo",
+        "1 ep. · 7t · sinsekvo de {streak}t",
     ),
     ("1 episode", "1 epizodo"),
     ("1 follow already in place", "1 sekvato jam estis aktiva"),
@@ -71,7 +71,7 @@ pub static EO: &[(&str, &str)] = &[
     ("A book has no artwork", "Libro ne havas bildojn"),
     ("A book has no credits", "Libro ne havas kreditojn"),
     ("A book has no seasons", "Libro ne havas sezonojn"),
-    ("A book has no stills", "Libro ne havas filmerojn"),
+    ("A book has no stills", "Libro ne havas epizodajn bildojn"),
     ("A few days ago", "Antaŭ kelkaj tagoj"),
     (
         "A full copy of everything Renar knows about your account, ready to download.",
@@ -96,11 +96,11 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "A plain-http server address saved by an older version was removed: this app uses https servers only.",
-        "Forigita estis adreso de servilo en simpla http, konservita de malnova versio: la programo uzas nur https-servilojn.",
+        "Forigita estis adreso de servilo en simpla http, konservita de malnova versio: la aplikaĵo uzas nur https-servilojn.",
     ),
     (
         "A rewatch can't be before the first watch",
-        "Respekto ne povas esti antaŭ la unua spekto",
+        "Rerigardo ne povas esti antaŭ la unua spekto",
     ),
     (
         "A season premiere within a day of airing",
@@ -122,16 +122,16 @@ pub static EO: &[(&str, &str)] = &[
     ("Abbreviated", "Mallongigita"),
     ("About", "Pri"),
     ("About Renar", "Pri Renar"),
-    ("About premium", "Pri altkvalita konto"),
+    ("About premium", "Pri Premium"),
     (
-        "Access blocked — contact support if this persists",
-        "Aliro blokita — kontaktu subtenon se tio daŭras",
+        "Access blocked. Contact support if this persists",
+        "Aliro blokita. Kontaktu la subtenon, se tio daŭras",
     ),
     ("Account", "Konto"),
     ("Account deletion pending", "Forigo de konto pritraktata"),
     (
-        "Account scheduled for deletion — you can cancel any time before then",
-        "Konto planita por forigo — vi povas nuligi ĝin iam ajn antaŭ tio",
+        "Account scheduled for deletion. You can cancel any time before then",
+        "Konto planita por forigo. Vi povas nuligi tion iam ajn antaŭe",
     ),
     ("Action", "Ago"),
     ("Action & Adventure", "Ago kaj aventuro"),
@@ -206,7 +206,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "An older copy of Renar is installed in {folder}.",
-        "Malpli nova kopio de Renar estas instalita en {folder}.",
+        "Pli malnova kopio de Renar estas instalita en {folder}.",
     ),
     ("Animation", "Animacio"),
     (
@@ -217,7 +217,7 @@ pub static EO: &[(&str, &str)] = &[
         "Anyone can import this code to get an identical theme.",
         "Iu ajn povas importi ĉi tiun kodon por ricevi identan etoson.",
     ),
-    ("App code (Python)", "Kodo de la apo (Python)"),
+    ("App code (Python)", "Kodo de la aplikaĵo (Python)"),
     ("Appearance", "Aspekto"),
     ("Apply", "Apliki"),
     ("Apply this hex color", "Apliki ĉi tiun deksesuman koloron"),
@@ -229,7 +229,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "Ask the server admin to activate premium on your account.",
-        "Petu la serviladministranton aktivigi altkvalitan konton por vi.",
+        "Petu la serviladministranton aktivigi Premium por via konto.",
     ),
     ("Aug", "aŭg"),
     ("Authenticator code", "Aŭtentiga kodo"),
@@ -238,7 +238,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Available", "Disponebla"),
     (
         "Available to every account. A fresh export can be requested every 7 days (1 day for premium). Premium never changes whether you can export, only how often and how quickly.",
-        "Disponebla por ĉiu konto. Nova eksporto povas esti petita ĉiujn 7 tagojn (1 tagon por altkvalitkontoj). Altkvalitkonto neniam ŝanĝas ĉu vi povas eksporti, nur kiom ofte kaj rapide.",
+        "Disponebla por ĉiu konto. Nova eksporto povas esti petita ĉiujn 7 tagojn (1 tagon kun Premium). Premium neniam ŝanĝas, ĉu vi povas eksporti, nur kiom ofte kaj rapide.",
     ),
     ("Avg rating", "Meza takso"),
     (
@@ -285,11 +285,11 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "Building custom themes is a Premium feature.",
-        "Krei proprajn etosojn estas Premium-eblo.",
+        "Krei proprajn etosojn estas Premium-funkcio.",
     ),
     (
         "Building new custom themes is a Premium feature. Existing ones still apply.",
-        "Krei novajn proprajn etosojn estas Premium-eblo. La jamaj daŭre aplikeblas.",
+        "Krei novajn proprajn etosojn estas Premium-funkcio. La jamaj daŭre aplikeblas.",
     ),
     ("Built from source", "Konstruita el la fontkodo"),
     ("By day of week", "Laŭ tago de semajno"),
@@ -303,12 +303,12 @@ pub static EO: &[(&str, &str)] = &[
     ("Canceled", "Nuligita"),
     ("Cannot reach server", "Ne eblas atingi la servilon"),
     (
-        "Cannot reach server — is the backend running?",
-        "Ne eblas atingi la servilon — ĉu la servilo funkcias?",
+        "Cannot reach server. Is the backend running?",
+        "Ne eblas atingi la servilon. Ĉu ĝi funkcias?",
     ),
     (
-        "Cannot reach {url} — check the server address",
-        "Ne eblas atingi {url} — kontrolu la servilan adreson",
+        "Cannot reach {url}. Check the server address",
+        "Ne eblas atingi {url}. Kontrolu la servilan adreson",
     ),
     ("Capsule bar", "Kapsula stango"),
     ("Cast & crew", "Aktoraro kaj skipo"),
@@ -322,15 +322,15 @@ pub static EO: &[(&str, &str)] = &[
     ("Change the date", "Ŝanĝi la daton"),
     (
         "Changing backdrops is a premium feature.",
-        "Ŝanĝi fonbildojn estas altkvalita funkcio.",
+        "Ŝanĝi fonbildojn estas Premium-funkcio.",
     ),
     (
         "Changing episode stills is a premium feature.",
-        "Ŝanĝi epizodajn bildojn estas altkvalita funkcio.",
+        "Ŝanĝi epizodajn bildojn estas Premium-funkcio.",
     ),
     (
         "Changing posters is a premium feature.",
-        "Ŝanĝi afiŝojn estas altkvalita funkcio.",
+        "Ŝanĝi afiŝojn estas Premium-funkcio.",
     ),
     (
         "Check for updates automatically",
@@ -343,8 +343,8 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("Checking…", "Kontrolante…"),
     (
-        "Choose a color for each countdown tier on Upcoming — today/tomorrow, this week, later, and past.",
-        "Elektu koloron por ĉiu retrokalkula nivelo en Venontaj — hodiaŭ/morgaŭ, ĉi tiu semajno, poste, kaj pasinteco.",
+        "Choose a color for each countdown tier on Upcoming: today/tomorrow, this week, later, and past.",
+        "Elektu koloron por ĉiu retrokalkula nivelo en Venontaj: hodiaŭ/morgaŭ, ĉi tiu semajno, poste kaj pasinteco.",
     ),
     ("Choose a source above first", "Unue elektu fonton supre"),
     (
@@ -362,7 +362,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "Choose how season and series progress show up on Home.",
-        "Elektu kiel montriĝas la progreson de sezono kaj serio en Hejmo.",
+        "Elektu, kiel montriĝas la progreso de sezono kaj serio en Hejmo.",
     ),
     ("Choose your edition", "Elektu vian eldonon"),
     ("Cinema", "Kinejo"),
@@ -372,10 +372,6 @@ pub static EO: &[(&str, &str)] = &[
     ("Clear search", "Forigi serĉon"),
     ("Close", "Fermi"),
     ("Code", "Kodo"),
-    (
-        "Code has expired — request a new one",
-        "La kodo eksvalidiĝis; petu novan",
-    ),
     ("Colors", "Koloroj"),
     ("Colors & styles", "Koloroj kaj stiloj"),
     ("Combined: {score}", "Kombinita: {score}"),
@@ -408,8 +404,8 @@ pub static EO: &[(&str, &str)] = &[
         "Ne eblis apliki ĉi tiun etoson",
     ),
     (
-        "Could not change the date — please try again.",
-        "Ne eblis ŝanĝi la daton — bonvolu provi denove.",
+        "Could not change the date. Please try again.",
+        "Ne eblis ŝanĝi la daton. Bonvolu provi denove.",
     ),
     (
         "Could not create share image",
@@ -440,7 +436,7 @@ pub static EO: &[(&str, &str)] = &[
         "Ne eblis ŝargi la taksohistorion",
     ),
     ("Could not load reviews", "Ne eblis ŝargi la recenzojn"),
-    ("Could not load rewatches", "Ne eblis ŝarĝi la rerigardojn"),
+    ("Could not load rewatches", "Ne eblis ŝargi la rerigardojn"),
     (
         "Could not load seasons {seasons} to check earlier episodes. Try again.",
         "Ne eblis ŝargi la sezonojn {seasons} por kontroli la antaŭajn epizodojn. Bonvolu provi denove.",
@@ -469,12 +465,12 @@ pub static EO: &[(&str, &str)] = &[
         "Ne eblis ŝargi vian sinsekvon",
     ),
     (
-        "Could not mark all earlier episodes — please try again",
-        "Ne eblis marki ĉiujn antaŭajn epizodojn — bonvolu reprovi",
+        "Could not mark all earlier episodes. Please try again",
+        "Ne eblis marki ĉiujn antaŭajn epizodojn. Bonvolu reprovi",
     ),
     (
-        "Could not mark season(s) {seasons} — please try again",
-        "Ne eblis marki la sezono(j)n {seasons} — bonvolu reprovi",
+        "Could not mark season(s) {seasons}. Please try again",
+        "Ne eblis marki la sezono(j)n {seasons}. Bonvolu reprovi",
     ),
     ("Could not read that file", "Ne eblis legi tiun dosieron"),
     (
@@ -483,12 +479,12 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("Could not refresh the list", "Ne eblis ĝisdatigi la liston"),
     (
-        "Could not remove that rewatch — please try again.",
-        "Ne eblis forigi tiun rerigardon — bonvolu reprovi.",
+        "Could not remove that rewatch. Please try again.",
+        "Ne eblis forigi tiun rerigardon. Bonvolu reprovi.",
     ),
     (
-        "Could not save rating — please try again.",
-        "Ne eblis konservi la takson — bonvolu provi denove.",
+        "Could not save rating. Please try again.",
+        "Ne eblis konservi la takson. Bonvolu provi denove.",
     ),
     ("Could not save the file", "Ne eblis konservi la dosieron"),
     (
@@ -500,20 +496,20 @@ pub static EO: &[(&str, &str)] = &[
         "Ne eblis konservi ĉi tiun etoson",
     ),
     (
-        "Could not save where you watched it — please try again.",
-        "Ne eblis konservi, kie vi spektis ĝin — bonvolu provi denove.",
+        "Could not save where you watched it. Please try again.",
+        "Ne eblis konservi, kie vi spektis ĝin. Bonvolu provi denove.",
     ),
     (
         "Could not switch back",
         "Ne eblis reveni al la antaŭa etoso",
     ),
     (
-        "Could not unmark all later episodes — please try again",
-        "Ne eblis malmarki ĉiujn postajn epizodojn — bonvolu reprovi",
+        "Could not unmark all later episodes. Please try again",
+        "Ne eblis malmarki ĉiujn postajn epizodojn. Bonvolu reprovi",
     ),
     (
-        "Could not unmark season(s) {seasons} — please try again",
-        "Ne eblis malmarki la sezono(j)n {seasons} — bonvolu reprovi",
+        "Could not unmark season(s) {seasons}. Please try again",
+        "Ne eblis malmarki la sezono(j)n {seasons}. Bonvolu reprovi",
     ),
     (
         "Couldn't check for updates. Try again later.",
@@ -528,8 +524,8 @@ pub static EO: &[(&str, &str)] = &[
         "Ne eblis instali la ĝisdatigon, do Renar restas sama. Akiru la novan version ĉe {url}.",
     ),
     (
-        "Couldn't load more — tap to retry",
-        "Ne eblis ŝargi pli — tuŝu por reprovi",
+        "Couldn't load more. Tap to retry",
+        "Ne eblis ŝargi pli. Tuŝu por reprovi",
     ),
     ("Couldn't match ({n})", "Ne eblis kongrui ({n})"),
     ("Couldn't scan the barcode", "Ne eblis legi la strekkodon"),
@@ -555,7 +551,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Custom backdrops", "Propraj fonbildoj"),
     (
         "Custom colors are a Premium feature.",
-        "Propraj koloroj estas premia funkcio.",
+        "Propraj koloroj estas Premium-funkcio.",
     ),
     ("Custom episode stills", "Propraj epizodaj bildoj"),
     (
@@ -565,7 +561,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Custom posters", "Propraj afiŝoj"),
     (
         "Custom posters, backdrops & episode stills",
-        "Propraj afiŝoj, fonbildoj kaj epizodaj kadroj",
+        "Propraj afiŝoj, fonbildoj kaj epizodaj bildoj",
     ),
     (
         "Custom profile background image",
@@ -573,7 +569,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "Custom status colors are a Premium feature.",
-        "Propraj stataj koloroj estas premia funkcio.",
+        "Propraj stataj koloroj estas Premium-funkcio.",
     ),
     ("Custom themes", "Propraj etosoj"),
     (
@@ -615,10 +611,10 @@ pub static EO: &[(&str, &str)] = &[
     ("Disc", "Disko"),
     (
         "Discover new films and shows, browse by genre, and see what's trending.",
-        "Malkovru novajn filmojn kaj serieojn, foliumu laŭ ĝenro kaj vidu kio tendencas.",
+        "Malkovru novajn filmojn kaj seriojn, foliumu laŭ ĝenro kaj vidu, kio furoras.",
     ),
     ("Dislike", "Malŝati"),
-    ("Dismiss", "Forigi"),
+    ("Dismiss", "Fermi"),
     ("Documentary", "Dokumenta"),
     ("Download", "Elŝuti"),
     ("Download .json", "Elŝuti .json"),
@@ -650,12 +646,9 @@ pub static EO: &[(&str, &str)] = &[
         "Email already confirmed",
         "La retpoŝto jam estas konfirmita",
     ),
-    (
-        "Email already confirmed — use the profile email-change flow instead",
-        "La retpoŝto jam estas konfirmita — ŝanĝu ĝin el via profilo",
-    ),
     ("Email already taken", "Tiu retpoŝto jam estas uzata"),
     ("Email change cancelled", "Ŝanĝo de retpoŝto nuligita"),
+    ("End of the list", "Fino de la listo"),
     ("Ended", "Finiĝinta"),
     (
         "Engine and plugins (Flutter/Dart)",
@@ -673,7 +666,7 @@ pub static EO: &[(&str, &str)] = &[
         "Enter the 6-digit code from your authenticator app, or one of your recovery codes.",
         "Enigu la 6-ciferan kodon el via aŭtentiga aplikaĵo, aŭ unu el viaj restaŭraj kodoj.",
     ),
-    ("Enter the code", "Enigi la kodon"),
+    ("Enter the code", "Enigu la kodon"),
     ("Enter your current password", "Enigu vian nunan pasvorton"),
     (
         "Enter your password to set up an authenticator.",
@@ -708,7 +701,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "Every package in the app, with its license",
-        "Ĉiu pakaĵo de la apo kun ĝia licenco",
+        "Ĉiu pakaĵo de la aplikaĵo kun ĝia licenco",
     ),
     (
         "Everything you watched, day by day",
@@ -775,8 +768,8 @@ pub static EO: &[(&str, &str)] = &[
     ("Google Play", "Google Play"),
     ("Grades", "Notoj"),
     (
-        "Granite and weathered bronze rather than terracotta and cream — colors worn by permanence, not warmed by nostalgia.",
-        "Granito kaj eluzita bronzo anstataŭ terakoto kaj kremo — koloroj eluzitaj de daŭreco, ne varmigitaj de nostalgio.",
+        "Granite and weathered bronze rather than terracotta and cream: colors worn by permanence, not warmed by nostalgia.",
+        "Granito kaj eluzita bronzo anstataŭ terakoto kaj kremo: koloroj eluzitaj de daŭreco, ne varmigitaj de nostalgio.",
     ),
     ("Gruvbox hard", "Gruvbox malmola"),
     ("Gruvbox light", "Gruvbox hela"),
@@ -789,10 +782,6 @@ pub static EO: &[(&str, &str)] = &[
     ("Home progress style", "Stilo de progreso de Hejmo"),
     ("Horror", "Hororo"),
     ("Human check", "Kontrolo, ke vi estas homo"),
-    (
-        "Human verification failed — please try again",
-        "Ne eblis kontroli, ke vi estas homo; reprovu",
-    ),
     ("I saved them", "Mi konservis ilin"),
     (
         "I'm 14 or older and I accept the {terms} and the {privacy}",
@@ -837,8 +826,8 @@ pub static EO: &[(&str, &str)] = &[
         "Ĝi ne kalkuliĝas por la sinsekvo: kalkuliĝas nur tio, kion vi markas en la sama tago kaj unuope.",
     ),
     (
-        "It names two things at once: the journey itself — the continuous thread of a life, every book, film, city and encounter along it — and the vessel that keeps it, the record without which the journey would leave no trace.",
-        "Ĝi nomas du aferojn samtempe: la vojaĝon mem — la senĉesan fadenon de vivo, ĉiun libron, filmon, urbon kaj renkonton laŭlonge de ĝi — kaj la vazon, kiu tenas ĝin, la registron sen kiu la vojaĝo lasus neniun spuron.",
+        "It names two things at once: the journey itself, the continuous thread of a life, with every book, film, city and encounter along it; and the vessel that keeps it, the record without which the journey would leave no trace.",
+        "Ĝi nomas du aferojn samtempe: la vojaĝon mem, la senĉesan fadenon de vivo, kun ĉiu libro, filmo, urbo kaj renkonto laŭlonge de ĝi; kaj la vazon, kiu tenas ĝin, la registron, sen kiu la vojaĝo lasus neniun spuron.",
     ),
     (
         "Items loaded at a time while you scroll your library.",
@@ -925,11 +914,11 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "Mark this episode watched before rewatching it",
-        "Marku ĉi tiun epizodon spektita antaŭ ol respekti ĝin",
+        "Marku ĉi tiun epizodon spektita antaŭ ol rerigardi ĝin",
     ),
     (
         "Mark this title as finished before rewatching it",
-        "Marku ĉi tiun titolon finita antaŭ ol respekti ĝin",
+        "Marku ĉi tiun titolon finita antaŭ ol rerigardi ĝin",
     ),
     ("Mark watched", "Marki kiel spektita"),
     (
@@ -938,7 +927,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "Marked \"{title}\" as rewatched",
-        "\"{title}\" markita kiel respektita",
+        "\"{title}\" markita kiel rerigardita",
     ),
     ("Matching movies", "Kongruigante filmojn"),
     ("Matching shows", "Kongruigante seriojn"),
@@ -1018,8 +1007,8 @@ pub static EO: &[(&str, &str)] = &[
     ("No badges yet", "Ankoraŭ neniu insigno"),
     ("No book with that ISBN", "Neniu libro havas tiun ISBN"),
     (
-        "No comments yet — be the first!",
-        "Ankoraŭ neniu komento — estu la unua!",
+        "No comments yet. Be the first!",
+        "Ankoraŭ neniu komento. Estu la unua!",
     ),
     ("No confirmation is pending", "Neniu konfirmo atendas"),
     ("No custom themes yet.", "Ankoraŭ neniuj propraj etosoj."),
@@ -1121,7 +1110,10 @@ pub static EO: &[(&str, &str)] = &[
     ("Only a TV show has seasons", "Nur serioj havas sezonojn"),
     ("Only a book has editions", "Nur libro havas eldonojn"),
     ("Only a series has seasons", "Nur serio havas sezonojn"),
-    ("Only a series has stills", "Nur serio havas epizodbildojn"),
+    (
+        "Only a series has stills",
+        "Nur serio havas epizodajn bildojn",
+    ),
     ("Open link", "Malfermi ligilon"),
     ("Open on Home", "Malfermi ĉe Hejmo"),
     ("Open verification", "Malfermi konfirmon"),
@@ -1130,8 +1122,8 @@ pub static EO: &[(&str, &str)] = &[
         "Malfermas la titolon en la aplikaĵo aŭ paĝon pri ĝi",
     ),
     (
-        "Optional — no obligation to confirm",
-        "Nedeviga — neniu devigo konfirmi",
+        "Optional, with no obligation to confirm",
+        "Nedeviga: vi ne devas konfirmi",
     ),
     (
         "Or enter a custom hex color",
@@ -1194,7 +1186,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "Point the camera at the barcode on the back of the book",
-        "Direktu la kameraon al la strekkodo sur la dorso de la libro",
+        "Direktu la fotilon al la strekkodo sur la dorso de la libro",
     ),
     ("Policies", "Politikoj"),
     ("Popular", "Popularaj"),
@@ -1203,10 +1195,10 @@ pub static EO: &[(&str, &str)] = &[
     ("Poster", "Afiŝo"),
     ("Poster updated", "Afiŝo ĝisdatigita"),
     ("Premiere night", "Premiera nokto"),
-    ("Premium", "Altkvalita"),
+    ("Premium", "Premium"),
     (
         "Premium badge next to your name",
-        "Premia insigno apud via nomo",
+        "Premium-insigno apud via nomo",
     ),
     (
         "Premium required for background image",
@@ -1222,16 +1214,16 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "Premium required for this theme",
-        "Vi bezonas Premium por ĉi tiu temo",
+        "Vi bezonas Premium por ĉi tiu etoso",
     ),
     ("Premium subscription required", "Vi bezonas abonon Premium"),
     (
         "Premium unlocks your rank by total watch time",
-        "Premio malŝlosas vian rangon laŭ totala spektita tempo",
+        "Premium malŝlosas vian rangon laŭ totala spektita tempo",
     ),
     (
         "Premium unlocks your ranking",
-        "Premio malŝlosas vian rangon",
+        "Premium malŝlosas vian rangon",
     ),
     ("Preparing your export…", "Preparante vian eksporton…"),
     (
@@ -1266,8 +1258,8 @@ pub static EO: &[(&str, &str)] = &[
     ("Queued…", "Envice…"),
     ("Quick picks", "Rapidaj elektoj"),
     (
-        "REN-ar — /ˈre.nar/, with a rolled r, as in Galician.",
-        "REN-ar — /ˈre.nar/, kun rulita r, kiel en la galega.",
+        "REN-ar, /ˈre.nar/, with a rolled r, as in Galician.",
+        "REN-ar, /ˈre.nar/, kun rulita r, kiel en la galega.",
     ),
     ("Ranking", "Rango"),
     (
@@ -1276,7 +1268,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "Rankings are a premium feature",
-        "Rangoj estas premia funkcio",
+        "Rangoj estas Premium-funkcio",
     ),
     ("Rate", "Taksi"),
     ("Rate season", "Taksi la sezonon"),
@@ -1323,8 +1315,8 @@ pub static EO: &[(&str, &str)] = &[
         "Renar montras siajn ekranojn per Microsoft Edge WebView2, kiun ĉi tiu komputilo ne havas. Premu OK por malfermi la elŝutpaĝon de Microsoft, instalu ĝin kaj malfermu Renar denove.",
     ),
     (
-        "Renar isn't an attested historical word. It's built to sound like one — inspired by the phonology of ancient Gallaecian and Proto-Celtic, the same way many enduring names are: a coherent invented history, not a claim to authenticity.",
-        "Renar ne estas atestita historia vorto. Ĝi estas konstruita por soni kiel unu — inspirita de la fonologio de antikva Galekia kaj proto-kelta, samkiel multaj daŭraj nomoj: kohera elpensita historio, ne aserto pri aŭtenteco.",
+        "Renar isn't an attested historical word. It's built to sound like one, inspired by the phonology of ancient Gallaecian and Proto-Celtic, the same way many enduring names are: a coherent invented history, not a claim to authenticity.",
+        "Renar ne estas atestita historia vorto. Ĝi estas konstruita por soni kiel unu, inspirita de la fonologio de la antikva galekia kaj la prakelta, samkiel multaj daŭraj nomoj: kohera elpensita historio, ne aserto pri aŭtenteco.",
     ),
     (
         "Renar uses The Movie Database (TMDB) to fetch posters, titles, and episode data.",
@@ -1375,7 +1367,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Request verification", "Peti kontrolon"),
     ("Requesting…", "Petante…"),
     ("Required", "Deviga"),
-    ("Requires Premium", "Postulas Premion"),
+    ("Requires Premium", "Postulas Premium"),
     ("Resend code", "Resendi kodon"),
     ("Resend code ({seconds}s)", "Resendi kodon ({seconds}s)"),
     (
@@ -1399,8 +1391,8 @@ pub static EO: &[(&str, &str)] = &[
     ("Reviews", "Recenzoj"),
     ("Reviews restored", "Recenzoj restarigitaj"),
     ("Rewatch", "Rerigardi"),
-    ("Rewatch event not found", "La respekto ne troviĝis"),
-    ("Rewatches recorded", "Revidoj registritaj"),
+    ("Rewatch event not found", "La rerigardo ne troviĝis"),
+    ("Rewatches recorded", "Rerigardoj registritaj"),
     ("Ring around your photo", "Ringo ĉirkaŭ via foto"),
     ("Rings", "Ringoj"),
     ("Romance", "Romantika"),
@@ -1416,9 +1408,9 @@ pub static EO: &[(&str, &str)] = &[
     ("Saved", "Konservitaj"),
     (
         "Saved, but could not refresh the live theme",
-        "Konservita, sed ne eblis aktualigi la vivan etoson",
+        "Konservita, sed ne eblis aktualigi la aktivan etoson",
     ),
-    ("Saving and updating…", "Konservado kaj ĝisdatigo…"),
+    ("Saving and updating…", "Konservante kaj ĝisdatigante…"),
     ("Scan a book's barcode", "Skanu la strekkodon de libro"),
     ("Scan barcode", "Skani strekkodon"),
     (
@@ -1444,14 +1436,14 @@ pub static EO: &[(&str, &str)] = &[
     ("Search your library…", "Serĉu en via biblioteko…"),
     ("Season", "Sezono"),
     (
-        "Season finished — you can rate it now",
-        "Sezono finita — vi nun povas taksi ĝin",
+        "Season finished. You can rate it now",
+        "Sezono finita. Vi nun povas taksi ĝin",
     ),
     (
         "Season premieres of {n} shows within a day of airing",
         "Sezonaj premieroj de {n} serioj en la tago de sia elsendo aŭ la sekva",
     ),
-    ("Season progress color", "Koloro de progrezo de sezono"),
+    ("Season progress color", "Koloro de progreso de sezono"),
     ("Season rating: {n}", "Takso de la sezono: {n}"),
     ("Season {n}", "Sezono {n}"),
     ("Secondary", "Duaranga"),
@@ -1461,20 +1453,20 @@ pub static EO: &[(&str, &str)] = &[
     ("See the calendar", "Vidi la kalendaron"),
     ("Send code", "Sendi kodon"),
     ("Sep", "sep"),
-    ("Series progress color", "Koloro de progrezo de serio"),
+    ("Series progress color", "Koloro de progreso de serio"),
     ("Server", "Servilo"),
     ("Server version", "Versio de la servilo"),
     ("Session", "Seanco"),
     ("Session expired", "La seanco eksvalidiĝis"),
     (
-        "Session expired — reload the register page",
-        "La seanco eksvalidiĝis — reŝargu la registriĝan paĝon",
+        "Session expired. Reload the register page",
+        "La seanco eksvalidiĝis. Reŝargu la paĝon de registriĝo",
     ),
-    ("Set as default", "Agordi kiel implicita"),
+    ("Set as default", "Agordi kiel defaŭlta"),
     ("Set up an authenticator", "Agordu aŭtentigilon"),
     (
-        "Sets the whole look — every other color in the app is derived from this one.",
-        "Difinas la tutan aspekton — ĉiuj aliaj koloroj de la app derivas de ĉi tiu.",
+        "Sets the whole look: every other color in the app is derived from this one.",
+        "Difinas la tutan aspekton: ĉiuj aliaj koloroj de la aplikaĵo derivas de ĉi tiu.",
     ),
     ("Share", "Kunhavigi"),
     ("Share \"{label}\"", "Kunhavigi \"{label}\""),
@@ -1572,7 +1564,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "Tap to see what premium unlocks",
-        "Tuŝu por vidi kion premio malŝlosas",
+        "Tuŝu por vidi, kion Premium malŝlosas",
     ),
     (
         "Tap to undo last rewatch · long-press to log another",
@@ -1588,6 +1580,10 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("Terms of Service", "Servaj Kondiĉoj"),
     ("Tertiary", "Triaranga"),
+    (
+        "That code has expired. Request a new one",
+        "La kodo eksvalidiĝis. Petu novan",
+    ),
     ("That date is before 1900", "Tiu dato estas antaŭ 1900"),
     (
         "That date is in the future",
@@ -1633,8 +1629,8 @@ pub static EO: &[(&str, &str)] = &[
         "Tiu titolo estas de alia amaskomunika speco",
     ),
     (
-        "That title was just linked by another request — refresh and try again",
-        "Alia peto ĵus ligis tiun titolon — reŝargu kaj reprovu",
+        "That title was just linked by another request. Refresh and try again",
+        "Alia peto ĵus ligis tiun titolon. Reŝargu kaj reprovu",
     ),
     (
         "That was deleted meanwhile.",
@@ -1658,11 +1654,11 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "The download didn't match its checksum or size, so it wasn't installed. Try again.",
-        "La elŝuto ne kongruas kun la kontrolsumo nek kun la grandeco, do ĝi ne instalis. Provu denove.",
+        "La elŝuto ne kongruas kun la kontrolsumo nek kun la grandeco, do ĝi ne estis instalita. Provu denove.",
     ),
     (
         "The download isn't signed with Renar's release key, so it wasn't installed.",
-        "La elŝuto ne estas subskribita per la publika ŝlosilo de Renar, do ĝi ne instalis.",
+        "La elŝuto ne estas subskribita per la eldona ŝlosilo de Renar, do ĝi ne estis instalita.",
     ),
     (
         "The download stopped getting data, so it wasn't installed. Try again.",
@@ -1686,7 +1682,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "The first watch can't be after a rewatch",
-        "La unua spekto ne povas esti post respekto",
+        "La unua spekto ne povas esti post rerigardo",
     ),
     (
         "The ground the mark rests on.",
@@ -1701,10 +1697,14 @@ pub static EO: &[(&str, &str)] = &[
         "La importo ne povis komenciĝi. Bonvolu reprovi baldaŭ.",
     ),
     (
+        "The import took too long and was stopped. What it had imported by then is kept.",
+        "La importo daŭris tro longe kaj estis haltigita. Tio, kio jam estis importita, restas.",
+    ),
+    (
         "The journey, and the vessel that holds it.",
         "La vojaĝo, kaj la vazo kiu tenas ĝin.",
     ),
-    ("The line — ren", "La linio — ren"),
+    ("The line: ren", "La linio: ren"),
     ("The mark", "La emblemo"),
     ("The mark & the palette", "La emblemo kaj la paletro"),
     ("The mark and the type.", "La emblemo kaj la tipara skribo."),
@@ -1730,15 +1730,19 @@ pub static EO: &[(&str, &str)] = &[
         "The password must have at least {n} characters",
         "La pasvorto devas havi almenaŭ {n} signojn",
     ),
-    ("The point — the start", "La punkto — la komenco"),
+    ("The point: the start", "La punkto: la komenco"),
     (
         "The rings are the threshold of the otherworld of Celtic and Galician lore, which the dead reach by a crossing, much as Charon ferried them in Greek myth. Galicia still says that whoever doesn't go to San Andrés de Teixido alive goes there dead.",
         "La ringoj estas la sojlo de la Alia Mondo de kelta kaj galega tradicio, kien la mortintoj alvenas per transiro, kiel per la boato de Karono en greka mito. En Galegio oni ankoraŭ diras, ke al San Andrés de Teixido iras morta tiu, kiu ne iris viva.",
     ),
-    ("The rings — the end", "La ringoj — la fino"),
+    ("The rings: the end", "La ringoj: la fino"),
     (
         "The server is busy, please try again",
         "La servilo estas okupata, bonvolu reprovi",
+    ),
+    (
+        "The server restarted during the import. Please start it again.",
+        "La servilo restartis dum la importo. Bonvolu rekomenci ĝin.",
     ),
     (
         "The server returned an error (HTTP {status}). Please try again.",
@@ -1773,6 +1777,10 @@ pub static EO: &[(&str, &str)] = &[
         "La elŝutadreso de la ĝisdatigo ne estas https, do ĝi ne elŝutiĝis.",
     ),
     (
+        "The upload took too long. Please try again on a faster connection.",
+        "La alŝuto daŭris tro longe. Bonvolu reprovi per pli rapida konekto.",
+    ),
+    (
         "The username must have at least {n} characters",
         "La uzantnomo devas havi almenaŭ {n} signojn",
     ),
@@ -1794,7 +1802,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Theme saved", "Etoso konservita"),
     (
         "There is no rewatch to undo.",
-        "Ne estas respekto por malfari.",
+        "Ne estas rerigardo por malfari.",
     ),
     (
         "These may not be in the catalog yet, or the title didn't match closely enough. Try re-running the import later.",
@@ -1819,6 +1827,10 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("This account is suspended", "Ĉi tiu konto estas suspendita"),
     (
+        "This account no longer exists.",
+        "Ĉi tiu konto ne plu ekzistas.",
+    ),
+    (
         "This account will be permanently deleted in 1 day.",
         "Ĉi tiu konto estos definitive forigita post unu tago.",
     ),
@@ -1841,15 +1853,23 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "This export is from an older version of Renar and can't be imported",
-        "Ĉi tiu elporto estas el malnova versio de Renar kaj ne eblas importi ĝin",
+        "Ĉi tiu eksporto estas el malnova versio de Renar kaj ne eblas importi ĝin",
+    ),
+    (
+        "This file has too many comments to import: 20,000 is the most.",
+        "Ĉi tiu dosiero havas tro da komentoj por importi: la maksimumo estas 20 000.",
+    ),
+    (
+        "This file has too many titles to import: 100,000 is the most.",
+        "Ĉi tiu dosiero havas tro da titoloj por importi: la maksimumo estas 100 000.",
     ),
     (
         "This file is damaged and can't be read.",
-        "Tiu dosiero estas difektita kaj ne legeblas.",
+        "Ĉi tiu dosiero estas difektita kaj ne legeblas.",
     ),
     (
         "This file is damaged: it holds the same file twice.",
-        "Tiu dosiero estas difektita: ĝi enhavas la saman dosieron dufoje.",
+        "Ĉi tiu dosiero estas difektita: ĝi enhavas la saman dosieron dufoje.",
     ),
     ("This item couldn't be shown", "Ĉi tiu ero ne eblis montri"),
     ("This list is empty", "Ĉi tiu listo estas malplena"),
@@ -1859,11 +1879,11 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "This premium feature is currently disabled",
-        "Ĉi tiu altkvalita funkcio estas nun malŝaltita",
+        "Ĉi tiu Premium-funkcio estas nun malŝaltita",
     ),
     (
-        "This removes \"{name}\" — the titles in it stay in your library.",
-        "Ĉi tio forigas \"{name}\" — la titoloj en ĝi restas en via biblioteko.",
+        "This removes \"{name}\". The titles in it stay in your library.",
+        "Ĉi tio forigas \"{name}\". La titoloj en ĝi restas en via biblioteko.",
     ),
     (
         "This show isn't linked to the catalog, so episodes and poster are unavailable.",
@@ -1879,8 +1899,8 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("This week", "Ĉi tiu semajno"),
     (
-        "This will also erase its logged progress and rating — this can't be undone.",
-        "Ĉi tio ankaŭ forigos la registritan progreson kaj taksadon — ne eblas malfari.",
+        "This will also erase its logged progress and rating. It can't be undone.",
+        "Ĉi tio ankaŭ forigos la registritajn progreson kaj takson. Ne eblas malfari tion.",
     ),
     ("Thriller", "Suspenso"),
     ("Thu", "ĵaŭ"),
@@ -1899,12 +1919,12 @@ pub static EO: &[(&str, &str)] = &[
     ("Today / tomorrow", "Hodiaŭ / morgaŭ"),
     ("Today already counts.", "La hodiaŭa tago jam kalkuliĝas."),
     (
-        "Too many attempts — please wait a moment and try again",
-        "Tro da provoj — bonvolu atendi momenton kaj provu denove",
+        "Too many attempts. Please wait a moment and try again",
+        "Tro da provoj. Bonvolu atendi momenton kaj provu denove",
     ),
     (
-        "Too many attempts — request a new code",
-        "Tro da provoj; petu novan kodon",
+        "Too many attempts. Request a new code",
+        "Tro da provoj. Petu novan kodon",
     ),
     (
         "Too many failed sign-in attempts. Please try again later.",
@@ -1959,17 +1979,17 @@ pub static EO: &[(&str, &str)] = &[
     ("Unlike", "Malŝati"),
     (
         "Unlock custom colors with Premium",
-        "Malŝlosu proprajn kolorojn per Premio",
+        "Malŝlosu proprajn kolorojn per Premium",
     ),
     (
         "Unlock more styles with Premium",
-        "Malŝlosu pliajn stilojn per Premio",
+        "Malŝlosu pliajn stilojn per Premium",
     ),
     (
         "Unlock more themes with Premium",
-        "Malŝlosu pliajn etosojn per Premio",
+        "Malŝlosu pliajn etosojn per Premium",
     ),
-    ("Unlock with Premium", "Malŝlosi per Premio"),
+    ("Unlock with Premium", "Malŝlosi per Premium"),
     ("Unmark", "Malmarki"),
     (
         "Unmark later episodes too?",
@@ -2038,11 +2058,11 @@ pub static EO: &[(&str, &str)] = &[
     ("Verification", "Kontrolo"),
     (
         "Verification is a Premium add-on for public figures: opt in and your badge upgrades from Premium to Verified.",
-        "Kontrolo estas altkvalita aldonaĵo por publikaj personoj: aktivigu ĝin kaj via insigno pligrandiĝas de altkvalita al kontrolita.",
+        "Kontrolo estas Premium-aldonaĵo por publikaj personoj: aktivigu ĝin, kaj via insigno pliboniĝas de Premium al kontrolita.",
     ),
     (
-        "Verification not complete — try again",
-        "Nekompleta konfirmo — provu denove",
+        "Verification not complete. Try again",
+        "Nekompleta konfirmo. Provu denove",
     ),
     ("Verification request pending", "Kontrolpeto atendas"),
     (
@@ -2054,7 +2074,7 @@ pub static EO: &[(&str, &str)] = &[
         "Verified badge for public figures",
         "Kontrolita insigno por publikaj figuroj",
     ),
-    ("Verified — you're human", "Konfirmite — vi ne estas roboto"),
+    ("Verified: you're human", "Konfirmite: vi ne estas roboto"),
     ("Verify email", "Kontroli retpoŝton"),
     (
         "Verifying you're human…",
@@ -2081,6 +2101,10 @@ pub static EO: &[(&str, &str)] = &[
         "Kun io spektita en ĉiu monato de la jaro",
     ),
     ("Watching now", "Nun spektataj"),
+    (
+        "We couldn't verify that you're human. Please try again",
+        "Ne eblis kontroli, ke vi estas homo. Bonvolu reprovi",
+    ),
     ("We sent a code to {email}", "Ni sendis kodon al {email}"),
     (
         "We sent a confirmation code to your email.",
@@ -2092,14 +2116,14 @@ pub static EO: &[(&str, &str)] = &[
     ("Weeks out", "Pli malproksimaj semajnoj"),
     ("Welcome to Renar", "Bonvenon al Renar"),
     ("Western", "Vesterno"),
-    ("What premium includes", "Kion premio inkluzivas"),
+    ("What premium includes", "Kion Premium inkluzivas"),
     (
         "Where \"Renar\" comes from, and how it's said.",
         "De kie venas \"Renar\", kaj kiel oni ĝin prononcas.",
     ),
     (
         "Where Renar's film, TV and book data comes from.",
-        "De kie venas la datumoj pri filmoj, serialoj kaj libroj de Renar.",
+        "De kie venas la datumoj pri filmoj, serioj kaj libroj de Renar.",
     ),
     (
         "Where to find our legal documents.",
@@ -2109,7 +2133,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Where?", "Kie?"),
     (
         "Which films and series are based on which books comes from Wikidata.",
-        "Kiuj filmoj kaj serialoj baziĝas sur kiuj libroj venas de Wikidata.",
+        "Kiuj filmoj kaj serioj baziĝas sur kiuj libroj, tio venas de Wikidata.",
     ),
     ("Whose grades", "Kies notoj"),
     ("With header", "Kun kapbildo"),
@@ -2129,8 +2153,8 @@ pub static EO: &[(&str, &str)] = &[
         "Vi jam havas {title} en via biblioteko sub tiu katalogkongruo. Forigu unu el la du duoblaj eroj.",
     ),
     (
-        "You already reviewed this title — edit your existing review instead",
-        "Vi jam recenzis ĉi tiun titolon — redaktu vian ekzistantan recenzon",
+        "You already reviewed this title. Edit your existing review instead",
+        "Vi jam recenzis ĉi tiun titolon. Redaktu vian ekzistantan recenzon",
     ),
     (
         "You already saved this title",
@@ -2175,14 +2199,14 @@ pub static EO: &[(&str, &str)] = &[
     ),
     (
         "You, at birth. It's also the vessel: it goes with you and carries your record, whether that's an app, a diary or only memory. It can sit at the centre or nearer one edge, so some roads ahead are longer than others.",
-        "Vi, ĉe naskiĝo. Ĝi estas ankaŭ la vazo: ĝi iras kun vi kaj portas vian registron, ĉu apo, ĉu taglibro, ĉu nur memoro. Ĝi povas sidi en la centro aŭ pli proksime al unu rando, do iuj vojoj antaŭe estas pli longaj ol aliaj.",
+        "Vi, ĉe naskiĝo. Ĝi estas ankaŭ la vazo: ĝi iras kun vi kaj portas vian registron, ĉu aplikaĵo, ĉu taglibro, ĉu nur memoro. Ĝi povas sidi en la centro aŭ pli proksime al unu rando, do iuj vojoj antaŭe estas pli longaj ol aliaj.",
     ),
     (
         "Your account exists, but the {days}-day grace period to confirm your email has passed, so you can't log in until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days.",
         "Via konto ekzistas, sed la {days}-taga gracperiodo por konfirmi vian retpoŝton jam pasis, do vi ne povas ensaluti ĝis vi konfirmos ĝin. Nekonfirmitaj kontoj estas forigitaj post {cleanup_days} tagoj.",
     ),
     (
-        "Your account has been created and you can already log in — but you have {days} days to confirm your email. After that you won't be able to log in until you confirm, and an unconfirmed account is deleted after {cleanup_days} days.",
+        "Your account has been created and you can already log in, but you have {days} days to confirm your email. After that you won't be able to log in until you confirm, and an unconfirmed account is deleted after {cleanup_days} days.",
         "Via konto jam estas kreita kaj vi jam povas ensaluti, sed vi havas {days} tagojn por konfirmi vian retpoŝton. Post tio vi ne povos ensaluti ĝis vi konfirmos ĝin, kaj nekonfirmita konto estas forigita post {cleanup_days} tagoj.",
     ),
     (
@@ -2203,8 +2227,8 @@ pub static EO: &[(&str, &str)] = &[
         "Viaj konto, biblioteko, epizoda historio, komentoj kaj sekvoj estos forigitaj post atendoperiodo. Ĝis ĝia fino vi povas nuligi tion en via profilo.",
     ),
     (
-        "Your continue-watching hub — pick up where you left off. The logo in the top-left corner (shown the same way on every other tab) always brings you back here.",
-        "Via centro por daŭrigi rigardadon — reprenu de kie vi restis. La emblemo en la supra maldekstra angulo (sama sur ĉiuj langetoj) ĉiam alportas vin reen ĉi tien.",
+        "Your continue-watching hub: pick up where you left off. The logo in the top-left corner (shown the same way on every other tab) always brings you back here.",
+        "Via centro por daŭrigi rigardadon: reprenu, kie vi ĉesis. La emblemo en la supra maldekstra angulo (sama sur ĉiuj langetoj) ĉiam revenigas vin ĉi tien.",
     ),
     (
         "Your custom collections of titles",
@@ -2219,17 +2243,21 @@ pub static EO: &[(&str, &str)] = &[
         "Via retpoŝto ŝanĝiĝas al {email}, kiam vi enigos la kodojn, kiujn ni sendis.",
     ),
     (
+        "Your email doesn't have to be confirmed. You can verify it here anytime, but there's no obligation to.",
+        "Via retpoŝto ne bezonas konfirmon. Vi povas kontroli ĝin ĉi tie iam ajn, sed estas neniu devigo fari tion.",
+    ),
+    (
+        "Your email is already confirmed. Change it from your profile",
+        "La retpoŝto jam estas konfirmita. Ŝanĝu ĝin en via profilo",
+    ),
+    (
         "Your email is changed. Log in with the new one.",
         "Via retpoŝtadreso estas ŝanĝita. Ensalutu per la nova.",
     ),
-    (
-        "Your email isn't required to be confirmed — you can verify it here anytime, but there's no obligation to.",
-        "Via retpoŝto ne bezonas konfirmon — vi povas kontroli ĝin ĉi tie iam ajn, sed estas neniu devigo fari tion.",
-    ),
     ("Your export is ready.", "Via eksporto pretas."),
     (
-        "Your feed is empty — follow people in Find!",
-        "Via fluo estas malplena — sekvu homojn en Serĉi!",
+        "Your feed is empty. Follow people in Find!",
+        "Via fluo estas malplena. Sekvu homojn en Serĉi!",
     ),
     (
         "Your films, shows & books in one place",
@@ -2245,8 +2273,8 @@ pub static EO: &[(&str, &str)] = &[
         "Via vivo. Ĝi maldikiĝas dum ĝi iras, kiel kreteto kiu eluziĝas, ĉar tempo estas elspezata; kiom dika ĝi komenciĝas kaj kiom rapide ĝi maldikiĝas diferencas por ĉiu. Iuj linioj iras rekte de la komenco al la fino; aliaj bukliĝas kaj spiraliĝas, vivante pli en la sama tempo. La finita linio estas la renar: la registro de vivo.",
     ),
     (
-        "Your profile photo sits in the circle — drag to choose what shows behind it",
-        "Via profila foto estas en la cirklo — trenu por elekti kio montriĝas malantaŭe",
+        "Your profile photo sits in the circle. Drag to choose what shows behind it",
+        "Via profila foto estas en la cirklo. Trenu por elekti, kio montriĝas malantaŭe",
     ),
     ("Your rating", "Via takso"),
     ("Your rating: {rating}/100", "Via takso: {rating}/100"),
@@ -2255,8 +2283,8 @@ pub static EO: &[(&str, &str)] = &[
         "Via seanco finiĝis. Bonvolu provi denove.",
     ),
     (
-        "Your watch time, ratings, and genre breakdown — a look back at everything you've watched.",
-        "Via rigardotempo, taksadoj kaj distribuo laŭ ĝenro — retrospekto pri ĉio, kion vi rigardis.",
+        "Your watch time, ratings, and genre breakdown: a look back at everything you've watched.",
+        "Via spektotempo, taksoj kaj distribuo laŭ ĝenro: retrospekto pri ĉio, kion vi spektis.",
     ),
     ("Yours for life", "Via por ĉiam"),
     (
@@ -2293,8 +2321,8 @@ pub static EO: &[(&str, &str)] = &[
     ("p. {n}/{total}", "p. {n}/{total}"),
     ("pages", "paĝoj"),
     ("paused", "paŭzigis"),
-    ("ren — journey", "ren — vojaĝo"),
-    ("ren — journey · -ar — vessel", "ren — vojaĝo · -ar — vazo"),
+    ("ren: journey", "ren: vojaĝo"),
+    ("ren: journey · -ar: vessel", "ren: vojaĝo · -ar: vazo"),
     (
         "season and episode must be given together",
         "Sezono kaj epizodo devas esti donitaj kune",
@@ -2334,13 +2362,13 @@ pub static EO: &[(&str, &str)] = &[
     ("{n} DAYS", "{n} TAGOJ"),
     ("{n} DAYS AGO", "ANTAŬ {n} TAGOJ"),
     ("{n} MO", "{n} MON."),
-    ("{n} MO AGO", "ANTAŬ {n} MON"),
+    ("{n} MO AGO", "ANTAŬ {n} MON."),
     ("{n} MOS", "{n} MON."),
-    ("{n} MOS AGO", "ANTAŬ {n} MON"),
+    ("{n} MOS AGO", "ANTAŬ {n} MON."),
     ("{n} WK", "{n} SEM."),
-    ("{n} WK AGO", "ANTAŬ {n} SEM"),
+    ("{n} WK AGO", "ANTAŬ {n} SEM."),
     ("{n} WKS", "{n} SEM."),
-    ("{n} WKS AGO", "ANTAŬ {n} SEM"),
+    ("{n} WKS AGO", "ANTAŬ {n} SEM."),
     ("{n} YR AGO", "ANTAŬ {n} JARO"),
     ("{n} YRS AGO", "ANTAŬ {n} JAROJ"),
     ("{n} already in your library", "{n} jam en via biblioteko"),
@@ -2429,11 +2457,10 @@ pub static EO: &[(&str, &str)] = &[
         "{version} · build {build} · {channel}",
         "{version} · konstruo {build} · {channel}",
     ),
-    ("{week} eps · 7d", "{week} epizodoj · 7t"),
+    ("{week} eps · 7d", "{week} ep. · 7t"),
     (
         "{week} eps · 7d · {streak}d streak",
-        "{week} epizodoj · 7t · {streak}t seninterrompo",
+        "{week} ep. · 7t · sinsekvo de {streak}t",
     ),
     ("~{n} min/ep", "~{n} min/ep."),
-    ("— End of the list —", "— Fino de la listo —"),
 ];

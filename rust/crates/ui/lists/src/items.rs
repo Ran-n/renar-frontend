@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132926
-+ Revised: 	2026/12/28 05:51:20.557901
++ Revised: 	2026/12/28 06:59:47.453770
 */
 
 //! The titles on one list, and the order the reader puts them in.
@@ -126,9 +126,9 @@ impl Items {
         self.loading.set(true);
         let load = self.load.cloned() + 1;
         self.load.set(load);
-        let api = consume_context::<Api>();
+        let (api, lang) = (consume_context::<Api>(), consume_context::<Words>().lang());
         self.saving.stay(async move {
-            let list = api.list(self.list).await;
+            let list = api.list(self.list, lang).await;
             if self.load.cloned() != load {
                 return;
             }

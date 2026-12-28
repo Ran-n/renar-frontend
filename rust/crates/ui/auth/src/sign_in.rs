@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:09.173493
-+ Revised: 	2026/12/25 02:50:49.813047
++ Revised: 	2026/12/28 06:59:46.564218
 */
 
 //! Signing in with a username or address and the password.
@@ -91,16 +91,16 @@ impl SignIn {
         let words = self.words;
         match error {
             ApiError::Refused { status: 429, .. } => words
-                .tr("Too many attempts — please wait a moment and try again")
+                .tr("Too many attempts. Please wait a moment and try again")
                 .to_owned(),
             ApiError::Refused { status: 403, .. } => words
-                .tr("Access blocked — contact support if this persists")
+                .tr("Access blocked. Contact support if this persists")
                 .to_owned(),
             // whoever opened the server's field can see and mend the address
             ApiError::Unreachable if *self.server.shown.peek() => {
                 let url = consume_context::<Api>().address();
                 fill(
-                    words.tr("Cannot reach {url} — check the server address"),
+                    words.tr("Cannot reach {url}. Check the server address"),
                     &[("url", &url)],
                 )
             }

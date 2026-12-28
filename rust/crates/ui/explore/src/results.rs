@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.978038
-+ Revised: 	2026/12/27 02:03:28.097479
++ Revised: 	2026/12/28 06:59:46.874482
 */
 
 //! Where the titles show, or why there are none.
@@ -33,7 +33,7 @@ pub fn Results() -> Element {
                 if *explore.awaits_books.read() {
                     Loading {}
                 } else {
-                    p { class: "explore-end", {words.tr("— End of the list —")} }
+                    p { class: "explore-end", {words.tr("End of the list")} }
                 }
             }
         },

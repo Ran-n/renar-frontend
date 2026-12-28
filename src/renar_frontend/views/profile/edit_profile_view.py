@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.097455
-Revised: 2026/12/22 11:33:12.120475
+Revised: 2026/12/28 06:59:51.673354
 
 Edit profile page: avatar with camera badge, name and email fields.
 """
@@ -224,7 +224,7 @@ def edit_profile_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, 
             # session stays logged in, so route back to Profile instead of
             # Login; it reloads fresh from /auth/me and shows the
             # cancel-deletion banner (see profile_view.py).
-            notify(_("Account scheduled for deletion — you can cancel any time before then"))
+            notify(_("Account scheduled for deletion. You can cancel any time before then"))
             navigate_safe(page, "/profile")
 
         def do_delete(e):

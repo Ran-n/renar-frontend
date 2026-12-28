@@ -2,14 +2,15 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/12 03:02:57.998852
-Revised: 2026/12/14 19:12:12.283856
+Revised: 2026/12/28 06:59:52.901326
 
 i18n completeness: every user-facing string must exist in every locale.
 
-Three invariants:
+Four invariants:
  - all locale tables share one key set (no language lags behind),
  - every `_("...")` literal in the source is a key in every table,
- - a translation keeps exactly the `{placeholder}` tokens of its source.
+ - a translation keeps exactly the `{placeholder}` tokens of its source,
+ - no text has an em-dash in it.
 """
 
 import ast
@@ -118,6 +119,13 @@ def test_translations_keep_source_placeholders():
             expected = set(_PLACEHOLDER.findall(source))
             got = set(_PLACEHOLDER.findall(translated))
             assert expected == got, f"[{lang}] {source!r} -> {translated!r}: placeholders {expected} != {got}"
+
+
+def test_no_text_has_a_dash_for_punctuation():
+    """ "—" stands for a value there isn't; in a sentence a full stop, a colon or a comma does its work."""
+    for lang, table in TRANSLATIONS.items():
+        dashed = [source for source, text in table.items() if any("—" in shown != "—" for shown in (source, text))]
+        assert not dashed, f"[{lang}] {dashed}"
 
 
 @pytest.mark.parametrize(

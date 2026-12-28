@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:11:22.860209
-Revised: 2026/12/14 01:22:58.658874
+Revised: 2026/12/28 06:59:53.029139
 
 Unit tests for views/title/watch_date.py (item 52): the watch date line shown,
 hidden and undated; the two pickers (each dismissal, the same moment, a time
@@ -247,7 +247,7 @@ class TestSaving:
         self._pick(page, line)
         snack = page._dialogs[-1]
         assert isinstance(snack, ft.SnackBar)
-        assert snack.content.value == "Could not change the date — please try again."
+        assert snack.content.value == "Could not change the date. Please try again."
         assert label(line) == "Watched 05 Jan 2026 21:40"
         assert button(line).disabled is False and button(line).opacity == 1.0
         on_saved.assert_not_called()
@@ -271,7 +271,7 @@ class TestSaving:
         save = MagicMock(side_effect=ApiError(422, "watched_at is before 1900"))
         line = watch_date_line(page, make_api(), WatchDate("2026-01-05T20:40:00+00:00", 60), save, MagicMock())
         self._pick(page, line)
-        assert page._dialogs[-1].content.value == "Non se puido cambiar a data — inténtao de novo."
+        assert page._dialogs[-1].content.value == "Non se puido cambiar a data. Téntao de novo."
 
     def test_while_saving_it_is_greyed_out_and_deaf_to_taps(self):
         page, line, save, on_saved = build()

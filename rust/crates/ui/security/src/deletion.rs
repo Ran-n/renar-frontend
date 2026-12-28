@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:10.429530
-+ Revised: 	2026/12/27 23:57:20.389713
++ Revised: 	2026/12/28 06:59:47.956824
 */
 
 //! Asking for the account to be deleted. It happens after a wait, and until then the profile offers to cancel it.
@@ -68,7 +68,7 @@ impl Deletion {
 /// The deletion was asked for: the account waits for it, and the reader is told, also after closing the dialog.
 fn asked(words: Words) {
     amend(leave);
-    let text = "Account scheduled for deletion — you can cancel any time before then";
+    let text = "Account scheduled for deletion. You can cancel any time before then";
     consume_context::<Toasts>().say(words.tr(text));
 }
 

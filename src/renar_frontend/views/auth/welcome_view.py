@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/16 09:21:34.634563
-Revised: 2026/12/13 23:13:44.533968
+Revised: 2026/12/28 06:59:51.167963
 
 First-login welcome tour: a handful of steps introducing the app's main
 sections, shown once (has_seen_welcome flips server-side so it doesn't
@@ -113,8 +113,8 @@ def _steps(_):
             None,
             _("Home"),
             _(
-                "Your continue-watching hub — pick up where you left off. "
-                "The logo in the top-left corner (shown the same way on every other tab) always brings you back here."
+                "Your continue-watching hub: pick up where you left off. The logo in the top-left corner (shown the "
+                "same way on every other tab) always brings you back here."
             ),
         ),
         (
@@ -139,7 +139,7 @@ def _steps(_):
             "tab",
             3,
             _("Stats"),
-            _("Your watch time, ratings, and genre breakdown — a look back at everything you've watched."),
+            _("Your watch time, ratings, and genre breakdown: a look back at everything you've watched."),
         ),
         (
             "tab",

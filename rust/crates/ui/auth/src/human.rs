@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:56:32.713683
-+ Revised: 	2026/12/25 14:19:35.404732
++ Revised: 	2026/12/28 06:59:46.495075
 */
 
 //! The "are you a person" check, in a frame like the fields around it.
@@ -36,7 +36,7 @@ impl Proof {
         match self {
             Self::Solved(token) => Ok(Some(token.clone())),
             Self::Skipped => Ok(None),
-            Self::Starting | Self::Asked => Err("Verification not complete — try again"),
+            Self::Starting | Self::Asked => Err("Verification not complete. Try again"),
         }
     }
 
@@ -75,7 +75,7 @@ impl State {
         match self {
             Self::Starting => (None, "Verifying you're human…"),
             Self::Open(check) => (Some(check), "Verifying you're human…"),
-            Self::Solved(check) => (Some(check), "Verified — you're human"),
+            Self::Solved(check) => (Some(check), "Verified: you're human"),
             Self::Failed(why) => (None, why),
         }
     }

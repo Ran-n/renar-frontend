@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:26.546494
-+ Revised: 	2026/12/25 02:50:26.546494
++ Revised: 	2026/12/28 06:59:46.245144
 */
 
 //! What the name and the mark mean.
@@ -46,7 +46,7 @@ pub fn AboutScreen() -> Element {
                 }
                 Name {}
                 Mark {}
-                p { class: "about-end", {words.tr("ren — journey · -ar — vessel")} }
+                p { class: "about-end", {words.tr("ren: journey · -ar: vessel")} }
             }
         }
     }

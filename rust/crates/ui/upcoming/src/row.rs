@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.567843
-+ Revised: 	2026/12/25 02:50:47.567843
++ Revised: 	2026/12/28 06:59:49.887341
 */
 
 //! One release: the title, which episode or that it is a film, the day, and the countdown.
@@ -11,11 +11,11 @@ use jiff::civil::Date;
 use renar_model_api::{Kind, UpcomingItem};
 use renar_model_i18n::Lang;
 use renar_platform_api::{PictureSize, sized};
+use renar_ui_home::episode_label::EpisodeStyle;
+use renar_ui_home::wording::dates::day_text;
 use renar_ui_shared::{Account, Nav, Opening, Picture, Screen, Symbol, use_words};
 
 use crate::countdown::{Pill, Pills};
-use crate::day::written;
-use crate::episode::{Style, episode_label};
 
 const SMALL: PictureSize = PictureSize("w92");
 
@@ -25,7 +25,13 @@ pub fn Row(item: UpcomingItem, pills: ReadSignal<Pills>) -> Element {
     let nav = use_context::<Nav>();
     let account = use_context::<Account>();
     let words = use_words();
-    let style = use_memo(move || account.user().as_ref().map(Style::of).unwrap_or_default());
+    let style = use_memo(move || {
+        account
+            .user()
+            .as_ref()
+            .map(EpisodeStyle::of)
+            .unwrap_or_default()
+    });
     let Some((what, day)) = facts(&item, style(), words.lang()) else {
         tracing::error!(entry = item.item_id, "a release has no day or no episode");
         return rsx! { p { class: "upcoming-wrong", {words.tr("This item couldn't be shown")} } };
@@ -56,16 +62,16 @@ pub fn Row(item: UpcomingItem, pills: ReadSignal<Pills>) -> Element {
 }
 
 /// What comes out and its day, in words; nothing when the server's row lacks one of them.
-fn facts(item: &UpcomingItem, style: Style, lang: Lang) -> Option<(String, String)> {
+fn facts(item: &UpcomingItem, style: EpisodeStyle, lang: Lang) -> Option<(String, String)> {
     let day: Date = item.date.parse().ok()?;
     let what = if is_series(item) {
-        let label = episode_label(style, (item.season?, item.episode?), lang);
+        let label = style.write(item.season?, item.episode?, lang);
         let name = item.episode_name.as_deref().filter(|name| !name.is_empty());
         name.map_or_else(|| label.clone(), |name| format!("{label} \u{b7} {name}"))
     } else {
         lang.tr("Film release").to_owned()
     };
-    Some((what, written(day, lang)))
+    Some((what, day_text(day, lang)))
 }
 
 fn is_series(item: &UpcomingItem) -> bool {
@@ -106,7 +112,7 @@ mod tests {
     use renar_model_i18n::Lang;
     use renar_ui_shared::Screen;
 
-    use super::{Style, facts, screen};
+    use super::{EpisodeStyle, facts, screen};
 
     fn episode() -> UpcomingItem {
         UpcomingItem {
@@ -131,8 +137,9 @@ mod tests {
 
     #[test]
     fn an_episode_says_its_number_and_its_name() {
-        let words =
-            |item: &UpcomingItem| facts(item, Style::Cross, Lang::English).expect("a whole row");
+        let words = |item: &UpcomingItem| {
+            facts(item, EpisodeStyle::Cross, Lang::English).expect("a whole row")
+        };
         let day = "05 Mar 2026".to_owned();
         assert_eq!(
             words(&episode()),
@@ -157,7 +164,7 @@ mod tests {
             ..episode()
         };
         for item in [no_day, no_number] {
-            assert_eq!(facts(&item, Style::Cross, Lang::English), None);
+            assert_eq!(facts(&item, EpisodeStyle::Cross, Lang::English), None);
         }
     }
 

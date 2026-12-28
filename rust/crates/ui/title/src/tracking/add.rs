@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.007575
-+ Revised: 	2026/12/27 23:47:12.621716
++ Revised: 	2026/12/28 06:59:49.577112
 */
 
 //! Putting a title in the library.
@@ -10,8 +10,8 @@ use dioxus::prelude::*;
 use renar_model_api::{NewEntry, Status};
 use renar_model_i18n::fill;
 use renar_platform_api::Api;
-use renar_ui_shared::{Change, Changes, IconButton, Symbol};
-use renar_ui_watch::{complain, finish};
+use renar_ui_shared::{Change, Changes, IconButton, Symbol, outlive};
+use renar_ui_watch::complain;
 
 use super::StatusPicker;
 use crate::facts::startable;
@@ -76,7 +76,7 @@ impl Page {
     async fn add(mut self, status: Status) {
         let new = self.new_entry(status);
         let (api, changes) = (consume_context::<Api>(), consume_context::<Changes>());
-        let adding = finish(async move {
+        let adding = outlive(async move {
             let added = api.add_entry(&new).await;
             if let Ok(entry) = &added {
                 changes.note(Change::Entry(Box::new(entry.clone())));

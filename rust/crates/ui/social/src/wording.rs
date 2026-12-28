@@ -1,30 +1,27 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.746736
-+ Revised: 	2026/12/28 05:36:15.121616
++ Revised: 	2026/12/28 06:59:48.385505
 */
 
 //! What the screens about people say.
 
-use renar_model_api::{Entry, FeedEntry, Kind, PublicUser, Seen};
+use renar_model_api::{Entry, FeedEntry, Kind, PublicUser, Seen, Status};
 use renar_model_i18n::{Lang, fill};
+use renar_ui_home::wording::media::status_verb;
 
 const SEPARATOR: &str = " · ";
 
 /// What someone did: "wants to watch", "finished". A status the app doesn't know is said as it came.
 pub fn verb(entry: &FeedEntry, lang: Lang) -> &str {
-    let is_book = entry.media_type == Kind::Book.wire();
-    match (entry.status.as_str(), is_book) {
-        ("want_to_watch", false) => lang.tr("wants to watch"),
-        ("want_to_watch", true) => lang.tr("wants to read"),
-        ("watching", false) => lang.tr("is watching"),
-        ("watching", true) => lang.tr("is reading"),
-        ("paused", _) => lang.tr("paused"),
-        ("completed", false) => lang.tr("finished"),
-        ("completed", true) => lang.tr("finished reading"),
-        ("dropped", _) => lang.tr("dropped"),
-        (other, _) => other,
-    }
+    let status = Status::ALL
+        .into_iter()
+        .find(|status| status.wire() == entry.status);
+    let kind = Kind::ALL
+        .into_iter()
+        .find(|kind| kind.wire() == entry.media_type);
+    let verb = |status| lang.tr(status_verb(status, kind.unwrap_or(Kind::Unknown)));
+    status.map_or(entry.status.as_str(), verb)
 }
 
 /// The status of an entry in someone's library.

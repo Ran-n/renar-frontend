@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:09.877873
-+ Revised: 	2026/12/25 03:01:19.628713
++ Revised: 	2026/12/28 06:59:46.623504
 */
 
 //! What each step of the tour says, and where its light falls.
@@ -75,11 +75,11 @@ impl Shows {
     pub fn text(self, words: Words) -> &'static str {
         match self {
             Self::Greeting => words.tr("Your films, shows & books in one place. Here's a quick look at what's where."),
-            Self::Home => words.tr("Your continue-watching hub — pick up where you left off. The logo in the top-left corner (shown the same way on every other tab) always brings you back here."),
+            Self::Home => words.tr("Your continue-watching hub: pick up where you left off. The logo in the top-left corner (shown the same way on every other tab) always brings you back here."),
             Self::Tab(0) => words.tr("Everything you're watching, watched, or plan to watch. Add titles and track progress season by season."),
             Self::Tab(1) => words.tr("Discover new films and shows, browse by genre, and see what's trending."),
             Self::Tab(2) => words.tr("New episodes and releases for the titles you follow, so you never miss a premiere."),
-            Self::Tab(3) => words.tr("Your watch time, ratings, and genre breakdown — a look back at everything you've watched."),
+            Self::Tab(3) => words.tr("Your watch time, ratings, and genre breakdown: a look back at everything you've watched."),
             Self::Tab(_) => words.tr("Customize your profile, follow friends, and see their activity from the Profile tab."),
         }
     }

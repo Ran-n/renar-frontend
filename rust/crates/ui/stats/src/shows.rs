@@ -1,18 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.227587
-+ Revised: 	2026/12/25 02:50:43.227587
++ Revised: 	2026/12/28 06:59:48.575497
 */
 
 //! The series watched the most.
 
 use dioxus::prelude::*;
 use renar_model_api::MostWatchedShow;
+use renar_ui_home::wording::facts::episodes_text;
 use renar_ui_shared::{Picture, Screen, Symbol, use_words};
 
 use crate::numbers::use_numbers;
 use crate::pieces::{Page, Waiting};
-use crate::wording::{episodes, watch_time};
+use crate::wording::watch_time;
 
 /// The most watched series, the first one first.
 #[component]
@@ -51,7 +52,7 @@ fn Show(place: usize, show: MostWatchedShow) -> Element {
     let lang = use_words().lang();
     let watched = format!(
         "{} · {}",
-        episodes(show.episodes, lang),
+        episodes_text(show.episodes, lang),
         watch_time(show.minutes, lang)
     );
     rsx! {

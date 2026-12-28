@@ -1,16 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.775684
-+ Revised: 	2026/12/26 19:40:37.743475
++ Revised: 	2026/12/28 06:59:47.257366
 */
 
 //! How this reader's shelf is drawn: which of a title's names it shows, and how it writes episodes.
 
 use dioxus::prelude::*;
 use renar_model_api::{Entry, User};
+use renar_ui_home::episode_label::EpisodeStyle;
 use renar_ui_shared::Account;
-
-use crate::label::EpisodeStyle;
 
 /// The reader's own ways. Premium ones count only while premium lasts.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -22,12 +21,9 @@ pub struct Manner {
 
 impl Manner {
     fn new(user: Option<&User>) -> Self {
-        let premium = user.filter(|user| user.is_premium);
         Self {
             originals: user.is_some_and(|user| user.show_original_titles),
-            style: premium
-                .map(|user| EpisodeStyle::named(&user.episode_label_style))
-                .unwrap_or_default(),
+            style: user.map(EpisodeStyle::of).unwrap_or_default(),
         }
     }
 
@@ -56,8 +52,7 @@ pub fn use_manner() -> Memo<Manner> {
 mod tests {
     use renar_model_api::{Entry, User};
 
-    use super::Manner;
-    use crate::label::EpisodeStyle;
+    use super::{EpisodeStyle, Manner};
     use crate::rows::samples::entry;
 
     #[test]

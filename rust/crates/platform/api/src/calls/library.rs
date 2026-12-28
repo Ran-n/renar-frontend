@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.445057
-+ Revised: 	2026/12/26 00:30:49.205998
++ Revised: 	2026/12/28 06:59:45.933921
 */
 
 //! The reader's library: its entries, their own pictures, and what everyone gives a title.
@@ -127,9 +127,10 @@ impl Api {
         Ok(Page { rows, more })
     }
 
-    /// Which titles are in the library, all of them.
-    pub async fn library_keys(&self) -> Result<Vec<MediaKey>, ApiError> {
-        self.get("/media/keys").answer().await
+    /// Which titles are in the library, all of them, named in `lang`.
+    pub async fn library_keys(&self, lang: Lang) -> Result<Vec<MediaKey>, ApiError> {
+        let call = self.get("/media/keys").with("lang", lang.server_code());
+        call.answer().await
     }
 
     /// One entry, fresh.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.700674
-+ Revised: 	2026/12/28 05:51:20.156066
++ Revised: 	2026/12/28 06:59:47.195289
 */
 
 //! The library: a shelf of posters, filtered by kind, status, favourites and a search.
@@ -13,7 +13,6 @@ mod kept;
 mod label;
 mod manner;
 mod menu;
-mod next;
 mod rows;
 mod rules;
 mod search;
@@ -33,7 +32,6 @@ use filters::{Chips, SearchBox, Tabs};
 pub use kept::{DEFAULT_PAGE_SIZE, PAGE_SIZES, page_size, save_page_size};
 use manner::use_manner_provider;
 use menu::Question;
-pub use next::{is_caught_up, mark_next_episode};
 use shelf::Shelf;
 pub use store::Library;
 

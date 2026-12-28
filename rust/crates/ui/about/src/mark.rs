@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:26.733420
-+ Revised: 	2026/12/25 15:42:57.028967
++ Revised: 	2026/12/28 06:59:46.310406
 */
 
 //! What the mark means, and its colours.
@@ -37,9 +37,9 @@ pub fn Mark() -> Element {
                 Ground { ground: ON_DARK, caption: words.tr("On dark") }
                 Ground { ground: ON_LIGHT, caption: words.tr("On light") }
             }
-            Pair { title: words.tr("The point — the start"), text: words.tr("You, at birth. It's also the vessel: it goes with you and carries your record, whether that's an app, a diary or only memory. It can sit at the centre or nearer one edge, so some roads ahead are longer than others.") }
-            Pair { title: words.tr("The line — ren"), text: words.tr("Your life. It thins as it goes, like a crayon wearing down, because time is being spent; how thick it starts and how fast it thins differ for everyone. Some lines run straight from start to end; others loop and spiral, living more in the same time. The finished line is the renar: the log of a life.") }
-            Pair { title: words.tr("The rings — the end"), text: words.tr("Reaching the inner ring is when the end is marked. The gap after it is extra time, like stoppage time in a match: some lives end right at the first ring, others get a few more minutes, but every line ends before the second. Past it lies the otherworld.") }
+            Pair { title: words.tr("The point: the start"), text: words.tr("You, at birth. It's also the vessel: it goes with you and carries your record, whether that's an app, a diary or only memory. It can sit at the centre or nearer one edge, so some roads ahead are longer than others.") }
+            Pair { title: words.tr("The line: ren"), text: words.tr("Your life. It thins as it goes, like a crayon wearing down, because time is being spent; how thick it starts and how fast it thins differ for everyone. Some lines run straight from start to end; others loop and spiral, living more in the same time. The finished line is the renar: the log of a life.") }
+            Pair { title: words.tr("The rings: the end"), text: words.tr("Reaching the inner ring is when the end is marked. The gap after it is extra time, like stoppage time in a match: some lives end right at the first ring, others get a few more minutes, but every line ends before the second. Past it lies the otherworld.") }
             hr {}
             p { class: "about-aside", {words.tr("The spiral and its ring take their shape from the cup-and-ring carvings left across Atlantic Galicia in the Bronze Age, and from the old tradition of giving a seal or coin die a fixed boundary to live inside.")} }
             p { class: "about-aside", {words.tr("The rings are the threshold of the otherworld of Celtic and Galician lore, which the dead reach by a crossing, much as Charon ferried them in Greek myth. Galicia still says that whoever doesn't go to San Andrés de Teixido alive goes there dead.")} }
@@ -64,7 +64,7 @@ fn Palette() -> Element {
     let words = use_words();
     rsx! {
         h3 { {words.tr("The palette")} }
-        p { {words.tr("Granite and weathered bronze rather than terracotta and cream — colors worn by permanence, not warmed by nostalgia.")} }
+        p { {words.tr("Granite and weathered bronze rather than terracotta and cream: colors worn by permanence, not warmed by nostalgia.")} }
         div {
             Colour { ink: SLATE, name: words.tr("Slate ink"), about: words.tr("The mark and the type.") }
             Colour { ink: PATINA, name: words.tr("Patina"), about: words.tr("The single accent color, used once per view.") }

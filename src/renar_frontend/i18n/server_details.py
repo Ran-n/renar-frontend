@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/08 18:39:28.077891
-Revised: 2026/12/23 16:26:56.173727
+Revised: 2026/12/28 06:59:50.782283
 
 The error details the backend (renar-backend) can send to the app, in its own
 English words. api_error_message (views/ui.py) shows them through
@@ -24,8 +24,6 @@ SERVER_DETAILS = (
     "A book has no seasons",
     "A book has no stills",
     "An invite code is required to register",
-    "Code has expired — request a new one",
-    "Human verification failed — please try again",
     "Incorrect code",
     "Invalid invite code",
     "Invite code has been fully used",
@@ -35,7 +33,6 @@ SERVER_DETAILS = (
     "Premium required for this progress style",
     "Premium required for this theme",
     "Registration is currently closed",
-    "Too many attempts — request a new code",
     "Username or email already taken",
     "You must accept the Terms of Service",
     "A show needs a season and an episode",
@@ -48,7 +45,6 @@ SERVER_DETAILS = (
     "Could not read that image file",
     "Current password is incorrect",
     "Email already confirmed",
-    "Email already confirmed — use the profile email-change flow instead",
     "Email already taken",
     "Entry is already linked to a catalog title",
     "Incorrect username or password",
@@ -83,14 +79,12 @@ SERVER_DETAILS = (
     "Rewatch event not found",
     "season and episode must be given together",
     "Session expired",
-    "Session expired — reload the register page",
     "Start the authenticator set-up again",
     "Streaming services are unavailable right now",
     "That edition belongs to another book",
     "That image is too large",
     "That title is not a catalog match for this entry",
     "That title is of another media type",
-    "That title was just linked by another request — refresh and try again",
     "The book catalog is unavailable",
     "The film catalog is not configured",
     "The film catalog is unavailable",
@@ -120,13 +114,17 @@ SERVER_DETAILS = (
     "Verification requests are currently disabled",
     "Watch every aired episode of this season before rating it",
     "Wrong authenticator code",
-    "You already reviewed this title — edit your existing review instead",
     "You already saved this title",
     "You can't block yourself",
     "You can't report your own comment",
     "You can't report your own review",
     "You can't report yourself",
     "You cannot follow yourself",
+    "This account no longer exists.",
+    "This file has too many titles to import: 100,000 is the most.",
+    "This file has too many comments to import: 20,000 is the most.",
+    "The import took too long and was stopped. What it had imported by then is kept.",
+    "The upload took too long. Please try again on a faster connection.",
     "This file is damaged and can't be read.",
     "This file is damaged: it holds the same file twice.",
     "Temporary server error, please retry",
@@ -161,9 +159,26 @@ NOT_SHOWN = (
     "lang: String should match pattern '^(en|gl|pt|es|eo)$'",
 )
 
-# Details whose own words are technical (a field name, a server clock): the line the app shows instead, a key in
-# every translation table.
+# Details whose own words aren't for a reader (a field name, a server clock, a dash where the app writes a full stop):
+# the line the app shows instead, a key in every translation table.
 SERVER_DETAIL_ALIASES = {
+    "Email already confirmed — use the profile email-change flow instead": (
+        "Your email is already confirmed. Change it from your profile"
+    ),
+    "Session expired — reload the register page": "Session expired. Reload the register page",
+    "That title was just linked by another request — refresh and try again": (
+        "That title was just linked by another request. Refresh and try again"
+    ),
+    "You already reviewed this title — edit your existing review instead": (
+        "You already reviewed this title. Edit your existing review instead"
+    ),
+    "Human verification failed — please try again": "We couldn't verify that you're human. Please try again",
+    "Code has expired — request a new one": "That code has expired. Request a new one",
+    "Too many attempts — request a new code": "Too many attempts. Request a new code",
+    "This account has been banned.": "This account has been banned",
+    "Import was interrupted by a server restart. Please re-run it.": (
+        "The server restarted during the import. Please start it again."
+    ),
     "Not Found": "Not found",
     "Too many requests": "Too many requests. Please wait a moment and try again.",
     "username or email already taken": "Username or email already taken",

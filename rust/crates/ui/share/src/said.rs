@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:29.644161
-+ Revised: 	2026/12/25 13:52:29.644161
++ Revised: 	2026/12/28 06:59:48.014644
 */
 
 //! The card of a comment or a review. The discussion knows only which title or episode it is under, so the poster and
@@ -10,18 +10,17 @@
 use dioxus::prelude::*;
 use futures_util::future::join3;
 use jiff::Timestamp;
-use jiff::tz::TimeZone;
 use renar_model_api::{Comment, Details, Entry, Episode, Review};
 use renar_model_i18n::Lang;
 use renar_platform_api::{Api, ApiError, Thread};
 use renar_share::{Badge, CommentArt, CommentCard, comment_card};
 use renar_ui_home::episode_label::EpisodeStyle;
+use renar_ui_home::wording::dates::moment_day;
 use renar_ui_home::wording::media::{kind_label, shown_title};
 use renar_ui_shared::{Account, Words};
 use renar_ui_talk::{Said, ShareCard};
 
 use crate::send::{hand_over, not_made, picture};
-use crate::wording::day_text;
 
 /// What the server knows of the title a discussion is under. Each part may be missing: a title typed by hand has no
 /// place in the catalog.
@@ -66,8 +65,7 @@ async fn look_up(thread: &Thread, lang: Lang) -> Under {
 
 /// The day a moment was, on this device's clock.
 fn day_of(moment: Timestamp, lang: Lang) -> String {
-    let day = moment.to_zoned_datetime(TimeZone::system()).date();
-    day_text(&day.to_string(), lang)
+    moment_day(moment, None, lang)
 }
 
 fn badge_of(badge: Option<&str>) -> Option<Badge> {

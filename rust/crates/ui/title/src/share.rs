@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:30.798583
-+ Revised: 	2026/12/27 15:55:40.370755
++ Revised: 	2026/12/28 06:59:49.513005
 */
 
 //! The pictures a title's page shares: the title's own card, a season's and an episode's. Each says what the page says,
@@ -13,10 +13,11 @@ use dioxus::prelude::*;
 use futures_util::future::join;
 use renar_model_api::{Details, Episode, Kind, Ratings};
 use renar_platform_api::{Api, ApiError, EpisodeRef};
+use renar_ui_home::wording::dates::air_date_text;
+use renar_ui_home::wording::facts::episodes_text;
 use renar_ui_home::wording::media::kind_label;
 use renar_ui_share::wording::{
-    day_text, episode_air, episode_grade, episodes_text, season_run, show_facts, show_status,
-    title_grade,
+    episode_air, episode_grade, season_run, show_facts, show_status, title_grade,
 };
 use renar_ui_share::{
     About, GradesOf, Paths, SeasonCard, TitleCard, share_grades, share_season, share_series,
@@ -236,7 +237,7 @@ impl Page {
             let (own, still) = self.own_of(spot);
             let card = TitleCard {
                 title: episode.name.clone(),
-                air_date: day.map(|day| day_text(day, lang)),
+                air_date: day.map(|day| air_date_text(day, lang)),
                 rating: grade.value,
                 rating_source: grade.source,
                 kind: Some(format!("{} · {}", lang.tr("TV Show"), lang.tr("Episode"))),

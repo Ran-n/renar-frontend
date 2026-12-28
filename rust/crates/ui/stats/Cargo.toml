@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/25 02:50:36.321297
-#+ Revised: 	2026/12/27 23:47:04.362000
+#+ Revised: 	2026/12/28 06:59:48.449971
 # ------------------------------------------------------------------------------
 
 [package]
@@ -23,7 +23,6 @@ renar-ui-home.workspace = true
 renar-ui-shared.workspace = true
 renar-ui-watch.workspace = true
 dioxus.workspace = true
-futures-channel.workspace = true
 futures-util.workspace = true
 jiff.workspace = true
 tracing.workspace = true

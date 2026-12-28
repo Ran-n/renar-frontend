@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.270395
-+ Revised: 	2026/12/25 02:50:28.270395
++ Revised: 	2026/12/28 06:59:46.748748
 */
 
 //! What both screens are made of.
@@ -53,5 +53,20 @@ mod tests {
         );
         assert_eq!(line, "Export failed: Something went wrong");
         assert_eq!(failure("Export failed: {error}", None, Lang::English), line);
+    }
+
+    #[test]
+    fn an_import_that_was_stopped_says_what_the_server_said() {
+        let why = [
+            "This file has too many titles to import: 100,000 is the most.",
+            "This file has too many comments to import: 20,000 is the most.",
+            "The import took too long and was stopped. What it had imported by then is kept.",
+        ];
+        for why in why {
+            for lang in Lang::ALL {
+                let line = failure("Import failed: {error}", Some(why), lang);
+                assert!(line.ends_with(lang.tr(why)), "{lang:?}: {line}");
+            }
+        }
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.001144
-+ Revised: 	2026/12/27 23:47:01.504079
++ Revised: 	2026/12/28 06:59:47.514776
 */
 
 //! All the reader's lists: open, make, rename and delete them.
@@ -169,7 +169,7 @@ fn Menu(list: TitleList, lists: Lists) -> Element {
 #[component]
 fn Delete(list: TitleList, lists: Lists) -> Element {
     let words = use_words();
-    let warning = words.tr(r#"This removes "{name}" — the titles in it stay in your library."#);
+    let warning = words.tr(r#"This removes "{name}". The titles in it stay in your library."#);
     let id = list.id;
     rsx! {
         Dialog {

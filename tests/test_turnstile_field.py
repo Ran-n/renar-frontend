@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/20 18:39:13.964548
-Revised: 2026/11/30 08:44:14.493716
+Revised: 2026/12/28 06:59:52.963942
 
 Tests for TurnstileField.configure()'s platform branching: inline WebView on
 Android/iOS/macOS/Web vs. the system-browser fallback on Windows/Linux
@@ -174,7 +174,7 @@ def test_mark_resolved_on_inline_platform_keeps_webview():
     field._mark_resolved("some-token")
 
     assert isinstance(field._slot.controls[0], WebView)  # untouched — Cloudflare's own widget shows Success!
-    assert field._status_text.value == "Verified — you're human"
+    assert field._status_text.value == "Verified: you're human"
 
 
 class TestConfigureSessionFailure:

@@ -2,11 +2,12 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 02:50:48.331535
-Revised: 2026/12/25 14:33:32.231865
+Revised: 2026/12/28 06:59:50.623015
 
 Writes the licenses of every package in the app (crates/ui/about/src/licenses.json) for Profile, Third-party
-licenses. The packages come from `cargo tree`, their texts from cargo's own copy of their sources. The list stays out of
-the repository (other people's notices carry their email addresses): packaging the app writes it.
+licenses. The packages come from `cargo tree`, their texts from cargo's own copy of their sources; on Android also the
+libraries Gradle adds for the barcode camera (packaging/android/activity.py). The list stays out of the repository
+(other people's notices carry their email addresses): packaging the app writes it.
 
     python scripts/licenses.py [--system android|windows] [--check] [--whole-lock]
 
@@ -25,11 +26,28 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "crates" / "ui" / "about" / "src" / "licenses.json"
 APP = "renar-rust"
+sys.path.insert(0, str(ROOT / "packaging" / "android"))
+from activity import LIBRARIES  # noqa: E402 - the packaging scripts find each other by their own folder
+
 # the app's feature and the compiler's target for each system
 SYSTEMS = {"android": ("mobile", "aarch64-linux-android"), "windows": ("desktop", "x86_64-pc-windows-msvc")}
 NAMES = ("license", "licence", "copying", "notice", "unlicense", "copyright")
 ICONS = "Material Symbols (icons)"
 FONT, FONT_LICENSE = "Poppins (font)", ROOT / "crates" / "platform" / "share" / "assets" / "fonts" / "OFL.txt"
+# what each of Gradle's groups is called, who holds it and what its own NOTICE asks to be passed on. All are Apache-2.0
+GRADLE = {
+    "androidx.camera": ("CameraX", "The Android Open Source Project", ()),
+    "com.google.zxing": (
+        "ZXing",
+        "ZXing authors",
+        (
+            "NOTICES FOR BARCODE4J\n\nBarcode4J\nCopyright 2002-2010 Jeremias Märki\n"
+            "Copyright 2005-2006 Dietmar Bürkle\n\n"
+            "Portions of this software were contributed under section 5 of the Apache License. Contributors are listed "
+            "under:\nhttp://barcode4j.sourceforge.net/contributors.html",
+        ),
+    ),
+}
 MIT = """MIT License
 
 Copyright (c) {holders}
@@ -88,6 +106,22 @@ def read(name: str, version: str) -> dict:
     return {"name": name, "version": version, "license": license, "texts": notices(folder), "holders": holders}
 
 
+def from_gradle(library: str, apache: str) -> dict:
+    """One of the Android libraries, named `group:name:version`, with the texts its license asks for."""
+    group, name, version = library.split(":")
+    if group not in GRADLE:
+        raise SystemExit(f"{library} is new: say in GRADLE who holds it and what its NOTICE says")
+    project, holders, notice = GRADLE[group]
+    texts = [f"Copyright {holders}", *notice, apache]
+    about = {"name": f"{project} ({name})", "version": version, "license": "Apache-2.0"}
+    return about | {"texts": texts, "holders": holders}
+
+
+def gradle(system: str, apache: str) -> list[dict]:
+    """The libraries Gradle puts in the app for `system`, beside cargo's."""
+    return [from_gradle(library, apache) for library in LIBRARIES] if system == "android" else []
+
+
 def standard(packages: list[dict], title: str) -> str:
     """The text of a license that is the same for everybody, from a package that ships it."""
     return next(text for package in packages for text in package["texts"] if text.lstrip().startswith(title))
@@ -131,6 +165,7 @@ def main() -> None:
     options = parser.parse_args()
     names = locked(options.lock) if options.whole_lock else built(options.system)
     packages = [read(*package) for package in sorted(names)]
+    packages += gradle(options.system, standard(packages, "Apache License"))
     complete(packages)
     new = rendered(packages)
     if not options.check:

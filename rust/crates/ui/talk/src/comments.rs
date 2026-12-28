@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.637808
-+ Revised: 	2026/12/25 02:50:43.637808
++ Revised: 	2026/12/28 06:59:48.890620
 */
 
 //! The discussion under a title or an episode: a box to write in, and threads of comments that can be answered, liked,
@@ -101,7 +101,7 @@ fn Threads(talk: Talk) -> Element {
     match &*rows {
         None => rsx! { Loading {} },
         Some(rows) if rows.is_empty() => {
-            rsx! { p { class: "talk-none", {words.tr("No comments yet — be the first!")} } }
+            rsx! { p { class: "talk-none", {words.tr("No comments yet. Be the first!")} } }
         }
         Some(rows) => rsx! {
             div { class: "talk-rows",

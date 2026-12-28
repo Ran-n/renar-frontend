@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:08:47.193783
-+ Revised: 	2026/12/26 00:30:49.128541
++ Revised: 	2026/12/28 06:59:45.877166
 */
 
 //! The tables hold the same texts with the same placeholders, and lookups and server details come out as in the Flet app.
@@ -142,7 +142,17 @@ fn neither_portuguese_has_the_other_s_words() {
         for (key, text) in lang.table() {
             let found = words(text).find(|word| foreign.contains(&word.as_str()));
             assert_eq!(found, None, "{lang:?}: {key}");
-            assert!(!text.contains('—'), "{lang:?}: {key}");
+        }
+    }
+}
+
+/// "—" stands for a value there isn't; in a sentence a full stop, a colon or a comma does its work.
+#[test]
+fn no_text_has_a_dash_for_punctuation() {
+    let has_dash = |text: &str| text != "—" && text.contains('—');
+    for lang in Lang::ALL {
+        for (key, text) in lang.table() {
+            assert!(!has_dash(key) && !has_dash(text), "{lang:?}: {key}");
         }
     }
 }
@@ -175,6 +185,48 @@ fn a_server_detail_is_shown_in_the_readers_words() {
         Some("Username must not contain @")
     );
     assert_eq!(shown("a detail nobody wrote down"), None);
+}
+
+#[test]
+fn the_server_s_words_with_a_dash_are_shown_without_it() {
+    for detail in [
+        "Code has expired — request a new one",
+        "Email already confirmed — use the profile email-change flow instead",
+        "Human verification failed — please try again",
+        "Session expired — reload the register page",
+        "That title was just linked by another request — refresh and try again",
+        "Too many attempts — request a new code",
+        "You already have 'Low Tide' tracked in your library under that catalog match — remove one of the two duplicate \
+         entries instead of relinking.",
+        "You already reviewed this title — edit your existing review instead",
+    ] {
+        for lang in Lang::ALL {
+            let shown = server_text(detail, lang);
+            assert!(
+                shown.is_some_and(|text| !text.contains('—')),
+                "{lang:?}: {detail}"
+            );
+        }
+    }
+}
+
+#[test]
+fn why_an_import_was_refused_or_stopped_is_said_in_every_language() {
+    for detail in [
+        "This file has too many titles to import: 100,000 is the most.",
+        "This file has too many comments to import: 20,000 is the most.",
+        "The import took too long and was stopped. What it had imported by then is kept.",
+        "The upload took too long. Please try again on a faster connection.",
+        "Import was interrupted by a server restart. Please re-run it.",
+        "This account no longer exists.",
+        "This account has been banned.",
+    ] {
+        let english = server_text(detail, Lang::English).expect(detail);
+        for lang in Lang::ALL.into_iter().skip(1) {
+            let shown = server_text(detail, lang).expect(detail);
+            assert_ne!(shown, english, "{lang:?}");
+        }
+    }
 }
 
 #[test]

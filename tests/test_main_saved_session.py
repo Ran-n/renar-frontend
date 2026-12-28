@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 10:00:00.000000
-Revised: 2026/12/14 03:22:15.873817
+Revised: 2026/12/28 06:59:52.515417
 
 Starting with a saved sign-in: unreadable storage or preferences start the app
 signed out or on the default server instead of not starting; a session the
@@ -102,7 +102,7 @@ class TestRefusedSession:
     def test_a_rate_limit_says_to_wait(self):
         page, dialogs = _page()
         asyncio.run(main_mod._drop_refused_session(page, _storage("tok"), ApiError(429, "slow down")))
-        assert dialogs[-1].content.value == "Too many attempts — please wait a moment and try again"
+        assert dialogs[-1].content.value == "Too many attempts. Please wait a moment and try again"
 
     def test_a_server_error_keeps_the_token_and_is_logged(self, caplog):
         storage = _storage("tok")

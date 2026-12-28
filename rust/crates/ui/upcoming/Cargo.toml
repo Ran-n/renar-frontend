@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/25 02:50:47.086458
-#+ Revised: 	2026/12/25 02:50:47.086458
+#+ Revised: 	2026/12/28 06:59:49.643921
 # ------------------------------------------------------------------------------
 
 [package]
@@ -21,11 +21,15 @@ renar-model-theme.workspace = true
 renar-platform-api.workspace = true
 renar-platform-settings.workspace = true
 renar-ui-auth.workspace = true
+renar-ui-home.workspace = true
 renar-ui-shared.workspace = true
 dioxus.workspace = true
 futures-util.workspace = true
 jiff.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+renar-ui-shared = { workspace = true, features = ["testing"] }
 
 [lints]
 workspace = true

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.727043
-+ Revised: 	2026/12/25 14:19:36.344757
++ Revised: 	2026/12/28 06:59:47.640257
 */
 
 //! Taking a file the reader picks and saving one where they choose, with what is said when it can't be done.
@@ -10,11 +10,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::{fs, io};
 
-use dioxus::core::spawn_forever;
 use renar_model_i18n::fill;
 use renar_platform_files::{File, FileError, Saved, pick, save};
 use renar_platform_settings::cache_folder;
-use renar_ui_shared::Words;
+use renar_ui_shared::{Words, outlive_or};
 
 /// The pictures the server takes.
 pub const IMAGES: [&str; 3] = ["image/png", "image/jpeg", "image/webp"];
@@ -54,16 +53,12 @@ fn refusal(error: &FileError, words: Words) -> String {
 /// # Errors
 /// The line to show.
 pub async fn save_file(file: File, kind: &'static str, words: Words) -> Result<(), String> {
-    let (done, answer) = futures_channel::oneshot::channel();
     // not the screen's own work: leaving it must neither cut the copy short nor leave the file in the cache
-    spawn_forever(async move {
-        let saved = save_through_cache(file, kind).await;
-        if done.send(saved).is_err() {
-            tracing::info!("the screen that saved a file is gone");
-        }
+    let saving = outlive_or(save_through_cache(file, kind), |_| {
+        tracing::info!("the screen that saved a file is gone");
     });
-    match answer.await {
-        Ok(Some(_)) => Ok(()),
+    match saving.await {
+        Some(Some(_)) => Ok(()),
         _ => Err(words.tr("Could not save the file").to_owned()),
     }
 }

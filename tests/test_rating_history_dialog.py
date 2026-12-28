@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/27 00:00:00.000000
-Revised: 2026/12/07 16:22:47.327894
+Revised: 2026/12/28 06:59:52.584652
 
 Unit tests for views/title/rating_history_dialog.py — covers
 open_rating_history_dialog: initial load (events, no-events, API error),
@@ -182,7 +182,7 @@ class TestRedating:
         page, dialog, api, on_changed = _open(events=[self.EVENT])
         api.set_watch_event_date.side_effect = ApiError(422, "a rewatch can't be before its first watch")
         self._pick(page, dialog)
-        assert page._dialogs[-1].content.value == "Could not change the date — please try again."
+        assert page._dialogs[-1].content.value == "Could not change the date. Please try again."
         on_changed.assert_not_called()
 
     def test_a_second_save_while_one_is_on_its_way_is_ignored(self):

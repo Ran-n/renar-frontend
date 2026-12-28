@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:30.511743
-Revised: 2026/12/14 18:43:18.725990
+Revised: 2026/12/28 06:59:51.355044
 
 Library view: browse, filter, add, edit and delete saved media.
 """
@@ -855,7 +855,7 @@ def library_view(page: ft.Page, api: ApiClient) -> ft.View:  # noqa: C901, PLR09
 
         remove_btn.on_click = do_remove
         warning = (
-            _("This will also erase its logged progress and rating — this can't be undone.")
+            _("This will also erase its logged progress and rating. It can't be undone.")
             if has_logged_info(item)
             else None
         )

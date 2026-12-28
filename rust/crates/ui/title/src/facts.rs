@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.468722
-+ Revised: 	2026/12/28 05:36:15.444973
++ Revised: 	2026/12/28 06:59:49.385750
 */
 
 //! What a title is, in words.
@@ -9,34 +9,25 @@
 use jiff::civil::Date;
 use renar_model_api::{Details, Entry, Kind, Progress, Seen, Standing, Status};
 use renar_model_i18n::{Lang, fill};
+use renar_ui_home::wording::airing::upcoming_day;
+use renar_ui_home::wording::facts::{ShowFacts, StatusFact};
+use renar_ui_home::wording::media::{STATUSES, has_ended, is_airing};
 use renar_ui_shared::Words;
-use renar_ui_watch::{day_text, today};
-
-/// The catalog's words for a series that will have no new episodes.
-const ENDED: [&str; 2] = ["Ended", "Canceled"];
-
-/// Whether the catalog says that a series goes on. One it says nothing of doesn't count.
-fn is_airing(kind: Kind, state: Option<&str>) -> bool {
-    kind == Kind::TvShow && state.is_some_and(|state| !state.is_empty() && !ENDED.contains(&state))
-}
+use renar_ui_watch::today;
 
 /// The statuses a title can be given. A series that goes on is never finished: the server keeps it in progress. The one
 /// it has already is always there.
 pub fn statuses(kind: Kind, state: Option<&str>, now: Option<Status>) -> Vec<Status> {
-    let all = [
-        Status::WantToWatch,
-        Status::Watching,
-        Status::Paused,
-        Status::Completed,
-        Status::Dropped,
-    ];
     let airing = is_airing(kind, state);
     let own = now.filter(|now| *now == Status::Unknown);
-    let allowed = all.into_iter().chain(own).filter(|status| match status {
-        Status::Completed => !airing || now == Some(Status::Completed),
-        Status::Dropped => now.is_some(), // nobody adds what they dropped
-        _ => true,
-    });
+    let allowed = STATUSES
+        .into_iter()
+        .chain(own)
+        .filter(|status| match status {
+            Status::Completed => !airing || now == Some(Status::Completed),
+            Status::Dropped => now.is_some(), // nobody adds what they dropped
+            _ => true,
+        });
     allowed.collect()
 }
 
@@ -49,66 +40,36 @@ pub fn startable(kind: Kind, state: Option<&str>, picked: Status) -> Status {
     }
 }
 
-/// Whether a series goes on, in the reader's words, and whether it has ended.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct State {
-    pub text: String,
-    pub ended: bool,
-}
-
 /// What the catalog's word `state` says, with the year the series ended when it is known.
-pub fn state_of(state: Option<&str>, last_year: Option<i32>, words: Words) -> Option<State> {
-    let state = state.filter(|state| !state.is_empty())?;
-    let ended = ENDED.contains(&state);
-    let text = match state {
-        "Returning Series" => words.tr("Airing"),
-        "Ended" => words.tr("Ended"),
-        "Canceled" => words.tr("Canceled"),
-        "In Production" | "Planned" | "Pilot" => words.tr("In production"),
-        // better in the catalog's own word than not at all
-        other => other,
+pub fn state_of(state: Option<&str>, last_year: Option<i32>, words: Words) -> Option<StatusFact> {
+    let facts = ShowFacts {
+        status: state,
+        last_year,
+        ..ShowFacts::default()
     };
-    let year = last_year.filter(|_| ended);
-    let text = year.map_or_else(|| text.to_owned(), |year| format!("{text} ({year})"));
-    Some(State { text, ended })
+    facts.status_fact(words.lang())
 }
 
 /// "1 season · 8 episodes"; empty for what has none.
 pub fn counts(details: Option<&Details>, entry: Option<&Entry>, words: Words) -> String {
-    let seasons = details.and_then(|details| details.total_seasons);
-    let seasons = seasons
-        .or(entry.and_then(|entry| entry.total_seasons))
-        .filter(|&count| count > 0);
-    let Some(seasons) = seasons else {
-        return String::new();
+    let (details, entry) = (
+        details.map(ShowFacts::from).unwrap_or_default(),
+        entry.map(ShowFacts::from).unwrap_or_default(),
+    );
+    let facts = ShowFacts {
+        seasons: details.seasons.or(entry.seasons),
+        episodes: details.episodes.or(entry.episodes),
+        ..details
     };
-    let episodes = details.and_then(|details| details.total_episodes);
-    let episodes = episodes
-        .or(entry.and_then(|entry| entry.total_episodes))
-        .filter(|&count| count > 0);
-    let seasons = match seasons {
-        1 => words.tr("1 season").to_owned(),
-        many => fill(
-            words.tr("{seasons} seasons"),
-            &[("seasons", &many.to_string())],
-        ),
-    };
-    let episodes = episodes.map(|count| match count {
-        1 => words.tr("1 episode").to_owned(),
-        many => fill(words.tr("{n} episodes"), &[("n", &many.to_string())]),
-    });
-    [Some(seasons), episodes]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" · ")
+    facts.counts(words.lang()).unwrap_or_default()
 }
 
 /// "Upcoming · 05 Jan 2027" for a title that isn't out yet.
 pub fn upcoming(details: Option<&Details>, entry: Option<&Entry>, words: Words) -> Option<String> {
     let known = details.and_then(|details| details.release_date.as_deref()?.parse::<Date>().ok());
-    let day = known.or(entry.and_then(|entry| entry.release_date))?;
-    (day > today()).then(|| format!("{} · {}", words.tr("Upcoming"), day_text(day, words)))
+    let day = known.or(entry.and_then(|entry| entry.release_date));
+    let day = upcoming_day(day, today(), words.lang())?;
+    Some(format!("{} · {day}", words.tr("Upcoming")))
 }
 
 /// "148 min", or "~45 min/ep" for a series.
@@ -173,10 +134,7 @@ fn seen_text(episodes: Seen, lang: Lang) -> String {
 /// How many announced episodes are to come; `None` for none, for a series that has ended, whatever its numbers say, and
 /// when nobody knows which have aired.
 fn to_air(entry: &Entry) -> Option<i32> {
-    let ended = entry
-        .show_status
-        .as_deref()
-        .is_some_and(|state| ENDED.contains(&state));
+    let ended = entry.show_status.as_deref().is_some_and(has_ended);
     let count = entry.total_episodes? - entry.episodes_aired?;
     (count > 0 && !ended).then_some(count)
 }

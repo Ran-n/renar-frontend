@@ -1,17 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.635291
-+ Revised: 	2026/12/25 10:20:10.523193
++ Revised: 	2026/12/28 06:59:49.203583
 */
 
 //! Reporting to the moderators. It is undone the same way it is done, so nothing is asked first.
 
 use dioxus::prelude::*;
 use renar_platform_api::{Api, Mark, Post};
-use renar_ui_shared::{Dialog, Icon, Symbol, Toasts, Words, use_words};
+use renar_ui_shared::{Dialog, Icon, Symbol, Toasts, Words, outlive, use_words};
 
 use crate::failure::complain_of_post;
-use crate::home::see_through;
 
 /// What was reported, a text to translate.
 const fn reported_text(post: Post) -> &'static str {
@@ -59,7 +58,7 @@ async fn switch(post: Post, reported: Reported) -> Option<Reported> {
             Reported::No => api.mark(post, Mark::Report).await,
         }
     };
-    if let Err(error) = see_through(call).await? {
+    if let Err(error) = outlive(call).await? {
         complain_of_post(&error);
         return None;
     }

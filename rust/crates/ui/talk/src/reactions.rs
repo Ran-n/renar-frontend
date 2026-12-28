@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.597978
-+ Revised: 	2026/12/28 05:51:23.075822
++ Revised: 	2026/12/28 06:59:49.145799
 */
 
 //! Likes and dislikes, of a comment or a review.
@@ -9,10 +9,9 @@
 use dioxus::prelude::*;
 use renar_model_api::{Comment, Review};
 use renar_platform_api::{Api, Mark, Post};
-use renar_ui_shared::{Icon, Symbol, use_words};
+use renar_ui_shared::{Icon, Symbol, outlive, use_words};
 
 use crate::failure::complain_of_post;
-use crate::home::see_through;
 
 /// How many liked and disliked something, and what the reader did.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -128,7 +127,7 @@ fn Pill(
             }
         };
         spawn(async move {
-            let answer = see_through(call).await;
+            let answer = outlive(call).await;
             sending.set(false);
             match answer {
                 Some(Ok(())) => onmark.call((!on).then_some(mark)),

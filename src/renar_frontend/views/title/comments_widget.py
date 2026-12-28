@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/07 13:25:31.941965
-Revised: 2026/12/23 18:53:45.076294
+Revised: 2026/12/28 06:59:51.860197
 
 Shared comment thread, used by both the title page and the episode page.
 
@@ -324,7 +324,7 @@ def build_comments(  # noqa: C901, PLR0914, PLR0915 until BACKLOG B36 splits it
         network call, just repainting local data a toggle just changed."""
         if not latest_cms:
             comments_column.controls = [
-                ft.Text(_("No comments yet — be the first!"), color=ft.Colors.ON_SURFACE_VARIANT)
+                ft.Text(_("No comments yet. Be the first!"), color=ft.Colors.ON_SURFACE_VARIANT)
             ]
         else:
             hairline = ft.Colors.with_opacity(0.08, ft.Colors.OUTLINE)

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/29 23:23:57.762608
-Revised: 2026/12/14 00:12:40.319633
+Revised: 2026/12/28 06:59:51.917441
 
 The two catch-up offers after a watch change: marking the unwatched episodes before one just marked (in this season and
 every earlier one), and unmarking the watched episodes after one just unmarked. Both act through the server and then
@@ -119,7 +119,7 @@ def _earlier_confirm(screen: ScreenPort, here: Position, current_gap: list, earl
                 return  # the change is saved; nothing is drawn or said on another screen
             screen.repaint()
             if errors:
-                screen.notify(_("Could not mark all earlier episodes — please try again"), error=True)
+                screen.notify(_("Could not mark all earlier episodes. Please try again"), error=True)
 
         run_action(
             screen.page,
@@ -183,7 +183,7 @@ def open_later_gap(screen: ScreenPort, here: Position) -> None:
                 return  # the change is saved; nothing is drawn or said on another screen
             screen.repaint()
             if errors:
-                screen.notify(_("Could not unmark all later episodes — please try again"), error=True)
+                screen.notify(_("Could not unmark all later episodes. Please try again"), error=True)
 
         run_action(
             screen.page,

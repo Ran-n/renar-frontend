@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.746579
-+ Revised: 	2026/12/28 05:51:20.237840
++ Revised: 	2026/12/28 06:59:47.388692
 */
 
 //! The posters.
@@ -70,7 +70,7 @@ fn Foot() -> Element {
     rsx! {
         TailRow { tail, onretry: move |()| library.load_more() }
         if tail == Tail::End && !searches {
-            p { class: "library-end", {words.tr("— End of the list —")} }
+            p { class: "library-end", {words.tr("End of the list")} }
         }
     }
 }

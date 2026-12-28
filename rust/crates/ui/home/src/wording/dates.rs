@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.445257
-+ Revised: 	2026/12/25 02:50:30.445257
++ Revised: 	2026/12/28 06:59:46.943148
 */
 
 //! Days and moments in the reader's language.
@@ -23,13 +23,23 @@ pub fn today() -> Date {
     ZonedDateTime::now().date()
 }
 
+fn month_name(day: Date, lang: Lang) -> &'static str {
+    let month = usize::try_from(day.month() - 1).map_or("", |at| MONTHS[at]);
+    lang.tr(month)
+}
+
+/// `Jan 2010`, the month `day` is in.
+#[must_use]
+pub fn month_text(day: Date, lang: Lang) -> String {
+    format!("{} {}", month_name(day, lang), day.year())
+}
+
 /// `05 Jan 2010`, in the language's own order.
 #[must_use]
 pub fn day_text(day: Date, lang: Lang) -> String {
-    let month = usize::try_from(day.month() - 1).map_or("", |at| MONTHS[at]);
     let values = [
         ("day", &*format!("{:02}", day.day())),
-        ("month", lang.tr(month)),
+        ("month", month_name(day, lang)),
         ("year", &*day.year().to_string()),
     ];
     fill(lang.tr("{day} {month} {year}"), &values)
@@ -85,6 +95,7 @@ mod tests {
     fn a_day_is_written_in_the_language() {
         let day = date(2010, 1, 5);
         assert_eq!(day_text(day, EN), "05 Jan 2010");
+        assert_eq!(month_text(day, EN), "Jan 2010");
         for lang in Lang::ALL {
             let text = day_text(day, lang);
             assert!(text.contains("2010") && !text.contains('{'), "{text}");

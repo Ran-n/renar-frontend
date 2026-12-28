@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.622323
-+ Revised: 	2026/12/25 10:20:10.851118
++ Revised: 	2026/12/28 06:59:49.448379
 */
 
 //! Marking episodes as watched, and everything that hangs on it: rewatches, grades, and catching up with what was skipped.
@@ -268,8 +268,8 @@ impl Page {
         failed.extend(marked);
         if !failed.is_empty() {
             let text = words().tr(match mark {
-                Mark::Watched => "Could not mark season(s) {seasons} — please try again",
-                Mark::Unwatched => "Could not unmark season(s) {seasons} — please try again",
+                Mark::Watched => "Could not mark season(s) {seasons}. Please try again",
+                Mark::Unwatched => "Could not unmark season(s) {seasons}. Please try again",
             });
             self.warn(fill(text, &[("seasons", &listed(failed))]));
         }
@@ -295,7 +295,7 @@ impl Page {
     pub async fn catch_up(self, lots: Lots) {
         let failed = self.mark_lots(lots, Mark::Watched).await;
         if failed.is_some_and(|failed| !failed.is_empty()) {
-            self.warn(words().tr("Could not mark all earlier episodes — please try again"));
+            self.warn(words().tr("Could not mark all earlier episodes. Please try again"));
         }
     }
 
@@ -303,7 +303,7 @@ impl Page {
     pub async fn take_back(self, lots: Lots) {
         let failed = self.mark_lots(lots, Mark::Unwatched).await;
         if failed.is_some_and(|failed| !failed.is_empty()) {
-            self.warn(words().tr("Could not unmark all later episodes — please try again"));
+            self.warn(words().tr("Could not unmark all later episodes. Please try again"));
         }
     }
 
@@ -374,7 +374,7 @@ impl Page {
             history.completed.insert(season);
         });
         if !graded && self.only.peek().is_none() {
-            self.say(words().tr("Season finished — you can rate it now"));
+            self.say(words().tr("Season finished. You can rate it now"));
         }
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.842262
-+ Revised: 	2026/12/25 02:50:47.842262
++ Revised: 	2026/12/28 06:59:50.268155
 */
 
 //! The list of an entry's or an episode's rewatches: each with its date to change, and a button that removes it.
@@ -51,7 +51,7 @@ impl History {
     fn remove(self, event: i64) {
         let entry = self.entry;
         self.write(
-            "Could not remove that rewatch — please try again.",
+            "Could not remove that rewatch. Please try again.",
             move |api| async move { api.remove_watch(entry, event).await },
         );
     }

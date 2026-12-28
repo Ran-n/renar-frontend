@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.441440
-+ Revised: 	2026/12/25 02:50:47.441440
++ Revised: 	2026/12/28 06:59:49.761283
 */
 
 //! The list: the past above, once the reader asks for it, then today and what is to come.
@@ -137,7 +137,7 @@ fn Coming() -> Element {
         for item in later {
             Row { key: "{key(item)}", item: item.clone(), pills }
         }
-        p { class: "upcoming-end", {words.tr("— End of the list —")} }
+        p { class: "upcoming-end", {words.tr("End of the list")} }
     }
 }
 

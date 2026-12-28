@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/17 00:00:00.000000
-Revised: 2026/12/08 12:58:00.947412
+Revised: 2026/12/28 06:59:51.231417
 
 Position picker: lets the user drag an oversized image within a fixed-aspect
 frame before it's uploaded, so they choose what part survives the server's
@@ -231,7 +231,7 @@ def _open_dialog(  # noqa: PLR0914, PLR0915 until BACKLOG B62 splits it
         content=ft.Column(
             [
                 ft.Text(
-                    _("Your profile photo sits in the circle — drag to choose what shows behind it")
+                    _("Your profile photo sits in the circle. Drag to choose what shows behind it")
                     if avatar_overlay
                     else _("Drag to choose what part is visible"),
                     size=12,

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.203530
-+ Revised: 	2026/12/28 05:51:22.665882
++ Revised: 	2026/12/28 06:59:48.513517
 */
 
 //! How a list that comes by the page is drawn.
@@ -61,10 +61,10 @@ pub fn Tail<S: Source>(list: List<S>, #[props(default)] says_end: bool) -> Eleme
         } else if list.stuck.read().is_some() {
             button { class: "stats-tail", r#type: "button", onclick: move |_| list.load_more(),
                 Icon { symbol: Symbol::Refresh, size: 18 }
-                span { {words.tr("Couldn't load more — tap to retry")} }
+                span { {words.tr("Couldn't load more. Tap to retry")} }
             }
         } else if says_end && !(list.more)() {
-            p { class: "stats-tail", {words.tr("— End of the list —")} }
+            p { class: "stats-tail", {words.tr("End of the list")} }
         }
     }
 }

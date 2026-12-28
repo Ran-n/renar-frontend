@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/01 10:07:38.333016
-Revised: 2026/12/14 01:22:57.767159
+Revised: 2026/12/28 06:59:52.171225
 
 When something was watched, shown and changed in place (renar-backend item 60).
 
@@ -207,7 +207,7 @@ def watch_date_line(
         holder["line"].set_saving(False)
         if page.route != route:
             return  # the reader has left the screen: no toast over another one
-        notify(message if message == unreachable else _("Could not change the date — please try again."), error=True)
+        notify(message if message == unreachable else _("Could not change the date. Please try again."), error=True)
 
     def succeeded() -> None:
         holder["line"].set_saving(False)

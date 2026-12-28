@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.192671
-+ Revised: 	2026/12/27 16:14:52.199714
++ Revised: 	2026/12/28 06:59:46.183456
 */
 
 //! Every call asks for a route the server has, with a query and a body it takes, and every route the app needs has a
@@ -67,6 +67,16 @@ fn streak_days() -> Route {
         body_needed: BTreeSet::new(),
     }
 }
+
+/// Only the Rust server takes `lang` in these; the Python server passes it over.
+const IN_A_LANGUAGE: [&str; 6] = [
+    "GET /feed",
+    "GET /lists/{list_id}",
+    "GET /media/keys",
+    "GET /upcoming",
+    "GET /upcoming/history",
+    "GET /users/{user_id}/media",
+];
 
 impl Route {
     /// How many of its parts are named outright, or `None` when `asked` isn't it.
@@ -211,7 +221,7 @@ async fn library_calls(api: &Api) {
         api.library(&filter, Lang::English, Span { from: 60, size: 60 })
             .await,
     );
-    drop(api.library_keys().await);
+    drop(api.library_keys(Lang::English).await);
     drop(api.entry(7).await);
     drop(api.entry_of(7).await);
     drop(api.add_entry(&entry).await);
@@ -279,8 +289,11 @@ async fn other_calls(api: &Api) {
         status: Some(Status::Watching),
         kind: Some(Kind::TvShow),
     };
-    drop(api.upcoming(filter).await);
-    drop(api.already_out(filter, Some("2026-01-01"), 20).await);
+    drop(api.upcoming(filter, Lang::English).await);
+    drop(
+        api.already_out(filter, Lang::English, (Some("2026-01-01"), 20))
+            .await,
+    );
     drop(api.import_sources().await);
     drop(
         api.import("a.csv".into(), vec![1], Some("imdb".into()))
@@ -295,7 +308,7 @@ async fn other_calls(api: &Api) {
 
 async fn list_calls(api: &Api) {
     drop(api.lists(60).await);
-    drop(api.list(7).await);
+    drop(api.list(7, Lang::English).await);
     drop(api.create_list("Winter").await);
     drop(api.rename_list(7, "Summer").await);
     drop(api.delete_list(7).await);
@@ -313,8 +326,8 @@ async fn list_calls(api: &Api) {
 async fn people_calls(api: &Api) {
     drop(api.search_users("reader").await);
     drop(api.user(7).await);
-    drop(api.user_library(7, 100).await);
-    drop(api.feed(50).await);
+    drop(api.user_library(7, Lang::English, 100).await);
+    drop(api.feed(Lang::English, 50).await);
     drop(api.following(7, 0).await);
     drop(api.followers(7, 60).await);
     drop(api.blocked(0).await);
@@ -378,6 +391,15 @@ async fn a_brazilian_reader_s_calls_ask_for_the_portuguese_the_server_knows() {
     let whole = Span { from: 0, size: 60 };
     drop(api.library(&LibraryFilter::default(), lang, whole).await);
     drop(api.diary(&DiaryFilter::default(), lang, 1).await);
+    drop(api.library_keys(lang).await);
+    drop(api.upcoming(UpcomingFilter::default(), lang).await);
+    drop(
+        api.already_out(UpcomingFilter::default(), lang, (None, 20))
+            .await,
+    );
+    drop(api.list(7, lang).await);
+    drop(api.user_library(7, lang, 0).await);
+    drop(api.feed(lang, 0).await);
 
     let requests = server.received_requests().await.expect("they are recorded");
     let asked: Vec<_> = requests
@@ -386,7 +408,7 @@ async fn a_brazilian_reader_s_calls_ask_for_the_portuguese_the_server_knows() {
         .filter(|(name, _)| name == "language" || name == "lang")
         .map(|(_, code)| code.into_owned())
         .collect();
-    assert_eq!(asked, ["pt"; 9]);
+    assert_eq!(asked, ["pt"; 15]);
 }
 
 #[tokio::test]
@@ -412,6 +434,11 @@ async fn every_call_fits_a_route_and_every_route_has_a_call() {
     let mut routes: Vec<Route> =
         serde_json::from_str(include_str!("routes.json")).expect("wire.py wrote it");
     routes.push(streak_days());
+    for name in IN_A_LANGUAGE {
+        let route = routes.iter_mut().find(|route| route.name == name);
+        let query = &mut route.expect("the server's own name for it").query;
+        assert!(query.insert("lang".to_owned()), "{name} has it by now");
+    }
     let requests = server.received_requests().await.expect("they are recorded");
     let (called, wrong) = compare_all(&requests, &routes);
     let without: Vec<_> = routes
